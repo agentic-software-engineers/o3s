@@ -3,18 +3,20 @@ title: Comparison
 description: An overview of approaches to sandboxing AI agents.
 ---
 
-| | [Anthropic devcontainer][ref] | [Docker Sandboxes][sbx] | [NVIDIA OpenShell][osh] | o3s |
-|---|---|---|---|---|
-| GPU | ❌ | Dedicated, via VFIO | Dedicated, via VFIO<br />Shared, via CDI | Shared, via CDI |
-| Isolation | Container | MicroVM | MicroVM<br />Container | Container |
-| Login required | ❌ | ✅ | ❌ | ❌ |
-| Network | Allowlist, in agent container | Allowlist, in host proxy | Allowlist, in supervisor | Allowlist, in isolated network containers |
-| Open source | ✅ | ❌ | ✅ | ✅ |
-| PII filtering | ❌ | ❌ | Bring your own middleware | Bring your own middleware |
-| Projects | One per container | Multiple mounts | Multiple mounts | All in one persistent workspace |
-| Secrets | In agent container | On host, injected by proxy | In gateway, injected by supervisor | On host, injected by proxy container |
-| Tools | Dockerfile | Kits | Dockerfile | Dev container features |
+| | [Agent Substrate](https://github.com/agent-substrate/substrate) | [Anthropic devcontainer](https://github.com/anthropics/claude-code/tree/main/.devcontainer) | [Daytona](https://github.com/daytonaio/daytona) | [Docker Sandboxes](https://github.com/docker/sbx-releases) | [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) | o3s |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| DinD¹ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| GPU | ❌ | ❌ | Dedicated, via CDI | Dedicated, via VFIO | Dedicated, via VFIO \| Shared, via CDI | Shared, via CDI |
+| Isolation | VM \| Process | Process | Process | VM | VM \| Process | VM \| Process |
+| Isolation technique | Cloud Hypervisor \| gVisor | Container | Container in Sysbox | MicroVM | libkrun \| Container | Container in Sysbox in Lima \| Container in Sysbox or runc |
+| KinD² | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Network | Allowlist, in host proxy | Allowlist, in agent environment | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in host proxy |
+| Open source | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
+| PII filtering³ | Bring your own middleware | ❌ | ❌ | ❌ | Bring your own middleware | Bring your own middleware |
+| Projects | One per actor | One per container | One per sandbox | Multiple mounts | Multiple mounts | All in one persistent workspace |
+| Secrets | On host, injected by proxy | In agent environment | In agent environment | On host, injected by proxy | On host, injected by proxy | On host, injected by proxy |
+| Tools | Dockerfile | Dockerfile | Dockerfile | Kits | Dockerfile | Dev container features |
 
-[ref]: https://github.com/anthropics/claude-code/tree/main/.devcontainer
-[sbx]: https://github.com/docker/sbx-releases
-[osh]: https://github.com/NVIDIA/OpenShell
+1. Docker in Docker
+2. Kubernetes in Docker
+3. Personally identifiable information
