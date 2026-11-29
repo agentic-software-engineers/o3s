@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/hostd"
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // shortDir hands a test a short folder, since a socket's path has to fit the kernel's small limit.

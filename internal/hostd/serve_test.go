@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 )
 
 // running serves the home at the place until the test ends, and hands back the channel Serve's result arrives on.

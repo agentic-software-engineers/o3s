@@ -19,13 +19,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/cli"
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/menu/menutest"
-	"github.com/hansehart/o3s/internal/ptytest"
-	"github.com/hansehart/o3s/internal/tui/screentest"
-	"github.com/hansehart/o3s/test/stacktest"
-	"github.com/hansehart/o3s/test/usagetest"
+	"github.com/agentic-software-engineers/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/ptytest"
+	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/test/usagetest"
 )
 
 // knownBreaks are the breaks o3s shows today, each by where it shows and the rule it breaks, with what a fix changes.

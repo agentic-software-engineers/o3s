@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // anUnorderedConfig hands a test a config whose hosts and stores sit out of order.
@@ -98,7 +98,7 @@ func TestNewOffersBothStoresAndNoHost(t *testing.T) {
 	got := config.New()
 
 	want := config.Config{
-		Stores: []config.Store{{ID: "ghcr.io/devcontainers/features"}, {ID: "ghcr.io/hansehart/devcontainer-features"}},
+		Stores: []config.Store{{ID: "ghcr.io/agentic-software-engineers/devcontainer-features"}, {ID: "ghcr.io/devcontainers/features"}},
 		Hosts:  []config.Host{},
 	}
 	// Require both stores in order and an empty allowlist

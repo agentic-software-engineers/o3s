@@ -9,9 +9,9 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/static"
 	"github.com/google/go-containerregistry/pkg/v1/types"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
 
 // aRegistry hands a test an in-memory registry that lives as long as the test.

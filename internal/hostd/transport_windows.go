@@ -5,7 +5,7 @@ package hostd
 import (
 	"errors"
 
-	"github.com/hansehart/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // errAwaitsTransport reports a system whose cage transport arrives with its VM.

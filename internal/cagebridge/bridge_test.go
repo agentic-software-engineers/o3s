@@ -21,8 +21,8 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/hansehart/o3s/internal/cagebridge"
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // socketDir hands a test a short folder, since a socket's path has to fit the kernel's small limit.

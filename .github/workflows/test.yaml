@@ -122,7 +122,7 @@ jobs:
         with:
           context: .
           file: images/cage/Dockerfile
-          tags: ghcr.io/hansehart/o3s-cage:latest
+          tags: ghcr.io/agentic-software-engineers/o3s-cage:latest
           labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
           outputs: type=docker,dest=${{ runner.temp }}/cage.tar
           provenance: false

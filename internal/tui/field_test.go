@@ -10,8 +10,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // press sends keys to a field and hands back where it ends and the last outcome.

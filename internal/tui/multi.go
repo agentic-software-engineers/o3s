@@ -6,7 +6,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hansehart/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // multi takes any number of a question's options, filtered as the user types and marked with Space.

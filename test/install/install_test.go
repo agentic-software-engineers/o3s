@@ -14,7 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // script is the installer under test.
@@ -28,8 +29,8 @@ var tools = []string{"sh", "curl", "sha256sum", "mktemp", "install", "rm", "mkdi
 
 // feed is a releases feed whose newest entry is a release candidate.
 const feed = `<feed>
-<link href="https://github.com/hansehart/o3s/releases/tag/v` + fixture.Candidate + `"/>
-<link href="https://github.com/hansehart/o3s/releases/tag/v` + fixture.Version + `"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.Candidate + `"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.Version + `"/>
 </feed>
 `
 
@@ -140,7 +141,7 @@ func TestInstallPutsTheBinaryInPlace(t *testing.T) {
 		t.Errorf("install.sh left o3s-latest %v and o3s linking to %q, want both\n%s", h.installed(), link, out)
 	}
 	// Require every line a user needs next
-	for _, want := range []string{"Installed o3s version " + fixture.Version, "export PATH=", "gh attestation verify", "--signer-workflow hansehart/o3s/.github/workflows/publish.yaml", "o3s init"} {
+	for _, want := range []string{"Installed o3s version " + fixture.Version, "export PATH=", "gh attestation verify", "--signer-workflow " + release.Repo + "/.github/workflows/publish.yaml", "o3s init"} {
 		// Report a line the output lacks
 		if !strings.Contains(out, want) {
 			t.Errorf("install.sh output lacks %q:\n%s", want, out)

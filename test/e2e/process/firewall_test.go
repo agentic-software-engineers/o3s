@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // The cage reaches a host the allowlist holds through the host process, and an unlisted host stays refused.

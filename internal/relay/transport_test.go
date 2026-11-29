@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // errNoListener is the fake transport's answer to a dial that lacks a listener.

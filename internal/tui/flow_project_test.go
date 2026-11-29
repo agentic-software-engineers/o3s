@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // A project's removal holds a name typed back wrong, so the folder stays.

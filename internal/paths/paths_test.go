@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // Each base folder follows its XDG variable when absolute, and the spec's default otherwise.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/rebuild"
+	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 )
 
 // aCLI writes a fake devcontainer CLI into a folder, recording how it is called.

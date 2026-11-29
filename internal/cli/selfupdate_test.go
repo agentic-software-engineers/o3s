@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // binaryAt stands in for the o3s binary of a release.
@@ -37,7 +37,7 @@ func aReleasePage(t *testing.T, stable string, versions ...string) {
 	for _, v := range slices.Compact(all) {
 		bin := binaryAt(v)
 		sum := sha256.Sum256([]byte(bin))
-		fmt.Fprintf(&feed, "<link href=\"https://github.com/hansehart/o3s/releases/tag/v%s\"/>\n", v)
+		fmt.Fprintf(&feed, "<link href=\"https://github.com/agentic-software-engineers/o3s/releases/tag/v%s\"/>\n", v)
 		mux.HandleFunc("GET /o3s/releases/download/v"+v+"/"+asset, func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(bin))
 		})

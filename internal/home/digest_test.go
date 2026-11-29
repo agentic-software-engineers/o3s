@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/home"
 )
 
 // Digests of a release's images, as a release binary carries them.
@@ -46,18 +46,18 @@ func TestInitPinsTheImagesByDigest(t *testing.T) {
 	}{
 		{
 			"both digests",
-			map[string]string{"ghcr.io/hansehart/o3s-cage": cageDigest},
-			[]string{"image: ghcr.io/hansehart/o3s-cage:" + fixture.Version + "@" + cageDigest + "\n"},
+			map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest},
+			[]string{"image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Version + "@" + cageDigest + "\n"},
 		},
 		{
 			"no digests",
 			nil,
-			[]string{"image: ghcr.io/hansehart/o3s-cage:" + fixture.Version + "\n"},
+			[]string{"image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Version + "\n"},
 		},
 		{
 			"a malformed digest",
-			map[string]string{"ghcr.io/hansehart/o3s-cage": "sha256:short"},
-			[]string{"image: ghcr.io/hansehart/o3s-cage:" + fixture.Version + "\n"},
+			map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": "sha256:short"},
+			[]string{"image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Version + "\n"},
 		},
 	}
 	// Write a home for every release
@@ -78,9 +78,9 @@ func TestInitPinsTheImagesByDigest(t *testing.T) {
 
 // An update names the tags that move, the digests left out of the display.
 func TestImagesShowsTagsWithoutDigests(t *testing.T) {
-	aRelease(t, fixture.Version, map[string]string{"ghcr.io/hansehart/o3s-cage": cageDigest})
+	aRelease(t, fixture.Version, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})
 	dir := anInitializedHome(t)
-	aRelease(t, fixture.NewerVersion, map[string]string{"ghcr.io/hansehart/o3s-cage": newerDigest})
+	aRelease(t, fixture.NewerVersion, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": newerDigest})
 
 	moved, err := home.Images(dir)
 
@@ -100,7 +100,7 @@ func TestImagesShowsTagsWithoutDigests(t *testing.T) {
 func TestRefreshBringsTheDigestsToATaggedHome(t *testing.T) {
 	aRelease(t, fixture.Version, nil)
 	dir := anInitializedHome(t)
-	aRelease(t, fixture.Version, map[string]string{"ghcr.io/hansehart/o3s-cage": cageDigest})
+	aRelease(t, fixture.Version, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})
 
 	moved, err := home.Images(dir)
 	// Stop when the images fail to read
@@ -125,12 +125,12 @@ func TestRefreshBringsTheDigestsToATaggedHome(t *testing.T) {
 
 // A release candidate pins its images like any release, at its own tag and digest.
 func TestInitPinsAReleaseCandidate(t *testing.T) {
-	aRelease(t, fixture.Candidate, map[string]string{"ghcr.io/hansehart/o3s-cage": cageDigest})
+	aRelease(t, fixture.Candidate, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})
 
 	compose := composeOf(t, anInitializedHome(t))
 
 	// Require the cage at the candidate's tag and digest
-	if want := "image: ghcr.io/hansehart/o3s-cage:" + fixture.Candidate + "@" + cageDigest + "\n"; !strings.Contains(compose, want) {
+	if want := "image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Candidate + "@" + cageDigest + "\n"; !strings.Contains(compose, want) {
 		t.Errorf("compose lacks %q", want)
 	}
 }

@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 )
 
 // walked follows one path of the menu on the screen, from the main menu to where it ends, handing every screen that

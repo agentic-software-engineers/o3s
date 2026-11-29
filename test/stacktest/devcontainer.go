@@ -114,7 +114,7 @@ func ContainerExecAs(tb testing.TB, id, user string, command ...string) (string,
 const featuresLine = `"features": {}`
 
 // nestedEngine is the feature that gives the cage a rootless engine of its own.
-const nestedEngine = `"features": {"ghcr.io/hansehart/devcontainer-features/docker-in-docker:4": {}}`
+const nestedEngine = `"features": {"ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:5": {}}`
 
 // ANestedEngine gives the test's home the docker-in-docker feature, so its cage runs a rootless engine of its own.
 func ANestedEngine(tb testing.TB) {

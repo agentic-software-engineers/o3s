@@ -13,10 +13,10 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/proxy"
-	"github.com/hansehart/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/service"
 )
 
 // livePoll is how often a test's live view looks for changed files.

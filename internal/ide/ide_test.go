@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/ide"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/ide"
 )
 
 // The URI names the host's folder in hex, the SSH host VS Code reaches it through, and the workspace inside the cage,

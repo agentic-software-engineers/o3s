@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hansehart/o3s/internal/paths"
-	"github.com/hansehart/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // errExit carries the exit code of a command that ran in the VM and failed, so o3s fails with it too.

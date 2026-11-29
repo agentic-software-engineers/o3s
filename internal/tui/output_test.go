@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // blockedHint is an error wider than a usual screen, which ends in the command a user copies.

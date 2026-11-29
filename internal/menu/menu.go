@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // Home is what the menu knows about the home it runs in when it starts, and where it asks the stores.

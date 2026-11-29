@@ -6,10 +6,10 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // Dir is the folder every home of the tests lives in.

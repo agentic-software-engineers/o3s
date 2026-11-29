@@ -5,8 +5,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // parseFor reads how long a host stays open, a duration the allowlist turns away being a usage error.

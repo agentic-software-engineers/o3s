@@ -1,6 +1,6 @@
 package menu
 
-import "github.com/hansehart/o3s/internal/vm"
+import "github.com/agentic-software-engineers/o3s/internal/vm"
 
 // Values the cage view answers with.
 const (

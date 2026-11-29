@@ -13,9 +13,10 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/tailscale/hujson"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // anInitializedHome hands a test a folder o3s has just made into a home.
@@ -156,12 +157,9 @@ func TestInitPinsTheImagesToTheRelease(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ReadFile() = %v", err)
 		}
-		// Require both o3s images at the tag
-		for _, image := range []string{"ghcr.io/hansehart/o3s-cage:"} {
-			// Report an image at another tag
-			if !bytes.Contains(data, []byte("image: "+image+tt.tag+"\n")) {
-				t.Errorf("version %s: compose lacks %s%s", tt.version, image, tt.tag)
-			}
+		// Require the cage image at the tag
+		if want := "image: " + release.CageImage + ":" + tt.tag + "\n"; !bytes.Contains(data, []byte(want)) {
+			t.Errorf("version %s: compose lacks %s:%s", tt.version, release.CageImage, tt.tag)
 		}
 	}
 }

@@ -10,10 +10,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/project"
-	"github.com/hansehart/o3s/internal/workspace"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/project"
+	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
 // noAgent is the exit code the agent check gives where it fails to reach an agent.

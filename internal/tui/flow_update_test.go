@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/hansehart/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // An update that leaves the cli out confirms the parts left marked and keeps the menu running.

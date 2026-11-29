@@ -10,13 +10,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/host"
-	"github.com/hansehart/o3s/internal/paths"
-	"github.com/hansehart/o3s/internal/release"
-	"github.com/hansehart/o3s/internal/secrets"
-	"github.com/hansehart/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // newInit builds the command that makes the working folder a home, and prepares the host for it on every start.

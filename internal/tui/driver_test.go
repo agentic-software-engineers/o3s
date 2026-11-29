@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 )
 
 // Keys the driver presses beside the ones the tests share.

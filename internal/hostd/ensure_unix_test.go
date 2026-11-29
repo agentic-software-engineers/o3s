@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 )
 
 // stubborn stands in for a host process that takes every shutdown and stays all the same, until the process it names

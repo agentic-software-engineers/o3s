@@ -21,12 +21,12 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/hansehart/o3s/internal/certtest"
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/proxy"
-	"github.com/hansehart/o3s/internal/relay"
-	"github.com/hansehart/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/service"
 )
 
 // resolver answers every name with the fixture's address.

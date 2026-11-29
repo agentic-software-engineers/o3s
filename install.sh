@@ -3,7 +3,7 @@
 #        install.sh — installs the o3s binary, the devcontainer CLI it rebuilds the cage with, and Lima, which runs the home's VM
 #
 # SYNOPSIS
-#        curl -fsSL https://github.com/hansehart/o3s/releases/latest/download/install.sh | sh
+#        curl -fsSL https://github.com/agentic-software-engineers/o3s/releases/latest/download/install.sh | sh
 #        sh install.sh [--rc | --version <X.Y.Z[-rc.N]>] [--no-devcontainer] [--no-lima]
 #
 # DESCRIPTION
@@ -29,7 +29,7 @@
 #        o3s init, .github/workflows/publish.yaml
 set -eu
 
-repo="hansehart/o3s"
+repo="agentic-software-engineers/o3s"
 signer="${repo}/.github/workflows/publish.yaml"
 
 # The devcontainer CLI's installer at a pinned tag, and the checksum it has there.

@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hansehart/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
 // Live keeps the latest snapshot of the home's files, and reads them again whenever one of them changes.

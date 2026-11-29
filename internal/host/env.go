@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // Marker reads the placeholder a home's cage sends in place of every secret, and empty for a home that lacks one.

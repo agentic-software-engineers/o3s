@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // listing is a policy that opens the fixture's host on the HTTPS port.

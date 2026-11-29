@@ -8,10 +8,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // cageImage is the name a home's stack runs its cage under, outside a release.
-const cageImage = "ghcr.io/hansehart/o3s-cage:latest"
+const cageImage = release.CageImage + ":latest"
 
 // revisionLabel is the OCI label the cage image carries the commit it was built from in.
 const revisionLabel = "org.opencontainers.image.revision"

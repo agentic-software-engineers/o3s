@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // An empty or unknown command line, or a command with the wrong arguments, is turned away with the usage.

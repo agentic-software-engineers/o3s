@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // An option's edit saves at once and lands back on the options view at the option's row.

@@ -10,7 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 )
 
 // Limits the CLI keeps a host process running with.

@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/host"
-	"github.com/hansehart/o3s/internal/paths"
-	"github.com/hansehart/o3s/internal/secrets"
-	"github.com/hansehart/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/service"
 )
 
 // ServeOptions are what the host process runs with.

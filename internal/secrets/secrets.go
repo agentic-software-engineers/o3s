@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // File is the name of the secrets file.

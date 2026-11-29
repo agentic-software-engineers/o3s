@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
 
 // aStoreWithTheTool hands a test a registry whose store offers the tool, and the tool's id there.

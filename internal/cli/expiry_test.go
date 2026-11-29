@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // A duration reads as seconds alone or in Go's form, and anything else as zero time.

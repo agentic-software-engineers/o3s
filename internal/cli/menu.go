@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/devcontainer"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/tui"
-	"github.com/hansehart/o3s/internal/update"
-	"github.com/hansehart/o3s/internal/vm"
-	"github.com/hansehart/o3s/internal/words"
-	"github.com/hansehart/o3s/internal/workspace"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/tui"
+	"github.com/agentic-software-engineers/o3s/internal/update"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
 // runMenu shows the menu in its own screen, running each dialog's commands as this binary, until the user leaves.

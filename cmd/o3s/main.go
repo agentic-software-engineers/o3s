@@ -5,7 +5,8 @@ import (
 	"context"
 	"os"
 
-	"github.com/hansehart/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // version is the version a release build sets.
@@ -16,6 +17,6 @@ var cageDigest string
 
 func main() {
 	cli.Version = version
-	cli.Digests = map[string]string{"ghcr.io/hansehart/o3s-cage": cageDigest}
+	cli.Digests = map[string]string{release.CageImage: cageDigest}
 	os.Exit(cli.Run(context.Background(), os.Args[1:], cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}))
 }

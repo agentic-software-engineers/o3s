@@ -24,7 +24,7 @@ x-proxy: &proxy http://127.0.0.1:3128
 services:
   # The dev container the work happens in, reaching the internet through the host's o3s process alone.
   cage:
-    image: ghcr.io/hansehart/o3s-cage:latest
+    image: ghcr.io/agentic-software-engineers/o3s-cage:latest
     # Each release pins its own tag, so pull the cage image when absent
     pull_policy: missing
     env_file: .env

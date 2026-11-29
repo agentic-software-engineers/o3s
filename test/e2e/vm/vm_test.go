@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, confines the cage

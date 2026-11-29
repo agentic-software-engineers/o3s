@@ -10,7 +10,7 @@ import (
 
 	"github.com/tailscale/hujson"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 )
 
 // ErrListed marks a folder the workspace lists already.

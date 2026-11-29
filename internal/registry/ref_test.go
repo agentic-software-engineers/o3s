@@ -5,8 +5,8 @@ import (
 	"path"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
 )
 
 // A feature id splits into its store, its package and the tag it names.

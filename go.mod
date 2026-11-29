@@ -1,4 +1,4 @@
-module github.com/hansehart/o3s
+module github.com/agentic-software-engineers/o3s
 
 go 1.27
 

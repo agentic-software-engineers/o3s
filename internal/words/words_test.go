@@ -3,8 +3,8 @@ package words_test
 import (
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // A count takes the singular for one and the plural otherwise.

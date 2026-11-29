@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // A host whose kernel lost the cage's profile still raises a cage the kernel confines.

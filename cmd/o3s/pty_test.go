@@ -9,7 +9,7 @@ import (
 
 	"github.com/rogpeppe/go-internal/testscript"
 
-	"github.com/hansehart/o3s/internal/ptytest"
+	"github.com/agentic-software-engineers/o3s/internal/ptytest"
 )
 
 // sessionKey is where a script keeps its session among the values testscript hands its commands.

@@ -30,8 +30,8 @@ grep '"path": "/home/ubuntu/projects/gitlab.com/group/sub/app"' home.code-worksp
 rm $WORK/no-agent
 
 # An HTTPS URL clones as given, over the port the allowlist opens for it
-exec o3s project add https://github.com/hansehart/devcontainer-features
-grep 'exec --workspace-folder '$WORK'/home --container-id cage-id git clone https://github.com/hansehart/devcontainer-features /home/ubuntu/projects/github.com/hansehart/devcontainer-features$' $WORK/devcontainer.log
+exec o3s project add https://github.com/agentic-software-engineers/devcontainer-features
+grep 'exec --workspace-folder '$WORK'/home --container-id cage-id git clone https://github.com/agentic-software-engineers/devcontainer-features /home/ubuntu/projects/github.com/agentic-software-engineers/devcontainer-features$' $WORK/devcontainer.log
 
 # A clone git turns down leaves the workspace as it was
 exec o3s firewall add example.com --port 22

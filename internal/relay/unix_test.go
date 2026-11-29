@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // socketDir hands a test a short folder for sockets, since a socket's path has to fit the kernel's small limit.
