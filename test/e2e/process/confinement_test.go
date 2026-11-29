@@ -161,6 +161,31 @@ func TestAProcOnAnotherProcFolderKeepsTheMaskedFilesDenied(t *testing.T) {
 	}
 }
 
+// The nested engine pulls an image through the cage's proxy, from a registry the firewall lets through.
+func TestTheNestedEnginePullsThroughTheProxy(t *testing.T) {
+	stacktest.ANestedEngine(t)
+	// Let the registry and its blob store through, as a home that pulls images does
+	for _, host := range []string{"*.docker.io", "production.cloudfront.docker.com"} {
+		// Stop when the firewall keeps a host closed
+		if _, err := stacktest.O3s(t, "firewall", "add", host, "--port", "443"); err != nil {
+			t.Fatalf("Setup: o3s firewall add %s = %v", host, err)
+		}
+	}
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+
+	out, err := stacktest.ContainerExecAs(t, raised.ContainerID, "ubuntu", "sh", "-c",
+		"for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done; docker pull -q hello-world")
+
+	// Require the image pulled through the proxy
+	if err != nil {
+		t.Errorf("docker pull hello-world in the cage = %q, %v, want the image pulled", out, err)
+	}
+}
+
 // The nested engine runs a container, whose procfs it mounts under the profile.
 func TestTheNestedEngineRunsAContainer(t *testing.T) {
 	stacktest.ANestedEngine(t)
