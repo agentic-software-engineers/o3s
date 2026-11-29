@@ -235,13 +235,13 @@ func prepare(cmd *cobra.Command, dir string) error {
 	if c, err := config.Load(dir); err == nil && c.Isolation == config.Process {
 		warn(cmd.ErrOrStderr(), `the home runs without its VM, remove "isolation" from o3s.json to go back to the secure default`)
 	}
-	profile, err := appArmorProfile(cmd, dir)
+	cage, err := cageRuntime(cmd, dir)
 	// Hand back a cage that would lack the confinement it asks for
 	if err != nil {
 		return err
 	}
 	// Load the cage's own profile where the cage runs with it
-	if profile == cageProfile {
+	if cage.AppArmorProfile == cageProfile {
 		note, err := host.Profile(cmd.Context(), filepath.Join(dir, ".devcontainer", "apparmor.conf"))
 		// Hand back a profile that fails to read
 		if err != nil {
@@ -261,7 +261,7 @@ func prepare(cmd *cobra.Command, dir string) error {
 		warn(cmd.ErrOrStderr(), "%s is already an o3s home, and o3s runs one home per machine for now", other)
 	}
 	// Hand back values compose reads that stay unwritten
-	if err := host.Env(dir, profile); err != nil {
+	if err := host.Env(dir, cage); err != nil {
 		return err
 	}
 	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
@@ -311,6 +311,27 @@ func nextSteps(out io.Writer) {
 	_ = w.Flush()
 }
 
+// cageRuntime picks how the cage runs. Where Docker offers Sysbox, the cage runs in a user namespace of its own, its
+// processes keep the privileges they start with, and Sysbox's isolation stands in for AppArmor. Elsewhere it runs under runc
+// with its own AppArmor profile, and exec grants the file capabilities the nested engine's id-mapping helpers hold.
+func cageRuntime(cmd *cobra.Command, dir string) (host.Cage, error) {
+	sysbox, err := host.DaemonSysbox(cmd.Context())
+	// Hand back the error that reading the runtimes meets
+	if err != nil {
+		return host.Cage{}, err
+	}
+	// Run the cage under Sysbox where Docker offers it
+	if sysbox {
+		return host.Cage{Runtime: host.SysboxRuntime, AppArmorProfile: config.Unconfined, NoNewPrivileges: true}, nil
+	}
+	profile, err := appArmorProfile(cmd, dir)
+	// Hand back the error that picking the profile meets
+	if err != nil {
+		return host.Cage{}, err
+	}
+	return host.Cage{Runtime: "runc", AppArmorProfile: profile}, nil
+}
+
 // cageProfile is the AppArmor profile the stack ships for the cage.
 const cageProfile = "o3s-cage"
 
@@ -328,7 +349,7 @@ func appArmorProfile(cmd *cobra.Command, dir string) (string, error) {
 		return config.Unconfined, nil
 	}
 	confines, err := host.DaemonAppArmor(cmd.Context())
-	// Hand back a daemon whose security options stay unknown
+	// Hand back the error that reading the security options meets
 	if err != nil {
 		return "", err
 	}

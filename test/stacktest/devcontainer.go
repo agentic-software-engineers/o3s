@@ -113,10 +113,10 @@ func ContainerExecAs(tb testing.TB, id, user string, command ...string) (string,
 // featuresLine is the empty feature list a fresh home's config holds.
 const featuresLine = `"features": {}`
 
-// nestedEngine is the feature that gives the cage a rootless engine of its own.
-const nestedEngine = `"features": {"ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:5": {}}`
+// nestedEngine is the feature that gives the cage an engine of its own, rootless or rootful as the runtime allows.
+const nestedEngine = `"features": {"ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:6": {}}`
 
-// ANestedEngine gives the test's home the docker-in-docker feature, so its cage runs a rootless engine of its own.
+// ANestedEngine gives the test's home the docker-in-docker feature, so its cage runs an engine of its own.
 func ANestedEngine(tb testing.TB) {
 	tb.Helper()
 	path := filepath.Join(aHome(tb), ".devcontainer", "devcontainer.json")

@@ -126,7 +126,7 @@ func (u *user) command(tty bool, args ...string) (string, []string) {
 }
 
 // carried are the variables a session over SSH carries to o3s beside its own XDG_ and O3S_ ones.
-var carried = []string{"PATH", "DOCKER_HOST", "HTTPS_PROXY", "BUILDX_BAKE_ENTITLEMENTS_FS"}
+var carried = []string{"PATH", "HTTPS_PROXY", "BUILDX_BAKE_ENTITLEMENTS_FS"}
 
 // quote quotes a word for a POSIX shell.
 func quote(s string) string {

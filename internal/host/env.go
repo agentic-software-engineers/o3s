@@ -24,8 +24,20 @@ func envFile(home string) string {
 	return filepath.Join(home, ".devcontainer", ".env")
 }
 
-// Env writes the values compose reads at create time, the cage's AppArmor profile among them, keeping the marker the cage already holds.
-func Env(home, appArmorProfile string) error {
+// SysboxRuntime is the runtime that runs a container in a user namespace of its own, with emulated /proc and /sys.
+const SysboxRuntime = "sysbox-runc"
+
+// Cage is how the cage runs: the runtime that starts it, the AppArmor profile it runs under, and whether its processes
+// keep the privileges they start with.
+type Cage struct {
+	Runtime         string
+	AppArmorProfile string
+	NoNewPrivileges bool
+}
+
+// Env writes the values compose reads at create time, the cage's runtime and confinement among them, keeping the marker
+// the cage already holds.
+func Env(home string, cage Cage) error {
 	path := envFile(home)
 	marker := markerIn(path)
 	// Draw a new marker where the home lacks one
@@ -42,7 +54,9 @@ func Env(home, appArmorProfile string) error {
 	fmt.Fprintln(&buf)
 	fmt.Fprintf(&buf, "O3S_MARKER=%s\n", marker)
 	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), paths.CageSockets(home))
-	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", appArmorProfile)
+	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
+	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
+	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
 	return atomicfile.Write(path, buf.Bytes(), 0o644)
 }
 

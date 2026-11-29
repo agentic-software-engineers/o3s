@@ -89,7 +89,7 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	t.Run("confines the cage with its own profile", func(t *testing.T) {
+	t.Run("runs the cage under Sysbox in a user namespace of its own", func(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder .`)
 		// Stop when the stack fails to come up in the VM
 		if err != nil {
@@ -100,24 +100,29 @@ func TestTheHomesVM(t *testing.T) {
 		if id == nil {
 			t.Fatalf("devcontainer up in the VM names no container\n%s", out)
 		}
-		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "cat", "/proc/self/attr/current")
-		// Require the cage to run under its profile in enforce mode
-		if err != nil || strings.TrimSpace(out) != "o3s-cage (enforce)" {
-			t.Errorf("cage confinement = %v, %q, want o3s-cage (enforce)", err, out)
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "inspect", "--format", "{{.HostConfig.Runtime}}", id[1])
+		// Require the runtime the VM offers for the cage
+		if err != nil || strings.TrimSpace(out) != "sysbox-runc" {
+			t.Errorf("cage runtime = %v, %q, want sysbox-runc", err, out)
 		}
-		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "cat", "/proc/1/status")
-		held, capErr := stacktest.Holds(out, stacktest.CapNetAdmin)
-		// Require the cage to have dropped NET_ADMIN, which leaves its routes to the network it sits on
-		if err != nil || capErr != nil || held {
-			t.Errorf("cage holds CAP_NET_ADMIN = %t, %v, %v, want it dropped", held, err, capErr)
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "awk", "$1 == 0 { print $2 }", "/proc/self/uid_map")
+		// Require root in the cage to map to an unprivileged id in the VM
+		if err != nil || strings.TrimSpace(out) == "" || strings.TrimSpace(out) == "0" {
+			t.Errorf("the cage's root maps to VM id %q, %v, want an unprivileged one", out, err)
 		}
-		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "sh", "-c", `ip route replace default via "$(ip route show default | awk '{print $3}')"`)
-		// Require the kernel to refuse the cage a change of its default route
-		if err == nil {
-			t.Errorf("ip route replace default in the cage succeeded\n%s\nwant it refused", out)
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "awk", "/^NoNewPrivs:/ { print $2 }", "/proc/1/status")
+		// Require the cage's processes to keep the privileges they start with
+		if err != nil || strings.TrimSpace(out) != "1" {
+			t.Errorf("the cage's NoNewPrivs = %v, %q, want 1", err, out)
+		}
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "sh", "-c", `ip -o link show | awk -F': ' '{ print $2 }'`)
+		// Require the loopback as the cage's one network device, its way out held by the host process, read from the kernel
+		// over netlink, since Sysbox's /sys/class/net shows the VM's devices
+		if err != nil || strings.TrimSpace(out) != "lo" {
+			t.Errorf("the cage's network devices = %v, %q, want lo alone", err, out)
 		}
 		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "ps", "--format", `{{.Label "com.docker.compose.service"}}`)
-		// Require the cage as the stack's one running service, its way out held by the host process
+		// Require the cage as the stack's one running service
 		if err != nil || strings.TrimSpace(out) != "cage" {
 			t.Errorf("docker ps in the VM = %v\n%s\nwant the cage running alone", err, out)
 		}
