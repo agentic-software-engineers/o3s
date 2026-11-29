@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // CLI is the part of an update that names o3s's own binary.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // Values the firewall's view and its host's detail answer with.

@@ -10,9 +10,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // newFirewall builds the commands that show, allow and remove hosts.

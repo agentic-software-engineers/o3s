@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/ptytest"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/ptytest"
 )
 
 // Answer gives the question on the screen the answer a path of the menu holds, the way a user does, reading what the

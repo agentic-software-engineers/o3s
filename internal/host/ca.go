@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 )
 
 // keyBits is the size of the CA's RSA key.

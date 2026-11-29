@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/devcontainer"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
 )
 
 // Plan is everything an update changes in a home, and what it leaves for want of a store.

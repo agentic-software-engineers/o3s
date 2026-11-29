@@ -18,9 +18,9 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/dns"
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/dns"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // queryID is the ID every test query carries.

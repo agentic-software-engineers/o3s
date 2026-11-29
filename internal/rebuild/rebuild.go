@@ -8,7 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // CLI finds o3s's own devcontainer CLI, or one on PATH, and reports whether the host holds one.

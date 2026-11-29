@@ -7,7 +7,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/hansehart/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // text takes a line, shown or hidden, starting from the question's default where it is shown, and reads it as the

@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/menu/menutest"
-	"github.com/hansehart/o3s/internal/tui/screentest"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
 )
 
 // instant are the commands that run at once, each because undoing it is as quick as doing it, or because it leaves

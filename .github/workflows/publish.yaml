@@ -44,7 +44,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/hansehart/${{ matrix.name }}
+          images: ghcr.io/agentic-software-engineers/${{ matrix.name }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -102,7 +102,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           for image in cage; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/hansehart/o3s-${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/o3s-${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
             echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
             echo "${image}=${digest}" >> "${GITHUB_OUTPUT}"
           done
@@ -150,8 +150,8 @@ jobs:
           cd "$(mktemp -d)"
           "${HOME}/.local/bin/o3s-${TAG#v}" init --dangerously-skip-vm >/dev/null
           for image in cage; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/hansehart/o3s-${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
-            grep -q "image: ghcr.io/hansehart/o3s-${image}:${TAG#v}@${digest}$" .devcontainer/compose.yaml
+            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/o3s-${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+            grep -q "image: ghcr.io/agentic-software-engineers/o3s-${image}:${TAG#v}@${digest}$" .devcontainer/compose.yaml
           done
 
       # require a fresh home on this runner on the latest release to be up to date, which reads the real latest release

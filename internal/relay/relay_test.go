@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // serving runs the relay for the rest of the test and stops it once the test ends.

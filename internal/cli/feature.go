@@ -11,12 +11,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/devcontainer"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/secrets"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // newFeature builds the commands that show, add, configure, order and remove the features the cage installs,

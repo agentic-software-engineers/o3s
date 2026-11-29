@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/hostd"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/paths"
-	"github.com/hansehart/o3s/internal/restart"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/restart"
 )
 
 // The states a part of the stack on this machine is in.

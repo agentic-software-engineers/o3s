@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // show writes where the machine's VM stands.

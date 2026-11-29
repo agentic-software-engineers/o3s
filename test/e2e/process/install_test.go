@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/hansehart/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // pinned reads a value install.sh pins, by its variable's name.

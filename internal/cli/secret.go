@@ -12,10 +12,10 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/secrets"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // newSecret builds the commands that show, store and remove the values the proxy injects.

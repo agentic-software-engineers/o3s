@@ -79,10 +79,10 @@ services: {}
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [
     {
-      "id": "ghcr.io/devcontainers/features"
+      "id": "ghcr.io/agentic-software-engineers/devcontainer-features"
     },
     {
-      "id": "ghcr.io/hansehart/devcontainer-features"
+      "id": "ghcr.io/devcontainers/features"
     }
   ],
   "hosts": []

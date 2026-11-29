@@ -9,9 +9,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/hansehart/o3s/internal/dns"
-	"github.com/hansehart/o3s/internal/proxy"
-	"github.com/hansehart/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/dns"
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // defaultPoll is how often the service looks for changed files where its options leave the interval at zero.

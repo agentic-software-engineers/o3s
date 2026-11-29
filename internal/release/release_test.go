@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // latest is the release the releases page offers as the newest.
@@ -95,7 +95,7 @@ func TestFetchTurnsAwayATamperedBinary(t *testing.T) {
 func TestVerifyHintNamesThePublishWorkflow(t *testing.T) {
 	got := release.VerifyHint("/tmp/o3s")
 
-	want := "gh attestation verify /tmp/o3s --repo hansehart/o3s --signer-workflow hansehart/o3s/.github/workflows/publish.yaml"
+	want := "gh attestation verify /tmp/o3s --repo agentic-software-engineers/o3s --signer-workflow agentic-software-engineers/o3s/.github/workflows/publish.yaml"
 	// Report a command that checks against something else
 	if got != want {
 		t.Errorf("VerifyHint() = %q, want %q", got, want)

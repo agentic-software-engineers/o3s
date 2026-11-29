@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/dns"
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/dns"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // writeResolvConf puts the text where the reader looks for it.

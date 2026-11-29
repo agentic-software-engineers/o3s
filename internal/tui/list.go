@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/hansehart/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // rows is how many options a list shows at once where the screen leaves its height unset.

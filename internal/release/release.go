@@ -19,14 +19,20 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 )
 
 const (
-	// repo is where o3s is released.
-	repo = "hansehart/o3s"
+	// Owner is the organization that publishes o3s, its images and its features.
+	Owner = "agentic-software-engineers"
+	// Repo is where o3s is released.
+	Repo = Owner + "/o3s"
+	// CageImage is the image every home's cage starts from.
+	CageImage = "ghcr.io/" + Owner + "/o3s-cage"
+	// FeatureStore is the store of the features made for o3s.
+	FeatureStore = "ghcr.io/" + Owner + "/devcontainer-features"
 	// signer is the workflow that signs every release's build attestation.
-	signer = repo + "/.github/workflows/publish.yaml"
+	signer = Repo + "/.github/workflows/publish.yaml"
 )
 
 // ErrChecksum marks a download that differs from its line in the release's checksums.
@@ -38,7 +44,7 @@ func base() string {
 	if b := os.Getenv("O3S_RELEASES_URL"); b != "" {
 		return strings.TrimSuffix(b, "/")
 	}
-	return "https://github.com/" + repo + "/releases"
+	return "https://github.com/" + Repo + "/releases"
 }
 
 // Asset is the name a release gives the binary for this host.
@@ -142,7 +148,7 @@ func Bundle(ctx context.Context, folder, dir string) error {
 
 // VerifyHint is the command a user runs to check a binary's build attestation by hand.
 func VerifyHint(binary string) string {
-	return "gh attestation verify " + binary + " --repo " + repo + " --signer-workflow " + signer
+	return "gh attestation verify " + binary + " --repo " + Repo + " --signer-workflow " + signer
 }
 
 // Newer reports whether version a comes after version b by semver, a release candidate below the release it leads to.

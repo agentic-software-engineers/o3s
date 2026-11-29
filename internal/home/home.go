@@ -14,9 +14,9 @@ import (
 
 	"github.com/tailscale/hujson"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // ErrExists marks a folder that already holds a home.
@@ -38,7 +38,7 @@ const startHook = `"initializeCommand": "o3s init"`
 var Digests map[string]string
 
 // images are the images o3s publishes with each release.
-var images = []string{"ghcr.io/hansehart/o3s-cage"}
+var images = []string{release.CageImage}
 
 // Init writes a new home into a folder and hands back the paths it wrote.
 func Init(dir string) ([]string, error) {

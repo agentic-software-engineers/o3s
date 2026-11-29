@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
 )
 
 // catalogs reads the stores' catalogs in the background, once each for a run of the menu, so a view shows what is read

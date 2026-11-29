@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // A build that fails names the feature, every host it failed to reach once with the command that allows them, and the

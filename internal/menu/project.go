@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/project"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/project"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // create is the value the project view's create row answers with.
@@ -40,7 +40,7 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case len(picked) == 0:
 		return Question{}, true
 	case picked[0] == add && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repositories", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "hansehart/o3s  gitlab.com/group/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "Repositories", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "agentic-software-engineers/o3s  gitlab.com/group/app", Check: checkRepos}, false
 	case picked[0] == add:
 		return openFirst(h, a)
 	case picked[0] == create:

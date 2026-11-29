@@ -9,13 +9,13 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/devcontainer"
-	"github.com/hansehart/o3s/internal/fixture"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/menu"
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
 
 // The menu knows every secret the home names or stores, whether it holds a value, and the home's stores, the clock,

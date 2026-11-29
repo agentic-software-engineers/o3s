@@ -1954,7 +1954,7 @@ project / Add a project
 
 Repositories
 owner/repo, host/owner/repo or a git URL. Several, separated by spaces.
-e.g. hansehart/o3s  gitlab.com/group/app
+e.g. agentic-software-engineers/o3s  gitlab.com/group/app
 ❯
 
 enter continue · esc cancel

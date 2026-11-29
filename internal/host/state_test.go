@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // A home's state folder names the home and holds a socket folder private to the user.

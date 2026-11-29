@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // HomeState makes the folder o3s keeps for a home, with the record that names it.

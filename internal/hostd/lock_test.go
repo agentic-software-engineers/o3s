@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 )
 
 // A second hold on a held lock is refused at once, and taken once the first lets go.

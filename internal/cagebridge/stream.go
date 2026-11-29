@@ -7,7 +7,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/hansehart/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // Stream carries every connection the listener takes to the socket and back, until the context ends.

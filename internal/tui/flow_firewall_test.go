@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // A host line the firewall fails to read stays on the screen with the rule it breaks, and the fixed line goes on.

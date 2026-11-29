@@ -54,13 +54,13 @@ echo "$EXAMPLE_TOKEN" | o3s secret add EXAMPLE_TOKEN
 **feature store**
 ```sh
 # Selects where the cage's tools come from, curated, reproducible and locked down
-o3s feature store add ghcr.io/hansehart/devcontainer-features
+o3s feature store add ghcr.io/agentic-software-engineers/devcontainer-features
 ```
 
 **feature**
 ```sh
 # Installs a tool properly, pinned and wired to its hosts, env and config
-o3s feature add ghcr.io/hansehart/devcontainer-features/claude-code
+o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/claude-code
 ```
 
 **project**
@@ -87,7 +87,7 @@ o3s update
 
 1. Install o3s.
    ```sh
-   curl -fsSL https://github.com/hansehart/o3s/releases/latest/download/install.sh | sh
+   curl -fsSL https://github.com/agentic-software-engineers/o3s/releases/latest/download/install.sh | sh
    ```
 2. Create your home.
    ```sh
@@ -123,28 +123,28 @@ Your security model lives in one file, which hosts the cage reaches and which se
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [
     { "id": "ghcr.io/devcontainers/features" },
-    { "id": "ghcr.io/hansehart/devcontainer-features" }
+    { "id": "ghcr.io/agentic-software-engineers/devcontainer-features" }
   ],
   "hosts": [
     // yours
     { "name": "github.com", "ports": [22, 443], "by": ["user"] },
 
     // claude-code
-    { "name": "api.anthropic.com", "ports": [443], "secret": "ANTHROPIC_API_KEY", "inject": ["header"], "by": ["ghcr.io/hansehart/devcontainer-features/claude-code"] },
-    { "name": "platform.claude.com", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/claude-code"] },
+    { "name": "api.anthropic.com", "ports": [443], "secret": "ANTHROPIC_API_KEY", "inject": ["header"], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] },
+    { "name": "platform.claude.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] },
 
     // docker-in-docker
-    { "name": "*.docker.io", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/docker-in-docker"] },
-    { "name": "production.cloudfront.docker.com", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/docker-in-docker"] },
+    { "name": "*.docker.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"] },
+    { "name": "production.cloudfront.docker.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"] },
 
     // go
-    { "name": "proxy.golang.org", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/go"] },
-    { "name": "sum.golang.org", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/go"] },
+    { "name": "proxy.golang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] },
+    { "name": "sum.golang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] },
 
     // rust
-    { "name": "index.crates.io", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/rust"] },
-    { "name": "static.crates.io", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/rust"] },
-    { "name": "static.rust-lang.org", "ports": [443], "by": ["ghcr.io/hansehart/devcontainer-features/rust"] }
+    { "name": "index.crates.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] },
+    { "name": "static.crates.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] },
+    { "name": "static.rust-lang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] }
   ]
 }
 ```
@@ -174,17 +174,17 @@ Fail fast, fix faster, ship fastest. Your agents see every repository at once, t
 ```json
 {
   "features": {
-    "ghcr.io/hansehart/devcontainer-features/claude-code:3": {
-      "stateDir": "/home/ubuntu/features/ghcr.io/hansehart/devcontainer-features/claude-code"
+    "ghcr.io/agentic-software-engineers/devcontainer-features/claude-code:3": {
+      "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"
     },
-    "ghcr.io/hansehart/devcontainer-features/docker-in-docker:4": {
-      "stateDir": "/home/ubuntu/features/ghcr.io/hansehart/devcontainer-features/docker-in-docker"
+    "ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:5": {
+      "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"
     },
-    "ghcr.io/hansehart/devcontainer-features/go:2": {
-      "stateDir": "/home/ubuntu/features/ghcr.io/hansehart/devcontainer-features/go"
+    "ghcr.io/agentic-software-engineers/devcontainer-features/go:2": {
+      "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/go"
     },
-    "ghcr.io/hansehart/devcontainer-features/rust:2": {
-      "stateDir": "/home/ubuntu/features/ghcr.io/hansehart/devcontainer-features/rust"
+    "ghcr.io/agentic-software-engineers/devcontainer-features/rust:2": {
+      "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/rust"
     }
   }
 }

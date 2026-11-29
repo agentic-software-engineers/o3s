@@ -8,12 +8,12 @@ import (
 	"io"
 	"os"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/secrets"
-	"github.com/hansehart/o3s/internal/tui"
-	"github.com/hansehart/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/tui"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // ErrUsage marks a command line with missing or malformed arguments.

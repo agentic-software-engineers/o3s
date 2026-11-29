@@ -19,7 +19,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/hansehart/o3s/internal/cagebridge"
+	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 )
 
 // Where the bridge listens and finds the host's sockets by default.

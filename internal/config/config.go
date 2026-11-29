@@ -10,7 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 const (
@@ -95,7 +96,7 @@ type Change struct {
 // New hands back the settings of a new home, with both feature stores and an empty host list.
 func New() Config {
 	return Config{
-		Stores: []Store{{ID: "ghcr.io/devcontainers/features"}, {ID: "ghcr.io/hansehart/devcontainer-features"}},
+		Stores: []Store{{ID: release.FeatureStore}, {ID: "ghcr.io/devcontainers/features"}},
 		Hosts:  []Host{},
 	}
 }

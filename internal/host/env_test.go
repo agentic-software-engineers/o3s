@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // The values compose reads name the cage's socket folder and keep the marker the cage already holds.

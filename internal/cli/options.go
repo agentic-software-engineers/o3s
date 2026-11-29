@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/registry"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // given is one option the command line sets, for the feature it names or for whichever feature offers it.

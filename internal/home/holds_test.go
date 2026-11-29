@@ -3,7 +3,7 @@ package home_test
 import (
 	"testing"
 
-	"github.com/hansehart/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/home"
 )
 
 // A home that would hold one of the host's own folders is named, and a folder beside them is fine.

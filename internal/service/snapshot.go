@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/proxy"
-	"github.com/hansehart/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // Files names the home's files the service reads.

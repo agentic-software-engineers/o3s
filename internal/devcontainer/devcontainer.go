@@ -12,7 +12,7 @@ import (
 
 	"github.com/tailscale/hujson"
 
-	"github.com/hansehart/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 )
 
 // File is where an o3s home keeps its dev container config.

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hansehart/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // The set's own import path, which production code leaves alone.
-const self = "github.com/hansehart/o3s/internal/fixture"
+const self = "github.com/agentic-software-engineers/o3s/internal/fixture"
 
 // A test script reads every value of the set, each by a name of its own.
 func TestEnvHandsOnEveryValue(t *testing.T) {

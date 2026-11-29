@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hansehart/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // template describes the machine every home's VM boots from.

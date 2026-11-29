@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 var (

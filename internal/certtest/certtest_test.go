@@ -5,7 +5,7 @@ import (
 	"crypto/x509"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/certtest"
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
 )
 
 // The CA is a root its pool trusts, made to sign server certificates.

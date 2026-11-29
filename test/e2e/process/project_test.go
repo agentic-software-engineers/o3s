@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/test/stacktest"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // helloWorld is a small public repository, which the cage clones over HTTPS through the host process.

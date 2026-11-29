@@ -15,14 +15,14 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hansehart/o3s/internal/config"
-	"github.com/hansehart/o3s/internal/home"
-	"github.com/hansehart/o3s/internal/ide"
-	"github.com/hansehart/o3s/internal/paths"
-	"github.com/hansehart/o3s/internal/rebuild"
-	"github.com/hansehart/o3s/internal/restart"
-	"github.com/hansehart/o3s/internal/vm"
-	"github.com/hansehart/o3s/internal/words"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/ide"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/rebuild"
+	"github.com/agentic-software-engineers/o3s/internal/restart"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // newCage builds the commands that show the home's cage, start, stop and remove it, and step into it.
