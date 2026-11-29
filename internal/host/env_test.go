@@ -18,12 +18,12 @@ func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Stop when the first run fails
-	if err := Env(home, "o3s-cage"); err != nil {
+	if err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
 		t.Fatalf("Env() = %v", err)
 	}
 	first, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 
-	err := Env(home, "o3s-cage")
+	err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Stop when the second run fails
 	if err != nil {
@@ -47,7 +47,7 @@ func TestMarkerReadsTheMarkerTheHomeHolds(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750)
 	before := Marker(home)
 	// Stop when the env file stays unwritten
-	if err := Env(home, "o3s-cage"); err != nil {
+	if err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
 		t.Fatalf("Setup: Env() = %v", err)
 	}
 	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
@@ -57,5 +57,37 @@ func TestMarkerReadsTheMarkerTheHomeHolds(t *testing.T) {
 	// Require empty first, then the marker the file holds
 	if before != "" || got == "" || !strings.Contains(string(data), "O3S_MARKER="+got+"\n") {
 		t.Errorf("Marker before = %q, after = %q, want empty then the file's marker:\n%s", before, got, data)
+	}
+}
+
+// The values compose reads name the cage's runtime and whether it gains privileges, as the cage asks.
+func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
+	tests := []struct {
+		name string
+		cage Cage
+		want []string
+	}{
+		{"a cage under Sysbox", Cage{Runtime: "sysbox-runc", AppArmorProfile: "unconfined", NoNewPrivileges: true},
+			[]string{"O3S_RUNTIME=sysbox-runc\n", "O3S_APPARMOR_PROFILE=unconfined\n", "O3S_NO_NEW_PRIVILEGES=true\n"}},
+		{"a cage under runc", Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"},
+			[]string{"O3S_RUNTIME=runc\n", "O3S_APPARMOR_PROFILE=o3s-cage\n", "O3S_NO_NEW_PRIVILEGES=false\n"}},
+	}
+	// Write the values for every cage
+	for _, tt := range tests {
+		home := t.TempDir()
+		// Stop when the stack folder fails to appear
+		if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+
+		err := Env(home, tt.cage)
+
+		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+		// Require every value the cage asks for
+		for _, want := range tt.want {
+			if err != nil || !strings.Contains(string(data), want) {
+				t.Errorf("%s: Env() = %v, lacks %q:\n%s", tt.name, err, want, data)
+			}
+		}
 	}
 }

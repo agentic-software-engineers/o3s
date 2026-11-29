@@ -169,7 +169,7 @@ Several agents work side by side, each on its own branch or worktree. Everything
 
 ### Velocity
 
-Fail fast, fix faster, ship fastest. Your agents see every repository at once, the best context they can get. With rootless Docker and minikube they run your whole stack inside the cage, break it and bring it back without touching anything real.
+Fail fast, fix faster, ship fastest. Your agents see every repository at once, the best context they can get. With Docker, Compose and Kubernetes inside the cage they run your whole stack there, break it and bring it back without touching anything real.
 
 ```json
 {
@@ -177,7 +177,7 @@ Fail fast, fix faster, ship fastest. Your agents see every repository at once, t
     "ghcr.io/agentic-software-engineers/devcontainer-features/claude-code:3": {
       "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"
     },
-    "ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:5": {
+    "ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:6": {
       "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"
     },
     "ghcr.io/agentic-software-engineers/devcontainer-features/go:2": {

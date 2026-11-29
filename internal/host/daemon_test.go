@@ -25,7 +25,7 @@ func TestDaemonAppArmorAsksDocker(t *testing.T) {
 		want          bool
 	}{
 		{"a daemon with AppArmor", `["name=apparmor","name=seccomp,profile=builtin","name=cgroupns"]`, true},
-		{"a daemon without it", `["name=seccomp,profile=builtin","name=cgroupns"]`, false},
+		{"a daemon with runc alone", `["name=seccomp,profile=builtin","name=cgroupns"]`, false},
 	}
 	// Ask every daemon
 	for _, tt := range tests {
@@ -62,12 +62,46 @@ func TestEnvNamesTheProfile(t *testing.T) {
 			t.Fatalf("Setup: %v", err)
 		}
 
-		err := Env(home, profile)
+		err := Env(home, Cage{Runtime: "runc", AppArmorProfile: profile})
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require the profile among the values
 		if err != nil || !strings.Contains(string(data), "O3S_APPARMOR_PROFILE="+profile+"\n") {
 			t.Errorf("Env(%s) = %v:\n%s", profile, err, data)
 		}
+	}
+}
+
+// The daemon's runtimes say whether it offers Sysbox.
+func TestDaemonSysboxAsksDocker(t *testing.T) {
+	tests := []struct {
+		name, runtimes string
+		want           bool
+	}{
+		{"a daemon with Sysbox", `{"io.containerd.runc.v2":{"path":"runc"},"runc":{"path":"runc"},"sysbox-runc":{"path":"/usr/bin/sysbox-runc"}}`, true},
+		{"a daemon with runc alone", `{"io.containerd.runc.v2":{"path":"runc"},"runc":{"path":"runc"}}`, false},
+	}
+	// Ask every daemon
+	for _, tt := range tests {
+		aDaemon(t, "echo '"+tt.runtimes+"'")
+
+		got, err := DaemonSysbox(t.Context())
+
+		// Report an answer that differs
+		if err != nil || got != tt.want {
+			t.Errorf("%s: DaemonSysbox() = %v, %v, want %v", tt.name, got, err, tt.want)
+		}
+	}
+}
+
+// A daemon out of reach is an error that names Docker.
+func TestDaemonSysboxNamesADaemonOutOfReach(t *testing.T) {
+	aDaemon(t, "echo 'Cannot connect to the Docker daemon' >&2; exit 1")
+
+	_, err := DaemonSysbox(t.Context())
+
+	// Require an error that names Docker
+	if err == nil || !strings.Contains(err.Error(), "Docker") {
+		t.Errorf("DaemonSysbox() = %v, want an error naming Docker", err)
 	}
 }
