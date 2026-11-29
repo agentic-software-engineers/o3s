@@ -73,6 +73,22 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
+	t.Run("offers the Sysbox runtime", func(t *testing.T) {
+		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "info", "--format", "{{json .Runtimes}}")
+		// Require the runtime that runs the cage in a user namespace of its own
+		if err != nil || !strings.Contains(out, `"sysbox-runc"`) {
+			t.Errorf("o3s cage shell --vm -- docker info --format {{json .Runtimes}} = %v, %q, want sysbox-runc among them", err, out)
+		}
+	})
+
+	t.Run("gives its user an id a container user namespace maps", func(t *testing.T) {
+		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "id", "-u")
+		// Require the one id every host gets, inside the range a container user namespace maps
+		if err != nil || strings.TrimSpace(out) != "1000" {
+			t.Errorf("o3s cage shell --vm -- id -u = %v, %q, want 1000", err, out)
+		}
+	})
+
 	t.Run("confines the cage with its own profile", func(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder .`)
 		// Stop when the stack fails to come up in the VM

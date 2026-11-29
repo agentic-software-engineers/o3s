@@ -10,6 +10,14 @@ images:
 # Reach the host over the network alone
 plain: true
 
+# The guest user, at one id on every host, inside the range a container user namespace maps
+user:
+  uid: 1000
+
+# The pinned releases the provisioning installs
+param:
+  SysboxVersion: 0.7.2
+
 provision:
   # Install the pinned container engine through its pinned installer, checked against its checksum, with its socket handed to
   # the VM's user, so every session reaches it from the start
@@ -23,6 +31,31 @@ provision:
       curl -fsSLo /tmp/install-docker.sh https://raw.githubusercontent.com/docker/docker-install/8ad27bd3ac871feabe62f1d926c4067800c1732f/install.sh
       echo "77f623a9f23857ebc45a50e37696fc406e3a60bda4ef17399444f792ecf8895d  /tmp/install-docker.sh" | sha256sum -c
       sh /tmp/install-docker.sh --version 29.9.3
+  # Let Sysbox's filesystem helper mount where Ubuntu's fusermount3 profile otherwise refuses it
+  - mode: data
+    path: /etc/apparmor.d/local/fusermount3
+    content: |
+      mount fstype=@{fuse_types} options=(nosuid,nodev,rw) -> /var/lib/sysboxfs/**/,
+      mount fstype=@{fuse_types} options=(nosuid,nodev,ro) -> /var/lib/sysboxfs/**/,
+      umount /var/lib/sysboxfs/**/,
+  # The checksums of the pinned Sysbox release's packages
+  - mode: data
+    path: /var/lib/o3s/sysbox.sha256
+    content: |
+      50cde0e1124c2f028792ca66ab6b3949730ec38768dca1ef93d669802275ddd9  sysbox-ce_{{.Param.SysboxVersion}}.linux_amd64.deb
+      b565c1ae4fbd4df4892e771edf121e4308db5b4699402b45768d00cda52ea2e9  sysbox-ce_{{.Param.SysboxVersion}}.linux_arm64.deb
+  # Install the pinned Sysbox runtime, checked against its checksum, which runs the cage in a user namespace of its own
+  - mode: system
+    script: |
+      #!/bin/sh
+      set -eu
+      command -v sysbox-runc >/dev/null 2>&1 && exit 0
+      apparmor_parser -r /etc/apparmor.d/fusermount3
+      deb="sysbox-ce_{{.Param.SysboxVersion}}.linux_$(dpkg --print-architecture).deb"
+      cd /tmp
+      curl -fsSLO "https://github.com/nestybox/sysbox/releases/download/v{{.Param.SysboxVersion}}/$deb"
+      sha256sum -c --ignore-missing /var/lib/o3s/sysbox.sha256
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -q "./$deb"
 
 probes:
   # Hold the start until the container engine answers
