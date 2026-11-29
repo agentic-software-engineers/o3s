@@ -3,8 +3,9 @@ name: Update dependencies
 # Opens and merges the dependency pull requests, hourly and on demand.
 on:
   schedule:
-    # Every hour, so each run merges a passing update and the next ones follow within hours.
-    - cron: "0 * * * *"
+    # Every hour, so each run merges a passing update and the next ones follow within hours, at
+    # minute 42, away from the full hour, when scheduled runs are delayed or dropped.
+    - cron: "42 * * * *"
   workflow_dispatch:
     inputs:
       logLevel:
