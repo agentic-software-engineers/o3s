@@ -4,6 +4,8 @@
 package process_test
 
 import (
+	"encoding/base64"
+	"os"
 	"strings"
 	"testing"
 
@@ -164,8 +166,8 @@ func TestAProcOnAnotherProcFolderKeepsTheMaskedFilesDenied(t *testing.T) {
 // The nested engine pulls an image through the cage's proxy, from a registry the firewall lets through.
 func TestTheNestedEnginePullsThroughTheProxy(t *testing.T) {
 	stacktest.ANestedEngine(t)
-	// Let the registry and its blob store through, as a home that pulls images does
-	for _, host := range []string{"*.docker.io", "production.cloudfront.docker.com"} {
+	// Let the registry and the store it hands layers out from through, as a home that pulls images does
+	for _, host := range []string{"ghcr.io", "pkg-containers.githubusercontent.com"} {
 		// Stop when the firewall keeps a host closed
 		if _, err := stacktest.O3s(t, "firewall", "add", host, "--port", "443"); err != nil {
 			t.Fatalf("Setup: o3s firewall add %s = %v", host, err)
@@ -177,12 +179,19 @@ func TestTheNestedEnginePullsThroughTheProxy(t *testing.T) {
 		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
 	}
 
-	out, err := stacktest.ContainerExecAs(t, raised.ContainerID, "ubuntu", "sh", "-c",
-		"for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done; docker pull -q hello-world")
-
-	// Require the image pulled through the proxy
+	dockerfile, err := os.ReadFile("testdata/pull/Dockerfile")
+	// Stop when the Dockerfile fails to read
 	if err != nil {
-		t.Errorf("docker pull hello-world in the cage = %q, %v, want the image pulled", out, err)
+		t.Fatalf("Setup: read the Dockerfile = %v", err)
+	}
+
+	out, err := stacktest.ContainerExecAs(t, raised.ContainerID, "ubuntu", "sh", "-c",
+		"for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done; echo "+
+			base64.StdEncoding.EncodeToString(dockerfile)+" | base64 -d | docker build -q -")
+
+	// Require the image the Dockerfile names pulled through the proxy
+	if err != nil {
+		t.Errorf("docker build of the pinned image in the cage = %q, %v, want the image pulled", out, err)
 	}
 }
 

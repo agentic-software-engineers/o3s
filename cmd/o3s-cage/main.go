@@ -1,7 +1,8 @@
-// Command o3s-cage runs inside the cage: it carries the cage's proxy and DNS ports to the host's sockets, and opens
-// the tunnels ssh asks for through the proxy.
+// Command o3s-cage runs inside the cage: it carries the cage's proxy and DNS ports to the host's sockets, tunnels the
+// connections the packet filter redirects from the containers inside to the hosts they name, and opens the tunnels ssh
+// asks for through the proxy.
 //
-//	o3s-cage serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR]
+//	o3s-cage serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] [-transparent ADDR]
 //	o3s-cage connect HOST PORT [-sockets DIR]
 package main
 
@@ -26,11 +27,15 @@ import (
 const (
 	defaultSockets = "/run/o3s"
 	defaultProxy   = "127.0.0.1:3128,[::1]:3128"
-	defaultDNS     = "127.0.0.53:53"
+	// Every address of the cage on its own port, where the packet filter redirects the queries of the containers inside,
+	// and the loopback the cage's own resolver asks last, the port the health check waits for
+	defaultDNS = "0.0.0.0:1053,127.0.0.53:53"
+	// Every address of the cage, where the packet filter redirects the connections of the containers inside
+	defaultTransparent = "0.0.0.0:3129"
 )
 
 // errUsage reports a command line outside the bridge's commands.
-var errUsage = errors.New("usage: o3s-cage serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] | o3s-cage connect HOST PORT [-sockets DIR]")
+var errUsage = errors.New("usage: o3s-cage serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] | o3s-cage connect HOST PORT [-sockets DIR]")
 
 func main() {
 	os.Exit(realMain())
@@ -58,7 +63,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	fs.SetOutput(errOut)
 	sockets := fs.String("sockets", defaultSockets, "the folder that holds the host's sockets")
 	proxyAddrs := fs.String("proxy", defaultProxy, "the loopback addresses the proxy port listens on")
-	dnsAddr := fs.String("dns", defaultDNS, "the loopback address the DNS port listens on")
+	dnsAddrs := fs.String("dns", defaultDNS, "the addresses the DNS port listens on")
+	transparentAddr := fs.String("transparent", defaultTransparent, "the address the redirected connections arrive on")
 	// Hand back flags that fail to parse
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -66,15 +72,16 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	// Carry out the command the arguments name
 	switch {
 	case args[0] == "serve" && fs.NArg() == 0:
-		return serve(ctx, *sockets, strings.Split(*proxyAddrs, ","), *dnsAddr, errOut)
+		return serve(ctx, *sockets, strings.Split(*proxyAddrs, ","), strings.Split(*dnsAddrs, ","), *transparentAddr, errOut)
 	case args[0] == "connect" && fs.NArg() == 2:
 		return cagebridge.Connect(ctx, filepath.Join(*sockets, "proxy.sock"), fs.Arg(0), fs.Arg(1), in, out)
 	}
 	return errUsage
 }
 
-// serve waits for the host's sockets, then carries the proxy and DNS ports to them until the context ends.
-func serve(ctx context.Context, sockets string, proxyAddrs []string, dnsAddr string, errOut io.Writer) error {
+// serve waits for the host's sockets, then carries the proxy and DNS ports and the redirected connections to them until
+// the context ends.
+func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, transparentAddr string, errOut io.Writer) error {
 	proxySock, dnsSock := filepath.Join(sockets, "proxy.sock"), filepath.Join(sockets, "dns.sock")
 	// Hand back a wait the context ends first
 	if err := cagebridge.WaitFor(ctx, proxySock, dnsSock); err != nil {
@@ -93,18 +100,27 @@ func serve(ctx context.Context, sockets string, proxyAddrs []string, dnsAddr str
 		}
 		wg.Go(func() { _ = cagebridge.Stream(ctx, l, proxySock) })
 	}
-	pc, err := lc.ListenPacket(ctx, "udp", dnsAddr)
-	// Hand back a DNS port that fails to listen
+	tl, err := lc.Listen(ctx, "tcp", transparentAddr)
+	// Hand back a port for redirected connections that fails to listen
 	if err != nil {
 		return err
 	}
-	wg.Go(func() { _ = cagebridge.Datagrams(ctx, pc, dnsSock) })
-	l, err := lc.Listen(ctx, "tcp", dnsAddr)
-	// Hand back a DNS port that fails to listen over TCP
-	if err != nil {
-		return err
+	wg.Go(func() { _ = cagebridge.Transparent(ctx, tl, proxySock, cagebridge.OriginalPort) })
+	// Listen on each DNS address in turn, over UDP and TCP
+	for _, addr := range dnsAddrs {
+		pc, err := lc.ListenPacket(ctx, "udp", addr)
+		// Hand back a DNS port that fails to listen
+		if err != nil {
+			return err
+		}
+		wg.Go(func() { _ = cagebridge.Datagrams(ctx, pc, dnsSock) })
+		l, err := lc.Listen(ctx, "tcp", addr)
+		// Hand back a DNS port that fails to listen over TCP
+		if err != nil {
+			return err
+		}
+		wg.Go(func() { _ = cagebridge.Stream(ctx, l, dnsSock) })
 	}
-	wg.Go(func() { _ = cagebridge.Stream(ctx, l, dnsSock) })
 	<-ctx.Done()
 	return nil
 }

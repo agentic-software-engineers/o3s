@@ -116,6 +116,18 @@ func ACageIn(tb testing.TB, dir string) {
 	}
 }
 
+// ACageImageInside hands the cage image the VM holds to the engine inside the running cage, once that engine answers,
+// so the cage's own containers start from it with no registry in between.
+func ACageImageInside(tb testing.TB, dir, cage string) {
+	tb.Helper()
+	script := `for _ in $(seq 60); do docker exec ` + cage + ` docker info >/dev/null 2>&1 && break; sleep 1; done; ` +
+		`docker save ` + cageImage + ` | docker exec -i ` + cage + ` docker load -q`
+	// Stop when the engine inside the cage fails to take the image
+	if out, err := O3sIn(tb, dir, "cage", "shell", "--vm", "--", "sh", "-c", script); err != nil {
+		tb.Fatalf("Setup: hand the cage image to the engine inside the cage: %v\n%s", err, out)
+	}
+}
+
 // labelFormat reads the commit a cage image was built from.
 const labelFormat = `{{index .Config.Labels "` + revisionLabel + `"}}`
 

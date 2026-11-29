@@ -134,3 +134,14 @@ func ANestedEngine(tb testing.TB) {
 		tb.Fatalf("Setup: write the home's config: %v", err)
 	}
 }
+
+// ANestedEngineIn gives the home inside the VM of the host folder the docker-in-docker feature, so its cage runs an engine
+// of its own.
+func ANestedEngineIn(tb testing.TB, dir string) {
+	tb.Helper()
+	script := `f="$HOME/o3s/.devcontainer/devcontainer.json" && sed -i 's#` + featuresLine + `#` + nestedEngine + `#' "$f" && grep -qF '` + nestedEngine + `' "$f"`
+	// Stop when the home's config inside the VM stays unwritten
+	if out, err := O3sIn(tb, dir, "cage", "shell", "--vm", "--", "sh", "-c", script); err != nil {
+		tb.Fatalf("Setup: give the home in the VM a nested engine = %v\n%s", err, out)
+	}
+}

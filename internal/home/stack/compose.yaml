@@ -5,7 +5,8 @@
 #        One service with no network of its own. The cage reaches the internet through the
 #        host's o3s process alone, over the sockets in the folder it mounts: its tools speak to
 #        a proxy port and a DNS port on its loopback, which o3s-cage carries to those sockets,
-#        and the host process holds the allowlist and swaps this host's secrets in.
+#        and the host process holds the allowlist and swaps this host's secrets in. Under Sysbox
+#        the containers of the engine inside take the same way, redirected to o3s-cage.
 #
 # USAGE
 #        o3s init writes this file into a home, and the editor raises it when it opens the
