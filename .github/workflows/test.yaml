@@ -394,8 +394,8 @@ jobs:
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, or skipped on a pull request
     # unlabeled or a release candidate's, and holding a stable release's pull request until it is labeled verify and
-    # they ran green
-    if: always()
+    # they ran green, and cancelled along with a run a newer one replaces
+    if: ${{ !cancelled() }}
     needs: [cage-image, hcs, stack, unix, usage, usage-setups]
     runs-on: ubuntu-latest
     steps:
