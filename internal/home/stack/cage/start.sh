@@ -5,11 +5,13 @@
 #
 # DESCRIPTION
 #        The cage container's command: trusts this host's proxy CA, exports the markers the
-#        allowlist declares, then runs o3s-cage, which carries the cage's proxy and DNS ports to
-#        the host's sockets for as long as the container runs.
+#        allowlist declares, leads the way out of the containers inside through the bridge where
+#        the runtime allows it, then runs o3s-cage, which carries the cage's proxy and DNS ports
+#        and those containers' connections to the host's sockets for as long as the container
+#        runs.
 #
 # SEE ALSO
-#        compose.yaml, markers.sh
+#        compose.yaml, markers.sh, redirect.sh
 
 set -euo pipefail
 
@@ -21,6 +23,11 @@ update-ca-certificates >/dev/null 2>&1 || true
 
 # Export the markers the allowlist declares
 bash "$CAGE_DIR/markers.sh" || true
+
+# Lead the way out of the containers inside through the bridge, where the runtime hands the cage its own network to manage
+if [ "${O3S_RUNTIME:-runc}" = sysbox-runc ]; then
+  bash "$CAGE_DIR/redirect.sh" || echo "[o3s] WARNING: the containers inside the cage keep to it, since their redirect failed" >&2
+fi
 
 # Carry the proxy and DNS ports to the host's sockets, holding the container open
 exec o3s-cage serve -sockets /run/o3s

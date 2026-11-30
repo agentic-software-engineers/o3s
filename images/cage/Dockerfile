@@ -33,6 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl \
       git \
       iproute2 \
+      iptables \
       less \
       openssh-client \
       vim \

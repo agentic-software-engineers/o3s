@@ -4,6 +4,7 @@
 package vm_test
 
 import (
+	"encoding/base64"
 	"os"
 	"regexp"
 	"strings"
@@ -12,8 +13,9 @@ import (
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
-// o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, confines the cage
-// with AppArmor, stops, and goes away with o3s cage rm --yes.
+// o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, runs the cage under
+// Sysbox, leads the way out of the containers inside the cage through the host's proxy, stops, and goes away with
+// o3s cage rm --yes.
 //
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
@@ -125,6 +127,53 @@ func TestTheHomesVM(t *testing.T) {
 		// Require the cage as the stack's one running service
 		if err != nil || strings.TrimSpace(out) != "cage" {
 			t.Errorf("docker ps in the VM = %v\n%s\nwant the cage running alone", err, out)
+		}
+	})
+
+	t.Run("carries the way out to the containers the cage's Docker runs", func(t *testing.T) {
+		stacktest.ANestedEngineIn(t, dir)
+		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
+			// Let the registry the probe asks through, the one every home takes its cage and features from
+			`o3s firewall add ghcr.io --port 443 && `+
+			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container`)
+		// Stop when the stack fails to come up again with its nested engine
+		if err != nil {
+			t.Fatalf("devcontainer up in the VM with a nested engine = %v\n%s", err, out)
+		}
+		id := regexp.MustCompile(`"containerId":"([0-9a-f]+)"`).FindStringSubmatch(out)
+		// Stop when the CLI's output lacks a cage
+		if id == nil {
+			t.Fatalf("devcontainer up in the VM names no container\n%s", out)
+		}
+		stacktest.ACageImageInside(t, dir, id[1])
+		inCage := func(script string) (string, error) {
+			return stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "sh", "-c", script)
+		}
+		dockerfile, err := os.ReadFile("testdata/probe/Dockerfile")
+		// Stop when the probe's Dockerfile fails to read
+		if err != nil {
+			t.Fatalf("Setup: read the probe's Dockerfile = %v", err)
+		}
+		out, err = inCage(`echo ` + base64.StdEncoding.EncodeToString(dockerfile) + ` | base64 -d | docker build -q -t o3s-probe -`)
+		// Require a nested build, its steps free of proxy settings, to reach a listed host through the proxy
+		if err != nil {
+			t.Fatalf("docker build of the probe in the cage = %v\n%s", err, out)
+		}
+
+		out, err = inCage(`docker run --rm o3s-probe curl -sS -o /dev/null -w '%{http_code}' https://ghcr.io/v2/`)
+		// Require a nested container, free of proxy settings, to reach a listed host through the proxy
+		if err != nil || strings.TrimSpace(out) != "401" {
+			t.Errorf("a nested container's request to the registry = %v, %q, want the registry's 401", err, out)
+		}
+		out, err = inCage(`docker run --rm o3s-probe curl -sS --max-time 20 https://example.com`)
+		// Require the proxy to turn away a host outside the allowlist
+		if err == nil {
+			t.Errorf("a nested container reached example.com\n%s\nwant it turned away", out)
+		}
+		out, err = inCage(`docker run --rm o3s-probe getent hosts ghcr.io`)
+		// Require a nested container on the default bridge to resolve through the host
+		if err != nil {
+			t.Errorf("getent hosts ghcr.io in a nested container = %v\n%s\nwant an answer", err, out)
 		}
 	})
 

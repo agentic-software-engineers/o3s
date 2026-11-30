@@ -1,5 +1,6 @@
-// Package cagebridge runs inside the cage and carries its loopback to the host's sockets: the proxy port and the DNS
-// port the cage's tools talk to, and the tunnel ssh opens through the proxy.
+// Package cagebridge runs inside the cage and carries its way out to the host's sockets: the proxy port and the DNS
+// port the cage's tools talk to, the connections redirected from the containers inside, and the tunnel ssh opens
+// through the proxy.
 package cagebridge
 
 import (
