@@ -57,12 +57,13 @@ func silent(http.ResponseWriter, *http.Request) {}
 
 // intercept is a proxy whose listed host carries the token in the sites, with its host behind it.
 type intercept struct {
-	proxy  *proxy.Proxy
-	up     *upstreams
-	roots  *x509.CertPool
-	ca     *x509.Certificate
-	client *http.Client
-	got    <-chan received
+	proxy     *proxy.Proxy
+	up        *upstreams
+	roots     *x509.CertPool
+	hostRoots *x509.CertPool
+	ca        *x509.Certificate
+	client    *http.Client
+	got       <-chan received
 }
 
 // intercepting starts a proxy that holds the token for the listed host in the sites, trusting the host's test server,
@@ -90,7 +91,7 @@ func intercepting(t *testing.T, value string, sites []string, answer http.Handle
 	t.Cleanup(func() { _ = p.Close() })
 	c := client(t, p)
 	c.Transport.(*http.Transport).TLSClientConfig.RootCAs = roots
-	return intercept{proxy: p, up: u, roots: roots, ca: ca.Leaf, client: c, got: got}
+	return intercept{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got}
 }
 
 // send makes a request through the proxy and hands back the answer's status, headers and body.

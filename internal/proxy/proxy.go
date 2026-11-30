@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // plainPort is the port plain web traffic takes when its address names none.
@@ -76,12 +78,13 @@ type Proxy struct {
 	secrets  func(host string) (Secret, bool)
 	certs    *certs
 	secure   *http.Transport
+	declined *declined
 }
 
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now)}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}
@@ -174,9 +177,11 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	if !p.allows(w, host, port) {
 		return
 	}
-	// Open the traffic of a host whose secret the proxy swaps in
-	if sec, ok := p.secretOf(host); ok {
-		p.intercept(w, host, port, sec)
+	source := r.Header.Get(relay.SourceHeader)
+	// Open the traffic of a host whose secret the proxy swaps in, apart from a source whose client turned the proxy's
+	// certificate for the host down
+	if sec, ok := p.secretOf(host); ok && !p.declined.has(source, host) {
+		p.intercept(w, host, port, sec, source)
 		return
 	}
 	up, err := p.dial(r.Context(), "tcp", net.JoinHostPort(host, strconv.Itoa(port)))

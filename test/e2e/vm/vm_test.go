@@ -10,8 +10,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
+
+// probeSecret is the name of the secret the suite binds to the registry the probe reaches.
+const probeSecret = "PROBE_TOKEN"
+
+// proxyIssuer is the name of the CA behind every certificate the proxy shows for a host with a secret.
+const proxyIssuer = "Egress Proxy CA"
 
 // o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, runs the cage under
 // Sysbox, leads the way out of the containers inside the cage through the host's proxy, stops, and goes away with
@@ -195,6 +202,23 @@ func TestTheHomesVM(t *testing.T) {
 		// Require a Compose service on a network of its own to resolve and reach a listed host
 		if err != nil || !strings.Contains(out, "401") {
 			t.Errorf("a Compose service on its own network = %v, %q, want the registry's 401", err, out)
+		}
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
+			`echo `+fixture.TokenValue+` | o3s secret add `+probeSecret+` && o3s firewall add ghcr.io --port 443 --secret `+probeSecret)
+		// Stop when the registry keeps its tunnel sealed
+		if err != nil {
+			t.Fatalf("Setup: bind a secret to ghcr.io in the VM = %v\n%s", err, out)
+		}
+		out, err = inCage(`docker run --rm o3s-probe sh -c "curl -sS -v -o /dev/null https://ghcr.io/v2/ 2>&1 | grep -i 'issuer:'"`)
+		// Require a nested container to trust the proxy that opens the traffic of a host with a secret
+		if err != nil || !strings.Contains(out, proxyIssuer) {
+			t.Errorf("a nested container's TLS to a host with a secret = %v\n%s\nwant it through the proxy, issued by %s", err, out, proxyIssuer)
+		}
+		own := `curl -sS -v -o /dev/null --cacert /etc/ssl/certs/ca-certificates.crt https://ghcr.io/v2/ 2>&1 | grep -i 'issuer:'`
+		out, err = inCage(`docker run --rm o3s-probe sh -c "` + own + `; sleep 1; ` + own + `"`)
+		// Require a client that keeps its own trust store to reach the host itself on its second try
+		if err != nil || strings.Contains(out, proxyIssuer) || !strings.Contains(strings.ToLower(out), "issuer:") {
+			t.Errorf("a nested client with its own trust store, on its second try = %v\n%s\nwant the host's own certificate", err, out)
 		}
 	})
 

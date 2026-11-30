@@ -27,6 +27,10 @@ const (
 	SSH Service = "ssh"
 )
 
+// SourceHeader names, on a tunnel the cage asks the proxy for, the address of the container inside the cage that opens it.
+// A tunnel the cage's own tools open carries none.
+const SourceHeader = "O3s-Source"
+
 // services lists every service the relay knows.
 var services = []Service{Proxy, DNS, SSH}
 

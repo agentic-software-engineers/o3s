@@ -11,7 +11,7 @@
 #        docker build -f images/cage/Dockerfile .
 #
 # SEE ALSO
-#        dedupe-path.sh, compose.yaml, cmd/o3s-cage, .github/workflows/publish.yaml
+#        dedupe-path.sh, compose.yaml, cmd/o3s-cage, cmd/o3s-nri, .github/workflows/publish.yaml
 
 # The bridge that carries the cage's loopback to the host's sockets, built static for any base
 FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS bridge
@@ -19,8 +19,10 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/o3s-cage ./cmd/o3s-cage
+COPY cmd/o3s-nri ./cmd/o3s-nri
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/o3s-cage ./cmd/o3s-cage
+RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/o3s-cage ./cmd/o3s-cage \
+ && CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/o3s-nri ./cmd/o3s-nri
 
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
@@ -53,11 +55,8 @@ RUN printf '\n. /usr/local/share/o3s/dedupe-path.sh\n' >> /home/ubuntu/.profile
 # The bridge to the host's sockets, on every shell's PATH
 COPY --from=bridge /out/o3s-cage /usr/local/bin/o3s-cage
 
-# Point runtimes with their own trust store at the system CA bundle
-ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt \
-    REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
-    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
-    GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt
+# The plugin the engine inside the cage runs for every container it creates, handing it the cage's CA bundle
+COPY --from=bridge /out/o3s-nri /usr/libexec/docker/nri-plugins/10-o3s-trust
 
 RUN mkdir -p /home/ubuntu/features /home/ubuntu/projects \
  && chown -R ubuntu:ubuntu /home/ubuntu

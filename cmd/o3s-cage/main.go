@@ -102,7 +102,7 @@ func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, t
 			fmt.Fprintln(errOut, "o3s-cage: proxy port skipped:", err)
 			continue
 		}
-		wg.Go(func() { _ = cagebridge.Stream(ctx, l, proxySock) })
+		wg.Go(func() { _ = cagebridge.Proxied(ctx, l, proxySock, cagebridge.Outside) })
 	}
 	tl, err := lc.Listen(ctx, "tcp", transparentAddr)
 	// Hand back a port for redirected connections that fails to listen
