@@ -1,5 +1,4 @@
 {
   "title": "Open Secure Software Suite",
-  "root": true,
   "pages": ["index", "comparison"]
 }
