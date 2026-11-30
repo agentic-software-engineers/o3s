@@ -81,7 +81,7 @@ stderr '^warning: the home runs without its VM, remove "isolation" from o3s.json
 # --dangerously-skip-apparmor pairs with --dangerously-skip-vm and records the cage's run without AppArmor
 mkdir $WORK/unconfined
 cd $WORK/unconfined
-exec o3s init --dangerously-skip-vm --dangerously-skip-apparmor
+exec o3s init --dangerously-skip-vm --dangerously-skip-apparmor --name unconfined
 grep '"isolation": "process"' o3s.json
 grep '"appArmorProfile": "unconfined"' o3s.json
 stderr '^warning: the cage runs without AppArmor'
