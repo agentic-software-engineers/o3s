@@ -226,13 +226,13 @@ func newCageRm() *cobra.Command {
 	return cmd
 }
 
-// newCageShell builds the command that raises the home's cage and opens a shell inside it, or opens a shell or runs a
-// command in the home's VM.
+// newCageShell builds the command that raises the home's cage and opens a shell inside it, through the VM's own o3s for a
+// home in its VM, or opens a shell or runs a command in the home's VM.
 func newCageShell() *cobra.Command {
 	var inVM bool
 	cmd := &cobra.Command{
 		Use:   "shell [--vm [command] [args...]]",
-		Short: "Open a shell inside the home's cage, or with --vm a shell or a command in the home's VM",
+		Short: "Open a shell inside the home's cage, or with --vm a shell or a command in the home's VM itself",
 		Args:  usage(cobra.ArbitraryArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Open a shell or run a command in the home's VM
@@ -256,6 +256,20 @@ func newCageShell() *cobra.Command {
 			// Turn away a command, which runs in the VM alone
 			if len(args) > 0 {
 				return fmt.Errorf("%w: a command runs in the home's VM, as in o3s cage shell --vm -- %s", ErrUsage, strings.Join(args, " "))
+			}
+			h, err := currentHome()
+			// Hand back a home that stays unknown
+			if err != nil {
+				return err
+			}
+			// Open the cage of a home in its VM through the o3s the VM runs, which holds the cage's files
+			if h.InVM() {
+				m, err := managed(h)
+				// Hand back a VM out of reach
+				if err != nil {
+					return err
+				}
+				return m.shell(cmd, []string{"o3s", "cage", "shell"})
 			}
 			r, err := cageHome()
 			// Hand back a folder that lacks a home

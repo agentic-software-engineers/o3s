@@ -16,7 +16,7 @@ grep 'tty=false --log-format=json copy -r \S+/o3s-release o3s:/tmp/$' $WORK/lima
 stdout '^Starting the VM o3s, its first start downloads Ubuntu and takes a few minutes$'
 stdout '^Installing o3s dev in the VM$'
 stdout '^Making the home in the VM$'
-stdout '^The home runs in its VM o3s, step in with: o3s cage shell --vm$'
+stdout '^The home runs in its VM o3s, step in with: o3s cage shell$'
 stderr '819.29 MiB / 819.29 MiB'
 ! stderr 'level'
 exec cat $WORK/.local/state/o3s/homes/o3s/vm.log
@@ -24,7 +24,7 @@ stdout '"msg":"Starting the instance"'
 
 # A home under a name of its own gets a VM named after it, and points at --home to step in
 exec o3s init --name dev
-stdout '^The home runs in its VM o3s-dev, step in with: o3s --home dev cage shell --vm$'
+stdout '^The home runs in its VM o3s-dev, step in with: o3s --home dev cage shell$'
 grep 'start --name=o3s-dev ' $WORK/limactl.log
 
 # A machine without QEMU stops before anything downloads, naming how to install it

@@ -367,7 +367,7 @@ cage / Remove / yes → o3s cage rm --yes
 cage / Remove / no → back
 
 # vm-running, 4 paths
-cage / Open a shell in the VM → o3s cage shell --vm [terminal]
+cage / Open a shell → o3s cage shell [terminal]
 cage / Stop → o3s cage stop
 cage / Remove / yes → o3s cage rm --yes
 cage / Remove / no → back

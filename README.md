@@ -71,8 +71,8 @@ o3s project add torvalds/linux
 
 **cage**
 ```sh
-# Opens a shell in the home's VM, where the home and its cage live
-o3s cage shell --vm
+# Opens a shell in the home's cage
+o3s cage shell
 ```
 
 **update**
@@ -85,7 +85,7 @@ o3s update
 ```sh
 # Makes a second home under a name of its own, works on it from any folder, and lists every home
 o3s init --name dev
-o3s --home dev cage shell --vm
+o3s --home dev cage shell
 o3s home ls
 ```
 
@@ -101,20 +101,13 @@ o3s home ls
    ```sh
    o3s init
    ```
-3. Step into its VM and open the cage there.
+3. Open its cage.
    ```sh
-   o3s cage shell --vm
    o3s cage shell
    ```
-   A home without its VM, made with `o3s init --dangerously-skip-vm`, opens straight from this machine.
+   A home without its VM, made with `o3s init --dangerously-skip-vm`, also opens in VS Code.
    ```sh
-   # VS Code
    o3s cage ide
-   ```
-   or
-   ```sh
-   # Terminal
-   o3s cage shell
    ```
 
 > [!WARNING]

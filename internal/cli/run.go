@@ -35,6 +35,7 @@ func Run(ctx context.Context, args []string, s Streams) int {
 		return runMenu(ctx, s)
 	}
 	root := newRoot(s)
+	invocation = withoutHome(args)
 	root.SetArgs(append([]string{}, args...))
 	cmd, err := root.ExecuteContextC(ctx)
 	// Report success

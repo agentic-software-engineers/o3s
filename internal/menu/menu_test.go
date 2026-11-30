@@ -499,7 +499,7 @@ func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 		{"declining the removal", [][]string{{"cage"}, {remove}, {"no"}}, []string{"do", "action", "apply"}, nil},
 	}.check(t, aHome)
 	dialogs{
-		{"a shell in the VM, on the real terminal", [][]string{{"cage"}, {vmShell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell", "--vm"}, Terminal: true}}},
+		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {shell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
 		{"stopping the VM", [][]string{{"cage"}, {stop}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "stop"}}}},
 	}.check(t, aVMHome(vm.Running))
 	dialogs{
@@ -520,7 +520,7 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 		{"a running stack", running, []string{ide, shell, stop, remove}},
 		{"an unfinished VM", aVMHome(vm.Unfinished), []string{finish, remove}},
 		{"a stopped VM", aVMHome(vm.Stopped), []string{start, remove}},
-		{"a running VM", aVMHome(vm.Running), []string{vmShell, stop, remove}},
+		{"a running VM", aVMHome(vm.Running), []string{shell, stop, remove}},
 	}
 	// Check every state
 	for _, tt := range tests {

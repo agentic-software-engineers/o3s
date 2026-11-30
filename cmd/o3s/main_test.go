@@ -68,8 +68,8 @@ case "$1" in
     for a in "$@"; do case "$a" in --name=*) echo "${a#--name=}" >> "$WORK/vms" ;; -) cat > "$WORK/template.yaml" ;; esac; done ;;
   delete) grep -v "$3" "$WORK/vms" > "$WORK/vms.left"; mv "$WORK/vms.left" "$WORK/vms" ;;
   shell) grep -qx "$2" "$WORK/vms" 2>/dev/null || { echo '{"level":"fatal","msg":"instance does not exist"}' >&2; exit 1; }; shift 2; echo "$*" >> "$WORK/vm.log"
-    # Leave the installer and the home's setup to the log, and run any other command here
-    case "$*" in *install.sh*|*"init --guest"*) ;; *) "$@" ;; esac ;;
+    # Leave the installer and the VM's own o3s to the log, and run any other command here
+    case "$*" in *install.sh*|"o3s "*) ;; *) "$@" ;; esac ;;
 esac
 `
 

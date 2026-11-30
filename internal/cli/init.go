@@ -229,7 +229,7 @@ func initVM(cmd *cobra.Command, r homes.Record) error {
 	if err := vm.MarkReady(r.Name); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "The home runs in its VM %s, step in with: %s\n", name, homeCommand(r, "cage shell --vm"))
+	fmt.Fprintf(out, "The home runs in its VM %s, step in with: %s\n", name, homeCommand(r, "cage shell"))
 	return nil
 }
 

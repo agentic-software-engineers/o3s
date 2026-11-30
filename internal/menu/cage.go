@@ -4,12 +4,11 @@ import "github.com/agentic-software-engineers/o3s/internal/vm"
 
 // Values the cage view answers with.
 const (
-	ide     = "ide"
-	shell   = "shell"
-	vmShell = "shell --vm"
-	start   = "start"
-	stop    = "stop"
-	finish  = "finish"
+	ide    = "ide"
+	shell  = "shell"
+	start  = "start"
+	stop   = "stop"
+	finish = "finish"
 )
 
 // cageDialog shows where the VM or the stack stands and offers what applies there, then the confirmation of a
@@ -43,7 +42,7 @@ func cageActions(h Home) []Option {
 	case h.VM == vm.Stopped:
 		out = []Option{{Value: start, Label: "Start"}}
 	case h.VM == vm.Running:
-		out = []Option{{Value: vmShell, Label: "Open a shell in the VM"}, {Value: stop, Label: "Stop"}}
+		out = []Option{{Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
 	case stackState(h) == "running":
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
 	default:
@@ -57,8 +56,6 @@ func cageActions(h Home) []Option {
 func cagePlan(a Answers) []Command {
 	// Run what the user chose
 	switch action := a.get("action"); action {
-	case vmShell:
-		return []Command{{Args: []string{"cage", "shell", "--vm"}, Terminal: true}}
 	case finish:
 		return []Command{{Args: []string{"init", "--yes"}}}
 	case remove:
