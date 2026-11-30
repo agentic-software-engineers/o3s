@@ -63,7 +63,7 @@ func redirect(ctx context.Context, c net.Conn, sock string, port func(net.Conn) 
 	if host == "" {
 		return
 	}
-	up, r, err := tunnel(ctx, sock, net.JoinHostPort(host, strconv.Itoa(p)))
+	up, r, err := tunnel(ctx, sock, net.JoinHostPort(host, strconv.Itoa(p)), addressOf(c))
 	// Close a connection whose tunnel the proxy turns away
 	if err != nil {
 		return

@@ -21,7 +21,7 @@ type closeWriter interface {
 // Connect opens a tunnel to the host and port through the proxy socket and carries the streams through it, as an ssh
 // ProxyCommand does, until the far side ends.
 func Connect(ctx context.Context, sock, host, port string, in io.Reader, out io.Writer) error {
-	c, r, err := tunnel(ctx, sock, net.JoinHostPort(host, port))
+	c, r, err := tunnel(ctx, sock, net.JoinHostPort(host, port), "")
 	// Hand back a tunnel that fails to open
 	if err != nil {
 		return err
@@ -38,9 +38,9 @@ func Connect(ctx context.Context, sock, host, port string, in io.Reader, out io.
 	return err
 }
 
-// tunnel asks the proxy socket for a tunnel to the address, and hands back the open connection with the reader that holds
-// whatever the far side sent past the proxy's answer.
-func tunnel(ctx context.Context, sock, addr string) (net.Conn, *bufio.Reader, error) {
+// tunnel asks the proxy socket for a tunnel to the address, naming the container it opens for where a source is given,
+// and hands back the open connection with the reader that holds whatever the far side sent past the proxy's answer.
+func tunnel(ctx context.Context, sock, addr, source string) (net.Conn, *bufio.Reader, error) {
 	var d net.Dialer
 	c, err := d.DialContext(ctx, "unix", sock)
 	// Hand back a proxy out of reach
@@ -48,7 +48,7 @@ func tunnel(ctx context.Context, sock, addr string) (net.Conn, *bufio.Reader, er
 		return nil, nil, err
 	}
 	// Hand back a request that fails to go out
-	if _, err := fmt.Fprintf(c, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", addr, addr); err != nil {
+	if _, err := fmt.Fprintf(c, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n%s\r\n", addr, addr, sourceLine(source)); err != nil {
 		_ = c.Close()
 		return nil, nil, err
 	}

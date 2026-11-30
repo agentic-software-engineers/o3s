@@ -46,8 +46,9 @@ func (p *Proxy) secretOf(host string) (Secret, bool) {
 }
 
 // intercept ends the cage's TLS at the proxy with a certificate for the host, swaps the secret into every request the
-// cage sends inside, and sends it on to the host over TLS the proxy checks.
-func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secret) {
+// cage sends inside, and sends it on to the host over TLS the proxy checks. A client inside the cage that turns the
+// certificate down has its source noted, so its later tunnels to the host reach the host itself.
+func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secret, source string) {
 	c, rw, err := http.NewResponseController(w).Hijack()
 	// Give up when the server keeps the connection
 	if err != nil {
@@ -67,9 +68,14 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 	ctx, cancel := context.WithTimeout(p.ctx, handshakeTimeout)
 	err = tc.HandshakeContext(ctx)
 	cancel()
-	// Stop when the TLS handshake fails
+	// Stop when the TLS handshake fails, noting a source whose client turned the certificate down
 	if err != nil {
 		p.log.Warn("handshake", "host", host, "err", err)
+		// Hand the source's later tunnels to the host itself
+		if source != "" && turnedDown(err) {
+			p.declined.add(source, host)
+			p.log.Info("tunnel", "host", host, "source", source, "reason", "the client trusts other CAs")
+		}
 		return
 	}
 	done := make(chan struct{})
