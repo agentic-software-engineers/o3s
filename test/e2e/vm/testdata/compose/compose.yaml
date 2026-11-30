@@ -1,0 +1,13 @@
+# A stack the VM suite raises inside the cage, its service on a network of its own, on the probe image the suite built
+name: o3s-probe
+
+services:
+  probe:
+    image: o3s-probe
+    networks:
+      - inside
+    # Resolve and reach a listed host through the cage, free of proxy settings
+    command: ["sh", "-c", "getent hosts ghcr.io >/dev/null && curl -sS -o /dev/null -w '%{http_code}' https://ghcr.io/v2/"]
+
+networks:
+  inside: {}
