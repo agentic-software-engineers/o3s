@@ -22,7 +22,7 @@ COPY cmd/o3s-cage ./cmd/o3s-cage
 COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/o3s-cage ./cmd/o3s-cage
 
-FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
 # Predictable UTF-8 locale
 ENV LANG=C.UTF-8
