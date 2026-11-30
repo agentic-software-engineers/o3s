@@ -9,7 +9,7 @@ exec o3s host start
 stdout 'host process running'
 
 # A second process for the same home is turned away
-! exec o3s host serve --home $WORK
+! exec o3s --home o3s host serve
 stderr 'another host process holds this home'
 
 # A process that dies is started again on the next start

@@ -1,0 +1,151 @@
+// Package homes keeps the record of every o3s home on this machine, each under its name: the folder its files live in
+// where they live on this machine, and none for a home that lives in its VM.
+package homes
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+)
+
+// Default is the name a home takes unless it names its own.
+const Default = "o3s"
+
+// maxName is the longest name a home takes, short enough for the socket paths named after it.
+const maxName = 32
+
+// name is the shape compose takes for a project's name, which a home's stack carries.
+var name = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+// recordFile is the file in a home's state folder that records the home.
+const recordFile = "home.json"
+
+// ErrUnknown marks a name this machine keeps no home under.
+var ErrUnknown = errors.New("no home named")
+
+// Record is what this machine keeps of one home.
+type Record struct {
+	// Name is the home's name, which names its state folder and its sockets, and with Stack its VM and its stack.
+	Name string `json:"name"`
+	// Path is the folder that holds the home's files on this machine, and empty for a home that lives in its VM.
+	Path string `json:"path,omitempty"`
+}
+
+// InVM reports whether the home lives in its VM, its files kept there.
+func (r Record) InVM() bool {
+	return r.Path == ""
+}
+
+// Stack is the name everything a home runs carries, its VM and its stack: o3s for the default home, and o3s followed
+// by the home's name for every other.
+func (r Record) Stack() string {
+	// Keep the plain name for the default home
+	if r.Name == Default {
+		return Default
+	}
+	return Default + "-" + r.Name
+}
+
+// VM is the name of the home's VM.
+func (r Record) VM() string {
+	return r.Stack()
+}
+
+// ValidName reports whether a name fits a home: lowercase letters, digits, dashes and underscores, led by a letter or
+// digit, as compose takes for a project's name, and at most 32 characters.
+func ValidName(s string) bool {
+	return len(s) <= maxName && name.MatchString(s)
+}
+
+// Save records a home, in a state folder open to its owner alone.
+func Save(r Record) error {
+	dir := paths.Home(r.Name)
+	// Hand back a state folder that stays uncreated
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(r, "", "  ")
+	// Hand back a record that fails to encode
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(filepath.Join(dir, recordFile), append(data, '\n'), 0o600)
+}
+
+// Load reads the home this machine keeps under a name.
+func Load(name string) (Record, error) {
+	data, err := os.ReadFile(filepath.Join(paths.Home(name), recordFile))
+	// Name a home this machine lacks
+	if errors.Is(err, fs.ErrNotExist) {
+		return Record{}, fmt.Errorf("%w %s, list them with o3s home ls", ErrUnknown, name)
+	}
+	// Hand back any other failure to read
+	if err != nil {
+		return Record{}, err
+	}
+	var r Record
+	// Hand back a record in another shape
+	if err := json.Unmarshal(data, &r); err != nil {
+		return Record{}, fmt.Errorf("read the home %s: %w", name, err)
+	}
+	return r, nil
+}
+
+// List hands back every home this machine keeps, sorted by name.
+func List() []Record {
+	entries, _ := os.ReadDir(paths.Homes())
+	var all []Record
+	// Read every home's record, passing over one that fails to read
+	for _, e := range entries {
+		// Take the home whose record reads
+		if r, err := Load(e.Name()); err == nil {
+			all = append(all, r)
+		}
+	}
+	slices.SortFunc(all, func(a, b Record) int { return strings.Compare(a.Name, b.Name) })
+	return all
+}
+
+// Holding finds the home whose folder holds a folder, the folder itself or any folder below it, each read through its
+// links. Of homes whose folders nest, the innermost one holds it.
+func Holding(dir string) (Record, bool) {
+	dir = throughLinks(dir)
+	var found Record
+	depth := -1
+	// Look at every home that keeps its files on this machine
+	for _, r := range List() {
+		rel, err := filepath.Rel(throughLinks(r.Path), dir)
+		// Pass over a home in its VM, and one whose folder lies apart from this one
+		if r.InVM() || err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		// Keep the innermost home, whose folder lies deepest
+		if d := strings.Count(throughLinks(r.Path), string(filepath.Separator)); d > depth {
+			found, depth = r, d
+		}
+	}
+	return found, depth >= 0
+}
+
+// throughLinks is a folder read through its links, or as given where it fails to resolve.
+func throughLinks(dir string) string {
+	// Keep a folder that fails to resolve as given
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		return resolved
+	}
+	return dir
+}
+
+// Remove forgets a home, with the state folder this machine keeps for it.
+func Remove(name string) error {
+	return os.RemoveAll(paths.Home(name))
+}

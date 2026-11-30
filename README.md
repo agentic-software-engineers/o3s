@@ -81,6 +81,14 @@ o3s cage shell --vm
 o3s update
 ```
 
+**home**
+```sh
+# Makes a second home under a name of its own, works on it from any folder, and lists every home
+o3s init --name dev
+o3s --home dev cage shell --vm
+o3s home ls
+```
+
 ## Getting started
 
 **Prerequisites:** Linux or macOS on amd64 or arm64, QEMU on Linux, which runs the VM through [Lima](https://lima-vm.io) the installer brings along, [VS Code](https://code.visualstudio.com/download) with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers), and tar and xz. A home without its VM runs on [Docker](https://docs.docker.com/engine/install/) with Compose.
@@ -91,12 +99,12 @@ o3s update
    ```
 2. Create your home.
    ```sh
-   mkdir ~/o3s && cd ~/o3s && o3s init
+   o3s init
    ```
 3. Step into its VM and open the cage there.
    ```sh
    o3s cage shell --vm
-   cd ~/o3s && o3s cage shell
+   o3s cage shell
    ```
    A home without its VM, made with `o3s init --dangerously-skip-vm`, opens straight from this machine.
    ```sh

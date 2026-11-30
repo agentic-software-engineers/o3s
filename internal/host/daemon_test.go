@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
 // aDaemon puts a fake docker on PATH that answers info with the security options given, or fails.
@@ -62,7 +65,7 @@ func TestEnvNamesTheProfile(t *testing.T) {
 			t.Fatalf("Setup: %v", err)
 		}
 
-		err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: profile})
+		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: profile})
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require the profile among the values

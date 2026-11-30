@@ -1,5 +1,5 @@
 ──── do
-o3s  /home/ubuntu/o3s
+o3s  o3s
 
 
 What do you want to do?
@@ -8,7 +8,7 @@ What do you want to do?
 ↑/↓ navigate · type to search · enter select · esc quit
 
 ──── action
-o3s  /home/ubuntu/o3s
+o3s  o3s
 cage
 
 Cage
@@ -21,7 +21,7 @@ Cage
 ↑/↓ navigate · enter select · esc back
 
 ──── apply
-o3s  /home/ubuntu/o3s
+o3s  o3s
 cage / Remove
 
 - the VM and its disk, with the home and the projects inside

@@ -2,11 +2,11 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -19,52 +19,42 @@ func (e errExit) Error() string {
 	return fmt.Sprintf("the command in the VM exited with %d", e.code)
 }
 
-// machine is the VM of the home in a folder: the manager that runs it, writing its own records to the home's VM log,
-// the folder, and the VM's name.
+// machine is the VM of a home: the manager that runs it, writing its own records to the home's VM log, the home's
+// name, and the VM's name.
 type machine struct {
-	lima      vm.Lima
-	dir, name string
+	lima       vm.Lima
+	home, name string
 }
 
-// homeMachine finds the VM of the working folder's home, and reports whether the home lives in one.
+// homeMachine finds the VM of the home a command works on, and reports whether the home lives in one.
 func homeMachine() (machine, bool, error) {
-	dir, err := workingHome()
-	// Hand back a working folder that stays unknown
-	if err != nil {
-		return machine{}, false, err
-	}
-	name, err := vm.Find(dir)
-	// Report a home that lives on this machine
-	if errors.Is(err, vm.ErrNoVM) {
+	r, err := currentHome()
+	// Report a home that stays unknown, or one that lives on this machine, as one without a VM
+	if err != nil || !r.InVM() {
 		return machine{}, false, nil
 	}
-	// Hand back an ID that fails to read
-	if err != nil {
-		return machine{}, true, err
-	}
-	m, err := managed(dir, name)
+	m, err := managed(r)
 	return m, true, err
 }
 
-// managed builds the machine of a VM by its name, its manager writing to the home's VM log.
-func managed(dir, name string) (machine, error) {
+// managed builds the machine of a home's VM, its manager writing to the home's VM log.
+func managed(r homes.Record) (machine, error) {
 	lima, err := vm.Manager()
 	// Hand back a host that lacks the VM manager
 	if err != nil {
 		return machine{}, err
 	}
-	return machine{lima: lima.LoggingTo(vmLog{path: vmLogPath(dir)}), dir: dir, name: name}, nil
+	return machine{lima: lima.LoggingTo(vmLog{path: vmLogPath(r.Name)}), home: r.Name, name: r.VM()}, nil
 }
 
 // state reads where the machine's VM stands.
 func (m machine) state(ctx context.Context) (vm.State, error) {
-	s, _, err := m.lima.State(ctx, m.dir)
-	return s, err
+	return m.lima.State(ctx, m.name, m.home)
 }
 
 // vmLogPath is where the VM manager's records for a home go, in the folder o3s keeps for the home.
-func vmLogPath(dir string) string {
-	return filepath.Join(paths.Home(dir), "vm.log")
+func vmLogPath(home string) string {
+	return filepath.Join(paths.Home(home), "vm.log")
 }
 
 // vmLog appends the VM manager's records to the home's VM log, opening it for each write so the file stays closed

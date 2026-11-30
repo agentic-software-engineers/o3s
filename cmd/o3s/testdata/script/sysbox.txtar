@@ -1,7 +1,6 @@
 # A daemon offering runc alone runs the cage under runc with its own profile, and exec grants the nested engine's privileges
-mkdir home
-cd home
 exec o3s init --guest
+cd $WORK/o3s
 grep '^O3S_RUNTIME=runc$' .devcontainer/.env
 grep '^O3S_APPARMOR_PROFILE=o3s-cage$' .devcontainer/.env
 grep '^O3S_NO_NEW_PRIVILEGES=false$' .devcontainer/.env

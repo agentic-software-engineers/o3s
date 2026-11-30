@@ -12,6 +12,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
 // aHome works inside a new home with an empty allowlist and an engine that stays idle.
@@ -30,7 +31,18 @@ func aHome(t *testing.T) {
 	if err := c.Save(home); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+	recorded(t, home)
 	t.Chdir(home)
+}
+
+// recorded keeps a folder as the default home on a machine of the test's own.
+func recorded(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	// Stop when the home stays unrecorded
+	if err := homes.Save(homes.Record{Name: homes.Default, Path: dir}); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
 }
 
 // run hands a command line to the CLI and hands back its status and what it reported on stderr.

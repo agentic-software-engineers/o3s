@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 )
 
@@ -43,15 +44,19 @@ func newHost() *cobra.Command {
 	return c
 }
 
-// newHostServe builds the command that is the host process itself.
+// newHostServe builds the command that is the host process itself, for the home --home names.
 func newHostServe() *cobra.Command {
-	var home string
-	cmd := &cobra.Command{
+	return &cobra.Command{
 		Use:   "serve",
 		Short: "Serve a home's cage until a signal or a shutdown arrives",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, err := hostd.PlaceOf(home)
+			r, err := currentHome()
+			// Hand back a home that stays unknown
+			if err != nil {
+				return err
+			}
+			p, err := hostd.PlaceOf(r.Name, r.Path)
 			// Hand back a place that fails to settle
 			if err != nil {
 				return err
@@ -67,9 +72,6 @@ func newHostServe() *cobra.Command {
 			return hostd.Serve(ctx, p, hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil))})
 		},
 	}
-	cmd.Flags().StringVar(&home, "home", "", "the home's folder")
-	_ = cmd.MarkFlagRequired("home")
-	return cmd
 }
 
 // newHostStart builds the command that keeps the home's host process running at this version.
@@ -79,12 +81,12 @@ func newHostStart() *cobra.Command {
 		Short: "Start the home's host process, or keep the one that runs",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
-			info, err := ensureHost(cmd, dir)
+			info, err := ensureHost(cmd, r)
 			// Hand back a process that stays silent
 			if err != nil {
 				return err
@@ -96,8 +98,8 @@ func newHostStart() *cobra.Command {
 }
 
 // ensureHost keeps the home's host process running at this version, starting it from this binary where it has gone.
-func ensureHost(cmd *cobra.Command, dir string) (hostd.Info, error) {
-	p, err := hostd.PlaceOf(dir)
+func ensureHost(cmd *cobra.Command, r homes.Record) (hostd.Info, error) {
+	p, err := hostd.PlaceOf(r.Name, r.Path)
 	// Hand back a home whose place fails to settle
 	if err != nil {
 		return hostd.Info{}, err
@@ -163,10 +165,10 @@ func newHostStatus() *cobra.Command {
 
 // hostPlace settles the place of the host process of the home the command runs in.
 func hostPlace() (hostd.Place, error) {
-	dir, err := cageHome()
+	r, err := cageHome()
 	// Hand back a folder that lacks a home
 	if err != nil {
 		return hostd.Place{}, err
 	}
-	return hostd.PlaceOf(dir)
+	return hostd.PlaceOf(r.Name, r.Path)
 }

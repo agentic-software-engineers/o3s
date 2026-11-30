@@ -38,11 +38,12 @@ func newProjectAdd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
+			dir := r.Path
 			c, err := config.Load(dir)
 			// Hand back a home whose settings fail to load
 			if err != nil {
@@ -64,7 +65,7 @@ func newProjectAdd() *cobra.Command {
 					return fmt.Errorf("%s is %w", repo.Path(), workspace.ErrListed)
 				}
 			}
-			cg, err := raise(cmd, dir)
+			cg, err := raise(cmd, r)
 			// Hand back a cage that fails to come up
 			if err != nil {
 				return err
@@ -143,11 +144,12 @@ func newProjectCreate() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("%w: %w", ErrUsage, err)
 			}
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
+			dir := r.Path
 			ws, err := workspace.Load(home.Workspace(dir))
 			// Hand back a workspace that fails to load
 			if err != nil {
@@ -158,7 +160,7 @@ func newProjectCreate() *cobra.Command {
 			if listed(ws, path) {
 				return fmt.Errorf("%s is %w", path, workspace.ErrListed)
 			}
-			cg, err := raise(cmd, dir)
+			cg, err := raise(cmd, r)
 			// Hand back a cage that fails to come up
 			if err != nil {
 				return err
@@ -205,11 +207,12 @@ func newProjectRm() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
+			dir := r.Path
 			ws, err := workspace.Load(home.Workspace(dir))
 			// Hand back a workspace that fails to load
 			if err != nil {
@@ -226,7 +229,7 @@ func newProjectRm() *cobra.Command {
 			if !yes && !isTerminal(cmd.InOrStdin()) {
 				return fmt.Errorf("%w: pass --yes to delete without a terminal", ErrUsage)
 			}
-			cg, err := raise(cmd, dir)
+			cg, err := raise(cmd, r)
 			// Hand back a cage that fails to come up
 			if err != nil {
 				return err
@@ -265,11 +268,12 @@ func newProjectRm() *cobra.Command {
 
 // showProjects writes the projects the workspace lists.
 func showProjects(cmd *cobra.Command) error {
-	dir, err := cageHome()
+	r, err := cageHome()
 	// Hand back a folder that lacks a home
 	if err != nil {
 		return err
 	}
+	dir := r.Path
 	ws, err := workspace.Load(home.Workspace(dir))
 	// Hand back a workspace that fails to load
 	if err != nil {

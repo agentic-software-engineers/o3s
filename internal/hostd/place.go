@@ -21,6 +21,8 @@ var ErrPathTooLong = errors.New("socket path too long")
 
 // Place is where a home's host process keeps its sockets, its lock and its logs.
 type Place struct {
+	// Name is the home's name, which names the folders below.
+	Name string
 	// Home is the home's folder.
 	Home string
 	// State is the home's own state folder, which holds the lock and the logs.
@@ -31,9 +33,10 @@ type Place struct {
 	Cage string
 }
 
-// PlaceOf settles where the home's host process keeps its files, making the folders open to their owner alone.
-func PlaceOf(home string) (Place, error) {
-	p := Place{Home: home, State: paths.Home(home), Sockets: paths.Sockets(home), Cage: paths.CageSockets(home)}
+// PlaceOf settles where the host process of a home, by its name and its folder, keeps its files, making the folders open
+// to their owner alone.
+func PlaceOf(name, home string) (Place, error) {
+	p := Place{Name: name, Home: home, State: paths.Home(name), Sockets: paths.Sockets(name), Cage: paths.CageSockets(name)}
 	// Turn away a folder whose socket paths the kernel would cut short
 	for _, path := range []string{filepath.Join(p.Sockets, longestSocket), filepath.Join(p.Cage, longestSocket)} {
 		// Name the first path past the limit

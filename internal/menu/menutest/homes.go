@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -33,10 +34,10 @@ func Homes() []Home {
 	stopped := full()
 	stopped.Stack = stack("stopped")
 	return []Home{
-		{Name: "outside", Home: menu.Home{Dir: Dir, Now: fixture.Now, Secrets: secrets()}},
+		{Name: "outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets()}},
 		{Name: "running", Home: full()},
 		{Name: "stopped", Home: stopped},
-		{Name: "empty", Home: menu.Home{Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack("stopped"), Lookup: Lookup{}}},
+		{Name: "empty", Home: menu.Home{Name: homes.Default, Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack("stopped"), Lookup: Lookup{}}},
 		{Name: "vm-unfinished", Home: inVM(vm.Unfinished)},
 		{Name: "vm-stopped", Home: inVM(vm.Stopped)},
 		{Name: "vm-running", Home: inVM(vm.Running)},
@@ -47,6 +48,7 @@ func Homes() []Home {
 // end, secrets set and waiting, a store, both its features installed, the tool with an option set, and a project.
 func full() menu.Home {
 	return menu.Home{
+		Name:   homes.Default,
 		Dir:    Dir,
 		Exists: true,
 		Now:    fixture.Now,
@@ -77,7 +79,7 @@ func stack(state string) []menu.Fact {
 
 // inVM is a home that lives in its VM, in the state given.
 func inVM(state vm.State) menu.Home {
-	return menu.Home{Dir: Dir, Now: fixture.Now, VM: state, Stack: []menu.Fact{{Label: "VM", Value: string(state)}}, Lookup: Lookup{}}
+	return menu.Home{Name: homes.Default, Now: fixture.Now, VM: state, Stack: []menu.Fact{{Label: "VM", Value: string(state)}}, Lookup: Lookup{}}
 }
 
 // Lookup is a store that offers the tool and another feature, the tool with an option of every kind and both waiting

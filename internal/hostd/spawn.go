@@ -15,7 +15,7 @@ func Spawn(ctx context.Context, exe string, p Place) error {
 		return err
 	}
 	defer out.Close()
-	cmd := exec.CommandContext(context.WithoutCancel(ctx), exe, "host", "serve", "--home", p.Home) //nolint:gosec // o3s starts its own binary
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), exe, "--home", p.Name, "host", "serve") //nolint:gosec // o3s starts its own binary
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.SysProcAttr = detached()
 	// Hand back a process that fails to start

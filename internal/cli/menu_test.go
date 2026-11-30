@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
@@ -22,6 +23,7 @@ import (
 // and the stack aside, which the engine and the moment decide.
 func TestMenuHomeReadsTheHome(t *testing.T) {
 	dir := t.TempDir()
+	recorded(t, dir)
 	t.Chdir(dir)
 	secretsDir := t.TempDir()
 	t.Setenv("O3S_SECRETS_DIR", secretsDir)
@@ -41,6 +43,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 
 	got.Lookup, got.Now, got.Stack = nil, time.Time{}, nil
 	want := menu.Home{
+		Name:    homes.Default,
 		Dir:     dir,
 		Exists:  true,
 		Hosts:   got.Hosts,
@@ -57,17 +60,17 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 	}
 }
 
-// Outside a home the menu still starts, knowing just where it runs.
-func TestMenuHomeStartsOutsideAHome(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
+// On a machine without a home the menu still starts, offering a new home under the default name.
+func TestMenuHomeStartsWithoutAHome(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()))
 
 	got.Lookup, got.Now, got.Stack = nil, time.Time{}, nil
-	// Require a home that names the folder alone
-	if diff := cmp.Diff(menu.Home{Dir: dir}, got); diff != "" {
+	// Require a new home under the default name alone
+	if diff := cmp.Diff(menu.Home{Name: homes.Default}, got); diff != "" {
 		t.Errorf("menuHome() (-want +got):\n%s", diff)
 	}
 }
@@ -96,6 +99,7 @@ func aStoreWithTheTool(t *testing.T) string {
 func aHomeIn(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
+	recorded(t, dir)
 	t.Chdir(dir)
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
 	// Stop when the home stays unwritten
@@ -189,5 +193,15 @@ func TestMenuAtReadsTheGroupOnce(t *testing.T) {
 	// Require the group first and last
 	if !cmp.Equal([]string{"update"}, first) || len(second) != 0 {
 		t.Errorf("menuAt() = %v then %v, want [update] then nothing", first, second)
+	}
+}
+
+// recorded keeps a folder as the default home on a machine of the test's own.
+func recorded(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	// Stop when the home stays unrecorded
+	if err := homes.Save(homes.Record{Name: homes.Default, Path: dir}); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
 	}
 }

@@ -1,26 +1,25 @@
 # owner/name starts an empty repository in projects/<host>/<owner>/<name> and joins the workspace, as ghq create does
-mkdir home
-cd home
 exec o3s init --guest
+cd $WORK/o3s
 exec o3s project create example/scratch
 stdout '^Created example/scratch$'
 cmpenv $WORK/devcontainer.log $WORK/want.log
-grep '"name": "example/scratch"' home.code-workspace
-grep '"path": "/home/ubuntu/projects/github.com/example/scratch"' home.code-workspace
+grep '"name": "example/scratch"' o3s.code-workspace
+grep '"path": "/home/ubuntu/projects/github.com/example/scratch"' o3s.code-workspace
 
 # A folder that holds files already is turned away
 cp $WORK/empty $WORK/not-empty
-cp home.code-workspace $WORK/before
+cp o3s.code-workspace $WORK/before
 ! exec o3s project create example/taken
 stderr '/home/ubuntu/projects/github.com/example/taken holds files already'
-cmp home.code-workspace $WORK/before
+cmp o3s.code-workspace $WORK/before
 
 # A name that leaves the projects volume is a usage error
 ! exec o3s project create example/..
 stderr 'invalid repository "example/.."'
 
 -- want.log --
-up --workspace-folder $WORK/home
-exec --workspace-folder $WORK/home --container-id cage-id ls -A /home/ubuntu/projects/github.com/example/scratch
-exec --workspace-folder $WORK/home --container-id cage-id git init --quiet /home/ubuntu/projects/github.com/example/scratch
+up --workspace-folder $WORK/o3s
+exec --workspace-folder $WORK/o3s --container-id cage-id ls -A /home/ubuntu/projects/github.com/example/scratch
+exec --workspace-folder $WORK/o3s --container-id cage-id git init --quiet /home/ubuntu/projects/github.com/example/scratch
 -- empty --
