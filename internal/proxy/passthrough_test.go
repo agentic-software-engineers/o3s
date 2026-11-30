@@ -16,8 +16,8 @@ import (
 
 // Sources of tunnels the tests open from inside the cage.
 const (
-	aSource     = "198.51.100.2"
-	otherSource = "198.51.100.3"
+	aSource     = fixture.Source
+	otherSource = fixture.OtherSource
 )
 
 // handshake opens a tunnel to the listed host from the source, which an empty source leaves out, and speaks TLS inside
