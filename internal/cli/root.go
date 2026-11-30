@@ -33,8 +33,76 @@ func newRoot(s Streams) *cobra.Command {
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
-	root.AddCommand(newInit(), newHome(), newFirewall(), newSecret(), newFeature(), newProject(), newCage(), newUpdate(), newHost())
+	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		return intoItsVM(cmd)
+	}
+	root.AddCommand(newInit(), newHome(), onHomeFiles(newFirewall()), onHomeFiles(newSecret()), onHomeFiles(newFeature()),
+		onHomeFiles(newProject()), newCage(), newUpdate(), onHomeFiles(newHost()))
 	return root
+}
+
+// homeFiles marks a command that works on a home's files, which a home in its VM keeps there.
+const homeFiles = "o3s.home-files"
+
+// onHomeFiles marks a command, with every command below it, as one that works on a home's files.
+func onHomeFiles(c *cobra.Command) *cobra.Command {
+	c.Annotations = map[string]string{homeFiles: "true"}
+	return c
+}
+
+// invocation is the command line o3s runs, with the choice of home taken out, as a home's VM runs it in turn.
+var invocation []string
+
+// intoItsVM runs a command that works on a home's files in the home's VM, where those files live, through the o3s the
+// VM runs. That o3s works on the home the VM holds, so the choice of home stays out of the command line it gets.
+func intoItsVM(cmd *cobra.Command) error {
+	// Leave a command that works elsewhere than on a home's files to itself
+	if !worksOnHomeFiles(cmd) {
+		return nil
+	}
+	r, err := currentHome()
+	// Leave a home on this machine, or one that stays unknown, to the command itself
+	if err != nil || !r.InVM() {
+		return nil
+	}
+	m, err := managed(r)
+	// Hand back a VM out of reach
+	if err != nil {
+		return err
+	}
+	// Hand back the failure of the command in the VM, or a VM that stays down
+	if err := m.shell(cmd, append([]string{"o3s"}, invocation...)); err != nil {
+		return err
+	}
+	return errExit{code: 0}
+}
+
+// worksOnHomeFiles reports whether a command, or one above it, works on a home's files.
+func worksOnHomeFiles(cmd *cobra.Command) bool {
+	// Look at the command and every one above it
+	for c := cmd; c != nil; c = c.Parent() {
+		// Take a command marked as one on a home's files
+		if c.Annotations[homeFiles] == "true" {
+			return true
+		}
+	}
+	return false
+}
+
+// withoutHome hands back the command line with the choice of home taken out.
+func withoutHome(args []string) []string {
+	var out []string
+	// Copy every word apart from --home and its value
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--home":
+			i++
+		case strings.HasPrefix(args[i], "--home="):
+		default:
+			out = append(out, args[i])
+		}
+	}
+	return out
 }
 
 // usage marks every rejected argument list as a usage error.
