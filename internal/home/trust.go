@@ -7,7 +7,7 @@ import (
 )
 
 // trustFile is the stack's file of the variables tools read their trusted CAs from.
-const trustFile = "cage/trust.env"
+const trustFile = "trust.env"
 
 // TrustVariables names the variables tools read their trusted CAs from ahead of the system store, as the stack's trust
 // file lists them, in its order.
