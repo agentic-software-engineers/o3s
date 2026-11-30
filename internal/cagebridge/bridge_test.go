@@ -238,7 +238,7 @@ func datagrams(t *testing.T, sock string) net.PacketConn {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = cagebridge.Datagrams(ctx, pc, sock)
+		_ = cagebridge.Datagrams(ctx, pc, sock, nil)
 	}()
 	t.Cleanup(func() {
 		cancel()

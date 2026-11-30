@@ -28,9 +28,9 @@ const exchangeTimeout = 5 * time.Second
 var errTooLong = errors.New("DNS message longer than 65535 bytes")
 
 // Datagrams answers every UDP query on the packet connection through the socket, which speaks DNS over a stream, until
-// the context ends. An answer larger than the client takes over UDP comes back cut short with truncation set, so the
-// client asks again over TCP.
-func Datagrams(ctx context.Context, pc net.PacketConn, sock string) error {
+// the context ends, apart from the names it holds itself, which names answers. An answer larger than the client takes
+// over UDP comes back cut short with truncation set, so the client asks again over TCP.
+func Datagrams(ctx context.Context, pc net.PacketConn, sock string, names Names) error {
 	stop := context.AfterFunc(ctx, func() { _ = pc.Close() })
 	defer stop()
 	var wg sync.WaitGroup
@@ -48,6 +48,11 @@ func Datagrams(ctx context.Context, pc net.PacketConn, sock string) error {
 		}
 		q := append([]byte(nil), buf[:n]...)
 		wg.Go(func() {
+			// Answer a name the bridge holds itself
+			if a, ok := names.answer(q, addr); ok {
+				_, _ = pc.WriteTo(a, addr)
+				return
+			}
 			a, err := exchange(ctx, sock, q)
 			// Leave a query unanswered whose socket stays silent, so the client asks again
 			if err != nil {

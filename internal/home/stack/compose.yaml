@@ -18,8 +18,9 @@
 # The stack's name, o3s unless o3s init names the home's own
 name: ${O3S_STACK:-o3s}
 
-# The proxy the cage's tools reach on its loopback
-x-proxy: &proxy http://127.0.0.1:3128
+# The proxy by its name, which leads to it from the cage and from every container inside it, so a tool that hands its
+# settings on to the containers it starts hands on a proxy they reach too
+x-proxy: &proxy http://proxy.o3s.internal:3128
 
 # Apps deployed by stack
 services:
@@ -42,7 +43,7 @@ services:
       # Node reads the proxy variables once asked to
       NODE_USE_ENV_PROXY: "1"
       # Java reads its proxy from system properties
-      JAVA_TOOL_OPTIONS: -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=3128 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=3128 -Dhttp.nonProxyHosts=localhost|127.0.0.1
+      JAVA_TOOL_OPTIONS: -Dhttp.proxyHost=proxy.o3s.internal -Dhttp.proxyPort=3128 -Dhttps.proxyHost=proxy.o3s.internal -Dhttps.proxyPort=3128 -Dhttp.nonProxyHosts=localhost|127.0.0.1
       # git over ssh opens its connection as a tunnel through the proxy
       GIT_SSH_COMMAND: ssh -o ProxyCommand="o3s-cage connect %h %p"
     volumes:

@@ -175,6 +175,27 @@ func TestTheHomesVM(t *testing.T) {
 		if err != nil {
 			t.Errorf("getent hosts ghcr.io in a nested container = %v\n%s\nwant an answer", err, out)
 		}
+		out, err = inCage(`docker run --rm -e HTTPS_PROXY=http://proxy.o3s.internal:3128 o3s-probe curl -sS -o /dev/null -w '%{http_code}' https://ghcr.io/v2/`)
+		// Require the proxy's name, which a tool hands on with its settings, to lead a nested container to the proxy
+		if err != nil || strings.TrimSpace(out) != "401" {
+			t.Errorf("a nested container's request through proxy.o3s.internal = %v, %q, want the registry's 401", err, out)
+		}
+		out, err = inCage(`docker run --rm -e HTTPS_PROXY=http://proxy.o3s.internal:3128 o3s-probe curl -sS --max-time 20 https://example.com`)
+		// Require the proxy behind the name to turn away a host outside the allowlist
+		if err == nil || !strings.Contains(err.Error(), "403") {
+			t.Errorf("a nested container's request to example.com through proxy.o3s.internal = %v\n%s\nwant the proxy's 403", err, out)
+		}
+		compose, err := os.ReadFile("testdata/compose/compose.yaml")
+		// Stop when the stack's file fails to read
+		if err != nil {
+			t.Fatalf("Setup: read the stack's compose file = %v", err)
+		}
+		out, err = inCage(`echo ` + base64.StdEncoding.EncodeToString(compose) + ` | base64 -d > /tmp/o3s-probe.yaml && ` +
+			`docker compose -f /tmp/o3s-probe.yaml run --rm probe; status=$?; docker compose -f /tmp/o3s-probe.yaml down >/dev/null 2>&1; exit $status`)
+		// Require a Compose service on a network of its own to resolve and reach a listed host
+		if err != nil || !strings.Contains(out, "401") {
+			t.Errorf("a Compose service on its own network = %v, %q, want the registry's 401", err, out)
+		}
 	})
 
 	t.Run("stops and starts again", func(t *testing.T) {
