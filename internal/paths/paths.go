@@ -2,8 +2,6 @@
 package paths
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 )
@@ -33,15 +31,14 @@ func Devcontainers() string {
 	return filepath.Join(Data(), "devcontainers")
 }
 
-// Home is the folder o3s keeps for one home, named after a short hash of the home's path.
-func Home(dir string) string {
-	return filepath.Join(State(), ID(dir))
+// Homes is the folder that holds the folder o3s keeps for each home.
+func Homes() string {
+	return filepath.Join(State(), "homes")
 }
 
-// ID is a home's short name, the first 12 hex digits of its path's hash, which names its state folder and its VM.
-func ID(dir string) string {
-	sum := sha256.Sum256([]byte(dir))
-	return hex.EncodeToString(sum[:])[:12]
+// Home is the folder o3s keeps for one home, named after the home.
+func Home(name string) string {
+	return filepath.Join(Homes(), name)
 }
 
 // Lima is where o3s's installer puts the VM manager it runs the homes' VMs with.
@@ -66,16 +63,16 @@ func base(variable, fallback string) string {
 
 // Sockets is the folder that holds a home's sockets: a folder of the home's own in the user's runtime folder where the
 // system names one, since that folder is local and starts empty on every boot, and the home's state folder otherwise.
-func Sockets(dir string) string {
+func Sockets(name string) string {
 	// Take a folder of the home's own in the runtime folder where the system names one
 	if runtime := os.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(runtime) {
-		return filepath.Join(runtime, "o3s", ID(dir))
+		return filepath.Join(runtime, "o3s", name)
 	}
-	return Home(dir)
+	return Home(name)
 }
 
 // CageSockets is the subfolder of a home's sockets that its cage reaches, apart from the sockets that control the host
 // process.
-func CageSockets(dir string) string {
-	return filepath.Join(Sockets(dir), "cage")
+func CageSockets(name string) string {
+	return filepath.Join(Sockets(name), "cage")
 }

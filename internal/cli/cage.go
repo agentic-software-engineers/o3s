@@ -17,11 +17,11 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/ide"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -42,7 +42,7 @@ func showCage(cmd *cobra.Command) error {
 		}
 		return m.show(cmd)
 	}
-	dir, err := cageHome()
+	r, err := cageHome()
 	// Hand back a folder that lacks a home
 	if err != nil {
 		return err
@@ -50,7 +50,7 @@ func showCage(cmd *cobra.Command) error {
 	w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "PART\tSTATE")
 	// Write where each part of the stack stands
-	for _, p := range homeStack(cmd.Context(), dir) {
+	for _, p := range homeStack(cmd.Context(), r) {
 		fmt.Fprintf(w, "%s\t%s\n", p.name, p.state)
 	}
 	return w.Flush()
@@ -63,7 +63,7 @@ func newCageIDE() *cobra.Command {
 		Short: "Open the home's workspace in VS Code inside the cage",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
@@ -78,17 +78,17 @@ func newCageIDE() *cobra.Command {
 			if err != nil {
 				return errors.New("o3s cage ide runs the VS Code CLI code, put it on PATH (VS Code: Shell Command: Install 'code' command in PATH)")
 			}
-			host, err := env.HostPath(cmd.Context(), dir)
+			host, err := env.HostPath(cmd.Context(), r.Path)
 			// Hand back a folder the environment fails to name
 			if err != nil {
 				return err
 			}
-			uri := ide.URI(host, env.SSHHost(), filepath.Base(home.Workspace(dir)))
+			uri := ide.URI(host, env.SSHHost(), filepath.Base(home.Workspace(r.Path)))
 			// Hand back a VS Code that fails to start
 			if err := exec.CommandContext(cmd.Context(), code, "--file-uri", uri).Run(); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", dir)
+			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", r.Path)
 			return nil
 		},
 	}
@@ -109,18 +109,18 @@ func newCageStart() *cobra.Command {
 				}
 				return m.start(cmd)
 			}
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
 			// Leave a cage that runs as it is
-			if homeStack(cmd.Context(), dir).caged() {
+			if homeStack(cmd.Context(), r).caged() {
 				fmt.Fprintln(cmd.OutOrStdout(), "The cage runs already")
 				return nil
 			}
 			// Hand back a cage that fails to come up
-			if _, err := raise(cmd, dir); err != nil {
+			if _, err := raise(cmd, r); err != nil {
 				return err
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "The cage runs")
@@ -144,17 +144,17 @@ func newCageStop() *cobra.Command {
 				}
 				return m.stop(cmd)
 			}
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
 			// Leave a stopped stack as it is
-			if !homeStack(cmd.Context(), dir).up() {
+			if !homeStack(cmd.Context(), r).up() {
 				fmt.Fprintln(cmd.OutOrStdout(), "The cage is stopped already")
 				return nil
 			}
-			n, err := restart.Stop(cmd.Context(), dir)
+			n, err := restart.Stop(cmd.Context(), r.Path)
 			// Hand back a stack that keeps running
 			if err != nil {
 				return err
@@ -200,9 +200,13 @@ func newCageRm() *cobra.Command {
 				fmt.Fprintln(out, "Left the cage as it was")
 				return nil
 			}
-			// Delete the VM of a home that lives in one
+			// Delete the VM of a home that lives in one, and forget the home that goes with it
 			if inVM {
-				return m.remove(cmd)
+				// Hand back a VM that stays
+				if err := m.remove(cmd); err != nil {
+					return err
+				}
+				return homes.Remove(m.home)
 			}
 			dir, err := workingHome()
 			// Hand back a working folder that stays unknown
@@ -233,11 +237,16 @@ func newCageShell() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Open a shell or run a command in the home's VM
 			if inVM {
-				m, found, err := homeMachine()
-				// Point a home that lacks a VM at the command that makes one
-				if !found {
-					return vm.ErrNoVM
+				r, err := currentHome()
+				// Hand back a home that stays unknown
+				if err != nil {
+					return err
 				}
+				// Point a home on this machine at the shell of its cage
+				if !r.InVM() {
+					return fmt.Errorf("the home %s runs on this machine without a VM, open its cage with o3s cage shell", r.Name)
+				}
+				m, err := managed(r)
 				// Hand back a VM out of reach
 				if err != nil {
 					return err
@@ -248,12 +257,12 @@ func newCageShell() *cobra.Command {
 			if len(args) > 0 {
 				return fmt.Errorf("%w: a command runs in the home's VM, as in o3s cage shell --vm -- %s", ErrUsage, strings.Join(args, " "))
 			}
-			dir, err := cageHome()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
-			c, err := raise(cmd, dir)
+			c, err := raise(cmd, r)
 			// Hand back a cage that fails to come up
 			if err != nil {
 				return err
@@ -265,15 +274,20 @@ func newCageShell() *cobra.Command {
 	return cmd
 }
 
-// cageHome finds the home a cage command works on, and turns away a folder that lacks one.
-func cageHome() (string, error) {
+// cageHome finds the home a cage command works on, and turns away one whose files this machine lacks.
+func cageHome() (homes.Record, error) {
 	dir, err := workingHome()
-	// Hand back a working folder that stays unknown
+	// Hand back a home whose files this machine lacks
 	if err != nil {
-		return "", err
+		return homes.Record{}, err
+	}
+	r, err := currentHome()
+	// Hand back a home that stays unknown
+	if err != nil {
+		return homes.Record{}, err
 	}
 	_, err = config.Load(dir)
-	return dir, err
+	return r, err
 }
 
 // cage is a raised cage: the devcontainer CLI that raised it, its home, and the container up reported.
@@ -288,7 +302,8 @@ type raised struct {
 
 // raise brings the home's cage up with the devcontainer CLI, its log on stderr, and hands back the container it reports,
 // so every later command reaches that same container, however the cage first came up.
-func raise(cmd *cobra.Command, dir string) (cage, error) {
+func raise(cmd *cobra.Command, h homes.Record) (cage, error) {
+	dir := h.Path
 	cli, ok := rebuild.CLI()
 	// Point at the installer where the devcontainer CLI is missing
 	if !ok {
@@ -296,7 +311,7 @@ func raise(cmd *cobra.Command, dir string) (cage, error) {
 	}
 	up := exec.CommandContext(cmd.Context(), cli, "up", "--workspace-folder", dir)
 	var out, progress bytes.Buffer
-	logPath := filepath.Join(paths.Home(dir), "cage.log")
+	logPath := filepath.Join(paths.Home(h.Name), "cage.log")
 	log, err := os.Create(logPath)
 	// Keep the progress in memory alone where the log fails to open
 	if err != nil {

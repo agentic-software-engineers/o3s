@@ -184,6 +184,8 @@ const (
 const (
 	// HomeDir is the folder a test's home lives in.
 	HomeDir = "/home/ubuntu/o3s"
+	// HomeName is the name a test gives a home of its own, apart from the default.
+	HomeName = "dev"
 )
 
 // Moments, in UTC with whole seconds.
@@ -280,6 +282,7 @@ func Env() map[string]string {
 		"FREE_ABOUT":          FreeAbout,
 		"STACK_CHANGE":        StackChange,
 		"HOME_DIR":            HomeDir,
+		"HOME_NAME":           HomeName,
 		"NEWER_MAJOR":         NewerMajor,
 		"MINOR_TAG":           MinorTag,
 		"FLOATING_TAG":        FloatingTag,

@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -20,108 +22,161 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// newInit builds the command that makes the working folder a home, and prepares the host for it on every start.
+// newInit builds the command that makes a home, and prepares the host for it on every start.
 func newInit() *cobra.Command {
 	var skipVM, skipAppArmor, guest, yes bool
 	var name string
 	c := &cobra.Command{
 		Use:   "init",
-		Short: "Make this folder an o3s home, or prepare the host for the home it is",
+		Short: "Make an o3s home, or prepare the host for one",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := workingHome()
-			// Hand back a working folder that stays unknown
-			if err != nil {
-				return err
-			}
 			// Turn away AppArmor's opt-out for a home in its VM, where AppArmor always runs
 			if skipAppArmor && !skipVM {
 				return fmt.Errorf("%w: AppArmor always runs in the home's VM, pair --dangerously-skip-apparmor with --dangerously-skip-vm", ErrUsage)
 			}
-			_, vmErr := vm.Find(dir)
-			// Turn away a stack's name for a home in its VM, where the VM's own Docker holds one stack alone
-			if name != "" && !guest && (vmErr == nil || (!skipVM && !home.Exists(dir))) {
-				return fmt.Errorf("%w: the home's VM runs its stack on a Docker of its own, pair --name with --dangerously-skip-vm", ErrUsage)
+			// Turn away a name outside the rules a home's name follows
+			if name != "" && !homes.ValidName(name) {
+				return fmt.Errorf("%w: name the home with up to 32 lowercase letters, digits, dashes and underscores, led by a letter or digit", ErrUsage)
 			}
-			// Turn away a stack's name outside the rules compose takes
-			if name != "" && !host.ValidStack(name) {
-				return fmt.Errorf("%w: name the stack with lowercase letters, digits, dashes and underscores, led by a letter or digit", ErrUsage)
-			}
-			// Ask a new home at a terminal how it isolates the cage, in the menu's own dialog, where the flags leave it open
-			if !guest && !skipVM && !yes && !home.Exists(dir) && vmErr != nil && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout()) {
-				return openMenu(cmd.Context(), nil, []string{"init"})
-			}
-			// Make the home inside its VM, the default, where this folder lacks a home of its own
-			if !guest && !skipVM && !home.Exists(dir) {
-				return initVM(cmd, dir)
-			}
-			secretsFile, err := secrets.Path()
-			// Hand back a secrets file whose place stays unknown
+			r, isNew, err := initTarget(name)
+			// Hand back a home that stays unknown
 			if err != nil {
 				return err
 			}
-			// Turn away a home that would show the cage the host's secrets, CA or tools
-			if f, ok := home.Holds(dir, filepath.Dir(secretsFile), paths.Config(), paths.State(), paths.Data()); ok {
-				return fmt.Errorf("%s holds %s, which the cage would see, so o3s init needs a folder of its own, as in mkdir ~/o3s && cd ~/o3s", dir, f)
+			// Ask a new home at a terminal how it isolates the cage, in the menu's own dialog, where the flags leave it open
+			if isNew && !guest && !skipVM && !yes && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout()) {
+				homeName = r.Name
+				return openMenu(cmd.Context(), nil, []string{"init"})
 			}
-			out := cmd.OutOrStdout()
-			fresh := !home.Exists(dir)
-			// Write a new home into a folder that lacks one
-			if fresh {
-				written, err := home.Init(dir)
-				// Hand back a folder that fails to become a home
+			// Give a new home on this machine its folder in the user's home folder, named as its stack
+			if isNew && (guest || skipVM) {
+				userHome, err := os.UserHomeDir()
+				// Hand back a user's home folder that stays unknown
 				if err != nil {
 					return err
 				}
-				fmt.Fprintf(out, "Wrote %s\n", written[0])
-				fmt.Fprintf(out, "Wrote %s%c (%d files)\n", filepath.Join(dir, ".devcontainer"), filepath.Separator, len(written)-1)
-				// Record the choice of a home outside its VM, which every later start reads
-				if skipVM {
-					// Hand back a choice that stays unrecorded
-					if err := recordProcess(dir, skipAppArmor); err != nil {
-						return err
-					}
-				}
+				r.Path = filepath.Join(userHome, r.Stack())
 			}
-			seeded, err := home.Seed(dir)
-			// Hand back a home whose missing files stay unwritten
-			if err != nil {
-				return err
+			// Make the home inside its VM, the default, or go on where making it stopped
+			if r.InVM() {
+				return initVM(cmd, r)
 			}
-			// Name every file the home lacked
-			for _, path := range seeded {
-				fmt.Fprintf(out, "Wrote %s\n", path)
-			}
-			// Hand back a host that fails to prepare
-			if err := prepare(cmd, dir, name); err != nil {
-				return err
-			}
-			// Point a new home at what comes next
-			if fresh {
-				nextSteps(out)
-				return nil
-			}
-			changes, err := home.Refresh(dir)
-			// Point a stack that differs from this binary at update
-			if err == nil && len(changes) > 0 {
-				fmt.Fprintln(out, "The stack differs from this o3s, run o3s update")
-			}
-			return nil
+			return initHere(cmd, r, isNew && skipVM, skipAppArmor)
 		},
 	}
 	c.Flags().BoolVar(&skipVM, "dangerously-skip-vm", false, "run the stack on this machine's kernel, without the home's VM")
 	c.Flags().BoolVar(&skipAppArmor, "dangerously-skip-apparmor", false, "run the cage without AppArmor, for a home without its VM on a host that lacks it")
-	c.Flags().StringVar(&name, "name", "", "name the home's stack on this machine's Docker, o3s unless another home holds it")
+	c.Flags().StringVar(&name, "name", "", "name a home of its own, apart from the default home o3s")
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "take the recommended answers, the home's VM among them, without asking")
 	c.Flags().BoolVar(&guest, "guest", false, "make the home inside the VM it runs in")
 	_ = c.Flags().MarkHidden("guest")
 	return c
 }
 
-// initVM makes the home inside its VM, step by step, each named as it starts: it checks that this machine runs the VM,
-// starts the VM, puts this o3s into it where it runs another, makes the home there, and marks it finished. A step that
-// fails names its cause, and running init again goes on where it stopped.
-func initVM(cmd *cobra.Command, dir string) error {
+// initTarget picks the home init works on: the one --name or --home names, new where this machine keeps none under that
+// name, else the home the working folder or the default names, and a new default home where this machine keeps none.
+func initTarget(name string) (homes.Record, bool, error) {
+	name = cmp.Or(name, homeName)
+	// Take the home the working folder or the default names, where no name is given
+	if name == "" {
+		r, err := currentHome()
+		// Take the home that stands
+		if err == nil {
+			return r, false, nil
+		}
+		// Hand back any failure other than a machine that keeps no home
+		if !errors.Is(err, errNoHomeYet) {
+			return homes.Record{}, false, err
+		}
+		name = homes.Default
+	}
+	r, err := homes.Load(name)
+	// Take the home this machine keeps under the name
+	if err == nil {
+		return r, false, nil
+	}
+	// Hand back any failure other than a name this machine keeps no home under
+	if !errors.Is(err, homes.ErrUnknown) {
+		return homes.Record{}, false, err
+	}
+	return homes.Record{Name: name}, true, nil
+}
+
+// initHere makes a home whose files live on this machine, where its folder lacks them, and prepares the host for it.
+// A new home outside its VM records that choice, which every later start reads.
+func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) error {
+	secretsFile, err := secrets.Path()
+	// Hand back a secrets file whose place stays unknown
+	if err != nil {
+		return err
+	}
+	// Turn away a home that would show the cage the host's secrets, CA or tools
+	if f, ok := home.Holds(r.Path, filepath.Dir(secretsFile), paths.Config(), paths.State(), paths.Data()); ok {
+		return fmt.Errorf("%s holds %s, which the cage would see, so the home needs a folder apart from it", r.Path, f)
+	}
+	// Hand back a stack's name another home's stack holds on this machine's Docker
+	if err := stackFree(cmd, r); err != nil {
+		return err
+	}
+	// Hand back a folder that fails to appear, open to read as a folder a user makes, since the cage's user reads it
+	// through its mount
+	if err := os.MkdirAll(r.Path, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount
+		return err
+	}
+	out := cmd.OutOrStdout()
+	fresh := !home.Exists(r.Path)
+	// Write a new home into a folder that lacks one
+	if fresh {
+		written, err := home.Init(r.Path)
+		// Hand back a folder that fails to become a home
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Wrote %s\n", written[0])
+		fmt.Fprintf(out, "Wrote %s%c (%d files)\n", filepath.Join(r.Path, ".devcontainer"), filepath.Separator, len(written)-1)
+	}
+	// Record the choice of a home outside its VM, which every later start reads
+	if process {
+		// Hand back a choice that stays unrecorded
+		if err := recordProcess(r.Path, skipAppArmor); err != nil {
+			return err
+		}
+	}
+	seeded, err := home.Seed(r.Path)
+	// Hand back a home whose missing files stay unwritten
+	if err != nil {
+		return err
+	}
+	// Name every file the home lacked
+	for _, path := range seeded {
+		fmt.Fprintf(out, "Wrote %s\n", path)
+	}
+	// Hand back a home that stays unrecorded
+	if err := homes.Save(r); err != nil {
+		return err
+	}
+	// Hand back a host that fails to prepare
+	if err := prepare(cmd, r); err != nil {
+		return err
+	}
+	// Point a new home at what comes next
+	if fresh {
+		nextSteps(out, r)
+		return nil
+	}
+	changes, err := home.Refresh(r.Path)
+	// Point a stack that differs from this binary at update
+	if err == nil && len(changes) > 0 {
+		fmt.Fprintln(out, "The stack differs from this o3s, run o3s update")
+	}
+	return nil
+}
+
+// initVM makes the home inside its VM, step by step, each named as it starts: it records the home, checks that this
+// machine runs the VM, starts the VM, puts this o3s into it where it runs another, makes the home there, and marks it
+// finished. A step that fails names its cause, and running init again goes on where it stopped.
+func initVM(cmd *cobra.Command, r homes.Record) error {
 	current := version()
 	folder, err := release.Folder(current)
 	// Hand back a build that lacks release files to install from
@@ -137,16 +192,16 @@ func initVM(cmd *cobra.Command, dir string) error {
 	if err := lima.Check(); err != nil {
 		return err
 	}
-	name, err := vm.Bind(dir)
-	// Hand back a folder that fails to hold its VM's ID
-	if err != nil {
+	// Hand back a home that stays unrecorded
+	if err := homes.Save(r); err != nil {
 		return err
 	}
-	m, err := managed(dir, name)
+	m, err := managed(r)
 	// Hand back a host that lacks the VM manager
 	if err != nil {
 		return err
 	}
+	name := m.name
 	ctx, out, errOut := cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr()
 	// Warn that the VM runs slowly while the machine's own acceleration is missing
 	if !m.lima.Accelerated() {
@@ -155,31 +210,42 @@ func initVM(cmd *cobra.Command, dir string) error {
 	fmt.Fprintf(out, "Starting the VM %s, its first start downloads Ubuntu and takes a few minutes\n", name)
 	// Hand back a VM that fails to come up, in the manager's words
 	if err := m.lima.Start(ctx, name, errOut); err != nil {
-		return vmFailure("start the VM "+name, err, vmLogPath(dir))
+		return vmFailure("start the VM "+name, err, vmLogPath(r.Name))
 	}
 	// Put this o3s into the VM where it runs another, and a dev build every time
 	if !release.IsRelease(current) || !m.lima.Installed(ctx, name, current) {
 		fmt.Fprintf(out, "Installing o3s %s in the VM\n", current)
 		// Hand back o3s that fails to reach the VM
-		if err := installInVM(ctx, m.lima, dir, name, folder, errOut); err != nil {
+		if err := installInVM(ctx, m.lima, r.Name, name, folder, errOut); err != nil {
 			return err
 		}
 	}
 	fmt.Fprintln(out, "Making the home in the VM")
 	// Hand back a home that fails to appear in the VM
 	if err := m.lima.Init(ctx, name, cmd.InOrStdin(), out, errOut); err != nil {
-		return vmFailure("make the home in the VM "+name, err, vmLogPath(dir))
+		return vmFailure("make the home in the VM "+name, err, vmLogPath(r.Name))
 	}
 	// Hand back a home whose finish stays unrecorded
-	if err := vm.MarkReady(dir); err != nil {
+	if err := vm.MarkReady(r.Name); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "The home runs in its VM %s, step in with: o3s cage shell --vm\n", name)
+	fmt.Fprintf(out, "The home runs in its VM %s, step in with: %s\n", name, homeCommand(r, "cage shell --vm"))
 	return nil
 }
 
-// installInVM checks the release files of a folder on this host and installs o3s from them in a home's VM.
-func installInVM(ctx context.Context, lima vm.Lima, dir, name, folder string, out io.Writer) error {
+// homeCommand is the command line that runs an o3s command on a home from any folder, which names a home other than
+// the default with --home.
+func homeCommand(r homes.Record, command string) string {
+	// Leave the default home unnamed, since every command finds it
+	if r.Name == homes.Default {
+		return "o3s " + command
+	}
+	return "o3s --home " + r.Name + " " + command
+}
+
+// installInVM checks the release files of a folder on this host and installs o3s from them in a home's VM, by the
+// home's name and the VM's.
+func installInVM(ctx context.Context, lima vm.Lima, home, name, folder string, out io.Writer) error {
 	staging, err := os.MkdirTemp("", "o3s")
 	// Hand back a host that lacks room for the release files
 	if err != nil {
@@ -197,7 +263,7 @@ func installInVM(ctx context.Context, lima vm.Lima, dir, name, folder string, ou
 	}
 	// Hand back an install that fails in the VM, in the manager's words
 	if err := lima.Install(ctx, name, bundle, out); err != nil {
-		return vmFailure("install o3s in the VM "+name, err, vmLogPath(dir))
+		return vmFailure("install o3s in the VM "+name, err, vmLogPath(home))
 	}
 	return nil
 }
@@ -218,9 +284,10 @@ func recordProcess(dir string, skipAppArmor bool) error {
 	return c.Save(dir)
 }
 
-// prepare readies the host for a home: the secrets file, the proxy's CA, the cage's confinement and the values compose
-// reads, the stack's name among them, the one given or else the one the home holds.
-func prepare(cmd *cobra.Command, dir, name string) error {
+// prepare readies the host for a home whose files live on this machine: the secrets file, the proxy's CA, the cage's
+// confinement and the values compose reads, the stack's name among them.
+func prepare(cmd *cobra.Command, r homes.Record) error {
+	dir := r.Path
 	out := cmd.OutOrStdout()
 	path, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
@@ -264,26 +331,20 @@ func prepare(cmd *cobra.Command, dir, name string) error {
 			fmt.Fprintln(out, note)
 		}
 	}
-	// Hand back a home's state that stays unwritten
-	if err := host.HomeState(dir); err != nil {
-		return err
-	}
-	// Name every other home, since this release runs one home per machine
-	for _, other := range host.OtherHomes(dir) {
-		warn(cmd.ErrOrStderr(), "%s is already an o3s home, and o3s runs one home per machine for now", other)
-	}
-	stack, err := stackName(cmd, dir, name)
-	// Hand back a stack's name another home holds
-	if err != nil {
-		return err
+	// Name every other home on this machine, since this release runs one home per machine
+	for _, other := range homes.List() {
+		// Name a home apart from this one whose files live on this machine
+		if other.Name != r.Name && !other.InVM() {
+			warn(cmd.ErrOrStderr(), "the home %s in %s runs on this machine too, and o3s runs one home per machine for now", other.Name, other.Path)
+		}
 	}
 	// Hand back values compose reads that stay unwritten
-	if err := host.Env(dir, stack, cage); err != nil {
+	if err := host.Env(r, cage); err != nil {
 		return err
 	}
 	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
 	if os.Getenv(hostSetting) != hostSkip {
-		info, err := ensureHost(cmd, dir)
+		info, err := ensureHost(cmd, r)
 		// Hand back a host process that stays silent
 		if err != nil {
 			return err
@@ -319,12 +380,12 @@ func waiting(errOut io.Writer, dir string) {
 }
 
 // nextSteps points a new home at the commands that fill it and the one that opens its cage.
-func nextSteps(out io.Writer) {
+func nextSteps(out io.Writer, r homes.Record) {
 	fmt.Fprintf(out, "\nNext steps:\n")
 	w := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
-	fmt.Fprintf(w, "  o3s firewall add <host> --port 443\tallow a host\n")
-	fmt.Fprintf(w, "  echo \"$TOKEN\" | o3s secret add <name>\tstore a secret\n")
-	fmt.Fprintln(w, "  o3s cage ide\topen it in the cage")
+	fmt.Fprintf(w, "  %s\tallow a host\n", homeCommand(r, "firewall add <host> --port 443"))
+	fmt.Fprintf(w, "  echo \"$TOKEN\" | %s\tstore a secret\n", homeCommand(r, "secret add <name>"))
+	fmt.Fprintf(w, "  %s\topen it in the cage\n", homeCommand(r, "cage ide"))
 	_ = w.Flush()
 }
 
@@ -349,36 +410,19 @@ func cageRuntime(cmd *cobra.Command, dir string) (host.Cage, error) {
 	return host.Cage{Runtime: "runc", AppArmorProfile: profile}, nil
 }
 
-// stackName picks the name of a home's stack: the one given, else the one the home holds, else the default. A name
-// another home on this machine holds, or another home's stack on its Docker, is an error that points at the flag that
-// picks another.
-func stackName(cmd *cobra.Command, dir, name string) (string, error) {
-	// Keep the name the home holds where none is given, and the default for a home that holds none
-	if name == "" {
-		name = cmp.Or(host.Stack(dir), host.DefaultStack)
-	}
-	// Turn away a name another home on this machine holds, whether its stack has run yet or not
-	for _, other := range host.OtherHomes(dir) {
-		// Read a home that names no stack as one on the default
-		if cmp.Or(host.Stack(other), host.DefaultStack) == name {
-			return "", taken(name, other)
-		}
-	}
-	owner, err := host.StackOwner(cmd.Context(), name)
+// stackFree turns away a home whose stack's name another home's stack holds on this machine's Docker, with the flag
+// that picks another name.
+func stackFree(cmd *cobra.Command, r homes.Record) error {
+	owner, err := host.StackOwner(cmd.Context(), r.Stack())
 	// Hand back the error that reading the stacks meets
 	if err != nil {
-		return "", err
+		return err
 	}
-	// Turn away a name the stack of a home elsewhere holds on this machine's Docker
-	if owner != "" && owner != dir {
-		return "", taken(name, owner)
+	// Turn away a name the stack of a home elsewhere holds
+	if owner != "" && owner != r.Path {
+		return fmt.Errorf("the stack %s belongs to the home in %s, give this home a name of its own with o3s init --name NAME", r.Stack(), owner)
 	}
-	return name, nil
-}
-
-// taken reports a stack's name another home holds, and the flag that picks another.
-func taken(name, owner string) error {
-	return fmt.Errorf("the stack name %s belongs to the home in %s, give this home a name of its own with o3s init --name NAME", name, owner)
+	return nil
 }
 
 // cageProfile is the AppArmor profile the stack ships for the cage.

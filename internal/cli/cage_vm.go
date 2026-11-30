@@ -34,7 +34,7 @@ func (m machine) start(cmd *cobra.Command) error {
 	}
 	// Hand back a VM that fails to start, in the manager's words
 	if err := m.lima.Start(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
-		return vmFailure("start the VM "+m.name, err, vmLogPath(m.dir))
+		return vmFailure("start the VM "+m.name, err, vmLogPath(m.home))
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "The VM %s runs\n", m.name)
 	return nil
@@ -44,7 +44,7 @@ func (m machine) start(cmd *cobra.Command) error {
 func (m machine) stop(cmd *cobra.Command) error {
 	// Hand back a VM that keeps running, in the manager's words
 	if err := m.lima.Stop(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
-		return vmFailure("stop the VM "+m.name, err, vmLogPath(m.dir))
+		return vmFailure("stop the VM "+m.name, err, vmLogPath(m.home))
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Stopped the VM %s\n", m.name)
 	return nil
@@ -54,7 +54,7 @@ func (m machine) stop(cmd *cobra.Command) error {
 func (m machine) remove(cmd *cobra.Command) error {
 	// Hand back a VM that stays, in the manager's words
 	if err := m.lima.Delete(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
-		return vmFailure("delete the VM "+m.name, err, vmLogPath(m.dir))
+		return vmFailure("delete the VM "+m.name, err, vmLogPath(m.home))
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Deleted the VM %s\n", m.name)
 	return nil

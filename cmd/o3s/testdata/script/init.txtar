@@ -1,20 +1,23 @@
-# The user's own home folder holds the host's secrets and CA, which the cage would see, so it is turned away
-cd $WORK
+# A home whose folder would hold the host's secrets, which the cage would see, is turned away
+env XDG_CONFIG_HOME=$WORK/o3s/config
 ! exec o3s init --guest
-stderr 'needs a folder of its own'
-! exists $WORK/o3s.json
-! exists $WORK/.devcontainer
+stderr 'needs a folder apart from it'
+! exists $WORK/o3s/o3s.json
+env XDG_CONFIG_HOME=
 
-# An empty folder becomes a home with the settings of a new home, the stack, and a prepared host
-mkdir home
-cd home
+# init makes the default home in the user's home folder, from any folder, with the settings of a new home, the stack,
+# and a prepared host
+mkdir elsewhere
+cd elsewhere
 exec o3s init --guest
-stdout '^Wrote '$WORK'/home/o3s.json$'
-stdout '^Wrote '$WORK'/home/.devcontainer/ \([0-9]+ files\)$'
-stdout '^Wrote '$WORK'/home/home.code-workspace$'
+stdout '^Wrote '$WORK'/o3s/o3s.json$'
+stdout '^Wrote '$WORK'/o3s/.devcontainer/ \([0-9]+ files\)$'
+stdout '^Wrote '$WORK'/o3s/o3s.code-workspace$'
 stdout '^Made the proxy''s CA in '$WORK'/.local/state/o3s/proxy$'
 stdout '^  o3s cage ide +open it in the cage$'
 stdout '^Next steps:$'
+! exists o3s.json
+cd $WORK/o3s
 cmp o3s.json $WORK/want.json
 exists .devcontainer/devcontainer.json
 exists .devcontainer/compose.yaml
@@ -25,20 +28,23 @@ exists .devcontainer/cage/check-egress.sh
 ! exists .devcontainer/lifecycle
 ! exists .devcontainer/compose.dev.yaml
 exists .devcontainer/.env
+grep '^O3S_STACK=o3s$' .devcontainer/.env
 grep '^O3S_PROXY_DIR='$WORK'/.local/state/o3s/proxy$' .devcontainer/.env
 grep '^O3S_SOCKETS=' .devcontainer/.env
 ! grep '^O3S_SECRETS_DIR=' .devcontainer/.env
 exists $WORK/.local/state/o3s/proxy/mitmproxy-ca.crt
 ! exists $WORK/.config/o3s/mitmproxy-ca.crt
 exists $WORK/.config/o3s/secrets.env
-exec sh -c 'grep -q "\"path\": \"$WORK/home\"" "$WORK"/.local/state/o3s/*/home.json'
+grep '"path": "'$WORK'/o3s"' $WORK/.local/state/o3s/homes/o3s/home.json
 grep '"initializeCommand": "o3s init"' .devcontainer/devcontainer.json
 
-# The new home works with every command
+# The new home works with every command, from its folder and from any other
 exec o3s firewall
 stdout '^HOST'
+cd $WORK/elsewhere
 exec o3s secret
 stdout '^NAME'
+cd $WORK/o3s
 
 # Every start prepares the host again and keeps the home and its CA as they are
 cp $WORK/.local/state/o3s/proxy/mitmproxy-ca.pem $WORK/ca.pem
@@ -53,7 +59,7 @@ cmp .devcontainer/.env $WORK/env
 # A home that lost its settings gets those of a new home back
 rm o3s.json
 exec o3s init --guest
-stdout '^Wrote '$WORK'/home/o3s.json$'
+stdout '^Wrote '$WORK'/o3s/o3s.json$'
 cmp o3s.json $WORK/want.json
 
 # A secret a host waits for is named with the command that gives it its value
@@ -67,11 +73,10 @@ exec o3s init --guest
 stdout '^The stack differs from this o3s, run o3s update$'
 cmp .devcontainer/compose.yaml $WORK/edited.yaml
 
-# A second home on this machine, with a stack of its own, names the first, since o3s runs one home per machine for now
-mkdir $WORK/other
-cd $WORK/other
+# A second home on this machine, under a name of its own, names the first, since o3s runs one home per machine for now
 exec o3s init --guest --name other
-stderr '^warning: '$WORK'/home is already an o3s home, and o3s runs one home per machine for now$'
+stderr '^warning: the home o3s in '$WORK'/o3s runs on this machine too, and o3s runs one home per machine for now$'
+exists $WORK/o3s-other/o3s.json
 
 -- edited.yaml --
 services: {}

@@ -12,6 +12,9 @@ import (
 
 // Home is what the menu knows about the home it runs in when it starts, and where it asks the stores.
 type Home struct {
+	// Name is the home's name, or the name a new home takes.
+	Name string
+	// Dir is the folder that holds the home's files on this machine, and empty for a home in its VM.
 	Dir string
 	// Exists marks a folder that holds a home already.
 	Exists bool

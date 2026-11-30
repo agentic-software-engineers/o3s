@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
@@ -55,15 +56,15 @@ func TestPurposeFoldersSitBelowTheirBase(t *testing.T) {
 	}
 }
 
-// Each home gets a folder of its own, named the same for the same path on every run.
+// Each home gets a folder of its own below the homes folder, named after the home.
 func TestHomeNamesAFolderPerHome(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "/state")
 
-	a, again, b := paths.Home("/home/ubuntu/o3s"), paths.Home("/home/ubuntu/o3s"), paths.Home("/home/ubuntu/other")
+	got := paths.Home(fixture.HomeName)
 
-	// Require one folder per home, stable across runs
-	if a != again || a == b || filepath.Dir(a) != "/state/o3s" || len(filepath.Base(a)) != 12 {
-		t.Errorf("Home() = %q, %q, %q, want one stable 12-character folder per home below /state/o3s", a, again, b)
+	// Require the home's folder below the homes folder, under its name
+	if want := filepath.Join("/state", "o3s", "homes", fixture.HomeName); got != want {
+		t.Errorf("Home(%q) = %q, want %q", fixture.HomeName, got, want)
 	}
 }
 
@@ -71,12 +72,12 @@ func TestHomeNamesAFolderPerHome(t *testing.T) {
 // folder otherwise, with the cage's sockets in a subfolder of their own.
 func TestSocketsFollowTheRuntimeFolder(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "/state")
-	home := "/home/user/o3s"
+	home := fixture.HomeName
 	tests := map[string]struct {
 		runtime string
 		want    string
 	}{
-		"runtime folder":    {"/run/user/1000", filepath.Join("/run/user/1000", "o3s", paths.ID(home))},
+		"runtime folder":    {"/run/user/1000", filepath.Join("/run/user/1000", "o3s", home)},
 		"no runtime folder": {"", paths.Home(home)},
 		"relative runtime":  {"run", paths.Home(home)},
 	}

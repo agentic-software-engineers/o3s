@@ -28,11 +28,11 @@ func TestTheHomesVM(t *testing.T) {
 	t.Cleanup(func() { _, _ = stacktest.O3sIn(t, dir, "cage", "rm", "--yes") })
 	stacktest.ACageIn(t, dir)
 
-	t.Run("leaves the host folder its ID alone", func(t *testing.T) {
+	t.Run("leaves the folder it ran in as it was", func(t *testing.T) {
 		entries, err := os.ReadDir(dir)
-		// Require the one entry that finds the VM
-		if err != nil || len(entries) != 1 || entries[0].Name() != ".o3s" {
-			t.Errorf("host folder = %v, %v, want .o3s alone", entries, err)
+		// Require the folder empty, since the home lives in its VM alone
+		if err != nil || len(entries) != 0 {
+			t.Errorf("host folder = %v, %v, want it empty", entries, err)
 		}
 	})
 

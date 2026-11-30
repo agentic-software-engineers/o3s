@@ -1,8 +1,7 @@
 # Allowing a host through the menu on a terminal writes it into the home, as the command would
 [!unix] skip 'the pseudo-terminal runs on unix'
-mkdir home
-cd home
 exec o3s init --guest
+cd $WORK/o3s
 pty o3s
 screen '❯ cage'
 keys fir enter

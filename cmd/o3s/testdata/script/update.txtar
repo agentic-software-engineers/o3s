@@ -1,7 +1,6 @@
 # A new home already holds what the binary and its stores ship, and a dev build leaves itself alone
-mkdir home
-cd home
 exec o3s init --guest
+cd $WORK/o3s
 exec o3s update
 stdout '^o3s dev builds update with go install or install\.sh$'
 stdout '^Up to date$'
@@ -60,6 +59,6 @@ stderr 'nosuch is up to date or not installed'
 stderr 'for usage'
 
 -- want.log --
-up --workspace-folder $WORK/home --remove-existing-container
+up --workspace-folder $WORK/o3s --remove-existing-container
 -- edited.yaml --
 services: {}

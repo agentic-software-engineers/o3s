@@ -1,0 +1,51 @@
+# A new home takes the default name o3s, in a folder of that name, from any folder
+mkdir elsewhere
+cd elsewhere
+exec o3s init --guest
+grep '^O3S_STACK=o3s$' $WORK/o3s/.devcontainer/.env
+grep '^name: \$\{O3S_STACK:-o3s\}$' $WORK/o3s/.devcontainer/compose.yaml
+
+# init again works on the home that stands, so a second home takes a name of its own
+exec o3s init --guest
+! stdout 'Wrote'
+
+# A home under a name of its own lives in a folder named as its stack, o3s followed by the name
+exec o3s init --guest --name dev
+grep '^O3S_STACK=o3s-dev$' $WORK/o3s-dev/.devcontainer/.env
+grep '"name": "dev"' $WORK/.local/state/o3s/homes/dev/home.json
+
+# --home reaches a home from any folder, and a folder inside a home reaches that home
+exec o3s --home dev firewall add example.com
+grep example.com $WORK/o3s-dev/o3s.json
+! grep example.com $WORK/o3s/o3s.json
+cd $WORK/o3s-dev/.devcontainer
+exec o3s firewall
+stdout '^example.com'
+cd $WORK/elsewhere
+exec o3s firewall
+! stdout 'example.com'
+
+# home ls lists every home with its isolation, its folder and its state
+exec o3s home ls
+stdout '^NAME +ISOLATION +FOLDER +STATE$'
+stdout '^dev +process +'$WORK'/o3s-dev +stopped$'
+stdout '^o3s +process +'$WORK'/o3s +stopped$'
+
+# A home this machine lacks is named, with the command that lists the homes it keeps
+! exec o3s --home nowhere firewall
+stderr 'no home named nowhere, list them with o3s home ls'
+
+# A stack another home's stack holds on this Docker turns init away, naming that home and the flag that picks another
+cp $WORK/taken $WORK/stacks
+! exec o3s init --guest --name lab
+stderr 'the stack o3s-lab belongs to the home in /elsewhere/home'
+stderr 'o3s init --name'
+! exists $WORK/o3s-lab
+rm $WORK/stacks
+
+# A name outside the rules a home's name follows is a usage error
+! exec o3s init --guest --name Dev.1
+stderr 'up to 32 lowercase letters, digits, dashes and underscores'
+
+-- taken --
+[{"Name":"o3s-lab","Status":"running(1)","ConfigFiles":"/elsewhere/home/.devcontainer/compose.yaml,/tmp/devcontainercli/docker-compose.yml"}]

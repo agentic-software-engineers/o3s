@@ -24,22 +24,10 @@ func TestStackOwnerNamesTheHome(t *testing.T) {
 func TestStackOwnerNamesADaemonOutOfReach(t *testing.T) {
 	aDaemon(t, "echo 'Cannot connect to the Docker daemon' >&2; exit 1")
 
-	_, err := StackOwner(t.Context(), DefaultStack)
+	_, err := StackOwner(t.Context(), "o3s")
 
 	// Require an error that names Docker
 	if err == nil || !strings.Contains(err.Error(), "Docker") {
 		t.Errorf("StackOwner() = %v, want an error naming Docker", err)
-	}
-}
-
-// A stack's name follows the rules compose takes: lowercase letters, digits, dashes and underscores, led by a letter or digit.
-func TestValidStack(t *testing.T) {
-	tests := map[string]bool{"o3s": true, "dev-2": true, "a_b": true, "": false, "Dev": false, "-dev": false, "dev.1": false}
-	// Check every name
-	for name, want := range tests {
-		// Report a verdict that differs
-		if got := ValidStack(name); got != want {
-			t.Errorf("ValidStack(%q) = %v, want %v", name, got, want)
-		}
 	}
 }

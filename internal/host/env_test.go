@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
@@ -18,12 +20,12 @@ func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Stop when the first run fails
-	if err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
+	if err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
 		t.Fatalf("Env() = %v", err)
 	}
 	first, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 
-	err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Stop when the second run fails
 	if err != nil {
@@ -36,7 +38,7 @@ func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
 		t.Errorf("markers %q then:\n%s", marker, second)
 	}
 	// Require the cage's socket folder, and the proxy container's values gone
-	if want := "O3S_SOCKETS=" + paths.CageSockets(home) + "\n"; !strings.Contains(string(second), want) || strings.Contains(string(second), "O3S_UID=") || strings.Contains(string(second), "O3S_SECRETS_DIR=") {
+	if want := "O3S_SOCKETS=" + paths.CageSockets(fixture.HomeName) + "\n"; !strings.Contains(string(second), want) || strings.Contains(string(second), "O3S_UID=") || strings.Contains(string(second), "O3S_SECRETS_DIR=") {
 		t.Errorf(".env lacks %q or keeps the proxy container's values:\n%s", want, second)
 	}
 }
@@ -47,7 +49,7 @@ func TestMarkerReadsTheMarkerTheHomeHolds(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750)
 	before := Marker(home)
 	// Stop when the env file stays unwritten
-	if err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
+	if err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
 		t.Fatalf("Setup: Env() = %v", err)
 	}
 	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
@@ -80,7 +82,7 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 			t.Fatalf("Setup: %v", err)
 		}
 
-		err := Env(home, DefaultStack, tt.cage)
+		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, tt.cage)
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require every value the cage asks for
@@ -92,19 +94,53 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 	}
 }
 
-// The values compose reads name the home's stack, and the name reads back from them.
-func TestEnvNamesTheStack(t *testing.T) {
+// The values compose reads name the proxy's CA folder and the cage's socket folder.
+func TestEnvNamesTheFoldersComposeMounts(t *testing.T) {
+	state, home := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	// Stop when the stack folder fails to appear
+	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+
+	// Stop when the values stay unwritten
+	if err != nil {
+		t.Fatalf("Env() = %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+	want := []string{
+		"O3S_PROXY_DIR=" + paths.Proxy() + "\n",
+		"O3S_SOCKETS=" + paths.CageSockets(fixture.HomeName) + "\n",
+	}
+	// Require every folder named
+	for _, line := range want {
+		// Report a folder the file lacks
+		if !strings.Contains(string(data), line) {
+			t.Errorf(".env lacks %q:\n%s", line, data)
+		}
+	}
+	// Require those two folders to be every folder the file names
+	if got := len(regexp.MustCompile(`(?m)^O3S_[A-Z_]+=/`).FindAll(data, -1)); got != len(want) {
+		t.Errorf(".env names %d folders, want %d:\n%s", got, len(want), data)
+	}
+}
+
+// The values compose reads name the stack after the home.
+func TestEnvNamesTheStackAfterTheHome(t *testing.T) {
 	home := t.TempDir()
 	// Stop when the stack folder fails to appear
 	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	before := Stack(home)
 
-	err := Env(home, "dev", Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
-	// Require an empty name before and the given one after
-	if err != nil || before != "" || Stack(home) != "dev" {
-		t.Errorf("Env() = %v, Stack before = %q, after = %q, want empty then dev", err, before, Stack(home))
+	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+	// Require the stack named after the home
+	if want := "O3S_STACK=o3s-" + fixture.HomeName + "\n"; err != nil || !strings.Contains(string(data), want) {
+		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"maps"
@@ -11,6 +12,7 @@ import (
 	"github.com/rogpeppe/go-internal/testscript"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
 
@@ -71,6 +73,21 @@ case "$1" in
 esac
 `
 
+// recordHome keeps a home under a name in the state folder of a script's machine, whose home folder is its work folder.
+func recordHome(work, name, dir string) error {
+	state := filepath.Join(work, ".local", "state", "o3s", "homes", name)
+	// Hand back a state folder that stays uncreated
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		return err
+	}
+	data, err := json.Marshal(homes.Record{Name: name, Path: dir})
+	// Hand back a record that fails to encode
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(state, "home.json"), data, 0o600)
+}
+
 // fakeQEMU stands in for QEMU's tools, which a Linux host runs the VM with.
 const fakeQEMU = "#!/bin/sh\n"
 
@@ -123,7 +140,22 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	cmds := map[string]func(ts *testscript.TestScript, neg bool, args []string){}
 	maps.Copy(cmds, ptyCmds)
 	maps.Copy(cmds, hostCmds)
+	cmds["home"] = homeCmd
 	return cmds
+}
+
+// homeCmd keeps a home under a name on the script's machine, with its folder, or in its VM without one: home NAME [DIR].
+func homeCmd(ts *testscript.TestScript, neg bool, args []string) {
+	// Turn away a negation or a call without its name
+	if neg || len(args) < 1 || len(args) > 2 {
+		ts.Fatalf("usage: home NAME [DIR]")
+	}
+	dir := ""
+	// Take the folder of a home on this machine
+	if len(args) == 2 {
+		dir = ts.MkAbs(args[1])
+	}
+	ts.Check(recordHome(ts.Getenv("WORK"), args[0], dir))
 }
 
 // TestMain lets the scripts run this binary as o3s.
@@ -151,6 +183,13 @@ func TestScripts(t *testing.T) {
 		UpdateScripts:       *update,
 		Setup: func(env *testscript.Env) error {
 			env.Setenv("HOME", env.WorkDir)
+			// Keep the home a script's archive lays out in its work folder as the machine's default home
+			if _, err := os.Stat(filepath.Join(env.WorkDir, "o3s.json")); err == nil {
+				// Hand back a home that stays unrecorded
+				if err := recordHome(env.WorkDir, homes.Default, env.WorkDir); err != nil {
+					return err
+				}
+			}
 			// Leave the host process to the scripts that start it themselves
 			env.Setenv("O3S_HOST", "skip")
 			env.Setenv("REGISTRY", reg.Host)

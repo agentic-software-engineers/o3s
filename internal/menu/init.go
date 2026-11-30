@@ -34,7 +34,7 @@ func initDialog(h Home, a Answers) (Question, bool) {
 			where += ", without AppArmor"
 		}
 	}
-	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Summary: "Creates an o3s home in " + h.Dir + ", " + where, Default: []string{yes}})
+	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Summary: "Creates the o3s home " + h.Name + ", " + where, Default: []string{yes}})
 }
 
 // initPlan makes the home the way the user chose, handing the answers on so init is done asking: in the menu,

@@ -31,9 +31,9 @@ func TestPlacePutsTheSocketsInTheRuntimeFolder(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	t.Setenv("XDG_STATE_HOME", shortDir(t))
 
-	p, err := hostd.PlaceOf(fixture.HomeDir)
+	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
-	want := filepath.Join(runtimeDir, "o3s", paths.ID(fixture.HomeDir))
+	want := filepath.Join(runtimeDir, "o3s", fixture.HomeName)
 	// Stop when the place fails to settle
 	if err != nil || p.Sockets != want {
 		t.Fatalf("PlaceOf sockets = %q, %v, want %q", p.Sockets, err, want)
@@ -50,11 +50,11 @@ func TestPlacePutsTheSocketsInTheStateFolderOtherwise(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	t.Setenv("XDG_STATE_HOME", shortDir(t))
 
-	p, err := hostd.PlaceOf(fixture.HomeDir)
+	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
 	// Require the home's state folder
-	if err != nil || p.Sockets != paths.Home(fixture.HomeDir) || p.State != paths.Home(fixture.HomeDir) {
-		t.Errorf("PlaceOf = %+v, %v, want the sockets and the state in %q", p, err, paths.Home(fixture.HomeDir))
+	if err != nil || p.Sockets != paths.Home(fixture.HomeName) || p.State != paths.Home(fixture.HomeName) {
+		t.Errorf("PlaceOf = %+v, %v, want the sockets and the state in %q", p, err, paths.Home(fixture.HomeName))
 	}
 }
 
@@ -63,7 +63,7 @@ func TestPlaceRefusesALongSocketPath(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(shortDir(t), strings.Repeat("d", 100)))
 	t.Setenv("XDG_STATE_HOME", shortDir(t))
 
-	_, err := hostd.PlaceOf(fixture.HomeDir)
+	_, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
 	// Require the refusal to name the long path
 	if !errors.Is(err, hostd.ErrPathTooLong) {
@@ -76,7 +76,7 @@ func TestPlaceKeepsTheCageSocketsApart(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
 	t.Setenv("XDG_STATE_HOME", shortDir(t))
 
-	p, err := hostd.PlaceOf(fixture.HomeDir)
+	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
 	info, statErr := os.Stat(p.Cage)
 	// Require the cage's folder inside the sockets folder, standing, with the control socket outside it

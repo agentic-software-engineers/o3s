@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
 // newRoot builds the o3s command tree, wired to the given streams.
@@ -24,10 +28,12 @@ func newRoot(s Streams) *cobra.Command {
 	root.SetIn(s.In)
 	root.SetOut(s.Out)
 	root.SetErr(s.Err)
+	homeName = ""
+	root.PersistentFlags().StringVar(&homeName, "home", "", "the home to work on, by its name, in place of the one the working folder or the default names")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
-	root.AddCommand(newInit(), newFirewall(), newSecret(), newFeature(), newProject(), newCage(), newUpdate(), newHost())
+	root.AddCommand(newInit(), newHome(), newFirewall(), newSecret(), newFeature(), newProject(), newCage(), newUpdate(), newHost())
 	return root
 }
 
@@ -59,7 +65,43 @@ func group(use, short string, show func(cmd *cobra.Command) error) *cobra.Comman
 	}
 }
 
-// workingHome finds the o3s workingHome a command works on, the folder it runs in.
+// homeName is the home --home names, and empty where the command leaves the choice to the working folder.
+var homeName string
+
+// errNoHomeYet marks a machine that keeps no home a command could work on.
+var errNoHomeYet = fmt.Errorf("%w yet, make one with o3s init", config.ErrNoHome)
+
+// currentHome finds the home a command works on: the one --home names, else the home whose folder holds the working
+// folder, else the default home.
+func currentHome() (homes.Record, error) {
+	// Take the home --home names
+	if homeName != "" {
+		return homes.Load(homeName)
+	}
+	dir, err := os.Getwd()
+	// Take the home whose folder holds the working folder
+	if r, ok := homes.Holding(dir); err == nil && ok {
+		return r, nil
+	}
+	r, err := homes.Load(homes.Default)
+	// Point a machine that keeps no home at the command that makes one
+	if errors.Is(err, homes.ErrUnknown) {
+		return homes.Record{}, errNoHomeYet
+	}
+	return r, err
+}
+
+// workingHome finds the folder of the home a command works on, for a command that reads the home's files on this
+// machine. A home in its VM keeps its files there, which reads as a home this machine lacks.
 func workingHome() (string, error) {
-	return os.Getwd()
+	r, err := currentHome()
+	// Hand back a home that stays unknown
+	if err != nil {
+		return "", err
+	}
+	// Read a home in its VM as one whose files this machine lacks
+	if r.InVM() {
+		return "", fmt.Errorf("%w on this machine, the home %s lives in its VM", config.ErrNoHome, r.Name)
+	}
+	return r.Path, nil
 }

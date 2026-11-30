@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
@@ -47,6 +49,10 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Start:  menu.Open(path...),
 		Resume: menu.Open(resume...),
 		Command: func(args []string) *exec.Cmd {
+			// Run every command on the home --home names, which the working folder leaves open
+			if homeName != "" {
+				args = append([]string{"--home", homeName}, args...)
+			}
 			return exec.CommandContext(ctx, self, args...)
 		},
 	})
@@ -188,17 +194,28 @@ func MenuHome(ctx context.Context) menu.Home {
 	return menuHome(ctx, newCatalogs(ctx))
 }
 
-// menuHome reads what the menu offers from the home it runs in, and as much as there is outside one.
+// menuHome reads what the menu offers from the home a command works on, and as much as there is before one stands.
 func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	lookup := menuLookup{ctx: ctx, r: &registry.Resolver{}, cats: cats}
 	now := time.Now()
-	dir, err := workingHome()
-	// Start folderless where the working folder stays unknown
+	r, err := currentHome()
+	// Offer a new home under the name --home gives, or the default, where none stands
 	if err != nil {
-		return menu.Home{Lookup: lookup, Now: now}
+		return menu.Home{Name: cmp.Or(homeName, homes.Default), Lookup: lookup, Now: now}
 	}
-	h := menu.Home{Dir: dir, Lookup: lookup, Now: now}
-	c, err := config.Load(dir)
+	h := menu.Home{Name: r.Name, Dir: r.Path, Lookup: lookup, Now: now}
+	// Show where the VM of a home that lives in one stands, in place of the stack it runs inside
+	if r.InVM() {
+		h.VM = vm.Absent
+		// Read the VM's state where its manager answers
+		if m, err := managed(r); err == nil {
+			h.VM, _ = m.state(ctx)
+		}
+		h.Stack = []menu.Fact{{Label: "VM", Value: string(h.VM)}}
+		h.Secrets = menuSecrets(nil)
+		return h
+	}
+	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
 		h.Exists, h.Hosts = true, c.Hosts
@@ -208,27 +225,18 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		}
 		cats.fetch(h.Stores)
 	}
-	dc, err := devcontainer.Load(dir)
+	dc, err := devcontainer.Load(r.Path)
 	// Offer every feature the home installs from a store, in the order the cage installs them
 	if err == nil {
 		h.Installed = installed(dc)
 	}
-	h.Stack = stackFacts(ctx, dir, h.Exists)
-	// Show where the VM of a home that lives in one stands, in place of the stack it runs inside
-	if m, inVM, err := homeMachine(); inVM {
-		h.VM = vm.Absent
-		// Read the VM's state where its manager answers
-		if err == nil {
-			h.VM, _ = m.state(ctx)
-		}
-		h.Stack = []menu.Fact{{Label: "VM", Value: string(h.VM)}}
-	}
-	ws, err := workspace.Load(home.Workspace(dir))
+	h.Stack = stackFacts(ctx, r, h.Exists)
+	ws, err := workspace.Load(home.Workspace(r.Path))
 	// Offer every project the workspace lists
 	if err == nil {
 		// Offer each project in the short form rm takes
-		for _, r := range projects(ws) {
-			h.Projects = append(h.Projects, r.Short())
+		for _, p := range projects(ws) {
+			h.Projects = append(h.Projects, p.Short())
 		}
 	}
 	h.Secrets = menuSecrets(h.Hosts)
@@ -259,13 +267,13 @@ func installed(dc *devcontainer.Config) []menu.Installed {
 	return out
 }
 
-// stackFacts names where each part of the stack stands, and stays empty outside a home.
-func stackFacts(ctx context.Context, dir string, exists bool) []menu.Fact {
-	// Hand back an empty list outside a home
+// stackFacts names where each part of a home's stack stands, and stays empty for a folder that holds no home yet.
+func stackFacts(ctx context.Context, r homes.Record, exists bool) []menu.Fact {
+	// Hand back an empty list for a folder that holds no home yet
 	if !exists {
 		return nil
 	}
-	return homeStack(ctx, dir).facts()
+	return homeStack(ctx, r).facts()
 }
 
 // menuSecrets lists every secret the hosts carry or the secrets file names, once each, noting whether it holds a

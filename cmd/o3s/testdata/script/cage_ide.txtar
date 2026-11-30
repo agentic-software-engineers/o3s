@@ -1,10 +1,9 @@
 # The workspace opens in VS Code straight in the cage
-mkdir home
-cd home
 exec o3s init --guest
+cd $WORK/o3s
 exec o3s cage ide
-stdout '^Opening .*/home in the cage$'
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+/home/ubuntu/o3s/home\.code-workspace$' $WORK/code.log
+stdout '^Opening .*/o3s in the cage$'
+grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
 
 # Under WSL without the setting, o3s names the two lines to add and opens nothing
 rm $WORK/code.log
@@ -18,8 +17,8 @@ stderr '"dev\.containers\.executeInWSLDistro": "Ubuntu"'
 mkdir $WORK/appdata/Code/User
 cp $WORK/settings.json $WORK/appdata/Code/User/settings.json
 exec o3s cage ide
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+/home/ubuntu/o3s/home\.code-workspace$' $WORK/code.log
-grep '^-w .*/home$' $WORK/wslpath.log
+grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^-w .*/o3s$' $WORK/wslpath.log
 env WSL_DISTRO_NAME=
 
 # Over SSH outside a VS Code window, o3s names the Remote-SSH terminal and opens nothing
@@ -38,7 +37,7 @@ stderr 'O3S_SSH_HOST'
 # In a Remote-SSH terminal that names the host, VS Code opens the cage through it
 env O3S_SSH_HOST=$SSH_HOST
 exec o3s cage ide
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+'${SSH_HOST@R}'/home/ubuntu/o3s/home\.code-workspace$' $WORK/code.log
+grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+'${SSH_HOST@R}'/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
 env SSH_CONNECTION= VSCODE_IPC_HOOK_CLI= O3S_SSH_HOST=
 
 # Without the VS Code CLI on PATH, o3s names it
@@ -47,10 +46,9 @@ env PATH=$WORK/.bin${:}$O3S_DIR
 ! exec o3s cage ide
 stderr 'VS Code'
 
-# A folder without an o3s home points at the command that starts one
-cd $WORK
-! exec o3s cage ide
-stderr 'no o3s home'
+# A home this machine lacks points at the command that lists the homes it keeps
+! exec o3s --home nowhere cage ide
+stderr 'no home named nowhere, list them with o3s home ls'
 
 -- settings.json --
 {

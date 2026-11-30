@@ -270,4 +270,4 @@ command="${name}"
 if [ "${channel}" = "latest" ]; then
 	command="o3s"
 fi
-say "Next: mkdir ~/o3s && cd ~/o3s && ${command} init"
+say "Next: ${command} init"

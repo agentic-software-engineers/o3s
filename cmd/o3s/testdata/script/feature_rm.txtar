@@ -1,5 +1,6 @@
 # Removing a feature drops it, its env, and the hosts it alone needs
 cp o3s.json.in o3s.json
+home o3s $WORK
 exec o3s feature add $REGISTRY/features/tool
 exec o3s feature rm $REGISTRY/features/tool --yes
 cmpenv stdout removed.txt

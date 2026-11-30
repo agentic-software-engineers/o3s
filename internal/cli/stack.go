@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
@@ -28,8 +29,8 @@ type stack []part
 
 // homeStack reads where every part of the home's stack stands: the cage, and the host process it reaches the internet
 // through.
-func homeStack(ctx context.Context, dir string) stack {
-	ids, err := restart.Containers(ctx, dir, "cage")
+func homeStack(ctx context.Context, r homes.Record) stack {
+	ids, err := restart.Containers(ctx, r.Path, "cage")
 	cage := stopped
 	// Name a cage whose state stays unknown
 	if err != nil {
@@ -39,13 +40,13 @@ func homeStack(ctx context.Context, dir string) stack {
 	if len(ids) > 0 {
 		cage = running
 	}
-	return stack{{name: "cage", state: cage}, {name: "host", state: hostState(ctx, dir)}}
+	return stack{{name: "cage", state: cage}, {name: "host", state: hostState(ctx, r.Name)}}
 }
 
-// hostState reads whether the home's host process answers.
-func hostState(ctx context.Context, dir string) string {
+// hostState reads whether the host process of a home, by its name, answers.
+func hostState(ctx context.Context, name string) string {
 	// Name a host process that answers as running
-	if _, err := hostd.GetInfo(ctx, hostd.Place{Sockets: paths.Sockets(dir)}.Control()); err == nil {
+	if _, err := hostd.GetInfo(ctx, hostd.Place{Sockets: paths.Sockets(name)}.Control()); err == nil {
 		return running
 	}
 	return stopped

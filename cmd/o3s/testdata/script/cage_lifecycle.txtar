@@ -1,7 +1,6 @@
 # start raises the stack and the cage of a home on this machine
-mkdir home
-cd home
 exec o3s init --guest
+cd $WORK/o3s
 exec o3s cage start
 stdout '^The cage runs$'
 grep '^up --workspace-folder ' $WORK/devcontainer.log
@@ -38,9 +37,9 @@ exec o3s cage rm --yes
 stdout '^Removed \d+ containers?$'
 exists o3s.json
 
-# A command in the VM needs a home with a VM
+# A command in the VM needs a home with a VM, and points a home on this machine at its cage's shell
 ! exec o3s cage shell --vm -- true
-stderr 'no o3s home with a VM here, run o3s init'
+stderr 'the home o3s runs on this machine without a VM, open its cage with o3s cage shell'
 
 # A command without --vm is a usage error, since the cage's own shell takes none
 ! exec o3s cage shell echo hi

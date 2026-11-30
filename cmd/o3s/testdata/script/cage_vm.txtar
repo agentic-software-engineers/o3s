@@ -1,8 +1,7 @@
-# cage start starts the home's finished VM, named by the folder's ID
-cd home
+# cage start starts the default home's finished VM, named o3s, from any folder
 exec o3s cage start
-stdout '^The VM o3s-0123456789ab runs$'
-grep 'LIMA_HOME=\S+/\.local/share/o3s/vm --tty=false --log-format=json start o3s-0123456789ab$' $WORK/limactl.log
+stdout '^The VM o3s runs$'
+grep 'LIMA_HOME=\S+/\.local/share/o3s/vm --tty=false --log-format=json start o3s$' $WORK/limactl.log
 
 # A command in the VM runs with its exit code passed on
 exec o3s cage shell --vm -- echo inside
@@ -16,34 +15,36 @@ stdout '^vm +running$'
 
 # stop stops the VM
 exec o3s cage stop
-stdout '^Stopped the VM o3s-0123456789ab$'
-grep 'tty=false --log-format=json stop o3s-0123456789ab$' $WORK/limactl.log
+stdout '^Stopped the VM o3s$'
+grep 'tty=false --log-format=json stop o3s$' $WORK/limactl.log
 
 # A stopped VM points at what starts it, from its shell and from a command that runs in it
 exec o3s cage
 stdout '^vm +stopped$'
 ! exec o3s cage shell --vm -- true
-stderr 'the VM o3s-0123456789ab is stopped, start it with o3s cage start'
+stderr 'the VM o3s is stopped, start it with o3s cage start'
 ! exec o3s firewall
-stderr 'this home lives in its VM: the VM o3s-0123456789ab is stopped, start it with o3s cage start'
+stderr 'this home lives in its VM: the VM o3s is stopped, start it with o3s cage start'
 exec o3s cage start
 
 # Without a terminal or --yes, rm names the VM's disk and asks for --yes
 ! exec o3s cage rm
-stdout 'the VM o3s-0123456789ab and its disk, with the home and the projects inside'
+stdout 'the VM o3s and its disk, with the home and the projects inside'
 stderr 'pass --yes'
 
 # A command outside the cage's own finds the way into the VM, where the home's files live
 ! exec o3s firewall
 stderr 'this home lives in its VM, run its commands there: o3s cage shell --vm'
 
-# rm deletes the VM, after which nothing runs in it
+# rm deletes the VM and forgets the home that lived in it
 exec o3s cage rm --yes
-stdout '^Deleted the VM o3s-0123456789ab$'
+stdout '^Deleted the VM o3s$'
+! exists $WORK/.local/state/o3s/homes/o3s
 ! exec o3s cage shell --vm -- true
-stderr 'the VM o3s-0123456789ab is absent, run o3s init to make it'
+stderr 'no o3s home yet, make one with o3s init'
 
 # An unknown engine is turned away
+home o3s
 env O3S_ENGINE=firecracker
 ! exec o3s cage start
 stderr 'O3S_ENGINE=firecracker, where o3s boots a VM with qemu, vz, hcs'
@@ -54,8 +55,8 @@ env PATH=$O3S_DIR
 ! exec o3s cage start
 stderr 'put limactl on PATH'
 
--- home/.o3s/id --
-0123456789ab
--- home/.o3s/ready --
+-- .local/state/o3s/homes/o3s/home.json --
+{"name": "o3s"}
+-- .local/state/o3s/homes/o3s/vm-ready --
 -- vms --
-o3s-0123456789ab
+o3s

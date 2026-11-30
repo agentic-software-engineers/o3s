@@ -15,8 +15,8 @@ var homes sync.Map
 
 // aHome makes an o3s home the way a user does, with o3s built from this branch, and hands back its folder.
 //
-// The test's XDG folders point at a folder of its own and the binary sits first on its PATH, so every command
-// the test starts, the stack's start hook included, works in this home alone.
+// The test's home folder and XDG folders point at folders of its own and the binary sits first on its PATH, so every
+// command the test starts, the stack's start hook included, works in this home alone.
 func aHome(tb testing.TB) string {
 	tb.Helper()
 	// Hand back the home this test already holds, so its stack keeps one identity
@@ -38,13 +38,14 @@ func aHome(tb testing.TB) string {
 	tb.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
 	// Keep the host process's sockets in a short folder of the test's own
 	tb.Setenv("XDG_RUNTIME_DIR", runtimeDir)
-	dir := filepath.Join(tb.TempDir(), "home")
-	// Stop when the home's folder fails to appear, open to read as a folder a user makes with mkdir
-	if err := os.Mkdir(dir, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount
+	user := tb.TempDir()
+	// Open the home folder to read, as a user's own, since the cage's user reads the home through its mount
+	if err := os.Chmod(user, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount
 		tb.Fatalf("Setup: %v", err)
 	}
+	tb.Setenv("HOME", user)
+	dir := filepath.Join(user, "o3s")
 	cmd := exec.CommandContext(tb.Context(), bin, "init", "--dangerously-skip-vm")
-	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	// Stop when the home stays unmade
 	if err != nil {
