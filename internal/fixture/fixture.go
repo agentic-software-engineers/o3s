@@ -76,6 +76,18 @@ const (
 	OtherSource = "203.0.113.3"
 )
 
+// The test servers a suite raises on the machine it runs on.
+const (
+	// ServerAddress is the address the test servers listen on, in a range the proxy keeps open.
+	ServerAddress = "192.0.2.10"
+	// EchoHost is a test server's name the allowlist holds with a secret.
+	EchoHost = "echo.example"
+	// MirrorHost is a test server's name the allowlist holds plain, apart from any secret.
+	MirrorHost = "mirror.example"
+	// ServerPort is the port the test servers listen on.
+	ServerPort = 8443
+)
+
 // HeldName is a name the cage answers itself, ahead of the host's DNS.
 const HeldName = "proxy.example"
 
@@ -260,6 +272,10 @@ func Env() map[string]string {
 		"GATEWAY":             Gateway,
 		"SOURCE":              Source,
 		"OTHER_SOURCE":        OtherSource,
+		"SERVER_ADDRESS":      ServerAddress,
+		"ECHO_HOST":           EchoHost,
+		"MIRROR_HOST":         MirrorHost,
+		"SERVER_PORT":         strconv.Itoa(ServerPort),
 		"PORT":                strconv.Itoa(Port),
 		"OTHER_PORT":          strconv.Itoa(OtherPort),
 		"BAD_PORT":            strconv.Itoa(BadPort),

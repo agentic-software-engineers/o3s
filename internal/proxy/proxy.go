@@ -78,6 +78,7 @@ type Proxy struct {
 	secrets  func(host string) (Secret, bool)
 	certs    *certs
 	secure   *http.Transport
+	upgrade  *http.Transport
 	declined *declined
 }
 
@@ -124,6 +125,13 @@ func New(o Options) *Proxy {
 		ForceAttemptHTTP2:     true,
 		ExpectContinueTimeout: continueWait,
 		IdleConnTimeout:       idleTimeout,
+	}
+	// Carry an upgrade, such as a WebSocket, over HTTP/1.1, the one version that switches protocols
+	p.upgrade = &http.Transport{
+		DialContext:     p.dial,
+		TLSClientConfig: &tls.Config{RootCAs: o.Roots, MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}},
+		TLSNextProto:    map[string]func(string, *tls.Conn) http.RoundTripper{},
+		IdleConnTimeout: idleTimeout,
 	}
 	go func() { _ = p.srv.Serve(p.conns) }()
 	return p

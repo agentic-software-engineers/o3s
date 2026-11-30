@@ -162,8 +162,24 @@ func (p *Proxy) mask(resp *http.Response, host string, forms [][]byte) error {
 		p.log.Warn("unmasked", "host", host, "encoding", enc)
 		return fmt.Errorf("%w: %s", errUnreadableEncoding, enc)
 	}
+	// Mask the stream a switch of protocols opens, which stays writable for the cage
+	if rwc, ok := resp.Body.(io.ReadWriteCloser); ok && resp.StatusCode == http.StatusSwitchingProtocols {
+		resp.Body = switched{masker: &masker{src: rwc, forms: forms}, w: rwc}
+		return nil
+	}
 	resp.Body = &masker{src: resp.Body, forms: forms}
 	return nil
+}
+
+// switched is the stream a switch of protocols opens, masked as it reads and passed on as it writes.
+type switched struct {
+	*masker
+	w io.Writer
+}
+
+// Write passes the cage's bytes on to the host.
+func (s switched) Write(p []byte) (int, error) {
+	return s.w.Write(p)
 }
 
 // maskAll replaces every form in the bytes with filler of the same length.

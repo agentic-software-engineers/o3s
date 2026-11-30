@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"golang.org/x/net/http/httpguts"
 )
 
 // A host's certificate starts two days back, so a cage whose clock runs behind takes it, lasts about half a year, well
@@ -60,7 +62,8 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 	if err := rw.Flush(); err != nil {
 		return
 	}
-	tc := tls.Server(&buffered{Conn: c, r: rw.Reader}, &tls.Config{
+	own := &owned{Conn: &buffered{Conn: c, r: rw.Reader}, closed: make(chan struct{})}
+	tc := tls.Server(own, &tls.Config{
 		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return p.certs.forHost(host) },
 		NextProtos:     []string{"h2", "http/1.1"},
 		MinVersion:     tls.VersionTLS12,
@@ -87,8 +90,15 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 		ErrorLog:          p.srv.ErrorLog,
 		ConnState: func(_ net.Conn, st http.ConnState) {
 			// Tell the tunnel once the server is done with the cage's connection
-			if st == http.StateClosed || st == http.StateHijacked {
+			if st == http.StateClosed {
 				once.Do(func() { close(done) })
+			}
+			// Tell the tunnel once a switch of protocols, which takes the connection over, closes it
+			if st == http.StateHijacked {
+				go func() {
+					<-own.closed
+					once.Do(func() { close(done) })
+				}()
 			}
 		},
 	}
@@ -112,7 +122,7 @@ func (p *Proxy) injector(host string, port int, sec Secret) http.Handler {
 			// Let the proxy pick the compression, so it reads every answer it masks
 			pr.Out.Header.Del("Accept-Encoding")
 		},
-		Transport:      p.secure,
+		Transport:      upgrading{plain: p.secure, upgrade: p.upgrade},
 		ModifyResponse: func(resp *http.Response) error { return p.mask(resp, host, forms) },
 		ErrorHandler:   p.unreachable,
 	}
@@ -131,6 +141,21 @@ func (p *Proxy) injector(host string, port int, sec Secret) http.Handler {
 		}
 		rp.ServeHTTP(w, r)
 	})
+}
+
+// upgrading sends a request that switches protocols over the transport that keeps to HTTP/1.1, and every other over the
+// plain one.
+type upgrading struct {
+	plain, upgrade http.RoundTripper
+}
+
+// RoundTrip sends the request over the transport its kind takes.
+func (u upgrading) RoundTrip(r *http.Request) (*http.Response, error) {
+	// Send a request that switches protocols over HTTP/1.1
+	if httpguts.HeaderValuesContainsToken(r.Header["Connection"], "Upgrade") {
+		return u.upgrade.RoundTrip(r)
+	}
+	return u.plain.RoundTrip(r)
 }
 
 // certs signs a certificate for each host the proxy opens, and keeps it until it nears its end.
@@ -231,6 +256,20 @@ type buffered struct {
 // Read reads what the reader holds first, then the connection.
 func (b *buffered) Read(p []byte) (int, error) {
 	return b.r.Read(p)
+}
+
+// owned is the cage's connection beneath its TLS, which reports when whoever holds it closes it.
+type owned struct {
+	net.Conn
+	once   sync.Once
+	closed chan struct{}
+}
+
+// Close closes the connection and reports it.
+func (o *owned) Close() error {
+	err := o.Conn.Close()
+	o.once.Do(func() { close(o.closed) })
+	return err
 }
 
 // single is a listener that hands over one connection and then waits until it closes.

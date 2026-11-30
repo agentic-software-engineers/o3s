@@ -426,3 +426,39 @@ func TestProxyWithholdsAnAnswerItCannotRead(t *testing.T) {
 		t.Errorf("GET %s answered in br = %d %q, want %d without the secret", hostURL("/"), status, body, http.StatusBadGateway)
 	}
 }
+
+// A WebSocket through a host the proxy opens switches protocols and carries bytes both ways, even where the host also
+// speaks HTTP/2, whose streams keep to requests and answers.
+func TestProxyCarriesAWebSocketToAHostItOpens(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, func(w http.ResponseWriter, _ *http.Request) {
+		c, rw, err := http.NewResponseController(w).Hijack()
+		// Leave a connection that stays the server's
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+		_ = rw.Flush()
+		b := make([]byte, len(fixture.Message))
+		_, _ = io.ReadFull(rw, b)
+		_, _ = c.Write([]byte(fixture.Reply))
+	})
+	c := tunnelTo(t, in, fixture.Host)
+	_, _ = io.WriteString(c, "GET / HTTP/1.1\r\nHost: "+fixture.Host+"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+	r := bufio.NewReader(c)
+	resp, err := http.ReadResponse(r, nil)
+	// Stop when the answer fails to arrive
+	if err != nil {
+		t.Fatalf("read the handshake's answer: %v", err)
+	}
+	defer resp.Body.Close()
+
+	_, _ = c.Write([]byte(fixture.Message))
+	got := make([]byte, len(fixture.Reply))
+	_, err = io.ReadFull(r, got)
+
+	// Require the switch and the host's reply after it
+	if resp.StatusCode != http.StatusSwitchingProtocols || err != nil || string(got) != fixture.Reply {
+		t.Errorf("WebSocket = %d, read %q, %v, want %d and %q", resp.StatusCode, got, err, http.StatusSwitchingProtocols, fixture.Reply)
+	}
+}
