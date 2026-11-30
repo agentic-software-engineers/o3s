@@ -13,6 +13,20 @@ stdout '^inside$'
 exec o3s cage shell
 grep '^o3s cage shell$' $WORK/vm.log
 
+# cage ide opens a home's cage in its VM through the SSH config the VM manager writes, which the user's config includes
+exec o3s cage ide
+stdout '^Opening the home o3s in the cage$'
+grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+lima-o3s/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^Include ".+/\.local/share/o3s/vm/\*/ssh\.config"$' $WORK/.ssh/config
+exec o3s cage ide
+grep -count=1 '^Include' $WORK/.ssh/config
+
+# Under WSL, a home's cage in its VM points at the systems VS Code opens it on
+env WSL_DISTRO_NAME=Ubuntu
+! exec o3s cage ide
+stderr 'Linux and macOS'
+env WSL_DISTRO_NAME=
+
 # Bare cage shows the VM's state
 exec o3s cage
 stdout '^vm +running$'
@@ -26,6 +40,8 @@ grep 'tty=false --log-format=json stop o3s$' $WORK/limactl.log
 exec o3s cage
 stdout '^vm +stopped$'
 ! exec o3s cage shell --vm -- true
+stderr 'the VM o3s is stopped, start it with o3s cage start'
+! exec o3s cage ide
 stderr 'the VM o3s is stopped, start it with o3s cage start'
 ! exec o3s firewall
 stderr 'the VM o3s is stopped, start it with o3s cage start'

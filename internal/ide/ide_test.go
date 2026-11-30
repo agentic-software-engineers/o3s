@@ -185,3 +185,31 @@ func TestSSHCheckNamesWhatIsMissing(t *testing.T) {
 		}
 	}
 }
+
+// VS Code runs on the machine o3s runs on outside an SSH session and WSL.
+func TestOnThisMachineHoldsForTheLocalMachineAlone(t *testing.T) {
+	tests := map[string]struct {
+		vars map[string]string
+		want bool
+	}{
+		"this machine":   {map[string]string{"SSH_CONNECTION": "", "WSL_DISTRO_NAME": ""}, true},
+		"an SSH session": {map[string]string{"SSH_CONNECTION": fixture.Address, "WSL_DISTRO_NAME": ""}, false},
+		"WSL":            {map[string]string{"SSH_CONNECTION": "", "WSL_DISTRO_NAME": "Ubuntu"}, false},
+	}
+	// Detect every environment
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			// Set the environment's variables
+			for k, v := range tt.vars {
+				t.Setenv(k, v)
+			}
+
+			got := ide.OnThisMachine(ide.Detect())
+
+			// Report a verdict that differs
+			if got != tt.want {
+				t.Errorf("OnThisMachine(Detect()) = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
