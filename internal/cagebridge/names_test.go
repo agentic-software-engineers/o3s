@@ -14,9 +14,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// proxyName is the name the tests give the proxy.
-const proxyName = "proxy.example"
-
 // typedQuery builds a DNS query for the name and record type.
 func typedQuery(t *testing.T, name string, typ dnsmessage.Type) []byte {
 	t.Helper()
@@ -40,7 +37,7 @@ func naming(t *testing.T, sock string, at net.IP) net.PacketConn {
 	if err != nil {
 		t.Fatalf("Setup: ListenPacket = %v", err)
 	}
-	names := cagebridge.ProxyName(proxyName, func(net.IP) (net.IP, bool) { return at, at != nil })
+	names := cagebridge.ProxyName(fixture.HeldName, func(net.IP) (net.IP, bool) { return at, at != nil })
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -56,9 +53,9 @@ func naming(t *testing.T, sock string, at net.IP) net.PacketConn {
 
 // The proxy's name resolves to the cage's address on the asker's network, with no trip to the socket.
 func TestProxyNameAnswersTheAddressFacingTheAsker(t *testing.T) {
-	pc := naming(t, filepath.Join(socketDir(t), "dns.sock"), net.IPv4(198, 51, 100, 1))
+	pc := naming(t, filepath.Join(socketDir(t), "dns.sock"), net.ParseIP(fixture.Gateway))
 
-	m := askUDP(t, pc, typedQuery(t, proxyName, dnsmessage.TypeA))
+	m := askUDP(t, pc, typedQuery(t, fixture.HeldName, dnsmessage.TypeA))
 
 	// Require one A record with the facing address
 	if len(m.Answers) != 1 {
@@ -66,16 +63,16 @@ func TestProxyNameAnswersTheAddressFacingTheAsker(t *testing.T) {
 	}
 	a, ok := m.Answers[0].Body.(*dnsmessage.AResource)
 	// Report another record or address
-	if !ok || net.IP(a.A[:]).String() != "198.51.100.1" || m.RCode != dnsmessage.RCodeSuccess {
-		t.Errorf("answer = %v, %v, want A 198.51.100.1", m.Answers[0].Body, m.RCode)
+	if !ok || net.IP(a.A[:]).String() != fixture.Gateway || m.RCode != dnsmessage.RCodeSuccess {
+		t.Errorf("answer = %v, %v, want A %s", m.Answers[0].Body, m.RCode, fixture.Gateway)
 	}
 }
 
 // Another record type for the proxy's name comes back empty and successful, so a resolver takes the address alone.
 func TestProxyNameAnswersOtherTypesEmpty(t *testing.T) {
-	pc := naming(t, filepath.Join(socketDir(t), "dns.sock"), net.IPv4(198, 51, 100, 1))
+	pc := naming(t, filepath.Join(socketDir(t), "dns.sock"), net.ParseIP(fixture.Gateway))
 
-	m := askUDP(t, pc, typedQuery(t, proxyName, dnsmessage.TypeAAAA))
+	m := askUDP(t, pc, typedQuery(t, fixture.HeldName, dnsmessage.TypeAAAA))
 
 	// Require a successful answer with no records
 	if m.RCode != dnsmessage.RCodeSuccess || len(m.Answers) != 0 {
@@ -87,7 +84,7 @@ func TestProxyNameAnswersOtherTypesEmpty(t *testing.T) {
 func TestProxyNamePassesOtherNamesOn(t *testing.T) {
 	sock := filepath.Join(socketDir(t), "dns.sock")
 	dnsServer(t, sock, 300)
-	pc := naming(t, sock, net.IPv4(198, 51, 100, 1))
+	pc := naming(t, sock, net.ParseIP(fixture.Gateway))
 
 	m := askUDP(t, pc, query(t, fixture.OtherHost, 0))
 
@@ -101,10 +98,11 @@ func TestProxyNamePassesOtherNamesOn(t *testing.T) {
 func TestFacingFindsTheNetworkThatHoldsTheAsker(t *testing.T) {
 	addrs := []net.Addr{
 		&net.IPNet{IP: net.IPv4(127, 0, 0, 1), Mask: net.CIDRMask(8, 32)},
-		&net.IPNet{IP: net.IPv4(198, 51, 100, 1), Mask: net.CIDRMask(24, 32)},
-		&net.IPNet{IP: net.IPv4(203, 0, 113, 1), Mask: net.CIDRMask(24, 32)},
+		&net.IPNet{IP: net.ParseIP(fixture.Gateway), Mask: net.CIDRMask(24, 32)},
+		&net.IPNet{IP: net.ParseIP(fixture.Address), Mask: net.CIDRMask(24, 32)},
 	}
-	tests := map[string]string{"198.51.100.7": "198.51.100.1", "203.0.113.9": "203.0.113.1", "127.0.0.1": "127.0.0.1", "192.0.2.5": ""}
+	outside, _, _ := net.ParseCIDR(fixture.Range)
+	tests := map[string]string{fixture.Source: fixture.Gateway, fixture.Address: fixture.Address, "127.0.0.1": "127.0.0.1", outside.String(): ""}
 	// Look up every asker
 	for asker, want := range tests {
 		got, ok := cagebridge.FacingIn(addrs, net.ParseIP(asker))

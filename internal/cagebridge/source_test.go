@@ -66,7 +66,7 @@ func TestTransparentNamesTheSource(t *testing.T) {
 // A tunnel asked for from inside a container names that container, and one from the cage itself names none.
 func TestProxiedNamesTheSourceOfATunnel(t *testing.T) {
 	tests := map[string]struct{ source, want string }{
-		"from a container":     {"198.51.100.2", "CONNECT 198.51.100.2"},
+		"from a container":     {fixture.Source, "CONNECT " + fixture.Source},
 		"from the cage itself": {"", "CONNECT "},
 	}
 	// Ask from every source
@@ -95,7 +95,7 @@ func TestProxiedLeavesAPlainRequestAsItIs(t *testing.T) {
 	sources := make(chan string, 1)
 	sourceProxy(t, sock, sources)
 	l := loopback(t, "127.0.0.1")
-	proxied(t, l, sock, func(net.Conn) string { return "198.51.100.2" })
+	proxied(t, l, sock, func(net.Conn) string { return fixture.Source })
 	c := dial(t, l)
 
 	_, _ = io.WriteString(c, "GET http://"+fixture.Host+"/ HTTP/1.1\r\nHost: "+fixture.Host+"\r\n\r\n")
@@ -108,7 +108,7 @@ func TestProxiedLeavesAPlainRequestAsItIs(t *testing.T) {
 
 // The source of a connection is the asker's address off the loopback, and none on it.
 func TestOutsideNamesAskersOffTheLoopback(t *testing.T) {
-	tests := map[string]string{"198.51.100.2": "198.51.100.2", "127.0.0.1": "", "::1": ""}
+	tests := map[string]string{fixture.Source: fixture.Source, "127.0.0.1": "", "::1": ""}
 	// Read every asker
 	for ip, want := range tests {
 		c := addrConn{remote: &net.TCPAddr{IP: net.ParseIP(ip), Port: 40000}}

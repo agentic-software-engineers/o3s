@@ -39,8 +39,8 @@ stderr 'pass --yes'
 # A command on the home's files runs in the VM, where those files live, with the choice of home left to the VM
 exec o3s firewall
 grep '^o3s firewall$' $WORK/vm.log
-exec o3s --home o3s firewall add example.org --port 443
-grep '^o3s firewall add example.org --port 443$' $WORK/vm.log
+exec o3s --home o3s firewall add $OTHER_HOST --port 443
+grep '^o3s firewall add '$OTHER_HOST' --port 443$' $WORK/vm.log
 
 # rm deletes the VM and forgets the home that lived in it
 exec o3s cage rm --yes

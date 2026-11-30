@@ -66,6 +66,19 @@ const (
 	Range = "198.51.100.0/24"
 )
 
+// Addresses on a network inside the cage.
+const (
+	// Gateway is the cage's own address on a network inside it.
+	Gateway = "203.0.113.1"
+	// Source is the address a container inside the cage asks from.
+	Source = "203.0.113.2"
+	// OtherSource is a second container's address, apart from Source.
+	OtherSource = "203.0.113.3"
+)
+
+// HeldName is a name the cage answers itself, ahead of the host's DNS.
+const HeldName = "proxy.example"
+
 // Ports a host opens.
 const (
 	// Port is the port a host opens by default.
@@ -243,6 +256,10 @@ func Env() map[string]string {
 		"ADDRESS":             Address,
 		"ADDRESS_V6":          AddressV6,
 		"RANGE":               Range,
+		"HELD_NAME":           HeldName,
+		"GATEWAY":             Gateway,
+		"SOURCE":              Source,
+		"OTHER_SOURCE":        OtherSource,
 		"PORT":                strconv.Itoa(Port),
 		"OTHER_PORT":          strconv.Itoa(OtherPort),
 		"BAD_PORT":            strconv.Itoa(BadPort),
