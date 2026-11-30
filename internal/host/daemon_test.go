@@ -62,7 +62,7 @@ func TestEnvNamesTheProfile(t *testing.T) {
 			t.Fatalf("Setup: %v", err)
 		}
 
-		err := Env(home, Cage{Runtime: "runc", AppArmorProfile: profile})
+		err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: profile})
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require the profile among the values

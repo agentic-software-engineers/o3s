@@ -1,0 +1,48 @@
+# A home names its stack o3s by default
+mkdir home
+cd home
+exec o3s init --guest
+grep '^O3S_STACK=o3s$' .devcontainer/.env
+grep '^name: \$\{O3S_STACK:-o3s\}$' .devcontainer/compose.yaml
+
+# A name given at init names the stack, and later runs keep it
+exec o3s init --guest --name dev
+grep '^O3S_STACK=dev$' .devcontainer/.env
+exec o3s init --guest
+grep '^O3S_STACK=dev$' .devcontainer/.env
+
+# A name another home on this machine holds turns init away before its stack has ever run
+cd $WORK
+mkdir second
+cd second
+! exec o3s init --guest --name dev
+stderr 'the stack name dev belongs to the home in .*home'
+exec o3s init --guest --name second
+grep '^O3S_STACK=second$' .devcontainer/.env
+
+# A name another home's stack holds on this Docker turns init away, naming that home and the flag that picks another
+cd $WORK
+mkdir other
+cd other
+cp $WORK/taken $WORK/stacks
+! exec o3s init --guest
+stderr 'the stack name o3s belongs to the home in /elsewhere/home'
+stderr 'o3s init --name'
+
+# A name of its own lets the second home in
+exec o3s init --guest --name other
+grep '^O3S_STACK=other$' .devcontainer/.env
+
+# A name outside the rules compose takes is a usage error
+! exec o3s init --guest --name Dev.1
+stderr 'lowercase letters, digits'
+
+# A name for a home in its VM is a usage error, since the VM's own Docker holds one stack alone
+cd $WORK
+mkdir vmhome
+cd vmhome
+! exec o3s init --name dev
+stderr 'pair --name with --dangerously-skip-vm'
+
+-- taken --
+[{"Name":"o3s","Status":"running(1)","ConfigFiles":"/elsewhere/home/.devcontainer/compose.yaml,/tmp/devcontainercli/docker-compose.yml"}]

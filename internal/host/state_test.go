@@ -54,7 +54,7 @@ func TestEnvNamesTheFoldersComposeMounts(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Stop when the values stay unwritten
 	if err != nil {

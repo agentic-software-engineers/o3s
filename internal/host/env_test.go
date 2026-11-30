@@ -18,12 +18,12 @@ func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Stop when the first run fails
-	if err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
+	if err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
 		t.Fatalf("Env() = %v", err)
 	}
 	first, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 
-	err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Stop when the second run fails
 	if err != nil {
@@ -47,7 +47,7 @@ func TestMarkerReadsTheMarkerTheHomeHolds(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750)
 	before := Marker(home)
 	// Stop when the env file stays unwritten
-	if err := Env(home, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
+	if err := Env(home, DefaultStack, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
 		t.Fatalf("Setup: Env() = %v", err)
 	}
 	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
@@ -80,7 +80,7 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 			t.Fatalf("Setup: %v", err)
 		}
 
-		err := Env(home, tt.cage)
+		err := Env(home, DefaultStack, tt.cage)
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require every value the cage asks for
@@ -89,5 +89,22 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 				t.Errorf("%s: Env() = %v, lacks %q:\n%s", tt.name, err, want, data)
 			}
 		}
+	}
+}
+
+// The values compose reads name the home's stack, and the name reads back from them.
+func TestEnvNamesTheStack(t *testing.T) {
+	home := t.TempDir()
+	// Stop when the stack folder fails to appear
+	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	before := Stack(home)
+
+	err := Env(home, "dev", Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+
+	// Require an empty name before and the given one after
+	if err != nil || before != "" || Stack(home) != "dev" {
+		t.Errorf("Env() = %v, Stack before = %q, after = %q, want empty then dev", err, before, Stack(home))
 	}
 }

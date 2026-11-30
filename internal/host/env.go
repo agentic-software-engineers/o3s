@@ -16,7 +16,7 @@ import (
 
 // Marker reads the placeholder a home's cage sends in place of every secret, and empty for a home that lacks one.
 func Marker(home string) string {
-	return markerIn(envFile(home))
+	return valueIn(envFile(home), "O3S_MARKER")
 }
 
 // envFile is where a home keeps the values compose reads.
@@ -35,11 +35,11 @@ type Cage struct {
 	NoNewPrivileges bool
 }
 
-// Env writes the values compose reads at create time, the cage's runtime and confinement among them, keeping the marker
-// the cage already holds.
-func Env(home string, cage Cage) error {
+// Env writes the values compose reads at create time, the stack's name and the cage's runtime and confinement among
+// them, keeping the marker the cage already holds.
+func Env(home, stack string, cage Cage) error {
 	path := envFile(home)
-	marker := markerIn(path)
+	marker := valueIn(path, "O3S_MARKER")
 	// Draw a new marker where the home lacks one
 	if marker == "" {
 		b := make([]byte, 32)
@@ -52,6 +52,7 @@ func Env(home string, cage Cage) error {
 	var buf bytes.Buffer
 	fmt.Fprintln(&buf, "# Generated on every start. Put your own variables in devcontainer.json.")
 	fmt.Fprintln(&buf)
+	fmt.Fprintf(&buf, "O3S_STACK=%s\n", stack)
 	fmt.Fprintf(&buf, "O3S_MARKER=%s\n", marker)
 	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), paths.CageSockets(home))
 	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
@@ -60,18 +61,18 @@ func Env(home string, cage Cage) error {
 	return atomicfile.Write(path, buf.Bytes(), 0o644)
 }
 
-// markerIn reads the marker an env file holds, and empty where the file lacks one.
-func markerIn(path string) string {
+// valueIn reads the value an env file holds for the key, and empty where the file lacks it.
+func valueIn(path, key string) string {
 	data, err := os.ReadFile(path)
-	// Read a missing file as one that lacks a marker
+	// Read a missing file as one that lacks the key
 	if err != nil {
 		return ""
 	}
 	sc := bufio.NewScanner(bytes.NewReader(data))
-	// Look at every line for the marker
+	// Look at every line for the key
 	for sc.Scan() {
-		// Take the marker's value
-		if value, ok := strings.CutPrefix(sc.Text(), "O3S_MARKER="); ok {
+		// Take the key's value
+		if value, ok := strings.CutPrefix(sc.Text(), key+"="); ok {
 			return value
 		}
 	}

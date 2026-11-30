@@ -15,8 +15,8 @@
 # SEE ALSO
 #        apparmor.conf, devcontainer.json, o3s.json
 
-# Stack name
-name: o3s
+# The stack's name, o3s unless o3s init names the home's own
+name: ${O3S_STACK:-o3s}
 
 # The proxy the cage's tools reach on its loopback
 x-proxy: &proxy http://127.0.0.1:3128
