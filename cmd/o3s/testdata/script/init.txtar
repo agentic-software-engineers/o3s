@@ -24,7 +24,7 @@ exists .devcontainer/compose.yaml
 exists .devcontainer/cage/start.sh
 exists .devcontainer/cage/markers.sh
 exists .devcontainer/cage/redirect.sh
-exists .devcontainer/cage/trust.env
+exists .devcontainer/trust.env
 exists .devcontainer/cage/check-egress.sh
 ! exists .devcontainer/lifecycle
 ! exists .devcontainer/compose.dev.yaml

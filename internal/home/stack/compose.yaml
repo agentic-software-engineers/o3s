@@ -32,7 +32,7 @@ services:
     # The values o3s init writes, and the variables that point every tool at the CA bundle, which holds the proxy's CA
     env_file:
       - .env
-      - cage/trust.env
+      - trust.env
     # Point every tool at the proxy on the cage's loopback, in both spellings tools read
     environment:
       HTTP_PROXY: *proxy
