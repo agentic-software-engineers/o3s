@@ -3,19 +3,19 @@ title: Comparison
 description: An overview of approaches to sandboxing AI agents.
 ---
 
-| | [Agent Substrate](https://github.com/agent-substrate/substrate) | [Anthropic devcontainer](https://github.com/anthropics/claude-code/tree/main/.devcontainer) | [Daytona](https://github.com/daytonaio/daytona) | [Docker Sandboxes](https://github.com/docker/sbx-releases) | [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) | o3s |
+| | o3s | [Agent Substrate](https://github.com/agent-substrate/substrate) | [Anthropic devcontainer](https://github.com/anthropics/claude-code/tree/main/.devcontainer) | [Daytona](https://github.com/daytonaio/daytona) | [Docker Sandboxes](https://github.com/docker/sbx-releases) | [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| DinD¹ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
-| GPU | ❌ | ❌ | Dedicated, via CDI | Dedicated, via VFIO | Dedicated, via VFIO \| Shared, via CDI | Shared, via CDI |
-| Isolation | VM \| Process | Process | Process | VM | VM \| Process | VM \| Process |
-| Isolation technique | Cloud Hypervisor \| gVisor | Container | Container in Sysbox | MicroVM | libkrun \| Container | Container in Sysbox in Lima \| Container in Sysbox or runc |
-| KinD² | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Network | Allowlist, in host proxy | Allowlist, in agent environment | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in host proxy |
-| Open source | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
-| PII filtering³ | Bring your own middleware | ❌ | ❌ | ❌ | Bring your own middleware | Bring your own middleware |
-| Projects | One per actor | One per container | One per sandbox | Multiple mounts | Multiple mounts | All in one persistent workspace |
-| Secrets | On host, injected by proxy | In agent environment | In agent environment | On host, injected by proxy | On host, injected by proxy | On host, injected by proxy |
-| Tools | Dockerfile | Dockerfile | Dockerfile | Kits | Dockerfile | Dev container features |
+| DinD¹ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| GPU | Shared, via CDI | ❌ | ❌ | Dedicated, via CDI | Dedicated, via VFIO | Dedicated, via VFIO \| Shared, via CDI |
+| Isolation | VM \| Process | VM \| Process | Process | Process | VM | VM \| Process |
+| Isolation technique | Container in Sysbox in Lima \| Container in Sysbox or runc | Cloud Hypervisor \| gVisor | Container | Container in Sysbox | MicroVM | libkrun \| Container |
+| KinD² | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Network | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in agent environment | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in host proxy |
+| Open source | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| PII filtering³ | Bring your own middleware | Bring your own middleware | ❌ | ❌ | ❌ | Bring your own middleware |
+| Projects | All in one persistent workspace | One per actor | One per container | One per sandbox | Multiple mounts | Multiple mounts |
+| Secrets | On host, injected by proxy | On host, injected by proxy | In agent environment | In agent environment | On host, injected by proxy | On host, injected by proxy |
+| Tools | Dev container features | Dockerfile | Dockerfile | Dockerfile | Kits | Dockerfile |
 
 1. Docker in Docker
 2. Kubernetes in Docker
