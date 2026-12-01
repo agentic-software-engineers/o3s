@@ -93,6 +93,7 @@ jobs:
       - name: Set up vsock
         run: |
           sudo modprobe vhost_vsock
+          sudo modprobe vsock_loopback
           sudo chmod 666 /dev/vsock
 
       # run the unit tests and scenarios that need Go alone, with the race detector on
