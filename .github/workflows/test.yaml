@@ -8,18 +8,8 @@ on:
       - main
     paths-ignore:
       - '**.md'
-  # run the long suites and tests a run started by hand asks for, every suite by default
+  # run every long suite on a run started by hand, such as a release candidate's tag starts
   workflow_dispatch:
-    inputs:
-      suites:
-        description: The long suites to run
-        type: choice
-        options: [all, cli, process, vm]
-        default: all
-      run:
-        description: The tests to run, as a pattern for go test -run, every test where empty
-        type: string
-        default: ''
   # run every check on main once a day, catching what changes outside the repository, such as images and registries
   schedule:
     - cron: '0 4 * * *'
@@ -116,7 +106,7 @@ jobs:
     # unit tests pass
     # build it for every run that asks for a long suite
     if: >-
-      github.event_name == 'schedule' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:')
     needs: [go-test, golangci-lint]
     strategy:
@@ -160,8 +150,7 @@ jobs:
     # run the suite on every supported release and every architecture the images ship for, once lint and the unit tests pass
     # leave the long checks to the runs that name this suite
     if: >-
-      github.event_name == 'schedule' || github.ref_type == 'tag'
-      || contains(fromJSON('["all", "process"]'), inputs.suites)
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:process')
     needs: [cage-image, go-test, golangci-lint]
@@ -218,8 +207,7 @@ jobs:
       - name: Run the integration tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-          RUN: ${{ inputs.run }}
-        run: go test -tags integration -count=1 -v -run "$RUN" ./test/integration/...
+        run: go test -tags integration -count=1 -v ./test/integration/...
 
       # install the CLI this host's editor raises the stack with, at the version the lockfile pins
       - name: Install the dev container CLI
@@ -234,8 +222,7 @@ jobs:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
-          RUN: ${{ inputs.run }}
-        run: go test -tags e2e -count=1 -v -run "$RUN" ./test/e2e/process/...
+        run: go test -tags e2e -count=1 -v ./test/e2e/process/...
 
       # require the checkout as clean as the suites found it, since every test works in a home of its own
       - name: Check the checkout stays clean
@@ -246,8 +233,7 @@ jobs:
   cli-setups:
     # name every setup of the table the CLI suite runs on, one job each, where the long checks run
     if: >-
-      github.event_name == 'schedule' || github.ref_type == 'tag'
-      || contains(fromJSON('["all", "cli"]'), inputs.suites)
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:cli')
     runs-on: ubuntu-latest
@@ -316,16 +302,14 @@ jobs:
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
           O3S_SETUP: ${{ matrix.setup }}
-          RUN: ${{ inputs.run }}
-        run: go test -tags e2e -count=1 -timeout 140m -v -run "${RUN:-TestUsage}" ./test/e2e/usage/...
+        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsage ./test/e2e/usage/...
 
   unix:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization,
     # once lint and the unit tests pass
     # leave the long checks to the runs that name this suite
     if: >-
-      github.event_name == 'schedule' || github.ref_type == 'tag'
-      || contains(fromJSON('["all", "vm"]'), inputs.suites)
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     needs: [cage-image, go-test, golangci-lint]
@@ -373,15 +357,13 @@ jobs:
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-          RUN: ${{ inputs.run }}
-        run: go test -tags e2e -count=1 -timeout 60m -v -run "$RUN" ./test/e2e/vm/...
+        run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator, once lint and the unit tests pass
     # leave the long checks to the runs that name this suite
     if: >-
-      github.event_name == 'schedule' || github.ref_type == 'tag'
-      || contains(fromJSON('["all", "vm"]'), inputs.suites)
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     needs: [cage-image, go-test, golangci-lint]
@@ -435,8 +417,7 @@ jobs:
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-          RUN: ${{ inputs.run }}
-        run: go test -tags e2e -count=1 -timeout 60m -v -run "$env:RUN" ./test/e2e/vm/...
+        run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
