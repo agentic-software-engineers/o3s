@@ -52,7 +52,7 @@ const (
 // Machines a home runs on.
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
-	SSHHost = "devbox.example"
+	SSHHost = "remote.example"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 )
