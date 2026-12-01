@@ -53,6 +53,13 @@ func Detect() Env {
 	return linux{}
 }
 
+// OnThisMachine reports whether VS Code runs on the machine o3s runs on, rather than across SSH or on the Windows side
+// of WSL.
+func OnThisMachine(e Env) bool {
+	_, ok := e.(linux)
+	return ok
+}
+
 // linux is a Linux host, where VS Code sees the folder as it is.
 type linux struct{}
 
