@@ -57,7 +57,7 @@ services:
       # Volume mount for project to work with across sessions
       - projects:/home/ubuntu/projects
       # Public proxy CA, folded into the trust store
-      - ${O3S_PROXY_DIR}/mitmproxy-ca.crt:/usr/local/share/ca-certificates/mitmproxy-ca.crt:ro
+      - ${O3S_PROXY_DIR}/ca.crt:/usr/local/share/ca-certificates/o3s-proxy-ca.crt:ro
       # The host's sockets for the cage, its one way out
       - ${O3S_SOCKETS}:/run/o3s:ro
     # Limit ressource usage

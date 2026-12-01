@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/asn1"
 	"encoding/pem"
-	"math/big"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,9 +12,6 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
-
-// publishedGroup14 is the prime of the published 2048-bit DH group, as its standard prints it.
-const publishedGroup14 = "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3BE39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA051015728E5A8AACAA68FFFFFFFFFFFFFFFF"
 
 // aCA makes a CA in a folder of its own, with a key small enough for a quick test.
 func aCA(t *testing.T) string {
@@ -36,7 +31,7 @@ func aCA(t *testing.T) string {
 func TestCAWritesItsFilesWithTheirModes(t *testing.T) {
 	dir := aCA(t)
 
-	modes := map[string]os.FileMode{".": 0o700, "mitmproxy-ca.pem": 0o600, "mitmproxy-ca.crt": 0o644, "mitmproxy-dhparam.pem": 0o600}
+	modes := map[string]os.FileMode{".": 0o700, "ca.pem": 0o600, "ca.crt": 0o644}
 
 	// Check every file's mode
 	for name, want := range modes {
@@ -51,7 +46,7 @@ func TestCAWritesItsFilesWithTheirModes(t *testing.T) {
 // The cert is a CA that signs the proxy's leaf certs, which end the chain.
 func TestCAIsARootThatSignsLeavesAlone(t *testing.T) {
 	dir := aCA(t)
-	data, err := os.ReadFile(filepath.Join(dir, "mitmproxy-ca.crt"))
+	data, err := os.ReadFile(CertFile(dir))
 	// Stop when the cert fails to read
 	if err != nil {
 		t.Fatalf("ReadFile() = %v", err)
@@ -82,7 +77,7 @@ func TestCAIsARootThatSignsLeavesAlone(t *testing.T) {
 func TestCAStartsAsFarBackAsItsCertificates(t *testing.T) {
 	before := time.Now()
 	dir := aCA(t)
-	data, err := os.ReadFile(filepath.Join(dir, "mitmproxy-ca.crt"))
+	data, err := os.ReadFile(CertFile(dir))
 	// Stop when the cert fails to read
 	if err != nil {
 		t.Fatalf("ReadFile() = %v", err)
@@ -104,7 +99,7 @@ func TestCAStartsAsFarBackAsItsCertificates(t *testing.T) {
 // The proxy reads one file that holds the key first and the cert after it.
 func TestCAPemHoldsTheKeyThenTheCert(t *testing.T) {
 	dir := aCA(t)
-	data, err := os.ReadFile(filepath.Join(dir, "mitmproxy-ca.pem"))
+	data, err := os.ReadFile(CAFile(dir))
 	// Stop when the file fails to read
 	if err != nil {
 		t.Fatalf("ReadFile() = %v", err)
@@ -115,42 +110,18 @@ func TestCAPemHoldsTheKeyThenTheCert(t *testing.T) {
 
 	// Require the key, then the cert
 	if key == nil || cert == nil || key.Type != "PRIVATE KEY" || cert.Type != "CERTIFICATE" {
-		t.Errorf("mitmproxy-ca.pem holds %v then %v, want a private key then a certificate", key, cert)
-	}
-}
-
-// The DH parameters are the published 2048-bit group with generator 2.
-func TestCADhParamsAreThePublishedGroup(t *testing.T) {
-	dir := aCA(t)
-	data, err := os.ReadFile(filepath.Join(dir, "mitmproxy-dhparam.pem"))
-	// Stop when the file fails to read
-	if err != nil {
-		t.Fatalf("ReadFile() = %v", err)
-	}
-	block, _ := pem.Decode(data)
-	var params struct{ P, G *big.Int }
-
-	_, err = asn1.Unmarshal(block.Bytes, &params)
-
-	// Stop when the parameters fail to parse
-	if err != nil || block.Type != "DH PARAMETERS" {
-		t.Fatalf("DH parameters %q: %v", block.Type, err)
-	}
-	want, _ := new(big.Int).SetString(publishedGroup14, 16)
-	// Require the published prime and generator
-	if params.P.Cmp(want) != 0 || params.G.Int64() != 2 {
-		t.Errorf("DH parameters differ from the published 2048-bit group with g = 2")
+		t.Errorf("ca.pem holds %v then %v, want a private key then a certificate", key, cert)
 	}
 }
 
 // A second run keeps the CA it made, so the cage's trust stays valid.
 func TestCAKeepsWhatItMade(t *testing.T) {
 	dir := aCA(t)
-	before, _ := os.ReadFile(filepath.Join(dir, "mitmproxy-ca.pem"))
+	before, _ := os.ReadFile(CAFile(dir))
 
 	made, err := CA(dir)
 
-	after, _ := os.ReadFile(filepath.Join(dir, "mitmproxy-ca.pem"))
+	after, _ := os.ReadFile(CAFile(dir))
 	// Require the CA kept and reported as such
 	if err != nil || made || !bytes.Equal(before, after) {
 		t.Errorf("CA() again = %v, %v, kept %v, want the CA kept", made, err, bytes.Equal(before, after))
