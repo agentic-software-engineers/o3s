@@ -1,0 +1,120 @@
+//go:build integration
+
+package integration_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
+)
+
+// serverPolicy opens both test hosts on their port, the echo host with the fixture's secret in a header.
+func serverPolicy() string {
+	return fmt.Sprintf(`{"hosts": [
+  {"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "by": ["user"]},
+  {"name": %q, "ports": [%d], "by": ["user"]}
+]}`, fixture.EchoHost, fixture.ServerPort, fixture.Secret, fixture.MirrorHost, fixture.ServerPort)
+}
+
+// url names a path on a test host.
+func url(host, path string) string {
+	return "https://" + host + ":" + strconv.Itoa(fixture.ServerPort) + path
+}
+
+// hashOf is the hash the test server answers for a token.
+func hashOf(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// probe runs the probe in the cage of the home's test in a mode against a URL and hands back what it printed.
+func probe(t *testing.T, mode, target string) (string, error) {
+	t.Helper()
+	out, err := stacktest.Exec(t, "cage", stacktest.ProbePath, "-ca", stacktest.ProbeCA, mode, target)
+	return strings.TrimSpace(out), err
+}
+
+// The proxy carries a gRPC call and a WebSocket in the subprotocol kubectl exec asks for, both through the
+// interception a secret's host takes, and swaps the secret in for its own host alone.
+func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
+	caPEM, _ := stacktest.ATestServer(t, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
+	aCage(t, serverPolicy())
+	path, err := secrets.Path()
+	// Stop when the secrets file's place stays unknown
+	if err != nil {
+		t.Fatalf("Setup: secrets.Path = %v", err)
+	}
+	store, err := secrets.Load(path)
+	// Stop when the secrets file fails to read
+	if err != nil {
+		t.Fatalf("Setup: secrets.Load = %v", err)
+	}
+	// Stop when the secret stays unstored
+	if _, err := store.Set(fixture.Secret, fixture.TokenValue); err != nil {
+		t.Fatalf("Setup: Set = %v", err)
+	}
+	// Stop when the secrets file stays unwritten
+	if err := store.Save(path); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+	stacktest.AProbeIn(t, "cage", caPEM)
+	// Keep the test that holds the home, which every subtest's probe runs in
+	home := t
+	marker, err := stacktest.Exec(t, "cage", "printenv", "O3S_MARKER")
+	// Stop when the cage's marker stays unread
+	if err != nil || strings.TrimSpace(marker) == "" {
+		t.Fatalf("Setup: the cage's marker = %q, %v", marker, err)
+	}
+
+	t.Run("swaps the secret in for its own host", func(t *testing.T) {
+		deadline := time.Now().Add(15 * time.Second)
+		// Ask again until the host process holds the secret or the time runs out
+		for {
+			out, err := probe(home, "token", url(fixture.EchoHost, "/token"))
+			// Stop once the host receives the secret
+			if err == nil && out == hashOf(fixture.TokenValue) {
+				return
+			}
+			// Report a host that keeps receiving something else once the time runs out
+			if time.Now().After(deadline) {
+				t.Fatalf("the secret's host received %q, %v, want the hash of the secret", out, err)
+			}
+			time.Sleep(time.Second)
+		}
+	})
+
+	t.Run("leaves the marker in place for another host", func(t *testing.T) {
+		out, err := probe(home, "token", url(fixture.MirrorHost, "/token"))
+
+		// Require the marker as the cage sent it
+		if err != nil || out != hashOf(strings.TrimSpace(marker)) {
+			t.Errorf("the other host received %q, %v, want the hash of the marker", out, err)
+		}
+	})
+
+	t.Run("carries a gRPC call", func(t *testing.T) {
+		_, err := probe(home, "grpc", url(fixture.EchoHost, "/echo.Echo/Say"))
+
+		// Require the call answered over HTTP/2 with its status
+		if err != nil {
+			t.Errorf("gRPC through the proxy = %v, want the message back with status 0", err)
+		}
+	})
+
+	t.Run("carries a WebSocket in the subprotocol kubectl exec asks for", func(t *testing.T) {
+		_, err := probe(home, "ws", url(fixture.EchoHost, "/ws"))
+
+		// Require the subprotocol and the message back
+		if err != nil {
+			t.Errorf("WebSocket through the proxy = %v, want the subprotocol and the message back", err)
+		}
+	})
+}

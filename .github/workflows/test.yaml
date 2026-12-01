@@ -184,6 +184,12 @@ jobs:
           HOME="${home}" O3S_RELEASE_URL="file://${release}" sh install.sh
           "${home}/.local/share/o3s/devcontainers/bin/devcontainer" --version
 
+      # give the suite's test servers their documentation address and names, as the fixtures set them
+      - name: Hold the test servers' address and names
+        run: |
+          sudo ip addr add 192.0.2.10/32 dev lo
+          echo "192.0.2.10 echo.example mirror.example" | sudo tee -a /etc/hosts
+
       # run the tests that raise one component of the stack, on the cage image this run built
       - name: Run the integration tests
         env:
