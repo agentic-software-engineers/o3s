@@ -6,7 +6,10 @@ package vm_test
 import (
 	"encoding/base64"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -21,8 +24,8 @@ const probeSecret = "PROBE_TOKEN"
 const proxyIssuer = "Egress Proxy CA"
 
 // o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, runs the cage under
-// Sysbox, leads the way out of the containers inside the cage through the host's proxy, stops, and goes away with
-// o3s cage rm --yes.
+// Sysbox, leads the way out of the containers inside the cage through the host's proxy, opens in VS Code over an SSH entry
+// that reaches the VM after a restart too, stops, and goes away with o3s cage rm --yes.
 //
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
@@ -34,6 +37,7 @@ func TestTheHomesVM(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = stacktest.O3sIn(t, dir, "cage", "rm", "--yes") })
 	stacktest.ACageIn(t, dir)
+	editor := anEditor(t)
 
 	t.Run("leaves the folder it ran in as it was", func(t *testing.T) {
 		entries, err := os.ReadDir(dir)
@@ -222,6 +226,24 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
+	t.Run("opens in VS Code over an SSH entry that reaches the VM", func(t *testing.T) {
+		editor.use(t)
+		out, err := stacktest.O3sIn(t, dir, "cage", "ide")
+		// Stop when the editor stays closed
+		if err != nil {
+			t.Fatalf("o3s cage ide = %v\n%s", err, out)
+		}
+		opened, _ := os.ReadFile(filepath.Join(editor.bin, "code.log"))
+		// Require the link to the cage over the VM's SSH entry
+		if !strings.Contains(string(opened), "@ssh-remote+o3s/") {
+			t.Errorf("the editor opened %q, want the cage over the SSH host o3s", opened)
+		}
+		// Require the system's SSH client to reach the VM through the entry
+		if out, err := editor.ssh(t); err != nil {
+			t.Errorf("ssh o3s = %v\n%s\nwant the VM reached through the entry o3s wrote", err, out)
+		}
+	})
+
 	t.Run("stops and starts again", func(t *testing.T) {
 		// Stop when the VM fails to stop
 		if out, err := stacktest.O3sIn(t, dir, "cage", "stop"); err != nil {
@@ -237,6 +259,14 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
+	t.Run("stays reachable over SSH after a restart", func(t *testing.T) {
+		editor.use(t)
+		// Require the entry to find the VM wherever its new start placed it
+		if out, err := editor.ssh(t); err != nil {
+			t.Errorf("ssh o3s after a restart = %v\n%s\nwant the VM reached at the address it holds now", err, out)
+		}
+	})
+
 	t.Run("goes away with o3s cage rm --yes", func(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "rm", "--yes")
 		// Stop when the VM stays
@@ -248,4 +278,47 @@ func TestTheHomesVM(t *testing.T) {
 			t.Errorf("o3s cage shell --vm -- true after rm = nil error, want a failure\n%s", out)
 		}
 	})
+}
+
+// editor is a user's machine with a stand-in for the VS Code CLI, which keeps the link it opens, and a home folder of its
+// own that holds the user's SSH config.
+type editor struct {
+	home, bin string
+}
+
+// anEditor lays out the stand-in and the home folder, which outlive every subtest that uses them.
+func anEditor(t *testing.T) editor {
+	t.Helper()
+	e := editor{home: t.TempDir()}
+	e.bin = filepath.Join(e.home, "bin")
+	name, script := "code", "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/code.log\"\n"
+	// Write a batch file where the system runs one in place of a shell script
+	if runtime.GOOS == "windows" {
+		name, script = "code.cmd", "@echo %* > \"%~dp0code.log\"\r\n"
+	}
+	// Stop when the stand-in fails to appear
+	if err := os.MkdirAll(e.bin, 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the stand-in stays unwritten
+	if err := os.WriteFile(filepath.Join(e.bin, name), []byte(script), 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return e
+}
+
+// use puts the stand-in first on PATH and the home folder in place of the user's for the subtest.
+func (e editor) use(t *testing.T) {
+	t.Helper()
+	t.Setenv("PATH", e.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("HOME", e.home)
+	t.Setenv("USERPROFILE", e.home)
+}
+
+// ssh runs a command in the home's VM with the system's SSH client, through the SSH config o3s wrote for the user.
+func (e editor) ssh(t *testing.T) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "ssh", "-F", filepath.Join(e.home, ".ssh", "config"), "-o", "BatchMode=yes", "o3s", "true")
+	out, err := cmd.CombinedOutput()
+	return string(out), err
 }
