@@ -332,7 +332,7 @@ jobs:
           path: |
             ~/.cache/lima/download
             ~/Library/Caches/lima/download
-          key: lima-download-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/vm/o3s.yaml') }}
+          key: lima-download-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/vm/o3s.yaml', 'internal/vm/versions.env') }}
 
       # run the suite that boots the home's VM through the o3s CLI
       - name: Run the VM tests
@@ -389,7 +389,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/lima/download
-          key: lima-download-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/vm/o3s.yaml') }}
+          key: lima-download-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/vm/o3s.yaml', 'internal/vm/versions.env') }}
 
       # run the suite that boots the home's VM through the o3s CLI
       - name: Run the VM tests

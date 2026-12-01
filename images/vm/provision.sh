@@ -11,19 +11,15 @@
 #        the VM to seal.sh, which runs once cloud-init finishes.
 #
 # SEE ALSO
-#        build.sh, seal.sh, rootfs
+#        build.sh, seal.sh, rootfs, internal/vm/versions.env
 
 set -eu
 
 payload="$(cd "$(dirname "$0")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 
-# The pinned container engine installer, its checksum and the engine's release
-DOCKER_INSTALL_URL=https://raw.githubusercontent.com/docker/docker-install/8ad27bd3ac871feabe62f1d926c4067800c1732f/install.sh
-DOCKER_INSTALL_SHA256=77f623a9f23857ebc45a50e37696fc406e3a60bda4ef17399444f792ecf8895d
-DOCKER_VERSION=29.9.3
-# The pinned Sysbox release, its packages checked against sysbox.sha256
-SYSBOX_VERSION=0.7.2
+# The pinned releases, shared with the VM manager's template
+. "${payload}/versions.env"
 
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
@@ -38,7 +34,8 @@ sh /tmp/install-docker.sh --version "${DOCKER_VERSION}"
 apparmor_parser -r /etc/apparmor.d/fusermount3
 deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
 (cd /tmp && curl -fsSLO "https://github.com/nestybox/sysbox/releases/download/v${SYSBOX_VERSION}/${deb}" &&
-	sha256sum -c --ignore-missing "${payload}/sysbox.sha256")
+	printf '%s  %s\n' "${SYSBOX_AMD64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_amd64.deb" \
+		"${SYSBOX_ARM64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_arm64.deb" | sha256sum -c --ignore-missing)
 apt-get install -y -q "/tmp/${deb}"
 
 # Install the clock daemon and the tool that tells the host the system is up

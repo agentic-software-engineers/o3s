@@ -15,13 +15,10 @@
 #        zstd, and its checksum into the out dir as o3s-vm-amd64.raw.zst and .sha256.
 #
 # SEE ALSO
-#        provision.sh, seal.sh, check.sh, .github/workflows/vm-image.yaml
+#        provision.sh, seal.sh, check.sh, internal/vm/versions.env, .github/workflows/vm-image.yaml
 
 set -euo pipefail
 
-# The cloud image the VM starts from, pinned by digest
-IMAGE_URL=https://cloud-images.ubuntu.com/releases/resolute/release-20261016/ubuntu-26.04-server-cloudimg-amd64.img
-IMAGE_SHA256=5645d0318ad21f643ebb1ac4567514620e9893380b07b0201fda163baa5b7eb5
 # The disk's size, which a home's copy grows from at its first boot
 DISK_SIZE=10G
 # How long the build VM may take from boot to power off
@@ -31,20 +28,24 @@ release="$(realpath "$1")"
 cage="$2"
 out="$(realpath "$3")"
 here="$(cd "$(dirname "$0")" && pwd)"
+# The pinned releases, which the VM manager's template reads as well
+versions="${here}/../../internal/vm/versions.env"
+# shellcheck source=../../internal/vm/versions.env
+. "${versions}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 name=o3s-vm-amd64.raw
 
 # Fetch the cloud image, checked against its digest, as a sparse raw disk at the image's size
-curl -fsSLo "${work}/cloud.img" "${IMAGE_URL}"
-echo "${IMAGE_SHA256}  ${work}/cloud.img" | sha256sum -c
+curl -fsSLo "${work}/cloud.img" "${UBUNTU_IMAGE_AMD64}"
+echo "${UBUNTU_IMAGE_AMD64_SHA256}  ${work}/cloud.img" | sha256sum -c
 qemu-img convert -f qcow2 -O raw "${work}/cloud.img" "${work}/${name}"
 rm "${work}/cloud.img"
 qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 
 # Gather what the build VM installs on a payload disk
 mkdir -p "${work}/payload/release"
-cp -R "${here}/rootfs" "${here}/provision.sh" "${here}/seal.sh" "${here}/sysbox.sha256" "${work}/payload/"
+cp -R "${here}/rootfs" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
 cp "${release}/o3s-linux-amd64" "${release}/checksums.txt" "${release}/install.sh" "${work}/payload/release/"
 # Carry the cage image's archive, or the reference the VM pulls
 if [ -f "${cage}" ]; then

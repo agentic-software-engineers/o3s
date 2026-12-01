@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - images/vm/**
+      - internal/vm/versions.env
       - .github/workflows/vm-image.yaml
   workflow_dispatch:
 

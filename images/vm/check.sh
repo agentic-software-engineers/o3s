@@ -15,17 +15,15 @@
 #        cage image and o3s. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
-#        build.sh, rootfs/etc/systemd/system/o3s-ready.service
+#        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
 
 set -euo pipefail
 
-# The static Cloud Hypervisor and its firmware, pinned by checksum
-CH_URL=https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/v55.0/cloud-hypervisor-static
-CH_SHA256=ce7133bf535ed5a4e2a63ea1f26025445a5b1241f73ddfb81ff2fbcb2e803a59
-FW_URL=https://github.com/cloud-hypervisor/edk2/releases/download/ch-97eeb7b09/CLOUDHV.fd
-FW_SHA256=dc2fc8f0e43b96712d9fccc52a3a590769606412b3e1bc911d217addd3bef624
-# The vsock port the image's ready unit writes to
-READY_PORT=1024
+# The pinned releases, Cloud Hypervisor and its firmware among them
+# shellcheck source=../../internal/vm/versions.env
+. "$(dirname "$0")/../../internal/vm/versions.env"
+# The vsock port the image's ready unit writes to, as the unit names it
+READY_PORT=$(sed -n 's/.*VSOCK-CONNECT:2:\([0-9]*\).*/\1/p' "$(dirname "$0")/rootfs/etc/systemd/system/o3s-ready.service")
 # How long the VM may take from start to its ready line
 READY_TIMEOUT=600
 
@@ -66,9 +64,9 @@ guest() {
 }
 
 # Fetch the hypervisor and its firmware, checked against their pins
-curl -fsSLo "${work}/cloud-hypervisor" "${CH_URL}"
-curl -fsSLo "${work}/CLOUDHV.fd" "${FW_URL}"
-printf '%s  %s\n' "${CH_SHA256}" "${work}/cloud-hypervisor" "${FW_SHA256}" "${work}/CLOUDHV.fd" | sha256sum -c
+curl -fsSLo "${work}/cloud-hypervisor" "${CLOUD_HYPERVISOR_AMD64}"
+curl -fsSLo "${work}/CLOUDHV.fd" "${CLOUD_HYPERVISOR_FIRMWARE}"
+printf '%s  %s\n' "${CLOUD_HYPERVISOR_AMD64_SHA256}" "${work}/cloud-hypervisor" "${CLOUD_HYPERVISOR_FIRMWARE_SHA256}" "${work}/CLOUDHV.fd" | sha256sum -c
 chmod +x "${work}/cloud-hypervisor"
 
 # Unpack the image, checked against its checksum, into the sparse disk a home's copy is
