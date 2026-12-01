@@ -345,7 +345,17 @@ jobs:
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
         run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
+
+      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-${{ matrix.runner }}
+          path: ${{ runner.temp }}/failure-logs
+          if-no-files-found: ignore
+          retention-days: 7
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator, once lint and the unit tests pass
@@ -402,7 +412,17 @@ jobs:
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
         run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
+
+      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-hcs
+          path: ${{ runner.temp }}/failure-logs
+          if-no-files-found: ignore
+          retention-days: 7
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, or skipped on a pull request
