@@ -1,7 +1,6 @@
 name: Test
 on:
-  # run the fast checks on every push to a pull request, every long suite on one labeled verify:all, which a stable
-  # release's pull request has to be, and one suite on one labeled verify:cli, verify:process or verify:vm
+  # run the fast checks on every push to a pull request, and the long suites its labels ask for
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -9,8 +8,7 @@ on:
       - main
     paths-ignore:
       - '**.md'
-  # run every check on a release candidate's tag, which its publishing starts beside itself, or the suites and tests a
-  # run started by hand names
+  # run the long suites and tests a run started by hand asks for, every suite by default
   workflow_dispatch:
     inputs:
       suites:
@@ -29,7 +27,7 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push or verify label supersedes it, keep a run that another label starts
+# stop a pull request's run once a newer push or suite label supersedes it, keep a run that another label starts
 # apart, and keep every run of main, each commit and event a group of its own
 concurrency:
   group: >-
@@ -52,7 +50,7 @@ jobs:
       run: ${{ steps.pick.outputs.run }}
     steps:
       # take every suite on the daily run and a tag, the suites a run by hand names, and on a pull request the suites
-      # its verify labels name
+      # its labels name
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
@@ -70,7 +68,7 @@ jobs:
           # Take the suites a run by hand names
           elif [ "$EVENT" = workflow_dispatch ]; then
             picked="$SUITES"
-          # Take every suite on a pull request labeled verify:all
+          # Take every suite on a pull request that asks for all of them
           elif labeled verify:all; then
             picked="cli process vm"
           else
@@ -484,9 +482,8 @@ jobs:
         run: go test -tags e2e -count=1 -timeout 60m -v -run "$env:RUN" ./test/e2e/vm/...
 
   merge-checks:
-    # stand for the long checks as one required check: passing where they ran green, or skipped on a pull request
-    # unlabeled or labeled for some suites alone, or a release candidate's, and holding a stable release's pull request until it is labeled verify:all and
-    # they ran green, and cancelled along with a run a newer one replaces
+    # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
+    # fewer suites, and holding a stable release until every suite ran green
     if: ${{ !cancelled() }}
     needs: [suites, cage-image, cli, cli-setups, hcs, process, unix]
     runs-on: ubuntu-latest
