@@ -33,8 +33,8 @@ grep '^O3S_STACK=o3s$' .devcontainer/.env
 grep '^O3S_PROXY_DIR='$WORK'/.local/state/o3s/proxy$' .devcontainer/.env
 grep '^O3S_SOCKETS=' .devcontainer/.env
 ! grep '^O3S_SECRETS_DIR=' .devcontainer/.env
-exists $WORK/.local/state/o3s/proxy/mitmproxy-ca.crt
-! exists $WORK/.config/o3s/mitmproxy-ca.crt
+exists $WORK/.local/state/o3s/proxy/ca.crt
+! exists $WORK/.config/o3s/ca.crt
 exists $WORK/.config/o3s/secrets.env
 grep '"path": "'$WORK'/o3s"' $WORK/.local/state/o3s/homes/o3s/home.json
 grep '"initializeCommand": "o3s init"' .devcontainer/devcontainer.json
@@ -48,13 +48,13 @@ stdout '^NAME'
 cd $WORK/o3s
 
 # Every start prepares the host again and keeps the home and its CA as they are
-cp $WORK/.local/state/o3s/proxy/mitmproxy-ca.pem $WORK/ca.pem
+cp $WORK/.local/state/o3s/proxy/ca.pem $WORK/ca.pem
 cp .devcontainer/.env $WORK/env
 exec o3s init --guest
 ! stdout 'Wrote|Next steps|differs'
 stdout '^The proxy''s CA is ready in '$WORK'/.local/state/o3s/proxy$'
 cmp o3s.json $WORK/want.json
-cmp $WORK/.local/state/o3s/proxy/mitmproxy-ca.pem $WORK/ca.pem
+cmp $WORK/.local/state/o3s/proxy/ca.pem $WORK/ca.pem
 cmp .devcontainer/.env $WORK/env
 
 # A home that lost its settings gets those of a new home back
