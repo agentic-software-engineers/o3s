@@ -3,16 +3,27 @@ title: Getting started
 description: Install o3s, create your home and open its cage.
 ---
 
-You need [VS Code](https://code.visualstudio.com/download) with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
 The commands below are the ones for <PlatformName />, chosen at the top of the sidebar.
+
+<Platform only="windows">
+o3s on Windows is coming. Until then, the steps below cover Debian and macOS.
+</Platform>
 
 ## Prepare your system
 
 <Platform only="debian">
-o3s runs its VM with QEMU, which Debian installs from its packages.
+o3s runs its VM with QEMU and its UEFI firmware, which Debian installs from its packages.
+
+On amd64:
 
 ```sh
-sudo apt install qemu-system qemu-utils
+sudo apt-get install qemu-system-x86 qemu-utils ovmf
+```
+
+On arm64:
+
+```sh
+sudo apt-get install qemu-system-arm qemu-utils qemu-efi-aarch64
 ```
 </Platform>
 
@@ -38,7 +49,7 @@ o3s init
 o3s cage shell
 ```
 
-It also opens in VS Code through the [Remote - SSH extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh).
+It also opens in [VS Code](https://code.visualstudio.com/download) with the [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) and [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extensions.
 
 ```sh
 o3s cage ide
