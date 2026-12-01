@@ -22,6 +22,9 @@ var turnedDownAlerts = map[string]bool{
 	"tls: unknown certificate authority": true,
 }
 
+// clearRefusal is how the handshake reports a client's refusal sent in the clear once the proxy reads sealed records.
+const clearRefusal = "tls: bad record MAC"
+
 // declined keeps in mind, for a while, the sources inside the cage whose clients turned the proxy's certificate for a
 // host down.
 type declined struct {
@@ -70,13 +73,18 @@ func (d *declined) has(source, host string) bool {
 	return ok && d.now().Before(until)
 }
 
-// turnedDown reports whether a handshake failed on the client's own alert that it trusts none of the CAs behind the
-// proxy's certificate.
+// turnedDown reports whether a handshake failed on the client's own refusal of the CAs behind the proxy's certificate.
+// The refusal arrives as the client's alert, or as a record in the clear the proxy fails to open.
 func turnedDown(err error) bool {
 	var op *net.OpError
-	// Read an alert the client sent
-	if errors.As(err, &op) && op.Op == "remote error" && op.Err != nil {
-		return turnedDownAlerts[op.Err.Error()]
+	// Read the failure as the handshake names it
+	if errors.As(err, &op) && op.Err != nil {
+		switch op.Op {
+		case "remote error":
+			return turnedDownAlerts[op.Err.Error()]
+		case "local error":
+			return op.Err.Error() == clearRefusal
+		}
 	}
 	var alert tls.AlertError
 	return errors.As(err, &alert) && turnedDownAlerts[alert.Error()]

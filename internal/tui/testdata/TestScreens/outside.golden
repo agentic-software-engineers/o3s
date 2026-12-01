@@ -8,53 +8,11 @@ What do you want to do?
 
 ↑/↓ navigate · type to search · enter select · esc quit
 
-──── isolation
+──── apply
 o3s  o3s
 init
 
-Isolation
-❯ 1. VM        the home runs in its own VM, AppArmor inside it (recommended)
-  2. Process   the cage shares this machine's kernel
-
-↑/↓ navigate · 1-2 choose · enter select · esc back
-
-──── apply
-o3s  o3s
-init / VM
-
 Creates the o3s home o3s, inside its own VM
-Apply?
-❯ 1. Yes
-  2. No
-
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
-
-──── apparmor
-o3s  o3s
-init / Process
-
-AppArmor
-❯ 1. On    limits what the cage may do on the shared kernel (recommended)
-  2. Off   the cage keeps its other limits
-
-↑/↓ navigate · 1-2 choose · enter select · esc back
-
-──── apply
-o3s  o3s
-init / Process / On
-
-Creates the o3s home o3s, on this machine's kernel
-Apply?
-❯ 1. Yes
-  2. No
-
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
-
-──── apply
-o3s  o3s
-init / Process / Off
-
-Creates the o3s home o3s, on this machine's kernel, without AppArmor
 Apply?
 ❯ 1. Yes
   2. No

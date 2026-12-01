@@ -363,27 +363,15 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	}.check(t, aHome)
 	dialogs{
 		{
-			"a new home inside its VM, its steps shown in the menu",
-			[][]string{{"init"}, {inVM}, {yes}},
-			[]string{"do", "isolation", "apply"},
+			"a new home inside its VM, after its confirmation",
+			[][]string{{"init"}, {yes}},
+			[]string{"do", "apply"},
 			[]Command{{Args: []string{"init", "--yes"}}},
 		},
 		{
-			"a new home on this machine's kernel with AppArmor, on the real terminal for sudo",
-			[][]string{{"init"}, {inProcess}, {on}, {yes}},
-			[]string{"do", "isolation", "apparmor", "apply"},
-			[]Command{{Args: []string{"init", "--dangerously-skip-vm"}, Terminal: true}},
-		},
-		{
-			"a new home on this machine's kernel without AppArmor, in the menu",
-			[][]string{{"init"}, {inProcess}, {off}, {yes}},
-			[]string{"do", "isolation", "apparmor", "apply"},
-			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--dangerously-skip-apparmor"}}},
-		},
-		{
 			"declining a new home",
-			[][]string{{"init"}, {inVM}, {"no"}},
-			[]string{"do", "isolation", "apply"},
+			[][]string{{"init"}, {"no"}},
+			[]string{"do", "apply"},
 			nil,
 		},
 	}.check(t, Home{Dir: aHome.Dir})
