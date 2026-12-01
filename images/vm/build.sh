@@ -72,7 +72,7 @@ timeout "${BUILD_TIMEOUT}" qemu-system-x86_64 -machine q35,accel=kvm -cpu host -
 	-drive "file=${work}/seed.img,format=raw,if=virtio,readonly=on" \
 	-drive "file=${work}/payload.img,format=raw,if=virtio,readonly=on" \
 	-netdev user,id=net0 -device virtio-net-pci,netdev=net0 || true
-# Require the seal's mark, which the build VM writes once its provisioning completes, and show the console otherwise
+# Require the seal's mark, written once provisioning completes, and show the console to explain a build that stops early
 if ! grep -q 'o3s-image: sealed' "${work}/console.log"; then
 	tail -n 200 "${work}/console.log"
 	exit 1

@@ -65,6 +65,6 @@ jobs:
       - name: Build the image
         run: images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/image"
 
-      # boot the image without a network device and check what it holds over vsock
+      # boot the image with vsock as its one link to the host and check what it holds
       - name: Check the image
         run: images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" ghcr.io/agentic-software-engineers/o3s-cage:latest

@@ -8,11 +8,11 @@
 #
 # DESCRIPTION
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
-#        Cloud Hypervisor, with a seed that names an SSH key and the hostname, vsock as its one
-#        link to the host and no network device. Waits for the ready line on the host's socket
-#        for the ready port, then checks sshd over vsock, the links the guest lists, the
-#        container engine with Sysbox, the clock against the hypervisor's, the cage image and
-#        o3s. Prints each check's outcome and fails on any failed check.
+#        Cloud Hypervisor, with a seed that names an SSH key and the hostname, and vsock as its
+#        one link to the host. Waits for the ready line on the host's socket for the ready
+#        port, then checks sshd over vsock with the socket systemd binds it to, the links the guest lists, the container engine
+#        with Sysbox, the clock against the hypervisor's, the cage image and o3s. Prints each
+#        check's outcome and fails on any failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service
@@ -115,6 +115,7 @@ sshd_answers() {
 	grep -q '^OK ' <<< "${answer}" && grep -q '^SSH-2.0-' <<< "${answer}"
 }
 check "sshd answers over vsock" sshd_answers
+check "systemd binds sshd to vsock" guest systemctl is-active sshd-vsock.socket
 
 # Succeed where the guest lists loopback as its one link with a device behind it
 loopback_alone() {
