@@ -1,7 +1,6 @@
 name: Test
 on:
-  # run the fast checks on every push to a pull request, and every check on one labeled verify, which a stable
-  # release's pull request has to be
+  # run the fast checks on every push to a pull request, and the long suites its labels ask for
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -9,7 +8,7 @@ on:
       - main
     paths-ignore:
       - '**.md'
-  # run every check on a release candidate's tag, which its publishing starts beside itself
+  # run every long suite on a run started by hand, such as a release candidate's tag starts
   workflow_dispatch:
   # run every check on main once a day, catching what changes outside the repository, such as images and registries
   schedule:
@@ -18,10 +17,12 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push supersedes it, and keep every run of main, each commit and event a group
-# of its own
+# stop a pull request's run once a newer push or suite label supersedes it, keep a run that another label starts
+# apart, and keep every run of main, each commit and event a group of its own
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
+    github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
@@ -103,8 +104,10 @@ jobs:
   cage-image:
     # build the cage image from this commit once per architecture, which every long check then loads, once lint and the
     # unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
+    # build it for every run that asks for a long suite
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:')
     needs: [go-test, golangci-lint]
     strategy:
       fail-fast: false
@@ -143,10 +146,13 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  stack:
+  process:
     # run the suite on every supported release and every architecture the images ship for, once lint and the unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
+    # leave the long checks to the runs that name this suite
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(github.event.pull_request.labels.*.name, 'verify:all')
+      || contains(github.event.pull_request.labels.*.name, 'verify:process')
     needs: [cage-image, go-test, golangci-lint]
     strategy:
       fail-fast: false
@@ -224,9 +230,12 @@ jobs:
           git status --porcelain
           test -z "$(git status --porcelain)"
 
-  usage-setups:
-    # name every setup of the table the usage suite runs on, one job each, where the long checks run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
+  cli-setups:
+    # name every setup of the table the CLI suite runs on, one job each, where the long checks run
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(github.event.pull_request.labels.*.name, 'verify:all')
+      || contains(github.event.pull_request.labels.*.name, 'verify:cli')
     runs-on: ubuntu-latest
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
@@ -240,13 +249,13 @@ jobs:
       - id: setups
         run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' test/usagetest/testdata/setups.golden | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
-  usage:
+  cli:
     # use o3s the way a user does on the real stack, one setup per job, once lint and the unit tests pass
-    needs: [cage-image, go-test, golangci-lint, usage-setups]
+    needs: [cage-image, go-test, golangci-lint, cli-setups]
     strategy:
       fail-fast: false
       matrix:
-        setup: ${{ fromJSON(needs.usage-setups.outputs.setups) }}
+        setup: ${{ fromJSON(needs.cli-setups.outputs.setups) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 150
     steps:
@@ -286,7 +295,7 @@ jobs:
           chmod 600 ~/.ssh/authorized_keys
 
       # use o3s on the job's setup
-      - name: Run the usage suite
+      - name: Run the CLI suite
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
@@ -298,8 +307,11 @@ jobs:
   unix:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization,
     # once lint and the unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
+    # leave the long checks to the runs that name this suite
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(github.event.pull_request.labels.*.name, 'verify:all')
+      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     needs: [cage-image, go-test, golangci-lint]
     strategy:
       fail-fast: false
@@ -359,8 +371,11 @@ jobs:
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator, once lint and the unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
+    # leave the long checks to the runs that name this suite
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(github.event.pull_request.labels.*.name, 'verify:all')
+      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     needs: [cage-image, go-test, golangci-lint]
     runs-on: windows-2025
     timeout-minutes: 70
@@ -425,14 +440,13 @@ jobs:
           retention-days: 7
 
   merge-checks:
-    # stand for the long checks as one required check: passing where they ran green, or skipped on a pull request
-    # unlabeled or a release candidate's, and holding a stable release's pull request until it is labeled verify and
-    # they ran green, and cancelled along with a run a newer one replaces
+    # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
+    # fewer suites, and holding a stable release until every suite ran green
     if: ${{ !cancelled() }}
-    needs: [cage-image, hcs, stack, unix, usage, usage-setups]
+    needs: [cage-image, cli, cli-setups, hcs, process, unix]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, hcs, stack, unix, usage, usage-setups' || '' }}
+          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}
           jobs: ${{ toJSON(needs) }}
