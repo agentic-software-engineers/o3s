@@ -12,8 +12,8 @@ import (
 	"testing"
 )
 
-// rfc3526Group14 is the 2048-bit MODP prime of RFC 3526, section 3, as the RFC prints it.
-const rfc3526Group14 = "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3BE39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA051015728E5A8AACAA68FFFFFFFFFFFFFFFF"
+// publishedGroup14 is the prime of the published 2048-bit DH group, as its standard prints it.
+const publishedGroup14 = "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3BE39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA051015728E5A8AACAA68FFFFFFFFFFFFFFFF"
 
 // aCA makes a CA in a folder of its own, with a key small enough for a quick test.
 func aCA(t *testing.T) string {
@@ -93,8 +93,8 @@ func TestCAPemHoldsTheKeyThenTheCert(t *testing.T) {
 	}
 }
 
-// The DH parameters are the 2048-bit group of RFC 3526 with generator 2.
-func TestCADhParamsAreTheRfc3526Group(t *testing.T) {
+// The DH parameters are the published 2048-bit group with generator 2.
+func TestCADhParamsAreThePublishedGroup(t *testing.T) {
 	dir := aCA(t)
 	data, err := os.ReadFile(filepath.Join(dir, "mitmproxy-dhparam.pem"))
 	// Stop when the file fails to read
@@ -110,10 +110,10 @@ func TestCADhParamsAreTheRfc3526Group(t *testing.T) {
 	if err != nil || block.Type != "DH PARAMETERS" {
 		t.Fatalf("DH parameters %q: %v", block.Type, err)
 	}
-	want, _ := new(big.Int).SetString(rfc3526Group14, 16)
-	// Require the RFC's prime and generator
+	want, _ := new(big.Int).SetString(publishedGroup14, 16)
+	// Require the published prime and generator
 	if params.P.Cmp(want) != 0 || params.G.Int64() != 2 {
-		t.Errorf("DH parameters differ from RFC 3526 group 14 with g = 2")
+		t.Errorf("DH parameters differ from the published 2048-bit group with g = 2")
 	}
 }
 
