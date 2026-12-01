@@ -1,8 +1,7 @@
 // Package fixture holds the values o3s tests use for examples, one value for each part a fixture plays, so every
 // test reads the same and a value changes in one place.
 //
-// Names follow the domains RFC 2606 reserves for examples and addresses the ranges RFC 5737 and RFC 3849 reserve for
-// documentation. A test keeps a literal where that value is itself what it checks, such as the order of versions, a
+// Names and addresses come from the ranges reserved for examples and documentation. A test keeps a literal where that value is itself what it checks, such as the order of versions, a
 // malformed address, or a real release the stack runs.
 package fixture
 
