@@ -16,19 +16,19 @@
 </p>
 
 <p align="center">
-  <img src="https://cdn.simpleicons.org/claude" alt="Claude Code CLI" title="Claude Code CLI" height="48">
-  <img src="https://cdn.simpleicons.org/docker" alt="Docker (Docker in Docker)" title="Docker (Docker in Docker)" height="48">
-  <img src="https://cdn.simpleicons.org/github" alt="gh (GitHub CLI)" title="gh (GitHub CLI)" height="48">
-  <img src="https://cdn.simpleicons.org/gitlab" alt="glab (GitLab CLI)" title="glab (GitLab CLI)" height="48">
+  <img src="https://cdn.simpleicons.org/googlechrome" alt="Chrome Headless Shell" title="Chrome Headless Shell" height="48">
+  <img src="https://cdn.simpleicons.org/claude" alt="Claude Code" title="Claude Code" height="48">
+  <img src="https://cdn.simpleicons.org/docker" alt="Docker (DinD)" title="Docker (DinD)" height="48">
+  <img src="https://cdn.simpleicons.org/gitea" alt="Gitea CLI (tea)" title="Gitea CLI (tea)" height="48">
+  <img src="https://cdn.simpleicons.org/github" alt="GitHub CLI (gh)" title="GitHub CLI (gh)" height="48">
+  <img src="https://cdn.simpleicons.org/gitlab" alt="GitLab CLI (glab)" title="GitLab CLI (glab)" height="48">
   <img src="https://cdn.simpleicons.org/go" alt="Go" title="Go" height="48">
-  <img src="https://cdn.simpleicons.org/googlechrome" alt="Headless Chrome" title="Headless Chrome" height="48">
-  <img src="https://cdn.simpleicons.org/kubernetes" alt="kind (Kubernetes in Docker)" title="kind (Kubernetes in Docker)" height="48">
-  <img src="https://cdn.simpleicons.org/latex" alt="LaTeX (TeX Live)" title="LaTeX (TeX Live)" height="48">
-  <img src="https://cdn.simpleicons.org/nodedotjs" alt="Node.js" title="Node.js" height="48">
-  <img src="https://cdn.simpleicons.org/opencode" alt="OpenCode CLI" title="OpenCode CLI" height="48">
+  <img src="https://cdn.simpleicons.org/kubernetes" alt="Kubernetes (KinD)" title="Kubernetes (KinD)" height="48">
+  <img src="https://cdn.simpleicons.org/latex" alt="LaTeX" title="LaTeX" height="48">
+  <img src="https://cdn.simpleicons.org/nodedotjs" alt="Node" title="Node" height="48">
+  <img src="https://cdn.simpleicons.org/opencode" alt="OpenCode" title="OpenCode" height="48">
   <img src="https://cdn.simpleicons.org/python" alt="Python" title="Python" height="48">
   <img src="https://cdn.simpleicons.org/rust" alt="Rust" title="Rust" height="48">
-  <img src="https://cdn.simpleicons.org/gitea" alt="tea (Gitea CLI)" title="tea (Gitea CLI)" height="48">
 </p>
 
 If you are not willing to trade security for productivity, o3s is a match. Let an agent generate every line of code, and review every line by hand or none at all. Either way, the features that shape your agents' environment, the hosts they reach and the secrets they can read stay yours to decide.
@@ -136,9 +136,9 @@ Your security model lives in one file, which hosts the cage reaches and which se
     { "name": "api.anthropic.com", "ports": [443], "secret": "ANTHROPIC_API_KEY", "inject": ["header"], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] },
     { "name": "platform.claude.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] },
 
-    // docker-in-docker
-    { "name": "*.docker.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"] },
-    { "name": "production.cloudfront.docker.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"] },
+    // dind
+    { "name": "*.docker.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/dind"] },
+    { "name": "production.cloudfront.docker.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/dind"] },
 
     // go
     { "name": "proxy.golang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] },
@@ -180,8 +180,8 @@ Fail fast, fix faster, ship fastest. Your agents see every repository at once, t
     "ghcr.io/agentic-software-engineers/devcontainer-features/claude-code:3": {
       "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"
     },
-    "ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker:6": {
-      "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/docker-in-docker"
+    "ghcr.io/agentic-software-engineers/devcontainer-features/dind:7": {
+      "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/dind"
     },
     "ghcr.io/agentic-software-engineers/devcontainer-features/go:2": {
       "stateDir": "/home/ubuntu/features/ghcr.io/agentic-software-engineers/devcontainer-features/go"
