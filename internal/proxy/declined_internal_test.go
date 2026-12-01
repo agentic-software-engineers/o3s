@@ -1,6 +1,9 @@
 package proxy
 
 import (
+	"context"
+	"crypto/tls"
+	"net"
 	"testing"
 	"time"
 
@@ -23,5 +26,25 @@ func TestDeclinedRunsOutAndKeepsSourcesApart(t *testing.T) {
 	// Require the pair gone once its while runs out
 	if d.has(fixture.Source, fixture.Host) {
 		t.Error("has after the while ran out = true, want false")
+	}
+}
+
+// A client's refusal of the certificate counts in either form it reaches the proxy in, and other failures stay apart.
+func TestTurnedDownReadsTheClientsRefusal(t *testing.T) {
+	tests := map[string]struct {
+		err  error
+		want bool
+	}{
+		"the client's alert":                            {&net.OpError{Op: "remote error", Err: tls.AlertError(48)}, true},
+		"an alert in the clear the proxy fails to open": {&net.OpError{Op: "local error", Err: tls.AlertError(20)}, true},
+		"another alert from the client":                 {&net.OpError{Op: "remote error", Err: tls.AlertError(40)}, false},
+		"a handshake that runs out of time":             {context.DeadlineExceeded, false},
+	}
+	// Read every failure
+	for name, tt := range tests {
+		// Report a verdict that differs
+		if got := turnedDown(tt.err); got != tt.want {
+			t.Errorf("%s: turnedDown(%v) = %v, want %v", name, tt.err, got, tt.want)
+		}
 	}
 }

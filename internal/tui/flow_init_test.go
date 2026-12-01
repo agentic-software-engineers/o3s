@@ -2,13 +2,16 @@ package tui
 
 import "testing"
 
-// Esc on the AppArmor question steps back to the isolation, still on the process the user picked.
-func TestFlowInitStepsBackToTheIsolation(t *testing.T) {
+// init asks one confirmation, naming the home and its VM, and Esc on it steps back to the menu.
+func TestFlowInitAsksItsConfirmationAlone(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter, "2")...)
+	m, _ = drive(m, keys("init", enter)...)
+
+	// Require the confirmation first, naming the home inside its VM
+	requireLines(t, m, "Apply?")
 
 	m, _ = drive(m, esc)
 
-	// Require the isolation again, the process highlighted
-	requireLines(t, m, "Isolation", "❯ 2. Process   the cage shares this machine's kernel")
+	// Require the menu again
+	requireLines(t, m, "What do you want to do?")
 }
