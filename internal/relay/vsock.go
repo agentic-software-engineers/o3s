@@ -6,11 +6,11 @@ import "fmt"
 // process may take.
 const (
 	// ProxyPort carries the cage's web traffic.
-	ProxyPort uint32 = 7301
+	ProxyPort uint32 = 2411
 	// DNSPort carries the cage's name lookups.
-	DNSPort uint32 = 7302
+	DNSPort uint32 = 2412
 	// SSHPort carries the editor's shell to the cage.
-	SSHPort uint32 = 7303
+	SSHPort uint32 = 2413
 )
 
 // vsockPorts maps every service to its vsock port.
