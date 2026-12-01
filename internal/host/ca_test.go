@@ -75,8 +75,8 @@ func TestCAIsARootThatSignsLeavesAlone(t *testing.T) {
 
 // The CA starts as far back as every certificate the proxy signs with it, so each one starts within the CA's time.
 func TestCAStartsAsFarBackAsItsCertificates(t *testing.T) {
-	before := time.Now()
 	dir := aCA(t)
+	signed := time.Now()
 	data, err := os.ReadFile(CertFile(dir))
 	// Stop when the cert fails to read
 	if err != nil {
@@ -90,8 +90,9 @@ func TestCAStartsAsFarBackAsItsCertificates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseCertificate() = %v", err)
 	}
-	// Require the CA to start no later than the earliest certificate the proxy signs with it
-	if earliest := before.Add(-proxy.Backdate); cert.NotBefore.After(earliest) {
+	// Require the CA to start no later than a certificate the proxy signs with it from now on, in the whole seconds a
+	// certificate carries
+	if earliest := signed.Add(-proxy.Backdate).Truncate(time.Second); cert.NotBefore.After(earliest) {
 		t.Errorf("CA starts %v, want no later than %v", cert.NotBefore, earliest)
 	}
 }
