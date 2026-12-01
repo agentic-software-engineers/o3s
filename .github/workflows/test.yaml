@@ -1,7 +1,7 @@
 name: Test
 on:
-  # run the fast checks on every push to a pull request, and every check on one labeled verify, which a stable
-  # release's pull request has to be
+  # run the fast checks on every push to a pull request, every long suite on one labeled verify, which a stable
+  # release's pull request has to be, and one suite on one labeled verify:vm, verify:stack or verify:usage
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -9,8 +9,19 @@ on:
       - main
     paths-ignore:
       - '**.md'
-  # run every check on a release candidate's tag, which its publishing starts beside itself
+  # run every check on a release candidate's tag, which its publishing starts beside itself, or the suites and tests a
+  # run started by hand names
   workflow_dispatch:
+    inputs:
+      suites:
+        description: The long suites to run
+        type: choice
+        options: [all, vm, stack, usage]
+        default: all
+      run:
+        description: The tests to run, as a pattern for go test -run, every test where empty
+        type: string
+        default: ''
   # run every check on main once a day, catching what changes outside the repository, such as images and registries
   schedule:
     - cron: '0 4 * * *'
@@ -18,16 +29,78 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push supersedes it, and keep every run of main, each commit and event a group
-# of its own
+# stop a pull request's run once a newer push or verify label supersedes it, keep a run that another label starts
+# apart, and keep every run of main, each commit and event a group of its own
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
+    github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
   LIMA_VERSION: 2.3.0
 
 jobs:
+  suites:
+    # name the long suites this run takes, and the tests it narrows them to
+    runs-on: ubuntu-latest
+    outputs:
+      vm: ${{ steps.pick.outputs.vm }}
+      stack: ${{ steps.pick.outputs.stack }}
+      usage: ${{ steps.pick.outputs.usage }}
+      any: ${{ steps.pick.outputs.any }}
+      run: ${{ steps.pick.outputs.run }}
+    steps:
+      # take every suite on the daily run and a tag, the suites a run by hand names, and on a pull request the suites
+      # its verify labels name
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          SUITES: ${{ inputs.suites }}
+          RUN: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          labeled() { jq -e --arg label "$1" 'index($label) != null' <<<"$LABELS" >/dev/null; }
+          picked=""
+          # Take every suite on the daily run and on a tag
+          if [ "$EVENT" = schedule ] || [ "$REF_TYPE" = tag ]; then
+            picked="vm stack usage"
+          # Take the suites a run by hand names
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            picked="$SUITES"
+          # Take every suite on a pull request labeled verify
+          elif labeled verify; then
+            picked="vm stack usage"
+          else
+            # Take each suite a pull request's label names
+            for suite in vm stack usage; do
+              # Add the suite its label names
+              if labeled "verify:${suite}"; then
+                picked="${picked} ${suite}"
+              fi
+            done
+          fi
+          # Read all as every suite
+          if [ "$picked" = all ]; then
+            picked="vm stack usage"
+          fi
+          # Name each suite's choice
+          for suite in vm stack usage; do
+            case " ${picked} " in
+            *" ${suite} "*) echo "${suite}=true" ;;
+            *) echo "${suite}=false" ;;
+            esac
+          done >> "$GITHUB_OUTPUT"
+          # Name whether any suite runs, which the cage image follows
+          if [ -n "${picked// /}" ]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "any=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "run=${RUN}" >> "$GITHUB_OUTPUT"
+
   golangci-lint:
     # lint on every host system o3s runs on
     strategy:
@@ -103,9 +176,9 @@ jobs:
   cage-image:
     # build the cage image from this commit once per architecture, which every long check then loads, once lint and the
     # unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
-    needs: [go-test, golangci-lint]
+    # leave the long checks to the runs that name this suite
+    if: needs.suites.outputs.any == 'true'
+    needs: [suites, go-test, golangci-lint]
     strategy:
       fail-fast: false
       matrix:
@@ -145,9 +218,9 @@ jobs:
 
   stack:
     # run the suite on every supported release and every architecture the images ship for, once lint and the unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
-    needs: [cage-image, go-test, golangci-lint]
+    # leave the long checks to the runs that name this suite
+    if: needs.suites.outputs.stack == 'true'
+    needs: [suites, cage-image, go-test, golangci-lint]
     strategy:
       fail-fast: false
       matrix:
@@ -201,7 +274,8 @@ jobs:
       - name: Run the integration tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-        run: go test -tags integration -count=1 -v ./test/integration/...
+          RUN: ${{ needs.suites.outputs.run }}
+        run: go test -tags integration -count=1 -v -run "$RUN" ./test/integration/...
 
       # install the CLI this host's editor raises the stack with, at the version the lockfile pins
       - name: Install the dev container CLI
@@ -216,7 +290,8 @@ jobs:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
-        run: go test -tags e2e -count=1 -v ./test/e2e/process/...
+          RUN: ${{ needs.suites.outputs.run }}
+        run: go test -tags e2e -count=1 -v -run "$RUN" ./test/e2e/process/...
 
       # require the checkout as clean as the suites found it, since every test works in a home of its own
       - name: Check the checkout stays clean
@@ -226,7 +301,8 @@ jobs:
 
   usage-setups:
     # name every setup of the table the usage suite runs on, one job each, where the long checks run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
+    if: needs.suites.outputs.usage == 'true'
+    needs: [suites]
     runs-on: ubuntu-latest
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
@@ -242,7 +318,7 @@ jobs:
 
   usage:
     # use o3s the way a user does on the real stack, one setup per job, once lint and the unit tests pass
-    needs: [cage-image, go-test, golangci-lint, usage-setups]
+    needs: [suites, cage-image, go-test, golangci-lint, usage-setups]
     strategy:
       fail-fast: false
       matrix:
@@ -293,14 +369,15 @@ jobs:
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
           O3S_SETUP: ${{ matrix.setup }}
-        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsage ./test/e2e/usage/...
+          RUN: ${{ needs.suites.outputs.run }}
+        run: go test -tags e2e -count=1 -timeout 140m -v -run "${RUN:-TestUsage}" ./test/e2e/usage/...
 
   unix:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization,
     # once lint and the unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
-    needs: [cage-image, go-test, golangci-lint]
+    # leave the long checks to the runs that name this suite
+    if: needs.suites.outputs.vm == 'true'
+    needs: [suites, cage-image, go-test, golangci-lint]
     strategy:
       fail-fast: false
       matrix:
@@ -345,13 +422,14 @@ jobs:
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-        run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
+          RUN: ${{ needs.suites.outputs.run }}
+        run: go test -tags e2e -count=1 -timeout 60m -v -run "$RUN" ./test/e2e/vm/...
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator, once lint and the unit tests pass
-    # leave the long checks to a pull request labeled verify, a release candidate's tag and the daily run
-    if: github.event_name == 'schedule' || github.ref_type == 'tag' || contains(github.event.pull_request.labels.*.name, 'verify')
-    needs: [cage-image, go-test, golangci-lint]
+    # leave the long checks to the runs that name this suite
+    if: needs.suites.outputs.vm == 'true'
+    needs: [suites, cage-image, go-test, golangci-lint]
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
@@ -402,14 +480,15 @@ jobs:
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-        run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
+          RUN: ${{ needs.suites.outputs.run }}
+        run: go test -tags e2e -count=1 -timeout 60m -v -run "$env:RUN" ./test/e2e/vm/...
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, or skipped on a pull request
-    # unlabeled or a release candidate's, and holding a stable release's pull request until it is labeled verify and
+    # unlabeled or labeled for some suites alone, or a release candidate's, and holding a stable release's pull request until it is labeled verify and
     # they ran green, and cancelled along with a run a newer one replaces
     if: ${{ !cancelled() }}
-    needs: [cage-image, hcs, stack, unix, usage, usage-setups]
+    needs: [suites, cage-image, hcs, stack, unix, usage, usage-setups]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
