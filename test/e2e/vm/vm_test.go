@@ -253,7 +253,7 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	hostLogOnFailure(t, dir)
+	exportLogsOnFailure(t, dir)
 
 	t.Run("stops and starts again", func(t *testing.T) {
 		// Stop when the VM fails to stop
@@ -334,14 +334,29 @@ func (e editor) ssh(t *testing.T) (string, error) {
 	return string(out), err
 }
 
-// hostLogOnFailure shows the log of the home's host process in the VM once a subtest has failed, while the VM still
-// holds the log of that boot, so a run names what the proxy saw.
-func hostLogOnFailure(t *testing.T, dir string) {
+// failureLogsSetting names the folder a failing run keeps the home's logs in, for the workflow to upload.
+const failureLogsSetting = "O3S_FAILURE_LOGS"
+
+// exportLogsOnFailure keeps the logs of the home's host process in the VM and of the VM manager on this host in the
+// folder the run names, once a subtest has failed and while the VM still holds the logs of that boot.
+func exportLogsOnFailure(t *testing.T, dir string) {
 	t.Helper()
-	// Leave a passing run's log to the VM
-	if !t.Failed() {
+	logs := os.Getenv(failureLogsSetting)
+	// Leave a passing run's logs, or a run that names no folder, to the VM
+	if !t.Failed() || logs == "" {
 		return
 	}
-	out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cat "${XDG_STATE_HOME:-$HOME/.local/state}/o3s/homes/o3s/host.log"`)
-	t.Logf("host process log in the VM (%v):\n%s", err, out)
+	// Stop when the folder for the logs fails to appear
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Logf("keep the logs in %s = %v", logs, err)
+		return
+	}
+	host, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cat "${XDG_STATE_HOME:-$HOME/.local/state}/o3s/homes/o3s/host.log"`)
+	// Note a host log the VM fails to hand over
+	if err != nil {
+		t.Logf("read the host process's log in the VM = %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(logs, "host.log"), []byte(host), 0o600)
+	vm, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "o3s", "homes", "o3s", "vm.log"))
+	_ = os.WriteFile(filepath.Join(logs, "vm.log"), vm, 0o600)
 }
