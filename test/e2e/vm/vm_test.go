@@ -223,6 +223,10 @@ func TestTheHomesVM(t *testing.T) {
 		// Require a client that keeps its own trust store to reach the host itself on its second try
 		if err != nil || strings.Contains(out, proxyIssuer) || !strings.Contains(strings.ToLower(out), "issuer:") {
 			t.Errorf("a nested client with its own trust store, on its second try = %v\n%s\nwant the host's own certificate", err, out)
+			script, _ := os.ReadFile("testdata/probe/trust.sh")
+			trust, err := inCage(`docker run --rm o3s-probe sh -c "echo ` + base64.StdEncoding.EncodeToString(script) +
+				` | base64 -d > /tmp/trust.sh && sh /tmp/trust.sh '` + proxyIssuer + `' https://ghcr.io/v2/"`)
+			t.Logf("what the nested client trusts (%v):\n%s", err, trust)
 		}
 	})
 
@@ -243,6 +247,8 @@ func TestTheHomesVM(t *testing.T) {
 			t.Errorf("ssh o3s = %v\n%s\nwant the VM reached through the entry o3s wrote", err, out)
 		}
 	})
+
+	exportLogsOnFailure(t, dir)
 
 	t.Run("stops and starts again", func(t *testing.T) {
 		// Stop when the VM fails to stop
@@ -321,4 +327,31 @@ func (e editor) ssh(t *testing.T) (string, error) {
 	cmd := exec.CommandContext(t.Context(), "ssh", "-F", filepath.Join(e.home, ".ssh", "config"), "-o", "BatchMode=yes", "o3s", "true")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// failureLogsSetting names the folder a failing run keeps the home's logs in, for the workflow to upload.
+const failureLogsSetting = "O3S_FAILURE_LOGS"
+
+// exportLogsOnFailure keeps the logs of the home's host process in the VM and of the VM manager on this host in the
+// folder the run names, once a subtest has failed and while the VM still holds the logs of that boot.
+func exportLogsOnFailure(t *testing.T, dir string) {
+	t.Helper()
+	logs := os.Getenv(failureLogsSetting)
+	// Leave a passing run's logs, or a run that names no folder, to the VM
+	if !t.Failed() || logs == "" {
+		return
+	}
+	// Stop when the folder for the logs fails to appear
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Logf("keep the logs in %s = %v", logs, err)
+		return
+	}
+	host, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cat "${XDG_STATE_HOME:-$HOME/.local/state}/o3s/homes/o3s/host.log"`)
+	// Note a host log the VM fails to hand over
+	if err != nil {
+		t.Logf("read the host process's log in the VM = %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(logs, "host.log"), []byte(host), 0o600)
+	vm, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "o3s", "homes", "o3s", "vm.log"))
+	_ = os.WriteFile(filepath.Join(logs, "vm.log"), vm, 0o600)
 }
