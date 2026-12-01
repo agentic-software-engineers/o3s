@@ -6,7 +6,7 @@
     ":configMigration",
     "helpers:pinGitHubActionDigestsToSemver"
   ],
-  "labels": ["dependencies"],
+  "labels": ["bot:dependencies"],
   "semanticCommits": "enabled",
   "semanticCommitScope": "deps",
   "separateMinorPatch": true,
