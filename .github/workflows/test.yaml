@@ -11,7 +11,35 @@ on:
   # run the long suites and tests a run started by hand asks for, every suite by default
   workflow_dispatch:
     inputs:
-      golangci-lint:
+      suites:
+        description: The long suites to run
+        type: choice
+        options: [all, cli, process, vm]
+        default: all
+      run:
+        description: The tests to run, as a pattern for go test -run, every test where empty
+        type: string
+        default: ''
+  # run every check on main once a day, catching what changes outside the repository, such as images and registries
+  schedule:
+    - cron: '0 4 * * *'
+
+permissions:
+  contents: read
+
+# stop a pull request's run once a newer push or suite label supersedes it, keep a run that another label starts
+# apart, and keep every run of main, each commit and event a group of its own
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
+    github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+env:
+  LIMA_VERSION: 2.3.0
+
+jobs:
+  golangci-lint:
     # lint on every host system o3s runs on
     strategy:
       fail-fast: false
