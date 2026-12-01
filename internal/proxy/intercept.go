@@ -216,11 +216,11 @@ func (cs *certs) sign(host string) (*tls.Certificate, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	start, end := validity(time.Now(), issuer)
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
-		NotBefore:    now.Add(-certBackdate),
-		NotAfter:     now.Add(-certBackdate + certLife),
+		NotBefore:    start,
+		NotAfter:     end,
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
@@ -301,4 +301,20 @@ func (l *single) Close() error {
 // Addr names the connection's own address.
 func (l *single) Addr() net.Addr {
 	return l.c.LocalAddr()
+}
+
+// validity is the time a host's certificate holds: from the backdated start to its full life, kept within the time its
+// CA holds, as strict clients ask of every certificate in a chain.
+func validity(now time.Time, ca *x509.Certificate) (time.Time, time.Time) {
+	start := now.Add(-certBackdate)
+	// Start no earlier than the CA
+	if start.Before(ca.NotBefore) {
+		start = ca.NotBefore
+	}
+	end := start.Add(certLife)
+	// End no later than the CA
+	if end.After(ca.NotAfter) {
+		end = ca.NotAfter
+	}
+	return start, end
 }
