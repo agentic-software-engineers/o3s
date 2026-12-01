@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+#
+# NAME
+#        check.sh — boot the base image the way a home runs it and check what it holds
+#
+# SYNOPSIS
+#        check.sh <image.raw.zst> <cage-reference>
+#
+# DESCRIPTION
+#        Checks the image against its checksum, unpacks it and boots it in the pinned static
+#        Cloud Hypervisor, with a seed that names an SSH key and the hostname, vsock as its one
+#        link to the host and no network device. Waits for the ready line on the host's socket
+#        for the ready port, then checks sshd over vsock, the links the guest lists, the
+#        container engine with Sysbox, the clock against the hypervisor's, the cage image and
+#        o3s. Prints each check's outcome and fails on any failed check.
+#
+# SEE ALSO
+#        build.sh, rootfs/etc/systemd/system/o3s-ready.service
+
+set -euo pipefail
+
+# The static Cloud Hypervisor and its firmware, pinned by checksum
+CH_URL=https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/v55.0/cloud-hypervisor-static
+CH_SHA256=ce7133bf535ed5a4e2a63ea1f26025445a5b1241f73ddfb81ff2fbcb2e803a59
+FW_URL=https://github.com/cloud-hypervisor/edk2/releases/download/ch-97eeb7b09/CLOUDHV.fd
+FW_SHA256=dc2fc8f0e43b96712d9fccc52a3a590769606412b3e1bc911d217addd3bef624
+# The vsock port the image's ready unit writes to
+READY_PORT=1024
+# How long the VM may take from start to its ready line
+READY_TIMEOUT=600
+
+image="$(realpath "$1")"
+cage="$2"
+work="$(mktemp -d)"
+sock="${work}/vsock.sock"
+failed=0
+
+# Stop the VM and the listener, keeping the console for a failed run
+cleanup() {
+	kill "${ch_pid:-}" "${ready_pid:-}" 2>/dev/null || true
+	# Show the console where a check failed
+	if [ "${failed}" -ne 0 ]; then
+		tail -n 100 "${work}/console.log" || true
+	fi
+	rm -rf "${work}"
+}
+trap cleanup EXIT
+
+# Run a named check and print its outcome, counting the failed ones
+check() {
+	local name=$1
+	shift
+	# Print the outcome either way, so every check lands in the log
+	if "$@"; then
+		echo "PASS ${name}"
+	else
+		echo "FAIL ${name}"
+		failed=$((failed + 1))
+	fi
+}
+
+# Run a command in the guest over SSH, through Cloud Hypervisor's vsock socket
+guest() {
+	timeout 60 ssh -i "${work}/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+		-o ProxyCommand="sh -c '{ printf \"CONNECT 22\\n\"; cat; } | socat - UNIX-CONNECT:${sock}'" ubuntu@home "$@"
+}
+
+# Fetch the hypervisor and its firmware, checked against their pins
+curl -fsSLo "${work}/cloud-hypervisor" "${CH_URL}"
+curl -fsSLo "${work}/CLOUDHV.fd" "${FW_URL}"
+printf '%s  %s\n' "${CH_SHA256}" "${work}/cloud-hypervisor" "${FW_SHA256}" "${work}/CLOUDHV.fd" | sha256sum -c
+chmod +x "${work}/cloud-hypervisor"
+
+# Unpack the image, checked against its checksum, into the sparse disk a home's copy is
+(cd "$(dirname "${image}")" && sha256sum -c "$(basename "${image}").sha256")
+zstd -q -d "${image}" -o "${work}/disk.raw"
+
+# Write the seed a home's VM boots with, its SSH key and its hostname
+ssh-keygen -q -t ed25519 -N '' -f "${work}/key"
+cat > "${work}/user-data" <<SEED
+#cloud-config
+ssh_authorized_keys:
+  - $(cat "${work}/key.pub")
+SEED
+printf 'instance-id: home\nlocal-hostname: home\n' > "${work}/meta-data"
+cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
+
+# Listen for the ready line where the hypervisor carries the guest's connection to the ready port
+socat -u "UNIX-LISTEN:${sock}_${READY_PORT}" "CREATE:${work}/ready" &
+ready_pid=$!
+
+# Boot the VM with vsock alone
+start=${SECONDS}
+"${work}/cloud-hypervisor" --cpus boot=2 --memory size=4G --firmware "${work}/CLOUDHV.fd" \
+	--disk path="${work}/disk.raw",image_type=raw path="${work}/seed.img",image_type=raw,readonly=on \
+	--vsock cid=3,socket="${sock}" --serial file="${work}/console.log" --console off > "${work}/ch.log" 2>&1 &
+ch_pid=$!
+
+# Wait for the ready line, or the time to run out
+ready() {
+	# Poll until the line arrives or the time runs out
+	until grep -qx ready "${work}/ready" 2>/dev/null; do
+		[ $((SECONDS - start)) -lt "${READY_TIMEOUT}" ] || return 1
+		sleep 1
+	done
+}
+check "the ready line reaches the host over vsock" ready
+echo "boot to ready: $((SECONDS - start))s"
+
+# Succeed where sshd answers the hypervisor's CONNECT handshake on port 22 with its banner
+sshd_answers() {
+	local answer
+	answer="$(printf 'CONNECT 22\n' | timeout 20 socat -t 5 - "UNIX-CONNECT:${sock}")"
+	echo "${answer}"
+	grep -q '^OK ' <<< "${answer}" && grep -q '^SSH-2.0-' <<< "${answer}"
+}
+check "sshd answers over vsock" sshd_answers
+
+# Succeed where the guest lists loopback as its one link with a device behind it
+loopback_alone() {
+	guest ip -o link
+	[ "$(guest 'ls -d /sys/class/net/*/device 2>/dev/null | wc -l')" -eq 0 ] && guest test -d /sys/class/net/lo
+}
+check "the guest lists loopback alone" loopback_alone
+
+# Succeed where the container engine answers and offers Sysbox
+docker_sysbox() {
+	local runtimes
+	runtimes="$(guest "docker info --format '{{json .Runtimes}}'")"
+	echo "${runtimes}"
+	grep -q '"sysbox-runc"' <<< "${runtimes}"
+}
+check "docker info works with the sysbox-runc runtime" docker_sysbox
+
+# Succeed where the clock daemon follows the hypervisor's clock, waiting a minute for its first samples
+chrony_phc() {
+	local until=$((SECONDS + 60))
+	# Poll until the daemon names the hypervisor's clock as its reference or the time runs out
+	until guest chronyc -n tracking | grep '^Reference ID.*(PHC0)'; do
+		[ "${SECONDS}" -lt "${until}" ] || {
+			guest chronyc -n sources
+			return 1
+		}
+		sleep 5
+	done
+	guest chronyc -n tracking
+}
+check "chrony is synced to the PHC" chrony_phc
+
+check "the cage image is present" guest docker image inspect --format '{{.Id}}' "${cage}"
+check "o3s runs for the VM's user" guest .local/bin/o3s --version
+
+# Fail the run where any check failed
+[ "${failed}" -eq 0 ]
