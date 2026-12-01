@@ -10,6 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
 // publishedGroup14 is the prime of the published 2048-bit DH group, as its standard prints it.
@@ -72,6 +75,29 @@ func TestCAIsARootThatSignsLeavesAlone(t *testing.T) {
 	// Require the name the proxy's CA carries
 	if got := cert.Subject.String(); got != "CN=Egress Proxy CA,O=o3s" {
 		t.Errorf("cert subject = %q, want CN=Egress Proxy CA,O=o3s", got)
+	}
+}
+
+// The CA starts as far back as every certificate the proxy signs with it, so each one starts within the CA's time.
+func TestCAStartsAsFarBackAsItsCertificates(t *testing.T) {
+	before := time.Now()
+	dir := aCA(t)
+	data, err := os.ReadFile(filepath.Join(dir, "mitmproxy-ca.crt"))
+	// Stop when the cert fails to read
+	if err != nil {
+		t.Fatalf("ReadFile() = %v", err)
+	}
+	block, _ := pem.Decode(data)
+
+	cert, err := x509.ParseCertificate(block.Bytes)
+
+	// Stop when the cert fails to parse
+	if err != nil {
+		t.Fatalf("ParseCertificate() = %v", err)
+	}
+	// Require the CA to start no later than the earliest certificate the proxy signs with it
+	if earliest := before.Add(-proxy.Backdate); cert.NotBefore.After(earliest) {
+		t.Errorf("CA starts %v, want no later than %v", cert.NotBefore, earliest)
 	}
 }
 
