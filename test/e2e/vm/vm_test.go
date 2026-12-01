@@ -17,13 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
-// trustFacts names what a nested container trusts: its trust variables, the CAs its system bundle holds that carry the
-// proxy's name, and a full handshake against a host with a secret.
-const trustFacts = `env | grep -i -E 'ssl|cert|ca_bundle|cainfo' | sort; ` +
-	`echo bundle CAs naming the proxy: $(grep -c . /etc/ssl/certs/ca-certificates.crt) lines, ` +
-	`$(openssl crl2pkcs7 -nocrl -certfile /etc/ssl/certs/ca-certificates.crt | openssl pkcs7 -print_certs -noout | grep -c '` + proxyIssuer + `'); ` +
-	`curl -sS -v -o /dev/null --cacert /etc/ssl/certs/ca-certificates.crt https://ghcr.io/v2/ 2>&1 | grep -i -E 'issuer|verify|CAfile|SSL connection|error'`
-
 // probeSecret is the name of the secret the suite binds to the registry the probe reaches.
 const probeSecret = "PROBE_TOKEN"
 
@@ -230,7 +223,9 @@ func TestTheHomesVM(t *testing.T) {
 		// Require a client that keeps its own trust store to reach the host itself on its second try
 		if err != nil || strings.Contains(out, proxyIssuer) || !strings.Contains(strings.ToLower(out), "issuer:") {
 			t.Errorf("a nested client with its own trust store, on its second try = %v\n%s\nwant the host's own certificate", err, out)
-			trust, err := inCage(`docker run --rm o3s-probe sh -c "echo ` + base64.StdEncoding.EncodeToString([]byte(trustFacts)) + ` | base64 -d | sh"`)
+			script, _ := os.ReadFile("testdata/probe/trust.sh")
+			trust, err := inCage(`docker run --rm o3s-probe sh -c "echo ` + base64.StdEncoding.EncodeToString(script) +
+				` | base64 -d > /tmp/trust.sh && sh /tmp/trust.sh '` + proxyIssuer + `' https://ghcr.io/v2/"`)
 			t.Logf("what the nested client trusts (%v):\n%s", err, trust)
 		}
 	})
