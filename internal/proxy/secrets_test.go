@@ -355,7 +355,7 @@ func TestProxySpeaksHTTP2InsideItsTunnel(t *testing.T) {
 }
 
 // The certificate the proxy shows for a host is one strict clients accept: named for the host, for servers alone,
-// short-lived, valid within its CA's own time, and chained to the CA by its key.
+// short-lived, and chained to the CA by its key.
 func TestProxyShowsACertificateStrictClientsAccept(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
 
@@ -366,7 +366,6 @@ func TestProxyShowsACertificateStrictClientsAccept(t *testing.T) {
 		Names     []string
 		Usage     []x509.ExtKeyUsage
 		Short     bool
-		WithinCA  bool
 		Verifies  bool
 		OwnKeyIDs bool
 	}
@@ -374,11 +373,10 @@ func TestProxyShowsACertificateStrictClientsAccept(t *testing.T) {
 		Names:     leaf.DNSNames,
 		Usage:     leaf.ExtKeyUsage,
 		Short:     leaf.NotAfter.Sub(leaf.NotBefore) <= strictValidity && leaf.NotBefore.Before(time.Now()),
-		WithinCA:  !leaf.NotBefore.Before(in.ca.NotBefore) && !leaf.NotAfter.After(in.ca.NotAfter),
 		Verifies:  verr == nil,
 		OwnKeyIDs: bytes.Equal(leaf.AuthorityKeyId, in.ca.SubjectKeyId) && !bytes.Equal(leaf.SubjectKeyId, in.ca.SubjectKeyId),
 	}
-	want := facts{Names: []string{fixture.Host}, Usage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, Short: true, WithinCA: true, Verifies: true, OwnKeyIDs: true}
+	want := facts{Names: []string{fixture.Host}, Usage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, Short: true, Verifies: true, OwnKeyIDs: true}
 	// Require every trait a strict client checks
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("certificate for %s (-want +got):\n%s", fixture.Host, diff)

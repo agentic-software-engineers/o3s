@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
 // keyBits is the size of the CA's RSA key.
@@ -101,7 +102,7 @@ func newCA() ([]byte, []byte, error) {
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               pkix.Name{Organization: []string{"o3s"}, CommonName: "Egress Proxy CA"},
-		NotBefore:             now.Add(-time.Hour),
+		NotBefore:             now.Add(-proxy.Backdate),
 		NotAfter:              now.AddDate(10, 0, 0),
 		IsCA:                  true,
 		BasicConstraintsValid: true,

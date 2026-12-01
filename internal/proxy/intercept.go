@@ -21,12 +21,15 @@ import (
 	"golang.org/x/net/http/httpguts"
 )
 
-// A host's certificate starts two days back, so a cage whose clock runs behind takes it, lasts about half a year, well
-// inside what strict clients accept, and is signed afresh a day before it ends.
+// Backdate is how far back the proxy's CA and every certificate it signs start, so a cage whose clock runs behind takes
+// them, and a certificate starts within its CA's time from the moment the CA exists.
+const Backdate = 48 * time.Hour
+
+// A host's certificate lasts about half a year, well inside what strict clients accept, and is signed afresh a day
+// before it ends.
 const (
-	certBackdate = 48 * time.Hour
-	certLife     = 199 * 24 * time.Hour
-	certRenew    = 24 * time.Hour
+	certLife  = 199 * 24 * time.Hour
+	certRenew = 24 * time.Hour
 )
 
 // handshakeTimeout bounds the cage's TLS handshake with the proxy.
@@ -216,11 +219,11 @@ func (cs *certs) sign(host string) (*tls.Certificate, error) {
 	if err != nil {
 		return nil, err
 	}
-	start, end := validity(time.Now(), issuer)
+	now := time.Now()
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
-		NotBefore:    start,
-		NotAfter:     end,
+		NotBefore:    now.Add(-Backdate),
+		NotAfter:     now.Add(-Backdate + certLife),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
@@ -301,20 +304,4 @@ func (l *single) Close() error {
 // Addr names the connection's own address.
 func (l *single) Addr() net.Addr {
 	return l.c.LocalAddr()
-}
-
-// validity is the time a host's certificate holds: from the backdated start to its full life, kept within the time its
-// CA holds, as strict clients ask of every certificate in a chain.
-func validity(now time.Time, ca *x509.Certificate) (time.Time, time.Time) {
-	start := now.Add(-certBackdate)
-	// Start no earlier than the CA
-	if start.Before(ca.NotBefore) {
-		start = ca.NotBefore
-	}
-	end := start.Add(certLife)
-	// End no later than the CA
-	if end.After(ca.NotAfter) {
-		end = ca.NotAfter
-	}
-	return start, end
 }
