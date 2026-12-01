@@ -107,7 +107,7 @@ o3s home ls
    ```sh
    o3s cage shell
    ```
-   It also opens in VS Code, on Linux and macOS through the [Remote - SSH extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) for a home in its VM.
+   It also opens in VS Code through the [Remote - SSH extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) for a home in its VM.
    ```sh
    o3s cage ide
    ```
