@@ -10,9 +10,9 @@
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
 #        Cloud Hypervisor, with a seed that names an SSH key and the hostname, and vsock as its
 #        one link to the host. Waits for the ready line on the host's socket for the ready
-#        port, then checks sshd over vsock with the socket systemd binds it to, the links the guest lists, the container engine
-#        with Sysbox, the clock against the hypervisor's, the cage image and o3s. Prints each
-#        check's outcome and fails on any failed check.
+#        port, then checks sshd over vsock with the socket systemd binds it to, the links the
+#        guest lists, the container engine with Sysbox, the clock against the hypervisor's, the
+#        cage image and o3s. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service
