@@ -36,6 +36,7 @@ func TestTheHomesVM(t *testing.T) {
 		t.Fatalf("o3s init = %v, want the home made inside its VM\n%s", err, out)
 	}
 	t.Cleanup(func() { _, _ = stacktest.O3sIn(t, dir, "cage", "rm", "--yes") })
+	t.Cleanup(func() { hostLogOnFailure(t, dir) })
 	stacktest.ACageIn(t, dir)
 	editor := anEditor(t)
 
@@ -321,4 +322,16 @@ func (e editor) ssh(t *testing.T) (string, error) {
 	cmd := exec.CommandContext(t.Context(), "ssh", "-F", filepath.Join(e.home, ".ssh", "config"), "-o", "BatchMode=yes", "o3s", "true")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// hostLogOnFailure shows the log of the home's host process in the VM once the suite has failed, so a run names what the
+// proxy saw.
+func hostLogOnFailure(t *testing.T, dir string) {
+	t.Helper()
+	// Leave a passing run's log to the VM
+	if !t.Failed() {
+		return
+	}
+	out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cat "${XDG_STATE_HOME:-$HOME/.local/state}/o3s/homes/o3s/host.log"`)
+	t.Logf("host process log in the VM (%v):\n%s", err, out)
 }
