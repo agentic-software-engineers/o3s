@@ -61,7 +61,7 @@ if [ -f "$WORK/lima-fails" ] && [ "$1" = start ]; then
 fi
 # Answer each command the way Lima does, with the VMs listed in $WORK/vms
 case "$1" in
-  list) case "$2" in --format=*) grep -qx "$3" "$WORK/vms" || exit 1; grep -qx "$3" "$WORK/stopped" 2>/dev/null && echo Stopped || echo Running ;; *) cat "$WORK/vms" 2>/dev/null || true ;; esac ;;
+  list) case "$2" in --format=*SSHAddress*) echo 127.0.0.1:1 ;; --format=*) grep -qx "$3" "$WORK/vms" || exit 1; grep -qx "$3" "$WORK/stopped" 2>/dev/null && echo Stopped || echo Running ;; *) cat "$WORK/vms" 2>/dev/null || true ;; esac ;;
   stop) echo "$2" >> "$WORK/stopped" ;;
   start) rm -f "$WORK/stopped"; echo '{"level":"info","msg":"Starting the instance"}' >&2
     echo '819.29 MiB / 819.29 MiB [--] 100.00%' >&2

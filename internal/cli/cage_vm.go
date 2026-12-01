@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 
+	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
+
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/vm"
@@ -55,6 +57,10 @@ func (m machine) remove(cmd *cobra.Command) error {
 	// Hand back a VM that stays, in the manager's words
 	if err := m.lima.Delete(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
 		return vmFailure("delete the VM "+m.name, err, vmLogPath(m.home))
+	}
+	// Hand back an SSH entry that outlives its VM
+	if err := sshconfig.RemoveHost(sshEntry(m.name)); err != nil {
+		return err
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Deleted the VM %s\n", m.name)
 	return nil

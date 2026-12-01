@@ -61,6 +61,11 @@ func base(variable, fallback string) string {
 	return filepath.Join(home, fallback, "o3s")
 }
 
+// SSH is the folder of the SSH host entries o3s writes for the homes' VMs, which the user's SSH config includes.
+func SSH() string {
+	return filepath.Join(State(), "ssh")
+}
+
 // Sockets is the folder that holds a home's sockets: a folder of the home's own in the user's runtime folder where the
 // system names one, since that folder is local and starts empty on every boot, and the home's state folder otherwise.
 func Sockets(name string) string {

@@ -5,29 +5,31 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// A VM's SSH host carries the name the VM manager gives it in the config it writes for the VM.
-func TestSSHHostNamesTheVMAsItsConfigDoes(t *testing.T) {
+// A VM's host key is pinned under the name the VM manager gives the VM.
+func TestKeyAliasNamesTheVMAsItsManagerDoes(t *testing.T) {
 	tests := map[string]string{"o3s": "lima-o3s", "o3s-" + fixture.HomeName: "lima-o3s-" + fixture.HomeName, "o3s-a_b.c": "lima-o3s-a-b-c"}
 	// Name every VM
 	for name, want := range tests {
-		// Report a host that differs
-		if got := vm.SSHHost(name); got != want {
-			t.Errorf("SSHHost(%q) = %q, want %q", name, got, want)
+		// Report an alias that differs
+		if got := vm.KeyAlias(name); got != want {
+			t.Errorf("KeyAlias(%q) = %q, want %q", name, got, want)
 		}
 	}
 }
 
-// The SSH configs lie in every VM's own folder, below the folder that holds the VMs.
-func TestSSHConfigsMatchEveryVMsConfig(t *testing.T) {
+// The VMs' key and each VM's pinned host key lie below the folder that holds the VMs.
+func TestKeyFilesLieWithTheVMs(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	vms := paths.VMs()
 
-	got := vm.SSHConfigs()
+	key, known := vm.Key(), vm.KnownHosts("o3s")
 
-	// Require a pattern that matches a VM's config
-	if ok, err := filepath.Match(got, filepath.Join(filepath.Dir(filepath.Dir(got)), "o3s", "ssh.config")); err != nil || !ok {
-		t.Errorf("SSHConfigs() = %q, want a pattern over every VM's ssh.config", got)
+	// Require both files below the VMs' folder, the pinned key in the VM's own
+	if key != filepath.Join(vms, "_config", "user") || known != filepath.Join(vms, "o3s", "ssh.known_hosts") {
+		t.Errorf("Key(), KnownHosts() = %q, %q, want both below %q", key, known, vms)
 	}
 }
