@@ -19,7 +19,8 @@ set -eu
 cloud-init clean --logs --seed --machine-id
 rm -f /etc/ssh/ssh_host_* /etc/netplan/50-cloud-init.yaml
 
-# Drop the package caches and the files of this boot
+# Let a home's VM read the archive as it stands, and drop the package caches and the files of this boot
+rm -f /etc/apt/apt.conf.d/50o3s-snapshot
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 journalctl --rotate

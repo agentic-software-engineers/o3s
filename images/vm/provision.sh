@@ -21,6 +21,9 @@ export DEBIAN_FRONTEND=noninteractive
 # The pinned releases, shared with the VM manager's template
 . "${payload}/versions.env"
 
+# Read the Ubuntu archive at its pinned moment, so every build installs the same packages
+echo "APT::Snapshot \"${UBUNTU_SNAPSHOT}\";" > /etc/apt/apt.conf.d/50o3s-snapshot
+
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
 systemctl daemon-reload
