@@ -1,7 +1,7 @@
 name: Test
 on:
   # run the fast checks on every push to a pull request, every long suite on one labeled verify, which a stable
-  # release's pull request has to be, and one suite on one labeled verify:vm, verify:stack or verify:usage
+  # release's pull request has to be, and one suite on one labeled verify:vm, verify:process or verify:cli
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -16,7 +16,7 @@ on:
       suites:
         description: The long suites to run
         type: choice
-        options: [all, vm, stack, usage]
+        options: [all, vm, process, cli]
         default: all
       run:
         description: The tests to run, as a pattern for go test -run, every test where empty
@@ -46,8 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       vm: ${{ steps.pick.outputs.vm }}
-      stack: ${{ steps.pick.outputs.stack }}
-      usage: ${{ steps.pick.outputs.usage }}
+      process: ${{ steps.pick.outputs.process }}
+      cli: ${{ steps.pick.outputs.cli }}
       any: ${{ steps.pick.outputs.any }}
       run: ${{ steps.pick.outputs.run }}
     steps:
@@ -66,16 +66,16 @@ jobs:
           picked=""
           # Take every suite on the daily run and on a tag
           if [ "$EVENT" = schedule ] || [ "$REF_TYPE" = tag ]; then
-            picked="vm stack usage"
+            picked="vm process cli"
           # Take the suites a run by hand names
           elif [ "$EVENT" = workflow_dispatch ]; then
             picked="$SUITES"
           # Take every suite on a pull request labeled verify
           elif labeled verify; then
-            picked="vm stack usage"
+            picked="vm process cli"
           else
             # Take each suite a pull request's label names
-            for suite in vm stack usage; do
+            for suite in vm process cli; do
               # Add the suite its label names
               if labeled "verify:${suite}"; then
                 picked="${picked} ${suite}"
@@ -84,10 +84,10 @@ jobs:
           fi
           # Read all as every suite
           if [ "$picked" = all ]; then
-            picked="vm stack usage"
+            picked="vm process cli"
           fi
           # Name each suite's choice
-          for suite in vm stack usage; do
+          for suite in vm process cli; do
             case " ${picked} " in
             *" ${suite} "*) echo "${suite}=true" ;;
             *) echo "${suite}=false" ;;
@@ -216,10 +216,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  stack:
+  process:
     # run the suite on every supported release and every architecture the images ship for, once lint and the unit tests pass
     # leave the long checks to the runs that name this suite
-    if: needs.suites.outputs.stack == 'true'
+    if: needs.suites.outputs.process == 'true'
     needs: [suites, cage-image, go-test, golangci-lint]
     strategy:
       fail-fast: false
@@ -299,9 +299,9 @@ jobs:
           git status --porcelain
           test -z "$(git status --porcelain)"
 
-  usage-setups:
-    # name every setup of the table the usage suite runs on, one job each, where the long checks run
-    if: needs.suites.outputs.usage == 'true'
+  cli-setups:
+    # name every setup of the table the CLI suite runs on, one job each, where the long checks run
+    if: needs.suites.outputs.cli == 'true'
     needs: [suites]
     runs-on: ubuntu-latest
     outputs:
@@ -316,13 +316,13 @@ jobs:
       - id: setups
         run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' test/usagetest/testdata/setups.golden | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
-  usage:
+  cli:
     # use o3s the way a user does on the real stack, one setup per job, once lint and the unit tests pass
-    needs: [suites, cage-image, go-test, golangci-lint, usage-setups]
+    needs: [suites, cage-image, go-test, golangci-lint, cli-setups]
     strategy:
       fail-fast: false
       matrix:
-        setup: ${{ fromJSON(needs.usage-setups.outputs.setups) }}
+        setup: ${{ fromJSON(needs.cli-setups.outputs.setups) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 150
     steps:
@@ -362,7 +362,7 @@ jobs:
           chmod 600 ~/.ssh/authorized_keys
 
       # use o3s on the job's setup
-      - name: Run the usage suite
+      - name: Run the CLI suite
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
@@ -488,10 +488,10 @@ jobs:
     # unlabeled or labeled for some suites alone, or a release candidate's, and holding a stable release's pull request until it is labeled verify and
     # they ran green, and cancelled along with a run a newer one replaces
     if: ${{ !cancelled() }}
-    needs: [suites, cage-image, hcs, stack, unix, usage, usage-setups]
+    needs: [suites, cage-image, hcs, process, unix, cli, cli-setups]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, hcs, stack, unix, usage, usage-setups' || '' }}
+          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, hcs, process, unix, cli, cli-setups' || '' }}
           jobs: ${{ toJSON(needs) }}
