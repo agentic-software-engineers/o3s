@@ -1,7 +1,7 @@
 name: Test
 on:
-  # run the fast checks on every push to a pull request, every long suite on one labeled verify, which a stable
-  # release's pull request has to be, and one suite on one labeled verify:vm, verify:process or verify:cli
+  # run the fast checks on every push to a pull request, every long suite on one labeled verify:all, which a stable
+  # release's pull request has to be, and one suite on one labeled verify:cli, verify:process or verify:vm
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -16,7 +16,7 @@ on:
       suites:
         description: The long suites to run
         type: choice
-        options: [all, vm, process, cli]
+        options: [all, cli, process, vm]
         default: all
       run:
         description: The tests to run, as a pattern for go test -run, every test where empty
@@ -45,9 +45,9 @@ jobs:
     # name the long suites this run takes, and the tests it narrows them to
     runs-on: ubuntu-latest
     outputs:
-      vm: ${{ steps.pick.outputs.vm }}
-      process: ${{ steps.pick.outputs.process }}
       cli: ${{ steps.pick.outputs.cli }}
+      process: ${{ steps.pick.outputs.process }}
+      vm: ${{ steps.pick.outputs.vm }}
       any: ${{ steps.pick.outputs.any }}
       run: ${{ steps.pick.outputs.run }}
     steps:
@@ -66,16 +66,16 @@ jobs:
           picked=""
           # Take every suite on the daily run and on a tag
           if [ "$EVENT" = schedule ] || [ "$REF_TYPE" = tag ]; then
-            picked="vm process cli"
+            picked="cli process vm"
           # Take the suites a run by hand names
           elif [ "$EVENT" = workflow_dispatch ]; then
             picked="$SUITES"
-          # Take every suite on a pull request labeled verify
-          elif labeled verify; then
-            picked="vm process cli"
+          # Take every suite on a pull request labeled verify:all
+          elif labeled verify:all; then
+            picked="cli process vm"
           else
             # Take each suite a pull request's label names
-            for suite in vm process cli; do
+            for suite in cli process vm; do
               # Add the suite its label names
               if labeled "verify:${suite}"; then
                 picked="${picked} ${suite}"
@@ -84,10 +84,10 @@ jobs:
           fi
           # Read all as every suite
           if [ "$picked" = all ]; then
-            picked="vm process cli"
+            picked="cli process vm"
           fi
           # Name each suite's choice
-          for suite in vm process cli; do
+          for suite in cli process vm; do
             case " ${picked} " in
             *" ${suite} "*) echo "${suite}=true" ;;
             *) echo "${suite}=false" ;;
@@ -485,13 +485,13 @@ jobs:
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, or skipped on a pull request
-    # unlabeled or labeled for some suites alone, or a release candidate's, and holding a stable release's pull request until it is labeled verify and
+    # unlabeled or labeled for some suites alone, or a release candidate's, and holding a stable release's pull request until it is labeled verify:all and
     # they ran green, and cancelled along with a run a newer one replaces
     if: ${{ !cancelled() }}
-    needs: [suites, cage-image, hcs, process, unix, cli, cli-setups]
+    needs: [suites, cage-image, cli, cli-setups, hcs, process, unix]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, hcs, process, unix, cli, cli-setups' || '' }}
+          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}
           jobs: ${{ toJSON(needs) }}
