@@ -7,7 +7,7 @@ After=sshd-vsock.socket docker.service chrony.service cloud-final.service
 Type=oneshot
 RemainAfterExit=yes
 # Reach the host at its vsock address on the port it listens on for this line
-ExecStart=/bin/sh -c 'echo ready | socat - VSOCK-CONNECT:2:7300'
+ExecStart=/bin/sh -c 'echo ready | socat - VSOCK-CONNECT:2:2410'
 
 [Install]
 RequiredBy=default.target
