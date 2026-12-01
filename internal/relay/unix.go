@@ -48,11 +48,53 @@ func (u Unix) Path(s Service) string {
 // Listen makes the service's socket, taking the place of one a listener left behind, and watches it so the listener
 // ends when the socket goes.
 func (u Unix) Listen(s Service) (net.Listener, error) {
+	return sockets{path: u.Path, poll: u.Poll}.Listen(s)
+}
+
+// Dial connects to the service's socket, as the cage does.
+func (u Unix) Dial(ctx context.Context, s Service) (net.Conn, error) {
+	return sockets{path: u.Path, poll: u.Poll}.Dial(ctx, s)
+}
+
+// VsockHost is a transport over the Unix sockets on which the host takes a VM's vsock connections, one socket for
+// each service's vsock port, beside the socket the VM's vsock device reaches the host by.
+type VsockHost struct {
+	// Socket is the socket the VM's vsock device reaches the host by.
+	Socket string
+	// Poll is how often a listener checks that its socket is still in place.
+	Poll time.Duration
+}
+
+// Path is where the service's socket lives, the VM's socket followed by the service's vsock port.
+func (v VsockHost) Path(s Service) string {
+	return fmt.Sprintf("%s_%d", v.Socket, vsockPorts[s])
+}
+
+// Listen makes the service's socket, taking the place of one a listener left behind, and watches it so the listener
+// ends when the socket goes.
+func (v VsockHost) Listen(s Service) (net.Listener, error) {
+	return sockets{path: v.Path, poll: v.Poll}.Listen(s)
+}
+
+// Dial connects to the service's socket, as the VM's vsock device does for the cage.
+func (v VsockHost) Dial(ctx context.Context, s Service) (net.Conn, error) {
+	return sockets{path: v.Path, poll: v.Poll}.Dial(ctx, s)
+}
+
+// sockets is a transport over Unix sockets, each service at the path the layout gives it.
+type sockets struct {
+	path func(Service) string
+	poll time.Duration
+}
+
+// Listen makes the service's socket, taking the place of one a listener left behind, and watches it so the listener
+// ends when the socket goes.
+func (u sockets) Listen(s Service) (net.Listener, error) {
 	// Turn away a service outside the relay's set
 	if err := known(s); err != nil {
 		return nil, err
 	}
-	p := u.Path(s)
+	p := u.path(s)
 	// Turn away a path the kernel would cut short
 	if len(p) > maxSocketPath {
 		return nil, fmt.Errorf("%w: %s", ErrPathTooLong, p)
@@ -76,7 +118,7 @@ func (u Unix) Listen(s Service) (net.Listener, error) {
 		_ = os.Remove(p)
 		return nil, err
 	}
-	poll := u.Poll
+	poll := u.poll
 	// Fall back to the default interval when the interval is empty
 	if poll <= 0 {
 		poll = defaultPoll
@@ -84,14 +126,14 @@ func (u Unix) Listen(s Service) (net.Listener, error) {
 	return watch(ul, p, info, poll), nil
 }
 
-// Dial connects to the service's socket, as the cage does.
-func (u Unix) Dial(ctx context.Context, s Service) (net.Conn, error) {
+// Dial connects to the service's socket.
+func (u sockets) Dial(ctx context.Context, s Service) (net.Conn, error) {
 	// Turn away a service outside the relay's set
 	if err := known(s); err != nil {
 		return nil, err
 	}
 	var d net.Dialer
-	return d.DialContext(ctx, "unix", u.Path(s))
+	return d.DialContext(ctx, "unix", u.path(s))
 }
 
 // clearStale removes a socket that lacks a listener, and turns away one a listener still serves.
