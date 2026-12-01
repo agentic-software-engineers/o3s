@@ -9,8 +9,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
 )
 
-// pattern is the include the tests ask for, a glob over the configs a VM manager writes.
-const pattern = "/data/vm/*/ssh.config"
+// pattern is the include the tests ask for, a glob over the host files o3s writes.
+const pattern = "/state/ssh/*.config"
 
 // line is the include the tests expect in the config.
 const line = `Include "` + pattern + `"`

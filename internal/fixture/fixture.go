@@ -53,6 +53,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "devbox.example"
+	// GuestUser is the user a VM signs a client in as.
+	GuestUser = "dev"
 )
 
 // Addresses the allowlist names.
@@ -252,6 +254,7 @@ func Env() map[string]string {
 		"DURATION":            Duration,
 		"LOG_FILE":            LogFile,
 		"SSH_HOST":            SSHHost,
+		"GUEST_USER":          GuestUser,
 		"ADDRESS":             Address,
 		"ADDRESS_V6":          AddressV6,
 		"RANGE":               Range,

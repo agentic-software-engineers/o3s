@@ -48,10 +48,10 @@ func TestPurposeFoldersSitBelowTheirBase(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "/state")
 	t.Setenv("XDG_DATA_HOME", "/data")
 
-	got := []string{paths.Proxy(), paths.Devcontainers()}
+	got := []string{paths.Proxy(), paths.Devcontainers(), paths.SSH()}
 
 	// Report folders that differ
-	if diff := cmp.Diff([]string{"/state/o3s/proxy", "/data/o3s/devcontainers"}, got); diff != "" {
+	if diff := cmp.Diff([]string{"/state/o3s/proxy", "/data/o3s/devcontainers", "/state/o3s/ssh"}, got); diff != "" {
 		t.Errorf("(-want +got):\n%s", diff)
 	}
 }

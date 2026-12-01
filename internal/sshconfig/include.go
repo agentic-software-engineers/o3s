@@ -1,4 +1,4 @@
-// Package sshconfig keeps the user's SSH config pointing at the configs o3s's VM manager writes for each VM.
+// Package sshconfig writes the SSH host entry of each home's VM and keeps the user's SSH config including them.
 package sshconfig
 
 import (

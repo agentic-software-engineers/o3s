@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -24,7 +23,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
-	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
@@ -108,13 +106,12 @@ func newCageIDE() *cobra.Command {
 	}
 }
 
-// openInVM opens the workspace of a home in its running VM in VS Code, over the SSH config the VM manager writes for the
-// VM, which the user's own SSH config comes to include. VS Code reaches the VM that way on Linux and macOS.
+// openInVM opens the workspace of a home in its running VM in VS Code, over an SSH entry o3s writes for the VM, which
+// reaches the VM through o3s at every connection and which the user's own SSH config comes to include.
 func openInVM(cmd *cobra.Command, h homes.Record) error {
-	env := ide.Detect()
-	// Point at the systems a home's cage in its VM opens on in VS Code
-	if runtime.GOOS == "windows" || !ide.OnThisMachine(env) {
-		return errors.New("a home's cage in its VM opens in VS Code on Linux and macOS for now, open it in a terminal with o3s cage shell")
+	// Point a VS Code across SSH or WSL at the terminal
+	if !ide.OnThisMachine(ide.Detect()) {
+		return errors.New("a home's cage in its VM opens in a VS Code on this machine, open it in a terminal with o3s cage shell")
 	}
 	code, err := exec.LookPath("code")
 	// Point at the VS Code CLI the command runs
@@ -135,22 +132,17 @@ func openInVM(cmd *cobra.Command, h homes.Record) error {
 	if state != vm.Running {
 		return notRunning(m.name, state)
 	}
+	// Hand back an SSH entry for the VM that stays unwritten
+	if err := m.writeSSH(cmd.Context()); err != nil {
+		return err
+	}
 	guest, err := m.lima.GuestHome(cmd.Context(), m.name)
 	// Hand back a VM whose user's folder stays unknown
 	if err != nil {
 		return err
 	}
-	user, err := os.UserHomeDir()
-	// Hand back a user whose folder stays unknown
-	if err != nil {
-		return err
-	}
-	// Hand back an SSH config that keeps the VM's out of reach
-	if err := sshconfig.EnsureInclude(filepath.Join(user, ".ssh", "config"), vm.SSHConfigs()); err != nil {
-		return err
-	}
 	dir := path.Join(guest, homes.Default)
-	uri := ide.URI(dir, vm.SSHHost(m.name), path.Base(dir)+".code-workspace")
+	uri := ide.URI(dir, m.name, path.Base(dir)+".code-workspace")
 	// Hand back a VS Code that fails to start
 	if err := exec.CommandContext(cmd.Context(), code, "--file-uri", uri).Run(); err != nil {
 		return err
