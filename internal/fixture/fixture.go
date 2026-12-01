@@ -39,6 +39,8 @@ const (
 	Reply = "hello from the host"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
+	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
+	VsockSocket = "/run/o3s/vm.vsock"
 )
 
 // What a run leaves behind.
@@ -263,6 +265,7 @@ func Env() map[string]string {
 		"MESSAGE":             Message,
 		"REPLY":               Reply,
 		"SOCKET_DIR":          SocketDir,
+		"VSOCK_SOCKET":        VsockSocket,
 		"DURATION":            Duration,
 		"LOG_FILE":            LogFile,
 		"SSH_HOST":            SSHHost,

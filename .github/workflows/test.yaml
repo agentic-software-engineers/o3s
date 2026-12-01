@@ -89,6 +89,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # offer the tests vsock to this machine itself, open to the runner user
+      - name: Set up vsock
+        run: |
+          sudo modprobe vhost_vsock
+          sudo chmod 666 /dev/vsock
+
       # run the unit tests and scenarios that need Go alone, with the race detector on
       - name: Run the tests
         run: go test -race -count=1 ./...

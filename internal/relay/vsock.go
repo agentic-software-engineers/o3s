@@ -1,0 +1,27 @@
+package relay
+
+import "fmt"
+
+// The vsock ports on which the host serves each service to a VM, one for each, above the ports only a privileged
+// process may take.
+const (
+	// ProxyPort carries the cage's web traffic.
+	ProxyPort uint32 = 7301
+	// DNSPort carries the cage's name lookups.
+	DNSPort uint32 = 7302
+	// SSHPort carries the editor's shell to the cage.
+	SSHPort uint32 = 7303
+)
+
+// vsockPorts maps every service to its vsock port.
+var vsockPorts = map[Service]uint32{Proxy: ProxyPort, DNS: DNSPort, SSH: SSHPort}
+
+// VsockPort is the vsock port on which the host serves the service to a VM.
+func VsockPort(s Service) (uint32, error) {
+	port, ok := vsockPorts[s]
+	// Turn away a service outside the relay's set
+	if !ok {
+		return 0, fmt.Errorf("%w: %q", ErrUnknownService, s)
+	}
+	return port, nil
+}
