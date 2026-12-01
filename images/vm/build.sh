@@ -56,7 +56,7 @@ size_mb=$(($(du -sm "${work}/payload" | cut -f1) * 2 + 64))
 mkfs.ext4 -q -F -L o3s-payload -d "${work}/payload" "${work}/payload.img" "${size_mb}M"
 rm -rf "${work}/payload"
 
-# Run the payload's provisioning at the build VM's first boot
+# Run the payload's provisioning at the build VM's first boot, powering off early where it stops
 cat > "${work}/user-data" <<'SEED'
 #cloud-config
 runcmd:
