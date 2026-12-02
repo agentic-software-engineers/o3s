@@ -41,9 +41,15 @@ func ready(home string) bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// State reads where a home's VM stands, by the VM's name and the home's.
-func (l Lima) State(ctx context.Context, name, home string) (State, error) {
-	status, err := l.Status(ctx, name)
+// Inspector reads the state of a home's VM as its engine names it, such as Running or Stopped, and Absent where the
+// home lacks one.
+type Inspector interface {
+	Status(ctx context.Context, name string) (string, error)
+}
+
+// ReadState reads where a home's VM stands, by the VM's name and the home's, from whichever engine runs it.
+func ReadState(ctx context.Context, engine Inspector, name, home string) (State, error) {
+	status, err := engine.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
 	if err != nil {
 		return "", err

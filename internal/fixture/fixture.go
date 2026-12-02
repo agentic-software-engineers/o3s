@@ -59,6 +59,20 @@ const (
 	GuestUser = "dev"
 )
 
+// A home's VM and what it is made with.
+const (
+	// VMName is the name of the VM a test's home lives in.
+	VMName = "o3s-dev"
+	// VMCPUs is how many processors the VM sees.
+	VMCPUs = 2
+	// VMMemory is the size of the VM's memory, in bytes.
+	VMMemory = 4294967296
+	// VMDisk is the size of the VM's disk, in bytes.
+	VMDisk = 17179869184
+	// PublicKey is the public key the VM's user takes for SSH.
+	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
+)
+
 // Addresses the allowlist names.
 const (
 	// Address is a single address.
@@ -270,6 +284,11 @@ func Env() map[string]string {
 		"LOG_FILE":            LogFile,
 		"SSH_HOST":            SSHHost,
 		"GUEST_USER":          GuestUser,
+		"VM_NAME":             VMName,
+		"VM_CPUS":             strconv.Itoa(VMCPUs),
+		"VM_MEMORY":           strconv.Itoa(VMMemory),
+		"VM_DISK":             strconv.Itoa(VMDisk),
+		"PUBLIC_KEY":          PublicKey,
 		"ADDRESS":             Address,
 		"ADDRESS_V6":          AddressV6,
 		"RANGE":               Range,

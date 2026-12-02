@@ -1,10 +1,12 @@
 name: VM image
 on:
-  # build and boot the base image on a pull request that changes its definition
+  # build and boot the base image on a pull request that changes its definition or the code that runs it
   pull_request:
     paths:
       - images/vm/**
-      - internal/vm/versions.env
+      - internal/vm/**
+      - internal/fetch/**
+      - test/integration/vm/**
       - .github/workflows/vm-image.yaml
   workflow_dispatch:
 
@@ -69,3 +71,9 @@ jobs:
       # boot the image with vsock as its one link to the host and check what it holds
       - name: Check the image
         run: images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" ghcr.io/agentic-software-engineers/o3s-cage:latest
+
+      # run a home's VM from this image through the driver, from its creation to its deletion
+      - name: Run the VM through its life
+        env:
+          O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
+        run: go test -tags integration -count=1 -v ./test/integration/vm/...

@@ -49,7 +49,7 @@ func managed(r homes.Record) (machine, error) {
 
 // state reads where the machine's VM stands.
 func (m machine) state(ctx context.Context) (vm.State, error) {
-	return m.lima.State(ctx, m.name, m.home)
+	return vm.ReadState(ctx, m.lima, m.name, m.home)
 }
 
 // vmLogPath is where the VM manager's records for a home go, in the folder o3s keeps for the home.
