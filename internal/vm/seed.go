@@ -14,8 +14,9 @@ import (
 // seedLabel is the label by which the guest's first boot finds its seed.
 const seedLabel = "cidata"
 
-// writeSeed writes the disk a VM's first boot reads its user's key and its host name from.
-func writeSeed(path string, m Machine) error {
+// writeSeed writes the disk a VM's first boot reads its user's key, its own host key and its host name from. The host
+// key takes the place of every other, so the guest answers with the key the host pins.
+func writeSeed(path string, m Machine, k sshKeys) error {
 	work, err := os.MkdirTemp("", "o3s-seed")
 	// Hand back a missing place to lay the disk out in
 	if err != nil {
@@ -29,7 +30,8 @@ func writeSeed(path string, m Machine) error {
 			return err
 		}
 		files := map[string]string{
-			"user-data": "#cloud-config\nhostname: " + quote(m.Name) + "\nssh_authorized_keys:\n  - " + quote(m.Key) + "\n",
+			"user-data": "#cloud-config\nhostname: " + quote(m.Name) + "\nssh_authorized_keys:\n  - " + quote(k.userPublic) + "\n" +
+				"ssh_genkeytypes: []\nssh_keys:\n  ed25519_private: " + quote(k.hostPrivate) + "\n  ed25519_public: " + quote(k.hostPublic) + "\n",
 			"meta-data": "instance-id: " + quote(m.Name) + "\nlocal-hostname: " + quote(m.Name) + "\n",
 		}
 		// Write every file of the seed

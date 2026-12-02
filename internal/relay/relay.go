@@ -17,8 +17,10 @@ import (
 // Service names what a connection from the cage asks for on the host.
 type Service string
 
-// The services the host offers the cage.
+// The services the host offers the cage and the VM it runs in.
 const (
+	// Ready carries a VM's word to the host that it is up.
+	Ready Service = "ready"
 	// Proxy carries the cage's web traffic to the allow-list proxy.
 	Proxy Service = "proxy"
 	// DNS carries the cage's name lookups.
@@ -32,7 +34,7 @@ const (
 const SourceHeader = "O3s-Source"
 
 // services lists every service the relay knows.
-var services = []Service{Proxy, DNS, SSH}
+var services = []Service{Ready, Proxy, DNS, SSH}
 
 var (
 	// ErrUnknownService reports a service outside the relay's set.
