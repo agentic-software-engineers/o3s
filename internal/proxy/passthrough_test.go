@@ -1,6 +1,7 @@
 package proxy_test
 
 import (
+	"bufio"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
@@ -137,6 +138,68 @@ func TestProxyTunnelsASourceThatTurnedItsCertificateDownInTheClear(t *testing.T)
 	if !reachesTheHostOver(t, in, aSource, func(c net.Conn) net.Conn { return clearAlerts{c} }) {
 		t.Errorf("tunnel from %s after its client turned the certificate down in the clear = intercepted, want the host itself", aSource)
 	}
+}
+
+// A source whose client completes the handshake and hangs up before it asks for anything, as a client that checks the
+// certificate after the handshake does, reaches the host itself on its next tunnel.
+func TestProxyTunnelsASourceThatHungUpRightAfterTheHandshake(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+	hangingUp(t, in, aSource)
+
+	// Require the host's own certificate on a later tunnel from the source, from a client that hangs up the same way
+	if !reachesTheHostHangingUp(t, in, aSource) {
+		t.Errorf("tunnel from %s after its client hung up right after the handshake = intercepted, want the host itself", aSource)
+	}
+}
+
+// A source whose client asks for something before it hangs up keeps the proxy's certificate.
+func TestProxyKeepsInterceptingASourceThatAsked(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+	tc := tls.Client(tunnel(t, in, aSource), &tls.Config{ServerName: fixture.Host, RootCAs: in.roots, NextProtos: []string{"http/1.1"}})
+	// Stop when the request fails to go out
+	if _, err := tc.Write([]byte("GET / HTTP/1.1\r\nHost: " + fixture.Host + "\r\n\r\n")); err != nil {
+		t.Fatalf("Setup: request = %v", err)
+	}
+	_, _ = bufio.NewReader(tc).ReadString('\n')
+	_ = tc.Close()
+	time.Sleep(100 * time.Millisecond)
+
+	cert, err := handshake(t, in, aSource, in.roots)
+
+	// Require the proxy's own certificate on the next tunnel
+	if err != nil || cert.Issuer.String() != in.ca.Subject.String() {
+		t.Errorf("tunnel from %s after its client asked = %v, %v, want the proxy's certificate", aSource, cert, err)
+	}
+}
+
+// hangingUp completes a handshake from the source and checks the certificate after it, against the host's own roots,
+// hanging up quietly where it fails, and hands back whether the certificate held.
+func hangingUp(t *testing.T, in intercept, source string) bool {
+	t.Helper()
+	tc := tls.Client(tunnel(t, in, source), &tls.Config{ServerName: fixture.Host, InsecureSkipVerify: true}) //nolint:gosec // the client checks the certificate after the handshake, as the one it stands for does
+	defer tc.Close()
+	// Stop when the handshake fails
+	if err := tc.HandshakeContext(t.Context()); err != nil {
+		t.Fatalf("Setup: handshake = %v", err)
+	}
+	certs := tc.ConnectionState().PeerCertificates
+	_, err := certs[0].Verify(x509.VerifyOptions{DNSName: fixture.Host, Roots: in.hostRoots})
+	return err == nil
+}
+
+// reachesTheHostHangingUp retries a client that checks the certificate after the handshake until it holds, and hands
+// back whether it did.
+func reachesTheHostHangingUp(t *testing.T, in intercept, source string) bool {
+	t.Helper()
+	// Try until the tunnel reaches the host itself, or give up
+	for range 50 {
+		// Take the host's own certificate once the tunnel carries it
+		if hangingUp(t, in, source) {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
 }
 
 // Another source keeps the proxy's certificate and its secret after one source turned the certificate down.

@@ -16,6 +16,7 @@ import (
 	"net/http/httputil"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/http/httpguts"
@@ -34,6 +35,10 @@ const (
 
 // handshakeTimeout bounds the cage's TLS handshake with the proxy.
 const handshakeTimeout = 30 * time.Second
+
+// hangUpWindow is how soon after the handshake a client that asks for nothing hangs up when it turns the certificate
+// down after the handshake.
+const hangUpWindow = 5 * time.Second
 
 // maxCommonName is the longest common name a certificate may carry.
 const maxCommonName = 64
@@ -84,10 +89,16 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 		}
 		return
 	}
+	shaken := time.Now()
+	var asked atomic.Bool
+	inject := p.injector(host, port, sec)
 	done := make(chan struct{})
 	var once sync.Once
 	srv := &http.Server{
-		Handler:           p.injector(host, port, sec),
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			asked.Store(true)
+			inject.ServeHTTP(w, r)
+		}),
 		ReadHeaderTimeout: headerTimeout,
 		BaseContext:       func(net.Listener) context.Context { return p.ctx },
 		ErrorLog:          p.srv.ErrorLog,
@@ -111,6 +122,12 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 	defer stop()
 	<-done
 	_ = l.Close()
+	// Hand the source's later tunnels to the host itself where its client hung up right after the handshake, asking for
+	// nothing, which is how a client that checks the certificate after the handshake turns it down
+	if source != "" && !asked.Load() && time.Since(shaken) < hangUpWindow {
+		p.declined.add(source, host)
+		p.log.Info("tunnel", "host", host, "source", source, "reason", "the client hung up after the handshake")
+	}
 }
 
 // injector serves the requests inside one host's tunnel: it swaps the secret in and masks it in what comes back.
