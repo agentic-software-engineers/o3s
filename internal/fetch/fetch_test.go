@@ -1,0 +1,101 @@
+package fetch_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/fetch"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// sum is the checksum of a text, as a pin names it.
+func sum(text string) string {
+	h := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(h[:])
+}
+
+// serving answers every request with a body, for as long as the test runs.
+func serving(t *testing.T, body string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// A download that matches its checksum lands whole at its place.
+func TestFileWritesADownloadThatMatches(t *testing.T) {
+	url := serving(t, fixture.Message)
+	dst := filepath.Join(t.TempDir(), fixture.Feature)
+
+	err := fetch.File(t.Context(), url, sum(fixture.Message), dst)
+
+	got, _ := os.ReadFile(dst)
+	// Require the whole download in place
+	if err != nil || string(got) != fixture.Message {
+		t.Errorf("File() = %v, wrote %q, want %q", err, got, fixture.Message)
+	}
+}
+
+// A download that differs from its checksum is turned away and leaves the folder as it was.
+func TestFileRejectsAWrongChecksumAndLeavesNothing(t *testing.T) {
+	url := serving(t, fixture.Message)
+	dir := t.TempDir()
+
+	err := fetch.File(t.Context(), url, sum(fixture.Reply), filepath.Join(dir, fixture.Feature))
+
+	left, _ := os.ReadDir(dir)
+	// Require the checksum's failure and an empty folder
+	if !errors.Is(err, fetch.ErrChecksum) || len(left) != 0 {
+		t.Errorf("File() = %v, left %d files, want ErrChecksum and none", err, len(left))
+	}
+}
+
+// A download the server lacks is turned away and leaves the folder as it was.
+func TestFileRejectsAMissingDownload(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	dir := t.TempDir()
+
+	err := fetch.File(t.Context(), srv.URL, sum(fixture.Message), filepath.Join(dir, fixture.Feature))
+
+	left, _ := os.ReadDir(dir)
+	// Require a failure and an empty folder
+	if err == nil || len(left) != 0 {
+		t.Errorf("File() = %v, left %d files, want a failure and none", err, len(left))
+	}
+}
+
+// A checksum file reads as the checksum its first field names.
+func TestChecksumReadsTheFirstField(t *testing.T) {
+	url := serving(t, sum(fixture.Message)+"  "+fixture.Feature+"\n")
+
+	got, err := fetch.Checksum(t.Context(), url)
+
+	// Require the checksum alone
+	if err != nil || got != sum(fixture.Message) {
+		t.Errorf("Checksum() = %q, %v, want %q", got, err, sum(fixture.Message))
+	}
+}
+
+// A file address stands in for a download, read from the local disk.
+func TestFileReadsAFileAddress(t *testing.T) {
+	src := filepath.Join(t.TempDir(), fixture.Feature)
+	_ = os.WriteFile(src, []byte(fixture.Message), 0o600)
+	dst := filepath.Join(t.TempDir(), fixture.Feature)
+
+	err := fetch.File(t.Context(), "file://"+src, sum(fixture.Message), dst)
+
+	got, _ := os.ReadFile(dst)
+	// Require the file's content in place
+	if err != nil || string(got) != fixture.Message {
+		t.Errorf("File() = %v, wrote %q, want %q", err, got, fixture.Message)
+	}
+}

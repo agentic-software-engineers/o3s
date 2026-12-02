@@ -1,0 +1,159 @@
+//go:build linux
+
+package vm
+
+import (
+	"errors"
+	"io/fs"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// aVM lays out the folder of a VM that exists, its disk in place, and hands back the folder.
+func aVM(t *testing.T) string {
+	t.Helper()
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	dir := vmDir(fixture.VMName)
+	// Stop when the VM's folder fails to appear
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(dir, diskFile), nil, 0o600)
+	return dir
+}
+
+// aHypervisorProcess starts a process that stands for the VM's hypervisor, named by its API socket as the hypervisor
+// is, records it in the VM's folder, and ends it with the test. Its channel closes once the process ends.
+func aHypervisorProcess(t *testing.T, dir string) (*exec.Cmd, chan struct{}) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", "while sleep 1; do :; done", "hypervisor", "--api-socket", "path="+filepath.Join(dir, apiSocket)) //nolint:gosec // the test runs a loop of its own, named by a path it builds
+	// Stop when the process fails to start
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	ended := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(ended)
+	}()
+	_ = os.WriteFile(filepath.Join(dir, pidFile), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+	return cmd, ended
+}
+
+// The hypervisor boots the VM from its disk and a read-only seed, with vsock as its one device to the host and its
+// sockets and logs in the VM's folder.
+func TestCommandBootsWithVsockAlone(t *testing.T) {
+	dir := filepath.Join(fixture.HomeDir, fixture.VMName)
+	m := Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk}
+
+	got := command(dir, fixture.LogFile, m)
+
+	want := []string{
+		"--api-socket", "path=" + filepath.Join(dir, "ch.sock"),
+		"--cpus", "boot=" + strconv.Itoa(fixture.VMCPUs),
+		"--memory", "size=" + strconv.Itoa(fixture.VMMemory>>20) + "M",
+		"--firmware", fixture.LogFile,
+		"--disk", "path=" + filepath.Join(dir, "disk.raw") + ",image_type=raw", "path=" + filepath.Join(dir, "seed.img") + ",image_type=raw,readonly=on",
+		"--vsock", "cid=3,socket=" + filepath.Join(dir, "vm.vsock"),
+		"--serial", "file=" + filepath.Join(dir, "serial.log"),
+		"--console", "off",
+		"--log-file", filepath.Join(dir, "ch.log"),
+	}
+	// Require the whole command line
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("command() (-want +got):\n%s", diff)
+	}
+}
+
+// A VM yet to be created reads as absent.
+func TestStatusOfAMissingVMIsAbsent(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+
+	got, err := CloudHypervisor{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as absent
+	if err != nil || got != "Absent" {
+		t.Errorf("Status() = %q, %v, want Absent", got, err)
+	}
+}
+
+// A VM whose hypervisor is gone reads as stopped, and the record of the process that is gone goes too.
+func TestStatusOfAStalePIDFileIsStopped(t *testing.T) {
+	dir := aVM(t)
+	cmd, ended := aHypervisorProcess(t, dir)
+	_ = cmd.Process.Kill()
+	<-ended
+
+	got, err := CloudHypervisor{}.Status(t.Context(), fixture.VMName)
+
+	_, gone := os.Stat(filepath.Join(dir, pidFile))
+	// Require the VM read as stopped and the record removed
+	if err != nil || got != "Stopped" || !errors.Is(gone, fs.ErrNotExist) {
+		t.Errorf("Status() = %q, %v, record %v, want Stopped and the record removed", got, err, gone)
+	}
+}
+
+// A VM whose hypervisor runs reads as the hypervisor names its state.
+func TestStatusOfARunningVMIsRunning(t *testing.T) {
+	dir := aVM(t)
+	aHypervisorProcess(t, dir)
+	serveHypervisor(t, filepath.Join(dir, apiSocket), map[string]answer{"GET /api/v1/vm.info": {http.StatusOK, `{"state":"Running"}`}})
+
+	got, err := CloudHypervisor{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as running
+	if err != nil || got != "Running" {
+		t.Errorf("Status() = %q, %v, want Running", got, err)
+	}
+}
+
+// A VM that powers off at the power button stops there, its record and sockets removed.
+func TestStopPressesThePowerButton(t *testing.T) {
+	dir := aVM(t)
+	cmd, _ := aHypervisorProcess(t, dir)
+	f := serveHypervisor(t, filepath.Join(dir, apiSocket), map[string]answer{"PUT /api/v1/vm.power-button": {status: http.StatusNoContent}})
+	f.mu.Lock()
+	f.onRequest = func() { _ = cmd.Process.Kill() }
+	f.mu.Unlock()
+
+	err := CloudHypervisor{grace: time.Minute}.Stop(t.Context(), fixture.VMName)
+
+	left, _ := filepath.Glob(filepath.Join(dir, "ch.*"))
+	// Require the power button alone, with the record and sockets removed
+	if diff := cmp.Diff([]string{"PUT /api/v1/vm.power-button"}, f.taken()); err != nil || diff != "" || len(left) != 0 {
+		t.Errorf("Stop() = %v, left %v (-want +got):\n%s", err, left, diff)
+	}
+}
+
+// A VM that keeps running past the power button and the hypervisor's shutdown has its hypervisor ended.
+func TestStopEndsAVMThatKeepsRunning(t *testing.T) {
+	dir := aVM(t)
+	_, ended := aHypervisorProcess(t, dir)
+	f := serveHypervisor(t, filepath.Join(dir, apiSocket), map[string]answer{
+		"PUT /api/v1/vm.power-button": {status: http.StatusNoContent},
+		"PUT /api/v1/vmm.shutdown":    {status: http.StatusNoContent},
+	})
+
+	err := CloudHypervisor{grace: time.Millisecond, settle: time.Millisecond}.Stop(t.Context(), fixture.VMName)
+
+	left, _ := filepath.Glob(filepath.Join(dir, "ch.*"))
+	// Require both requests, with the record and sockets removed
+	if diff := cmp.Diff([]string{"PUT /api/v1/vm.power-button", "PUT /api/v1/vmm.shutdown"}, f.taken()); err != nil || diff != "" || len(left) != 0 {
+		t.Errorf("Stop() = %v, left %v (-want +got):\n%s", err, left, diff)
+	}
+	// Require the process ended
+	select {
+	case <-ended:
+	case <-time.After(time.Minute):
+		t.Errorf("Stop() left the hypervisor running")
+	}
+}
