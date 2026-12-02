@@ -62,7 +62,7 @@ const (
 // A home's VM and what it is made with.
 const (
 	// VMName is the name of the VM a test's home lives in, as o3s names a home's VM.
-	VMName = "o3s-" + HomeName
+	VMName = "o3s-dev"
 	// VMCPUs is how many processors the VM sees.
 	VMCPUs = 2
 	// VMMemory is the size of the VM's memory, in bytes.
