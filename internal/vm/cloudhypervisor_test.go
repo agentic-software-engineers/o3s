@@ -46,6 +46,10 @@ func aHypervisorProcess(t *testing.T, dir string) (*exec.Cmd, chan struct{}) {
 		close(ended)
 	}()
 	_ = os.WriteFile(filepath.Join(dir, pidFile), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+	// Hand the process over once it reads as the hypervisor
+	for !running(cmd.Process.Pid, dir) {
+		time.Sleep(time.Millisecond)
+	}
 	return cmd, ended
 }
 
