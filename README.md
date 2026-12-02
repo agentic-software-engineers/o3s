@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/assets/logo.png" alt="o3s logo" width="170">
+  <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/o3s/logo/mark/color.svg" alt="o3s logo" width="170">
 </p>
 
 <h1 align="center">o3s</h1>
