@@ -1,0 +1,71 @@
+name: VM image
+on:
+  # build and boot the base image on a pull request that changes its definition
+  pull_request:
+    paths:
+      - images/vm/**
+      - internal/vm/versions.env
+      - .github/workflows/vm-image.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# stop a pull request's run once a newer push supersedes it
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    # build the image with this commit's o3s and cage, then boot it the way a home runs it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # check out the image's definition, the installer and the source of o3s and the cage
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # hand the runner user the hardware virtualization and the tools the build and the boot use
+      - name: Set up KVM and the image tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils zstd socat
+          sudo modprobe kvm
+          sudo chown "${USER}" /dev/kvm
+
+      # install the Go toolchain the module names, free of any cache another workflow could have written
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # write the release files a bare machine installs o3s from, with this commit's build
+      - name: Build the release files
+        run: |
+          mkdir -p "${RUNNER_TEMP}/release"
+          go build -o "${RUNNER_TEMP}/release/o3s-linux-amd64" ./cmd/o3s
+          cp install.sh "${RUNNER_TEMP}/release/"
+          (cd "${RUNNER_TEMP}/release" && sha256sum o3s-linux-amd64 install.sh > checksums.txt)
+
+      # enable the buildx container driver, which saves an image as an archive
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # build the cage image under the name a home's stack runs and save it as an archive docker load reads
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/cage/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-cage:latest
+          outputs: type=docker,dest=${{ runner.temp }}/cage.tar
+          provenance: false
+          sbom: false
+
+      # build the base image from the cloud image, with o3s and the cage inside
+      - name: Build the image
+        run: images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/image"
+
+      # boot the image with vsock as its one link to the host and check what it holds
+      - name: Check the image
+        run: images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" ghcr.io/agentic-software-engineers/o3s-cage:latest

@@ -1,0 +1,13 @@
+# Tell the host over vsock that the system is up, with its seed applied, its engine running and its shell reachable
+[Unit]
+Description=Tell the host the system is up
+After=sshd-vsock.socket docker.service chrony.service cloud-final.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Reach the host at its vsock address on the port it listens on for this line
+ExecStart=/bin/sh -c 'echo ready | socat - VSOCK-CONNECT:2:2410'
+
+[Install]
+RequiredBy=default.target

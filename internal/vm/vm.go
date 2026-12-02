@@ -19,7 +19,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
-// template describes the machine every home's VM boots from.
+// template describes the machine every home's VM boots from, its pinned releases marked for versions.env to fill.
 //
 //go:embed o3s.yaml
 var template []byte
@@ -109,7 +109,12 @@ func (l Lima) Start(ctx context.Context, name string, out io.Writer) error {
 	if l.engine == "hcs" {
 		args = append(args, "--dns=8.8.8.8")
 	}
-	return l.run(ctx, bytes.NewReader(template), out, out, append(args, "-")...)
+	machine, err := Template()
+	// Hand back a template whose pinned releases fail to fill
+	if err != nil {
+		return err
+	}
+	return l.run(ctx, bytes.NewReader(machine), out, out, append(args, "-")...)
 }
 
 // Stop stops a home's VM.

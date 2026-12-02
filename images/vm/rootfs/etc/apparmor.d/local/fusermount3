@@ -1,0 +1,4 @@
+# Let Sysbox's filesystem helper mount where Ubuntu's fusermount3 profile otherwise refuses it
+mount fstype=@{fuse_types} options=(nosuid,nodev,rw) -> /var/lib/sysboxfs/**/,
+mount fstype=@{fuse_types} options=(nosuid,nodev,ro) -> /var/lib/sysboxfs/**/,
+umount /var/lib/sysboxfs/**/,

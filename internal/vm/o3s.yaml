@@ -1,11 +1,11 @@
-# The machine a home runs in, its image pinned by digest
+# The machine a home runs in, its pinned releases filled in from versions.env
 images:
-  - location: "https://cloud-images.ubuntu.com/releases/resolute/release-20261016/ubuntu-26.04-server-cloudimg-amd64.img"
+  - location: "@@UBUNTU_IMAGE_AMD64@@"
     arch: "x86_64"
-    digest: "sha256:5645d0318ad21f643ebb1ac4567514620e9893380b07b0201fda163baa5b7eb5"
-  - location: "https://cloud-images.ubuntu.com/releases/resolute/release-20261016/ubuntu-26.04-server-cloudimg-arm64.img"
+    digest: "sha256:@@UBUNTU_IMAGE_AMD64_SHA256@@"
+  - location: "@@UBUNTU_IMAGE_ARM64@@"
     arch: "aarch64"
-    digest: "sha256:8eb876c2ccc4b6ff89e4a65d511815923b285e04503ba465809bf587f763da24"
+    digest: "sha256:@@UBUNTU_IMAGE_ARM64_SHA256@@"
 
 # Reach the host over the network alone
 plain: true
@@ -13,10 +13,6 @@ plain: true
 # The guest user, at one id on every host, inside the range a container user namespace maps
 user:
   uid: 1000
-
-# The pinned releases the provisioning installs
-param:
-  SysboxVersion: 0.7.2
 
 provision:
   # Install the pinned container engine through its pinned installer, checked against its checksum, with its socket handed to
@@ -28,9 +24,9 @@ provision:
       command -v docker >/dev/null 2>&1 && exit 0
       mkdir -p /etc/systemd/system/docker.socket.d
       printf '[Socket]\nSocketUser=%s\n' "{{.User}}" > /etc/systemd/system/docker.socket.d/override.conf
-      curl -fsSLo /tmp/install-docker.sh https://raw.githubusercontent.com/docker/docker-install/8ad27bd3ac871feabe62f1d926c4067800c1732f/install.sh
-      echo "77f623a9f23857ebc45a50e37696fc406e3a60bda4ef17399444f792ecf8895d  /tmp/install-docker.sh" | sha256sum -c
-      sh /tmp/install-docker.sh --version 29.9.3
+      curl -fsSLo /tmp/install-docker.sh @@DOCKER_INSTALL_URL@@
+      echo "@@DOCKER_INSTALL_SHA256@@  /tmp/install-docker.sh" | sha256sum -c
+      sh /tmp/install-docker.sh --version @@DOCKER_VERSION@@
   # Let Sysbox's filesystem helper mount where Ubuntu's fusermount3 profile otherwise refuses it
   - mode: data
     path: /etc/apparmor.d/local/fusermount3
@@ -42,8 +38,8 @@ provision:
   - mode: data
     path: /var/lib/o3s/sysbox.sha256
     content: |
-      50cde0e1124c2f028792ca66ab6b3949730ec38768dca1ef93d669802275ddd9  sysbox-ce_{{.Param.SysboxVersion}}.linux_amd64.deb
-      b565c1ae4fbd4df4892e771edf121e4308db5b4699402b45768d00cda52ea2e9  sysbox-ce_{{.Param.SysboxVersion}}.linux_arm64.deb
+      @@SYSBOX_AMD64_SHA256@@  sysbox-ce_@@SYSBOX_VERSION@@.linux_amd64.deb
+      @@SYSBOX_ARM64_SHA256@@  sysbox-ce_@@SYSBOX_VERSION@@.linux_arm64.deb
   # Install the pinned Sysbox runtime, checked against its checksum, which runs the cage in a user namespace of its own
   - mode: system
     script: |
@@ -51,9 +47,9 @@ provision:
       set -eu
       command -v sysbox-runc >/dev/null 2>&1 && exit 0
       apparmor_parser -r /etc/apparmor.d/fusermount3
-      deb="sysbox-ce_{{.Param.SysboxVersion}}.linux_$(dpkg --print-architecture).deb"
+      deb="sysbox-ce_@@SYSBOX_VERSION@@.linux_$(dpkg --print-architecture).deb"
       cd /tmp
-      curl -fsSLO "https://github.com/nestybox/sysbox/releases/download/v{{.Param.SysboxVersion}}/$deb"
+      curl -fsSLO "https://github.com/nestybox/sysbox/releases/download/v@@SYSBOX_VERSION@@/$deb"
       sha256sum -c --ignore-missing /var/lib/o3s/sysbox.sha256
       DEBIAN_FRONTEND=noninteractive apt-get install -y -q "./$deb"
 
