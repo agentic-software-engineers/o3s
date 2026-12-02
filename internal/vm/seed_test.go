@@ -15,17 +15,18 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// The seed is a disk labeled for the guest's first boot, holding the user's key and the host name, and the instance
-// it names.
-func TestSeedHoldsTheKeyAndTheHostName(t *testing.T) {
+// The seed is a disk labeled for the guest's first boot, holding the user's key, the guest's own host key in place of
+// any other, the host name, and the instance it names.
+func TestSeedHoldsTheKeysAndTheHostName(t *testing.T) {
 	path := filepath.Join(t.TempDir(), seedFile)
-	m := Machine{Name: fixture.VMName, Key: fixture.PublicKey}
+	k := sshKeys{userPublic: fixture.PublicKey, hostPrivate: fixture.Message + "\n", hostPublic: fixture.Reply}
 
-	err := writeSeed(path, m)
+	err := writeSeed(path, Machine{Name: fixture.VMName}, k)
 
 	label, files := readSeed(t, path)
 	want := map[string]string{
-		"user-data": "#cloud-config\nhostname: \"" + fixture.VMName + "\"\nssh_authorized_keys:\n  - \"" + fixture.PublicKey + "\"\n",
+		"user-data": "#cloud-config\nhostname: \"" + fixture.VMName + "\"\nssh_authorized_keys:\n  - \"" + fixture.PublicKey + "\"\n" +
+			"ssh_genkeytypes: []\nssh_keys:\n  ed25519_private: \"" + fixture.Message + "\\n\"\n  ed25519_public: \"" + fixture.Reply + "\"\n",
 		"meta-data": "instance-id: \"" + fixture.VMName + "\"\nlocal-hostname: \"" + fixture.VMName + "\"\n",
 	}
 	// Require the seed's label and both files whole

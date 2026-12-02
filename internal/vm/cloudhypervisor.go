@@ -3,12 +3,15 @@
 package vm
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"path"
@@ -19,6 +22,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/charmbracelet/x/term"
 	"golang.org/x/sys/unix"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
@@ -57,6 +61,10 @@ const (
 	defaultSettle = 10 * time.Second
 	// startTimeout is how long a starting hypervisor has to run its VM.
 	startTimeout = 30 * time.Second
+	// readyTimeout is how long a starting VM has to tell the host it is up, its first boot included.
+	readyTimeout = 10 * time.Minute
+	// readyLineWait is how long the host waits for the line on each connection to the ready port.
+	readyLineWait = 5 * time.Second
 	// pollInterval is how often a wait looks at the hypervisor again.
 	pollInterval = 100 * time.Millisecond
 )
@@ -73,6 +81,8 @@ var (
 type CloudHypervisor struct {
 	// Version is the o3s release whose base image a new VM starts from.
 	Version string
+	// Proxy is the o3s an SSH client runs to reach the VM, this o3s where empty.
+	Proxy string
 	// grace is how long a VM has to power off at the power button, the default where empty.
 	grace time.Duration
 	// settle is how long each later step of a stop waits for the hypervisor to end, the default where empty.
@@ -98,8 +108,8 @@ func (CloudHypervisor) Vsock(name string) relay.VsockHost {
 	return relay.VsockHost{Socket: filepath.Join(vmDir(name), vsockSocket)}
 }
 
-// Create makes the VM's disk from the base image, grown to the machine's size, and its seed, and leaves a VM that
-// already exists as it is. The disk comes last, so a VM reads as created once all of it is in place.
+// Create makes the VM's keys, its seed and its disk from the base image, grown to the machine's size, and leaves a VM
+// that already exists as it is. The disk comes last, so a VM reads as created once all of it is in place.
 func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	dir := vmDir(m.Name)
 	disk := filepath.Join(dir, diskFile)
@@ -116,7 +126,7 @@ func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	spec, err := json.Marshal(Machine{Name: m.Name, CPUs: m.CPUs, Memory: m.Memory, Disk: m.Disk})
+	spec, err := json.Marshal(m)
 	// Hand back a machine that fails to write down
 	if err != nil {
 		return err
@@ -125,15 +135,24 @@ func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	if err := atomicfile.Write(filepath.Join(dir, machineFile), spec, 0o600); err != nil {
 		return err
 	}
+	keys, err := newSSHKeys()
+	// Hand back keys that fail to appear
+	if err != nil {
+		return err
+	}
+	// Hand back keys that fail to keep
+	if err := writeSSHKeys(dir, m.Name, keys); err != nil {
+		return err
+	}
 	// Hand back a seed that fails to write
-	if err := writeSeed(filepath.Join(dir, seedFile), m); err != nil {
+	if err := writeSeed(filepath.Join(dir, seedFile), m, keys); err != nil {
 		return err
 	}
 	return cloneDisk(base, disk, m.Disk)
 }
 
-// Start boots the VM in a hypervisor of its own, which keeps running after the caller ends, and waits until the
-// hypervisor runs the VM. A VM that runs already stays as it is.
+// Start boots the VM in a hypervisor of its own, which keeps running after the caller ends, and waits until the guest
+// says it is up. A VM that runs already stays as it is.
 func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	status, err := c.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
@@ -163,7 +182,22 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	proxy, err := c.proxy()
+	// Hand back an o3s that fails to find itself
+	if err != nil {
+		return err
+	}
+	// Hand back an SSH entry that stays unwritten
+	if err := writeSSHConfig(dir, name, proxy); err != nil {
+		return err
+	}
 	removeSockets(dir)
+	ready, err := c.Vsock(name).Listen(relay.Ready)
+	// Hand back a ready port that fails to listen
+	if err != nil {
+		return err
+	}
+	defer ready.Close()
 	cmd, err := launch(dir, binary, command(dir, firmware, m))
 	// Hand back a hypervisor that fails to start
 	if err != nil {
@@ -180,7 +214,80 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 		_ = cmd.Process.Kill()
 		return err
 	}
-	return awaitRunning(ctx, dir, ended)
+	// Hand back a hypervisor that fails to run the VM
+	if err := awaitRunning(ctx, dir, ended); err != nil {
+		return err
+	}
+	return awaitReady(ctx, ready, ended, dir, readyTimeout)
+}
+
+// proxy names the o3s an SSH client runs to reach the VM: the one the driver names, else this o3s by the file it is.
+func (c CloudHypervisor) proxy() (string, error) {
+	// Take the o3s the driver names
+	if c.Proxy != "" {
+		return c.Proxy, nil
+	}
+	self, err := os.Executable()
+	// Hand back an o3s that fails to find itself
+	if err != nil {
+		return "", err
+	}
+	// Name the o3s behind a link by the file it links to
+	if target, err := filepath.EvalSymlinks(self); err == nil {
+		self = target
+	}
+	return self, nil
+}
+
+// awaitReady waits for the guest's ready line on the ready port, and hands back a hypervisor that ends first or a time
+// that runs out.
+func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, dir string, wait time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	ready := make(chan struct{})
+	// Read each connection's line until the ready line arrives or the listener closes
+	go func() {
+		for {
+			c, err := l.Accept()
+			// End once the listener closes
+			if err != nil {
+				return
+			}
+			_ = c.SetReadDeadline(time.Now().Add(readyLineWait))
+			line, _ := bufio.NewReader(io.LimitReader(c, 64)).ReadString('\n')
+			_ = c.Close()
+			// Finish at the ready line
+			if strings.TrimSpace(line) == "ready" {
+				close(ready)
+				return
+			}
+		}
+	}()
+	// Wait for the ready line, the hypervisor's end, or the time to run out
+	select {
+	case <-ready:
+		return nil
+	case <-ended:
+		return endedEarly(dir)
+	case <-ctx.Done():
+		return fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
+	}
+}
+
+// endedEarly names a hypervisor that ended while its VM started, in the hypervisor's own words, and removes its record.
+func endedEarly(dir string) error {
+	_ = os.Remove(filepath.Join(dir, pidFile))
+	words, _ := os.ReadFile(filepath.Join(dir, stderrLog))
+	return fmt.Errorf("the VM's hypervisor ended while starting: %s", bytes.TrimSpace(words))
+}
+
+// Exec runs a command in the VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
+// and hands back the command's failure.
+func (CloudHypervisor) Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error {
+	f, isFile := in.(*os.File)
+	cmd := exec.CommandContext(ctx, "ssh", sshArgs(vmDir(name), name, isFile && term.IsTerminal(f.Fd()), args)...) //nolint:gosec // o3s runs the system's SSH with arguments it builds itself
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, errOut
+	return cmd.Run()
 }
 
 // launch starts the hypervisor in a process group of its own, so it keeps running after the caller ends, with its
@@ -220,9 +327,7 @@ func awaitRunning(ctx context.Context, dir string, ended <-chan struct{}) error 
 		// Wait for the next look, and hand back a hypervisor that ends or a time that runs out
 		select {
 		case <-ended:
-			_ = os.Remove(filepath.Join(dir, pidFile))
-			words, _ := os.ReadFile(filepath.Join(dir, stderrLog))
-			return fmt.Errorf("the VM's hypervisor ended while starting: %s", bytes.TrimSpace(words))
+			return endedEarly(dir)
 		case <-ctx.Done():
 			return fmt.Errorf("the VM's hypervisor is yet to run the VM: %w", ctx.Err())
 		case <-tick.C:

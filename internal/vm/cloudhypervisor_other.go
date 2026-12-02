@@ -5,6 +5,7 @@ package vm
 import (
 	"context"
 	"errors"
+	"io"
 
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -17,6 +18,8 @@ var errLinuxOnly = errors.New("a home's VM runs in Cloud Hypervisor on Linux alo
 type CloudHypervisor struct {
 	// Version is the o3s release whose base image a new VM starts from.
 	Version string
+	// Proxy is the o3s an SSH client runs to reach the VM.
+	Proxy string
 }
 
 // Check reports that the engine belongs to Linux.
@@ -27,6 +30,11 @@ func (CloudHypervisor) Create(context.Context, Machine) error { return errLinuxO
 
 // Start reports that the engine belongs to Linux.
 func (CloudHypervisor) Start(context.Context, string) error { return errLinuxOnly }
+
+// Exec reports that the engine belongs to Linux.
+func (CloudHypervisor) Exec(context.Context, string, io.Reader, io.Writer, io.Writer, ...string) error {
+	return errLinuxOnly
+}
 
 // Stop reports that the engine belongs to Linux.
 func (CloudHypervisor) Stop(context.Context, string) error { return errLinuxOnly }

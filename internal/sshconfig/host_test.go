@@ -3,6 +3,7 @@ package sshconfig_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -46,6 +47,21 @@ func TestWriteHostPinsTheKeyAndReachesTheVMThroughTheProxy(t *testing.T) {
 	// Require the whole entry
 	if diff := cmp.Diff(want, string(data)); diff != "" {
 		t.Errorf("host file (-want +got):\n%s", diff)
+	}
+}
+
+// A VM whose proxy hands SSH the connection itself has its entry say so, so the proxy leaves once it has.
+func TestWriteHostLetsTheProxyHandOverTheConnection(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ssh", "o3s.config")
+	h := aHost
+	h.Fdpass = true
+
+	err := sshconfig.WriteHost(path, h)
+
+	data, _ := os.ReadFile(path)
+	// Require the hand-over right after the proxy command
+	if err != nil || !strings.HasSuffix(string(data), "ssh-proxy o3s\n  ProxyUseFdpass yes\n") {
+		t.Errorf("WriteHost() = %v, host file:\n%s\nwant ProxyUseFdpass after the proxy command", err, data)
 	}
 }
 

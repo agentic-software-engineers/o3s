@@ -5,6 +5,8 @@ import "fmt"
 // The vsock ports on which the host serves each service to a VM, one for each, above the ports only a privileged
 // process may take.
 const (
+	// ReadyPort carries the VM's word that it is up.
+	ReadyPort uint32 = 2410
 	// ProxyPort carries the cage's web traffic.
 	ProxyPort uint32 = 2411
 	// DNSPort carries the cage's name lookups.
@@ -14,7 +16,7 @@ const (
 )
 
 // vsockPorts maps every service to its vsock port.
-var vsockPorts = map[Service]uint32{Proxy: ProxyPort, DNS: DNSPort, SSH: SSHPort}
+var vsockPorts = map[Service]uint32{Ready: ReadyPort, Proxy: ProxyPort, DNS: DNSPort, SSH: SSHPort}
 
 // VsockPort is the vsock port on which the host serves the service to a VM.
 func VsockPort(s Service) (uint32, error) {
