@@ -61,15 +61,16 @@ const (
 
 // A home's VM and what it is made with.
 const (
-	// VMName is the name of the VM a test's home lives in.
-	VMName = "o3s-dev"
+	// VMName is the name of the VM a test's home lives in, as o3s names a home's VM.
+	VMName = "o3s-" + HomeName
 	// VMCPUs is how many processors the VM sees.
 	VMCPUs = 2
 	// VMMemory is the size of the VM's memory, in bytes.
 	VMMemory = 4294967296
 	// VMDisk is the size of the VM's disk, in bytes.
 	VMDisk = 17179869184
-	// PublicKey is the public key the VM's user takes for SSH.
+	// PublicKey is the public key the VM's user takes for SSH, a key of the right shape that holds example text in place
+	// of key material.
 	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
 )
 
