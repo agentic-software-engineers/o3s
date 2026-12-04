@@ -24,7 +24,7 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/o3s-cage ./cmd/o3s-cage \
  && CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /out/o3s-nri ./cmd/o3s-nri
 
-FROM ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # Predictable UTF-8 locale
 ENV LANG=C.UTF-8
