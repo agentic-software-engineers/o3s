@@ -68,6 +68,18 @@ func TestHomeNamesAFolderPerHome(t *testing.T) {
 	}
 }
 
+// A home in its VM keeps the files the host serves it from in a folder inside the home's own folder.
+func TestHomeFilesSitInTheHomesFolder(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "/state")
+
+	got := paths.HomeFiles(fixture.HomeName)
+
+	// Require a folder inside the home's own folder
+	if want := filepath.Join(paths.Home(fixture.HomeName), "files"); got != want {
+		t.Errorf("HomeFiles(%q) = %q, want %q", fixture.HomeName, got, want)
+	}
+}
+
 // A home's sockets live in a folder of its own in the runtime folder where the system names one, and in the home's state
 // folder otherwise, with the cage's sockets in a subfolder of their own.
 func TestSocketsFollowTheRuntimeFolder(t *testing.T) {

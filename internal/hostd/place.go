@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // maxSocketPath is the longest socket path every system the host may run takes: 104 bytes on macOS and the BSDs,
@@ -31,6 +32,8 @@ type Place struct {
 	Sockets string
 	// Cage is the folder of the sockets the cage reaches, which the cage mounts.
 	Cage string
+	// Transport carries the cage's connections for a home in its VM, and the cage's folder carries them otherwise.
+	Transport relay.Transport
 }
 
 // PlaceOf settles where the host process of a home, by its name and its folder, keeps its files, making the folders open

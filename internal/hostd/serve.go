@@ -10,6 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 )
@@ -31,7 +32,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		return err
 	}
 	defer func() { _ = lock.Release() }()
-	t, err := transport(p.Cage)
+	t, err := cageTransport(p)
 	// Hand back a system the cage's transport awaits
 	if err != nil {
 		return err
@@ -61,4 +62,14 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		Transport: t,
 		Log:       o.Log,
 	})
+}
+
+// cageTransport is what carries the cage's connections to the process: the place's own transport where it names one,
+// and the sockets in the cage's folder otherwise.
+func cageTransport(p Place) (relay.Transport, error) {
+	// Take the transport the place names
+	if p.Transport != nil {
+		return p.Transport, nil
+	}
+	return transport(p.Cage)
 }

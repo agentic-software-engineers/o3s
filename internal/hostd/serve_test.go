@@ -3,15 +3,20 @@
 package hostd_test
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // running serves the home at the place until the test ends, and hands back the channel Serve's result arrives on.
@@ -87,5 +92,33 @@ func TestServeStopsOnAShutdown(t *testing.T) {
 	// Let go of the test's own hold
 	if lock != nil {
 		_ = lock.Release()
+	}
+}
+
+// A home in its VM is served on the sockets its VM's vsock device reaches the host by, the proxy answering there.
+func TestServeTakesTheVMsConnectionsOverVsock(t *testing.T) {
+	p, v := aVMPlace(t)
+	running(t, p)
+	_ = answering(t, p)
+
+	var d net.Dialer
+	c, err := d.DialContext(t.Context(), "unix", v.Path(relay.Proxy))
+	// Stop when the proxy's vsock socket stays shut
+	if err != nil {
+		t.Fatalf("dial %s = %v", v.Path(relay.Proxy), err)
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = fmt.Fprintf(c, "CONNECT %s:%d HTTP/1.1\r\nHost: %s:%d\r\n\r\n", fixture.Host, fixture.Port, fixture.Host, fixture.Port)
+	status, err := bufio.NewReader(c).ReadString('\n')
+	_, dnsErr := os.Stat(v.Path(relay.DNS))
+
+	// Require the proxy to answer, refusing a host the home leaves unlisted
+	if err != nil || !strings.Contains(status, "403") {
+		t.Errorf("proxy over vsock answered %q, %v, want a 403", status, err)
+	}
+	// Require the dns to listen beside it
+	if dnsErr != nil {
+		t.Errorf("dns vsock socket = %v, want it in place", dnsErr)
 	}
 }

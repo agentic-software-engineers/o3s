@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/net/dns/dnsmessage"
+
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
@@ -54,7 +56,8 @@ func guest(t *testing.T, d vm.Driver, name string, args ...string) (string, erro
 }
 
 // A VM boots with vsock as its one link, tells the host it is up, runs commands over SSH on vsock against the host key
-// the host pinned before its first boot, stops, boots again and goes with every file it had.
+// the host pinned before its first boot, reaches the listed host through the host's proxy, stops, boots again and goes
+// with every file it had.
 func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
 	if os.Getenv("O3S_VM_IMAGE") == "" {
@@ -72,8 +75,12 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	}
 	t.Logf("create: %s", time.Since(created).Round(time.Second))
 
+	servingTheCage(t, d.Vsock(name))
 	t.Logf("start to ready: %s", started(t, d, name).Round(time.Second))
 	running, _ := d.Status(t.Context(), name)
+	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
+	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
+	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
 	stopped := time.Now()
@@ -83,6 +90,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	t.Logf("start again to ready: %s", started(t, d, name).Round(time.Second))
 	again, _ := d.Status(t.Context(), name)
 	_, againErr := guest(t, d, name, "true")
+	allowedAgain, againProxyErr := throughTheProxy(t, d, name, fixture.Host)
 	deleted := time.Now()
 	deleteErr := d.Delete(t.Context(), name)
 	t.Logf("delete: %s", time.Since(deleted).Round(time.Second))
@@ -100,6 +108,14 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Require loopback among the guest's links, every one of them virtual
 	if linkErr != nil || !strings.Contains(links, ": lo:") || strings.Contains(links, "/device") {
 		t.Errorf("links in the guest = %v\n%s\nwant loopback and virtual links alone", linkErr, links)
+	}
+	// Require the cage's way out through the host, to the listed host alone, before and after a restart
+	if allowedErr != nil || allowed != fixture.Reply || !strings.Contains(refused, "403") || againProxyErr != nil || allowedAgain != fixture.Reply {
+		t.Errorf("through the proxy: listed %q, %v, unlisted %q, listed after a restart %q, %v, want %q, a 403 and %q", allowed, allowedErr, refused, allowedAgain, againProxyErr, fixture.Reply, fixture.Reply)
+	}
+	// Require the host's dns to answer the cage, an unlisted name as missing
+	if dnsErr != nil || missing != dnsmessage.RCodeNameError {
+		t.Errorf("dns for an unlisted name = %v, %v, want %v", missing, dnsErr, dnsmessage.RCodeNameError)
 	}
 	// Require the VM's folder gone
 	if !errors.Is(left, fs.ErrNotExist) {

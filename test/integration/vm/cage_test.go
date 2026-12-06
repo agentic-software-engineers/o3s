@@ -1,0 +1,143 @@
+//go:build integration && linux
+
+package vm_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
+)
+
+// cageSockets is the folder in the VM where the guest's forward offers the cage its sockets.
+const cageSockets = "/run/o3s-cage"
+
+// resolver answers every name with the fixture's address.
+type resolver struct{}
+
+// LookupNetIP answers with the fixture's address.
+func (resolver) LookupNetIP(context.Context, string, string) ([]netip.Addr, error) {
+	return []netip.Addr{netip.MustParseAddr(fixture.Address)}, nil
+}
+
+// nameservers is an empty upstream list.
+type nameservers struct{}
+
+// Nameservers hands back an empty list.
+func (nameservers) Nameservers() ([]string, error) { return nil, nil }
+
+// servingTheCage serves the VM's cage from the host over its vsock until the test ends, allowing the fixture's host and
+// sending its traffic to a server of the test's own.
+func servingTheCage(t *testing.T, v relay.VsockHost) {
+	t.Helper()
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, fixture.Reply)
+	}))
+	t.Cleanup(upstream.Close)
+	dir := t.TempDir()
+	c := config.New()
+	// Stop when the allowlist refuses the fixture's host
+	if _, err := c.Allow(config.Change{Name: fixture.Host, Ports: []int{fixture.Port}}); err != nil {
+		t.Fatalf("Setup: Allow = %v", err)
+	}
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(dir); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+	ca, _ := certtest.CA(t)
+	caFile := filepath.Join(dir, "ca.pem")
+	_ = os.WriteFile(caFile, certtest.PEM(t, ca), 0o600)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- service.Serve(ctx, service.Options{
+			Files:     service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")},
+			CA:        caFile,
+			Marker:    fixture.Marker,
+			Transport: v,
+			Log:       slog.New(slog.DiscardHandler),
+			Resolver:  resolver{},
+			Upstream:  nameservers{},
+			Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, network, upstream.Listener.Addr().String())
+			},
+		})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		// Report a host service that fails to stop cleanly
+		if err := <-done; err != nil {
+			t.Errorf("the host service = %v, want a clean stop", err)
+		}
+	})
+}
+
+// throughTheProxy asks for the host from inside the VM through the cage's proxy socket, and hands back what came back.
+func throughTheProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
+	t.Helper()
+	script := fmt.Sprintf(`socat TCP-LISTEN:3128,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:%s/proxy.sock & bridge=$!
+sleep 1
+curl -sSk --max-time 20 -x http://127.0.0.1:3128 https://%s/
+status=$?
+kill $bridge
+exit $status`, cageSockets, host)
+	return guest(t, d, name, "sh", "-c", script)
+}
+
+// resolving asks the cage's dns socket inside the VM for the name, and hands back the answer's code.
+func resolving(t *testing.T, d vm.Driver, name, host string) (dnsmessage.RCode, error) {
+	t.Helper()
+	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: 7, RecursionDesired: true})
+	_ = b.StartQuestions()
+	_ = b.Question(dnsmessage.Question{Name: dnsmessage.MustNewName(host + "."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	q, _ := b.Finish()
+	framed, err := frame(q)
+	// Hand back a query too long to frame
+	if err != nil {
+		return 0, err
+	}
+	var out, errs bytes.Buffer
+	in := bytes.NewReader(framed)
+	// Hand back a query the socket leaves unanswered
+	if err := d.Exec(t.Context(), name, in, &out, &errs, "socat", "-t", "5", "-", "UNIX-CONNECT:"+cageSockets+"/dns.sock"); err != nil {
+		return 0, fmt.Errorf("%w: %s", err, errs.String())
+	}
+	a := out.Bytes()
+	// Hand back an answer shorter than its frame
+	if len(a) < 2 || len(a) < 2+int(binary.BigEndian.Uint16(a)) {
+		return 0, fmt.Errorf("an answer of %d bytes", len(a))
+	}
+	var p dnsmessage.Parser
+	h, err := p.Start(a[2:])
+	return h.RCode, err
+}
+
+// frame puts a query behind the two-byte length a stream of queries carries.
+func frame(q []byte) ([]byte, error) {
+	size := len(q)
+	// Turn away a query longer than its two-byte length carries
+	if size > math.MaxUint16 {
+		return nil, fmt.Errorf("a query of %d bytes", size)
+	}
+	return append(binary.BigEndian.AppendUint16(nil, uint16(size)), q...), nil
+}

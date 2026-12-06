@@ -148,6 +148,7 @@ check "chrony is synced to the PHC" chrony_phc
 
 check "the cage image is present" guest docker image inspect --format '{{.Id}}' "${cage}"
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
+check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
 
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]
