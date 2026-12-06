@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -45,9 +46,9 @@ type nameservers struct{}
 // Nameservers hands back an empty list.
 func (nameservers) Nameservers() ([]string, error) { return nil, nil }
 
-// servingTheCage serves the VM's cage from the host over its vsock until the test ends, allowing the fixture's host and
-// sending its traffic to a server of the test's own.
-func servingTheCage(t *testing.T, v relay.VsockHost) {
+// servingTheCage serves the VM's cage from the host over its vsock, allowing the fixture's host and sending its traffic
+// to a server of the test's own, and hands back what stops the service, which the test's end also calls.
+func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 	t.Helper()
 	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, fixture.Reply)
@@ -83,13 +84,18 @@ func servingTheCage(t *testing.T, v relay.VsockHost) {
 			},
 		})
 	}()
-	t.Cleanup(func() {
-		cancel()
-		// Report a host service that fails to stop cleanly
-		if err := <-done; err != nil {
-			t.Errorf("the host service = %v, want a clean stop", err)
-		}
-	})
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			cancel()
+			// Report a host service that fails to stop cleanly
+			if err := <-done; err != nil {
+				t.Errorf("the host service = %v, want a clean stop", err)
+			}
+		})
+	}
+	t.Cleanup(stop)
+	return stop
 }
 
 // throughTheProxy asks for the host from inside the VM through the cage's proxy socket, and hands back what came back.

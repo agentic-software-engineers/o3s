@@ -75,7 +75,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	}
 	t.Logf("create: %s", time.Since(created).Round(time.Second))
 
-	servingTheCage(t, d.Vsock(name))
+	stopServing := servingTheCage(t, d.Vsock(name))
 	t.Logf("start to ready: %s", started(t, d, name).Round(time.Second))
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
@@ -91,6 +91,8 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	again, _ := d.Status(t.Context(), name)
 	_, againErr := guest(t, d, name, "true")
 	allowedAgain, againProxyErr := throughTheProxy(t, d, name, fixture.Host)
+	// Let the host's service go before its VM, as a home's host process does
+	stopServing()
 	deleted := time.Now()
 	deleteErr := d.Delete(t.Context(), name)
 	t.Logf("delete: %s", time.Since(deleted).Round(time.Second))
