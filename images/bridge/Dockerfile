@@ -1,0 +1,28 @@
+# NAME
+#        Dockerfile — the bridge every home's cage mounts, from an image of its own
+#
+# DESCRIPTION
+#        The static bridge that carries the cage's loopback to the host's sockets, alone at the
+#        image's root. The cage mounts the whole image, so a new bridge leaves the cage image
+#        and the layers a home builds on it as they are.
+#
+# USAGE
+#        Built from the repository's root, which the bridge's Go source needs:
+#        docker build -f images/bridge/Dockerfile .
+#
+# SEE ALSO
+#        cmd/o3s-cage, internal/home/stack/compose.yaml, .github/workflows/publish.yaml
+
+# Build the bridge on the build machine for the platform the image runs on
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+ARG TARGETOS TARGETARCH
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/o3s-cage ./cmd/o3s-cage
+COPY internal ./internal
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=-s -o /out/o3s-cage ./cmd/o3s-cage
+
+# The bridge alone, which the cage runs from where it mounts the image
+FROM scratch
+COPY --from=build /out/o3s-cage /o3s-cage

@@ -15,10 +15,18 @@ import (
 // cageImage is the name a home's stack runs its cage under, outside a release.
 const cageImage = release.CageImage + ":latest"
 
+// stackImages are the images a home's stack runs, outside a release, each built from its own Dockerfile: the cage and
+// the images it mounts its own tools from, in the order of their names.
+var stackImages = []struct{ name, dockerfile string }{
+	{release.BridgeImage + ":latest", "images/bridge/Dockerfile"},
+	{cageImage, "images/cage/Dockerfile"},
+	{release.NRIImage + ":latest", "images/nri/Dockerfile"},
+}
+
 // revisionLabel is the OCI label the cage image carries the commit it was built from in.
 const revisionLabel = "org.opencontainers.image.revision"
 
-// archiveSetting names a cage image archive built from this commit, which a CI run builds once for every suite.
+// archiveSetting names an archive of the stack's images built from this commit, which a CI run builds once for every suite.
 const archiveSetting = "O3S_CAGE_ARCHIVE"
 
 // archived holds the archive a local run builds once for every test in the binary.
@@ -27,7 +35,7 @@ var archived = sync.OnceValues(buildArchive)
 // loaded holds the host's load of the archive, once for every test in the binary.
 var loaded sync.Once
 
-// cageArchive hands back the archive of the cage image built from this commit: the one the run names, else one built here.
+// cageArchive hands back the archive of the stack's images built from this commit: the one the run names, else one built here.
 func cageArchive(tb testing.TB) string {
 	tb.Helper()
 	// Take the archive the run built for every suite
@@ -42,7 +50,8 @@ func cageArchive(tb testing.TB) string {
 	return path
 }
 
-// buildArchive builds the cage image from this checkout under the name a home's stack runs, and saves it as an archive.
+// buildArchive builds the stack's images from this checkout under the names a home's stack runs, and saves them as one
+// archive.
 func buildArchive() (string, error) {
 	repo, err := repoRoot()
 	// Hand back a checkout that fails to show its root
@@ -60,11 +69,15 @@ func buildArchive() (string, error) {
 		return "", err
 	}
 	path := filepath.Join(dir, "cage.tar")
-	steps := [][]string{
-		{"build", "-q", "-t", cageImage, "--label", revisionLabel + "=" + revision, "-f", "images/cage/Dockerfile", "."},
-		{"save", "-o", path, cageImage},
+	var steps [][]string
+	save := []string{"save", "-o", path}
+	// Build every image, then save them together
+	for _, image := range stackImages {
+		steps = append(steps, []string{"build", "-q", "-t", image.name, "--label", revisionLabel + "=" + revision, "-f", image.dockerfile, "."})
+		save = append(save, image.name)
 	}
-	// Build the image, then save it
+	steps = append(steps, save)
+	// Run every step in turn
 	for _, args := range steps {
 		cmd := exec.Command("docker", args...) //nolint:noctx // the build outlives any one test that asks first
 		cmd.Dir = repo
@@ -76,7 +89,7 @@ func buildArchive() (string, error) {
 	return path, nil
 }
 
-// ACage loads the cage image built from this commit into the host's engine, so every stack the test raises runs it.
+// ACage loads the stack's images built from this commit into the host's engine, so every stack the test raises runs them.
 func ACage(tb testing.TB) {
 	tb.Helper()
 	archive := cageArchive(tb)
@@ -86,14 +99,17 @@ func ACage(tb testing.TB) {
 			tb.Fatalf("Setup: %v\n%s", err, out)
 		}
 	})
-	out, err := run(tb.Context(), tb, "docker", "image", "inspect", "--format", labelFormat, cageImage)
-	// Stop when the host's cage image comes from another commit
-	if err := sameRevision(out, err, Repo(tb)); err != nil {
-		tb.Fatalf("Setup: the host's cage image: %v", err)
+	// Require every image from this commit
+	for _, image := range stackImages {
+		out, err := run(tb.Context(), tb, "docker", "image", "inspect", "--format", labelFormat, image.name)
+		// Stop when the host's image comes from another commit
+		if err := sameRevision(out, err, Repo(tb)); err != nil {
+			tb.Fatalf("Setup: the host's %s: %v", image.name, err)
+		}
 	}
 }
 
-// ACageIn loads the cage image built from this commit into the engine of the home's VM, so the VM raises it.
+// ACageIn loads the stack's images built from this commit into the engine of the home's VM, so the VM raises them.
 func ACageIn(tb testing.TB, dir string) {
 	tb.Helper()
 	archive, err := os.Open(cageArchive(tb))
@@ -107,12 +123,15 @@ func ACageIn(tb testing.TB, dir string) {
 	load.Stdin = archive
 	// Stop when the archive fails to load in the VM
 	if out, err := load.CombinedOutput(); err != nil {
-		tb.Fatalf("Setup: load the cage image in the VM: %v\n%s", err, out)
+		tb.Fatalf("Setup: load the stack's images in the VM: %v\n%s", err, out)
 	}
-	out, err := O3sIn(tb, dir, "cage", "shell", "--vm", "--", "docker", "image", "inspect", "--format", labelFormat, cageImage)
-	// Stop when the VM's cage image comes from another commit
-	if err := sameRevision(out, err, Repo(tb)); err != nil {
-		tb.Fatalf("Setup: the VM's cage image: %v", err)
+	// Require every image from this commit
+	for _, image := range stackImages {
+		out, err := O3sIn(tb, dir, "cage", "shell", "--vm", "--", "docker", "image", "inspect", "--format", labelFormat, image.name)
+		// Stop when the VM's image comes from another commit
+		if err := sameRevision(out, err, Repo(tb)); err != nil {
+			tb.Fatalf("Setup: the VM's %s: %v", image.name, err)
+		}
 	}
 }
 

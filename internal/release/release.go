@@ -27,8 +27,12 @@ const (
 	Owner = "agentic-software-engineers"
 	// Repo is where o3s is released.
 	Repo = Owner + "/o3s"
+	// BridgeImage is the image the cage mounts its bridge to the host's sockets from.
+	BridgeImage = "ghcr.io/" + Owner + "/o3s-bridge"
 	// CageImage is the image every home's cage starts from.
 	CageImage = "ghcr.io/" + Owner + "/o3s-cage"
+	// NRIImage is the image the cage mounts the plugin from that hands every container inside it the cage's trust.
+	NRIImage = "ghcr.io/" + Owner + "/o3s-nri"
 	// FeatureStore is the store of the features made for o3s.
 	FeatureStore = "ghcr.io/" + Owner + "/devcontainer-features"
 	// signer is the workflow that signs every release's build attestation.
