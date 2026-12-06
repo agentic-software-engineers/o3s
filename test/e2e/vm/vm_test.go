@@ -219,7 +219,9 @@ func TestTheHomesVM(t *testing.T) {
 			t.Errorf("a nested container's TLS to a host with a secret = %v\n%s\nwant it through the proxy, issued by %s", err, out, proxyIssuer)
 		}
 		own := `curl -sS -v -o /dev/null --cacert /etc/ssl/certs/ca-certificates.crt https://ghcr.io/v2/ 2>&1 | grep -i 'issuer:'`
-		out, err = inCage(`docker run --rm o3s-probe sh -c "` + own + `; sleep 1; ` + own + `"`)
+		// Let a client that keeps its own trust store meet the proxy once
+		_, _ = inCage(`docker run --rm o3s-probe sh -c "` + own + `"`)
+		out, err = inCage(`docker run --rm o3s-probe sh -c "` + own + `"`)
 		// Require a client that keeps its own trust store to reach the host itself on its second try
 		if err != nil || strings.Contains(out, proxyIssuer) || !strings.Contains(strings.ToLower(out), "issuer:") {
 			t.Errorf("a nested client with its own trust store, on its second try = %v\n%s\nwant the host's own certificate", err, out)
