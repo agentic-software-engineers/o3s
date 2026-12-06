@@ -1,15 +1,18 @@
 package host
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 // The values compose reads name the cage's socket folder and keep the marker the cage already holds.
@@ -142,5 +145,24 @@ func TestEnvNamesTheStackAfterTheHome(t *testing.T) {
 	// Require the stack named after the home
 	if want := "O3S_STACK=o3s-" + fixture.HomeName + "\n"; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
+	}
+}
+
+// The values compose reads carry the cage's processor limit for the machine the stack runs on.
+func TestEnvNamesTheCageCPUs(t *testing.T) {
+	home := t.TempDir()
+	// Stop when the stack folder fails to appear
+	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the values fail to write
+	if err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc"}); err != nil {
+		t.Fatalf("Env() = %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+	want := fmt.Sprintf("O3S_CPUS=%d\n", size.CageCPUs(runtime.NumCPU()))
+	// Require the limit among the values
+	if !strings.Contains(string(data), want) {
+		t.Errorf(".env =\n%s\nwant it to hold %q", data, want)
 	}
 }

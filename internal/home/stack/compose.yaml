@@ -65,7 +65,7 @@ services:
       resources:
         limits:
           memory: 8G
-          cpus: 4
+          cpus: ${O3S_CPUS}
         #reservations:
         #  devices:
         #    - driver: nvidia
