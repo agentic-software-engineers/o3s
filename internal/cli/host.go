@@ -40,7 +40,7 @@ func newHost() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHostServe(), newHostStart(), newHostStop(), newHostStatus())
+	c.AddCommand(newHostServe(), newHostStart(), newHostStop(), newHostStatus(), newHostForward())
 	return c
 }
 

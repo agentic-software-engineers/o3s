@@ -59,7 +59,7 @@ sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}
 
 # Let the boot reach its targets at once in a VM whose one link is loopback
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service
-systemctl enable o3s-ready.service
+systemctl enable o3s-forward.service o3s-ready.service
 
 # Seal the image once cloud-init finishes this boot
 systemd-run --no-block --unit=o3s-seal --property=After=cloud-final.service sh "${payload}/seal.sh"

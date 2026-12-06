@@ -1,0 +1,18 @@
+# Carry the cage's proxy and dns sockets to the host over vsock, from early in the boot for as long as the VM runs
+[Unit]
+Description=Carry the cage's way out to the host
+Before=docker.service o3s-ready.service
+StartLimitIntervalSec=0
+
+[Service]
+User=ubuntu
+# Offer the sockets in a folder of the unit's own, which the cage mounts
+RuntimeDirectory=o3s-cage
+RuntimeDirectoryMode=0700
+ExecStart=/home/ubuntu/.local/bin/o3s host forward /run/o3s-cage
+Restart=always
+RestartSec=1
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target
