@@ -95,7 +95,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) {
 // throughTheProxy asks for the host from inside the VM through the cage's proxy socket, and hands back what came back.
 func throughTheProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
 	t.Helper()
-	script := fmt.Sprintf(`socat TCP-LISTEN:3128,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:%s/proxy.sock & bridge=$!
+	script := fmt.Sprintf(`socat TCP-LISTEN:3128,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:%s/proxy.sock 2>/dev/null & bridge=$!
 sleep 1
 curl -sSk --max-time 20 -x http://127.0.0.1:3128 https://%s/
 status=$?
