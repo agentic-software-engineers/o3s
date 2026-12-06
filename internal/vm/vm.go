@@ -13,10 +13,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 // template describes the machine every home's VM boots from, its pinned releases marked for versions.env to fill.
@@ -104,7 +106,7 @@ func (l Lima) Start(ctx context.Context, name string, out io.Writer) error {
 	if slices.Contains(strings.Fields(names), name) {
 		return l.run(ctx, nil, out, out, "start", name)
 	}
-	args := []string{"start", "--name=" + name, "--vm-type=" + l.engine, "--timeout=" + firstStart.String()}
+	args := []string{"start", "--name=" + name, "--vm-type=" + l.engine, "--timeout=" + firstStart.String(), "--cpus=" + strconv.Itoa(size.VMCPUs(runtime.NumCPU()))}
 	// Name a DNS server for the engine that needs one set
 	if l.engine == "hcs" {
 		args = append(args, "--dns=8.8.8.8")

@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 // Marker reads the placeholder a home's cage sends in place of every secret, and empty for a home that lacks one.
@@ -59,6 +61,7 @@ func Env(r homes.Record, cage Cage) error {
 	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
 	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
 	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
+	fmt.Fprintf(&buf, "O3S_CPUS=%d\n", size.CageCPUs(runtime.NumCPU()))
 	return atomicfile.Write(path, buf.Bytes(), 0o644)
 }
 
