@@ -54,9 +54,9 @@ provision:
       DEBIAN_FRONTEND=noninteractive apt-get install -y -q "./$deb"
 
 probes:
-  # Hold the start until the container engine answers
+  # Hold the start until the container engine answers and the runtime the cage runs under is up
   - script: |
       #!/bin/sh
       set -eu
-      timeout 1200 sh -c 'until docker info >/dev/null 2>&1; do sleep 3; done'
+      timeout 1200 sh -c 'until docker info >/dev/null 2>&1 && systemctl is-active --quiet sysbox; do sleep 3; done'
     hint: See "/var/log/cloud-init-output.log" in the guest
