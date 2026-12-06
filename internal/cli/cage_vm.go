@@ -35,7 +35,7 @@ func (m machine) start(cmd *cobra.Command) error {
 		return fmt.Errorf("the VM %s is %s, run o3s init to make it", m.name, state)
 	}
 	// Hand back a VM that fails to start, in the manager's words
-	if err := m.lima.Start(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
+	if err := m.lima.Start(cmd.Context(), m.name, m.resources(), cmd.ErrOrStderr()); err != nil {
 		return vmFailure("start the VM "+m.name, err, vmLogPath(m.home))
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "The VM %s runs\n", m.name)

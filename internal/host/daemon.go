@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 // DaemonAppArmor reports whether the Docker daemon confines containers with AppArmor, as its own security options name it.
@@ -35,6 +37,52 @@ func DaemonSysbox(ctx context.Context) (bool, error) {
 	}
 	_, ok := runtimes[SysboxRuntime]
 	return ok, nil
+}
+
+// Enforced names the cage's limits the Docker daemon enforces, as its own info reports them. Each limit needs its
+// cgroup controller, which a rootless daemon holds through delegation alone.
+type Enforced struct {
+	CPUs   bool `json:"cpus"`
+	Memory bool `json:"memory"`
+	Pids   bool `json:"pids"`
+}
+
+// DaemonLimits reports which of the cage's limits the Docker daemon enforces.
+func DaemonLimits(ctx context.Context) (Enforced, error) {
+	var e Enforced
+	err := daemonInfo(ctx, `{"cpus":{{json .CPUCfsQuota}},"memory":{{json .MemoryLimit}},"pids":{{json .PidsLimit}}}`, "limits", &e)
+	return e, err
+}
+
+// Apply hands back the limits the daemon enforces, each other one zero, which compose leaves unset, and names the
+// ones the cage asks for and the daemon leaves out.
+func (e Enforced) Apply(l size.Limits) (size.Limits, []string) {
+	var unenforced []string
+	// Leave out the processor limit the daemon refuses, naming it where the cage asks for one
+	if !e.CPUs {
+		unenforced = named(unenforced, "cpus", l.CPUs > 0)
+		l.CPUs = 0
+	}
+	// Leave out the memory limit the daemon drops, naming it where the cage asks for one
+	if !e.Memory {
+		unenforced = named(unenforced, "memory", l.Memory > 0)
+		l.Memory = 0
+	}
+	// Leave out the process limit the daemon drops, naming it where the cage asks for one
+	if !e.Pids {
+		unenforced = named(unenforced, "pids", l.Pids > 0)
+		l.Pids = 0
+	}
+	return l, unenforced
+}
+
+// named adds a limit's name to the names where the cage asks for that limit.
+func named(names []string, name string, asked bool) []string {
+	// Add the name of a limit the cage asks for
+	if asked {
+		return append(names, name)
+	}
+	return names
 }
 
 // daemonInfo asks the Docker daemon for one part of its info, named what for its errors, and reads the JSON answer into v.

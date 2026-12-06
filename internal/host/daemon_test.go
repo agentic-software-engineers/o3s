@@ -6,8 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 // aDaemon puts a fake docker on PATH that answers info with the security options given, or fails.
@@ -106,5 +109,65 @@ func TestDaemonSysboxNamesADaemonOutOfReach(t *testing.T) {
 	// Require an error that names Docker
 	if err == nil || !strings.Contains(err.Error(), "Docker") {
 		t.Errorf("DaemonSysbox() = %v, want an error naming Docker", err)
+	}
+}
+
+// The daemon's own info says which of the cage's limits it enforces.
+func TestDaemonLimitsAsksDocker(t *testing.T) {
+	tests := []struct {
+		name, info string
+		want       Enforced
+	}{
+		{"a daemon with every controller", `{"cpus":true,"memory":true,"pids":true}`, Enforced{CPUs: true, Memory: true, Pids: true}},
+		{"a daemon free of cgroup controllers", `{"cpus":false,"memory":false,"pids":false}`, Enforced{}},
+	}
+	// Ask every daemon
+	for _, tt := range tests {
+		aDaemon(t, "echo '"+tt.info+"'")
+
+		got, err := DaemonLimits(t.Context())
+
+		// Report an answer that differs
+		if err != nil || got != tt.want {
+			t.Errorf("%s: DaemonLimits() = %+v, %v, want %+v", tt.name, got, err, tt.want)
+		}
+	}
+}
+
+// A daemon out of reach is an error that names Docker.
+func TestDaemonLimitsNamesADaemonOutOfReach(t *testing.T) {
+	aDaemon(t, "echo 'Cannot connect to the Docker daemon' >&2; exit 1")
+
+	_, err := DaemonLimits(t.Context())
+
+	// Require an error that names Docker
+	if err == nil || !strings.Contains(err.Error(), "Docker") {
+		t.Errorf("DaemonLimits() = %v, want an error naming Docker", err)
+	}
+}
+
+// Each limit the daemon leaves unenforced reads as zero, which compose leaves unset, and the ones the cage asks for go by
+// their names.
+func TestEnforcedLeavesOutWhatTheDaemonDrops(t *testing.T) {
+	limits := size.Limits{CPUs: fixture.CageCPUs, Memory: fixture.VMMemory, Pids: size.Pids}
+
+	got, unenforced := Enforced{Memory: true}.Apply(limits)
+
+	want := size.Limits{Memory: fixture.VMMemory}
+	// Require the enforced limit alone, and the others named
+	if got != want || !cmp.Equal(unenforced, []string{"cpus", "pids"}) {
+		t.Errorf("Apply() = %+v, %v, want %+v and cpus, pids", got, unenforced, want)
+	}
+}
+
+// A limit the cage runs free of goes unnamed, whatever the daemon enforces.
+func TestEnforcedNamesTheLimitsTheCageAsksFor(t *testing.T) {
+	limits := size.Limits{Pids: size.Pids}
+
+	got, unenforced := Enforced{}.Apply(limits)
+
+	// Require every limit left out, and the process limit alone named
+	if got != (size.Limits{}) || !cmp.Equal(unenforced, []string{"pids"}) {
+		t.Errorf("Apply() = %+v, %v, want no limits and pids", got, unenforced)
 	}
 }

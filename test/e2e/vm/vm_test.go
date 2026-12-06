@@ -5,6 +5,7 @@ package vm_test
 
 import (
 	"encoding/base64"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
@@ -24,8 +26,8 @@ const probeSecret = "PROBE_TOKEN"
 const proxyIssuer = "Egress Proxy CA"
 
 // o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, runs the cage under
-// Sysbox, leads the way out of the containers inside the cage through the host's proxy, opens in VS Code over an SSH entry
-// that reaches the VM after a restart too, stops, and goes away with o3s cage rm --yes.
+// Sysbox within the process limit, leads the way out of the containers inside the cage through the host's proxy, opens
+// in VS Code over an SSH entry that reaches the VM after a restart too, stops, and goes away with o3s cage rm --yes.
 //
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
@@ -119,6 +121,11 @@ func TestTheHomesVM(t *testing.T) {
 		// Require the runtime the VM offers for the cage
 		if err != nil || strings.TrimSpace(out) != "sysbox-runc" {
 			t.Errorf("cage runtime = %v, %q, want sysbox-runc", err, out)
+		}
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "inspect", "--format", "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.PidsLimit}}", id[1])
+		// Require the VM's processors and memory shared with the cage, within the process limit
+		if want := fmt.Sprintf("0 0 0 %d", size.Pids); err != nil || strings.TrimSpace(out) != want {
+			t.Errorf("cage limits = %v, %q, want %q", err, out, want)
 		}
 		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "exec", id[1], "awk", "$1 == 0 { print $2 }", "/proc/self/uid_map")
 		// Require root in the cage to map to an unprivileged id in the VM

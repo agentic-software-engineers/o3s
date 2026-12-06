@@ -11,6 +11,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 // anUnorderedConfig hands a test a config whose hosts and stores sit out of order.
@@ -22,6 +23,7 @@ func anUnorderedConfig() config.Config {
 			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
+		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 	}
 }
 
@@ -140,6 +142,8 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"by listed empty":       fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": []}]}`, fixture.Host, fixture.Port),
 		"host listed twice":     fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}, {"name": %[1]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.OtherPort),
 		"inject alone":          fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "inject": ["header"], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
+		"memory in bare bytes":  `{"stores": [], "hosts": [], "resources": {"memory": "2048"}}`,
+		"negative processors":   `{"stores": [], "hosts": [], "resources": {"cpus": -1}}`,
 		"neither phase":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {}}]}`, fixture.Host, fixture.Port),
 		"no port":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "neededBy": {"run": ["user"]}}]}`, fixture.Host),
 		"nobody named":          fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d]}]}`, fixture.Host, fixture.Port),
@@ -147,9 +151,9 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"reason listed twice":   fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user", "user"]}}]}`, fixture.Host, fixture.Port),
 		"reason without a name": fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": [""]}}]}`, fixture.Host, fixture.Port),
 		"run listed empty":      fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"build": ["user"], "run": []}}]}`, fixture.Host, fixture.Port),
-		"uppercase host":        fmt.Sprintf(`{"hosts": [{"name": "Example.com", "ports": [%[1]d], "neededBy": {"run": ["user"]}}]}`, fixture.Port),
-		"store without an id":   `{"stores": [{"id": ""}], "hosts": []}`,
 		"store listed twice":    fmt.Sprintf(`{"stores": [{"id": %[1]q}, {"id": %[1]q}], "hosts": []}`, fixture.Store),
+		"store without an id":   `{"stores": [{"id": ""}], "hosts": []}`,
+		"uppercase host":        fmt.Sprintf(`{"hosts": [{"name": "Example.com", "ports": [%[1]d], "neededBy": {"run": ["user"]}}]}`, fixture.Port),
 	}
 	// Check every broken file in its own home
 	for name, content := range files {
@@ -252,5 +256,20 @@ func TestLoadTakesADefaultAsLeftOut(t *testing.T) {
 	// Require the same file written from both
 	if diff := cmp.Diff(string(leftFile), string(namedFile)); diff != "" {
 		t.Errorf("Save() of the named defaults (-left out +named):\n%s", diff)
+	}
+}
+
+// The resources a home sets read as the cage's settings, and as none where the home leaves them out.
+func TestResourcesReadAsTheCagesSettings(t *testing.T) {
+	set := &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory}
+	var unset *config.Resources
+
+	got, err := set.Settings()
+	none, noneErr := unset.Settings()
+
+	want := size.Settings{CPUs: fixture.CageCPUs, Memory: 2 << 30}
+	// Require the sizes the resources name, and none where they are left out
+	if err != nil || noneErr != nil || got != want || none != (size.Settings{}) {
+		t.Errorf("Settings() = %+v, %v and %+v, %v, want %+v and none", got, err, none, noneErr, want)
 	}
 }

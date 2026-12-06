@@ -12,7 +12,8 @@ import (
 // Driver runs a home's VM through its life, each VM known by its name, on one engine.
 type Driver interface {
 	Inspector
-	// Create makes the VM's disk and seed, and leaves a VM that already exists as it is.
+	// Create makes the VM's disk and seed, and gives a VM that already exists the machine's processors and memory for its
+	// next start.
 	Create(ctx context.Context, m Machine) error
 	// Start boots the VM, which keeps running after the caller ends, and waits until the guest is up.
 	Start(ctx context.Context, name string) error

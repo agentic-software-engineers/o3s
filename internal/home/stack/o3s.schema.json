@@ -62,6 +62,23 @@
       "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
       "type": "boolean"
     },
+    "resources": {
+      "description": "The cage's limits, each one shared with the machine the stack runs on where left out. A changed value takes effect at the cage's next start.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpus": {
+          "description": "The processors the cage may use, at most as many as the machine offers.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory": {
+          "description": "The memory the cage may use, swap included, in whole MiB or GiB like 8GiB, at most as much as the machine offers.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(MiB|GiB)$"
+        }
+      }
+    },
     "stores": {
       "description": "Feature collections the menu offers features from.",
       "type": "array",

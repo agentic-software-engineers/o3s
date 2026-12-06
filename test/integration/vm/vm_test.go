@@ -73,9 +73,9 @@ func guest(t *testing.T, d vm.Driver, name string, args ...string) (string, erro
 	return out.String(), err
 }
 
-// A VM boots with vsock as its one link, tells the host it is up, runs commands over SSH on vsock against the host key
-// the host pinned before its first boot, reaches the listed host through the host's proxy, stops, boots again and goes
-// with every file it had.
+// A VM boots with vsock as its one link and a balloon that hands its free memory back, tells the host it is up, runs
+// commands over SSH on vsock against the host key the host pinned before its first boot, reaches the listed host
+// through the host's proxy, stops, boots again at a new size and goes with every file it had.
 func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
 	if os.Getenv("O3S_VM_IMAGE") == "" {
@@ -103,13 +103,18 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
+	balloon, balloonErr := guest(t, d, name, "ls", "/sys/bus/virtio/drivers/virtio_balloon")
 	stopped := time.Now()
 	stopErr := d.Stop(t.Context(), name)
 	t.Logf("stop: %s", time.Since(stopped).Round(time.Second))
 	after, _ := d.Status(t.Context(), name)
+	grown := m
+	grown.CPUs++
+	resizeErr := d.Create(t.Context(), grown)
 	t.Logf("start again to ready: %s", started(t, d, name).Round(time.Second))
 	again, _ := d.Status(t.Context(), name)
 	_, againErr := guest(t, d, name, "true")
+	cpus, cpusErr := guest(t, d, name, "nproc")
 	allowedAgain, againProxyErr := throughTheProxy(t, d, name, fixture.Host)
 	// Let the host's service go before its VM, as a home's host process does
 	stopServing()
@@ -130,6 +135,14 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Require loopback among the guest's links, every one of them virtual
 	if linkErr != nil || !strings.Contains(links, ": lo:") || strings.Contains(links, "/device") {
 		t.Errorf("links in the guest = %v\n%s\nwant loopback and virtual links alone", linkErr, links)
+	}
+	// Require the balloon's driver bound to its device in the guest
+	if balloonErr != nil || !strings.Contains(balloon, "virtio") {
+		t.Errorf("ls /sys/bus/virtio/drivers/virtio_balloon = %v\n%s\nwant a device bound", balloonErr, balloon)
+	}
+	// Require the processors the VM was resized to after its restart
+	if resizeErr != nil || cpusErr != nil || strings.TrimSpace(cpus) != strconv.Itoa(grown.CPUs) {
+		t.Errorf("Create() = %v, nproc after a restart = %q, %v, want %d", resizeErr, cpus, cpusErr, grown.CPUs)
 	}
 	// Require the cage's way out through the host, to the listed host alone, before and after a restart
 	if allowedErr != nil || allowed != fixture.Reply || !strings.Contains(refused, "403") || againProxyErr != nil || allowedAgain != fixture.Reply {

@@ -5,10 +5,16 @@ package process_test
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
@@ -30,6 +36,77 @@ func TestTheCageIsConfinedAfterTheKernelLosesTheProfile(t *testing.T) {
 	// Require the cage to run under its profile in enforce mode
 	if got, want := strings.TrimSpace(out), "o3s-cage (enforce)"; got != want {
 		t.Errorf("cage confinement = %q, want %q", got, want)
+	}
+}
+
+// Left to the defaults, the cage shares the processors and memory of the host it shares a kernel with, within the
+// process limit.
+func TestTheCageSharesTheHostWithinThePidsLimit(t *testing.T) {
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+
+	out, err := exec.CommandContext(t.Context(), "docker", "inspect", "--format", "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.PidsLimit}}", raised.ContainerID).Output()
+
+	// Require no processor, memory or swap limit, and the process limit
+	if want := fmt.Sprintf("0 0 0 %d", size.Pids); err != nil || strings.TrimSpace(string(out)) != want {
+		t.Errorf("docker inspect of the cage's limits = %v, %q, want %q", err, out, want)
+	}
+}
+
+// limits are the cage's limits as the stack renders them, its swap beside them, each empty where it stays unset.
+type limits struct {
+	CPUs    float64 `json:"cpus"`
+	Memory  string  `json:"memory"`
+	Pids    int     `json:"pids"`
+	Memswap string  `json:"-"`
+}
+
+// The stack gives the cage the processors and memory a home sets, its swap held within that memory, and leaves each
+// one a home leaves out unset.
+func TestTheStackTakesTheLimitsAHomeSets(t *testing.T) {
+	memory, _ := size.ParseMemory(fixture.CageMemory)
+	memoryBytes := strconv.FormatInt(memory, 10)
+	tests := []struct {
+		name         string
+		cpus, memory int64
+		want         limits
+	}{
+		{"left out", 0, 0, limits{Pids: size.Pids}},
+		{"set", fixture.CageCPUs, memory, limits{CPUs: fixture.CageCPUs, Memory: memoryBytes, Pids: size.Pids, Memswap: memoryBytes}},
+	}
+	// Render the stack with every home's limits
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("O3S_CPUS", strconv.FormatInt(tt.cpus, 10))
+			t.Setenv("O3S_MEMORY", strconv.FormatInt(tt.memory, 10))
+
+			out, err := stacktest.Compose(t, "config", "--format", "json")
+
+			var rendered struct {
+				Services map[string]struct {
+					Deploy struct {
+						Resources struct {
+							Limits limits `json:"limits"`
+						} `json:"resources"`
+					} `json:"deploy"`
+					MemswapLimit string `json:"memswap_limit"`
+				} `json:"services"`
+			}
+			// Stop when the stack fails to render
+			if err != nil || json.Unmarshal([]byte(out), &rendered) != nil {
+				t.Fatalf("docker compose config = %v\n%s", err, out)
+			}
+			cage := rendered.Services["cage"]
+			got := cage.Deploy.Resources.Limits
+			got.Memswap = cage.MemswapLimit
+			// Require the limits the home sets alone, the swap within the memory
+			if got != tt.want {
+				t.Errorf("cage limits = %+v, want %+v", got, tt.want)
+			}
+		})
 	}
 }
 

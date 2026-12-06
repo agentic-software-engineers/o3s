@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -51,6 +52,10 @@ func managed(r homes.Record) (machine, error) {
 func (m machine) state(ctx context.Context) (vm.State, error) {
 	return vm.ReadState(ctx, m.lima, m.name, m.home)
 }
+
+// resources are the processors and memory the home sets for its VM in place of Lima's defaults, none so far, since the
+// home's settings live inside the VM.
+func (m machine) resources() size.Settings { return size.Settings{} }
 
 // vmLogPath is where the VM manager's records for a home go, in the folder o3s keeps for the home.
 func vmLogPath(home string) string {

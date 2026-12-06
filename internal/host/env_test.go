@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -148,21 +147,29 @@ func TestEnvNamesTheStackAfterTheHome(t *testing.T) {
 	}
 }
 
-// The values compose reads carry the cage's processor limit for the machine the stack runs on.
-func TestEnvNamesTheCageCPUs(t *testing.T) {
-	home := t.TempDir()
-	// Stop when the stack folder fails to appear
-	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	// Stop when the values fail to write
-	if err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc"}); err != nil {
-		t.Fatalf("Env() = %v", err)
-	}
-	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
-	want := fmt.Sprintf("O3S_CPUS=%d\n", size.CageCPUs(runtime.NumCPU()))
-	// Require the limit among the values
-	if !strings.Contains(string(data), want) {
-		t.Errorf(".env =\n%s\nwant it to hold %q", data, want)
+// The values compose reads carry the cage's limits, each one written, zero where the cage runs free of it.
+func TestEnvNamesTheCageLimits(t *testing.T) {
+	memory, _ := size.ParseMemory(fixture.CageMemory)
+	for _, tc := range []struct {
+		limits size.Limits
+		want   string
+	}{
+		{size.Limits{CPUs: fixture.CageCPUs, Memory: memory, Pids: size.Pids}, fmt.Sprintf("O3S_CPUS=%d\nO3S_MEMORY=%d\nO3S_PIDS=%d\n", fixture.CageCPUs, memory, size.Pids)},
+		{size.Limits{Pids: size.Pids}, fmt.Sprintf("O3S_CPUS=0\nO3S_MEMORY=0\nO3S_PIDS=%d\n", size.Pids)},
+		{size.Limits{}, "O3S_CPUS=0\nO3S_MEMORY=0\nO3S_PIDS=0\n"},
+	} {
+		home := t.TempDir()
+		// Stop when the stack folder fails to appear
+		if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+
+		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", Limits: tc.limits})
+
+		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+		// Require the limits among the values
+		if err != nil || !strings.Contains(string(data), tc.want) {
+			t.Errorf("Env(%+v) = %v, .env =\n%s\nwant it to hold %q", tc.limits, err, data, tc.want)
+		}
 	}
 }

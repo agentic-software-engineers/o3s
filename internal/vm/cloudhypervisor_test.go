@@ -3,6 +3,7 @@
 package vm
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -53,8 +54,8 @@ func aHypervisorProcess(t *testing.T, dir string) (*exec.Cmd, chan struct{}) {
 	return cmd, ended
 }
 
-// The hypervisor boots the VM from its disk, its data disk and a read-only seed, with vsock as its one device to the host
-// and its sockets and logs in the VM's folder.
+// The hypervisor boots the VM from its disk, its data disk and a read-only seed, with vsock as its one device to the host,
+// a balloon that hands the guest's free memory back to the host, and its sockets and logs in the VM's folder.
 func TestCommandBootsWithVsockAlone(t *testing.T) {
 	dir := filepath.Join(fixture.HomeDir, fixture.VMName)
 	m := Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
@@ -71,6 +72,7 @@ func TestCommandBootsWithVsockAlone(t *testing.T) {
 		"path=" + filepath.Join(dir, "data.raw") + ",image_type=raw,sparse=on,serial=o3s-data,id=data",
 		"path=" + filepath.Join(dir, "seed.img") + ",image_type=raw,readonly=on",
 		"--vsock", "cid=3,socket=" + filepath.Join(dir, "vm.vsock"),
+		"--balloon", "size=0,free_page_reporting=on",
 		"--serial", "file=" + filepath.Join(dir, "serial.log"),
 		"--console", "off",
 		"--log-file", filepath.Join(dir, "ch.log"),
@@ -78,6 +80,26 @@ func TestCommandBootsWithVsockAlone(t *testing.T) {
 	// Require the whole command line
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("command() (-want +got):\n%s", diff)
+	}
+}
+
+// A VM that exists takes the processors and memory of the machine it is created with again at its next start, its
+// disks kept at the sizes they have.
+func TestCreateResizesAVMThatExists(t *testing.T) {
+	dir := aVM(t)
+	made := Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
+	spec, _ := json.Marshal(made)
+	_ = os.WriteFile(filepath.Join(dir, machineFile), spec, 0o600)
+
+	err := CloudHypervisor{}.Create(t.Context(), Machine{Name: fixture.VMName, CPUs: 2 * fixture.VMCPUs, Memory: 2 * fixture.VMMemory, Disk: 2 * fixture.VMDisk, Data: 2 * fixture.VMData})
+
+	var got Machine
+	data, _ := os.ReadFile(filepath.Join(dir, machineFile))
+	_ = json.Unmarshal(data, &got)
+	want := Machine{Name: fixture.VMName, CPUs: 2 * fixture.VMCPUs, Memory: 2 * fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
+	// Require the new processors and memory beside the disks' own sizes
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("Create() = %v, machine (-want +got):\n%s", err, diff)
 	}
 }
 

@@ -9,7 +9,7 @@ exec o3s init
 exists $WORK/.local/state/o3s/homes/o3s/home.json
 ! grep '"path"' $WORK/.local/state/o3s/homes/o3s/home.json
 exists $WORK/.local/state/o3s/homes/o3s/vm-ready
-grep 'tty=false --log-format=json start --name=o3s --vm-type=qemu --timeout=30m0s --cpus=[0-9]+ -$' $WORK/limactl.log
+grep 'tty=false --log-format=json start --name=o3s --vm-type=qemu --timeout=30m0s -$' $WORK/limactl.log
 grep 'tty=false --log-format=json copy -r \S+/o3s-release o3s:/tmp/$' $WORK/limactl.log
 
 # init names its steps in o3s's words, shows the download's progress, and keeps Lima's own records in the home's VM log

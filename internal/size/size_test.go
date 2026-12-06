@@ -1,27 +1,185 @@
 package size_test
 
 import (
+	"errors"
+	"runtime"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
-// A home's VM takes the host's processors up to four, leaving the host one of its own.
-func TestVMCPUsLeaveTheHostACore(t *testing.T) {
-	for _, tc := range []struct{ host, want int }{{1, 1}, {2, 1}, {4, 3}, {8, 4}, {16, 4}} {
-		// Require the VM's share of the host's processors
+// gib is a gibibyte, the unit the memory tables read in.
+const gib = 1 << 30
+
+// A home's VM takes the host's processors up to four, as Lima's own default does.
+func TestVMCPUsFollowLimasDefault(t *testing.T) {
+	for _, tc := range []struct{ host, want int }{{1, 1}, {2, 2}, {4, 4}, {8, 4}, {16, 4}} {
+		// Require Lima's share of the host's processors
 		if got := size.VMCPUs(tc.host); got != tc.want {
 			t.Errorf("VMCPUs(%d) = %d, want %d", tc.host, got, tc.want)
 		}
 	}
 }
 
-// The cage's processor limit takes the machine's processors up to four, within what the machine offers.
-func TestCageCPUsFitTheMachine(t *testing.T) {
-	for _, tc := range []struct{ machine, want int }{{1, 1}, {2, 2}, {3, 3}, {4, 4}, {16, 4}} {
-		// Require a limit the machine can grant
-		if got := size.CageCPUs(tc.machine); got != tc.want {
-			t.Errorf("CageCPUs(%d) = %d, want %d", tc.machine, got, tc.want)
+// A home's VM takes half the host's memory up to four gibibytes, as Lima's own default does.
+func TestVMMemoryFollowsLimasDefault(t *testing.T) {
+	for _, tc := range []struct{ host, want int64 }{{2 * gib, 1 * gib}, {6 * gib, 3 * gib}, {8 * gib, 4 * gib}, {64 * gib, 4 * gib}} {
+		// Require Lima's share of the host's memory
+		if got := size.VMMemory(tc.host); got != tc.want {
+			t.Errorf("VMMemory(%d GiB) = %d, want %d", tc.host/gib, got, tc.want)
 		}
+	}
+}
+
+// Left to the defaults, the cage takes the process limit alone and shares the machine's processors and memory.
+func TestCageTakesThePidsLimitByDefault(t *testing.T) {
+	machine := size.Machine{CPUs: 8, Memory: 16 * gib}
+
+	got, err := size.Cage(machine, size.Settings{})
+
+	want := size.Limits{Pids: size.Pids}
+	// Require the process limit alone
+	if err != nil || got != want {
+		t.Errorf("Cage() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+// The settings give the cage exactly the limits they name.
+func TestCageTakesTheSettings(t *testing.T) {
+	machine := size.Machine{CPUs: 8, Memory: 16 * gib}
+
+	got, err := size.Cage(machine, size.Settings{CPUs: 6, Memory: 12 * gib})
+
+	want := size.Limits{CPUs: 6, Memory: 12 * gib, Pids: size.Pids}
+	// Require the limits the settings name
+	if err != nil || got != want {
+		t.Errorf("Cage() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+// Settings beyond what the machine offers are turned away.
+func TestCageTurnsAwaySettingsBeyondTheMachine(t *testing.T) {
+	machine := size.Machine{CPUs: 4, Memory: 8 * gib}
+	for name, set := range map[string]size.Settings{"processors": {CPUs: 5}, "memory": {Memory: 9 * gib}} {
+		_, err := size.Cage(machine, set)
+
+		// Require the setting turned away
+		if !errors.Is(err, size.ErrTooLarge) {
+			t.Errorf("Cage(%s) = %v, want %v", name, err, size.ErrTooLarge)
+		}
+	}
+}
+
+// A machine whose memory stays unknown takes the memory the settings name.
+func TestCageTakesMemoryTheMachineHides(t *testing.T) {
+	machine := size.Machine{CPUs: 4}
+
+	got, err := size.Cage(machine, size.Settings{Memory: 2 * gib})
+
+	// Require the setting taken
+	if err != nil || got.Memory != 2*gib {
+		t.Errorf("Cage() = %+v, %v, want a memory limit of 2 GiB", got, err)
+	}
+}
+
+// Left to the defaults, a home's VM takes Lima's share of the host.
+func TestVMTakesLimasDefaults(t *testing.T) {
+	host := size.Machine{CPUs: 16, Memory: 32 * gib}
+
+	got, err := size.VM(host, size.Settings{})
+
+	want := size.Machine{CPUs: 4, Memory: 4 * gib}
+	// Require Lima's share
+	if err != nil || got != want {
+		t.Errorf("VM() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+// The settings give a home's VM exactly the processors and memory they name.
+func TestVMTakesTheSettings(t *testing.T) {
+	host := size.Machine{CPUs: 16, Memory: 32 * gib}
+
+	got, err := size.VM(host, size.Settings{CPUs: 8, Memory: 12 * gib})
+
+	want := size.Machine{CPUs: 8, Memory: 12 * gib}
+	// Require the size the settings name
+	if err != nil || got != want {
+		t.Errorf("VM() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+// Settings beyond what the host offers are turned away.
+func TestVMTurnsAwaySettingsBeyondTheHost(t *testing.T) {
+	host := size.Machine{CPUs: 4, Memory: 8 * gib}
+	for name, set := range map[string]size.Settings{"processors": {CPUs: 5}, "memory": {Memory: 9 * gib}} {
+		_, err := size.VM(host, set)
+
+		// Require the setting turned away
+		if !errors.Is(err, size.ErrTooLarge) {
+			t.Errorf("VM(%s) = %v, want %v", name, err, size.ErrTooLarge)
+		}
+	}
+}
+
+// A host whose memory stays unknown asks for the memory in the settings, and takes it once set.
+func TestVMAsksForMemoryTheHostHides(t *testing.T) {
+	host := size.Machine{CPUs: 4}
+
+	_, unset := size.VM(host, size.Settings{})
+	got, set := size.VM(host, size.Settings{Memory: 2 * gib})
+
+	// Require the memory asked for, and taken once set
+	if !errors.Is(unset, size.ErrUnknownMemory) || set != nil || got.Memory != 2*gib {
+		t.Errorf("VM() = %v unset, %+v, %v once set, want %v and then the setting", unset, got, set, size.ErrUnknownMemory)
+	}
+}
+
+// Memory reads in whole mebibytes or gibibytes, the way the settings write it.
+func TestParseMemoryReadsTheSettingsUnits(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want int64
+	}{{"512MiB", 512 << 20}, {"8GiB", 8 * gib}} {
+		got, err := size.ParseMemory(tc.in)
+
+		// Require the size in bytes
+		if err != nil || got != tc.want {
+			t.Errorf("ParseMemory(%q) = %d, %v, want %d", tc.in, got, err, tc.want)
+		}
+	}
+}
+
+// Memory in any other shape is turned away.
+func TestParseMemoryTurnsAwayOtherShapes(t *testing.T) {
+	for _, in := range []string{"", "8", "8G", "8gib", "0GiB", "1.5GiB", "-1GiB"} {
+		_, err := size.ParseMemory(in)
+
+		// Require the shape turned away
+		if !errors.Is(err, size.ErrMemoryShape) {
+			t.Errorf("ParseMemory(%q) = %v, want %v", in, err, size.ErrMemoryShape)
+		}
+	}
+}
+
+// Memory reads back in the largest unit that holds it whole.
+func TestFormatMemoryNamesTheLargestWholeUnit(t *testing.T) {
+	for _, tc := range []struct {
+		in   int64
+		want string
+	}{{8 * gib, "8GiB"}, {1536 << 20, "1536MiB"}} {
+		// Require the size in its unit
+		if got := size.FormatMemory(tc.in); got != tc.want {
+			t.Errorf("FormatMemory(%d) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// The host's own facts name its processors, and its memory where the system shows it.
+func TestHostReadsTheMachine(t *testing.T) {
+	got := size.Host()
+
+	// Require the processors the runtime counts and memory of zero or more
+	if got.CPUs != runtime.NumCPU() || got.Memory < 0 {
+		t.Errorf("Host() = %+v, want %d processors and memory of zero or more", got, runtime.NumCPU())
 	}
 }

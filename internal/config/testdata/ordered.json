@@ -41,6 +41,10 @@
       }
     }
   ],
+  "resources": {
+    "cpus": 2,
+    "memory": "2GiB"
+  },
   "stores": [
     {
       "id": "registry.example.com/features"

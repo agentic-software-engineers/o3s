@@ -1,13 +1,139 @@
-// Package size settles how much of a machine a home's VM and its cage may take.
+// Package size settles how much of a machine a home's VM and its cage take.
 package size
 
-// most is the largest number of processors a home's VM or its cage takes.
-const most = 4
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+)
 
-// VMCPUs is how many processors a home's VM gets on a host: as many as the host offers, up to the most a home takes,
-// leaving the host one of its own.
-func VMCPUs(host int) int { return max(1, min(most, host-1)) }
+// The units memory reads in.
+const (
+	mib = 1 << 20
+	gib = 1 << 30
+)
 
-// CageCPUs is the cage's processor limit on the machine its stack runs on: the machine's processors up to the most a
-// home takes, a limit the machine can grant.
-func CageCPUs(machine int) int { return min(most, machine) }
+// The most a home's VM takes of a host unless the home sets its own, Lima's own defaults from lima-vm/lima v2.3.0
+// pkg/limayaml/defaults.go L115-129.
+const (
+	mostVMCPUs   = 4
+	mostVMMemory = 4 * gib
+)
+
+// Pids is the cage's process limit, Podman's default for a container from containers/podman v6.2.1
+// vendor/go.podman.io/common/pkg/config/default.go L170-172.
+const Pids = 2048
+
+var (
+	// ErrTooLarge marks a setting beyond what the machine offers.
+	ErrTooLarge = errors.New("beyond what the machine offers")
+	// ErrUnknownMemory marks a host whose memory stays unknown, which asks for the memory in the settings.
+	ErrUnknownMemory = errors.New(`this machine's memory stays unknown, set "resources": {"memory": "8GiB"} in o3s.json`)
+	// ErrMemoryShape marks memory in a shape other than whole mebibytes or gibibytes.
+	ErrMemoryShape = errors.New("memory takes a whole number of MiB or GiB, like 8GiB")
+)
+
+// Machine is what a machine offers: its processors, and its memory in bytes, zero where it stays unknown.
+type Machine struct {
+	CPUs   int
+	Memory int64
+}
+
+// Settings are the limits a home sets, each zero where the home leaves it to the defaults.
+type Settings struct {
+	CPUs   int
+	Memory int64
+}
+
+// Limits are the limits the cage runs within: processors, memory in bytes, and processes, each zero where the cage
+// runs free of it.
+type Limits struct {
+	CPUs   int
+	Memory int64
+	Pids   int
+}
+
+// VMCPUs is how many processors a home's VM gets on a host, Lima's default: the host's processors up to four.
+func VMCPUs(host int) int { return min(mostVMCPUs, host) }
+
+// VMMemory is how much memory a home's VM gets on a host, Lima's default: half the host's memory up to four gibibytes.
+func VMMemory(host int64) int64 { return min(mostVMMemory, host/2) }
+
+// Cage settles the cage's limits on the machine its stack runs on: the processors and memory the home sets, each
+// shared with the machine where the home leaves it out, as Docker does, and the process limit.
+func Cage(machine Machine, set Settings) (Limits, error) {
+	// Hand back settings beyond the machine
+	if err := within(machine, set); err != nil {
+		return Limits{}, err
+	}
+	return Limits{CPUs: set.CPUs, Memory: set.Memory, Pids: Pids}, nil
+}
+
+// VM settles what a home's VM takes of a host: Lima's defaults, each replaced by the setting the home names.
+func VM(host Machine, set Settings) (Machine, error) {
+	// Hand back settings beyond the host
+	if err := within(host, set); err != nil {
+		return Machine{}, err
+	}
+	vm := Machine{CPUs: VMCPUs(host.CPUs), Memory: VMMemory(host.Memory)}
+	// Take the processors the home sets
+	if set.CPUs > 0 {
+		vm.CPUs = set.CPUs
+	}
+	// Take the memory the home sets
+	if set.Memory > 0 {
+		vm.Memory = set.Memory
+	}
+	// Ask for the memory where the host's stays unknown
+	if vm.Memory <= 0 {
+		return Machine{}, ErrUnknownMemory
+	}
+	return vm, nil
+}
+
+// within holds the settings to what a machine offers: its processors, the bound Docker holds a container's processors
+// to in moby/moby docker-v29.10.1 daemon/daemon_unix.go L483-484, and its memory where the machine shows it.
+func within(machine Machine, set Settings) error {
+	// Turn away more processors than the machine offers
+	if set.CPUs > machine.CPUs {
+		return fmt.Errorf("resources.cpus asks for %d processors, where this machine offers %d: %w", set.CPUs, machine.CPUs, ErrTooLarge)
+	}
+	// Turn away more memory than the machine offers, where its memory is known
+	if machine.Memory > 0 && set.Memory > machine.Memory {
+		return fmt.Errorf("resources.memory asks for %s, where this machine offers %s: %w", FormatMemory(set.Memory), FormatMemory(machine.Memory), ErrTooLarge)
+	}
+	return nil
+}
+
+// memoryShape is how the settings write memory: a whole number of mebibytes or gibibytes.
+var memoryShape = regexp.MustCompile(`^([1-9][0-9]*)(MiB|GiB)$`)
+
+// ParseMemory reads memory the way the settings write it, in bytes.
+func ParseMemory(s string) (int64, error) {
+	m := memoryShape.FindStringSubmatch(s)
+	// Turn away any other shape
+	if m == nil {
+		return 0, fmt.Errorf("%q: %w", s, ErrMemoryShape)
+	}
+	n, err := strconv.ParseInt(m[1], 10, 64)
+	unit := int64(mib)
+	// Read the larger unit
+	if m[2] == "GiB" {
+		unit = gib
+	}
+	// Turn away a size past what a number holds
+	if err != nil || n > (1<<62)/unit {
+		return 0, fmt.Errorf("%q: %w", s, ErrMemoryShape)
+	}
+	return n * unit, nil
+}
+
+// FormatMemory writes memory in the largest unit that holds it whole, mebibytes at the least.
+func FormatMemory(b int64) string {
+	// Name whole gibibytes in their unit
+	if b%gib == 0 {
+		return strconv.FormatInt(b/gib, 10) + "GiB"
+	}
+	return strconv.FormatInt(b/mib, 10) + "MiB"
+}
