@@ -1,0 +1,159 @@
+//go:build linux
+
+package vm
+
+import (
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/ssh"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// Each VM gets a key of its own for its user, which the host keeps for itself, and a host key the host pins before
+// the VM first boots.
+func TestKeysPinTheGuestBeforeItsFirstBoot(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), fixture.VMName)
+	k, err := newSSHKeys()
+	// Stop when the keys fail to appear
+	if err != nil {
+		t.Fatalf("newSSHKeys() = %v", err)
+	}
+
+	err = writeSSHKeys(dir, fixture.VMName, k)
+
+	private, _ := os.ReadFile(filepath.Join(dir, sshFolder, userKeyFile))
+	signer, parseErr := ssh.ParsePrivateKey(private)
+	info, _ := os.Stat(filepath.Join(dir, sshFolder, userKeyFile))
+	// Require the user's key kept to its owner, matching the key the guest accepts
+	if err != nil || parseErr != nil || info.Mode().Perm() != 0o600 || string(ssh.MarshalAuthorizedKey(signer.PublicKey())) != k.userPublic+"\n" {
+		t.Errorf("user key = %v, %v, mode %v, want a private key for %q kept to its owner", err, parseErr, info.Mode().Perm(), k.userPublic)
+	}
+	known, _ := os.ReadFile(filepath.Join(dir, sshFolder, knownHostsFile))
+	// Require the host key pinned under the VM's name
+	if string(known) != fixture.VMName+" "+k.hostPublic+"\n" {
+		t.Errorf("known hosts = %q, want the host key under %s", known, fixture.VMName)
+	}
+	host, hostErr := ssh.ParsePrivateKey([]byte(k.hostPrivate))
+	// Require the guest's host key to match the one pinned
+	if hostErr != nil || strings.TrimSpace(string(ssh.MarshalAuthorizedKey(host.PublicKey()))) != k.hostPublic {
+		t.Errorf("host key = %v, want the private half of %q", hostErr, k.hostPublic)
+	}
+}
+
+// A VM's SSH entry reaches the guest's user through this o3s, which hands SSH its connection, with the pinned key alone.
+func TestSSHConfigReachesTheGuestThroughO3s(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), fixture.VMName)
+
+	err := writeSSHConfig(dir, fixture.VMName, fixture.LogFile)
+
+	data, _ := os.ReadFile(filepath.Join(dir, sshFolder, sshConfigFile))
+	want := []string{
+		"Host " + fixture.VMName + "\n",
+		"  User " + guestUser + "\n",
+		"  IdentityFile \"" + filepath.Join(dir, sshFolder, userKeyFile) + "\"\n",
+		"  StrictHostKeyChecking yes\n",
+		"  UserKnownHostsFile \"" + filepath.Join(dir, sshFolder, knownHostsFile) + "\"\n",
+		"  HostKeyAlias " + fixture.VMName + "\n",
+		"  ProxyCommand \"" + fixture.LogFile + "\" ssh-proxy " + fixture.VMName + "\n",
+		"  ProxyUseFdpass yes\n",
+	}
+	// Require every line that reaches and pins the guest
+	for _, line := range want {
+		// Report a line the entry lacks
+		if err != nil || !strings.Contains(string(data), line) {
+			t.Errorf("writeSSHConfig() = %v, entry:\n%s\nwant %q", err, data, line)
+		}
+	}
+}
+
+// A command for the guest runs through the VM's own SSH entry, each word kept whole, with a terminal where the caller
+// has one.
+func TestSSHArgsKeepEachWordWhole(t *testing.T) {
+	dir := filepath.Join(fixture.HomeDir, fixture.VMName)
+
+	got := sshArgs(dir, fixture.VMName, false, []string{"printf", "%s", fixture.Message + "'s"})
+
+	want := []string{"-F", filepath.Join(dir, sshFolder, sshConfigFile), "-T", fixture.VMName, "--", "'printf'", "'%s'", `'` + fixture.Message + `'\''s'`}
+	// Require the entry, a plain session, and every word quoted for the guest's shell
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("sshArgs() = %q, want %q", got, want)
+	}
+	// Require a terminal where the caller has one
+	if got := sshArgs(dir, fixture.VMName, true, nil); got[2] != "-t" {
+		t.Errorf("sshArgs() with a terminal = %q, want -t", got)
+	}
+}
+
+// aReadyListener listens where a starting VM tells the host it is up.
+func aReadyListener(t *testing.T) (net.Listener, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "ready.sock")
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
+	// Stop when the socket fails to appear
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	return l, path
+}
+
+// say sends lines to the ready socket, one connection each.
+func say(t *testing.T, path string, lines ...string) {
+	t.Helper()
+	// Send every line on a connection of its own
+	for _, line := range lines {
+		c, err := (&net.Dialer{}).DialContext(t.Context(), "unix", path)
+		// Stop when the socket is out of reach
+		if err != nil {
+			t.Errorf("dial the ready socket: %v", err)
+			return
+		}
+		_, _ = c.Write([]byte(line + "\n"))
+		_ = c.Close()
+	}
+}
+
+// A starting VM counts as up once its ready line arrives, other lines before it aside.
+func TestAwaitReadyTakesTheReadyLine(t *testing.T) {
+	l, path := aReadyListener(t)
+	go say(t, path, fixture.Message, "ready")
+
+	err := awaitReady(t.Context(), l, make(chan struct{}), t.TempDir(), time.Minute)
+
+	// Require the VM counted as up
+	if err != nil {
+		t.Errorf("awaitReady() = %v, want the VM up", err)
+	}
+}
+
+// A hypervisor that ends before its VM is up ends the wait.
+func TestAwaitReadyEndsWithTheHypervisor(t *testing.T) {
+	l, _ := aReadyListener(t)
+	ended := make(chan struct{})
+	close(ended)
+
+	err := awaitReady(t.Context(), l, ended, t.TempDir(), time.Minute)
+
+	// Require the wait to end in a failure
+	if err == nil {
+		t.Errorf("awaitReady() = nil, want the hypervisor's end")
+	}
+}
+
+// A VM that stays silent ends the wait once its time runs out.
+func TestAwaitReadyEndsWhenTheTimeRunsOut(t *testing.T) {
+	l, _ := aReadyListener(t)
+
+	err := awaitReady(t.Context(), l, make(chan struct{}), t.TempDir(), time.Millisecond)
+
+	// Require the wait to end in a failure
+	if err == nil {
+		t.Errorf("awaitReady() = nil, want the time run out")
+	}
+}
