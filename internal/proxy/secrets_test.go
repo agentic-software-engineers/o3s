@@ -77,7 +77,7 @@ func intercepting(t *testing.T, value string, sites []string, answer http.Handle
 	u := newUpstreams()
 	u.route(fixture.Port, s)
 	p := proxy.New(proxy.Options{
-		Policy:   &config.Config{Hosts: []config.Host{listed(fixture.Port)}},
+		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
 		Dial:     u.dial,
 		Resolver: u,
 		Log:      slog.New(slog.DiscardHandler),
@@ -201,7 +201,7 @@ func TestProxyKeepsTheSecretFromAHostWithoutOne(t *testing.T) {
 	other, got := recording(t, silent)
 	in.up.routeHost(fixture.Subdomain, fixture.Port, other)
 	p := proxy.New(proxy.Options{
-		Policy:   &config.Config{Hosts: []config.Host{listed(fixture.Port), {Name: fixture.Subdomain, Ports: []int{fixture.Port}}}},
+		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port), {Name: fixture.Subdomain, Ports: []int{fixture.Port}, By: []string{"user"}}}}).In(config.Run),
 		Dial:     in.up.dial,
 		Resolver: in.up,
 		Marker:   fixture.Marker,
@@ -390,7 +390,7 @@ func TestProxyRefusesAHostItCannotTrust(t *testing.T) {
 	u := newUpstreams()
 	u.route(fixture.Port, s)
 	p := proxy.New(proxy.Options{
-		Policy:   &config.Config{Hosts: []config.Host{listed(fixture.Port)}},
+		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
 		Dial:     u.dial,
 		Resolver: u,
 		CA:       &ca,

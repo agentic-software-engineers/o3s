@@ -29,6 +29,7 @@ func newFirewall() *cobra.Command {
 // newFirewallAdd builds the command that allows hosts, or updates the ones it names.
 func newFirewallAdd() *cobra.Command {
 	var ch config.Change
+	var build bool
 	var forValue string
 	var yes bool
 	cmd := &cobra.Command{
@@ -37,6 +38,10 @@ func newFirewallAdd() *cobra.Command {
 		Args:  usage(cobra.MinimumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			now := time.Now()
+			// Open the hosts for the builds where the command asks
+			if build {
+				ch.Phase = config.Build
+			}
 			// Take the hosts' secret off where the command passes "none" as the secret
 			if ch.Secret == config.WithoutSecret {
 				ch.Secret, ch.NoSecret = "", true
@@ -110,6 +115,7 @@ func newFirewallAdd() *cobra.Command {
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&build, "build", false, "allow the hosts for the builds that make the cage's image, in place of the cage")
 	cmd.Flags().StringVar(&forValue, "for", "", "keep the hosts open this long, as seconds or a duration like 20m or 1h, or good to open them for good (default for good)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "close a host sooner without asking")
 	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port to allow, 1-65535, repeatable (default 443)")
@@ -291,13 +297,14 @@ func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
 		Expires string   `json:"expires,omitempty"`
 		Secret  string   `json:"secret,omitempty"`
 		By      []string `json:"by"`
+		BuildBy []string `json:"buildBy,omitempty"`
 	}
 	doc := struct {
 		Allowed []allowedRow `json:"allowed"`
 	}{Allowed: []allowedRow{}}
 	// Take every allowed host
 	for _, h := range c.Hosts {
-		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secret: h.Secret, By: h.By})
+		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secret: h.Secret, By: h.By, BuildBy: h.BuildBy})
 	}
 	enc := json.NewEncoder(cmd.OutOrStdout())
 	enc.SetIndent("", "  ")
@@ -351,6 +358,13 @@ func allowed(h config.Host, now time.Time) string {
 	// Name what a wildcard or a range covers
 	if reading := config.Reading(h.Name); reading != h.Name {
 		line += " (" + reading + ")"
+	}
+	// Name the builds among who the host is open for
+	switch {
+	case h.Needed(config.Build) && h.Needed(config.Run):
+		line += " for the cage and the builds"
+	case h.Needed(config.Build):
+		line += " for the builds"
 	}
 	// Add the secret and where it goes
 	if h.Secret != "" {

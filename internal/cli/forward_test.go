@@ -58,15 +58,15 @@ func farEnd(t *testing.T) (string, <-chan string) {
 	return path, got
 }
 
-// forwarding runs the forward over the folder with the dial until the test ends, and hands back the services the dial
-// was asked for.
-func forwarding(t *testing.T, dir string, dial func(context.Context) (net.Conn, error)) <-chan relay.Service {
+// forwarding runs the forward over the cage's and the builds' folders with the dial until the test ends, and hands back
+// the services the dial was asked for.
+func forwarding(t *testing.T, cageDir, buildDir string, dial func(context.Context) (net.Conn, error)) <-chan relay.Service {
 	t.Helper()
 	asked := make(chan relay.Service, 4)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- forward(ctx, dir, func(ctx context.Context, s relay.Service) (net.Conn, error) {
+		done <- forward(ctx, cageDir, buildDir, func(ctx context.Context, s relay.Service) (net.Conn, error) {
 			asked <- s
 			return dial(ctx)
 		})
@@ -103,17 +103,22 @@ func cageConn(t *testing.T, dir string, s relay.Service) net.Conn {
 	}
 }
 
-// A connection on each of the cage's sockets reaches the same service on the host, its end passes on, and the host's
-// answer comes back.
+// A connection on each of the cage's and the builds' sockets reaches the same service on the host, its end passes on,
+// and the host's answer comes back.
 func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
-	for _, s := range []relay.Service{relay.Proxy, relay.DNS} {
+	for _, s := range []relay.Service{relay.BuildDNS, relay.BuildProxy, relay.DNS, relay.Proxy} {
 		t.Run(string(s), func(t *testing.T) {
 			path, got := farEnd(t)
-			dir := shortSocketDir(t)
-			asked := forwarding(t, dir, func(ctx context.Context) (net.Conn, error) {
+			cageDir, buildDir := shortSocketDir(t), shortSocketDir(t)
+			asked := forwarding(t, cageDir, buildDir, func(ctx context.Context) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", path)
 			})
+			dir := cageDir
+			// Reach a build service in the builds' folder
+			if s == relay.BuildDNS || s == relay.BuildProxy {
+				dir = buildDir
+			}
 			c := cageConn(t, dir, s)
 
 			_, _ = io.WriteString(c, fixture.Host)
@@ -135,7 +140,7 @@ func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
 // A connection whose host stays out of reach ends at once, so the cage asks again.
 func TestForwardEndsAConnectionTheHostRefuses(t *testing.T) {
 	dir := shortSocketDir(t)
-	forwarding(t, dir, func(context.Context) (net.Conn, error) { return nil, errors.New(fixture.Reply) })
+	forwarding(t, dir, shortSocketDir(t), func(context.Context) (net.Conn, error) { return nil, errors.New(fixture.Reply) })
 	c := cageConn(t, dir, relay.Proxy)
 
 	_, err := c.Read(make([]byte, 1))

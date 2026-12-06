@@ -22,13 +22,14 @@ var toolV2 = fmt.Sprintf(`{
   "version": %q,
   "options": {"stateDir": {"type": "string", "default": ""}},
   "customizations": {"o3s": {
+    "build": [{"name": %q, "ports": [%d]}],
     "hosts": [{"name": %q, "ports": [%d], "secret": %q}],
     "env": [
       {"name": "EXAMPLE_MODE", "value": "strict"},
       {"name": "EXAMPLE_HOME", "value": "${stateDir}"}
     ]
   }}
-}`, fixture.Feature, fixture.NewerVersion, fixture.Host, fixture.Port, fixture.Secret)
+}`, fixture.Feature, fixture.NewerVersion, fixture.ThirdHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret)
 
 // aHomeWithTheTool hands a test a home holding the tool at a tag, as an older store set it up,
 // beside a registry whose store now ships toolV2, and the tool's package.
@@ -100,10 +101,13 @@ func TestCheckFollowsTheStoresMajorVersion(t *testing.T) {
 		t.Fatalf("Check() = %v", err)
 	}
 	want := []update.FeatureChange{{
-		Package:      pkg,
-		OldTag:       fixture.Major,
-		NewTag:       fixture.NewerMajor,
-		HostsAdded:   []registry.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret}},
+		Package: pkg,
+		OldTag:  fixture.Major,
+		NewTag:  fixture.NewerMajor,
+		HostsAdded: []registry.Host{
+			{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret},
+			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Build: true},
+		},
 		HostsDropped: []string{fixture.OtherHost},
 		EnvAdded:     []registry.Env{{Name: "EXAMPLE_HOME", Value: registry.FeaturesRoot + pkg}},
 		EnvChanged:   []update.EnvChange{{Name: "EXAMPLE_MODE", Old: "lax", New: "strict"}},
@@ -195,6 +199,33 @@ func TestApplyLeavesNothingToUpdate(t *testing.T) {
 	// Require the feature on its new tag
 	if diff := cmp.Diff([]string{pkg + ":" + fixture.NewerMajor}, dc.Features()); diff != "" {
 		t.Errorf("features (-want +got):\n%s", diff)
+	}
+}
+
+// An update opens the hosts a feature now needs while it builds for the build alone.
+func TestApplyOpensTheBuildHostsForTheBuild(t *testing.T) {
+	dir, pkg := aHomeWithTheTool(t, fixture.Major)
+	plan, err := update.Check(t.Context(), dir)
+	// Stop when the check fails
+	if err != nil {
+		t.Fatalf("Check() = %v", err)
+	}
+
+	_, err = plan.Apply(dir)
+
+	// Stop when the update fails
+	if err != nil {
+		t.Fatalf("Apply() = %v", err)
+	}
+	c, err := config.Load(dir)
+	// Stop when the settings fail to load
+	if err != nil {
+		t.Fatalf("Load() = %v", err)
+	}
+	got, _ := c.Find(fixture.ThirdHost)
+	// Require the build host open for the build alone
+	if diff := cmp.Diff(config.Host{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, By: []string{}, BuildBy: []string{pkg}}, got); diff != "" {
+		t.Errorf("build host (-want +got):\n%s", diff)
 	}
 }
 

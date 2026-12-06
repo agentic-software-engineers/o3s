@@ -107,7 +107,7 @@ func change(c config.Config, dc *devcontainer.Config, tag string, s registry.Set
 	dropped := after.Release(pkg)
 	// Open every host the feature now needs, leaving a host that breaks a rule to the apply
 	for _, h := range s.Hosts {
-		_ = after.Need(pkg, config.Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject})
+		_ = after.Need(pkg, h.Change())
 		// Name a host the feature needs anew
 		if !slices.Contains(before, h.Name) {
 			fc.HostsAdded = append(fc.HostsAdded, h)
@@ -168,7 +168,7 @@ func (p Plan) Apply(dir string) (bool, error) {
 		// Open every host the feature now needs
 		for _, h := range fc.setup.Hosts {
 			// Name the host that breaks a rule, the files left as they were
-			if err := c.Need(fc.Package, config.Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject}); err != nil {
+			if err := c.Need(fc.Package, h.Change()); err != nil {
 				return false, fmt.Errorf("%s needs %s: %s", fc.Package, h.Name, err.Error())
 			}
 		}
@@ -180,13 +180,13 @@ func (p Plan) Apply(dir string) (bool, error) {
 	return hosts, c.Save(dir)
 }
 
-// neededBy lists the hosts that name a feature among their reasons.
+// neededBy lists the hosts that name a feature among their reasons in any phase.
 func neededBy(c config.Config, pkg string) []string {
 	var names []string
 	// Look at every host
 	for _, h := range c.Hosts {
-		// Take a host the feature needs
-		if slices.Contains(h.By, pkg) {
+		// Take a host the feature needs in either phase
+		if slices.Contains(h.By, pkg) || slices.Contains(h.BuildBy, pkg) {
 			names = append(names, h.Name)
 		}
 	}
@@ -197,10 +197,11 @@ func neededBy(c config.Config, pkg string) []string {
 func sameHosts(a, b []config.Host) bool {
 	key := func(hs []config.Host) []string {
 		out := make([]string, len(hs))
-		// Describe every host in one line, its reasons sorted
+		// Describe every host in one line, its reasons in each phase sorted
 		for i, h := range hs {
 			by := slices.Sorted(slices.Values(h.By))
-			out[i] = fmt.Sprint(h.Name, h.Ports, h.Secret, h.Inject, by)
+			buildBy := slices.Sorted(slices.Values(h.BuildBy))
+			out[i] = fmt.Sprint(h.Name, h.Ports, h.Secret, h.Inject, by, buildBy)
 		}
 		slices.Sort(out)
 		return out

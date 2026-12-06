@@ -60,7 +60,13 @@
             "items": { "enum": ["header", "query", "body"] }
           },
           "by": {
-            "description": "Who needs this host, the user or a feature by its id.",
+            "description": "Who needs this host while the cage runs, the user or a feature by its id.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "buildBy": {
+            "description": "Who needs this host while features build the cage's image, the user or a feature by its id.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
@@ -72,7 +78,8 @@
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
           }
         },
-        "dependentRequired": { "inject": ["secret"] }
+        "dependentRequired": { "inject": ["secret"] },
+        "anyOf": [{ "properties": { "by": { "minItems": 1 } } }, { "required": ["buildBy"] }]
       }
     },
     "appArmorProfile": {

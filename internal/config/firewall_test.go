@@ -206,7 +206,7 @@ func TestAllowOpensForGoodAndTakesTheSecretOff(t *testing.T) {
 
 // The allowlist lets a host through on a port it names, by its name or by a wildcard above it.
 func TestAllowsReadsNamesAndWildcards(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, By: []string{"user"}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, By: []string{"user"}})
 	tests := []struct {
 		host string
 		port int
@@ -220,7 +220,7 @@ func TestAllowsReadsNamesAndWildcards(t *testing.T) {
 	// Check every host and port
 	for _, tt := range tests {
 		// Report a host read otherwise
-		if got := c.Allows(tt.host, tt.port); got != tt.want {
+		if got := c.Allows(config.Run, tt.host, tt.port); got != tt.want {
 			t.Errorf("Allows(%s, %d) = %v, want %v", tt.host, tt.port, got, tt.want)
 		}
 	}
@@ -228,7 +228,7 @@ func TestAllowsReadsNamesAndWildcards(t *testing.T) {
 
 // A name counts as listed on any port, by its own entry or by a wildcard above it, and a wildcard leaves its apex out.
 func TestListsReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, By: []string{"user"}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, By: []string{"user"}})
 	tests := []struct {
 		name string
 		want bool
@@ -241,7 +241,7 @@ func TestListsReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
 	// Check every name
 	for _, tt := range tests {
 		// Report a name read otherwise
-		if got := c.Lists(tt.name); got != tt.want {
+		if got := c.Lists(config.Run, tt.name); got != tt.want {
 			t.Errorf("Lists(%s) = %v, want %v", tt.name, got, tt.want)
 		}
 	}

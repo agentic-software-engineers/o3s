@@ -105,7 +105,7 @@ func TestSnapshotRefusesAnExpiredHost(t *testing.T) {
 	got := map[string][]bool{}
 	// Ask about each host by port and by name
 	for _, n := range []string{fixture.Host, fixture.OtherHost, fixture.ThirdHost} {
-		got[n] = []bool{s.Allows(n, fixture.Port), s.Lists(n)}
+		got[n] = []bool{s.Allows(config.Run, n, fixture.Port), s.Lists(config.Run, n)}
 	}
 	want := map[string][]bool{fixture.Host: {true, true}, fixture.OtherHost: {false, false}, fixture.ThirdHost: {true, true}}
 	// Require the expired host refused both ways
@@ -122,7 +122,7 @@ func TestSnapshotRefusesEverythingOnABrokenConfig(t *testing.T) {
 	s := service.Load(h.files, h.logger())
 
 	// Require every host refused and an error in the log
-	if s.Allows(fixture.Host, fixture.Port) || s.Lists(fixture.Host) || !strings.Contains(h.log.String(), `"level":"ERROR"`) {
+	if s.Allows(config.Run, fixture.Host, fixture.Port) || s.Lists(config.Run, fixture.Host) || !strings.Contains(h.log.String(), `"level":"ERROR"`) {
 		t.Errorf("broken config allows %s, or the log lacks an error:\n%s", fixture.Host, h.log.String())
 	}
 }
@@ -135,7 +135,7 @@ func TestSnapshotRefusesEverythingWithoutAConfig(t *testing.T) {
 	s := service.Load(h.files, h.logger())
 
 	// Require every host refused
-	if s.Allows(fixture.Host, fixture.Port) || s.Lists(fixture.Host) {
+	if s.Allows(config.Run, fixture.Host, fixture.Port) || s.Lists(config.Run, fixture.Host) {
 		t.Errorf("a home without config allows %s", fixture.Host)
 	}
 }
@@ -162,7 +162,7 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 	got := map[string]found{}
 	// Look up each host
 	for _, n := range []string{fixture.Host, "www." + fixture.OtherHost, "eu.api." + fixture.OtherHost, "cdn.eu.api." + fixture.OtherHost, fixture.ThirdHost, fixture.NewHost} {
-		sec, ok := s.Secret(n)
+		sec, ok := s.Secret(config.Run, n)
 		got[n] = found{sec, ok}
 	}
 
@@ -211,7 +211,7 @@ func TestLiveFollowsAnAllowlistChange(t *testing.T) {
 	h.allow(t, open(fixture.Host))
 
 	// Require the new host allowed
-	eventually(t, fixture.Host+" allowed", func() bool { return l.Allows(fixture.Host, fixture.Port) })
+	eventually(t, fixture.Host+" allowed", func() bool { return l.In(config.Run).Allows(fixture.Host, fixture.Port) })
 }
 
 // A secret set on disk reaches the host it belongs to once the live view looks again.
@@ -223,7 +223,7 @@ func TestLiveFollowsASecretChange(t *testing.T) {
 
 	// Require the new value
 	eventually(t, "the new secret value", func() bool {
-		sec, _ := l.Secret(fixture.Host)
+		sec, _ := l.In(config.Run).Secret(fixture.Host)
 		return sec.Value == fixture.TokenValue
 	})
 }
@@ -236,7 +236,7 @@ func TestLiveRefusesEverythingOnceTheConfigBreaks(t *testing.T) {
 	_ = os.WriteFile(h.files.Config, []byte("{"), 0o600)
 
 	// Require the host refused
-	eventually(t, fixture.Host+" refused", func() bool { return !l.Allows(fixture.Host, fixture.Port) })
+	eventually(t, fixture.Host+" refused", func() bool { return !l.In(config.Run).Allows(fixture.Host, fixture.Port) })
 }
 
 // A secret written into the allowlist by hand with its sites left out goes into the header.
@@ -249,10 +249,31 @@ func TestSnapshotSendsAHandWrittenSecretInTheHeader(t *testing.T) {
 		t.Fatalf("Setup: Save = %v", err)
 	}
 
-	got, ok := service.Load(h.files, h.logger()).Secret(fixture.Host)
+	got, ok := service.Load(h.files, h.logger()).Secret(config.Run, fixture.Host)
 
 	// Require the secret in the header
 	if diff := cmp.Diff(proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, got); diff != "" || !ok {
 		t.Errorf("Secret(%s) = %v (-want +got):\n%s", fixture.Host, ok, diff)
+	}
+}
+
+// Each phase admits and carries secrets for the hosts that phase needs, and the other phase's hosts stay closed to it.
+func TestSnapshotKeepsEachPhaseToItsOwnHosts(t *testing.T) {
+	build := carrying(fixture.OtherHost, fixture.Secret)
+	build.Phase = config.Build
+	h := homeWith(t, []config.Change{open(fixture.Host), build}, fixture.Secret+"="+fixture.TokenValue)
+	s := service.Load(h.files, h.logger())
+
+	got := map[config.Phase][]bool{}
+	// Ask each phase about each host
+	for _, p := range config.Phases {
+		_, secret := s.Secret(p, fixture.OtherHost)
+		got[p] = []bool{s.Allows(p, fixture.Host, fixture.Port), s.Lists(p, fixture.OtherHost), secret}
+	}
+
+	want := map[config.Phase][]bool{config.Build: {false, true, true}, config.Run: {true, false, false}}
+	// Require each host and its secret in its own phase alone
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("run host allowed, build host listed, build secret found (-want +got):\n%s", diff)
 	}
 }

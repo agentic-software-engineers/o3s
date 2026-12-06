@@ -9,6 +9,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/static"
 	"github.com/google/go-containerregistry/pkg/v1/types"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
@@ -69,8 +70,11 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 			{Name: "stateDir", Type: "string"},
 			{Name: "version", Type: "string", Default: fixture.FloatingTag, Proposals: []string{fixture.FloatingTag, "lts"}, Description: "Which release to install"},
 		},
-		Hosts: []registry.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}}},
-		Env:   []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
+		Hosts: []registry.Host{
+			{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}},
+			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
+		},
+		Env: []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
 	}}
 	// Report metadata that differs from the published one
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -78,7 +82,8 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 	}
 }
 
-// aTool is the metadata of a feature that needs a host with a secret and sets env from its state dir.
+// aTool is the metadata of a feature that needs a host with a secret while it runs and another while it builds, and
+// sets env from its state dir.
 var aTool = fmt.Sprintf(`{
   "id": %q,
   "version": %q,
@@ -91,11 +96,12 @@ var aTool = fmt.Sprintf(`{
   "customizations": {
     "vscode": {"extensions": ["example.tool"]},
     "o3s": {
+      "build": [{"name": %q, "ports": [%d], "description": "Releases"}],
       "hosts": [{"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "description": "API"}],
       "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}]
     }
   }
-}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.Host, fixture.Port, fixture.Secret)
+}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.
@@ -151,5 +157,18 @@ func TestCollectionTurnsAwayAnArtifactWithoutACollection(t *testing.T) {
 	// Require the error that names a missing collection
 	if !errors.Is(err, registry.ErrNoCollection) {
 		t.Errorf("Collection(image) = %v, want ErrNoCollection", err)
+	}
+}
+
+// A host a feature needs while it builds opens the build, and one it needs while it runs opens the run.
+func TestHostChangeOpensItsPhase(t *testing.T) {
+	got := []config.Phase{
+		registry.Host{Name: fixture.Host, Build: true}.Change().Phase,
+		registry.Host{Name: fixture.Host}.Change().Phase,
+	}
+
+	// Require the build host on the build and the run host on the run
+	if diff := cmp.Diff([]config.Phase{config.Build, config.Run}, got); diff != "" {
+		t.Errorf("phases (-want +got):\n%s", diff)
 	}
 }
