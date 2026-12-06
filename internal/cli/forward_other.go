@@ -11,6 +11,6 @@ import (
 var errForwardInVM = errors.New("host forward runs inside a home's VM on Linux")
 
 // forwardHere reports that the forward belongs inside a home's VM.
-func forwardHere(context.Context, string) error {
+func forwardHere(context.Context, string, string) error {
 	return errForwardInVM
 }

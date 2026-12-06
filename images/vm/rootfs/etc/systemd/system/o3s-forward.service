@@ -1,4 +1,5 @@
-# Carry the cage's proxy and dns sockets to the host over vsock, from early in the boot for as long as the VM runs
+# Carry the proxy and dns sockets of the cage and of its image's builds to the host over vsock, from early in the boot
+# for as long as the VM runs
 [Unit]
 Description=Carry the cage's way out to the host
 Before=docker.service o3s-ready.service
@@ -6,10 +7,10 @@ StartLimitIntervalSec=0
 
 [Service]
 User=ubuntu
-# Offer the sockets in a folder of the unit's own, which the cage mounts
-RuntimeDirectory=o3s-cage
+# Offer the sockets in folders of the unit's own: the cage mounts the first, and the builds reach the second
+RuntimeDirectory=o3s-build o3s-cage
 RuntimeDirectoryMode=0700
-ExecStart=/home/ubuntu/.local/bin/o3s host forward /run/o3s-cage
+ExecStart=/home/ubuntu/.local/bin/o3s host forward /run/o3s-cage /run/o3s-build
 Restart=always
 RestartSec=1
 OOMScoreAdjust=-500

@@ -18,6 +18,8 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"github.com/google/go-containerregistry/pkg/v1/types"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // collection is the media type the Dev Container spec gives a store's collection.
@@ -74,6 +76,18 @@ type Host struct {
 	Ports  []int    `json:"ports"`
 	Secret string   `json:"secret"`
 	Inject []string `json:"inject"`
+	// Build marks a host the feature needs while it builds the cage's image, as its build list names it.
+	Build bool `json:"-"`
+}
+
+// Change hands back the allowlist change that opens the host in the phase the feature needs it in.
+func (h Host) Change() config.Change {
+	phase := config.Run
+	// Open a host the build needs for the build
+	if h.Build {
+		phase = config.Build
+	}
+	return config.Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject, Phase: phase}
 }
 
 // Env is a variable a feature sets for every process in the cage.
@@ -134,8 +148,9 @@ func features(l v1.Layer) ([]Feature, error) {
 			DependsOn      map[string]any        `json:"dependsOn"`
 			Customizations struct {
 				O3S struct {
-					Hosts []Host `json:"hosts"`
+					Build []Host `json:"build"`
 					Env   []Env  `json:"env"`
+					Hosts []Host `json:"hosts"`
 				} `json:"o3s"`
 			} `json:"customizations"`
 		} `json:"features"`
@@ -149,6 +164,11 @@ func features(l v1.Layer) ([]Feature, error) {
 	for i, f := range c.Features {
 		o := f.Customizations.O3S
 		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Hosts, Env: o.Env}
+		// Take the hosts the feature needs while it builds, marked for the build
+		for _, h := range o.Build {
+			h.Build = true
+			fs[i].Hosts = append(fs[i].Hosts, h)
+		}
 		// Take every feature this one names to follow, stripped of its tag
 		for _, id := range append(slices.Collect(maps.Keys(f.DependsOn)), f.InstallsAfter...) {
 			// Take each feature once

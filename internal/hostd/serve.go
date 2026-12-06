@@ -37,6 +37,11 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	if err != nil {
 		return err
 	}
+	build, err := buildTransport(p)
+	// Hand back a system the builds' transport awaits
+	if err != nil {
+		return err
+	}
 	secretsFile, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
 	if err != nil {
@@ -60,8 +65,19 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		CA:        host.CAFile(paths.Proxy()),
 		Marker:    host.Marker(p.Home),
 		Transport: t,
+		Build:     build,
 		Log:       o.Log,
 	})
+}
+
+// buildTransport is what carries the connections of the cage's builds to the process: the place's own transport where
+// it names one, and the sockets in the builds' folder otherwise.
+func buildTransport(p Place) (relay.Transport, error) {
+	// Take the transport the place names
+	if p.Transport != nil {
+		return p.Transport, nil
+	}
+	return transport(p.Build)
 }
 
 // cageTransport is what carries the cage's connections to the process: the place's own transport where it names one,

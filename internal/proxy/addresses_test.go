@@ -95,7 +95,7 @@ func TestProxySkipsTheInwardAddressesOfAName(t *testing.T) {
 // An address inside a network that the allowlist names itself is reached, as the user chose it.
 func TestProxyReachesAPrivateAddressTheAllowlistNames(t *testing.T) {
 	const private = "10.0.0.5"
-	p, u, _ := proxying(t, config.Host{Name: private, Ports: []int{fixture.Port}})
+	p, u, _ := proxying(t, config.Host{Name: private, Ports: []int{fixture.Port}, By: []string{"user"}})
 
 	_ = connectTo(t, p, private)
 
@@ -111,7 +111,7 @@ func TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames(t *testing.T) {
 	// Try each always-blocked address on its own
 	for _, addr := range []string{"127.0.0.1", "169.254.169.254", "::1", "fd00:ec2::254"} {
 		t.Run(addr, func(t *testing.T) {
-			p, u, _ := proxying(t, config.Host{Name: addr, Ports: []int{fixture.Port}})
+			p, u, _ := proxying(t, config.Host{Name: addr, Ports: []int{fixture.Port}, By: []string{"user"}})
 
 			status := connectTo(t, p, addr)
 

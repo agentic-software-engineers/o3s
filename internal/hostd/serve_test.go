@@ -112,13 +112,39 @@ func TestServeTakesTheVMsConnectionsOverVsock(t *testing.T) {
 	_, _ = fmt.Fprintf(c, "CONNECT %s:%d HTTP/1.1\r\nHost: %s:%d\r\n\r\n", fixture.Host, fixture.Port, fixture.Host, fixture.Port)
 	status, err := bufio.NewReader(c).ReadString('\n')
 	_, dnsErr := os.Stat(v.Path(relay.DNS))
+	_, buildProxyErr := os.Stat(v.Path(relay.BuildProxy))
+	_, buildDNSErr := os.Stat(v.Path(relay.BuildDNS))
 
 	// Require the proxy to answer, refusing a host the home leaves unlisted
 	if err != nil || !strings.Contains(status, "403") {
 		t.Errorf("proxy over vsock answered %q, %v, want a 403", status, err)
 	}
-	// Require the dns to listen beside it
-	if dnsErr != nil {
-		t.Errorf("dns vsock socket = %v, want it in place", dnsErr)
+	// Require the dns and the builds' proxy and dns to listen beside it
+	if dnsErr != nil || buildProxyErr != nil || buildDNSErr != nil {
+		t.Errorf("dns, build proxy and build dns vsock sockets = %v, %v, %v, want them in place", dnsErr, buildProxyErr, buildDNSErr)
+	}
+}
+
+// A home on this machine serves its builds on sockets of their own, apart from the cage's.
+func TestServeListensForTheBuilds(t *testing.T) {
+	p := aPlace(t)
+	running(t, p)
+	_ = answering(t, p)
+	build := relay.Unix{Dir: p.Build}
+
+	deadline := time.Now().Add(5 * time.Second)
+	// Look again until the builds' sockets stand or the time runs out
+	for {
+		_, proxyErr := os.Stat(build.Path(relay.BuildProxy))
+		_, dnsErr := os.Stat(build.Path(relay.BuildDNS))
+		// Finish once both stand
+		if proxyErr == nil && dnsErr == nil {
+			return
+		}
+		// Report sockets that stay missing
+		if time.Now().After(deadline) {
+			t.Fatalf("build sockets = %v, %v, want both in %s", proxyErr, dnsErr, p.Build)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

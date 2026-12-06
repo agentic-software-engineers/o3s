@@ -68,7 +68,10 @@ type Host struct {
 	Ports  []int    `json:"ports"`
 	Secret string   `json:"secret,omitempty"`
 	Inject []string `json:"inject,omitempty"`
-	By     []string `json:"by"`
+	// By lists who needs the host while the cage runs, the user or a feature by its id.
+	By []string `json:"by"`
+	// BuildBy lists who needs the host while features build the cage's image.
+	BuildBy []string `json:"buildBy,omitempty"`
 	// Expires is when the host closes, in UTC with whole seconds, and empty for a host that stays open.
 	Expires string `json:"expires,omitempty"`
 }
@@ -91,6 +94,8 @@ type Change struct {
 	ForGood bool
 	// NoSecret takes the host's secret off, with the sites it went into.
 	NoSecret bool
+	// Phase is when the host is needed, the run where it is empty.
+	Phase Phase
 }
 
 // New hands back the settings of a new home, with both feature stores and an empty host list.
@@ -156,8 +161,8 @@ func (c Config) check() error {
 		if err := validateHost(h); err != nil {
 			return err
 		}
-		// Name a host that lacks a port or a reason, or that is listed twice
-		if len(h.Ports) == 0 || len(h.By) == 0 || hosts[h.Name] {
+		// Name a host that lacks a port or a reason, writes an empty build list, or is listed twice
+		if len(h.Ports) == 0 || !needed(h) || h.BuildBy != nil && len(h.BuildBy) == 0 || hosts[h.Name] {
 			return fmt.Errorf("host %s lacks a port or a reason, or is listed twice", h.Name)
 		}
 		hosts[h.Name] = true

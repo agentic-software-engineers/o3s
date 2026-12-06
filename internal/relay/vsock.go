@@ -13,10 +13,16 @@ const (
 	DNSPort uint32 = 2412
 	// SSHPort carries the editor's shell to the cage.
 	SSHPort uint32 = 2413
+	// BuildProxyPort carries the web traffic of the builds that make the cage's image.
+	BuildProxyPort uint32 = 2414
+	// BuildDNSPort carries the name lookups of those builds.
+	BuildDNSPort uint32 = 2415
 )
 
 // vsockPorts maps every service to its vsock port.
-var vsockPorts = map[Service]uint32{Ready: ReadyPort, Proxy: ProxyPort, DNS: DNSPort, SSH: SSHPort}
+var vsockPorts = map[Service]uint32{
+	BuildDNS: BuildDNSPort, BuildProxy: BuildProxyPort, DNS: DNSPort, Proxy: ProxyPort, Ready: ReadyPort, SSH: SSHPort,
+}
 
 // VsockPort is the vsock port on which the host serves the service to a VM.
 func VsockPort(s Service) (uint32, error) {

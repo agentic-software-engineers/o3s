@@ -30,25 +30,31 @@ type Place struct {
 	State string
 	// Sockets is the folder the control socket lives in.
 	Sockets string
+	// Build is the folder of the sockets the builds of the cage's image reach, apart from the cage's.
+	Build string
 	// Cage is the folder of the sockets the cage reaches, which the cage mounts.
 	Cage string
-	// Transport carries the cage's connections for a home in its VM, and the cage's folder carries them otherwise.
+	// Transport carries the connections of the cage and its builds for a home in its VM, and their folders carry them
+	// otherwise.
 	Transport relay.Transport
 }
 
 // PlaceOf settles where the host process of a home, by its name and its folder, keeps its files, making the folders open
 // to their owner alone.
 func PlaceOf(name, home string) (Place, error) {
-	p := Place{Name: name, Home: home, State: paths.Home(name), Sockets: paths.Sockets(name), Cage: paths.CageSockets(name)}
+	p := Place{
+		Name: name, Home: home, State: paths.Home(name), Sockets: paths.Sockets(name),
+		Build: paths.BuildSockets(name), Cage: paths.CageSockets(name),
+	}
 	// Turn away a folder whose socket paths the kernel would cut short
-	for _, path := range []string{filepath.Join(p.Sockets, longestSocket), filepath.Join(p.Cage, longestSocket)} {
+	for _, path := range []string{filepath.Join(p.Sockets, longestSocket), filepath.Join(p.Cage, longestSocket), filepath.Join(p.Build, relay.SocketName(relay.BuildProxy))} {
 		// Name the first path past the limit
 		if len(path) > maxSocketPath {
 			return Place{}, fmt.Errorf("%w: %s", ErrPathTooLong, path)
 		}
 	}
 	// Make each folder, open to its owner alone
-	for _, dir := range []string{p.State, p.Sockets, p.Cage} {
+	for _, dir := range []string{p.State, p.Sockets, p.Build, p.Cage} {
 		// Hand back a folder that fails to appear
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return Place{}, err

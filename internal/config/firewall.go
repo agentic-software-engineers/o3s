@@ -52,22 +52,33 @@ func (c *Config) Remove(name string) ([]string, error) {
 	}
 	h := c.Hosts[i]
 	// Turn away a host its features brought, since they own it
-	if !slices.Contains(h.By, user) {
-		return nil, fmt.Errorf("%s is %w: %s", name, ErrOwnedByFeatures, strings.Join(h.By, ", "))
+	if !slices.Contains(h.By, user) && !slices.Contains(h.BuildBy, user) {
+		return nil, fmt.Errorf("%s is %w: %s", name, ErrOwnedByFeatures, strings.Join(reasons(h), ", "))
 	}
-	h.By = slices.DeleteFunc(slices.Clone(h.By), func(b string) bool { return b == user })
+	// Take the user off every phase
+	for _, p := range Phases {
+		h = withoutReason(h, p, user)
+	}
 	// Drop the host once it is left unneeded
-	if len(h.By) == 0 {
+	if !needed(h) {
 		c.Hosts = slices.Delete(c.Hosts, i, i+1)
 		return nil, nil
 	}
 	c.Hosts[i] = h
-	return h.By, nil
+	return reasons(h), nil
+}
+
+// reasons lists who needs a host in any phase, each once and in order.
+func reasons(h Host) []string {
+	all := append(slices.Clone(h.By), h.BuildBy...)
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // newHost builds a host from a change, filling what the change leaves empty with its default.
 func newHost(ch Change) Host {
-	h := Host{Name: ch.Name, Ports: ch.Ports, Secret: ch.Secret, Inject: ch.Inject, By: []string{user}, Expires: ch.Expires}
+	h := setReasons(Host{Name: ch.Name, Ports: ch.Ports, Secret: ch.Secret, Inject: ch.Inject, Expires: ch.Expires}, Run, nil)
+	h = withReason(h, phaseOf(ch), user)
 	// Allow the HTTPS port when the port list is empty
 	if len(h.Ports) == 0 {
 		h.Ports = []int{443}
@@ -118,13 +129,23 @@ func update(h Host, ch Change) (Host, []Diff) {
 		diffs = append(diffs, Diff{Field: "expires", Old: h.Expires, New: ch.Expires})
 		h.Expires = ch.Expires
 	}
-	// Make the host the user's as well
-	if !slices.Contains(h.By, user) {
-		old := strings.Join(h.By, ",")
-		h.By = append(h.By, user)
-		diffs = append(diffs, Diff{Field: "by", Old: old, New: strings.Join(h.By, ",")})
+	p := phaseOf(ch)
+	// Make the host the user's in the change's phase as well
+	if !slices.Contains(h.Reasons(p), user) {
+		old := strings.Join(h.Reasons(p), ",")
+		h = withReason(h, p, user)
+		diffs = append(diffs, Diff{Field: fieldOf(p), Old: old, New: strings.Join(h.Reasons(p), ",")})
 	}
 	return h, diffs
+}
+
+// fieldOf names the field that holds a phase's reasons, as o3s.json writes it.
+func fieldOf(p Phase) string {
+	// Name the build's own field
+	if p == Build {
+		return "buildBy"
+	}
+	return "by"
 }
 
 // normalPorts sorts the ports and keeps each once.
@@ -167,24 +188,26 @@ func (c *Config) Find(name string) (Host, bool) {
 	return c.Hosts[i], true
 }
 
-// Allows reports whether the allowlist lets a host through on a port, by the host's name or by a wildcard above it.
-func (c *Config) Allows(host string, port int) bool {
+// Allows reports whether the allowlist lets a host through on a port in a phase, by the host's name or by a wildcard
+// above it.
+func (c *Config) Allows(p Phase, host string, port int) bool {
 	// Look at every host the allowlist holds
 	for _, h := range c.Hosts {
-		// Take the host by its name, or by a wildcard that covers it, on a port it opens
-		if covers(h.Name, host) && slices.Contains(h.Ports, port) {
+		// Take the host by its name, or by a wildcard that covers it, on a port it opens in the phase
+		if h.Needed(p) && covers(h.Name, host) && slices.Contains(h.Ports, port) {
 			return true
 		}
 	}
 	return false
 }
 
-// Lists reports whether the allowlist holds a name on any port, by the name itself or by a wildcard above it.
-func (c *Config) Lists(name string) bool {
+// Lists reports whether the allowlist holds a name on any port in a phase, by the name itself or by a wildcard above
+// it.
+func (c *Config) Lists(p Phase, name string) bool {
 	// Look at every host the allowlist holds
 	for _, h := range c.Hosts {
-		// Take the name by its own entry, or by a wildcard that covers it
-		if covers(h.Name, name) {
+		// Take the name by its own entry, or by a wildcard that covers it, in the phase
+		if h.Needed(p) && covers(h.Name, name) {
 			return true
 		}
 	}

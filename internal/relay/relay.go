@@ -19,12 +19,16 @@ type Service string
 
 // The services the host offers the cage and the VM it runs in.
 const (
-	// Ready carries a VM's word to the host that it is up.
-	Ready Service = "ready"
-	// Proxy carries the cage's web traffic to the allow-list proxy.
-	Proxy Service = "proxy"
+	// BuildDNS carries the name lookups of the builds that make the cage's image.
+	BuildDNS Service = "build-dns"
+	// BuildProxy carries the web traffic of the builds that make the cage's image to the allow-list proxy.
+	BuildProxy Service = "build-proxy"
 	// DNS carries the cage's name lookups.
 	DNS Service = "dns"
+	// Proxy carries the cage's web traffic to the allow-list proxy.
+	Proxy Service = "proxy"
+	// Ready carries a VM's word to the host that it is up.
+	Ready Service = "ready"
 	// SSH carries the editor's shell to the cage.
 	SSH Service = "ssh"
 )
@@ -33,8 +37,13 @@ const (
 // A tunnel the cage's own tools open carries none.
 const SourceHeader = "O3s-Source"
 
+// SocketName is the name of the socket a service listens on in a folder of sockets.
+func SocketName(s Service) string {
+	return string(s) + ".sock"
+}
+
 // services lists every service the relay knows.
-var services = []Service{Ready, Proxy, DNS, SSH}
+var services = []Service{BuildDNS, BuildProxy, DNS, Proxy, Ready, SSH}
 
 var (
 	// ErrUnknownService reports a service outside the relay's set.

@@ -4,7 +4,7 @@
 #        markers.sh — expose the allowlist's secret markers to every shell
 #
 # DESCRIPTION
-#        Reads the secret name each credential-inject host declares and writes a profile
+#        Reads the secret name each credential-inject host the cage reaches declares and writes a profile
 #        script pointing that variable at the marker, which the proxy swaps for the real
 #        token on egress.
 #
@@ -20,8 +20,8 @@ die() { echo "[o3s] ERROR: $*" >&2; exit 1; }
 CONFIG_FILE="${O3S_CONFIG_FILE:-/home/ubuntu/o3s/o3s.json}"
 PROFILE_FILE="${O3S_PROFILE_FILE:-/etc/profile.d/o3s-secrets.sh}"
 
-# Collect the secret name each credential-inject host declares
-ROWS="$(yq -p=json -o=tsv '[ .hosts[] | [(.secret // "")] ]' "$CONFIG_FILE")" \
+# Collect the secret name each credential-inject host declares for the cage's own traffic
+ROWS="$(yq -p=json -o=tsv '[ .hosts[] | select((.by // []) | length > 0) | [(.secret // "")] ]' "$CONFIG_FILE")" \
   || die "$CONFIG_FILE is not valid JSON, markers not updated"
 SECRETS="$(printf '%s\n' "$ROWS" | grep -v '^$' || true)"
 
