@@ -23,7 +23,7 @@ concurrency:
 jobs:
   image:
     # build the image with this commit's o3s and cage, then boot it the way a home runs it
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       # check out the image's definition, the installer and the source of o3s and the cage
