@@ -16,7 +16,7 @@
 
 - **Versions** are left to the release-please bot, whose pull request raises the first number for breaking changes, the second for new features, and the third for fixes.
 - **Releases** go out when that pull request merges.
-- **Images** reach ghcr.io with every release, tagged with their version.
+- **Images**: the cage's tool images reach ghcr.io with every release, tagged with its version. The cage image gets its own build whenever `images/cage/` changes on main, tagged with its build day, and a pull request pins it in `internal/release/cage.env`. Every release carries the cage that file pins.
 
 ## Tests
 

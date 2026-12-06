@@ -175,6 +175,14 @@ const (
 	DevBuild = "1.0.0-SNAPSHOT-abc1234"
 	// Commit is a full commit ID other than the one a checkout holds.
 	Commit = "0123456789abcdef0123456789abcdef01234567"
+	// CageDigest is the digest the cage image is pinned at.
+	CageDigest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	// CageVersion is the version the cage image is pinned at, its build day.
+	CageVersion = "2026.01.02"
+	// NewerCageDigest is the digest of the later build of the cage image.
+	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	// NewerCageVersion is a later build of the cage image, the second on its day.
+	NewerCageVersion = "2026.02.03.1"
 )
 
 // Tags a feature carries.
@@ -325,6 +333,10 @@ func Env() map[string]string {
 		"FURTHER_CANDIDATE":   FurtherCandidate,
 		"DEV_BUILD":           DevBuild,
 		"COMMIT":              Commit,
+		"CAGE_DIGEST":         CageDigest,
+		"CAGE_VERSION":        CageVersion,
+		"NEWER_CAGE_DIGEST":   NewerCageDigest,
+		"NEWER_CAGE_VERSION":  NewerCageVersion,
 		"MAJOR":               Major,
 		"TOGGLE":              Toggle,
 		"CHOICE":              Choice,

@@ -37,8 +37,20 @@ const startHook = `"initializeCommand": "o3s init"`
 // Digests are the digests of the images a release binary was built with, by image.
 var Digests map[string]string
 
-// images are the images o3s publishes with each release.
+// Cage is the pin of the cage image the binary carries, which a release writes in place of the latest cage.
+var Cage = embeddedCage()
+
+// embeddedCage reads the cage pin the binary carries, whose form its own test keeps.
+func embeddedCage() release.Pin {
+	p, _ := release.Cage()
+	return p
+}
+
+// images are the o3s images a home's compose file names.
 var images = []string{release.BridgeImage, release.CageImage, release.NRIImage}
+
+// tools are the images the cage mounts its own tools from, which take each release's tag.
+var tools = []string{release.BridgeImage, release.NRIImage}
 
 // Init writes a new home into a folder and hands back the paths it wrote.
 func Init(dir string) ([]string, error) {
@@ -167,14 +179,20 @@ func Seed(dir string) ([]string, error) {
 	return written, nil
 }
 
-// pinned tags o3s's own images with the binary's release and the digests it carries, and leaves latest for any other build.
+// pinned writes the cage at the version and digest the binary carries, and tags the cage's tools with the binary's
+// release and the digests it carries. Any other build keeps the latest of each.
 func pinned(compose []byte) []byte {
 	// Keep latest for a build that lacks a release
 	if !release.IsRelease(Version) {
 		return compose
 	}
-	// Tag every o3s image with the release, and pin it where the binary carries its digest
-	for _, image := range images {
+	// Pin the cage at its own version where the binary carries one
+	if Cage.Set() {
+		compose = bytes.ReplaceAll(compose, []byte(release.CageImage+":latest"),
+			[]byte(release.CageImage+":"+Cage.Version+"@"+Cage.Digest))
+	}
+	// Tag every tool with the release, and pin it where the binary carries its digest
+	for _, image := range tools {
 		ref := image + ":" + Version
 		// Pin the image to the digest the release built
 		if d := Digests[image]; digest.MatchString(d) {
