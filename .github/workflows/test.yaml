@@ -102,8 +102,8 @@ jobs:
         run: go test -race -count=1 ./...
 
   cage-image:
-    # build the cage image from this commit once per architecture, which every long check then loads, once lint and the
-    # unit tests pass
+    # build the stack's images from this commit once per architecture into one archive, which every long check then
+    # loads, once lint and the unit tests pass
     # build it for every run that asks for a long suite
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -127,16 +127,46 @@ jobs:
       # enable the buildx container driver, which saves an image as an archive
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # build the image under the name a home's stack runs and save it as an archive docker load reads
+      # build the bridge the cage mounts, under the name the stack mounts it by
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/bridge/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-bridge:latest
+          labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
+          load: true
+          provenance: false
+          sbom: false
+
+      # build the cage under the name a home's stack runs it by
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: images/cage/Dockerfile
           tags: ghcr.io/agentic-software-engineers/o3s-cage:latest
           labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
-          outputs: type=docker,dest=${{ runner.temp }}/cage.tar
+          load: true
           provenance: false
           sbom: false
+
+      # build the plugin the cage mounts, under the name the stack mounts it by
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/nri/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-nri:latest
+          labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
+          load: true
+          provenance: false
+          sbom: false
+
+      # save the three images as one archive docker load reads
+      - name: Save the images
+        run: |
+          docker save -o "${RUNNER_TEMP}/cage.tar" \
+            ghcr.io/agentic-software-engineers/o3s-bridge:latest \
+            ghcr.io/agentic-software-engineers/o3s-cage:latest \
+            ghcr.io/agentic-software-engineers/o3s-nri:latest
 
       # hand the archive to the jobs on this architecture for the rest of the run
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -180,6 +210,16 @@ jobs:
         with:
           name: cage-${{ runner.arch }}
           path: ${{ runner.temp }}/cage
+
+      # keep the Docker CLI's plugins in one folder for every step, since the tests run o3s with homes of their own
+      - name: Name the Docker CLI's folder
+        run: echo "DOCKER_CONFIG=${RUNNER_TEMP}/docker" >> "${GITHUB_ENV}"
+
+      # raise the stack with a Compose that starts the cage anew on a changed mount, where the runner ships an older one
+      - if: matrix.runner != 'ubuntu-26.04' && matrix.runner != 'ubuntu-26.04-arm'
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
+        with:
+          version: v5.8.1
 
       # install the Go toolchain the module names
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

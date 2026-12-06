@@ -28,6 +28,8 @@ case "$*" in
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
   inspect*) [ -f "$WORK/cage-up" ] && echo true || echo false ;;
   compose\ ls*) cat "$WORK/stacks" 2>/dev/null || echo '[]' ;;
+  compose\ version*) cat "$WORK/compose-version" 2>/dev/null || echo 5.8.1 ;;
+  version*) cat "$WORK/engine-version" 2>/dev/null || echo 29.9.3 ;;
   info*Runtimes*) [ -f "$WORK/sysbox" ] && echo '{"runc":{"path":"runc"},"sysbox-runc":{"path":"/usr/bin/sysbox-runc"}}' || echo '{"runc":{"path":"runc"}}' ;;
   info*) [ -f "$WORK/no-apparmor" ] && echo '["name=seccomp,profile=builtin","name=cgroupns"]' || echo '["name=apparmor","name=seccomp,profile=builtin","name=cgroupns"]' ;;
 esac

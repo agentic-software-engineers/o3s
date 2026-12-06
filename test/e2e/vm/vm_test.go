@@ -334,8 +334,9 @@ func (e editor) ssh(t *testing.T) (string, error) {
 // failureLogsSetting names the folder a failing run keeps the home's logs in, for the workflow to upload.
 const failureLogsSetting = "O3S_FAILURE_LOGS"
 
-// exportLogsOnFailure keeps the logs of the home's host process in the VM and of the VM manager on this host in the
-// folder the run names, once a subtest has failed and while the VM still holds the logs of that boot.
+// exportLogsOnFailure keeps the logs of the home's host process in the VM, of the engine inside the cage and of the VM
+// manager on this host in the folder the run names, once a subtest has failed and while the VM still holds the logs of
+// that boot.
 func exportLogsOnFailure(t *testing.T, dir string) {
 	t.Helper()
 	logs := os.Getenv(failureLogsSetting)
@@ -354,6 +355,13 @@ func exportLogsOnFailure(t *testing.T, dir string) {
 		t.Logf("read the host process's log in the VM = %v", err)
 	}
 	_ = os.WriteFile(filepath.Join(logs, "host.log"), []byte(host), 0o600)
+	engine, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c",
+		`docker exec "$(docker ps -q --filter label=com.docker.compose.service=cage | head -n 1)" cat /tmp/dockerd.log`)
+	// Note an engine log the cage fails to hand over
+	if err != nil {
+		t.Logf("read the log of the engine inside the cage = %v", err)
+	}
+	_ = os.WriteFile(filepath.Join(logs, "engine.log"), []byte(engine), 0o600)
 	vm, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "o3s", "homes", "o3s", "vm.log"))
 	_ = os.WriteFile(filepath.Join(logs, "vm.log"), vm, 0o600)
 }

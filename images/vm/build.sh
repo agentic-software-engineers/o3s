@@ -4,15 +4,16 @@
 #        build.sh — build the base image a home's VM boots from
 #
 # SYNOPSIS
-#        build.sh <release-dir> <cage> <out-dir>
+#        build.sh <release-dir> <out-dir> <image>...
 #
 # DESCRIPTION
 #        Boots the pinned Ubuntu cloud image under QEMU with a network, its software installed
 #        by provision.sh from a payload disk, and sealed by seal.sh, which powers it off. The
 #        release dir holds o3s-linux-amd64, checksums.txt and install.sh, the files a bare
-#        machine installs o3s from. The cage is an image archive docker load reads, or the
-#        reference of a published image to pull. Writes the sparse raw disk, compressed with
-#        zstd, and its checksum into the out dir as o3s-vm-amd64.raw.zst and .sha256.
+#        machine installs o3s from. Each image is an archive docker load reads, or the
+#        reference of a published image to pull: the cage and the images it mounts its tools
+#        from. Writes the sparse raw disk, compressed with zstd, and its checksum into the out
+#        dir as o3s-vm-amd64.raw.zst and .sha256.
 #
 # SEE ALSO
 #        provision.sh, seal.sh, check.sh, internal/vm/versions.env, .github/workflows/vm-image.yaml
@@ -25,8 +26,8 @@ DISK_SIZE=10G
 BUILD_TIMEOUT=40m
 
 release="$(realpath "$1")"
-cage="$2"
-out="$(realpath "$3")"
+out="$(realpath "$2")"
+shift 2
 here="$(cd "$(dirname "$0")" && pwd)"
 # The pinned releases, which the VM manager's template reads as well
 versions="${here}/../../internal/vm/versions.env"
@@ -47,12 +48,15 @@ qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 mkdir -p "${work}/payload/release"
 cp -R "${here}/rootfs" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
 cp "${release}/o3s-linux-amd64" "${release}/checksums.txt" "${release}/install.sh" "${work}/payload/release/"
-# Carry the cage image's archive, or the reference the VM pulls
-if [ -f "${cage}" ]; then
-	cp "${cage}" "${work}/payload/cage.tar"
-else
-	echo "${cage}" > "${work}/payload/cage.ref"
-fi
+# Carry each image's archive, or the reference the VM pulls
+mkdir -p "${work}/payload/images"
+for image in "$@"; do
+	if [ -f "${image}" ]; then
+		cp "${image}" "${work}/payload/images/$(basename "${image}")"
+	else
+		echo "${image}" >> "${work}/payload/images.ref"
+	fi
+done
 size_mb=$(($(du -sm "${work}/payload" | cut -f1) * 2 + 64))
 mkfs.ext4 -q -F -L o3s-payload -d "${work}/payload" "${work}/payload.img" "${size_mb}M"
 rm -rf "${work}/payload"

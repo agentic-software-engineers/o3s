@@ -76,6 +76,29 @@ func TestInitPinsTheImagesByDigest(t *testing.T) {
 	}
 }
 
+// A release pins the images the cage mounts its own tools from, each in the mount that carries it.
+func TestInitPinsTheMountedImages(t *testing.T) {
+	bridgeDigest := "sha256:" + strings.Repeat("c", 64)
+	nriDigest := "sha256:" + strings.Repeat("d", 64)
+	aRelease(t, fixture.Version, map[string]string{
+		"ghcr.io/agentic-software-engineers/o3s-bridge": bridgeDigest,
+		"ghcr.io/agentic-software-engineers/o3s-nri":    nriDigest,
+	})
+
+	compose := composeOf(t, anInitializedHome(t))
+
+	// Require each mount's source pinned to its release and digest
+	for _, want := range []string{
+		"source: ghcr.io/agentic-software-engineers/o3s-bridge:" + fixture.Version + "@" + bridgeDigest + "\n",
+		"source: ghcr.io/agentic-software-engineers/o3s-nri:" + fixture.Version + "@" + nriDigest + "\n",
+	} {
+		// Report a mount the compose file lacks
+		if !strings.Contains(compose, want) {
+			t.Errorf("compose lacks %q", want)
+		}
+	}
+}
+
 // An update names the tags that move, the digests left out of the display.
 func TestImagesShowsTagsWithoutDigests(t *testing.T) {
 	aRelease(t, fixture.Version, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})

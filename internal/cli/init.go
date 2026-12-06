@@ -314,6 +314,10 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 	if c, err := config.Load(dir); err == nil && c.Isolation == config.Process {
 		warn(cmd.ErrOrStderr(), `the home runs without its VM, remove "isolation" from o3s.json to go back to the secure default`)
 	}
+	// Hand back an engine too old to mount the cage's tools
+	if err := host.CheckEngine(cmd.Context()); err != nil {
+		return err
+	}
 	cage, err := cageRuntime(cmd, dir)
 	// Hand back a cage that would lack the confinement it asks for
 	if err != nil {
