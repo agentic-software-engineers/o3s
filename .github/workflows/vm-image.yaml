@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - images/vm/**
+      - images/bridge/**
+      - images/nri/**
       - internal/vm/**
       - internal/fetch/**
       - test/integration/vm/**
@@ -54,6 +56,16 @@ jobs:
       # enable the buildx container driver, which saves an image as an archive
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # build the bridge the cage mounts under the name the stack mounts it by, as an archive docker load reads
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/bridge/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-bridge:latest
+          outputs: type=docker,dest=${{ runner.temp }}/bridge.tar
+          provenance: false
+          sbom: false
+
       # build the cage image under the name a home's stack runs and save it as an archive docker load reads
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -64,13 +76,29 @@ jobs:
           provenance: false
           sbom: false
 
-      # build the base image from the cloud image, with o3s and the cage inside
+      # build the plugin the cage mounts under the name the stack mounts it by, as an archive docker load reads
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/nri/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-nri:latest
+          outputs: type=docker,dest=${{ runner.temp }}/nri.tar
+          provenance: false
+          sbom: false
+
+      # build the base image from the cloud image, with o3s and the stack's images inside
       - name: Build the image
-        run: images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/image"
+        run: |
+          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" \
+            "${RUNNER_TEMP}/bridge.tar" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/nri.tar"
 
       # boot the image with vsock as its one link to the host and check what it holds
       - name: Check the image
-        run: images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" ghcr.io/agentic-software-engineers/o3s-cage:latest
+        run: |
+          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" \
+            ghcr.io/agentic-software-engineers/o3s-bridge:latest \
+            ghcr.io/agentic-software-engineers/o3s-cage:latest \
+            ghcr.io/agentic-software-engineers/o3s-nri:latest
 
       # run a home's VM from this image through the driver, from its creation to its deletion
       - name: Run the VM through its life

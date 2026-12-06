@@ -30,4 +30,4 @@ if [ "${O3S_RUNTIME:-runc}" = sysbox-runc ]; then
 fi
 
 # Carry the proxy and DNS ports to the host's sockets, holding the container open
-exec o3s-cage serve -sockets /run/o3s
+exec /opt/o3s/o3s-cage serve -sockets /run/o3s

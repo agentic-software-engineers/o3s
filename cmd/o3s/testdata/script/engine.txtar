@@ -1,0 +1,23 @@
+# An engine recent enough for the cage's mounts starts the home
+exec o3s init --guest
+cd $WORK/o3s
+exists .devcontainer/.env
+
+# An engine too old to mount the cage's tools stops the start, naming both versions, and leaves the values as they were
+cp .devcontainer/.env $WORK/env-before
+cp $WORK/old-engine $WORK/engine-version
+! exec o3s init --guest
+stderr '^error: the cage needs a newer Docker: it runs on Docker Engine 28\.0\.0 or later, but Docker reports 27\.5\.1$'
+cmp .devcontainer/.env $WORK/env-before
+
+# A Compose too old to start the cage anew on a changed mount stops the start the same way
+rm $WORK/engine-version
+cp $WORK/old-compose $WORK/compose-version
+! exec o3s init --guest
+stderr '^error: the cage needs a newer Docker: it runs on Compose 5\.1\.0 or later, but Docker reports 2\.38\.2$'
+cmp .devcontainer/.env $WORK/env-before
+
+-- old-engine --
+27.5.1
+-- old-compose --
+2.38.2
