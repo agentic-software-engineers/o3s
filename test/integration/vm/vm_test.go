@@ -6,15 +6,20 @@ package vm_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -24,6 +29,19 @@ import (
 
 // guestUser is the user the base image gives SSH to.
 const guestUser = "ubuntu"
+
+// The data disk as the guest sees it.
+const (
+	// dataDevice is the data disk's name in the guest, after the serial the host gives it.
+	dataDevice = "/dev/disk/by-id/virtio-o3s-data"
+	// dataMount is where the guest mounts the data disk.
+	dataMount = "/var/lib/o3s-data"
+	// homeFolder is the home's folder in the guest, which lives on the data disk.
+	homeFolder = "/home/ubuntu/o3s"
+)
+
+// freed is the size of the file a trim hands back to the host once the guest deletes it.
+const freed = 1 << 28
 
 // anO3s builds this o3s for the VM's SSH entry to run as its proxy, and hands back its path.
 func anO3s(t *testing.T) string {
@@ -66,7 +84,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	d := vm.CloudHypervisor{Proxy: anO3s(t)}
 	name := fixture.VMName
-	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk}
+	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
 	created := time.Now()
 	// Stop when the VM fails to be created
@@ -122,5 +140,97 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Require the VM's folder gone
 	if !errors.Is(left, fs.ErrNotExist) {
 		t.Errorf("the VM's folder after Delete() = %v, want it gone", left)
+	}
+}
+
+// allocated is how many bytes of a file the host's filesystem holds on disk.
+func allocated(t *testing.T, path string) int64 {
+	t.Helper()
+	info, err := os.Stat(path)
+	// Stop when the file fails to show
+	if err != nil {
+		t.Fatalf("stat %s: %v", path, err)
+	}
+	return info.Sys().(*syscall.Stat_t).Blocks * 512
+}
+
+// number runs a command in the VM that prints one number, and hands it back.
+func number(t *testing.T, d vm.Driver, name string, args ...string) (int64, error) {
+	t.Helper()
+	out, err := guest(t, d, name, args...)
+	// Hand back a command that fails
+	if err != nil {
+		return 0, fmt.Errorf("%w: %s", err, out)
+	}
+	return strconv.ParseInt(strings.TrimSpace(out), 10, 64)
+}
+
+// withData sets the size of a stopped VM's data disk in its machine, as a change of the machine's settings does.
+func withData(t *testing.T, m vm.Machine, size int64) {
+	t.Helper()
+	m.Data = size
+	spec, _ := json.Marshal(m)
+	// Stop when the machine fails to keep
+	if err := os.WriteFile(filepath.Join(paths.VMs(), m.Name, "machine.json"), spec, 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+}
+
+// A home's data lives on a disk of its own: the engine's, the runtime's and the home's data sit on it, the stack's images
+// load into it at the first boot, its files last through a restart, a trim hands the blocks of a deleted file back to
+// the host, and a disk grown while the VM stops shows its size at the next boot.
+func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
+	// Skip a run that leaves the base image unnamed
+	if os.Getenv("O3S_VM_IMAGE") == "" {
+		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
+	}
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	d := vm.CloudHypervisor{Proxy: anO3s(t)}
+	name := fixture.VMName
+	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
+	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	// Stop when the VM fails to be created
+	if err := d.Create(t.Context(), m); err != nil {
+		t.Fatalf("Create() = %v", err)
+	}
+	data := filepath.Join(paths.VMs(), name, "data.raw")
+	started(t, d, name)
+
+	disk, diskErr := guest(t, d, name, "readlink", "-f", dataDevice)
+	mounts, mountErr := guest(t, d, name, "sh", "-c", "for p in "+dataMount+" /var/lib/containerd /var/lib/docker /var/lib/sysbox "+homeFolder+`; do findmnt -rn -o SOURCE,FSTYPE --target "$p"; done`)
+	_, imagesErr := guest(t, d, name, "sh", "-c", "xargs docker image inspect < /usr/lib/o3s/images.ref")
+	_, writeErr := guest(t, d, name, "sh", "-c", "printf %s '"+fixture.Message+"' > "+homeFolder+"/kept && head -c "+strconv.Itoa(freed)+" /dev/urandom > "+homeFolder+"/freed && sync")
+	full := allocated(t, data)
+	_, trimErr := guest(t, d, name, "sh", "-c", "rm "+homeFolder+"/freed && sync && sudo systemctl start fstrim.service")
+	trimmed := allocated(t, data)
+	size, sizeErr := number(t, d, name, "sh", "-c", "df -B1 --output=size "+dataMount+" | tail -n 1")
+	stopErr := d.Stop(t.Context(), name)
+	withData(t, m, 2*fixture.VMData)
+	started(t, d, name)
+	kept, keptErr := guest(t, d, name, "cat", homeFolder+"/kept")
+	device, deviceErr := number(t, d, name, "lsblk", "-bdno", "SIZE", dataDevice)
+	grown, grownErr := number(t, d, name, "sh", "-c", "df -B1 --output=size "+dataMount+" | tail -n 1")
+
+	dev := strings.TrimSpace(disk)
+	want := []string{dev + " ext4", dev + "[/containerd] ext4", dev + "[/docker] ext4", dev + "[/sysbox] ext4", dev + "[/home] ext4"}
+	// Require the data disk mounted with each store and the home's folder a folder on it
+	if diff := cmp.Diff(want, strings.Split(strings.TrimSpace(mounts), "\n")); diskErr != nil || mountErr != nil || diff != "" {
+		t.Errorf("mounts = %v, %v (-want +got):\n%s", diskErr, mountErr, diff)
+	}
+	// Require the stack's images in the engine's store on the data disk
+	if imagesErr != nil {
+		t.Errorf("the stack's images = %v, want them loaded", imagesErr)
+	}
+	// Require the trim to hand back most of the deleted file's blocks
+	if writeErr != nil || trimErr != nil || trimmed > full-freed/2 {
+		t.Errorf("allocated after a trim = %d of %d, write %v, trim %v, want at least %d fewer", trimmed, full, writeErr, trimErr, freed/2)
+	}
+	// Require the file kept through the restart
+	if stopErr != nil || keptErr != nil || kept != fixture.Message {
+		t.Errorf("after a restart: Stop() = %v, kept %q, %v, want %q", stopErr, kept, keptErr, fixture.Message)
+	}
+	// Require the disk and its filesystem grown to the size set while the VM stopped
+	if deviceErr != nil || device != 2*fixture.VMData || sizeErr != nil || grownErr != nil || grown <= size {
+		t.Errorf("grown disk = %d, %v, filesystem %d from %d, %v, %v, want a disk of %d and a larger filesystem", device, deviceErr, grown, size, grownErr, sizeErr, int64(2*fixture.VMData))
 	}
 }

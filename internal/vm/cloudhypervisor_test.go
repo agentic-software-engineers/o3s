@@ -53,11 +53,11 @@ func aHypervisorProcess(t *testing.T, dir string) (*exec.Cmd, chan struct{}) {
 	return cmd, ended
 }
 
-// The hypervisor boots the VM from its disk and a read-only seed, with vsock as its one device to the host and its
-// sockets and logs in the VM's folder.
+// The hypervisor boots the VM from its disk, its data disk and a read-only seed, with vsock as its one device to the host
+// and its sockets and logs in the VM's folder.
 func TestCommandBootsWithVsockAlone(t *testing.T) {
 	dir := filepath.Join(fixture.HomeDir, fixture.VMName)
-	m := Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk}
+	m := Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
 
 	got := command(dir, fixture.LogFile, m)
 
@@ -66,7 +66,10 @@ func TestCommandBootsWithVsockAlone(t *testing.T) {
 		"--cpus", "boot=" + strconv.Itoa(fixture.VMCPUs),
 		"--memory", "size=" + strconv.Itoa(fixture.VMMemory>>20) + "M",
 		"--firmware", fixture.LogFile,
-		"--disk", "path=" + filepath.Join(dir, "disk.raw") + ",image_type=raw", "path=" + filepath.Join(dir, "seed.img") + ",image_type=raw,readonly=on",
+		"--disk",
+		"path=" + filepath.Join(dir, "disk.raw") + ",image_type=raw",
+		"path=" + filepath.Join(dir, "data.raw") + ",image_type=raw,sparse=on,serial=o3s-data,id=data",
+		"path=" + filepath.Join(dir, "seed.img") + ",image_type=raw,readonly=on",
 		"--vsock", "cid=3,socket=" + filepath.Join(dir, "vm.vsock"),
 		"--serial", "file=" + filepath.Join(dir, "serial.log"),
 		"--console", "off",

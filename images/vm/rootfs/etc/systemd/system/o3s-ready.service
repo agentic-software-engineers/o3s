@@ -1,7 +1,9 @@
-# Tell the host over vsock that the system is up, with its seed applied, its engine running and its shell reachable
+# Tell the host over vsock that the system is up, with its seed applied, its engine running with the stack's images, its
+# shell reachable and the home's folder on the data disk
 [Unit]
 Description=Tell the host the system is up
-After=sshd-vsock.socket docker.service chrony.service cloud-final.service
+After=chrony.service cloud-final.service docker.service o3s-images.service sshd-vsock.socket
+RequiresMountsFor=/home/ubuntu/o3s
 
 [Service]
 Type=oneshot

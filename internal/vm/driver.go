@@ -34,6 +34,8 @@ type Machine struct {
 	CPUs int
 	// Memory and Disk are the sizes of the VM's memory and disk, in bytes.
 	Memory, Disk int64
+	// Data is the size of the disk that holds the home's data, in bytes, the default where empty. The disk only grows.
+	Data int64
 }
 
 // CloudHypervisor is a driver on every Unix host system.

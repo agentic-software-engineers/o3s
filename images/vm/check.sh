@@ -8,11 +8,12 @@
 #
 # DESCRIPTION
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
-#        Cloud Hypervisor, with a seed that names an SSH key and the hostname, and vsock as its
-#        one link to the host. Waits for the ready line on the host's socket for the ready
-#        port, then checks sshd over vsock with the socket systemd binds it to, the links the
-#        guest lists, the container engine with Sysbox, the clock against the hypervisor's, the
-#        stack's images and o3s. Prints each check's outcome and fails on any failed check.
+#        Cloud Hypervisor, with an empty data disk, a seed that names an SSH key and the
+#        hostname, and vsock as its one link to the host. Waits for the ready line on the host's
+#        socket for the ready port, then checks sshd over vsock with the socket systemd binds it
+#        to, the links the guest lists, the data disk with the stores and the home on it, the
+#        container engine with Sysbox, the clock against the hypervisor's, the stack's images and
+#        o3s. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
@@ -26,6 +27,8 @@ set -euo pipefail
 READY_PORT=$(sed -n 's/.*VSOCK-CONNECT:2:\([0-9]*\).*/\1/p' "$(dirname "$0")/rootfs/etc/systemd/system/o3s-ready.service")
 # How long the VM may take from start to its ready line
 READY_TIMEOUT=600
+# The size of the data disk, which stays sparse
+DATA_SIZE=100G
 
 image="$(realpath "$1")"
 shift
@@ -72,6 +75,8 @@ chmod +x "${work}/cloud-hypervisor"
 # Unpack the image, checked against its checksum, into the sparse disk a home's copy is
 (cd "$(dirname "${image}")" && sha256sum -c "$(basename "${image}").sha256")
 zstd -q -d "${image}" -o "${work}/disk.raw"
+# Make the empty data disk a home's VM starts with
+truncate -s "${DATA_SIZE}" "${work}/data.raw"
 
 # Write the seed a home's VM boots with, its SSH key and its hostname
 ssh-keygen -q -t ed25519 -N '' -f "${work}/key"
@@ -87,10 +92,11 @@ cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
 socat -u "UNIX-LISTEN:${sock}_${READY_PORT}" "CREATE:${work}/ready" &
 ready_pid=$!
 
-# Boot the VM with vsock alone
+# Boot the VM with vsock alone and the data disk known by its serial
 start=${SECONDS}
 "${work}/cloud-hypervisor" --cpus boot=2 --memory size=4G --firmware "${work}/CLOUDHV.fd" \
-	--disk path="${work}/disk.raw",image_type=raw path="${work}/seed.img",image_type=raw,readonly=on \
+	--disk path="${work}/disk.raw",image_type=raw path="${work}/data.raw",image_type=raw,sparse=on,serial=o3s-data \
+	path="${work}/seed.img",image_type=raw,readonly=on \
 	--vsock cid=3,socket="${sock}" --serial file="${work}/console.log" --console off > "${work}/ch.log" 2>&1 &
 ch_pid=$!
 
@@ -121,6 +127,17 @@ loopback_alone() {
 	[ "$(guest 'ls -d /sys/class/net/*/device 2>/dev/null | wc -l')" -eq 0 ] && guest test -d /sys/class/net/lo
 }
 check "the guest lists loopback alone" loopback_alone
+
+# Succeed where the data disk holds an ext4 filesystem and each store and the home's folder are folders on it
+data_disk() {
+	local disk mounts want
+	disk="$(guest readlink -f /dev/disk/by-id/virtio-o3s-data)"
+	mounts="$(guest 'for p in /var/lib/o3s-data /var/lib/containerd /var/lib/docker /var/lib/sysbox /home/ubuntu/o3s; do findmnt -rn -o SOURCE,FSTYPE --target "$p"; done')"
+	echo "${mounts}"
+	want="$(printf '%s ext4\n' "${disk}" "${disk}[/containerd]" "${disk}[/docker]" "${disk}[/sysbox]" "${disk}[/home]")"
+	[ "${mounts}" = "${want}" ]
+}
+check "the stores and the home live on the data disk" data_disk
 
 # Succeed where the container engine answers and offers Sysbox
 docker_sysbox() {

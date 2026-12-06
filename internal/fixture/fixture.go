@@ -69,6 +69,8 @@ const (
 	VMMemory = 4294967296
 	// VMDisk is the size of the VM's disk, in bytes.
 	VMDisk = 17179869184
+	// VMData is the size of the disk that holds the home's data, in bytes.
+	VMData = 68719476736
 	// PublicKey is the public key the VM's user takes for SSH, a key of the right shape that holds example text in place
 	// of key material.
 	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
@@ -297,6 +299,7 @@ func Env() map[string]string {
 		"VM_CPUS":             strconv.Itoa(VMCPUs),
 		"VM_MEMORY":           strconv.Itoa(VMMemory),
 		"VM_DISK":             strconv.Itoa(VMDisk),
+		"VM_DATA":             strconv.Itoa(VMData),
 		"PUBLIC_KEY":          PublicKey,
 		"ADDRESS":             Address,
 		"ADDRESS_V6":          AddressV6,
