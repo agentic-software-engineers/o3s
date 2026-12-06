@@ -9,7 +9,29 @@ on:
   workflow_dispatch:
 
 jobs:
+  # read the cage image the release pins, which Renovate moves to each build of the image, and hold the release until the
+  # first build names it
+  cage:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.pin.outputs.image }}
+    steps:
+      # check out the pin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # hand on the pinned image, whose form the release package's test keeps
+      - name: Read the cage pin
+        id: pin
+        run: |
+          . internal/release/cage.env
+          echo "image=${CAGE_IMAGE:?the cage image awaits its first build}" >> "${GITHUB_OUTPUT}"
+
   publish:
+    needs: cage
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,14 +43,11 @@ jobs:
           - name: o3s-bridge
             context: .
             file: images/bridge/Dockerfile
-          - name: o3s-cage
-            context: .
-            file: images/cage/Dockerfile
           - name: o3s-nri
             context: .
             file: images/nri/Dockerfile
     steps:
-      # check out the repo so the build has the Dockerfile and the bridge's source
+      # check out the repo so the build has the Dockerfiles and the tools' source
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -86,7 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       bridge: ${{ steps.digests.outputs.bridge }}
-      cage: ${{ steps.digests.outputs.cage }}
       nri: ${{ steps.digests.outputs.nri }}
     permissions:
       contents: write
@@ -105,19 +123,19 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # read the digest of each image the publish job pushed, which the binaries pin the stack to
+      # read the digest of each tool image the publish job pushed, which the binaries pin the stack to
       - name: Read the images' digests
         id: digests
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          for pair in bridge:o3s-bridge cage:o3s-cage nri:o3s-nri; do
+          for pair in bridge:o3s-bridge nri:o3s-nri; do
             digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
             echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
             echo "${pair%%:*}=${digest}" >> "${GITHUB_OUTPUT}"
           done
 
-      # build the binaries and their checksums, each carrying the images' digests, and attach them to the release
+      # build the binaries and their checksums, each carrying the tool images' digests, and attach them to the release
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.3
@@ -125,7 +143,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           O3S_BRIDGE_DIGEST: ${{ steps.digests.outputs.bridge }}
-          O3S_CAGE_DIGEST: ${{ steps.digests.outputs.cage }}
           O3S_NRI_DIGEST: ${{ steps.digests.outputs.nri }}
 
       # sign the provenance of every binary, so a download can be checked against this build
@@ -134,8 +151,9 @@ jobs:
           subject-checksums: dist/checksums.txt
 
   vm-image:
-    # build the base image a home's VM boots from with the release's o3s and cage, boot it, and attach it with its checksum
-    needs: binaries
+    # build the base image a home's VM boots from with the release's o3s and the pinned cage, boot it, and attach it with
+    # its checksum
+    needs: [binaries, cage]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -143,11 +161,11 @@ jobs:
       id-token: write
       attestations: write
     env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
       BRIDGE_DIGEST: ${{ needs.binaries.outputs.bridge }}
-      CAGE_DIGEST: ${{ needs.binaries.outputs.cage }}
+      CAGE_IMAGE: ${{ needs.cage.outputs.image }}
+      GH_TOKEN: ${{ github.token }}
       NRI_DIGEST: ${{ needs.binaries.outputs.nri }}
+      TAG: ${{ github.ref_name }}
     steps:
       # check out the image's definition
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -174,7 +192,7 @@ jobs:
         run: |
           images=(
             "ghcr.io/agentic-software-engineers/o3s-bridge:${TAG#v}@${BRIDGE_DIGEST}"
-            "ghcr.io/agentic-software-engineers/o3s-cage:${TAG#v}@${CAGE_DIGEST}"
+            "${CAGE_IMAGE}"
             "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
           )
           images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
@@ -192,12 +210,13 @@ jobs:
             "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst.sha256"
 
   smoke:
-    needs: binaries
+    needs: [binaries, cage]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       attestations: read # read the release's attestation, which the smoke verifies with the command install.sh names
     env:
+      CAGE_IMAGE: ${{ needs.cage.outputs.image }}
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
@@ -219,12 +238,14 @@ jobs:
         with:
           version: v5.8.1
 
-      # require a fresh home on this runner to start the exact images this release pushed, the stack's files being the same in a VM
+      # require a fresh home on this runner to start the pinned cage and the exact tool images this release pushed, the
+      # stack's files being the same in a VM
       - name: Check the pinned images
         run: |
           cd "$(mktemp -d)"
           "${HOME}/.local/bin/o3s-${TAG#v}" init --dangerously-skip-vm >/dev/null
-          for image in o3s-bridge o3s-cage o3s-nri; do
+          grep -Fq "image: ${CAGE_IMAGE}" .devcontainer/compose.yaml
+          for image in o3s-bridge o3s-nri; do
             digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
             grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${TAG#v}@${digest}$" .devcontainer/compose.yaml
           done

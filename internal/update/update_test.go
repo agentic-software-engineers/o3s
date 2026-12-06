@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/update"
 )
 
@@ -198,16 +199,24 @@ func TestApplyLeavesNothingToUpdate(t *testing.T) {
 	}
 }
 
-// A home a binary of an older release wrote names both o3s images the update moves.
-func TestCheckNamesTheImagesAReleaseMoves(t *testing.T) {
-	home.Version = fixture.Version
-	t.Cleanup(func() { home.Version = "dev" })
+// A home written with one cage pin names the cage's move once the binary carries a newer pin, and a newer release
+// with the same pin leaves it in place.
+func TestCheckNamesTheCageAPinMoves(t *testing.T) {
+	before := home.Cage
+	home.Version, home.Cage = fixture.Version, release.Pin{Version: fixture.CageVersion, Digest: fixture.CageDigest}
+	t.Cleanup(func() { home.Version, home.Cage = "dev", before })
 	dir := t.TempDir()
 	// Stop when the home stays unwritten
 	if _, err := home.Init(dir); err != nil {
 		t.Fatalf("Setup: Init() = %v", err)
 	}
 	home.Version = fixture.NewerVersion
+	same, err := update.Check(t.Context(), dir)
+	// Stop when the check fails
+	if err != nil {
+		t.Fatalf("Check() = %v", err)
+	}
+	home.Cage = release.Pin{Version: fixture.NewerCageVersion, Digest: fixture.NewerCageDigest}
 
 	got, err := update.Check(t.Context(), dir)
 
@@ -215,8 +224,12 @@ func TestCheckNamesTheImagesAReleaseMoves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Check() = %v", err)
 	}
-	want := []home.ImageChange{{Name: "o3s-cage", Old: fixture.Version, New: fixture.NewerVersion}}
-	// Require both images named
+	// Require a newer release with the same pin to leave the cage alone
+	if len(same.Images) != 0 {
+		t.Errorf("Check() images at the same pin = %v, want none", same.Images)
+	}
+	want := []home.ImageChange{{Name: "o3s-cage", Old: fixture.CageVersion, New: fixture.NewerCageVersion}}
+	// Require the cage's move named
 	if diff := cmp.Diff(want, got.Images); diff != "" {
 		t.Errorf("Check() images (-want +got):\n%s", diff)
 	}

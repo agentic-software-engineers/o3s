@@ -1,0 +1,44 @@
+name: Cage image
+on:
+  # build a new cage image whenever its definition or its build changes on main
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/cage-image.yaml'
+      - 'images/cage/**'
+  workflow_dispatch:
+
+permissions: {}
+
+# build one cage image at a time, so latest ends on the newest build
+concurrency:
+  group: cage-image
+  cancel-in-progress: false
+
+jobs:
+  # build the image on a native runner per platform, push it with a signed provenance and bill of materials, and tag it
+  # with the moment of its commit, which Renovate then pins in internal/release/cage.env
+  build:
+    uses: docker/github-builder/.github/workflows/build.yml@484676bccc2a2e573625b1b506d935e1224ee334 # v1.21.0
+    permissions:
+      contents: read # read the image's definition
+      id-token: write # sign the attestations with the workflow's identity
+      packages: write # push the image to GHCR
+    with:
+      output: image
+      push: true
+      platforms: linux/amd64,linux/arm64
+      file: images/cage/Dockerfile
+      sbom: true
+      source-date-epoch: commit
+      set-meta-labels: true
+      meta-images: ghcr.io/agentic-software-engineers/o3s-cage
+      meta-tags: |
+        type=raw,value={{commit_date 'YYYY.MM.DD.HHmmss'}}
+        type=raw,value=latest
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}

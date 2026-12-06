@@ -99,14 +99,14 @@ func TestRunWritesTheHomeItRunsIn(t *testing.T) {
 
 // Run hands the digests a release binary carries on to the stack it writes.
 func TestRunPassesTheDigestsOn(t *testing.T) {
-	digests := map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": "sha256:" + strings.Repeat("a", 64)}
+	digests := map[string]string{"ghcr.io/agentic-software-engineers/o3s-bridge": "sha256:" + strings.Repeat("a", 64)}
 	cli.Digests = digests
 	t.Cleanup(func() { cli.Digests, home.Digests = nil, nil })
 
 	cli.Run(t.Context(), []string{"--version"}, cli.Streams{In: strings.NewReader(""), Out: io.Discard, Err: io.Discard})
 
 	// Require the digests in the home package
-	if home.Digests["ghcr.io/agentic-software-engineers/o3s-cage"] != digests["ghcr.io/agentic-software-engineers/o3s-cage"] {
+	if home.Digests["ghcr.io/agentic-software-engineers/o3s-bridge"] != digests["ghcr.io/agentic-software-engineers/o3s-bridge"] {
 		t.Errorf("home.Digests = %v, want %v", home.Digests, digests)
 	}
 }
