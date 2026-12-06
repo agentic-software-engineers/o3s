@@ -55,6 +55,9 @@ func socketDir(t *testing.T) string {
 	return dir
 }
 
+// dialEvery is how often a test dials the service again while the service starts to listen.
+const dialEvery = 10 * time.Millisecond
+
 // serving runs the service over the home's files until the test ends, the host's traffic landing at the server.
 func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x509.CertPool) {
 	t.Helper()
@@ -73,7 +76,6 @@ func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x50
 			Marker:    fixture.Marker,
 			Transport: relay.Unix{Dir: dir},
 			Log:       h.logger(),
-			Poll:      livePoll,
 			Resolver:  resolver{},
 			Roots:     upstreamRoots,
 			Upstream:  nameservers{},
@@ -109,7 +111,7 @@ func dialing(t *testing.T, u relay.Unix, s relay.Service) net.Conn {
 		if time.Now().After(deadline) {
 			t.Fatalf("Setup: Dial(%s) = %v", s, err)
 		}
-		time.Sleep(livePoll)
+		time.Sleep(dialEvery)
 	}
 }
 

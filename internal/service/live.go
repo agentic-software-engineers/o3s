@@ -1,20 +1,20 @@
 package service
 
 import (
-	"context"
 	"log/slog"
 	"os"
-	"sync/atomic"
-	"time"
+	"sync"
 
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
-// Live keeps the latest snapshot of the home's files, and reads them again whenever one of them changes.
+// Live hands every lookup the snapshot of the home's files as they are at that moment: it looks at the files on each
+// lookup and reads them again once one of them changed, so a rule written right before a lookup holds for it.
 type Live struct {
 	files Files
 	log   *slog.Logger
-	cur   atomic.Pointer[Snapshot]
+	mu    sync.Mutex
+	cur   *Snapshot
 	seen  [2]os.FileInfo
 }
 
@@ -22,28 +22,21 @@ type Live struct {
 func NewLive(f Files, log *slog.Logger) *Live {
 	l := &Live{files: f, log: log}
 	l.seen = l.look()
-	l.cur.Store(Load(f, log))
+	l.cur = Load(f, log)
 	return l
 }
 
-// Run looks at the files on every tick until the context ends, and takes a fresh snapshot once one of them changed.
-func (l *Live) Run(ctx context.Context, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	// Look at the files on every tick until the context ends
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		now := l.look()
-		// Take a fresh snapshot once a file changed
-		if changed(l.seen, now) {
-			l.seen = now
-			l.cur.Store(Load(l.files, l.log))
-		}
+// latest hands back the snapshot of the files as they are now, taking a fresh one once a file changed.
+func (l *Live) latest() *Snapshot {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.look()
+	// Take a fresh snapshot once a file changed
+	if changed(l.seen, now) {
+		l.seen = now
+		l.cur = Load(l.files, l.log)
 	}
+	return l.cur
 }
 
 // look reads what each file is right now, nil for a file that is missing.
@@ -66,7 +59,7 @@ func changed(before, now [2]os.FileInfo) bool {
 			return true
 		}
 		// Report a file that was replaced or written
-		if a != nil && (!os.SameFile(a, b) || !a.ModTime().Equal(b.ModTime())) {
+		if a != nil && (!os.SameFile(a, b) || a.Size() != b.Size() || !a.ModTime().Equal(b.ModTime())) {
 			return true
 		}
 	}
@@ -75,15 +68,15 @@ func changed(before, now [2]os.FileInfo) bool {
 
 // Allows reports whether the latest snapshot lets the host through on the port.
 func (l *Live) Allows(host string, port int) bool {
-	return l.cur.Load().Allows(host, port)
+	return l.latest().Allows(host, port)
 }
 
 // Lists reports whether the latest snapshot holds the name.
 func (l *Live) Lists(name string) bool {
-	return l.cur.Load().Lists(name)
+	return l.latest().Lists(name)
 }
 
 // Secret hands back the host's secret in the latest snapshot.
 func (l *Live) Secret(host string) (proxy.Secret, bool) {
-	return l.cur.Load().Secret(host)
+	return l.latest().Secret(host)
 }

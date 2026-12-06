@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -18,9 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 )
-
-// livePoll is how often a test's live view looks for changed files.
-const livePoll = 10 * time.Millisecond
 
 // syncWriter lets the service's goroutines write the log one at a time.
 type syncWriter struct {
@@ -181,62 +177,44 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 	}
 }
 
-// eventually waits for the condition to hold, failing the test once the wait runs out.
-func eventually(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	// Look again until the condition holds or the time runs out
-	for !cond() {
-		// Stop once the time runs out
-		if time.Now().After(deadline) {
-			t.Fatalf("%s within 3s, want it to", what)
-		}
-		time.Sleep(livePoll)
-	}
-}
-
-// live starts a live view of the home that looks for changes on every poll until the test ends.
-func live(t *testing.T, h aHome) *service.Live {
-	t.Helper()
-	l := service.NewLive(h.files, h.logger())
-	go l.Run(t.Context(), livePoll)
-	return l
-}
-
-// A host added to the allowlist on disk is allowed once the live view looks again.
-func TestLiveFollowsAnAllowlistChange(t *testing.T) {
+// A host added to the allowlist on disk is allowed by the next lookup.
+func TestLiveAllowsAHostRightAfterItsWrite(t *testing.T) {
 	h := homeWith(t, nil)
-	l := live(t, h)
+	l := service.NewLive(h.files, h.logger())
 
 	h.allow(t, open(fixture.Host))
 
 	// Require the new host allowed
-	eventually(t, fixture.Host+" allowed", func() bool { return l.Allows(fixture.Host, fixture.Port) })
+	if !l.Allows(fixture.Host, fixture.Port) {
+		t.Errorf("Allows(%s) right after its write = false, want true", fixture.Host)
+	}
 }
 
-// A secret set on disk reaches the host it belongs to once the live view looks again.
-func TestLiveFollowsASecretChange(t *testing.T) {
+// A secret set on disk reaches the host it belongs to with the next lookup.
+func TestLiveHandsOverASecretRightAfterItsWrite(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret)})
-	l := live(t, h)
+	l := service.NewLive(h.files, h.logger())
 
 	h.secrets(t, fixture.Secret+"="+fixture.TokenValue)
 
+	got, _ := l.Secret(fixture.Host)
 	// Require the new value
-	eventually(t, "the new secret value", func() bool {
-		sec, _ := l.Secret(fixture.Host)
-		return sec.Value == fixture.TokenValue
-	})
+	if got.Value != fixture.TokenValue {
+		t.Errorf("Secret(%s) right after its write = %q, want %q", fixture.Host, got.Value, fixture.TokenValue)
+	}
 }
 
-// A config that breaks after start refuses every host from the next look on.
-func TestLiveRefusesEverythingOnceTheConfigBreaks(t *testing.T) {
+// A config that breaks after start refuses every host from the next lookup on.
+func TestLiveRefusesEverythingRightAfterTheConfigBreaks(t *testing.T) {
 	h := homeWith(t, []config.Change{open(fixture.Host)})
-	l := live(t, h)
+	l := service.NewLive(h.files, h.logger())
 
 	_ = os.WriteFile(h.files.Config, []byte("{"), 0o600)
 
 	// Require the host refused
-	eventually(t, fixture.Host+" refused", func() bool { return !l.Allows(fixture.Host, fixture.Port) })
+	if l.Allows(fixture.Host, fixture.Port) {
+		t.Errorf("Allows(%s) right after the config broke = true, want false", fixture.Host)
+	}
 }
 
 // A secret written into the allowlist by hand with its sites left out goes into the header.
