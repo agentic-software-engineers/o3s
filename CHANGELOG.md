@@ -1,5 +1,76 @@
 # Changelog
 
+## [0.9.0-rc.1](https://github.com/agentic-software-engineers/o3s/compare/v0.8.2...v0.9.0-rc.1) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **proxy:** name the CA's files for o3s alone ([#459](https://github.com/agentic-software-engineers/o3s/issues/459))
+* **cli:** name homes and reach them from any folder ([#418](https://github.com/agentic-software-engineers/o3s/issues/418))
+
+### Features
+
+* **cage:** base the cage image on Ubuntu 26.04 ([#428](https://github.com/agentic-software-engineers/o3s/issues/428)) ([eaa6cd4](https://github.com/agentic-software-engineers/o3s/commit/eaa6cd46d8e4920dee3ee07f481cfbcc5de4f806))
+* **cage:** bridge the cage's loopback to the host's sockets ([#353](https://github.com/agentic-software-engineers/o3s/issues/353)) ([12030cd](https://github.com/agentic-software-engineers/o3s/commit/12030cdde8d496e42a84b0760346abdaa11a0b91))
+* **cage:** carry the way out to the containers the cage's Docker runs ([#411](https://github.com/agentic-software-engineers/o3s/issues/411)) ([524be1e](https://github.com/agentic-software-engineers/o3s/commit/524be1e7c93721a96f8351d9361ecb5c0de7e5c9))
+* **cage:** feed the relay's services from the home's files ([#349](https://github.com/agentic-software-engineers/o3s/issues/349)) ([ca9395c](https://github.com/agentic-software-engineers/o3s/commit/ca9395c1fde31ca9ab6311ec918ba8644de77615))
+* **cage:** hand the proxy's CA to the containers inside the cage ([#426](https://github.com/agentic-software-engineers/o3s/issues/426)) ([45ae2ea](https://github.com/agentic-software-engineers/o3s/commit/45ae2eac77a0d75f38c693fc9ff5143f86e23a7c))
+* **cage:** keep one host process per home running ([#351](https://github.com/agentic-software-engineers/o3s/issues/351)) ([c0337ba](https://github.com/agentic-software-engineers/o3s/commit/c0337ba51ffe94ed8c99351755898ed716c4637c))
+* **cage:** name a home's stack with o3s init --name ([#413](https://github.com/agentic-software-engineers/o3s/issues/413)) ([7eb15bf](https://github.com/agentic-software-engineers/o3s/commit/7eb15bf7aa47fd65cde6ba2751577bc770a846b1))
+* **cage:** reach the proxy as proxy.o3s.internal from inside the cage ([#421](https://github.com/agentic-software-engineers/o3s/issues/421)) ([02bc9b8](https://github.com/agentic-software-engineers/o3s/commit/02bc9b8b95c87ff5a2284d70dcb5368cc8aff028))
+* **cage:** run the cage under Sysbox where the engine offers it ([#407](https://github.com/agentic-software-engineers/o3s/issues/407)) ([23dd6e5](https://github.com/agentic-software-engineers/o3s/commit/23dd6e560a4f38ed757592b3a5620b29dd3ff8f2))
+* **cage:** run the cage without a network on the host engine ([#366](https://github.com/agentic-software-engineers/o3s/issues/366)) ([651662c](https://github.com/agentic-software-engineers/o3s/commit/651662c11fce983fe23025934ee030f47b013a0a))
+* **cli:** check that the host runs a VM inside the home's VM ([#325](https://github.com/agentic-software-engineers/o3s/issues/325)) ([cebd078](https://github.com/agentic-software-engineers/o3s/commit/cebd0788112ef9c75a2e7e473c41bcd1828333a3))
+* **cli:** make init ask nothing but its confirmation ([#438](https://github.com/agentic-software-engineers/o3s/issues/438)) ([95c633e](https://github.com/agentic-software-engineers/o3s/commit/95c633efa73c5d939ee080d2762b433ed1f13ac5))
+* **cli:** name homes and reach them from any folder ([#418](https://github.com/agentic-software-engineers/o3s/issues/418)) ([6975a35](https://github.com/agentic-software-engineers/o3s/commit/6975a35e473e54aca4ba3ac93f90a0b3c1ecbd5f))
+* **cli:** open a VM home's cage in VS Code ([#440](https://github.com/agentic-software-engineers/o3s/issues/440)) ([c7ddcfb](https://github.com/agentic-software-engineers/o3s/commit/c7ddcfb169c3bcab28b98efc2c3807909b50a0d4))
+* **cli:** reach a home's VM over SSH through o3s on every system ([#453](https://github.com/agentic-software-engineers/o3s/issues/453)) ([f149149](https://github.com/agentic-software-engineers/o3s/commit/f149149feb43ed37bf9d8405905f5ecdd2368477))
+* **cli:** reach a VM home's cage and files from the host ([#423](https://github.com/agentic-software-engineers/o3s/issues/423)) ([e816749](https://github.com/agentic-software-engineers/o3s/commit/e816749dc623268d4dda1634a32088fb89d294db))
+* **dns:** answer the cage's names through the allowlist ([#346](https://github.com/agentic-software-engineers/o3s/issues/346)) ([d3aecde](https://github.com/agentic-software-engineers/o3s/commit/d3aecdedeb9a01bea4696bef3e974f359089c7a0))
+* **docs:** add the overview page for the central docs ([#369](https://github.com/agentic-software-engineers/o3s/issues/369)) ([77f5dd2](https://github.com/agentic-software-engineers/o3s/commit/77f5dd2575ed9b554dc7d49e4de4c644beab4547))
+* **docs:** name o3s in full in the product switcher ([#370](https://github.com/agentic-software-engineers/o3s/issues/370)) ([eab3d7a](https://github.com/agentic-software-engineers/o3s/commit/eab3d7aa7e850f361de04732d11883d1a8aca7be))
+* **proxy:** refuse private and metadata addresses from the first packet ([#338](https://github.com/agentic-software-engineers/o3s/issues/338)) ([ce2627b](https://github.com/agentic-software-engineers/o3s/commit/ce2627b25cef2d0e13aa8794d6593bcb98884817))
+* **proxy:** serve the allow-list proxy over the relay ([#334](https://github.com/agentic-software-engineers/o3s/issues/334)) ([2f2fc48](https://github.com/agentic-software-engineers/o3s/commit/2f2fc4827173390b5aa9837d987f84333d5cba9c))
+* **proxy:** swap placeholder secrets for their bound host and slot ([#336](https://github.com/agentic-software-engineers/o3s/issues/336)) ([d6670ea](https://github.com/agentic-software-engineers/o3s/commit/d6670eaad07e3e7d5f1e3e27c553f73101cc7fa2))
+* **relay:** carry the cage's connections over vsock ([#461](https://github.com/agentic-software-engineers/o3s/issues/461)) ([c9cc06b](https://github.com/agentic-software-engineers/o3s/commit/c9cc06b1a5406eadcb7ae8245230ae7046780e05))
+* **relay:** carry the cage's connections to o3s over one transport ([#332](https://github.com/agentic-software-engineers/o3s/issues/332)) ([4edad6e](https://github.com/agentic-software-engineers/o3s/commit/4edad6e765b23e2ea8a84e58cae3fa1694a47f36))
+* **relay:** serve a VM's cage from the host over vsock ([#488](https://github.com/agentic-software-engineers/o3s/issues/488)) ([2ac8ca6](https://github.com/agentic-software-engineers/o3s/commit/2ac8ca6ef2a269a89b502059f0c30974bfcab22e))
+* **relay:** serve the VM's services on vsock ports 2411 to 2413 ([#467](https://github.com/agentic-software-engineers/o3s/issues/467)) ([c2a33d8](https://github.com/agentic-software-engineers/o3s/commit/c2a33d806ab2ddb0076c5b347f1e592432b89f0c))
+* **vm:** build the home's base image in CI ([#462](https://github.com/agentic-software-engineers/o3s/issues/462)) ([f831f3d](https://github.com/agentic-software-engineers/o3s/commit/f831f3d8f4469f86bdfe075c79f17624f7af5a84))
+* **vm:** reach the home's VM over SSH on vsock ([#478](https://github.com/agentic-software-engineers/o3s/issues/478)) ([38d46be](https://github.com/agentic-software-engineers/o3s/commit/38d46be6732ea283b290bc6ae3a6998a01ce313a))
+* **vm:** run the home's VM in Cloud Hypervisor with vsock alone ([#475](https://github.com/agentic-software-engineers/o3s/issues/475)) ([1a99501](https://github.com/agentic-software-engineers/o3s/commit/1a99501f7625b83a7c1f8e15616a581a69e64187))
+* **vm:** ship Sysbox in the home's VM ([#405](https://github.com/agentic-software-engineers/o3s/issues/405)) ([83758f5](https://github.com/agentic-software-engineers/o3s/commit/83758f5aec096434b3e9a097c88bc0eb9cdc5285))
+
+
+### Bug Fixes
+
+* **cage:** deliver the shutdown answer before the control socket closes ([#379](https://github.com/agentic-software-engineers/o3s/issues/379)) ([479e860](https://github.com/agentic-software-engineers/o3s/commit/479e8603d39038b0e0e6415fed2e2f681459aa76))
+* **cage:** read whether the cage runs from its own state ([#389](https://github.com/agentic-software-engineers/o3s/issues/389)) ([e1fd65d](https://github.com/agentic-software-engineers/o3s/commit/e1fd65d364f2a4d4024fe867c91e598dea41e4f9))
+* **cage:** start a new host process once the old one lets go of the home ([#391](https://github.com/agentic-software-engineers/o3s/issues/391)) ([58e1c6c](https://github.com/agentic-software-engineers/o3s/commit/58e1c6c77660ed212c18fdfabb4177b939359226))
+* **deps:** update digests ([#470](https://github.com/agentic-software-engineers/o3s/issues/470)) ([b6f8ffd](https://github.com/agentic-software-engineers/o3s/commit/b6f8ffd6a7aacab81584bcf202cf2c32ef8314ed))
+* **deps:** update ghcr.io/mitmproxy/mitmproxy docker tag to v12.3.1 ([#359](https://github.com/agentic-software-engineers/o3s/issues/359)) ([d994d6c](https://github.com/agentic-software-engineers/o3s/commit/d994d6c3649a9f77d636d0c80f7b90de316af07a))
+* **deps:** update go modules (minor) ([#360](https://github.com/agentic-software-engineers/o3s/issues/360)) ([14a0113](https://github.com/agentic-software-engineers/o3s/commit/14a0113e3df3132d6bde1ea7520b9249a2984aa4))
+* **deps:** update go modules (minor) ([#408](https://github.com/agentic-software-engineers/o3s/issues/408)) ([04ab7e1](https://github.com/agentic-software-engineers/o3s/commit/04ab7e1117eec41713362049fd85f55881bde5e7))
+* **deps:** update go modules (patch) ([#355](https://github.com/agentic-software-engineers/o3s/issues/355)) ([60a080e](https://github.com/agentic-software-engineers/o3s/commit/60a080eba9a1ad33c34a67721a4f7d3e51c3e553))
+* **deps:** update go modules (patch) ([#482](https://github.com/agentic-software-engineers/o3s/issues/482)) ([beab93e](https://github.com/agentic-software-engineers/o3s/commit/beab93e1204160e8ba502cd51bc6ab991fb770cc))
+* **deps:** update module charm.land/bubbles/v2 to v2.2.2 ([#380](https://github.com/agentic-software-engineers/o3s/issues/380)) ([b41ede9](https://github.com/agentic-software-engineers/o3s/commit/b41ede92d1694832c418520ad487ecf4b20ad3a4))
+* **deps:** update module charm.land/bubbletea/v2 to v2.1.3 ([#395](https://github.com/agentic-software-engineers/o3s/issues/395)) ([97a781d](https://github.com/agentic-software-engineers/o3s/commit/97a781d9ce870df5ea86c73fc91f1cf20f4eca35))
+* **deps:** update module google.golang.org/grpc to v1.83.1 [security] ([#446](https://github.com/agentic-software-engineers/o3s/issues/446)) ([de05ebe](https://github.com/agentic-software-engineers/o3s/commit/de05ebe90daf79cb6e10a7c76feac8a9c8eaf515))
+* **deps:** update module google.golang.org/grpc to v1.83.2 [security] ([#469](https://github.com/agentic-software-engineers/o3s/issues/469)) ([bfc2710](https://github.com/agentic-software-engineers/o3s/commit/bfc2710eebca756981e9f747419791319d977eeb))
+* **deps:** update ubuntu:24.04 docker digest to 562111b ([#376](https://github.com/agentic-software-engineers/o3s/issues/376)) ([bc62010](https://github.com/agentic-software-engineers/o3s/commit/bc620107ed523663e5a6cc13a743ef8d64c46a78))
+* **deps:** update ubuntu:26.04 docker digest to a8417de ([#479](https://github.com/agentic-software-engineers/o3s/issues/479)) ([83a2f10](https://github.com/agentic-software-engineers/o3s/commit/83a2f10694366f90449145dea9c8918b4a4ee6bf))
+* **proxy:** keep a host's certificate within its CA's time ([#457](https://github.com/agentic-software-engineers/o3s/issues/457)) ([e079795](https://github.com/agentic-software-engineers/o3s/commit/e079795ece1638116d0932aaae1d34422e6c080d))
+* **proxy:** learn a refusal from a hang-up after the handshake ([#473](https://github.com/agentic-software-engineers/o3s/issues/473)) ([83ee294](https://github.com/agentic-software-engineers/o3s/commit/83ee29462d3c6376648a4701b5656da175cc5642))
+* **proxy:** read a client's refusal of the certificate sent in the clear ([#445](https://github.com/agentic-software-engineers/o3s/issues/445)) ([e35abb0](https://github.com/agentic-software-engineers/o3s/commit/e35abb0a4e1ca8830b7e4d06bebd065e45ae28c6))
+* **proxy:** start the proxy's CA as far back as its certificates ([#458](https://github.com/agentic-software-engineers/o3s/issues/458)) ([63d8a94](https://github.com/agentic-software-engineers/o3s/commit/63d8a94388e4e96478c7c3b390f4317c890f36ba))
+* **repo:** keep built binaries out of the repository ([#397](https://github.com/agentic-software-engineers/o3s/issues/397)) ([da40d66](https://github.com/agentic-software-engineers/o3s/commit/da40d66b3e81070e6dc22c22b935182815120da4))
+* **vm:** fit the VM and the cage to the machine they run on ([#491](https://github.com/agentic-software-engineers/o3s/issues/491)) ([ea967ce](https://github.com/agentic-software-engineers/o3s/commit/ea967ce54666787c87a5d72f9dd0d6e4a162ae5e))
+
+
+### Code Refactoring
+
+* **proxy:** name the CA's files for o3s alone ([#459](https://github.com/agentic-software-engineers/o3s/issues/459)) ([e1e1beb](https://github.com/agentic-software-engineers/o3s/commit/e1e1beb0329f96f544cb844839fb04657c50eb26))
+
 ## [0.8.2](https://github.com/hansehart/o3s/compare/v0.8.1...v0.8.2) (2026-11-19)
 
 
