@@ -1,0 +1,131 @@
+name: Cage image
+on:
+  # build a new cage image whenever its definition changes on main
+  push:
+    branches:
+      - main
+    paths:
+      - 'images/cage/**'
+  workflow_dispatch:
+
+permissions: {}
+
+# build one cage image at a time, so each takes the next version in turn
+concurrency:
+  group: cage-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.version.outputs.version }}
+    env:
+      IMAGE: ghcr.io/agentic-software-engineers/o3s-cage
+    steps:
+      # check out the image's definition
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # emulate arm64 so buildx can build the image for Apple Silicon hosts
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      # enable the buildx container driver the multi-platform build uses
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # authenticate to GHCR so the image can be pushed
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # name the build by its day, counting on where the day already holds a build
+      - name: Name the version
+        id: version
+        run: |
+          day="$(date -u +%Y.%m.%d)"
+          version="${day}"
+          n=0
+          while docker buildx imagetools inspect "${IMAGE}:${version}" >/dev/null 2>&1; do
+            n=$((n + 1))
+            version="${day}.${n}"
+          done
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      # build the image for both architectures and push it, its digest the image's own so a pin on it holds
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/cage/Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+          provenance: false
+          sbom: false
+
+      # sign the image's provenance beside it, so a pull can be checked against this build
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      # list each architecture's packages, so a review sees what the build took in
+      - name: List the packages
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/packages"
+          for arch in amd64 arm64; do
+            docker run --rm --platform "linux/${arch}" "${REF}" dpkg-query -W > "${RUNNER_TEMP}/packages/${arch}.txt"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cage-packages-${{ steps.version.outputs.version }}
+          path: ${{ runner.temp }}/packages
+
+  pin:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # act as the release app, so the pin's pull request starts the usual checks
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # write the new pin and propose it, so every release after its merge carries the new cage
+      - name: Propose the pin
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          branch="cage/${VERSION}"
+          sed -i -e "s|^CAGE_DIGEST=.*|CAGE_DIGEST=${DIGEST}|" -e "s|^CAGE_VERSION=.*|CAGE_VERSION=${VERSION}|" internal/release/cage.env
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git add internal/release/cage.env
+          git commit -m "fix(cage): pin the cage image at ${VERSION}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${branch}"
+          gh pr create --base main --head "${branch}" --title "fix(cage): pin the cage image at ${VERSION}" \
+            --body "Pins the cage image this workflow just built, so releases after its merge start it."

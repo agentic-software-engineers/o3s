@@ -135,8 +135,8 @@ func TestInitTurnsAwayAnExistingHome(t *testing.T) {
 	}
 }
 
-// A release writes its own version as the tag of the o3s images, and any other build keeps latest.
-func TestInitPinsTheImagesToTheRelease(t *testing.T) {
+// A release writes its own version as the tag of the cage's tool images, and any other build keeps latest.
+func TestInitTagsTheToolsWithTheRelease(t *testing.T) {
 	tests := []struct {
 		version string
 		tag     string
@@ -157,9 +157,12 @@ func TestInitPinsTheImagesToTheRelease(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ReadFile() = %v", err)
 		}
-		// Require the cage image at the tag
-		if want := "image: " + release.CageImage + ":" + tt.tag + "\n"; !bytes.Contains(data, []byte(want)) {
-			t.Errorf("version %s: compose lacks %s:%s", tt.version, release.CageImage, tt.tag)
+		// Require every tool image at the tag
+		for _, image := range []string{release.BridgeImage, release.NRIImage} {
+			// Report a tool the compose file names at another tag
+			if want := "source: " + image + ":" + tt.tag + "\n"; !bytes.Contains(data, []byte(want)) {
+				t.Errorf("version %s: compose lacks %s:%s", tt.version, image, tt.tag)
+			}
 		}
 	}
 }

@@ -118,10 +118,11 @@ func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 	}
 }
 
-// A binary of a newer release names each o3s image whose tag it moves, and one of the same release names an empty list.
-func TestImagesNamesTheTagsAReleaseMoves(t *testing.T) {
-	home.Version = fixture.Version
-	t.Cleanup(func() { home.Version = "dev" })
+// A binary that carries the home's cage pin leaves the cage in place, and one that carries a newer pin names the
+// cage's move.
+func TestImagesNamesTheCageAPinMoves(t *testing.T) {
+	aRelease(t, fixture.Version, nil)
+	aCage(t, fixture.CageVersion, fixture.CageDigest)
 	dir := anInitializedHome(t)
 
 	same, err := home.Images(dir)
@@ -129,19 +130,19 @@ func TestImagesNamesTheTagsAReleaseMoves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Images() = %v", err)
 	}
-	home.Version = fixture.NewerVersion
+	aCage(t, fixture.NewerCageVersion, fixture.NewerCageDigest)
 	moved, err := home.Images(dir)
 
 	// Stop when the images fail to read
 	if err != nil {
 		t.Fatalf("Images() = %v", err)
 	}
-	// Require the release that wrote the home to leave it unchanged
+	// Require the pin that wrote the home to leave it unchanged
 	if len(same) != 0 {
-		t.Errorf("Images() at the same release = %v, want none", same)
+		t.Errorf("Images() at the same pin = %v, want none", same)
 	}
-	want := []home.ImageChange{{Name: "o3s-cage", Old: fixture.Version, New: fixture.NewerVersion}}
-	// Require both images moved to the new release
+	want := []home.ImageChange{{Name: "o3s-cage", Old: fixture.CageVersion, New: fixture.NewerCageVersion}}
+	// Require the cage moved to the new pin
 	if diff := cmp.Diff(want, moved); diff != "" {
 		t.Errorf("Images() (-want +got):\n%s", diff)
 	}
