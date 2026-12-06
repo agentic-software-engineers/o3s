@@ -48,7 +48,7 @@ services:
       # Java reads its proxy from system properties
       JAVA_TOOL_OPTIONS: -Dhttp.proxyHost=proxy.o3s.internal -Dhttp.proxyPort=3128 -Dhttps.proxyHost=proxy.o3s.internal -Dhttps.proxyPort=3128 -Dhttp.nonProxyHosts=localhost|127.0.0.1
       # git over ssh opens its connection as a tunnel through the proxy
-      GIT_SSH_COMMAND: ssh -o ProxyCommand="o3s-cage connect %h %p"
+      GIT_SSH_COMMAND: ssh -o ProxyCommand="/opt/o3s/o3s-cage connect %h %p"
     volumes:
       # The home, read-only, with its policy and the stack's scripts
       - ../:/home/ubuntu/o3s:ro
@@ -60,6 +60,14 @@ services:
       - ${O3S_PROXY_DIR}/ca.crt:/usr/local/share/ca-certificates/o3s-proxy-ca.crt:ro
       # The host's sockets for the cage, its one way out
       - ${O3S_SOCKETS}:/run/o3s:ro
+      # The bridge to those sockets, read-only from the image it ships in, so a new bridge leaves the cage image as it is
+      - type: image
+        source: ghcr.io/agentic-software-engineers/o3s-bridge:latest
+        target: /opt/o3s
+      # The plugin that hands every container of the engine inside the cage's trust, where that engine looks for plugins
+      - type: image
+        source: ghcr.io/agentic-software-engineers/o3s-nri:latest
+        target: /usr/libexec/docker/nri-plugins
     # Limit ressource usage
     deploy:
       resources:

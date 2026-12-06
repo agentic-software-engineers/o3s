@@ -28,7 +28,9 @@ builds:
       - -trimpath
     ldflags:
       - -s -w -X main.version={{ .Version }}
+      - -X main.bridgeDigest={{ envOrDefault "O3S_BRIDGE_DIGEST" "" }}
       - -X main.cageDigest={{ envOrDefault "O3S_CAGE_DIGEST" "" }}
+      - -X main.nriDigest={{ envOrDefault "O3S_NRI_DIGEST" "" }}
 
 archives:
   # Each binary as it is, named after the platform it runs on

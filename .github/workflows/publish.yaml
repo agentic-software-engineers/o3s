@@ -18,9 +18,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: o3s-bridge
+            context: .
+            file: images/bridge/Dockerfile
           - name: o3s-cage
             context: .
             file: images/cage/Dockerfile
+          - name: o3s-nri
+            context: .
+            file: images/nri/Dockerfile
     steps:
       # check out the repo so the build has the Dockerfile and the bridge's source
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +85,9 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     outputs:
+      bridge: ${{ steps.digests.outputs.bridge }}
       cage: ${{ steps.digests.outputs.cage }}
+      nri: ${{ steps.digests.outputs.nri }}
     permissions:
       contents: write
       id-token: write
@@ -103,10 +111,10 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          for image in cage; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/o3s-${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+          for pair in bridge:o3s-bridge cage:o3s-cage nri:o3s-nri; do
+            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
             echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
-            echo "${image}=${digest}" >> "${GITHUB_OUTPUT}"
+            echo "${pair%%:*}=${digest}" >> "${GITHUB_OUTPUT}"
           done
 
       # build the binaries and their checksums, each carrying the images' digests, and attach them to the release
@@ -116,7 +124,9 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          O3S_BRIDGE_DIGEST: ${{ steps.digests.outputs.bridge }}
           O3S_CAGE_DIGEST: ${{ steps.digests.outputs.cage }}
+          O3S_NRI_DIGEST: ${{ steps.digests.outputs.nri }}
 
       # sign the provenance of every binary, so a download can be checked against this build
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -135,7 +145,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
+      BRIDGE_DIGEST: ${{ needs.binaries.outputs.bridge }}
       CAGE_DIGEST: ${{ needs.binaries.outputs.cage }}
+      NRI_DIGEST: ${{ needs.binaries.outputs.nri }}
     steps:
       # check out the image's definition
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,12 +168,17 @@ jobs:
           gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release" \
             --pattern o3s-linux-amd64 --pattern checksums.txt --pattern install.sh
 
-      # build the image with the cage pulled by the reference the release's o3s pins, then boot it and check what it holds
+      # build the image with the stack's images pulled by the references the release's o3s pins, then boot it and check
+      # what it holds
       - name: Build and check the image
         run: |
-          cage="ghcr.io/agentic-software-engineers/o3s-cage:${TAG#v}@${CAGE_DIGEST}"
-          images/vm/build.sh "${RUNNER_TEMP}/release" "${cage}" "${RUNNER_TEMP}/image"
-          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${cage}"
+          images=(
+            "ghcr.io/agentic-software-engineers/o3s-bridge:${TAG#v}@${BRIDGE_DIGEST}"
+            "ghcr.io/agentic-software-engineers/o3s-cage:${TAG#v}@${CAGE_DIGEST}"
+            "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
+          )
+          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
+          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${images[@]}"
 
       # sign the provenance of the image, so a download can be checked against this build
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -197,14 +214,19 @@ jobs:
       - name: Check the version
         run: test "$("${HOME}/.local/bin/o3s-${TAG#v}" --version)" = "o3s version ${TAG#v}"
 
+      # raise the stack with a Compose that starts the cage anew on a changed mount, which init requires
+      - uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
+        with:
+          version: v5.8.1
+
       # require a fresh home on this runner to start the exact images this release pushed, the stack's files being the same in a VM
       - name: Check the pinned images
         run: |
           cd "$(mktemp -d)"
           "${HOME}/.local/bin/o3s-${TAG#v}" init --dangerously-skip-vm >/dev/null
-          for image in cage; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/o3s-${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
-            grep -q "image: ghcr.io/agentic-software-engineers/o3s-${image}:${TAG#v}@${digest}$" .devcontainer/compose.yaml
+          for image in o3s-bridge o3s-cage o3s-nri; do
+            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+            grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${TAG#v}@${digest}$" .devcontainer/compose.yaml
           done
 
       # require a fresh home on this runner on the latest release to be up to date, which reads the real latest release

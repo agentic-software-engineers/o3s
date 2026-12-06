@@ -4,7 +4,7 @@
 #        check.sh — boot the base image the way a home runs it and check what it holds
 #
 # SYNOPSIS
-#        check.sh <image.raw.zst> <cage-reference>
+#        check.sh <image.raw.zst> <image-reference>...
 #
 # DESCRIPTION
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
@@ -12,7 +12,7 @@
 #        one link to the host. Waits for the ready line on the host's socket for the ready
 #        port, then checks sshd over vsock with the socket systemd binds it to, the links the
 #        guest lists, the container engine with Sysbox, the clock against the hypervisor's, the
-#        cage image and o3s. Prints each check's outcome and fails on any failed check.
+#        stack's images and o3s. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
@@ -28,7 +28,7 @@ READY_PORT=$(sed -n 's/.*VSOCK-CONNECT:2:\([0-9]*\).*/\1/p' "$(dirname "$0")/roo
 READY_TIMEOUT=600
 
 image="$(realpath "$1")"
-cage="$2"
+shift
 work="$(mktemp -d)"
 sock="${work}/vsock.sock"
 failed=0
@@ -146,7 +146,9 @@ chrony_phc() {
 }
 check "chrony is synced to the PHC" chrony_phc
 
-check "the cage image is present" guest docker image inspect --format '{{.Id}}' "${cage}"
+for ref in "$@"; do
+	check "${ref} is present" guest docker image inspect --format '{{.Id}}' "${ref}"
+done
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
 

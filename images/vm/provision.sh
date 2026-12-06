@@ -6,7 +6,7 @@
 # DESCRIPTION
 #        Runs once as root in the build VM, from the payload disk build.sh attaches. Lays the
 #        image's own files over the system, installs the pinned container engine and Sysbox,
-#        the clock daemon and the vsock tool, loads or pulls the cage image, installs o3s for
+#        the clock daemon and the vsock tool, loads or pulls the stack's images, installs o3s for
 #        the VM's user from the release files, and masks the waits for a network. Then hands
 #        the VM to seal.sh, which runs once cloud-init finishes.
 #
@@ -47,11 +47,12 @@ apt-get install -y -q chrony socat
 sed -i 's/^\(server \|pool \|peer \|makestep \)/# &/' /etc/chrony/chrony.conf
 rm -f /etc/chrony/sources.d/*.sources
 
-# Load the cage image this build carries, or pull the published one it names
-if [ -f "${payload}/cage.tar" ]; then
-	docker load -i "${payload}/cage.tar"
-else
-	docker pull "$(cat "${payload}/cage.ref")"
+# Load the images this build carries, and pull the published ones it names
+for archive in "${payload}"/images/*.tar; do
+	[ -f "${archive}" ] && docker load -i "${archive}"
+done
+if [ -f "${payload}/images.ref" ]; then
+	while read -r ref; do docker pull "${ref}"; done < "${payload}/images.ref"
 fi
 
 # Install o3s for the VM's user from the release files, the way a bare machine installs it

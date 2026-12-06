@@ -38,7 +38,7 @@ const startHook = `"initializeCommand": "o3s init"`
 var Digests map[string]string
 
 // images are the images o3s publishes with each release.
-var images = []string{release.CageImage}
+var images = []string{release.BridgeImage, release.CageImage, release.NRIImage}
 
 // Init writes a new home into a folder and hands back the paths it wrote.
 func Init(dir string) ([]string, error) {
