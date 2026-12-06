@@ -5,6 +5,7 @@ package vm_test
 
 import (
 	"encoding/base64"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -104,8 +105,9 @@ func TestTheHomesVM(t *testing.T) {
 
 	t.Run("runs the cage under Sysbox in a user namespace of its own", func(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder .`)
-		// Stop when the stack fails to come up in the VM
+		// Stop when the stack fails to come up in the VM, with the engine's view of it kept
 		if err != nil {
+			keepEngineView(t, dir)
 			t.Fatalf("devcontainer up in the VM = %v\n%s", err, out)
 		}
 		id := regexp.MustCompile(`"containerId":"([0-9a-f]+)"`).FindStringSubmatch(out)
@@ -147,8 +149,9 @@ func TestTheHomesVM(t *testing.T) {
 			// Let the registry the probe asks through, the one every home takes its cage and features from
 			`o3s firewall add ghcr.io --port 443 && `+
 			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container`)
-		// Stop when the stack fails to come up again with its nested engine
+		// Stop when the stack fails to come up again with its nested engine, with the engine's view of it kept
 		if err != nil {
+			keepEngineView(t, dir)
 			t.Fatalf("devcontainer up in the VM with a nested engine = %v\n%s", err, out)
 		}
 		id := regexp.MustCompile(`"containerId":"([0-9a-f]+)"`).FindStringSubmatch(out)
@@ -356,4 +359,50 @@ func exportLogsOnFailure(t *testing.T, dir string) {
 	_ = os.WriteFile(filepath.Join(logs, "host.log"), []byte(host), 0o600)
 	vm, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "o3s", "homes", "o3s", "vm.log"))
 	_ = os.WriteFile(filepath.Join(logs, "vm.log"), vm, 0o600)
+}
+
+// engineView is the script that reads the VM engine's view of the home's stack: its containers, the cage's state, health
+// and log, the engine's recent events, and the stack's own words when it comes up once more. Every step runs under a time
+// limit and goes on whatever the one before it met.
+const engineView = `cd "$HOME/o3s/.devcontainer" || exit 1
+step() { echo "### $*"; timeout 60 "$@" 2>&1; echo "### exit $?"; }
+step docker compose -f compose.yaml ps -a
+step docker ps -a --no-trunc
+for id in $(docker ps -aq --filter label=com.docker.compose.service=cage); do
+  step docker inspect --format '{{json .State}}' "$id"
+  step docker logs --tail 300 "$id"
+done
+step docker events --since 30m --until "$(date +%s)"
+extra="$(ls -t /tmp/devcontainercli-*/docker-compose/*.yml 2>/dev/null | head -n 1)"
+step docker compose -f compose.yaml ${extra:+-f "$extra"} up -d`
+
+// engineViewFile is the file in the run's logs folder that gathers the engine's view of every stack that failed to come up.
+const engineViewFile = "engine.txt"
+
+// keepEngineView keeps the VM engine's view of the home's stack once the stack fails to come up, in the folder the run
+// names for its logs, and in the test's own log where the run names none.
+func keepEngineView(t *testing.T, dir string) {
+	t.Helper()
+	view, _ := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", engineView)
+	logs := os.Getenv(failureLogsSetting)
+	// Show the view right in the test's log where the run keeps no logs folder
+	if logs == "" {
+		t.Logf("the engine's view of the stack:\n%s", view)
+		return
+	}
+	// Note a logs folder that fails to appear, with the view in the test's log
+	if err := os.MkdirAll(logs, 0o700); err != nil {
+		t.Logf("keep the engine's view in %s = %v\n%s", logs, err, view)
+		return
+	}
+	path := filepath.Join(logs, engineViewFile)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	// Note a file that fails to open, with the view in the test's log
+	if err != nil {
+		t.Logf("keep the engine's view in %s = %v\n%s", path, err, view)
+		return
+	}
+	defer f.Close()
+	_, _ = fmt.Fprintf(f, "## %s\n%s\n", t.Name(), view)
+	t.Logf("the engine's view of the stack is in %s", path)
 }
