@@ -47,33 +47,33 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 	return s
 }
 
-// open hands back the allowlist with the hosts whose end time has come left out.
-func (s *Snapshot) open(now time.Time) *config.Config {
+// open hands back the allowlist of a phase with the hosts whose end time has come left out.
+func (s *Snapshot) open(p config.Phase, now time.Time) *config.Config {
 	c := &config.Config{}
-	// Keep each host that is still open
+	// Keep each host the phase needs that is still open
 	for _, h := range s.hosts {
-		// Keep a host whose end time is still ahead, or that stays open for good
-		if !h.Expired(now) {
+		// Keep a host the phase needs whose end time is still ahead, or that stays open for good
+		if h.Needed(p) && !h.Expired(now) {
 			c.Hosts = append(c.Hosts, h)
 		}
 	}
 	return c
 }
 
-// Allows reports whether an open host of the allowlist lets the host through on the port.
-func (s *Snapshot) Allows(host string, port int) bool {
-	return s.open(time.Now()).Allows(host, port)
+// Allows reports whether an open host of the phase's allowlist lets the host through on the port.
+func (s *Snapshot) Allows(p config.Phase, host string, port int) bool {
+	return s.open(p, time.Now()).Allows(p, host, port)
 }
 
-// Lists reports whether an open host of the allowlist holds the name.
-func (s *Snapshot) Lists(name string) bool {
-	return s.open(time.Now()).Lists(name)
+// Lists reports whether an open host of the phase's allowlist holds the name.
+func (s *Snapshot) Lists(p config.Phase, name string) bool {
+	return s.open(p, time.Now()).Lists(p, name)
 }
 
-// Secret hands back the secret of the open entry that names the host, its own first and then the nearest wildcard
-// above it, with the sites the entry names, or the header while it leaves them empty.
-func (s *Snapshot) Secret(host string) (proxy.Secret, bool) {
-	c := s.open(time.Now())
+// Secret hands back the secret of the phase's open entry that names the host, its own first and then the nearest
+// wildcard above it, with the sites the entry names, or the header while it leaves them empty.
+func (s *Snapshot) Secret(p config.Phase, host string) (proxy.Secret, bool) {
+	c := s.open(p, time.Now())
 	h, ok := c.Find(host)
 	// Look for the nearest wildcard where the host lacks an entry of its own
 	for i := strings.IndexByte(host, '.'); !ok && i >= 0; i = nextDot(host, i) {

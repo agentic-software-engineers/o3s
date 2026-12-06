@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
@@ -66,17 +67,28 @@ func changed(before, now [2]os.FileInfo) bool {
 	return false
 }
 
-// Allows reports whether the latest snapshot lets the host through on the port.
-func (l *Live) Allows(host string, port int) bool {
-	return l.latest().Allows(host, port)
+// In hands back the live view of one phase, the policy that phase's proxy and DNS follow.
+func (l *Live) In(p config.Phase) Phase {
+	return Phase{live: l, phase: p}
 }
 
-// Lists reports whether the latest snapshot holds the name.
-func (l *Live) Lists(name string) bool {
-	return l.latest().Lists(name)
+// Phase is the live view of one phase's allowlist and secrets.
+type Phase struct {
+	live  *Live
+	phase config.Phase
 }
 
-// Secret hands back the host's secret in the latest snapshot.
-func (l *Live) Secret(host string) (proxy.Secret, bool) {
-	return l.latest().Secret(host)
+// Allows reports whether the latest snapshot lets the host through on the port in the phase.
+func (v Phase) Allows(host string, port int) bool {
+	return v.live.latest().Allows(v.phase, host, port)
+}
+
+// Lists reports whether the latest snapshot holds the name in the phase.
+func (v Phase) Lists(name string) bool {
+	return v.live.latest().Lists(v.phase, name)
+}
+
+// Secret hands back the host's secret in the phase in the latest snapshot.
+func (v Phase) Secret(host string) (proxy.Secret, bool) {
+	return v.live.latest().Secret(v.phase, host)
 }

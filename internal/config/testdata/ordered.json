@@ -15,9 +15,11 @@
         22,
         443
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     },
     {
       "name": "api.example.com",
@@ -29,18 +31,22 @@
         "header",
         "body"
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     },
     {
       "name": "198.51.100.0/24",
       "ports": [
         443
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     }
   ]
 }

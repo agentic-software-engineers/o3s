@@ -23,7 +23,7 @@ func TestNeedAddsAHostForAFeature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, By: []string{tool}}}
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{tool}}}}
 	// Require the host with its defaults and the feature as its reason
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("hosts (-want +got):\n%s", diff)
@@ -32,7 +32,7 @@ func TestNeedAddsAHostForAFeature(t *testing.T) {
 
 // A host the user already allows keeps its ports, gains the feature's, and lists both reasons.
 func TestNeedJoinsAHostTheUserAllows(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, By: []string{"user"}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
 	err := c.Need(tool, config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"body"}})
 
@@ -40,7 +40,7 @@ func TestNeedJoinsAHostTheUserAllows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secret: fixture.Secret, Inject: []string{"body"}, By: []string{"user", tool}}}
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secret: fixture.Secret, Inject: []string{"body"}, NeededBy: config.NeededBy{Run: []string{"user", tool}}}}
 	// Require the joined host
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("hosts (-want +got):\n%s", diff)
@@ -60,14 +60,14 @@ func TestNeedListsAFeatureOnce(t *testing.T) {
 	}
 
 	// Require the feature listed once
-	if diff := cmp.Diff([]string{tool}, c.Hosts[0].By); diff != "" {
+	if diff := cmp.Diff([]string{tool}, c.Hosts[0].NeededBy.Run); diff != "" {
 		t.Errorf("by (-want +got):\n%s", diff)
 	}
 }
 
 // A host that already carries another secret is turned away and stays as it was.
 func TestNeedTurnsAwayASecondSecret(t *testing.T) {
-	host := config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, By: []string{"user"}}
+	host := config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}}
 	c := aConfigThatAllows(host)
 
 	err := c.Need(tool, config.Change{Name: fixture.Host, Secret: fixture.OtherSecret})
@@ -97,16 +97,16 @@ func TestNeedTurnsAwayAMalformedHost(t *testing.T) {
 // Releasing a feature drops the hosts it alone needs and keeps the rest for their other reasons.
 func TestReleaseDropsWhatTheFeatureAloneNeeds(t *testing.T) {
 	c := aConfigThatAllows(
-		config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, By: []string{tool}},
-		config.Host{Name: fixture.OtherHost, Ports: []int{fixture.OtherPort, fixture.Port}, By: []string{"user", tool}},
-		config.Host{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, By: []string{"user"}},
+		config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{tool}}},
+		config.Host{Name: fixture.OtherHost, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user", tool}}},
+		config.Host{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 	)
 
 	dropped := c.Release(tool)
 
 	want := []config.Host{
-		{Name: fixture.OtherHost, Ports: []int{fixture.OtherPort, fixture.Port}, By: []string{"user"}},
-		{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, By: []string{"user"}},
+		{Name: fixture.OtherHost, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 	}
 	// Require the hosts the others still need
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {

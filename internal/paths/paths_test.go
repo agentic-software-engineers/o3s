@@ -98,10 +98,10 @@ func TestSocketsFollowTheRuntimeFolder(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Setenv("XDG_RUNTIME_DIR", tt.runtime)
 
-			got := []string{paths.Sockets(home), paths.CageSockets(home)}
+			got := []string{paths.Sockets(home), paths.BuildSockets(home), paths.CageSockets(home)}
 
-			// Require the folder and the cage's subfolder in it
-			if diff := cmp.Diff([]string{tt.want, filepath.Join(tt.want, "cage")}, got); diff != "" {
+			// Require the folder with the builds' and the cage's subfolders in it
+			if diff := cmp.Diff([]string{tt.want, filepath.Join(tt.want, "build"), filepath.Join(tt.want, "cage")}, got); diff != "" {
 				t.Errorf("sockets (-want +got):\n%s", diff)
 			}
 		})

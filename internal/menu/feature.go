@@ -355,8 +355,8 @@ func featureFacts(h Home, pkg string) []Fact {
 	// Name every host the feature needs
 	for _, host := range h.Hosts {
 		// Take a host that names the feature among its reasons
-		if slices.Contains(host.By, pkg) {
-			hosts = append(hosts, host.Name)
+		if name, ok := needsFor(host, pkg); ok {
+			hosts = append(hosts, name)
 		}
 	}
 	// Name the hosts the feature needs
@@ -533,8 +533,8 @@ func InstalledRow(f Installed, hosts []config.Host) []string {
 	// Take every host that names the feature among its reasons
 	for _, h := range hosts {
 		// Take a host the feature needs
-		if slices.Contains(h.By, f.Package) {
-			needs = append(needs, h.Name)
+		if name, ok := needsFor(h, f.Package); ok {
+			needs = append(needs, name)
 		}
 	}
 	return []string{f.Tag, path.Dir(f.Package), strings.Join(needs, ", ")}

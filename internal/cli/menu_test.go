@@ -28,7 +28,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 	secretsDir := t.TempDir()
 	t.Setenv("O3S_SECRETS_DIR", secretsDir)
 	settings := fmt.Sprintf(`{"$schema": "./.devcontainer/o3s.schema.json", "stores": [{"id": %q}], "hosts": [
-  {"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "by": ["user"]}
+  {"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "neededBy": {"run": ["user"]}}
 ]}`, fixture.Store, fixture.Host, fixture.Port, fixture.Secret)
 	// Stop when the settings stay unwritten
 	if err := os.WriteFile(filepath.Join(dir, "o3s.json"), []byte(settings), 0o600); err != nil {

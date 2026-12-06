@@ -27,7 +27,7 @@ func TestAllowGivesANewHostItsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Allow(%s) = %v, want it allowed", fixture.Subdomain, err)
 	}
-	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, By: []string{"user"}}}
+	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
 	// Require the defaults on the new host
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("Allow(%s) hosts (-want +got):\n%s", fixture.Subdomain, diff)
@@ -56,7 +56,7 @@ func TestAllowOrdersAndDeduplicatesPorts(t *testing.T) {
 
 // Updating a host replaces the fields given as a whole, keeps the rest, and reports each change.
 func TestAllowUpdatesTheFieldsGivenAndKeepsTheRest(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, By: []string{"user"}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
 	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Ports: []int{fixture.Port, 8443}})
 
@@ -64,7 +64,7 @@ func TestAllowUpdatesTheFieldsGivenAndKeepsTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
 	}
-	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port, 8443}, Secret: fixture.Secret, Inject: []string{"header"}, By: []string{"user"}}}
+	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port, 8443}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
 	// Require the new ports beside the kept secret and inject sites
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("Allow(%s) hosts (-want +got):\n%s", fixture.Subdomain, diff)
@@ -78,7 +78,7 @@ func TestAllowUpdatesTheFieldsGivenAndKeepsTheRest(t *testing.T) {
 // Updating a host a feature brought makes it the user's as well, so removing the feature keeps it.
 func TestAllowAddsTheUserToAFeaturesHost(t *testing.T) {
 	feature := fixture.Store + "/" + fixture.Feature
-	c := aConfigThatAllows(config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, By: []string{feature}})
+	c := aConfigThatAllows(config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{feature}}})
 
 	diffs, err := c.Allow(config.Change{Name: fixture.OtherHost})
 
@@ -87,11 +87,11 @@ func TestAllowAddsTheUserToAFeaturesHost(t *testing.T) {
 		t.Fatalf("Allow(%s) = %v", fixture.OtherHost, err)
 	}
 	// Require the user beside the feature
-	if diff := cmp.Diff([]string{feature, "user"}, c.Hosts[0].By); diff != "" {
+	if diff := cmp.Diff([]string{feature, "user"}, c.Hosts[0].NeededBy.Run); diff != "" {
 		t.Errorf("Allow(%s) by (-want +got):\n%s", fixture.OtherHost, diff)
 	}
 	// Require the report to show who needs the host now
-	if diff := cmp.Diff([]config.Diff{{Field: "by", Old: feature, New: feature + ",user"}}, diffs); diff != "" {
+	if diff := cmp.Diff([]config.Diff{{Field: "neededBy.run", Old: feature, New: feature + ",user"}}, diffs); diff != "" {
 		t.Errorf("Allow(%s) diffs (-want +got):\n%s", fixture.OtherHost, diff)
 	}
 }
@@ -123,7 +123,7 @@ func TestAllowOrdersHostsByApex(t *testing.T) {
 
 // Removing a host the user alone needs takes it off the allowlist.
 func TestRemoveDropsAHostTheUserAloneNeeds(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, By: []string{"user"}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
 	kept, err := c.Remove(fixture.Host)
 
@@ -140,7 +140,7 @@ func TestRemoveDropsAHostTheUserAloneNeeds(t *testing.T) {
 // Removing a host a feature still needs keeps it, and names the feature.
 func TestRemoveKeepsAHostAFeatureStillNeeds(t *testing.T) {
 	feature := fixture.Store + "/" + fixture.Feature
-	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, By: []string{feature, "user"}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{feature, "user"}}})
 
 	kept, err := c.Remove(fixture.Subdomain)
 
@@ -153,14 +153,14 @@ func TestRemoveKeepsAHostAFeatureStillNeeds(t *testing.T) {
 		t.Errorf("Remove(%s) kept (-want +got):\n%s", fixture.Subdomain, diff)
 	}
 	// Require the feature alone to hold the host
-	if diff := cmp.Diff([]string{feature}, c.Hosts[0].By); diff != "" {
+	if diff := cmp.Diff([]string{feature}, c.Hosts[0].NeededBy.Run); diff != "" {
 		t.Errorf("Remove(%s) by (-want +got):\n%s", fixture.Subdomain, diff)
 	}
 }
 
 // Removing a host that features alone brought is turned away, since the features own it.
 func TestRemoveTurnsAwayAHostOnlyFeaturesBrought(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, By: []string{fixture.Store + "/" + fixture.Feature}})
+	c := aConfigThatAllows(config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{fixture.Store + "/" + fixture.Feature}}})
 
 	_, err := c.Remove(fixture.OtherHost)
 
@@ -184,7 +184,7 @@ func TestRemoveTurnsAwayAnUnknownHost(t *testing.T) {
 
 // A change can open a host for good again and take its secret off, the end time, the secret and its sites gone.
 func TestAllowOpensForGoodAndTakesTheSecretOff(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, By: []string{"user"}, Expires: fixture.LongAgoText})
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.LongAgoText})
 
 	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, ForGood: true, NoSecret: true})
 
@@ -192,7 +192,7 @@ func TestAllowOpensForGoodAndTakesTheSecretOff(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
 	}
-	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, By: []string{"user"}}}
+	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
 	// Require the host open for good and free of a secret
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("Allow(%s) hosts (-want +got):\n%s", fixture.Subdomain, diff)
@@ -206,7 +206,7 @@ func TestAllowOpensForGoodAndTakesTheSecretOff(t *testing.T) {
 
 // The allowlist lets a host through on a port it names, by its name or by a wildcard above it.
 func TestAllowsReadsNamesAndWildcards(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 	tests := []struct {
 		host string
 		port int
@@ -220,7 +220,7 @@ func TestAllowsReadsNamesAndWildcards(t *testing.T) {
 	// Check every host and port
 	for _, tt := range tests {
 		// Report a host read otherwise
-		if got := c.Allows(tt.host, tt.port); got != tt.want {
+		if got := c.Allows(config.Run, tt.host, tt.port); got != tt.want {
 			t.Errorf("Allows(%s, %d) = %v, want %v", tt.host, tt.port, got, tt.want)
 		}
 	}
@@ -228,7 +228,7 @@ func TestAllowsReadsNamesAndWildcards(t *testing.T) {
 
 // A name counts as listed on any port, by its own entry or by a wildcard above it, and a wildcard leaves its apex out.
 func TestListsReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 	tests := []struct {
 		name string
 		want bool
@@ -241,7 +241,7 @@ func TestListsReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
 	// Check every name
 	for _, tt := range tests {
 		// Report a name read otherwise
-		if got := c.Lists(tt.name); got != tt.want {
+		if got := c.Lists(config.Run, tt.name); got != tt.want {
 			t.Errorf("Lists(%s) = %v, want %v", tt.name, got, tt.want)
 		}
 	}

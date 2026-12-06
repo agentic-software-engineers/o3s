@@ -80,6 +80,8 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
 	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
+	built, builtErr := throughTheBuildProxy(t, d, name, fixture.OtherHost)
+	unbuilt, _ := throughTheBuildProxy(t, d, name, fixture.Host)
 	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
@@ -114,6 +116,10 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Require the cage's way out through the host, to the listed host alone, before and after a restart
 	if allowedErr != nil || allowed != fixture.Reply || !strings.Contains(refused, "403") || againProxyErr != nil || allowedAgain != fixture.Reply {
 		t.Errorf("through the proxy: listed %q, %v, unlisted %q, listed after a restart %q, %v, want %q, a 403 and %q", allowed, allowedErr, refused, allowedAgain, againProxyErr, fixture.Reply, fixture.Reply)
+	}
+	// Require the builds' way out through the host, to the builds' host alone
+	if builtErr != nil || built != fixture.Reply || !strings.Contains(unbuilt, "403") {
+		t.Errorf("through the builds' proxy: their host %q, %v, the cage's host %q, want %q and a 403", built, builtErr, unbuilt, fixture.Reply)
 	}
 	// Require the host's dns to answer the cage, an unlisted name as missing
 	if dnsErr != nil || missing != dnsmessage.RCodeNameError {

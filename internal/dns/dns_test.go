@@ -283,10 +283,10 @@ func (s *syncWriter) Write(b []byte) (int, error) {
 
 // listing is a policy that holds the fixture's host and the wildcard below the other host.
 func listing() dns.Policy {
-	return &config.Config{Hosts: []config.Host{
-		{Name: fixture.Host, Ports: []int{fixture.Port}},
-		{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}},
-	}}
+	return (&config.Config{Hosts: []config.Host{
+		{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+	}}).In(config.Run)
 }
 
 // askRaw sends the query on the stream and hands back the raw answer.

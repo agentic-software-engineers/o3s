@@ -54,7 +54,9 @@ func check(t *testing.T, schema *jsonschema.Schema, data []byte) error {
 // Every settings file o3s writes passes the schema it ships.
 func TestTheSchemaAcceptsWhatO3sWrites(t *testing.T) {
 	schema := theShippedSchema(t)
-	configs := map[string]config.Config{"every field": anUnorderedConfig(), "a new home": config.New()}
+	build := config.New()
+	_, _ = build.Allow(config.Change{Name: fixture.Host, Phase: config.Build})
+	configs := map[string]config.Config{"a build host": build, "a new home": config.New(), "every field": anUnorderedConfig()}
 	// Check every config in its own home
 	for name, c := range configs {
 		t.Run(name, func(t *testing.T) {
@@ -102,7 +104,7 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var c config.Config
 			_, o3sErr := c.Allow(ch)
-			host := map[string]any{"name": ch.Name, "ports": []int{fixture.Port}, "by": []string{"user"}}
+			host := map[string]any{"name": ch.Name, "ports": []int{fixture.Port}, "neededBy": map[string]any{"run": []string{"user"}}}
 			// Carry the ports the change names
 			if len(ch.Ports) > 0 {
 				host["ports"] = ch.Ports
@@ -127,12 +129,44 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 	}
 }
 
+// The schema and o3s each take a host that a phase needs, and turn away one that every phase leaves out.
+func TestTheSchemaAgreesOnPhases(t *testing.T) {
+	schema := theShippedSchema(t)
+	hosts := map[string]map[string]any{
+		"build alone":         {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"build": []string{"user"}}},
+		"build listed empty":  {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"build": []string{}, "run": []string{"user"}}},
+		"neither phase":       {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{}},
+		"no neededBy":         {"name": fixture.Host, "ports": []int{fixture.Port}},
+		"reason listed twice": {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"run": []string{"user", "user"}}},
+		"run alone":           {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"run": []string{"user"}}},
+		"run and build":       {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"build": []string{"user"}, "run": []string{"user"}}},
+		"run listed empty":    {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"build": []string{"user"}, "run": []string{}}},
+		"unknown phase":       {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"deploy": []string{"user"}}},
+	}
+	// Hand every host to o3s and to the schema
+	for name, host := range hosts {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
+
+			schemaErr := check(t, schema, data)
+
+			// Require both to agree on the host
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
 // The schema turns away keys outside the ones o3s writes.
 func TestTheSchemaTurnsAwayUnknownKeys(t *testing.T) {
 	schema := theShippedSchema(t)
 	files := map[string]string{
 		"top level": `{"stores": [], "hosts": [], "extra": true}`,
-		"host":      fmt.Sprintf(`{"stores": [], "hosts": [{"name": %[1]q, "ports": [%[2]d], "by": ["user"], "extra": true}]}`, fixture.Host, fixture.Port),
+		"host":      fmt.Sprintf(`{"stores": [], "hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}, "extra": true}]}`, fixture.Host, fixture.Port),
 		"store":     fmt.Sprintf(`{"stores": [{"id": %[1]q, "extra": true}], "hosts": []}`, fixture.Store),
 	}
 	// Check every place an unknown key can hide

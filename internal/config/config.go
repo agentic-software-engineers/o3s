@@ -68,9 +68,18 @@ type Host struct {
 	Ports  []int    `json:"ports"`
 	Secret string   `json:"secret,omitempty"`
 	Inject []string `json:"inject,omitempty"`
-	By     []string `json:"by"`
+	// NeededBy lists who needs the host in each phase, the user or a feature by its id.
+	NeededBy NeededBy `json:"neededBy"`
 	// Expires is when the host closes, in UTC with whole seconds, and empty for a host that stays open.
 	Expires string `json:"expires,omitempty"`
+}
+
+// NeededBy lists who needs a host in each phase, and holds a phase only while someone needs the host in it.
+type NeededBy struct {
+	// Build lists who needs the host while features build the cage's image.
+	Build []string `json:"build,omitempty"`
+	// Run lists who needs the host while the cage runs.
+	Run []string `json:"run,omitempty"`
 }
 
 // The words firewall add takes to open a host for good and to take its secret off.
@@ -91,6 +100,8 @@ type Change struct {
 	ForGood bool
 	// NoSecret takes the host's secret off, with the sites it went into.
 	NoSecret bool
+	// Phase is when the host is needed, the run where it is empty.
+	Phase Phase
 }
 
 // New hands back the settings of a new home, with both feature stores and an empty host list.
@@ -112,16 +123,63 @@ func Load(home string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	var c Config
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
+	c, err := decode(data)
 	// Turn away a file that holds anything but the settings o3s writes
-	if err := dec.Decode(&c); err != nil {
+	if err != nil {
 		return Config{}, fmt.Errorf("read %s: %w", File, err)
 	}
 	// Turn away a file whose entries break the rules o3s writes them by
 	if err := c.check(); err != nil {
 		return Config{}, fmt.Errorf("%s %w, %w", File, ErrMalformed, err)
+	}
+	return c, nil
+}
+
+// stored is the settings file as o3s reads it, whose hosts may still name who needs them the way an earlier o3s wrote.
+type stored struct {
+	Config
+	Hosts []storedHost `json:"hosts"`
+}
+
+// storedHost is a host as o3s reads it, who needs it named by phase or, as an earlier o3s wrote, by alone for the run.
+type storedHost struct {
+	Host
+	By       *[]string `json:"by"`
+	NeededBy *NeededBy `json:"neededBy"`
+}
+
+// decode reads the settings file and takes the run's reasons a host lists under by as its reasons for the run, so the
+// next save writes them by phase.
+func decode(data []byte) (Config, error) {
+	var s stored
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	// Hand back a file that holds anything but the settings o3s writes
+	if err := dec.Decode(&s); err != nil {
+		return Config{}, err
+	}
+	c := s.Config
+	c.Hosts = nil
+	// Keep the empty host list a file writes
+	if s.Hosts != nil {
+		c.Hosts = make([]Host, 0, len(s.Hosts))
+	}
+	// Take who needs each host from the field the file names it in
+	for _, sh := range s.Hosts {
+		h := sh.Host
+		// Turn away a host that names who needs it in both shapes at once
+		if sh.By != nil && sh.NeededBy != nil {
+			return Config{}, fmt.Errorf("%w, host %s lists who needs it under both by and neededBy", ErrMalformed, h.Name)
+		}
+		// Read the run's reasons from by, as an earlier o3s wrote them
+		if sh.By != nil {
+			h.NeededBy = NeededBy{Run: *sh.By}
+		}
+		// Read the reasons of each phase
+		if sh.NeededBy != nil {
+			h.NeededBy = *sh.NeededBy
+		}
+		c.Hosts = append(c.Hosts, h)
 	}
 	return c, nil
 }
@@ -156,9 +214,9 @@ func (c Config) check() error {
 		if err := validateHost(h); err != nil {
 			return err
 		}
-		// Name a host that lacks a port or a reason, or that is listed twice
-		if len(h.Ports) == 0 || len(h.By) == 0 || hosts[h.Name] {
-			return fmt.Errorf("host %s lacks a port or a reason, or is listed twice", h.Name)
+		// Name a host that lacks a port or a reason, lists a phase without a reason, or is listed twice
+		if len(h.Ports) == 0 || !needed(h) || !h.NeededBy.listed() || hosts[h.Name] {
+			return fmt.Errorf("host %s lacks a port or a reason, lists a phase without one, or is listed twice", h.Name)
 		}
 		hosts[h.Name] = true
 	}

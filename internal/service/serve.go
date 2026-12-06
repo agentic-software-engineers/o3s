@@ -8,6 +8,9 @@ import (
 	"net"
 	"os"
 
+	"golang.org/x/sync/errgroup"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dns"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -23,6 +26,9 @@ type Options struct {
 	Marker string
 	// Transport carries the cage's connections to the service.
 	Transport relay.Transport
+	// Build carries the connections of the builds that make the cage's image, and the builds go unserved while it is
+	// empty.
+	Build relay.Transport
 	// Log takes the service's log lines.
 	Log *slog.Logger
 	// Resolver finds the addresses of a listed name, and the system's does where it is empty.
@@ -51,15 +57,31 @@ func Serve(ctx context.Context, o Options) error {
 	if err != nil {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
+	g, ctx := errgroup.WithContext(ctx)
+	// Serve the cage on its own transport
+	g.Go(func() error {
+		return servePhase(ctx, o, live.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
+	})
+	// Serve the builds on theirs where the options name one
+	if o.Build != nil {
+		g.Go(func() error {
+			return servePhase(ctx, o, live.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
+		})
+	}
+	return g.Wait()
+}
+
+// servePhase runs one phase's proxy and DNS behind a relay of their own, until the context ends.
+func servePhase(ctx context.Context, o Options, policy Phase, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) error {
 	p := proxy.New(proxy.Options{
-		Policy: live, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log,
-		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: live.Secret,
+		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log,
+		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secret,
 	})
 	defer p.Close()
-	d := dns.New(dns.Options{Policy: live, Upstream: o.Upstream, Log: o.Log})
-	r := relay.New(o.Transport)
-	_ = r.Handle(relay.Proxy, p.Handle)
-	_ = r.Handle(relay.DNS, d.Handle)
+	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log})
+	r := relay.New(t)
+	_ = r.Handle(proxyService, p.Handle)
+	_ = r.Handle(dnsService, d.Handle)
 	return r.Serve(ctx)
 }
 

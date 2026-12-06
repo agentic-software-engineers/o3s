@@ -18,9 +18,9 @@ func anUnorderedConfig() config.Config {
 	return config.Config{
 		Stores: []config.Store{{ID: fixture.AbsentStore}, {ID: fixture.Store}},
 		Hosts: []config.Host{
-			{Name: fixture.Range, Ports: []int{fixture.Port}, By: []string{"user"}},
-			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, By: []string{"user"}},
-			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, By: []string{"user"}},
+			{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
 	}
 }
@@ -39,6 +39,30 @@ func TestSaveWritesOneStableShape(t *testing.T) {
 	want, _ := os.ReadFile(filepath.Join("testdata", "ordered.json"))
 	got, _ := os.ReadFile(filepath.Join(home, config.File))
 	// Require the exact bytes, since the shape is what keeps a diff to one change
+	if diff := cmp.Diff(string(want), string(got)); diff != "" {
+		t.Errorf("Save(%q) wrote (-want +got):\n%s", home, diff)
+	}
+}
+
+// Loading a file an earlier o3s wrote takes the hosts' by lists as the run's reasons, and the next save writes them
+// by phase.
+func TestSaveRewritesByAsTheRunsNeededBy(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	// Stop when the home with the earlier file stays unwritten
+	if err := os.CopyFS(home, os.DirFS(filepath.Join("testdata", "by"))); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	c, loadErr := config.Load(home)
+	saveErr := c.Save(home)
+
+	// Stop when the earlier file stays unread or the new one unwritten
+	if loadErr != nil || saveErr != nil {
+		t.Fatalf("Load(%q) = %v, Save() = %v", home, loadErr, saveErr)
+	}
+	want, _ := os.ReadFile(filepath.Join("testdata", "ordered.json"))
+	got, _ := os.ReadFile(filepath.Join(home, config.File))
+	// Require the shape o3s writes today, each host needed for the run by whom by named
 	if diff := cmp.Diff(string(want), string(got)); diff != "" {
 		t.Errorf("Save(%q) wrote (-want +got):\n%s", home, diff)
 	}
@@ -111,14 +135,21 @@ func TestNewOffersBothStoresAndNoHost(t *testing.T) {
 // entry that breaks one.
 func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 	files := map[string]string{
-		"port past the range": fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": ["user"]}]}`, fixture.Host, fixture.BadPort),
-		"uppercase host":      fmt.Sprintf(`{"hosts": [{"name": "Example.com", "ports": [%[1]d], "by": ["user"]}]}`, fixture.Port),
-		"inject alone":        fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "inject": ["header"], "by": ["user"]}]}`, fixture.Host, fixture.Port),
-		"no port":             fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "by": ["user"]}]}`, fixture.Host),
-		"nobody needs it":     fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": []}]}`, fixture.Host, fixture.Port),
-		"host listed twice":   fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": ["user"]}, {"name": %[1]q, "ports": [%[3]d], "by": ["user"]}]}`, fixture.Host, fixture.Port, fixture.OtherPort),
-		"store without an id": `{"stores": [{"id": ""}], "hosts": []}`,
-		"store listed twice":  fmt.Sprintf(`{"stores": [{"id": %[1]q}, {"id": %[1]q}], "hosts": []}`, fixture.Store),
+		"build listed empty":    fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"build": [], "run": ["user"]}}]}`, fixture.Host, fixture.Port),
+		"by beside neededBy":    fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": ["user"], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
+		"by listed empty":       fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": []}]}`, fixture.Host, fixture.Port),
+		"host listed twice":     fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}, {"name": %[1]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.OtherPort),
+		"inject alone":          fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "inject": ["header"], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
+		"neither phase":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {}}]}`, fixture.Host, fixture.Port),
+		"no port":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "neededBy": {"run": ["user"]}}]}`, fixture.Host),
+		"nobody named":          fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d]}]}`, fixture.Host, fixture.Port),
+		"port past the range":   fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.BadPort),
+		"reason listed twice":   fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user", "user"]}}]}`, fixture.Host, fixture.Port),
+		"reason without a name": fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": [""]}}]}`, fixture.Host, fixture.Port),
+		"run listed empty":      fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"build": ["user"], "run": []}}]}`, fixture.Host, fixture.Port),
+		"uppercase host":        fmt.Sprintf(`{"hosts": [{"name": "Example.com", "ports": [%[1]d], "neededBy": {"run": ["user"]}}]}`, fixture.Port),
+		"store without an id":   `{"stores": [{"id": ""}], "hosts": []}`,
+		"store listed twice":    fmt.Sprintf(`{"stores": [{"id": %[1]q}, {"id": %[1]q}], "hosts": []}`, fixture.Store),
 	}
 	// Check every broken file in its own home
 	for name, content := range files {

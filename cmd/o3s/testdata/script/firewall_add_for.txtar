@@ -47,7 +47,7 @@ stdout '^Allowed '${SUBDOMAIN@R}':443, with '${SECRET@R}' in header, expired$'
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [],
   "hosts": [
-    {"name": "example.org", "ports": [443], "by": ["registry.example.com/features/tool", "user"]}
+    {"name": "example.org", "ports": [443], "neededBy": {"run": ["registry.example.com/features/tool", "user"]}}
   ]
 }
 -- expired.json --
@@ -55,6 +55,6 @@ stdout '^Allowed '${SUBDOMAIN@R}':443, with '${SECRET@R}' in header, expired$'
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [],
   "hosts": [
-    {"name": "api.example.com", "ports": [443], "by": ["user"], "expires": "2000-01-01T00:00:00Z"}
+    {"name": "api.example.com", "ports": [443], "neededBy": {"run": ["user"]}, "expires": "2000-01-01T00:00:00Z"}
   ]
 }

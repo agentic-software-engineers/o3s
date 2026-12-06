@@ -1,0 +1,44 @@
+# A host the builds need opens for them alone, the cage left out
+exec o3s firewall add $OTHER_HOST --build
+stdout '^Allowed '${OTHER_HOST@R}':'$PORT' for the builds$'
+! stderr .
+cmp o3s.json want.json
+
+# The listing marks who needs the host for the builds
+exec o3s firewall
+stdout '^'${OTHER_HOST@R}' .* user \(build\)$'
+
+# --json names who needs the host for the builds apart from the cage
+exec o3s firewall --json
+stdout '"build": \['
+
+# The same host opened for the cage as well serves both
+exec o3s firewall add $OTHER_HOST
+stdout '^Allowed '${OTHER_HOST@R}':'$PORT' for the cage and the builds$'
+
+# Removing the host takes the user off both
+exec o3s firewall rm $OTHER_HOST --yes
+stdout '^Removed '${OTHER_HOST@R}'$'
+exec o3s firewall --json
+! stdout ${OTHER_HOST@R}
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
+-- want.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [
+    {
+      "name": "example.org",
+      "ports": [
+        443
+      ],
+      "neededBy": {
+        "build": [
+          "user"
+        ]
+      }
+    }
+  ]
+}

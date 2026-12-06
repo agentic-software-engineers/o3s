@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -26,13 +27,13 @@ func narrows(old, next string) bool {
 
 // consequences names what a sooner end does to a host and to everyone who needs it.
 func consequences(out io.Writer, h config.Host, forValue, next string, now time.Time) {
-	needed := words.JoinAnd(h.By)
+	needed := words.JoinAnd(menu.NeededBy(h))
 	// Name the end a host that stays open would get, for everyone who needs it
 	if h.Expires == "" {
 		fmt.Fprintf(out, "%s is allowed with no end time, needed by %s.\n", h.Name, needed)
 		whom := ""
 		// Name that the end reaches every one of several who need the host
-		if len(h.By) > 1 {
+		if len(menu.NeededBy(h)) > 1 {
 			whom = " for all of them"
 		}
 		fmt.Fprintf(out, "With --for %s it closes at %s%s.\n", forValue, config.ClosesAt(next, now), whom)

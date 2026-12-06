@@ -116,7 +116,7 @@ func proxying(t *testing.T, hosts ...config.Host) (*proxy.Proxy, *upstreams, *by
 	u := newUpstreams()
 	var log bytes.Buffer
 	p := proxy.New(proxy.Options{
-		Policy:   &config.Config{Hosts: hosts},
+		Policy:   (&config.Config{Hosts: hosts}).In(config.Run),
 		Dial:     u.dial,
 		Resolver: u,
 		Log:      slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil)),
@@ -194,7 +194,7 @@ func replying(t *testing.T, tlsOn bool) *httptest.Server {
 
 // listed is the host the allowlist lets through on the ports.
 func listed(ports ...int) config.Host {
-	return config.Host{Name: fixture.Host, Ports: ports}
+	return config.Host{Name: fixture.Host, Ports: ports, NeededBy: config.NeededBy{Run: []string{"user"}}}
 }
 
 // get fetches the address and hands back its status and body.

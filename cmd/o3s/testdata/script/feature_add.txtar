@@ -4,7 +4,7 @@ env 'TOKEN=$TOKEN'
 cmpenv stdout added.txt
 stderr '^warning: EXAMPLE_TOKEN waits for its value: echo "\$TOKEN" \| o3s secret add EXAMPLE_TOKEN$'
 cmpenv .devcontainer/devcontainer.json want.jsonc
-grep '"by": \[\n +"user",\n +"'${REGISTRY@R}'/features/tool"' o3s.json
+grep '"run": \[\n +"user",\n +"'${REGISTRY@R}'/features/tool"' o3s.json
 grep '"ports": \[\n +22,\n +443' o3s.json
 ! exists docker.log
 
@@ -38,7 +38,7 @@ stderr 'invalid feature "tool"'
 stderr 'for usage'
 
 -- o3s.json --
-{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.com", "ports": [22], "by": ["user"]}]}
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.com", "ports": [22], "neededBy": {"run": ["user"]}}]}
 -- .devcontainer/devcontainer.json --
 {
     // Additional software layered onto the o3s image

@@ -7,7 +7,7 @@ cmp stdout want.txt
 exec o3s firewall --json
 stdout '"allowed": \['
 stdout '"host": "example.com"'
-stdout '"by": \['
+stdout '"neededBy": {'
 
 # A word the firewall takes no action by is a usage error
 ! exec o3s firewall nosuch
@@ -18,12 +18,12 @@ stderr 'unknown command "nosuch" for "o3s firewall"'
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [],
   "hosts": [
-    {"name": "example.com", "ports": [22, 443], "by": ["user"], "expires": "2020-01-01T00:00:00Z"},
-    {"name": "api.example.com", "ports": [443], "secret": "EXAMPLE_TOKEN", "inject": ["header"], "by": ["registry.example.com/features/tool"]}
+    {"name": "example.com", "ports": [22, 443], "neededBy": {"run": ["user"]}, "expires": "2020-01-01T00:00:00Z"},
+    {"name": "api.example.com", "ports": [443], "secret": "EXAMPLE_TOKEN", "inject": ["header"], "neededBy": {"run": ["registry.example.com/features/tool"]}}
   ]
 }
 -- want.txt --
-HOST             PORTS   CLOSES    SECRET           BY
+HOST             PORTS   CLOSES    SECRET           NEEDED BY
 example.com      22,443  expired                    user
 api.example.com  443     for good  EXAMPLE_TOKEN !  registry.example.com/features/tool
 

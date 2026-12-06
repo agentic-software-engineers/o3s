@@ -31,7 +31,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "ports", "by"],
+        "required": ["name", "ports", "neededBy"],
         "properties": {
           "name": {
             "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address or an IPv4 range.",
@@ -59,12 +59,27 @@
             "uniqueItems": true,
             "items": { "enum": ["header", "query", "body"] }
           },
-          "by": {
-            "description": "Who needs this host, the user or a feature by its id.",
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": { "type": "string", "minLength": 1 }
+          "neededBy": {
+            "description": "Who needs this host in each phase, the user or a feature by its id. A host needs at least one phase.",
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "build": {
+                "description": "Who needs this host while features build the cage's image.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "run": {
+                "description": "Who needs this host while the cage runs.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
           },
           "expires": {
             "description": "When the host closes, in UTC with whole seconds. The host process stops admitting it at that moment, and o3s firewall prune removes it afterwards.",

@@ -77,8 +77,8 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 	// Show the host's facts and what the user can do with it
 	if !a.has("action") {
 		actions := []Option{{Value: changePorts, Label: "Change ports"}, {Value: changeEnd, Label: "Set an end time"}, {Value: changeSecret, Label: "Change secret"}}
-		// Offer the removal of a host the user added
-		if slices.Contains(host.By, "user") {
+		// Offer the removal of a host the user added for either phase
+		if slices.Contains(host.NeededBy.Build, "user") || slices.Contains(host.NeededBy.Run, "user") {
 			actions = append(actions, Option{Value: remove, Label: "Remove"})
 		}
 		return detail(name, hostFacts(h, host), actions...), false
@@ -330,7 +330,7 @@ func allowSummary(a Answers, hosts []string) string {
 // removeLines names what removing a host does, and who keeps it open where features still need it.
 func removeLines(h Home, name string) []string {
 	host, _ := (&config.Config{Hosts: h.Hosts}).Find(name)
-	others := slices.DeleteFunc(slices.Clone(host.By), func(b string) bool { return b == "user" })
+	others := slices.DeleteFunc(NeededBy(host), func(b string) bool { return b == "user" || b == "user"+buildMark })
 	// Name the features that keep the host open
 	if len(others) > 0 {
 		return []string{fmt.Sprintf("~ %s stays open, still needed by %s", name, words.JoinAnd(others))}
@@ -369,7 +369,7 @@ func hostFacts(h Home, host config.Host) []Fact {
 		{Label: "Ports", Value: config.JoinPorts(host.Ports)},
 		{Label: "Closes", Value: words.Or(config.Until(host.Expires, h.Now), "for good")},
 		{Label: "Secret", Value: secret},
-		{Label: "Needed by", Value: words.JoinAnd(host.By)},
+		{Label: "Needed by", Value: words.JoinAnd(NeededBy(host))},
 	}
 }
 
@@ -388,7 +388,7 @@ func spoken(d time.Duration) string {
 }
 
 // HostHeader labels a host's row, piped and in the firewall's view.
-var HostHeader = []string{"HOST", "PORTS", "CLOSES", "SECRET", "BY"}
+var HostHeader = []string{"HOST", "PORTS", "CLOSES", "SECRET", "NEEDED BY"}
 
 // HostRow is how a host shows in a row of the firewall, piped or in its view: its ports, when it closes, its secret
 // marked while it waits for a value, and who needs it.
@@ -398,7 +398,34 @@ func HostRow(host config.Host, waiting bool, now time.Time) []string {
 	if waiting {
 		secret += " !"
 	}
-	return []string{config.JoinPorts(host.Ports), words.Or(config.Until(host.Expires, now), "for good"), secret, strings.Join(host.By, ", ")}
+	return []string{config.JoinPorts(host.Ports), words.Or(config.Until(host.Expires, now), "for good"), secret, strings.Join(NeededBy(host), ", ")}
+}
+
+// buildMark follows a reason that needs a host while features build the cage's image.
+const buildMark = " (build)"
+
+// NeededBy lists who needs a host, those who need it while the cage runs first and then those who need it while
+// features build the cage's image, marked as such.
+func NeededBy(host config.Host) []string {
+	out := slices.Clone(host.NeededBy.Run)
+	// Mark every reason the build has
+	for _, b := range host.NeededBy.Build {
+		out = append(out, b+buildMark)
+	}
+	return out
+}
+
+// needsFor reports whether a host names a reason in any phase, and marks a host the reason needs for the build alone.
+func needsFor(host config.Host, reason string) (string, bool) {
+	// Take a host the reason needs while the cage runs
+	if slices.Contains(host.NeededBy.Run, reason) {
+		return host.Name, true
+	}
+	// Take a host the reason needs while features build, marked as such
+	if slices.Contains(host.NeededBy.Build, reason) {
+		return host.Name + buildMark, true
+	}
+	return "", false
 }
 
 // SecretHeader labels a secret's row, piped and in the secret view.

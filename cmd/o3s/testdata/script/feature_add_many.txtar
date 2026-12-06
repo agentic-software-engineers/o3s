@@ -26,7 +26,7 @@ stderr 'for usage'
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
 -- other.json --
-{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.com", "ports": [443], "secret": "OTHER_TOKEN", "inject": ["header"], "by": ["user"]}]}
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.com", "ports": [443], "secret": "OTHER_TOKEN", "inject": ["header"], "neededBy": {"run": ["user"]}}]}
 -- .devcontainer/devcontainer.json --
 {
     "features": {},

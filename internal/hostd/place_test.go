@@ -84,3 +84,17 @@ func TestPlaceKeepsTheCageSocketsApart(t *testing.T) {
 		t.Errorf("PlaceOf = %+v, %v, cage folder %v, want the cage folder inside %q and the control socket beside it", p, err, statErr, p.Sockets)
 	}
 }
+
+// The builds' sockets go into a folder of their own inside the sockets folder, apart from the cage's.
+func TestPlaceKeepsTheBuildSocketsApart(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
+	t.Setenv("XDG_STATE_HOME", shortDir(t))
+
+	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
+
+	info, statErr := os.Stat(p.Build)
+	// Require the builds' folder inside the sockets folder, standing, apart from the cage's
+	if err != nil || statErr != nil || !info.IsDir() || filepath.Dir(p.Build) != p.Sockets || p.Build == p.Cage {
+		t.Errorf("PlaceOf = %+v, %v, build folder %v, want a folder of its own inside %q", p, err, statErr, p.Sockets)
+	}
+}

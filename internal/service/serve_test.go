@@ -3,10 +3,12 @@
 package service_test
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
+	"fmt"
 	"io"
 	"math"
 	"net"
@@ -19,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
@@ -61,12 +64,21 @@ const dialEvery = 10 * time.Millisecond
 // serving runs the service over the home's files until the test ends, the host's traffic landing at the server.
 func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x509.CertPool) {
 	t.Helper()
+	run, _, roots := servingBoth(t, h, upstream)
+	return run, roots
+}
+
+// servingBoth runs the service over the home's files for the cage and for the builds, each on sockets of its own,
+// until the test ends, the host's traffic landing at the server.
+func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build relay.Unix, roots *x509.CertPool) {
+	t.Helper()
 	ca, roots := certtest.CA(t)
 	caFile := filepath.Join(t.TempDir(), "ca.pem")
 	_ = os.WriteFile(caFile, certtest.PEM(t, ca), 0o600)
 	upstreamRoots := x509.NewCertPool()
 	upstreamRoots.AddCert(upstream.Certificate())
 	dir := socketDir(t)
+	buildDir := socketDir(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
@@ -75,6 +87,7 @@ func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x50
 			CA:        caFile,
 			Marker:    fixture.Marker,
 			Transport: relay.Unix{Dir: dir},
+			Build:     relay.Unix{Dir: buildDir},
 			Log:       h.logger(),
 			Resolver:  resolver{},
 			Roots:     upstreamRoots,
@@ -92,7 +105,7 @@ func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x50
 			t.Errorf("Serve = %v, want a clean stop", err)
 		}
 	})
-	return relay.Unix{Dir: dir}, roots
+	return relay.Unix{Dir: dir}, relay.Unix{Dir: buildDir}, roots
 }
 
 // dialing reaches the service's socket once the service listens on it.
@@ -169,5 +182,43 @@ func TestServeAnswersTheCagesLookups(t *testing.T) {
 	// Require the refused name answered as missing
 	if err != nil || m.Unpack(answer) != nil || m.RCode != dnsmessage.RCodeNameError {
 		t.Errorf("lookup of %s = %v, %v, want NXDOMAIN", fixture.RefusedName, m.RCode, err)
+	}
+}
+
+// connectStatus asks the proxy behind the connection for a tunnel to the host's HTTPS port, and hands back the status
+// it answers with.
+func connectStatus(t *testing.T, c net.Conn, host string) int {
+	t.Helper()
+	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = fmt.Fprintf(c, "CONNECT %s:%d HTTP/1.1\r\nHost: %s:%d\r\n\r\n", host, fixture.Port, host, fixture.Port)
+	resp, err := http.ReadResponse(bufio.NewReader(c), &http.Request{Method: http.MethodConnect})
+	// Stop when the proxy answers with something other than a response
+	if err != nil {
+		t.Fatalf("CONNECT %s = %v", host, err)
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+// The builds reach the hosts the build needs on their own proxy socket, and the cage reaches the hosts it needs on its
+// own, each phase closed to the other's hosts.
+func TestServeKeepsTheBuildAndTheCageApart(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	build := open(fixture.OtherHost)
+	build.Phase = config.Build
+	h := homeWith(t, []config.Change{open(fixture.Host), build})
+	run, builds, _ := servingBoth(t, h, upstream)
+
+	got := map[string][2]int{}
+	// Ask each phase's proxy for each host
+	for _, host := range []string{fixture.Host, fixture.OtherHost} {
+		got[host] = [2]int{connectStatus(t, dialing(t, builds, relay.BuildProxy), host), connectStatus(t, dialing(t, run, relay.Proxy), host)}
+	}
+
+	want := map[string][2]int{fixture.Host: {http.StatusForbidden, http.StatusOK}, fixture.OtherHost: {http.StatusOK, http.StatusForbidden}}
+	// Require each host open in its own phase alone
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("CONNECT status through the build and the cage (-want +got):\n%s", diff)
 	}
 }

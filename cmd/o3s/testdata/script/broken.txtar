@@ -6,5 +6,5 @@ stderr 'port 70000'
 
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [
-  {"name": "example.com", "ports": [70000], "by": ["user"]}
+  {"name": "example.com", "ports": [70000], "neededBy": {"run": ["user"]}}
 ]}

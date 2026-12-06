@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Need opens a host for a feature and lists the feature among the host's reasons. A host the
+// Need opens a host for a feature and lists the feature among the host's reasons in the change's phase. A host the
 // allowlist holds keeps its ports and gains the feature's, and a clash of secrets leaves it as it was.
 func (c *Config) Need(by string, ch Change) error {
 	// Turn away a host that breaks a rule of a single field
@@ -14,8 +14,8 @@ func (c *Config) Need(by string, ch Change) error {
 	}
 	ch.Ports = normalPorts(ch.Ports)
 	ch.Inject = normalInject(ch.Inject)
-	want := newHost(ch)
-	want.By = []string{by}
+	p := phaseOf(ch)
+	want := setReasons(newHost(Change{Name: ch.Name, Ports: ch.Ports, Secret: ch.Secret, Inject: ch.Inject, Phase: p}), p, []string{by})
 	// Turn away a host whose fields contradict each other
 	if err := validateHost(want); err != nil {
 		return err
@@ -37,25 +37,25 @@ func (c *Config) Need(by string, ch Change) error {
 	if want.Secret != "" {
 		h.Secret, h.Inject = want.Secret, normalInject(append(slices.Clone(h.Inject), want.Inject...))
 	}
-	// List the feature among the host's reasons once
-	if !slices.Contains(h.By, by) {
-		h.By = append(slices.Clone(h.By), by)
-	}
+	h = withReason(h, p, by)
 	// Keep the host open for good, since a feature needs it for as long as it is installed
 	h.Expires = ""
 	c.Hosts[i] = h
 	return nil
 }
 
-// Release takes a feature off every host and hands back the hosts it drops once they are left unneeded.
+// Release takes a feature off every host in every phase and hands back the hosts it drops once they are left unneeded.
 func (c *Config) Release(by string) []string {
 	var dropped []string
 	kept := c.Hosts[:0:0]
 	// Take the feature off every host
 	for _, h := range c.Hosts {
-		h.By = slices.DeleteFunc(slices.Clone(h.By), func(b string) bool { return b == by })
+		// Take the feature off every phase
+		for _, p := range Phases {
+			h = withoutReason(h, p, by)
+		}
 		// Drop a host left unneeded
-		if len(h.By) == 0 {
+		if !needed(h) {
 			dropped = append(dropped, h.Name)
 			continue
 		}

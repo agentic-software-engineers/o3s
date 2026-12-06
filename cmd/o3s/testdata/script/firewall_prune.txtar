@@ -19,7 +19,7 @@ stdout '^No expired host$'
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [],
   "hosts": [
-    {"name": "example.com", "ports": [443], "by": ["user"]},
-    {"name": "old.example.com", "ports": [443], "by": ["user"], "expires": "2020-01-01T00:00:00Z"}
+    {"name": "example.com", "ports": [443], "neededBy": {"run": ["user"]}},
+    {"name": "old.example.com", "ports": [443], "neededBy": {"run": ["user"]}, "expires": "2020-01-01T00:00:00Z"}
   ]
 }

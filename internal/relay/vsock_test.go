@@ -13,7 +13,7 @@ func TestVsockPortGivesEachServiceItsOwnPort(t *testing.T) {
 	taken := map[uint32]relay.Service{}
 
 	// Look up the port of every service
-	for _, s := range []relay.Service{relay.Ready, relay.Proxy, relay.DNS, relay.SSH} {
+	for _, s := range []relay.Service{relay.BuildDNS, relay.BuildProxy, relay.DNS, relay.Proxy, relay.Ready, relay.SSH} {
 		port, err := relay.VsockPort(s)
 
 		// Report a service that lacks a port, a privileged port, or a port another service holds
