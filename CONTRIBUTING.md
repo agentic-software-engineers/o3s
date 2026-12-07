@@ -6,6 +6,7 @@
 - **Commits** start with the kind of change and a scope from `.github/tools/commitlint.json`, followed by a short summary.
 - **Descriptions** of pull requests and issues stay slim and minimal, about 2–3 sentences on average.
 - **Updates** of dependencies arrive from the Renovate bot, one pull request per update.
+- **Agents** leave no mark of their own, so `.claude/settings.json` keeps Claude Code's trailer and pull request line out of what they write.
 
 ## Code
 
