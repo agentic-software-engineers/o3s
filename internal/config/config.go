@@ -49,6 +49,8 @@ type Config struct {
 	AppArmorProfile string `json:"appArmorProfile,omitempty"`
 	// Isolation opts the home out of its VM where it reads process, so the stack shares the kernel of the machine it runs on.
 	Isolation string `json:"isolation,omitempty"`
+	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
+	OCSF bool `json:"ocsf,omitempty"`
 }
 
 // Unconfined is the one value of AppArmorProfile, the opt-out from the cage's own profile.

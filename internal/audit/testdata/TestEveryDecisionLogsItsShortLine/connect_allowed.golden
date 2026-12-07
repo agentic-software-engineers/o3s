@@ -1,0 +1,1 @@
+NET:OPEN ALLOWED example.com:443 [rule:example.com phase:run]

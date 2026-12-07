@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -21,8 +22,10 @@ const (
 	Body = "body"
 )
 
-// Secret is the value a host carries and the sites it carries it in.
+// Secret is the value a host carries, its name and the sites it carries it in.
 type Secret struct {
+	// Name names the secret, which a record of its use carries in place of the value.
+	Name string
 	// Value is the real secret, empty while it waits to be filled in.
 	Value string
 	// Sites are where in a request the host takes the secret.
@@ -42,39 +45,58 @@ var (
 	errUnreadableEncoding = errors.New("answer in an encoding the proxy cannot read")
 )
 
-// swap puts the secret where the marker stands, in each site the host carries it in.
-func swap(r *http.Request, marker string, sec Secret) error {
+// swap puts the secret where the marker stands, in each site the host carries it in, and hands back the sites it put
+// the secret in, a header by its name in lower case.
+func swap(r *http.Request, marker string, sec Secret) ([]string, error) {
 	// Leave the request as sent while the marker is empty
 	if marker == "" {
-		return nil
+		return nil, nil
 	}
+	var swapped []string
 	// Look in every site the host carries its secret in
 	for _, site := range sec.Sites {
 		// Swap the marker in the site's own way
 		switch site {
 		case Header:
-			swapHeaders(r.Header, marker, sec.Value)
+			swapped = append(swapped, swapHeaders(r.Header, marker, sec.Value)...)
 		case Query:
-			r.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, marker, url.QueryEscape(sec.Value))
+			// Note the query where it holds the marker
+			if strings.Contains(r.URL.RawQuery, marker) {
+				r.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, marker, url.QueryEscape(sec.Value))
+				swapped = append(swapped, Query)
+			}
 		case Body:
+			found, err := swapBody(r, marker, sec.Value)
 			// Hand back a body too large to swap in
-			if err := swapBody(r, marker, sec.Value); err != nil {
-				return err
+			if err != nil {
+				return nil, err
+			}
+			// Note the body where it held the marker
+			if found {
+				swapped = append(swapped, Body)
 			}
 		}
 	}
-	return nil
+	return swapped, nil
 }
 
-// swapHeaders swaps the marker in every header value, in the clear or inside a Basic credential.
-func swapHeaders(h http.Header, marker, value string) {
+// swapHeaders swaps the marker in every header value, in the clear or inside a Basic credential, and hands back the
+// names of the headers it swapped it in, in lower case and in order.
+func swapHeaders(h http.Header, marker, value string) []string {
+	var names []string
 	// Look at every value of every header
-	for _, vs := range h {
+	for name, vs := range h {
 		// Swap each value on its own
 		for i, v := range vs {
 			vs[i] = swapHeader(v, marker, value)
+			// Note the header once where one of its values changed
+			if vs[i] != v && !slices.Contains(names, Header+":"+strings.ToLower(name)) {
+				names = append(names, Header+":"+strings.ToLower(name))
+			}
 		}
 	}
+	slices.Sort(names)
+	return names
 }
 
 // swapHeader swaps the marker in one header value, in the clear or inside a Basic credential.
@@ -97,22 +119,23 @@ func swapHeader(v, marker, value string) string {
 	return scheme + " " + base64.StdEncoding.EncodeToString(bytes.ReplaceAll(raw, []byte(marker), []byte(value)))
 }
 
-// swapBody reads the body whole and swaps the marker in it.
-func swapBody(r *http.Request, marker, value string) error {
+// swapBody reads the body whole and swaps the marker in it, and reports whether the body held the marker.
+func swapBody(r *http.Request, marker, value string) (bool, error) {
 	// Leave an empty or encoded body as sent
 	if r.Body == nil || r.Body == http.NoBody || r.Header.Get("Content-Encoding") != "" {
-		return nil
+		return false, nil
 	}
 	b, err := io.ReadAll(io.LimitReader(r.Body, maxSwapBody+1))
 	_ = r.Body.Close()
 	// Turn away a body that fails or outgrows the limit
 	if err != nil || len(b) > maxSwapBody {
-		return fmt.Errorf("%w: over %d bytes", errBodyTooLarge, maxSwapBody)
+		return false, fmt.Errorf("%w: over %d bytes", errBodyTooLarge, maxSwapBody)
 	}
+	found := bytes.Contains(b, []byte(marker))
 	b = bytes.ReplaceAll(b, []byte(marker), []byte(value))
 	r.Body = io.NopCloser(bytes.NewReader(b))
 	r.ContentLength = int64(len(b))
-	return nil
+	return found, nil
 }
 
 // secretForms lists the secret as an answer can carry it: itself, and inside any base64 that holds it. Base64 packs

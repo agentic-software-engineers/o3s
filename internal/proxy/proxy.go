@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -37,8 +38,8 @@ var errBadTarget = errors.New("no host and port")
 
 // Policy decides which hosts the cage may reach, and on which ports.
 type Policy interface {
-	// Allows reports whether the host may be reached on the port.
-	Allows(host string, port int) bool
+	// Rule hands back the allowlist's entry that lets the host through on the port, and reports whether one does.
+	Rule(host string, port int) (string, bool)
 }
 
 // Options are what the proxy works with.
@@ -49,8 +50,10 @@ type Options struct {
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	// Resolver finds the addresses of a listed name, and the system's does when it is left empty.
 	Resolver Resolver
-	// Log takes a line for every refusal, and nothing is logged when it is left empty.
+	// Log takes the proxy's diagnostics, and nothing is logged when it is left empty.
 	Log *slog.Logger
+	// Audit records every decision the proxy takes, and nothing is recorded while it is left empty.
+	Audit audit.Trail
 	// CA signs the certificates the proxy shows the cage for a host whose secret it swaps in, and its absence keeps every
 	// host sealed.
 	CA *tls.Certificate
@@ -69,6 +72,7 @@ type Proxy struct {
 	raw      func(ctx context.Context, network, addr string) (net.Conn, error)
 	resolver Resolver
 	log      *slog.Logger
+	audit    audit.Trail
 	ctx      context.Context
 	stop     context.CancelFunc
 	conns    *handed
@@ -85,7 +89,7 @@ type Proxy struct {
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now)}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now)}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}
@@ -181,23 +185,35 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	// Turn away a host the policy does not let through
-	if !p.allows(w, host, port) {
-		return
-	}
 	source := r.Header.Get(relay.SourceHeader)
-	// Open the traffic of a host whose secret the proxy swaps in, apart from a source whose client turned the proxy's
-	// certificate for the host down
-	if sec, ok := p.secretOf(host); ok && !p.declined.has(source, host) {
-		p.intercept(w, host, port, sec, source)
+	rule, ok := p.rule(host, port)
+	// Turn away a host the policy does not let through
+	if !ok {
+		p.audit.Connect(source, host, port, "", audit.Listed(rule, ok))
+		refuse(w, host, port)
 		return
 	}
-	up, err := p.dial(r.Context(), "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
-	// Report a listed host that cannot be reached
+	// Open the traffic of a host whose secret the proxy swaps in, once its addresses lead outward, apart from a source
+	// whose client turned the proxy's certificate for the host down
+	if sec, ok := p.secretOf(host); ok && !p.declined.has(source, host) {
+		// Turn away a host whose addresses lead inward or stay unknown
+		if _, err := p.outward(r.Context(), host); err != nil {
+			p.audit.Connect(source, host, port, "", failed(rule, err))
+			p.unreachable(w, r, err)
+			return
+		}
+		p.audit.Connect(source, host, port, "", audit.Listed(rule, true))
+		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source}, sec)
+		return
+	}
+	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port))
+	// Report a listed host whose addresses lead inward or that cannot be reached
 	if err != nil {
+		p.audit.Connect(source, host, port, "", failed(rule, err))
 		p.unreachable(w, r, err)
 		return
 	}
+	p.audit.Connect(source, host, port, addr.String(), audit.Listed(rule, true))
 	defer up.Close()
 	c, rw, err := http.NewResponseController(w).Hijack()
 	// Give up on a connection the server will not hand over
@@ -226,29 +242,66 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "a proxy request names its http:// host", http.StatusBadRequest)
 		return
 	}
+	rule, ok := p.rule(host, port)
 	// Turn away a host the policy does not let through
-	if !p.allows(w, host, port) {
+	if !ok {
+		p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, ok), nil)
+		refuse(w, host, port)
 		return
 	}
+	// Turn away a host whose addresses lead inward
+	if _, err := p.outward(r.Context(), host); errors.Is(err, errInward) {
+		p.audit.Request("", r.Method, urlOf(r, host, port), audit.Denied(audit.Inward), nil)
+		p.unreachable(w, r, err)
+		return
+	}
+	p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, true), nil)
 	p.fwd.ServeHTTP(w, r)
 }
 
-// allows checks the host and port against the policy, and refuses the request where the policy does not let it through.
-func (p *Proxy) allows(w http.ResponseWriter, host string, port int) bool {
-	// Let through what the policy allows
-	if p.policy != nil && p.policy.Allows(host, port) {
-		return true
+// failed is the verdict on a host the entry let through that the proxy failed to reach: turned away where its
+// addresses lead inward, and let through yet unreached otherwise.
+func failed(rule string, err error) audit.Verdict {
+	// Turn away a host whose addresses lead inward
+	if errors.Is(err, errInward) {
+		return audit.Denied(audit.Inward)
 	}
-	p.log.Info("refused", "host", host, "port", port)
+	return audit.Unreached(rule)
+}
+
+// rule hands back the policy's entry that lets the host through on the port, and reports whether one does.
+func (p *Proxy) rule(host string, port int) (string, bool) {
+	// Refuse every host while the proxy waits for its policy
+	if p.policy == nil {
+		return "", false
+	}
+	return p.policy.Rule(host, port)
+}
+
+// refuse answers a request for a host outside the allowlist on the port.
+func refuse(w http.ResponseWriter, host string, port int) {
 	http.Error(w, fmt.Sprintf("o3s refused %s, which the allowlist does not hold", net.JoinHostPort(host, strconv.Itoa(port))), http.StatusForbidden)
-	return false
+}
+
+// urlOf is where a request goes as an event names it, its query left out.
+func urlOf(r *http.Request, host string, port int) audit.URL {
+	path := r.URL.Path
+	// Name the root for a request that leaves its path empty
+	if path == "" {
+		path = "/"
+	}
+	scheme := r.URL.Scheme
+	// Name the scheme of a request inside a tunnel, which leaves it empty
+	if scheme == "" {
+		scheme = "https"
+	}
+	return audit.URL{Hostname: host, Path: path, Port: port, Scheme: scheme}
 }
 
 // unreachable reports a listed host the proxy cannot reach.
 func (p *Proxy) unreachable(w http.ResponseWriter, r *http.Request, err error) {
 	// Refuse a host whose address leads inward, as the policy would
 	if errors.Is(err, errInward) {
-		p.log.Info("refused", "host", r.Host, "err", err)
 		http.Error(w, "o3s refused "+r.Host+", whose address leads inward", http.StatusForbidden)
 		return
 	}

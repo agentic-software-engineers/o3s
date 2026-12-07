@@ -24,6 +24,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
@@ -65,14 +66,14 @@ func (u *upstreams) routeHost(host string, port int, srv *httptest.Server) {
 	u.routes[net.JoinHostPort(u.names[host][0].String(), strconv.Itoa(port))] = srv.Listener.Addr().String()
 }
 
-// resolve makes the host resolve to the addresses.
-func (u *upstreams) resolve(host string, addrs ...string) {
+// resolve makes the listed host resolve to the addresses.
+func (u *upstreams) resolve(addrs ...string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.names[host] = nil
+	u.names[fixture.Host] = nil
 	// Keep each address in the order given
 	for _, a := range addrs {
-		u.names[host] = append(u.names[host], netip.MustParseAddr(a))
+		u.names[fixture.Host] = append(u.names[fixture.Host], netip.MustParseAddr(a))
 	}
 }
 
@@ -109,17 +110,19 @@ func (u *upstreams) dials() []string {
 	return append([]string(nil), u.dialed...)
 }
 
-// proxying starts a proxy that lets the hosts through, over upstreams no test server answers yet, and logs to the
-// buffer.
+// proxying starts a proxy that lets the hosts through, over upstreams no test server answers yet, and logs its
+// diagnostics and the short line of every decision to the buffer, as the host's log takes them.
 func proxying(t *testing.T, hosts ...config.Host) (*proxy.Proxy, *upstreams, *bytes.Buffer) {
 	t.Helper()
 	u := newUpstreams()
 	var log bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil))
 	p := proxy.New(proxy.Options{
 		Policy:   (&config.Config{Hosts: hosts}).In(config.Run),
 		Dial:     u.dial,
 		Resolver: u,
-		Log:      slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil)),
+		Log:      logger,
+		Audit:    audit.New(audit.Options{Log: logger}).In(config.Run),
 	})
 	t.Cleanup(func() { _ = p.Close() })
 	return p, u, &log
@@ -470,22 +473,118 @@ func TestProxyReusesItsConnectionToAHost(t *testing.T) {
 	}
 }
 
-// Every refusal leaves a log line that names the host and its port.
-func TestProxyLogsARefusal(t *testing.T) {
-	p, _, log := proxying(t, listed(fixture.Port))
-	addr := net.JoinHostPort(fixture.RefusedName, strconv.Itoa(fixture.Port))
-
-	_, _, _ = rawRequest(t, p, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
-
-	var line map[string]any
-	// Require one line that names the refused host
-	if err := json.Unmarshal(log.Bytes(), &line); err != nil {
-		t.Fatalf("log %q = %v, want one JSON line", log.String(), err)
+// messages reads the message of every record the log holds.
+func messages(t *testing.T, log *bytes.Buffer) []string {
+	t.Helper()
+	var out []string
+	// Read every record the log holds
+	for line := range strings.Lines(log.String()) {
+		var rec struct{ Msg string }
+		// Stop at a record that is no JSON
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("log record %q: %v", line, err)
+		}
+		out = append(out, rec.Msg)
 	}
-	delete(line, "time")
-	want := map[string]any{"level": "INFO", "msg": "refused", "host": fixture.RefusedName, "port": float64(fixture.Port)}
-	if diff := cmp.Diff(want, line); diff != "" {
-		t.Errorf("refusal log (-want +got):\n%s", diff)
+	return out
+}
+
+// Every decision the proxy takes leaves one line in the log, allowed and refused alike.
+func TestProxyLogsEveryDecisionOnce(t *testing.T) {
+	refusedTunnel := net.JoinHostPort(fixture.RefusedName, strconv.Itoa(fixture.Port))
+	decisions := map[string]struct {
+		ask  func(t *testing.T, p *proxy.Proxy, u *upstreams)
+		want []string
+	}{
+		"allowed plain request": {
+			ask: func(t *testing.T, p *proxy.Proxy, u *upstreams) {
+				t.Helper()
+				u.route(plainPort, replying(t, false))
+				_, _ = get(t, client(t, p), "http://"+fixture.Host+"/")
+			},
+			want: []string{"HTTP:GET ALLOWED GET http://" + fixture.Host + "/ [rule:" + fixture.Host + " phase:run]"},
+		},
+		"allowed tunnel": {
+			ask: func(t *testing.T, p *proxy.Proxy, u *upstreams) {
+				t.Helper()
+				s := replying(t, true)
+				u.route(fixture.Port, s)
+				_, _ = get(t, client(t, p, s), "https://"+fixture.Host+"/")
+			},
+			want: []string{"NET:OPEN ALLOWED " + fixture.Host + ":443 [rule:" + fixture.Host + " phase:run]"},
+		},
+		"inward tunnel": {
+			ask: func(t *testing.T, p *proxy.Proxy, u *upstreams) {
+				t.Helper()
+				u.resolve("10.0.0.1")
+				_ = connectTo(t, p, fixture.Host)
+			},
+			want: []string{"NET:REFUSE DENIED " + fixture.Host + ":443 [rule:inward phase:run]"},
+		},
+		"inward plain request": {
+			ask: func(t *testing.T, p *proxy.Proxy, u *upstreams) {
+				t.Helper()
+				u.resolve("10.0.0.1")
+				_, _ = get(t, client(t, p), "http://"+fixture.Host+"/")
+			},
+			want: []string{"HTTP:GET DENIED GET http://" + fixture.Host + "/ [rule:inward phase:run]"},
+		},
+		"unreachable tunnel": {
+			ask: func(t *testing.T, p *proxy.Proxy, _ *upstreams) {
+				t.Helper()
+				_ = connectTo(t, p, fixture.Host)
+			},
+			want: []string{"NET:FAIL ALLOWED " + fixture.Host + ":443 [rule:" + fixture.Host + " phase:run]", "unreachable"},
+		},
+		"refused plain request": {
+			ask: func(t *testing.T, p *proxy.Proxy, _ *upstreams) {
+				t.Helper()
+				_, _ = get(t, client(t, p), "http://"+fixture.RefusedName+"/")
+			},
+			want: []string{"HTTP:GET DENIED GET http://" + fixture.RefusedName + "/ [rule:unlisted phase:run]"},
+		},
+		"refused tunnel": {
+			ask: func(t *testing.T, p *proxy.Proxy, _ *upstreams) {
+				t.Helper()
+				_, _, _ = rawRequest(t, p, "CONNECT "+refusedTunnel+" HTTP/1.1\r\nHost: "+refusedTunnel+"\r\n\r\n")
+			},
+			want: []string{"NET:REFUSE DENIED " + refusedTunnel + " [rule:unlisted phase:run]"},
+		},
+	}
+	// Ask for every decision with a proxy of its own
+	for name, d := range decisions {
+		t.Run(name, func(t *testing.T) {
+			p, u, log := proxying(t, listed(fixture.Port, plainPort))
+
+			d.ask(t, p, u)
+
+			// Require one line for every decision and nothing more
+			if diff := cmp.Diff(d.want, messages(t, log)); diff != "" {
+				t.Errorf("log (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// The event of an opened tunnel names the address the proxy connected to beside the host's name.
+func TestProxyNamesTheAddressItConnectedTo(t *testing.T) {
+	u := newUpstreams()
+	u.route(fixture.Port, replying(t, true))
+	var file bytes.Buffer
+	rec := audit.New(audit.Options{File: &syncWriter{w: &file}, OCSF: func() bool { return true }})
+	p := proxy.New(proxy.Options{Policy: (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run), Dial: u.dial, Resolver: u, Audit: rec.In(config.Run)})
+	t.Cleanup(func() { _ = p.Close() })
+
+	_ = connectTo(t, p, fixture.Host)
+
+	var e struct {
+		DstEndpoint map[string]any `json:"dst_endpoint"`
+	}
+	_ = json.Unmarshal(file.Bytes(), &e)
+	want := map[string]any{"hostname": fixture.Host, "ip": fixture.Address, "port": float64(fixture.Port)}
+	// Require the host's name, the connected address and the port
+	if diff := cmp.Diff(want, e.DstEndpoint); diff != "" || strings.Count(file.String(), "\n") != 1 {
+		t.Errorf("dst_endpoint (-want +got):\n%s\naudit file:\n%s", diff, file.String())
 	}
 }
 

@@ -67,9 +67,11 @@ func newHostServe() *cobra.Command {
 				return err
 			}
 			defer w.Close()
+			audit := hostd.Deferred(p.Audit(), hostLogLimit)
+			defer audit.Close()
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return hostd.Serve(ctx, p, hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil))})
+			return hostd.Serve(ctx, p, hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit})
 		},
 	}
 }

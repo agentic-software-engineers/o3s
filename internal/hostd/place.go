@@ -72,5 +72,8 @@ func (p Place) Control() string { return filepath.Join(p.Sockets, "control.sock"
 // Log is the process's log.
 func (p Place) Log() string { return filepath.Join(p.State, "host.log") }
 
+// Audit is the file that holds every decision as an OCSF event, one to a line, while the home's settings ask for it.
+func (p Place) Audit() string { return filepath.Join(p.State, "audit.jsonl") }
+
 // Crash is where the process's own output lands, which holds what it says before its log opens.
 func (p Place) Crash() string { return filepath.Join(p.State, "host.out") }

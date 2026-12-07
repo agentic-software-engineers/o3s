@@ -98,12 +98,12 @@ type View struct {
 	phase  Phase
 }
 
-// Allows reports whether the phase lets the host through on the port.
-func (v View) Allows(host string, port int) bool {
-	return v.config.Allows(v.phase, host, port)
+// Rule hands back the entry that lets the host through on the port in the phase.
+func (v View) Rule(host string, port int) (string, bool) {
+	return v.config.Rule(v.phase, host, port)
 }
 
-// Lists reports whether the phase holds the name.
-func (v View) Lists(name string) bool {
-	return v.config.Lists(v.phase, name)
+// NameRule hands back the entry that holds the name in the phase.
+func (v View) NameRule(name string) (string, bool) {
+	return v.config.NameRule(v.phase, name)
 }

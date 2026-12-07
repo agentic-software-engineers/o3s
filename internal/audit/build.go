@@ -1,0 +1,200 @@
+package audit
+
+import (
+	"net"
+	"net/http"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
+)
+
+// The rules that turn an ask away, apart from the allowlist's entries, which only ever let one through.
+const (
+	// Unlisted turns away what lies outside the phase's allowlist.
+	Unlisted = "unlisted"
+	// Inward turns away a listed name whose address leads into a network or to a machine's own services.
+	Inward = "inward"
+	// Misdirected turns away a request for another host inside the tunnel of a host with a secret.
+	Misdirected = "misdirected"
+)
+
+// The rule types, which say whether a rule lets an ask through or turns it away.
+const (
+	allowRule = "allow"
+	denyRule  = "deny"
+)
+
+// Verdict is what decided an ask and whether it went through.
+type Verdict struct {
+	// Rule names the allowlist's entry that let the ask through, or the rule that turned it away.
+	Rule string
+	// Allowed reports whether the ask went through.
+	Allowed bool
+	// Unreached reports an ask the allowlist let through whose host stayed out of reach.
+	Unreached bool
+}
+
+// Listed is the verdict of the allowlist on an ask: let through by the entry it names, or turned away as unlisted.
+func Listed(entry string, ok bool) Verdict {
+	// Turn away an ask outside the allowlist
+	if !ok {
+		return Denied(Unlisted)
+	}
+	return Verdict{Rule: entry, Allowed: true}
+}
+
+// Unreached is the verdict on an ask the entry let through whose host stayed out of reach.
+func Unreached(entry string) Verdict {
+	return Verdict{Rule: entry, Allowed: true, Unreached: true}
+}
+
+// Denied is the verdict of a rule that turns an ask away.
+func Denied(rule string) Verdict {
+	return Verdict{Rule: rule}
+}
+
+// Injection names the secret the proxy swapped into a request and the sites it went to.
+type Injection struct {
+	// Secret is the secret's name.
+	Secret string
+	// Sites are where in the request the secret went, a header by its name.
+	Sites []string
+}
+
+// side names the parts of a phase that its events name: who asks, and the services of the host that answer.
+type side struct {
+	source string
+	proxy  relay.Service
+	dns    relay.Service
+}
+
+// sides holds the parts of every phase.
+var sides = map[config.Phase]side{
+	config.Build: {source: "build", proxy: relay.BuildProxy, dns: relay.BuildDNS},
+	config.Run:   {source: "cage", proxy: relay.Proxy, dns: relay.DNS},
+}
+
+// decided fills what every decision carries: the verdict as action, disposition, severity and rule in its phase.
+func decided(e Event, p config.Phase, v Verdict, profiles ...string) Event {
+	e.TypeUID = e.ClassUID*100 + e.ActivityID
+	e.Metadata.Profiles = profiles
+	e.ActionID, e.DispositionID, e.SeverityID = actionAllowed, dispositionAllowed, severityInformation
+	e.FirewallRule = &Rule{Name: v.Rule, Type: allowRule, Condition: "phase=" + string(p)}
+	// Mark a turned away ask as blocked and of low severity
+	if !v.Allowed {
+		e.ActionID, e.DispositionID, e.SeverityID = actionDenied, dispositionBlocked, severityLow
+		e.FirewallRule.Type = denyRule
+	}
+	return e
+}
+
+// source is the side that asks, by the phase's name and by its address where the ask names one.
+func source(p config.Phase, ip string) *Endpoint {
+	return &Endpoint{Name: sides[p].source, IP: ip}
+}
+
+// target is the host an ask goes to, by its address where it is one and by its name otherwise, with the address the
+// proxy connected to where it names one.
+func target(host string, port int, addr string) *Endpoint {
+	// Name an address as an address
+	if net.ParseIP(host) != nil {
+		return &Endpoint{IP: host, Port: port}
+	}
+	return &Endpoint{Hostname: host, IP: addr, Port: port}
+}
+
+// connect is the event of a tunnel the cage asks for, once the proxy decided it: opened on the address it connected
+// to, refused where a rule turned it away, and failed where the host stayed out of reach.
+func connect(p config.Phase, from, host string, port int, addr string, v Verdict) Event {
+	activity := activityOpen
+	// Record a turned away tunnel as refused
+	if !v.Allowed {
+		activity = activityRefuse
+	}
+	// Record a tunnel let through to a host out of reach as failed
+	if v.Unreached {
+		activity = activityFail
+	}
+	e := Event{
+		ActivityID:     activity,
+		CategoryUID:    categoryNetwork,
+		ClassUID:       classNetwork,
+		SrcEndpoint:    source(p, from),
+		DstEndpoint:    target(host, port, addr),
+		ProxyEndpoint:  &Endpoint{SvcName: string(sides[p].proxy)},
+		ConnectionInfo: &Connection{DirectionID: directionOutbound, ProtocolName: "tcp"},
+	}
+	return decided(e, p, v, profileNetworkProxy, profileSecurityControl)
+}
+
+// request is the event of one web request the proxy carries or turns away, with the secret it swapped in where it
+// swapped one.
+func request(p config.Phase, from, method string, u URL, v Verdict, in *Injection) Event {
+	activity, name := httpActivity(method)
+	e := Event{
+		ActivityID:    activity,
+		ActivityName:  name,
+		CategoryUID:   categoryNetwork,
+		ClassUID:      classHTTP,
+		SrcEndpoint:   source(p, from),
+		DstEndpoint:   target(u.Hostname, u.Port, ""),
+		ProxyEndpoint: &Endpoint{SvcName: string(sides[p].proxy)},
+		HTTPRequest:   &Request{Method: method, URL: u},
+	}
+	// Name the secret and its sites where the proxy swapped one in
+	if in != nil {
+		e.Unmapped = &Unmapped{Secret: in.Secret, Sites: in.Sites}
+	}
+	return decided(e, p, v, profileNetworkProxy, profileSecurityControl)
+}
+
+// httpMethods are the activities OCSF gives the common methods.
+var httpMethods = map[string]int{
+	http.MethodConnect: 1,
+	http.MethodDelete:  2,
+	http.MethodGet:     3,
+	http.MethodHead:    4,
+	http.MethodOptions: 5,
+	http.MethodPatch:   9,
+	http.MethodPost:    6,
+	http.MethodPut:     7,
+	http.MethodTrace:   8,
+}
+
+// httpActivity is the activity of a method, and the method's own name for one OCSF leaves unnamed.
+func httpActivity(method string) (int, string) {
+	// Take the activity OCSF gives the method
+	if id, ok := httpMethods[method]; ok {
+		return id, ""
+	}
+	return activityOther, method
+}
+
+// query is the event of a name lookup the DNS answers from the nameservers, or answers as missing.
+func query(p config.Phase, name, kind string, v Verdict) Event {
+	e := Event{
+		ActivityID:  activityQuery,
+		CategoryUID: categoryNetwork,
+		ClassUID:    classDNS,
+		SrcEndpoint: source(p, ""),
+		DstEndpoint: &Endpoint{SvcName: string(sides[p].dns)},
+		Query:       &Query{Hostname: name, Type: kind},
+	}
+	// Answer a turned away name as missing
+	if !v.Allowed {
+		e.RcodeID = rcodeNXDomain
+	}
+	return decided(e, p, v, profileSecurityControl)
+}
+
+// lifecycle is the event of the host's service starting or stopping.
+func lifecycle(activity int, version string) Event {
+	return Event{
+		ActivityID:  activity,
+		CategoryUID: categoryApplication,
+		ClassUID:    classLifecycle,
+		TypeUID:     classLifecycle*100 + activity,
+		SeverityID:  severityInformation,
+		Application: &App{Name: "o3s host", Version: version},
+	}
+}

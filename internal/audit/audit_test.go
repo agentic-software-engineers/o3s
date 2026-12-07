@@ -1,0 +1,215 @@
+package audit_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// rendered is what a recorder wrote: the log's records and the file's lines.
+type rendered struct {
+	log  bytes.Buffer
+	file bytes.Buffer
+}
+
+// records reads the log's records.
+func (r *rendered) records(t *testing.T) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	// Read every record the log holds
+	for line := range strings.Lines(r.log.String()) {
+		var rec map[string]any
+		// Stop at a record that is no JSON
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("log record %q: %v", line, err)
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+// events reads the file's events.
+func (r *rendered) events(t *testing.T) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	// Read every line the file holds
+	for line := range strings.Lines(r.file.String()) {
+		var e map[string]any
+		// Stop at a line that is no JSON
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatalf("audit line %q: %v", line, err)
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// aRecorder makes a recorder at the fixture's moment and version, with the OCSF file switched as given.
+func aRecorder(ocsf bool) (*audit.Recorder, *rendered) {
+	out := &rendered{}
+	r := audit.New(audit.Options{
+		Log:     slog.New(slog.NewJSONHandler(&out.log, nil)),
+		File:    &out.file,
+		OCSF:    func() bool { return ocsf },
+		Version: fixture.Version,
+		Now:     func() time.Time { return fixture.Now },
+	})
+	return r, out
+}
+
+// decisions are the decisions o3s records, one for every class and case.
+var decisions = map[string]func(r *audit.Recorder){
+	"build query allowed": func(r *audit.Recorder) {
+		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
+	},
+	"connect allowed": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+	},
+	"connect allowed from a container": func(r *audit.Recorder) {
+		r.In(config.Run).Connect(fixture.Source, fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+	},
+	"connect allowed to an address": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.Address, fixture.Port, fixture.Address, audit.Listed(fixture.Address, true))
+	},
+	"connect inward": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.Host, fixture.Port, "", audit.Denied(audit.Inward))
+	},
+	"connect intercepted": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.Subdomain, fixture.Port, "", audit.Listed(fixture.Subdomain, true))
+	},
+	"connect refused": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.RefusedName, fixture.Port, "", audit.Listed("", false))
+	},
+	"connect unreached": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.Host, fixture.Port, "", audit.Unreached(fixture.Host))
+	},
+	"query allowed": func(r *audit.Recorder) {
+		r.In(config.Run).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
+	},
+	"query refused": func(r *audit.Recorder) {
+		r.In(config.Run).Query(fixture.RefusedName, "AAAA", audit.Listed("", false))
+	},
+	"request allowed": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Host, Path: "/", Port: 80, Scheme: "http"}
+		r.In(config.Run).Request("", http.MethodGet, u, audit.Listed(fixture.Host, true), nil)
+	},
+	"request misdirected": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.OtherHost, Path: "/", Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request("", http.MethodGet, u, audit.Denied(audit.Misdirected), nil)
+	},
+	"request of an unnamed method": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Host, Path: "/", Port: 80, Scheme: "http"}
+		r.In(config.Run).Request("", "PROPFIND", u, audit.Listed(fixture.Host, true), nil)
+	},
+	"request refused": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.RefusedName, Path: "/", Port: 80, Scheme: "http"}
+		r.In(config.Run).Request("", http.MethodGet, u, audit.Listed("", false), nil)
+	},
+	"request with a secret": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Subdomain, Path: "/v1", Port: fixture.Port, Scheme: "https"}
+		in := &audit.Injection{Secret: fixture.Secret, Sites: []string{"header:authorization", "query"}}
+		r.In(config.Run).Request(fixture.Source, http.MethodPost, u, audit.Listed(fixture.Subdomain, true), in)
+	},
+	"service started": func(r *audit.Recorder) { r.Start() },
+	"service stopped": func(r *audit.Recorder) { r.Stop() },
+}
+
+// Every decision lands in the file as the OCSF event its golden holds.
+func TestEveryDecisionWritesItsEvent(t *testing.T) {
+	// Record every decision with a recorder of its own
+	for name, decide := range decisions {
+		t.Run(name, func(t *testing.T) {
+			r, out := aRecorder(true)
+
+			decide(r)
+
+			var indented bytes.Buffer
+			// Stop at a file that holds other than one line of JSON
+			if err := json.Indent(&indented, bytes.TrimSuffix(out.file.Bytes(), []byte("\n")), "", "  "); err != nil || strings.Count(out.file.String(), "\n") != 1 {
+				t.Fatalf("audit file = %q, %v, want one line of JSON", out.file.String(), err)
+			}
+			golden.RequireEqual(t, indented.String()+"\n")
+		})
+	}
+}
+
+// Every decision lands in the log as the short line its golden holds.
+func TestEveryDecisionLogsItsShortLine(t *testing.T) {
+	// Record every decision with a recorder of its own
+	for name, decide := range decisions {
+		t.Run(name, func(t *testing.T) {
+			r, out := aRecorder(false)
+
+			decide(r)
+
+			records := out.records(t)
+			// Stop at a log that holds other than one record
+			if len(records) != 1 {
+				t.Fatalf("log records = %v, want one", records)
+			}
+			// Require the record at the info level
+			if records[0]["level"] != "INFO" {
+				t.Errorf("level = %v, want INFO", records[0]["level"])
+			}
+			golden.RequireEqual(t, records[0]["msg"].(string)+"\n")
+		})
+	}
+}
+
+// Every decision's event follows OCSF 1.10 for its class and the profiles it declares.
+func TestEveryEventFollowsOCSF(t *testing.T) {
+	schemas := theVendoredSchemas(t)
+	// Record every decision with a recorder of its own
+	for name, decide := range decisions {
+		t.Run(name, func(t *testing.T) {
+			r, out := aRecorder(true)
+			decide(r)
+
+			err := schemas.check(out.events(t)[0])
+
+			// Report an event OCSF turns away
+			if err != nil {
+				t.Errorf("event breaks OCSF: %v\n%s", err, out.file.String())
+			}
+		})
+	}
+}
+
+// The file stays untouched while the setting is off, and the log takes the line either way.
+func TestTheFileTakesEventsWhileTheSettingIsOn(t *testing.T) {
+	r, out := aRecorder(false)
+
+	r.In(config.Run).Connect("", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+
+	// Require the line in the log and the file left empty
+	if out.file.Len() != 0 || len(out.records(t)) != 1 {
+		t.Errorf("file = %q, log = %q, want an empty file and one line", out.file.String(), out.log.String())
+	}
+}
+
+// A change to the setting holds for the next event, as the recorder asks the setting at every event.
+func TestTheSettingHoldsAtTheNextEvent(t *testing.T) {
+	on := false
+	var file bytes.Buffer
+	r := audit.New(audit.Options{File: &file, OCSF: func() bool { return on }})
+	trail := r.In(config.Run)
+	trail.Connect("", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+	on = true
+
+	trail.Connect("", fixture.OtherHost, fixture.Port, fixture.Address, audit.Listed(fixture.OtherHost, true))
+
+	// Require the event after the change alone
+	if lines := strings.Count(file.String(), "\n"); lines != 1 || !strings.Contains(file.String(), fixture.OtherHost) {
+		t.Errorf("file = %q, want the second event alone", file.String())
+	}
+}

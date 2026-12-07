@@ -36,3 +36,19 @@ func TestRotatingKeepsOneOlderFile(t *testing.T) {
 		t.Errorf("logs (-want +got):\n%s\nthird file present = %v", diff, thirdErr == nil)
 	}
 }
+
+// A deferred log stays absent until its first write, and then holds what was written.
+func TestDeferredOpensOnItsFirstWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.jsonl")
+	w := hostd.Deferred(path, 1<<20)
+	t.Cleanup(func() { _ = w.Close() })
+	_, before := os.Stat(path)
+
+	_, _ = w.Write([]byte(fixture.Message))
+
+	after, _ := os.ReadFile(path)
+	// Require the file absent before the write and holding the line after it
+	if !os.IsNotExist(before) || string(after) != fixture.Message {
+		t.Errorf("before the write: %v, after: %q, want absent and then %q", before, after, fixture.Message)
+	}
+}

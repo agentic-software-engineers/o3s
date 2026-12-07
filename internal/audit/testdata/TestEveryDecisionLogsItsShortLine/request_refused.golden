@@ -1,0 +1,1 @@
+HTTP:GET DENIED GET http://blocked.example/ [rule:unlisted phase:run]

@@ -25,6 +25,7 @@ type Files struct {
 type Snapshot struct {
 	hosts []config.Host
 	store secrets.Store
+	ocsf  bool
 }
 
 // Load reads the allowlist and the secrets. An allowlist that fails to read leaves every host refused, and a secrets
@@ -37,7 +38,7 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 		log.Error("allowlist unreadable, refusing every host", "err", err)
 		return s
 	}
-	s.hosts = c.Hosts
+	s.hosts, s.ocsf = c.Hosts, c.OCSF
 	store, err := secrets.Load(f.Secrets)
 	// Send every secret empty while the secrets fail to read
 	if err != nil {
@@ -60,14 +61,14 @@ func (s *Snapshot) open(p config.Phase, now time.Time) *config.Config {
 	return c
 }
 
-// Allows reports whether an open host of the phase's allowlist lets the host through on the port.
-func (s *Snapshot) Allows(p config.Phase, host string, port int) bool {
-	return s.open(p, time.Now()).Allows(p, host, port)
+// Rule hands back the entry of the phase's open allowlist that lets the host through on the port.
+func (s *Snapshot) Rule(p config.Phase, host string, port int) (string, bool) {
+	return s.open(p, time.Now()).Rule(p, host, port)
 }
 
-// Lists reports whether an open host of the phase's allowlist holds the name.
-func (s *Snapshot) Lists(p config.Phase, name string) bool {
-	return s.open(p, time.Now()).Lists(p, name)
+// NameRule hands back the entry of the phase's open allowlist that holds the name.
+func (s *Snapshot) NameRule(p config.Phase, name string) (string, bool) {
+	return s.open(p, time.Now()).NameRule(p, name)
 }
 
 // Secret hands back the secret of the phase's open entry that names the host, its own first and then the nearest
@@ -89,7 +90,7 @@ func (s *Snapshot) Secret(p config.Phase, host string) (proxy.Secret, bool) {
 	if len(sites) == 0 {
 		sites = []string{proxy.Header}
 	}
-	return proxy.Secret{Value: value, Sites: sites}, true
+	return proxy.Secret{Name: h.Secret, Value: value, Sites: sites}, true
 }
 
 // nextDot hands back the place of the dot after the one at i, or -1 past the last.
@@ -100,4 +101,9 @@ func nextDot(host string, i int) int {
 		return -1
 	}
 	return i + 1 + j
+}
+
+// OCSF reports whether the home's settings ask for every decision as an OCSF event in the audit file.
+func (s *Snapshot) OCSF() bool {
+	return s.ocsf
 }

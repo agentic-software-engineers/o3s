@@ -12,6 +12,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 )
 
 // errTooLong reports a message longer than a stream's two-byte length can carry.
@@ -32,8 +34,9 @@ const (
 
 // Policy decides which names the cage may resolve.
 type Policy interface {
-	// Lists reports whether the allowlist holds the name, in lower case and with its closing dot dropped.
-	Lists(name string) bool
+	// NameRule hands back the allowlist's entry that holds the name, in lower case and with its closing dot dropped,
+	// and reports whether one does.
+	NameRule(name string) (string, bool)
 }
 
 // Upstream hands over the nameservers the host uses right now, as host and port, in the order to ask them.
@@ -48,8 +51,10 @@ type Options struct {
 	Policy Policy
 	// Upstream lists the nameservers to forward to, and every allowed query fails while it is empty.
 	Upstream Upstream
-	// Log takes a line for every denied name.
+	// Log takes the server's diagnostics.
 	Log *slog.Logger
+	// Audit records every decision on a name, and nothing is recorded while it is left empty.
+	Audit audit.Trail
 	// Dial reaches a nameserver, and a plain dialer does where it is empty.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	// Idle is how long a stream may wait between full queries.

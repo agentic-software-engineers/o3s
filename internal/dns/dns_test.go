@@ -18,6 +18,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dns"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -244,10 +245,12 @@ type options struct {
 func serving(t *testing.T, up dns.Upstream, o options) *home {
 	t.Helper()
 	var log bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil))
 	s := dns.New(dns.Options{
 		Policy:   o.policy,
 		Upstream: up,
-		Log:      slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil)),
+		Log:      logger,
+		Audit:    audit.New(audit.Options{Log: logger}).In(config.Run),
 		Idle:     o.idle,
 		Attempt:  o.attempt,
 		InFlight: o.inFlight,
@@ -428,21 +431,28 @@ func TestDNSAnswersADeniedNameWithAnUncachedNXDOMAIN(t *testing.T) {
 	}
 }
 
-// Every denial leaves one log line naming the name and the type.
-func TestDNSLogsADenial(t *testing.T) {
-	h := serving(t, &servers{}, options{policy: listing()})
+// Every decision on a name leaves one log line naming the name, its type and the rule, allowed and denied alike.
+func TestDNSLogsEveryDecisionOnce(t *testing.T) {
+	ns := nameserver(t, addressAnswer())
+	h := serving(t, &servers{list: []string{ns.addr}}, options{policy: listing()})
 
+	_ = h.ask(t, query(t, "www."+fixture.OtherHost, dnsmessage.TypeA))
 	_ = h.ask(t, query(t, fixture.RefusedName, dnsmessage.TypeAAAA))
 
-	var line map[string]any
-	// Require one line that names the denied query
-	if err := json.Unmarshal(h.log.Bytes(), &line); err != nil {
-		t.Fatalf("log %q = %v, want one JSON line", h.log.String(), err)
+	var got []string
+	// Read the message of every line
+	for line := range strings.Lines(h.log.String()) {
+		var rec struct{ Msg string }
+		_ = json.Unmarshal([]byte(line), &rec)
+		got = append(got, rec.Msg)
 	}
-	delete(line, "time")
-	want := map[string]any{"level": "INFO", "msg": "denied", "name": fixture.RefusedName, "type": "AAAA"}
-	if diff := cmp.Diff(want, line); diff != "" {
-		t.Errorf("denial log (-want +got):\n%s", diff)
+	want := []string{
+		"DNS:QUERY ALLOWED www." + fixture.OtherHost + " A [rule:" + fixture.OtherWildcard + " phase:run]",
+		"DNS:QUERY DENIED " + fixture.RefusedName + " AAAA [rule:unlisted phase:run]",
+	}
+	// Require one line for each query and nothing more
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("log (-want +got):\n%s", diff)
 	}
 }
 

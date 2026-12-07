@@ -4,10 +4,12 @@ package service_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
@@ -18,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,6 +61,41 @@ func socketDir(t *testing.T) string {
 	return dir
 }
 
+// switchOCSF turns the setting that writes every decision to the audit file on.
+func (h aHome) switchOCSF(t *testing.T) {
+	t.Helper()
+	c, err := config.Load(filepath.Dir(h.files.Config))
+	// Stop when the allowlist fails to read
+	if err != nil {
+		t.Fatalf("Setup: Load = %v", err)
+	}
+	c.OCSF = true
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(filepath.Dir(h.files.Config)); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+}
+
+// audited reads the audit file's events by their class.
+func (h aHome) audited(t *testing.T) []float64 {
+	t.Helper()
+	h.audit.mu.Lock()
+	defer h.audit.mu.Unlock()
+	var classes []float64
+	// Read the class of every line
+	for line := range strings.Lines(h.audit.w.(*bytes.Buffer).String()) {
+		var e struct {
+			ClassUID float64 `json:"class_uid"`
+		}
+		// Stop at a line that is no JSON
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatalf("audit line %q: %v", line, err)
+		}
+		classes = append(classes, e.ClassUID)
+	}
+	return classes
+}
+
 // serving runs the service over the home's files until the test ends, the host's traffic landing at the server.
 func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x509.CertPool) {
 	t.Helper()
@@ -87,6 +125,8 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 			Transport: relay.Unix{Dir: dir},
 			Build:     relay.Unix{Dir: buildDir},
 			Log:       h.logger(),
+			Audit:     h.audit,
+			Version:   fixture.Version,
 			Resolver:  resolver{},
 			Roots:     upstreamRoots,
 			Upstream:  nameservers{},
@@ -218,5 +258,36 @@ func TestServeKeepsTheBuildAndTheCageApart(t *testing.T) {
 	// Require each host open in its own phase alone
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("CONNECT status through the build and the cage (-want +got):\n%s", diff)
+	}
+}
+
+// The service writes its start and every decision to the audit file while the home's settings ask for it.
+func TestServeWritesTheAuditFileWhileTheSettingIsOn(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	h.switchOCSF(t)
+	run, _ := serving(t, h, upstream)
+
+	_ = connectStatus(t, dialing(t, run, relay.Proxy), fixture.Host)
+
+	// Require the start and the tunnel in the audit file
+	if diff := cmp.Diff([]float64{6002, 4001}, h.audited(t)); diff != "" {
+		t.Errorf("audit file classes (-want +got):\n%s", diff)
+	}
+}
+
+// The audit file stays empty while the home's settings leave it off, and the log still takes every decision.
+func TestServeLeavesTheAuditFileWhileTheSettingIsOff(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	run, _ := serving(t, h, upstream)
+
+	_ = connectStatus(t, dialing(t, run, relay.Proxy), fixture.Host)
+
+	// Require an empty audit file and the tunnel's line in the log
+	if got := h.audited(t); len(got) != 0 || !strings.Contains(h.log.String(), "NET:OPEN ALLOWED "+fixture.Host) {
+		t.Errorf("audit file classes = %v, log:\n%s\nwant no event and the tunnel's line", got, h.log.String())
 	}
 }

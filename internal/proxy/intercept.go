@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -20,6 +21,8 @@ import (
 	"time"
 
 	"golang.org/x/net/http/httpguts"
+
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 )
 
 // Backdate is how far back the proxy's CA and every certificate it signs start, so a cage whose clock runs behind takes
@@ -55,10 +58,20 @@ func (p *Proxy) secretOf(host string) (Secret, bool) {
 	return p.secrets(host)
 }
 
+// tunnelTo is a tunnel the policy let through: its host and port, the entry that let it through, and the source that
+// asked for it, empty for the cage's own tools.
+type tunnelTo struct {
+	host   string
+	port   int
+	rule   string
+	source string
+}
+
 // intercept ends the cage's TLS at the proxy with a certificate for the host, swaps the secret into every request the
 // cage sends inside, and sends it on to the host over TLS the proxy checks. A client inside the cage that turns the
 // certificate down has its source noted, so its later tunnels to the host reach the host itself.
-func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secret, source string) {
+func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, sec Secret) {
+	host, source := t.host, t.source
 	c, rw, err := http.NewResponseController(w).Hijack()
 	// Give up when the server keeps the connection
 	if err != nil {
@@ -91,7 +104,7 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 	}
 	shaken := time.Now()
 	var asked atomic.Bool
-	inject := p.injector(host, port, sec)
+	inject := p.injector(t, sec)
 	done := make(chan struct{})
 	var once sync.Once
 	srv := &http.Server{
@@ -131,8 +144,8 @@ func (p *Proxy) intercept(w http.ResponseWriter, host string, port int, sec Secr
 }
 
 // injector serves the requests inside one host's tunnel: it swaps the secret in and masks it in what comes back.
-func (p *Proxy) injector(host string, port int, sec Secret) http.Handler {
-	addr := net.JoinHostPort(host, strconv.Itoa(port))
+func (p *Proxy) injector(t tunnelTo, sec Secret) http.Handler {
+	addr := net.JoinHostPort(t.host, strconv.Itoa(t.port))
 	forms := secretForms(sec.Value)
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
@@ -143,22 +156,29 @@ func (p *Proxy) injector(host string, port int, sec Secret) http.Handler {
 			pr.Out.Header.Del("Accept-Encoding")
 		},
 		Transport:      upgrading{plain: p.secure, upgrade: p.upgrade},
-		ModifyResponse: func(resp *http.Response) error { return p.mask(resp, host, forms) },
+		ModifyResponse: func(resp *http.Response) error { return p.mask(resp, t.host, forms) },
 		ErrorHandler:   p.unreachable,
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		named, _, err := target(r.Host, port)
+		named, _, err := target(r.Host, t.port)
 		// Turn away a request for another host, keeping the secret with the host it belongs to
-		if err != nil || named != host {
-			p.log.Info("misdirected", "host", host, "asked", r.Host)
-			http.Error(w, "o3s carries this tunnel to "+host+" alone", http.StatusMisdirectedRequest)
+		if err != nil || named != t.host {
+			p.audit.Request(t.source, r.Method, urlOf(r, cmp.Or(named, r.Host), t.port), audit.Denied(audit.Misdirected), nil)
+			http.Error(w, "o3s carries this tunnel to "+t.host+" alone", http.StatusMisdirectedRequest)
 			return
 		}
+		sites, err := swap(r, p.marker, sec)
 		// Turn away a request too large to carry the secret
-		if err := swap(r, p.marker, sec); err != nil {
+		if err != nil {
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 			return
 		}
+		var in *audit.Injection
+		// Name the secret where the request carried its marker
+		if len(sites) > 0 {
+			in = &audit.Injection{Secret: sec.Name, Sites: sites}
+		}
+		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)
 	})
 }

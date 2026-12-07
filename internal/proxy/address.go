@@ -68,46 +68,66 @@ func within(ip netip.Addr, ranges []netip.Prefix) bool {
 	return false
 }
 
-// reach dials a host the policy let through: an address as it stands where it lies outside the always-blocked ranges,
-// and a name on the first of its outward addresses that answers, dialing the very address it checked.
-func (p *Proxy) reach(ctx context.Context, network, addr string) (net.Conn, error) {
-	host, port, err := net.SplitHostPort(addr)
-	// Hand back an address that lacks its port
-	if err != nil {
-		return nil, err
-	}
-	// Dial an address the allowlist names, once it clears the always-blocked ranges
+// outward hands back the addresses of a host the policy let through that the proxy may dial: an address as it stands
+// where it lies outside the always-blocked ranges, and a name's outward addresses in the order the resolver gave.
+func (p *Proxy) outward(ctx context.Context, host string) ([]netip.Addr, error) {
+	// Take an address the allowlist names, once it clears the always-blocked ranges
 	if ip, err := netip.ParseAddr(host); err == nil {
-		ip = ip.Unmap()
 		// Refuse an always-blocked address
-		if within(ip, alwaysBlocked) {
-			return nil, fmt.Errorf("%w: %s", errInward, ip)
+		if within(ip.Unmap(), alwaysBlocked) {
+			return nil, fmt.Errorf("%w: %s", errInward, ip.Unmap())
 		}
-		return p.raw(ctx, network, addr)
+		return []netip.Addr{ip}, nil
 	}
 	ips, err := p.resolver.LookupNetIP(ctx, "ip", host)
 	// Hand back a name that fails to resolve
 	if err != nil {
 		return nil, err
 	}
-	var last error
-	// Try each outward address in the order the resolver gave
+	var out []netip.Addr
+	// Keep each outward address in the order the resolver gave
 	for _, ip := range ips {
 		ip = ip.Unmap()
-		// Skip an address that leads inward
-		if within(ip, alwaysBlocked) || within(ip, inward) {
-			continue
+		// Keep an address that leads outward
+		if !within(ip, alwaysBlocked) && !within(ip, inward) {
+			out = append(out, ip)
 		}
+	}
+	// Report a name whose every address leads inward
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%w: %s resolves to %v", errInward, host, ips)
+	}
+	return out, nil
+}
+
+// open dials the first outward address of a host the policy let through that answers, dialing the very address it
+// checked, and hands back the connection with the address it reached.
+func (p *Proxy) open(ctx context.Context, network, host, port string) (net.Conn, netip.Addr, error) {
+	addrs, err := p.outward(ctx, host)
+	// Hand back a host whose addresses lead inward or stay unknown
+	if err != nil {
+		return nil, netip.Addr{}, err
+	}
+	var last error
+	// Try each outward address in turn
+	for _, ip := range addrs {
 		c, err := p.raw(ctx, network, net.JoinHostPort(ip.String(), port))
 		// Hand back the first connection that opens
 		if err == nil {
-			return c, nil
+			return c, ip, nil
 		}
 		last = err
 	}
-	// Report a name whose every address leads inward
-	if last == nil {
-		return nil, fmt.Errorf("%w: %s resolves to %v", errInward, host, ips)
+	return nil, netip.Addr{}, last
+}
+
+// reach dials a host the policy let through on the first of its outward addresses that answers.
+func (p *Proxy) reach(ctx context.Context, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	// Hand back an address that lacks its port
+	if err != nil {
+		return nil, err
 	}
-	return nil, last
+	c, _, err := p.open(ctx, network, host, port)
+	return c, err
 }

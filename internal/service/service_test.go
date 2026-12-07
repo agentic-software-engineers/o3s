@@ -35,13 +35,14 @@ func (s *syncWriter) Write(b []byte) (int, error) {
 type aHome struct {
 	files service.Files
 	log   *bytes.Buffer
+	audit *syncWriter
 }
 
 // homeWith writes a home whose allowlist takes the changes and whose secrets file holds the lines.
 func homeWith(t *testing.T, changes []config.Change, secretLines ...string) aHome {
 	t.Helper()
 	dir := t.TempDir()
-	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, log: &bytes.Buffer{}}
+	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
 	h.allow(t, changes...)
 	h.secrets(t, secretLines...)
 	return h
@@ -78,6 +79,24 @@ func (h aHome) logger() *slog.Logger {
 	return slog.New(slog.NewJSONHandler(&syncWriter{w: h.log}, nil))
 }
 
+// allows reports whether the snapshot lets the host through on the HTTPS port in the phase.
+func allows(s *service.Snapshot, p config.Phase, host string) bool {
+	_, ok := s.Rule(p, host, fixture.Port)
+	return ok
+}
+
+// lists reports whether the snapshot holds the name in the phase.
+func lists(s *service.Snapshot, p config.Phase, name string) bool {
+	_, ok := s.NameRule(p, name)
+	return ok
+}
+
+// phaseAllows reports whether the live view of a phase lets the host through on the HTTPS port.
+func phaseAllows(v service.Phase, host string) bool {
+	_, ok := v.Rule(host, fixture.Port)
+	return ok
+}
+
 // open is a host the allowlist holds on the HTTPS port.
 func open(name string) config.Change {
 	return config.Change{Name: name, Ports: []int{fixture.Port}}
@@ -101,7 +120,7 @@ func TestSnapshotRefusesAnExpiredHost(t *testing.T) {
 	got := map[string][]bool{}
 	// Ask about each host by port and by name
 	for _, n := range []string{fixture.Host, fixture.OtherHost, fixture.ThirdHost} {
-		got[n] = []bool{s.Allows(config.Run, n, fixture.Port), s.Lists(config.Run, n)}
+		got[n] = []bool{allows(s, config.Run, n), lists(s, config.Run, n)}
 	}
 	want := map[string][]bool{fixture.Host: {true, true}, fixture.OtherHost: {false, false}, fixture.ThirdHost: {true, true}}
 	// Require the expired host refused both ways
@@ -118,7 +137,7 @@ func TestSnapshotRefusesEverythingOnABrokenConfig(t *testing.T) {
 	s := service.Load(h.files, h.logger())
 
 	// Require every host refused and an error in the log
-	if s.Allows(config.Run, fixture.Host, fixture.Port) || s.Lists(config.Run, fixture.Host) || !strings.Contains(h.log.String(), `"level":"ERROR"`) {
+	if allows(s, config.Run, fixture.Host) || lists(s, config.Run, fixture.Host) || !strings.Contains(h.log.String(), `"level":"ERROR"`) {
 		t.Errorf("broken config allows %s, or the log lacks an error:\n%s", fixture.Host, h.log.String())
 	}
 }
@@ -131,7 +150,7 @@ func TestSnapshotRefusesEverythingWithoutAConfig(t *testing.T) {
 	s := service.Load(h.files, h.logger())
 
 	// Require every host refused
-	if s.Allows(config.Run, fixture.Host, fixture.Port) || s.Lists(config.Run, fixture.Host) {
+	if allows(s, config.Run, fixture.Host) || lists(s, config.Run, fixture.Host) {
 		t.Errorf("a home without config allows %s", fixture.Host)
 	}
 }
@@ -163,10 +182,10 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 	}
 
 	want := map[string]found{
-		fixture.Host:                      {proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Query}}, true},
-		"www." + fixture.OtherHost:        {proxy.Secret{Value: fixture.SecretValue, Sites: []string{proxy.Header}}, true},
-		"eu.api." + fixture.OtherHost:     {proxy.Secret{Value: "", Sites: []string{proxy.Header}}, true},
-		"cdn.eu.api." + fixture.OtherHost: {proxy.Secret{Value: "", Sites: []string{proxy.Header}}, true},
+		fixture.Host:                      {proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Query}}, true},
+		"www." + fixture.OtherHost:        {proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}}, true},
+		"eu.api." + fixture.OtherHost:     {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
+		"cdn.eu.api." + fixture.OtherHost: {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
 		fixture.ThirdHost:                 {},
 		fixture.NewHost:                   {},
 	}
@@ -185,7 +204,7 @@ func TestLiveAllowsAHostRightAfterItsWrite(t *testing.T) {
 	h.allow(t, open(fixture.Host))
 
 	// Require the new host allowed
-	if !l.In(config.Run).Allows(fixture.Host, fixture.Port) {
+	if !phaseAllows(l.In(config.Run), fixture.Host) {
 		t.Errorf("Allows(%s) right after its write = false, want true", fixture.Host)
 	}
 }
@@ -212,7 +231,7 @@ func TestLiveRefusesEverythingRightAfterTheConfigBreaks(t *testing.T) {
 	_ = os.WriteFile(h.files.Config, []byte("{"), 0o600)
 
 	// Require the host refused
-	if l.In(config.Run).Allows(fixture.Host, fixture.Port) {
+	if phaseAllows(l.In(config.Run), fixture.Host) {
 		t.Errorf("Allows(%s) right after the config broke = true, want false", fixture.Host)
 	}
 }
@@ -230,7 +249,7 @@ func TestSnapshotSendsAHandWrittenSecretInTheHeader(t *testing.T) {
 	got, ok := service.Load(h.files, h.logger()).Secret(config.Run, fixture.Host)
 
 	// Require the secret in the header
-	if diff := cmp.Diff(proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, got); diff != "" || !ok {
+	if diff := cmp.Diff(proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}, got); diff != "" || !ok {
 		t.Errorf("Secret(%s) = %v (-want +got):\n%s", fixture.Host, ok, diff)
 	}
 }
@@ -246,7 +265,7 @@ func TestSnapshotKeepsEachPhaseToItsOwnHosts(t *testing.T) {
 	// Ask each phase about each host
 	for _, p := range config.Phases {
 		_, secret := s.Secret(p, fixture.OtherHost)
-		got[p] = []bool{s.Allows(p, fixture.Host, fixture.Port), s.Lists(p, fixture.OtherHost), secret}
+		got[p] = []bool{allows(s, p, fixture.Host), lists(s, p, fixture.OtherHost), secret}
 	}
 
 	want := map[config.Phase][]bool{config.Build: {false, true, true}, config.Run: {true, false, false}}

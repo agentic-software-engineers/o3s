@@ -1,0 +1,1 @@
+DNS:QUERY ALLOWED example.com A [rule:example.com phase:run]

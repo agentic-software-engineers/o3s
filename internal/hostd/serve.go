@@ -3,6 +3,7 @@ package hostd
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -22,6 +23,8 @@ type ServeOptions struct {
 	Version string
 	// Log takes the process's log lines.
 	Log *slog.Logger
+	// Audit takes every decision as an OCSF event while the home's settings ask for it.
+	Audit io.Writer
 }
 
 // Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, serves the cage's
@@ -61,6 +64,8 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 			Transport: t,
 			Build:     build,
 			Log:       o.Log,
+			Audit:     o.Audit,
+			Version:   o.Version,
 			Listening: func() { close(listening) },
 		})
 	}()
