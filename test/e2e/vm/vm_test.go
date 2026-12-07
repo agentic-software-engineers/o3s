@@ -103,7 +103,8 @@ func TestTheHomesVM(t *testing.T) {
 	})
 
 	t.Run("runs the cage under Sysbox in a user namespace of its own", func(t *testing.T) {
-		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder .`)
+		// Keep what Compose prints in the CLI's log, which holds it when the log comes as JSON records
+		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --log-format json`)
 		// Stop when the stack fails to come up in the VM
 		if err != nil {
 			t.Fatalf("devcontainer up in the VM = %v\n%s", err, out)
@@ -146,7 +147,7 @@ func TestTheHomesVM(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
 			// Let the registry the probe asks through, the one every home takes its cage and features from
 			`o3s firewall add ghcr.io --port 443 && `+
-			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container`)
+			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container --log-format json`)
 		// Stop when the stack fails to come up again with its nested engine
 		if err != nil {
 			t.Fatalf("devcontainer up in the VM with a nested engine = %v\n%s", err, out)
@@ -250,7 +251,7 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	exportLogsOnFailure(t, dir)
+	exportLogsOnFailure(t, dir, "running")
 
 	t.Run("stops and starts again", func(t *testing.T) {
 		// Stop when the VM fails to stop
@@ -331,30 +332,17 @@ func (e editor) ssh(t *testing.T) (string, error) {
 	return string(out), err
 }
 
-// failureLogsSetting names the folder a failing run keeps the home's logs in, for the workflow to upload.
-const failureLogsSetting = "O3S_FAILURE_LOGS"
-
-// exportLogsOnFailure keeps the logs of the home's host process in the VM, of the engine inside the cage and of the VM
-// manager on this host in the folder the run names, once a subtest has failed and while the VM still holds the logs of
-// that boot.
-func exportLogsOnFailure(t *testing.T, dir string) {
+// exportLogsOnFailure keeps the home's logs and the log of the engine inside the cage in a sub-folder of the folder the
+// run names, once a subtest has failed and while the VM still holds the logs of that boot.
+func exportLogsOnFailure(t *testing.T, dir, folder string) {
 	t.Helper()
-	logs := os.Getenv(failureLogsSetting)
+	logs := os.Getenv(stacktest.FailureLogsSetting)
 	// Leave a passing run's logs, or a run that names no folder, to the VM
 	if !t.Failed() || logs == "" {
 		return
 	}
-	// Stop when the folder for the logs fails to appear
-	if err := os.MkdirAll(logs, 0o700); err != nil {
-		t.Logf("keep the logs in %s = %v", logs, err)
-		return
-	}
-	host, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cat "${XDG_STATE_HOME:-$HOME/.local/state}/o3s/homes/o3s/host.log"`)
-	// Note a host log the VM fails to hand over
-	if err != nil {
-		t.Logf("read the host process's log in the VM = %v", err)
-	}
-	_ = os.WriteFile(filepath.Join(logs, "host.log"), []byte(host), 0o600)
+	logs = filepath.Join(logs, folder)
+	keepCageLogs(t, dir, logs)
 	engine, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c",
 		`docker exec "$(docker ps -q --filter label=com.docker.compose.service=cage | head -n 1)" cat /tmp/dockerd.log`)
 	// Note an engine log the cage fails to hand over
@@ -362,6 +350,14 @@ func exportLogsOnFailure(t *testing.T, dir string) {
 		t.Logf("read the log of the engine inside the cage = %v", err)
 	}
 	_ = os.WriteFile(filepath.Join(logs, "engine.log"), []byte(engine), 0o600)
-	vm, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "o3s", "homes", "o3s", "vm.log"))
-	_ = os.WriteFile(filepath.Join(logs, "vm.log"), vm, 0o600)
+}
+
+// keepCageLogs collects the home's logs with o3s cage logs into a folder: o3s's and the VM manager's logs on this host,
+// and o3s's logs with the engine's view of the cage in the VM, whatever state the VM stands in.
+func keepCageLogs(t *testing.T, dir, logs string) {
+	t.Helper()
+	// Note logs the command fails to collect in full
+	if out, err := stacktest.O3sIn(t, dir, "cage", "logs", logs); err != nil {
+		t.Logf("o3s cage logs %s = %v\n%s", logs, err, out)
+	}
 }

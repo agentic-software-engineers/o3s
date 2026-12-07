@@ -39,6 +39,16 @@ type Lima struct {
 	log    io.Writer
 }
 
+// vmDir is the folder that holds a VM's disk, seed, sockets and logs, Lima's instance folder for a VM Lima runs.
+func vmDir(name string) string {
+	return filepath.Join(paths.VMs(), name)
+}
+
+// Logs lists every log the VM's folder holds, such as Lima's host agent and serial console logs, by their paths.
+func Logs(name string) ([]string, error) {
+	return filepath.Glob(filepath.Join(vmDir(name), "*.log"))
+}
+
 // LoggingTo hands back the manager writing its log records to w, which keeps them out of what the user reads.
 func (l Lima) LoggingTo(w io.Writer) Lima {
 	l.log = w

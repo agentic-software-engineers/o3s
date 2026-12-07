@@ -107,11 +107,6 @@ func (CloudHypervisor) Check() error {
 	return nil
 }
 
-// vmDir is the folder that holds a VM's disk, seed, sockets and logs.
-func vmDir(name string) string {
-	return filepath.Join(paths.VMs(), name)
-}
-
 // Vsock is the host side of the VM's vsock device, in the VM's folder.
 func (CloudHypervisor) Vsock(name string) relay.VsockHost {
 	return relay.VsockHost{Socket: filepath.Join(vmDir(name), vsockSocket)}

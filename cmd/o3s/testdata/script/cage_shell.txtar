@@ -15,5 +15,5 @@ env PATH=$WORK/.bin:$O3S_DIR
 stderr 'no home named nowhere, list them with o3s home ls'
 
 -- want.log --
-up --workspace-folder $WORK/o3s
+up --workspace-folder $WORK/o3s --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id bash

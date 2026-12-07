@@ -258,10 +258,20 @@ jobs:
       - name: Run the e2e tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
         run: go test -tags e2e -count=1 -v ./test/e2e/process/...
+
+      # keep the logs of every failing test's home, which the suite gathers before it removes the stack
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-process-${{ matrix.runner }}
+          path: ${{ runner.temp }}/failure-logs
+          if-no-files-found: ignore
+          retention-days: 7
 
       # require the checkout as clean as the suites found it, since every test works in a home of its own
       - name: Check the checkout stays clean

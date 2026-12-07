@@ -19,17 +19,20 @@ type Raised struct {
 }
 
 // DevcontainerUp raises the stack of the test's home, built from this branch, the way the editor does. It removes the
-// stack once the test ends, since devcontainer up reuses a running stack whatever home raised it.
+// stack once the test ends, since devcontainer up reuses a running stack whatever home raised it, and keeps the logs of
+// a failing test before.
 func DevcontainerUp(tb testing.TB) (Raised, error) {
 	tb.Helper()
 	dir := devHome(tb)
 	tb.Cleanup(func() {
+		keepLogsOnFailure(tb, dir)
 		// Report a stack that outlives its test
 		if _, err := compose(context.WithoutCancel(tb.Context()), tb, "rm", "--stop", "--force"); err != nil {
 			tb.Errorf("Cleanup: %v", err)
 		}
 	})
-	out, err := run(tb.Context(), tb, "devcontainer", "up", "--workspace-folder", dir)
+	// Keep what Compose prints in the CLI's log, which holds it when the log comes as JSON records
+	out, err := run(tb.Context(), tb, "devcontainer", "up", "--workspace-folder", dir, "--log-format", "json")
 	// Hand back the refusal the CLI reports
 	if err != nil {
 		return Raised{}, err

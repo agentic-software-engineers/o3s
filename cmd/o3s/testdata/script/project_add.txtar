@@ -47,7 +47,7 @@ stderr 'invalid repository "linux"'
 stderr 'Run ''o3s project add --help'' for usage.'
 
 -- want-clone.log --
-up --workspace-folder $WORK/o3s
+up --workspace-folder $WORK/o3s --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id ssh-add -l
 exec --workspace-folder $WORK/o3s --container-id cage-id git clone git@github.com:torvalds/linux.git /home/ubuntu/projects/github.com/torvalds/linux
 -- want.code-workspace --
