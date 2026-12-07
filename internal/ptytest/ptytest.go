@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 	"github.com/creack/pty"
 )
 
@@ -47,7 +47,7 @@ func Wait() time.Duration {
 type Session struct {
 	cmd  *exec.Cmd
 	pty  *os.File
-	term *vt.Emulator
+	term *cvt.Emulator
 	done chan struct{}
 	err  error
 	mu   sync.Mutex
@@ -64,7 +64,7 @@ func Start(dir string, env []string, cols, rows int, name string, args ...string
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{cmd: cmd, pty: f, term: vt.NewEmulator(cols, rows), done: make(chan struct{})}
+	s := &Session{cmd: cmd, pty: f, term: cvt.NewEmulator(cols, rows), done: make(chan struct{})}
 	go func() { _, _ = io.Copy(s, f) }()
 	go func() { _, _ = io.Copy(f, s.term) }()
 	go func() {
