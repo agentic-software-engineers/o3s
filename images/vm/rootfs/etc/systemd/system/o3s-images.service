@@ -1,0 +1,14 @@
+# Load the stack's images the base image carries into the engine's store on the data disk, where the store lacks one
+[Unit]
+Description=Load the stack's images
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/bin/sh -c '! xargs docker image inspect < /usr/lib/o3s/images.ref > /dev/null 2>&1'
+ExecStart=/usr/bin/docker load -i /usr/lib/o3s/images.tar
+
+[Install]
+WantedBy=multi-user.target

@@ -5,6 +5,7 @@ package vm
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,7 @@ import (
 // The files in a VM's folder.
 const (
 	diskFile    = "disk.raw"
+	dataFile    = "data.raw"
 	seedFile    = "seed.img"
 	machineFile = "machine.json"
 	pidFile     = "ch.pid"
@@ -45,6 +47,13 @@ const (
 	stdoutLog   = "ch.stdout.log"
 	stderrLog   = "ch.stderr.log"
 )
+
+// defaultData is the size of a home's data disk where its machine names none, a sparse file that takes up only what
+// the home writes.
+const defaultData = 100 << 30
+
+// dataSerial names the data disk to the guest, which finds it by this name.
+const dataSerial = "o3s-data"
 
 // guestCID is the vsock address the VM takes, the first one a guest may hold.
 const guestCID = 3
@@ -108,8 +117,9 @@ func (CloudHypervisor) Vsock(name string) relay.VsockHost {
 	return relay.VsockHost{Socket: filepath.Join(vmDir(name), vsockSocket)}
 }
 
-// Create makes the VM's keys, its seed and its disk from the base image, grown to the machine's size, and leaves a VM
-// that already exists as it is. The disk comes last, so a VM reads as created once all of it is in place.
+// Create makes the VM's keys, its seed, its empty data disk and its disk from the base image, grown to the machine's
+// size, and leaves a VM that already exists as it is. The disk comes last, so a VM reads as created once all of it is in
+// place.
 func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	dir := vmDir(m.Name)
 	disk := filepath.Join(dir, diskFile)
@@ -117,6 +127,7 @@ func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	if _, err := os.Stat(disk); err == nil {
 		return nil
 	}
+	m.Data = cmp.Or(m.Data, defaultData)
 	base, err := c.base(ctx)
 	// Hand back a base image out of reach
 	if err != nil {
@@ -148,11 +159,15 @@ func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	if err := writeSeed(filepath.Join(dir, seedFile), m, keys); err != nil {
 		return err
 	}
+	// Hand back a data disk that fails to appear
+	if err := newDataDisk(filepath.Join(dir, dataFile), m.Data); err != nil {
+		return err
+	}
 	return cloneDisk(base, disk, m.Disk)
 }
 
-// Start boots the VM in a hypervisor of its own, which keeps running after the caller ends, and waits until the guest
-// says it is up. A VM that runs already stays as it is.
+// Start grows the VM's data disk to the machine's size, boots the VM in a hypervisor of its own, which keeps running
+// after the caller ends, and waits until the guest says it is up. A VM that runs already stays as it is.
 func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	status, err := c.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
@@ -176,6 +191,10 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	// Hand back a machine that fails to parse
 	if err := json.Unmarshal(spec, &m); err != nil {
 		return fmt.Errorf("%s: %w", machineFile, err)
+	}
+	// Hand back a data disk that fails to grow
+	if err := growDisk(filepath.Join(dir, dataFile), m.Data); err != nil {
+		return err
 	}
 	binary, firmware, err := hypervisor(ctx)
 	// Hand back a hypervisor out of reach
@@ -335,15 +354,18 @@ func awaitRunning(ctx context.Context, dir string, ended <-chan struct{}) error 
 	}
 }
 
-// command is the hypervisor's command line for a VM: its disk and a read-only seed, vsock as its one device to the
-// host, and its sockets and logs in the VM's folder.
+// command is the hypervisor's command line for a VM: its disk, its data disk with discard, known to the guest by its
+// serial, and a read-only seed, vsock as its one device to the host, and its sockets and logs in the VM's folder.
 func command(dir, firmware string, m Machine) []string {
 	return []string{
 		"--api-socket", "path=" + filepath.Join(dir, apiSocket),
 		"--cpus", "boot=" + strconv.Itoa(m.CPUs),
 		"--memory", "size=" + strconv.FormatInt(m.Memory>>20, 10) + "M",
 		"--firmware", firmware,
-		"--disk", "path=" + filepath.Join(dir, diskFile) + ",image_type=raw", "path=" + filepath.Join(dir, seedFile) + ",image_type=raw,readonly=on",
+		"--disk",
+		"path=" + filepath.Join(dir, diskFile) + ",image_type=raw",
+		"path=" + filepath.Join(dir, dataFile) + ",image_type=raw,sparse=on,serial=" + dataSerial + ",id=data",
+		"path=" + filepath.Join(dir, seedFile) + ",image_type=raw,readonly=on",
 		"--vsock", "cid=" + strconv.Itoa(guestCID) + ",socket=" + filepath.Join(dir, vsockSocket),
 		"--serial", "file=" + filepath.Join(dir, serialLog),
 		"--console", "off",

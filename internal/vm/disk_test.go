@@ -116,3 +116,44 @@ func TestUnpackKeepsHoles(t *testing.T) {
 		t.Errorf("unpack() allocated %d bytes, want below the hole's %d", a, holeSize)
 	}
 }
+
+// A new data disk holds no blocks at the size asked for.
+func TestNewDataDiskIsSparseAtItsSize(t *testing.T) {
+	disk := filepath.Join(t.TempDir(), dataFile)
+
+	err := newDataDisk(disk, fixture.VMData)
+
+	_, size := head(t, disk, 0)
+	// Require a disk of the size asked for that holds no blocks
+	if a := allocated(t, disk); err != nil || size != fixture.VMData || a != 0 {
+		t.Errorf("newDataDisk() = %v, size %d, allocated %d, want size %d with nothing allocated", err, size, a, int64(fixture.VMData))
+	}
+}
+
+// A disk grows to a larger size asked for, its data kept.
+func TestGrowDiskGrowsUpward(t *testing.T) {
+	disk := filepath.Join(t.TempDir(), dataFile)
+	content := aSparseDisk(t, disk)
+
+	err := growDisk(disk, fixture.VMData)
+
+	got, size := head(t, disk, len(content))
+	// Require the data at the start of a disk of the size asked for
+	if err != nil || size != fixture.VMData || !bytes.Equal(got, content) {
+		t.Errorf("growDisk() = %v, size %d, want %d starting with the data", err, size, int64(fixture.VMData))
+	}
+}
+
+// A disk larger than the size asked for keeps its size and its data, since a smaller size would cut its end off.
+func TestGrowDiskKeepsALargerDisk(t *testing.T) {
+	disk := filepath.Join(t.TempDir(), dataFile)
+	content := aSparseDisk(t, disk)
+
+	err := growDisk(disk, int64(len(fixture.Message)))
+
+	got, _ := os.ReadFile(disk)
+	// Require the disk whole
+	if err != nil || !bytes.Equal(got, content) {
+		t.Errorf("growDisk() = %v, size %d, want the disk's %d", err, len(got), len(content))
+	}
+}

@@ -37,17 +37,39 @@ func cloneDisk(base, disk string, size int64) error {
 				return err
 			}
 		}
-		info, err := dst.Stat()
-		// Hand back a disk whose size stays unknown
-		if err != nil {
-			return err
-		}
-		// Grow the disk to the size asked for, a larger base keeping its own
-		if size > info.Size() {
-			return dst.Truncate(size)
-		}
-		return nil
+		return grow(dst, size)
 	})
+}
+
+// newDataDisk makes an empty disk of the size asked for, a sparse file that holds no blocks until the guest writes. The
+// disk appears whole or stays absent.
+func newDataDisk(disk string, size int64) error {
+	return replace(disk, func(dst *os.File) error { return grow(dst, size) })
+}
+
+// growDisk grows a disk to the size asked for, its data kept in place.
+func growDisk(disk string, size int64) error {
+	f, err := os.OpenFile(disk, os.O_WRONLY, 0)
+	// Hand back a disk out of reach
+	if err != nil {
+		return err
+	}
+	return errors.Join(grow(f, size), f.Close())
+}
+
+// grow extends a disk's file to the size asked for, a larger disk keeping its own, since a smaller size would cut off
+// the data at its end.
+func grow(f *os.File, size int64) error {
+	info, err := f.Stat()
+	// Hand back a disk whose size stays unknown
+	if err != nil {
+		return err
+	}
+	// Grow the disk where it falls short of the size
+	if size > info.Size() {
+		return f.Truncate(size)
+	}
+	return nil
 }
 
 // unpack decompresses a packed base to a raw disk, every run of zeros left as a hole. The disk appears whole or stays
