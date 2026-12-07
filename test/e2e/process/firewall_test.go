@@ -3,9 +3,14 @@
 package process_test
 
 import (
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
@@ -30,6 +35,41 @@ func TestTheCageReachesTheListedHostsAlone(t *testing.T) {
 	// Require the listed host reached and the unlisted one refused
 	if listed != nil || unlisted == nil {
 		t.Errorf("curl github.com = %v, curl %s = %v, want the first through and the second refused", listed, fixture.OtherHost, unlisted)
+	}
+}
+
+// The cage holds every proxy variable as the stack's proxy file writes it, quotes and separators kept.
+func TestTheCageHoldsTheProxyVariablesAsWritten(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(stacktest.Repo(t), "internal", "home", "stack", "proxy.env"))
+	// Stop when the stack's proxy file fails to read
+	if err != nil {
+		t.Fatalf("Setup: read proxy.env = %v", err)
+	}
+	want := map[string]string{}
+	// Take every assignment, past comments and blank lines
+	for line := range strings.Lines(string(data)) {
+		name, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		// Take a line that assigns a variable
+		if ok && !strings.HasPrefix(name, "#") {
+			want[name] = value
+		}
+	}
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+
+	got := map[string]string{}
+	// Read each variable inside the cage
+	for name := range want {
+		out, _ := stacktest.ContainerExec(t, raised.ContainerID, "printenv", name)
+		got[name] = strings.TrimSuffix(out, "\n")
+	}
+
+	// Require every variable as written
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("proxy variables in the cage (-proxy.env +cage):\n%s", diff)
 	}
 }
 
