@@ -130,24 +130,24 @@ Your security model lives in one file, which hosts the cage reaches and which se
   ],
   "hosts": [
     // yours
-    { "name": "github.com", "ports": [22, 443], "by": ["user"] },
+    { "name": "github.com", "ports": [22, 443], "neededBy": { "run": ["user"] } },
 
     // claude-code
-    { "name": "api.anthropic.com", "ports": [443], "secret": "ANTHROPIC_API_KEY", "inject": ["header"], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] },
-    { "name": "platform.claude.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] },
+    { "name": "api.anthropic.com", "ports": [443], "secret": "ANTHROPIC_API_KEY", "inject": ["header"], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] } },
+    { "name": "platform.claude.com", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] } },
 
     // dind
-    { "name": "*.docker.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/dind"] },
-    { "name": "production.cloudfront.docker.com", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/dind"] },
+    { "name": "*.docker.io", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/dind"] } },
+    { "name": "production.cloudfront.docker.com", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/dind"] } },
 
     // go
-    { "name": "proxy.golang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] },
-    { "name": "sum.golang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] },
+    { "name": "proxy.golang.org", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] } },
+    { "name": "sum.golang.org", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/go"] } },
 
     // rust
-    { "name": "index.crates.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] },
-    { "name": "static.crates.io", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] },
-    { "name": "static.rust-lang.org", "ports": [443], "by": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] }
+    { "name": "index.crates.io", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] } },
+    { "name": "static.crates.io", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] } },
+    { "name": "static.rust-lang.org", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] } }
   ]
 }
 ```

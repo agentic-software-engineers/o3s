@@ -69,9 +69,11 @@ stderr 'inject without a secret'
         22,
         443
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     },
     {
       "name": "api.example.com",
@@ -83,9 +85,11 @@ stderr 'inject without a secret'
         "header",
         "body"
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     },
     {
       "name": "example.org",
@@ -96,9 +100,11 @@ stderr 'inject without a secret'
       "inject": [
         "header"
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     }
   ]
 }

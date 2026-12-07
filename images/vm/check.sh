@@ -168,6 +168,7 @@ for ref in "$@"; do
 done
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
+check "the builds' sockets wait for them" guest test -S /run/o3s-build/build-proxy.sock -a -S /run/o3s-build/build-dns.sock
 
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]

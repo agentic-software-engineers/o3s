@@ -81,6 +81,12 @@ func Sockets(name string) string {
 	return Home(name)
 }
 
+// BuildSockets is the subfolder of a home's sockets that the builds of its cage's image reach, apart from the cage's
+// and the ones that control the host process.
+func BuildSockets(name string) string {
+	return filepath.Join(Sockets(name), "build")
+}
+
 // CageSockets is the subfolder of a home's sockets that its cage reaches, apart from the sockets that control the host
 // process.
 func CageSockets(name string) string {

@@ -25,10 +25,10 @@ var aHome = Home{
 	Exists: true,
 	Now:    fixture.Now,
 	Hosts: []config.Host{
-		{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, By: []string{"user"}},
-		{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, By: []string{"user"}},
-		{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, By: []string{"user"}, Expires: fixture.LongAgoText},
-		{Name: fixture.OtherHost, Ports: []int{fixture.Port}, By: []string{fixture.Store + "/" + fixture.Feature, "user"}},
+		{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.LongAgoText},
+		{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{fixture.Store + "/" + fixture.Feature, "user"}}},
 	},
 	Secrets:  []Secret{{Name: fixture.Secret, Set: false}, {Name: fixture.OtherSecret, Set: true}},
 	Stores:   []string{fixture.Store},
@@ -413,7 +413,7 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 		{aHome.Hosts[0], false, []string{bothPorts, "for good", "", "user"}},
 		{aHome.Hosts[1], true, []string{port, "for good", fixture.Secret + " !", "user"}},
 		{aHome.Hosts[2], false, []string{port, "expired", "", "user"}},
-		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, By: []string{"user"}}, false, []string{port, "in 1h", "", "user"}},
+		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, false, []string{port, "in 1h", "", "user"}},
 	}
 	// Check every host
 	for _, tt := range tests {
@@ -428,7 +428,7 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 // that name it among their reasons.
 func TestInstalledRowShowsAFeatureTheSameEverywhere(t *testing.T) {
 	pkg := fixture.Store + "/" + fixture.Feature
-	hosts := []config.Host{{Name: fixture.Host, By: []string{pkg}}, {Name: fixture.OtherHost, By: []string{"user"}}, {Name: fixture.ThirdHost, By: []string{pkg, "user"}}}
+	hosts := []config.Host{{Name: fixture.Host, NeededBy: config.NeededBy{Run: []string{pkg}}}, {Name: fixture.OtherHost, NeededBy: config.NeededBy{Run: []string{"user"}}}, {Name: fixture.ThirdHost, NeededBy: config.NeededBy{Run: []string{pkg, "user"}}}}
 	tests := []struct {
 		hosts []config.Host
 		want  []string

@@ -100,7 +100,7 @@ func opening(h Home, a Answers, picked string) []open {
 	for arg := range strings.FieldsSeq(a.get("repos")) {
 		r, err := project.Parse(arg)
 		// Pass over a repository the firewall lets through, or one o3s fails to read
-		if err != nil || c.Allows(r.Host, r.Port) {
+		if err != nil || c.Allows(config.Run, r.Host, r.Port) {
 			continue
 		}
 		// Keep the hosts in the order the user named them

@@ -44,8 +44,11 @@ func TestResolveWorksOutWhatAFeatureSetsUp(t *testing.T) {
 			{Name: "stateDir", Type: "string"},
 			{Name: "version", Type: "string", Default: fixture.FloatingTag, Proposals: []string{fixture.FloatingTag, "lts"}, Description: "Which release to install"},
 		},
-		Hosts: []registry.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}}},
-		Env:   []registry.Env{{Name: "EXAMPLE_HOME", Value: dir}},
+		Hosts: []registry.Host{
+			{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}},
+			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
+		},
+		Env: []registry.Env{{Name: "EXAMPLE_HOME", Value: dir}},
 	}
 	// Report a setup that differs
 	if diff := cmp.Diff(want, got); diff != "" {

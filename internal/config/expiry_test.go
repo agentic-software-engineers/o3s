@@ -37,7 +37,7 @@ func TestAllowGivesANewHostItsEndTime(t *testing.T) {
 
 // A new end time takes the place of the old one and reports the change, and a change that lacks one keeps it.
 func TestAllowRenewsTheEndTimeAndKeepsItOtherwise(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, By: []string{"user"}, Expires: fixture.InAnHourText})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.InAnHourText})
 
 	diffs, err := c.Allow(config.Change{Name: fixture.Host, Expires: fixture.InTwoHoursText})
 
@@ -62,7 +62,7 @@ func TestAllowRenewsTheEndTimeAndKeepsItOtherwise(t *testing.T) {
 
 // A feature needs its host for good, so it lifts the end time the user gave the host.
 func TestNeedLiftsTheEndTime(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, By: []string{"user"}, Expires: fixture.InAnHourText})
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.InAnHourText})
 
 	err := c.Need(fixture.Store+"/"+fixture.Feature, config.Change{Name: fixture.Host, Ports: []int{fixture.Port}})
 
@@ -79,9 +79,9 @@ func TestNeedLiftsTheEndTime(t *testing.T) {
 // The hosts whose end time passed are the expired ones, and prune takes them off.
 func TestPruneTakesOffTheExpiredHosts(t *testing.T) {
 	c := aConfigThatAllows(
-		config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, By: []string{"user"}},
-		config.Host{Name: "old." + fixture.Host, Ports: []int{fixture.Port}, By: []string{"user"}, Expires: at(-time.Hour)},
-		config.Host{Name: "new." + fixture.Host, Ports: []int{fixture.Port}, By: []string{"user"}, Expires: fixture.InAnHourText},
+		config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		config.Host{Name: "old." + fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: at(-time.Hour)},
+		config.Host{Name: "new." + fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.InAnHourText},
 	)
 
 	pruned := c.Prune(now)

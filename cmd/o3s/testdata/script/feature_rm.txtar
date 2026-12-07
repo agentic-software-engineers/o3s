@@ -26,7 +26,7 @@ exec o3s feature rm $REGISTRY/features/tool --yes
 stderr 'unknown feature .*/features/tool'
 
 -- o3s.json.in --
-{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.org", "ports": [443], "by": ["user"]}]}
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.org", "ports": [443], "neededBy": {"run": ["user"]}}]}
 -- .devcontainer/devcontainer.json --
 {
     "features": {},
@@ -58,9 +58,11 @@ The host process picks the change up when it starts
       "ports": [
         443
       ],
-      "by": [
-        "user"
-      ]
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
     }
   ]
 }

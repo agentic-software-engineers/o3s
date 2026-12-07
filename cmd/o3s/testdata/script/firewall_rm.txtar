@@ -26,9 +26,9 @@ stderr 'unknown host absent.example'
   "$schema": "./.devcontainer/o3s.schema.json",
   "stores": [],
   "hosts": [
-    {"name": "example.org", "ports": [443], "by": ["registry.example.com/features/tool"]},
-    {"name": "example.com", "ports": [22, 443], "by": ["user"]},
-    {"name": "api.example.com", "ports": [443], "by": ["registry.example.com/features/tool", "user"]}
+    {"name": "example.org", "ports": [443], "neededBy": {"run": ["registry.example.com/features/tool"]}},
+    {"name": "example.com", "ports": [22, 443], "neededBy": {"run": ["user"]}},
+    {"name": "api.example.com", "ports": [443], "neededBy": {"run": ["registry.example.com/features/tool", "user"]}}
   ]
 }
 -- want.json --
@@ -41,18 +41,22 @@ stderr 'unknown host absent.example'
       "ports": [
         443
       ],
-      "by": [
-        "registry.example.com/features/tool"
-      ]
+      "neededBy": {
+        "run": [
+          "registry.example.com/features/tool"
+        ]
+      }
     },
     {
       "name": "example.org",
       "ports": [
         443
       ],
-      "by": [
-        "registry.example.com/features/tool"
-      ]
+      "neededBy": {
+        "run": [
+          "registry.example.com/features/tool"
+        ]
+      }
     }
   ]
 }

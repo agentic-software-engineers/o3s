@@ -29,8 +29,11 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// cageSockets is the folder in the VM where the guest's forward offers the cage its sockets.
-const cageSockets = "/run/o3s-cage"
+// The folders in the VM where the guest's forward offers the cage and the builds their sockets.
+const (
+	buildSockets = "/run/o3s-build"
+	cageSockets  = "/run/o3s-cage"
+)
 
 // resolver answers every name with the fixture's address.
 type resolver struct{}
@@ -46,8 +49,9 @@ type nameservers struct{}
 // Nameservers hands back an empty list.
 func (nameservers) Nameservers() ([]string, error) { return nil, nil }
 
-// servingTheCage serves the VM's cage from the host over its vsock, allowing the fixture's host and sending its traffic
-// to a server of the test's own, and hands back what stops the service, which the test's end also calls.
+// servingTheCage serves the VM's cage and its builds from the host over its vsock, allowing the fixture's host to the
+// cage and the other host to the builds, sending their traffic to a server of the test's own, and hands back what stops
+// the service, which the test's end also calls.
 func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 	t.Helper()
 	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -58,6 +62,10 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 	c := config.New()
 	// Stop when the allowlist refuses the fixture's host
 	if _, err := c.Allow(config.Change{Name: fixture.Host, Ports: []int{fixture.Port}}); err != nil {
+		t.Fatalf("Setup: Allow = %v", err)
+	}
+	// Stop when the allowlist refuses the builds' host
+	if _, err := c.Allow(config.Change{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Phase: config.Build}); err != nil {
 		t.Fatalf("Setup: Allow = %v", err)
 	}
 	// Stop when the allowlist stays unwritten
@@ -75,6 +83,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 			CA:        caFile,
 			Marker:    fixture.Marker,
 			Transport: v,
+			Build:     v,
 			Log:       slog.New(slog.DiscardHandler),
 			Resolver:  resolver{},
 			Upstream:  nameservers{},
@@ -101,12 +110,26 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 // throughTheProxy asks for the host from inside the VM through the cage's proxy socket, and hands back what came back.
 func throughTheProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
 	t.Helper()
-	script := fmt.Sprintf(`socat TCP-LISTEN:3128,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:%s/proxy.sock 2>/dev/null & bridge=$!
+	return throughSocket(t, d, name, relay.Unix{Dir: cageSockets}.Path(relay.Proxy), host)
+}
+
+// throughTheBuildProxy asks for the host from inside the VM through the builds' proxy socket, and hands back what came
+// back.
+func throughTheBuildProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
+	t.Helper()
+	return throughSocket(t, d, name, relay.Unix{Dir: buildSockets}.Path(relay.BuildProxy), host)
+}
+
+// throughSocket asks for the host from inside the VM through the proxy socket at the path, and hands back what came
+// back.
+func throughSocket(t *testing.T, d vm.Driver, name, socket, host string) (string, error) {
+	t.Helper()
+	script := fmt.Sprintf(`socat TCP-LISTEN:3128,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:%s 2>/dev/null & bridge=$!
 sleep 1
 curl -sSk --max-time 20 -x http://127.0.0.1:3128 https://%s/
 status=$?
 kill $bridge
-exit $status`, cageSockets, host)
+exit $status`, socket, host)
 	return guest(t, d, name, "sh", "-c", script)
 }
 

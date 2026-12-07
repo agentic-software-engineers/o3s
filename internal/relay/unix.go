@@ -53,7 +53,7 @@ type Unix struct {
 
 // Path is where the service's socket lives.
 func (u Unix) Path(s Service) string {
-	return filepath.Join(u.Dir, string(s)+".sock")
+	return filepath.Join(u.Dir, SocketName(s))
 }
 
 // Listen makes the service's socket, taking the place of one a listener left behind, and watches it so the listener

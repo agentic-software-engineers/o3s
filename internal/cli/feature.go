@@ -57,7 +57,7 @@ func newFeatureAdd() *cobra.Command {
 				// Open every host the feature needs
 				for _, h := range s.Hosts {
 					// Name the host that breaks a rule, the files left as they were
-					if err := c.Need(pkg, config.Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject}); err != nil {
+					if err := c.Need(pkg, h.Change()); err != nil {
 						return fmt.Errorf("%s needs %s: %s", pkg, h.Name, err.Error())
 					}
 				}
@@ -450,13 +450,23 @@ func valueOrDefault(had map[string]any, name string, offered []registry.Option) 
 	return "none"
 }
 
+// buildNote marks a host a feature needs while it builds the cage's image, and leaves a host it needs while it runs
+// unmarked.
+func buildNote(h registry.Host) string {
+	// Mark a host the build needs
+	if h.Build {
+		return "  build"
+	}
+	return ""
+}
+
 // addLines shows what a feature brings, and lists the secrets it waits for.
 func addLines(s registry.Setup, store secrets.Store) ([]string, []string) {
 	lines := []string{s.Ref.String()}
 	var waiting []string
 	// Show every host the feature opens, and the secret it carries
 	for _, h := range s.Hosts {
-		line := fmt.Sprintf("  + %s:%s", h.Name, config.JoinPorts(registry.PortsOf(h)))
+		line := fmt.Sprintf("  + %s:%s", h.Name, config.JoinPorts(registry.PortsOf(h))) + buildNote(h)
 		// Name the secret, and warn while it waits for its value
 		if h.Secret != "" {
 			line += "  " + h.Secret

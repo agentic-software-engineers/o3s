@@ -32,7 +32,7 @@ The cage reaches only these hosts.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-  HOST              PORTS   CLOSES   SECRET   BY
+  HOST              PORTS   CLOSES   SECRET   NEEDED BY
 ❯ + Allow a host…
 
 ↑/↓ navigate · / search · enter select · esc back

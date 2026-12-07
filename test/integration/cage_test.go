@@ -15,7 +15,7 @@ import (
 
 // listing is a policy that opens the fixture's host on the HTTPS port.
 func listing() string {
-	return fmt.Sprintf(`{"hosts": [{"name": %q, "ports": [%d], "by": ["user"]}]}`, fixture.Host, fixture.Port)
+	return fmt.Sprintf(`{"hosts": [{"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port)
 }
 
 // aCage raises the cage of the test's home under the policy given.
