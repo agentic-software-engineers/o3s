@@ -103,12 +103,11 @@ jobs:
 
   cage-image:
     # build the stack's images from this commit once per architecture into one archive, which every long check then
-    # loads, once lint and the unit tests pass
+    # loads
     # build it for every run that asks for a long suite
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:')
-    needs: [go-test, golangci-lint]
     strategy:
       fail-fast: false
       matrix:
@@ -177,13 +176,13 @@ jobs:
           if-no-files-found: error
 
   process:
-    # run the suite on every supported release and every architecture the images ship for, once lint and the unit tests pass
+    # run the suite on every supported release and every architecture the images ship for
     # leave the long checks to the runs that name this suite
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:process')
-    needs: [cage-image, go-test, golangci-lint]
+    needs: [cage-image]
     strategy:
       fail-fast: false
       matrix:
@@ -290,8 +289,8 @@ jobs:
         run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' test/usagetest/testdata/setups.golden | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
   cli:
-    # use o3s the way a user does on the real stack, one setup per job, once lint and the unit tests pass
-    needs: [cage-image, go-test, golangci-lint, cli-setups]
+    # use o3s the way a user does on the real stack, one setup per job
+    needs: [cage-image, cli-setups]
     strategy:
       fail-fast: false
       matrix:
@@ -345,14 +344,13 @@ jobs:
         run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsage ./test/e2e/usage/...
 
   unix:
-    # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization,
-    # once lint and the unit tests pass
+    # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
     # leave the long checks to the runs that name this suite
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:vm')
-    needs: [cage-image, go-test, golangci-lint]
+    needs: [cage-image]
     strategy:
       fail-fast: false
       matrix:
@@ -410,13 +408,13 @@ jobs:
           retention-days: 7
 
   hcs:
-    # boot a home's VM on Windows, on the runner whose user is an Administrator, once lint and the unit tests pass
+    # boot a home's VM on Windows, on the runner whose user is an Administrator
     # leave the long checks to the runs that name this suite
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:vm')
-    needs: [cage-image, go-test, golangci-lint]
+    needs: [cage-image]
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
