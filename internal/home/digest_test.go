@@ -11,12 +11,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
-)
-
-// Digests of a release's images, as a release binary carries them.
-var (
-	cageDigest  = "sha256:" + strings.Repeat("a", 64)
-	newerDigest = "sha256:" + strings.Repeat("b", 64)
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // aRelease sets the version and digests a release binary carries, until the test ends.
@@ -24,6 +19,14 @@ func aRelease(t *testing.T, version string, digests map[string]string) {
 	t.Helper()
 	home.Version, home.Digests = version, digests
 	t.Cleanup(func() { home.Version, home.Digests = "dev", nil })
+}
+
+// aCage sets the pin of the cage image the binary carries, until the test ends.
+func aCage(t *testing.T, version, digest string) {
+	t.Helper()
+	before := home.Cage
+	home.Cage = release.Pin{Version: version, Digest: digest}
+	t.Cleanup(func() { home.Cage = before })
 }
 
 // composeOf reads the compose file of a home.
@@ -37,42 +40,74 @@ func composeOf(t *testing.T, dir string) string {
 	return string(data)
 }
 
-// A release pins each image it carries a well-formed digest for, and tags the rest with its version alone.
-func TestInitPinsTheImagesByDigest(t *testing.T) {
+// cageLine is the line a compose file names the cage image on.
+func cageLine(tag string) string {
+	return "image: " + release.CageImage + ":" + tag + "\n"
+}
+
+// A release pins the cage image at the version and digest the binary carries, apart from its own release, and a
+// build outside every release or a binary awaiting its first pin keeps the latest cage.
+func TestInitPinsTheCageAtItsOwnVersion(t *testing.T) {
 	tests := []struct {
-		name    string
-		digests map[string]string
-		want    []string
+		name, version, pin, want string
 	}{
-		{
-			"both digests",
-			map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest},
-			[]string{"image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Version + "@" + cageDigest + "\n"},
-		},
-		{
-			"no digests",
-			nil,
-			[]string{"image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Version + "\n"},
-		},
-		{
-			"a malformed digest",
-			map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": "sha256:short"},
-			[]string{"image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Version + "\n"},
-		},
+		{"a release with a pin", fixture.Version, fixture.CageVersion, cageLine(fixture.CageVersion + "@" + fixture.CageDigest)},
+		{"a release candidate with a pin", fixture.Candidate, fixture.CageVersion, cageLine(fixture.CageVersion + "@" + fixture.CageDigest)},
+		{"a release without a pin", fixture.Version, "", cageLine("latest")},
+		{"a build outside every release", fixture.DevBuild, fixture.CageVersion, cageLine("latest")},
 	}
-	// Write a home for every release
+	// Write a home for every binary
 	for _, tt := range tests {
-		aRelease(t, fixture.Version, tt.digests)
+		aRelease(t, tt.version, nil)
+		digest := ""
+		// Carry the digest along with the version it belongs to
+		if tt.pin != "" {
+			digest = fixture.CageDigest
+		}
+		aCage(t, tt.pin, digest)
 
 		compose := composeOf(t, anInitializedHome(t))
 
-		// Require every image line
-		for _, line := range tt.want {
-			// Report a line the compose file lacks
-			if !strings.Contains(compose, line) {
-				t.Errorf("%s: compose lacks %q", tt.name, line)
-			}
+		// Report a cage line the compose file lacks
+		if !strings.Contains(compose, tt.want) {
+			t.Errorf("%s: compose lacks %q", tt.name, tt.want)
 		}
+	}
+}
+
+// An update names the cage version a new pin moves to, the digests left out of the display.
+func TestImagesShowsTheCageVersionsWithoutDigests(t *testing.T) {
+	aRelease(t, fixture.Version, nil)
+	aCage(t, fixture.CageVersion, fixture.CageDigest)
+	dir := anInitializedHome(t)
+	aCage(t, fixture.NewerCageVersion, fixture.NewerCageDigest)
+
+	moved, err := home.Images(dir)
+
+	// Stop when the images fail to read
+	if err != nil {
+		t.Fatalf("Images() = %v", err)
+	}
+	want := []home.ImageChange{{Name: "o3s-cage", Old: fixture.CageVersion, New: fixture.NewerCageVersion}}
+	// Require the versions alone
+	if diff := cmp.Diff(want, moved); diff != "" {
+		t.Errorf("Images() (-want +got):\n%s", diff)
+	}
+}
+
+// A newer release that carries the same cage pin leaves the cage in place, so the home keeps its cage and every
+// layer built on it.
+func TestImagesKeepsTheCageAcrossReleasesWithTheSamePin(t *testing.T) {
+	aRelease(t, fixture.Version, nil)
+	aCage(t, fixture.CageVersion, fixture.CageDigest)
+	dir := anInitializedHome(t)
+	aRelease(t, fixture.NewerVersion, nil)
+
+	moved, err := home.Images(dir)
+
+	// Require the cage unchanged across the releases
+	if err != nil || len(moved) != 0 {
+		t.Errorf("Images() = %v, %v, want none", moved, err)
 	}
 }
 
@@ -99,31 +134,12 @@ func TestInitPinsTheMountedImages(t *testing.T) {
 	}
 }
 
-// An update names the tags that move, the digests left out of the display.
-func TestImagesShowsTagsWithoutDigests(t *testing.T) {
-	aRelease(t, fixture.Version, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})
-	dir := anInitializedHome(t)
-	aRelease(t, fixture.NewerVersion, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": newerDigest})
-
-	moved, err := home.Images(dir)
-
-	// Stop when the images fail to read
-	if err != nil {
-		t.Fatalf("Images() = %v", err)
-	}
-	want := []home.ImageChange{{Name: "o3s-cage", Old: fixture.Version, New: fixture.NewerVersion}}
-	// Require the tags alone
-	if diff := cmp.Diff(want, moved); diff != "" {
-		t.Errorf("Images() (-want +got):\n%s", diff)
-	}
-}
-
-// A home on the same release that lacks digests keeps its images unchanged, and the refresh names the compose file
-// that brings the pin.
+// A home on the same release that lacks the digests of its mounted images keeps its images unchanged, and the refresh
+// names the compose file that brings the pins.
 func TestRefreshBringsTheDigestsToATaggedHome(t *testing.T) {
 	aRelease(t, fixture.Version, nil)
 	dir := anInitializedHome(t)
-	aRelease(t, fixture.Version, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})
+	aRelease(t, fixture.Version, map[string]string{release.BridgeImage: "sha256:" + strings.Repeat("c", 64)})
 
 	moved, err := home.Images(dir)
 	// Stop when the images fail to read
@@ -143,17 +159,5 @@ func TestRefreshBringsTheDigestsToATaggedHome(t *testing.T) {
 	// Require the compose file named for the refresh that brings the pin
 	if !slices.Contains(paths(changes), "~ compose.yaml") {
 		t.Errorf("Refresh() = %v, want ~ compose.yaml", paths(changes))
-	}
-}
-
-// A release candidate pins its images like any release, at its own tag and digest.
-func TestInitPinsAReleaseCandidate(t *testing.T) {
-	aRelease(t, fixture.Candidate, map[string]string{"ghcr.io/agentic-software-engineers/o3s-cage": cageDigest})
-
-	compose := composeOf(t, anInitializedHome(t))
-
-	// Require the cage at the candidate's tag and digest
-	if want := "image: ghcr.io/agentic-software-engineers/o3s-cage:" + fixture.Candidate + "@" + cageDigest + "\n"; !strings.Contains(compose, want) {
-		t.Errorf("compose lacks %q", want)
 	}
 }

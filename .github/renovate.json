@@ -28,12 +28,12 @@
   },
   "customManagers": [
     {
-      "description": "Node, pinned in the workflow that lints commit messages.",
+      "description": "Cage image, pinned by version and digest in the file every release carries. Its versions are the moments of their commits, which Docker versioning orders as stable releases.",
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/workflows/commitlint\\.yaml$/"],
-      "matchStrings": ["node-version: (?<currentValue>\\S+)"],
-      "depNameTemplate": "node",
-      "datasourceTemplate": "node-version"
+      "managerFilePatterns": ["/^internal/release/cage\\.env$/"],
+      "matchStrings": ["CAGE_IMAGE=(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
     },
     {
       "description": "Lima, pinned in the workflow that raises a VM.",
@@ -43,6 +43,14 @@
       "depNameTemplate": "lima-vm/lima",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "description": "Node, pinned in the workflow that lints commit messages.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/commitlint\\.yaml$/"],
+      "matchStrings": ["node-version: (?<currentValue>\\S+)"],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
     }
   ],
   "packageRules": [
@@ -89,6 +97,11 @@
         "ghcr.io/agentic-software-engineers/o3s-cage"
       ],
       "pinDigests": false
+    },
+    {
+      "description": "The cage image is this repository's own build, so each new one is pinned as soon as it is pushed.",
+      "matchPackageNames": ["ghcr.io/agentic-software-engineers/o3s-cage"],
+      "minimumReleaseAge": "0 days"
     },
     {
       "description": "Label major updates and leave them open, so they get a deliberate review.",

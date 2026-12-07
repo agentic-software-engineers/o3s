@@ -12,15 +12,14 @@ import (
 // version is the version a release build sets.
 var version string
 
-// The digests of the images a release build was built with, which the release sets.
+// The digests of the cage's tool images a release build was built with, which the release sets.
 var (
 	bridgeDigest string
-	cageDigest   string
 	nriDigest    string
 )
 
 func main() {
 	cli.Version = version
-	cli.Digests = map[string]string{release.BridgeImage: bridgeDigest, release.CageImage: cageDigest, release.NRIImage: nriDigest}
+	cli.Digests = map[string]string{release.BridgeImage: bridgeDigest, release.NRIImage: nriDigest}
 	os.Exit(cli.Run(context.Background(), os.Args[1:], cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}))
 }

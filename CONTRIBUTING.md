@@ -16,7 +16,7 @@
 
 - **Versions** are left to the release-please bot, whose pull request raises the first number for breaking changes, the second for new features, and the third for fixes.
 - **Releases** go out when that pull request merges.
-- **Images** reach ghcr.io with every release, tagged with their version.
+- **Images** reach ghcr.io with each release, except the cage image, which builds only when its own definition changes and which each release carries at the version the repository pins.
 
 ## Tests
 
