@@ -5,6 +5,6 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@devcontainers/cli": "0.91.0"
+    "@devcontainers/cli": "0.92.0"
   }
 }
