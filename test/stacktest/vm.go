@@ -1,6 +1,7 @@
 package stacktest
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -119,7 +120,13 @@ func fileURL(dir string) string {
 // lands in the test's log either way, so a run that passes still shows what the VM manager did and when.
 func O3sIn(tb testing.TB, dir string, args ...string) (string, error) {
 	tb.Helper()
-	cmd := exec.CommandContext(tb.Context(), "o3s", args...)
+	return o3sIn(tb.Context(), tb, dir, args...)
+}
+
+// o3sIn runs the o3s on PATH in a home's folder for as long as ctx lasts, as O3sIn does.
+func o3sIn(ctx context.Context, tb testing.TB, dir string, args ...string) (string, error) {
+	tb.Helper()
+	cmd := exec.CommandContext(ctx, "o3s", args...)
 	cmd.Dir = dir
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -133,4 +140,11 @@ func O3sIn(tb testing.TB, dir string, args ...string) (string, error) {
 		return stdout.String(), fmt.Errorf("o3s %s: %w\n%s", strings.Join(args, " "), err, stderr.String())
 	}
 	return stdout.String(), nil
+}
+
+// RemoveVMAtEnd removes the home's VM with o3s cage rm --yes once the test ends, on a context that outlives the test's,
+// since the test's context ends before its cleanups run.
+func RemoveVMAtEnd(tb testing.TB, dir string) {
+	tb.Helper()
+	tb.Cleanup(func() { _, _ = o3sIn(context.WithoutCancel(tb.Context()), tb, dir, "cage", "rm", "--yes") })
 }
