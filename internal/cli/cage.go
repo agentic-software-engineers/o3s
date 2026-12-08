@@ -27,10 +27,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
-// newCage builds the commands that show the home's cage, start, stop and remove it, and step into it.
+// newCage builds the commands that show the home's cage, start, stop and remove it, step into it, and collect its logs.
 func newCage() *cobra.Command {
-	c := group("cage", "Show, start, stop or remove the home's cage, or open it in VS Code or a shell", showCage)
-	c.AddCommand(newCageStart(), newCageStop(), newCageRm(), newCageIDE(), newCageShell())
+	c := group("cage", "Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs", showCage)
+	c.AddCommand(newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
 	return c
 }
 
@@ -371,8 +371,8 @@ type raised struct {
 	ContainerID string `json:"containerId"`
 }
 
-// raise brings the home's cage up with the devcontainer CLI, its log on stderr, and hands back the container it reports,
-// so every later command reaches that same container, however the cage first came up.
+// raise brings the home's cage up with the devcontainer CLI, its log on stderr and in the home's cage log, and hands
+// back the container it reports, so every later command reaches that same container, however the cage first came up.
 func raise(cmd *cobra.Command, h homes.Record) (cage, error) {
 	dir := h.Path
 	cli, ok := rebuild.CLI()
@@ -380,30 +380,33 @@ func raise(cmd *cobra.Command, h homes.Record) (cage, error) {
 	if !ok {
 		return cage{}, fmt.Errorf("%s runs the devcontainer CLI, which install.sh installs unless run with --no-devcontainer", cmd.CommandPath())
 	}
-	up := exec.CommandContext(cmd.Context(), cli, "up", "--workspace-folder", dir)
-	var out, progress bytes.Buffer
-	logPath := filepath.Join(paths.Home(h.Name), "cage.log")
+	var progress bytes.Buffer
+	logPath := cageLogPath(h.Name)
 	log, err := os.Create(logPath)
 	// Keep the progress in memory alone where the log fails to open
 	if err != nil {
 		log, logPath = nil, ""
 	}
-	up.Stdout, up.Stderr = &out, io.MultiWriter(cmd.ErrOrStderr(), &progress, orDiscard(log))
-	err = up.Run()
+	out, err := rebuild.Up(cmd.Context(), cli, dir, io.MultiWriter(cmd.ErrOrStderr(), &progress, orDiscard(log)))
 	// Close the log once the build ends
 	if log != nil {
 		_ = log.Close()
 	}
 	// Hand back a cage that fails to come up, named by its step and its cause
 	if err != nil {
-		return cage{}, buildFailure(progress.String()+out.String(), logPath, err)
+		return cage{}, buildFailure(progress.String()+string(out), logPath, err)
 	}
 	var r raised
 	// Hand back a result that lacks a container
-	if err := json.Unmarshal(out.Bytes(), &r); err != nil || r.ContainerID == "" {
-		return cage{}, fmt.Errorf("raise the cage: devcontainer up named no container in %q", out.String())
+	if err := json.Unmarshal(out, &r); err != nil || r.ContainerID == "" {
+		return cage{}, fmt.Errorf("raise the cage: devcontainer up named no container in %q", out)
 	}
 	return cage{cli: cli, dir: dir, id: r.ContainerID}, nil
+}
+
+// cageLogPath is where the devcontainer CLI's log of the cage's last start goes, in the folder o3s keeps for the home.
+func cageLogPath(home string) string {
+	return filepath.Join(paths.Home(home), "cage.log")
 }
 
 // orDiscard hands back a file to write to, or a writer that drops everything where the file is missing.

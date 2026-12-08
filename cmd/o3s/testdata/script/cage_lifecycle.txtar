@@ -1,6 +1,14 @@
 # start raises the stack and the cage of a home on this machine
 exec o3s init --guest
 cd $WORK/o3s
+
+# A start that fails keeps what the command the devcontainer CLI ran printed in the home's cage log
+exec sh -c 'echo "$MESSAGE" > $WORK/up-fails'
+! exec o3s cage start
+stderr $MESSAGE
+grep '^\[1970-01-01T00:00:00\.000Z\] '$MESSAGE'$' $WORK/.local/state/o3s/homes/o3s/cage.log
+rm $WORK/up-fails
+
 exec o3s cage start
 stdout '^The cage runs$'
 grep '^up --workspace-folder ' $WORK/devcontainer.log
@@ -15,6 +23,20 @@ exec sh -c 'rm $WORK/cage-listed'
 exec sh -c 'touch $WORK/cage-up'
 exec o3s cage start
 stdout '^The cage runs already$'
+
+# logs collects the home's logs and the engine's view into the folder it names, reading alone
+rm $WORK/docker.log
+exec o3s cage logs $WORK/logs
+stdout '^'$WORK'/logs$'
+exists $WORK/logs/cage.log
+exists $WORK/logs/docker-info.txt
+grep '^o3s version dev$' $WORK/logs/o3s-version.txt
+grep '^ps -aq --filter label=com.docker.compose.project.working_dir=\S+/\.devcontainer$' $WORK/docker.log
+! grep '^(compose|create|kill|rm|start|stop)' $WORK/docker.log
+
+# logs with - hands the folder over as a tar archive on stdout
+exec o3s cage logs -
+stdout 'docker-info\.txt'
 
 # stop stops every container of the stack
 exec o3s cage stop

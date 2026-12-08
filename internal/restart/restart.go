@@ -14,8 +14,7 @@ import (
 // The engine's list can trail a stop by a moment, so it names the candidates and each container's own state, which the
 // engine reads under the container's lock, decides which of them run.
 func Containers(ctx context.Context, home, service string) ([]string, error) {
-	project := "label=com.docker.compose.project.working_dir=" + filepath.Join(home, ".devcontainer")
-	out, err := docker(ctx, "ps", "-aq", "--filter", project, "--filter", "label=com.docker.compose.service="+service)
+	out, err := docker(ctx, "ps", "-aq", "--filter", Stack(home), "--filter", "label=com.docker.compose.service="+service)
 	ids := strings.Fields(out)
 	// Hand back an engine that fails to answer, or a service free of containers
 	if err != nil || len(ids) == 0 {
@@ -38,6 +37,17 @@ func Containers(ctx context.Context, home, service string) ([]string, error) {
 	return running, nil
 }
 
+// Stack is the engine's filter for the containers of the home's stack, by the folder Compose read the stack from.
+func Stack(home string) string {
+	return "label=com.docker.compose.project.working_dir=" + filepath.Join(home, ".devcontainer")
+}
+
+// All lists every container of the home's stack, running or stopped.
+func All(ctx context.Context, home string) ([]string, error) {
+	out, err := docker(ctx, "ps", "-aq", "--filter", Stack(home))
+	return strings.Fields(out), err
+}
+
 // Stop stops every container of the home's stack, and reports how many it stopped.
 func Stop(ctx context.Context, home string) (int, error) {
 	return each(ctx, home, "stop")
@@ -51,12 +61,11 @@ func Remove(ctx context.Context, home string) (int, error) {
 // each runs one engine command on every container of the home's stack, running or stopped, and reports how many it
 // reached.
 func each(ctx context.Context, home string, verb ...string) (int, error) {
-	out, err := docker(ctx, "ps", "-aq", "--filter", "label=com.docker.compose.project.working_dir="+filepath.Join(home, ".devcontainer"))
+	ids, err := All(ctx, home)
 	// Hand back an engine that fails to answer
 	if err != nil {
 		return 0, err
 	}
-	ids := strings.Fields(out)
 	// Leave a home free of containers as it is
 	if len(ids) == 0 {
 		return 0, nil

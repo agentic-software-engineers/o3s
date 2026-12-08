@@ -2,6 +2,7 @@
 package rebuild
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"os"
@@ -22,9 +23,22 @@ func CLI() (string, bool) {
 	return path, err == nil
 }
 
-// Run rebuilds the cage of a home, passing the CLI's output on.
+// Run rebuilds the cage of a home, passing the CLI's log and its result on.
 func Run(ctx context.Context, cli, home string, out io.Writer) error {
-	cmd := exec.CommandContext(ctx, cli, "up", "--workspace-folder", home, "--remove-existing-container")
-	cmd.Stdout, cmd.Stderr = out, out
-	return cmd.Run()
+	result, err := Up(ctx, cli, home, out, "--remove-existing-container")
+	_, _ = out.Write(result)
+	return err
+}
+
+// Up raises the cage of a home with the devcontainer CLI and hands back the result it prints. The CLI keeps the output
+// of the commands it runs in its log when the log comes as JSON records, Compose's own error among them, so it writes
+// that log, which reaches log as the CLI's plain log reads.
+func Up(ctx context.Context, cli, home string, log io.Writer, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, cli, append([]string{"up", "--workspace-folder", home, "--log-format", "json"}, args...)...) //nolint:gosec // o3s runs the devcontainer CLI it found, with the arguments it builds itself
+	var out bytes.Buffer
+	plain := &events{out: log}
+	cmd.Stdout, cmd.Stderr = &out, plain
+	err := cmd.Run()
+	plain.flush()
+	return out.Bytes(), err
 }

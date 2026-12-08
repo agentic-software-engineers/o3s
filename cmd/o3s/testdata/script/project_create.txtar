@@ -19,7 +19,7 @@ cmp o3s.code-workspace $WORK/before
 stderr 'invalid repository "example/.."'
 
 -- want.log --
-up --workspace-folder $WORK/o3s
+up --workspace-folder $WORK/o3s --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id ls -A /home/ubuntu/projects/github.com/example/scratch
 exec --workspace-folder $WORK/o3s --container-id cage-id git init --quiet /home/ubuntu/projects/github.com/example/scratch
 -- empty --

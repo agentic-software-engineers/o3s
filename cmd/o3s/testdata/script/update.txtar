@@ -59,6 +59,6 @@ stderr 'nosuch is up to date or not installed'
 stderr 'for usage'
 
 -- want.log --
-up --workspace-folder $WORK/o3s --remove-existing-container
+up --workspace-folder $WORK/o3s --log-format json --remove-existing-container
 -- edited.yaml --
 services: {}

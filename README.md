@@ -75,6 +75,9 @@ o3s project add torvalds/linux
 ```sh
 # Opens a shell in the home's cage
 o3s cage shell
+
+# Collects the home's logs and the engine's view of its cage into a folder, as they stand
+o3s cage logs
 ```
 
 **update**

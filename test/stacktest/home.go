@@ -59,6 +59,10 @@ func aHome(tb testing.TB) string {
 		stop.Dir = dir
 		_ = stop.Run()
 	})
+	tb.Cleanup(func() {
+		keepLogsOnFailure(tb, dir)
+		kept.Delete(tb)
+	})
 	return dir
 }
 

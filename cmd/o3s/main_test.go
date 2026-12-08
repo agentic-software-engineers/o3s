@@ -37,11 +37,14 @@ exit 0
 `
 
 // fakeDevcontainer stands in for the devcontainer CLI, so a script sees each rebuild an update asks for and each command run in the cage.
+// Its up with a JSON log fails where $WORK/up-fails holds what the command it ran printed, which it writes as a record
+// of that log.
 const fakeDevcontainer = `#!/bin/sh
 echo "$*" >> "$WORK/devcontainer.log"
 # Answer each command in the cage the way the cage would, as the files a script leaves in $WORK say
 case "$*" in
-  up*) echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
+  up*--log-format\ json*) [ -f "$WORK/up-fails" ] && { printf '{"type":"raw","level":3,"timestamp":0,"text":"%s"}\n' "$(cat "$WORK/up-fails")" >&2; echo '{"outcome":"error"}'; exit 1; }
+    echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
   exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2 ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
   exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
@@ -70,8 +73,9 @@ case "$1" in
     for a in "$@"; do case "$a" in --name=*) echo "${a#--name=}" >> "$WORK/vms" ;; -) cat > "$WORK/template.yaml" ;; esac; done ;;
   delete) grep -v "$3" "$WORK/vms" > "$WORK/vms.left"; mv "$WORK/vms.left" "$WORK/vms" ;;
   shell) grep -qx "$2" "$WORK/vms" 2>/dev/null || { echo '{"level":"fatal","msg":"instance does not exist"}' >&2; exit 1; }; shift 2; echo "$*" >> "$WORK/vm.log"
-    # Leave the installer and the VM's own o3s to the log, and run any other command here
-    case "$*" in *install.sh*|"o3s "*) ;; *) "$@" ;; esac ;;
+    # Hand over the logs $WORK/guest-logs holds as the VM's o3s collects them, leave the installer and the VM's own o3s
+    # to the log, and run any other command here
+    case "$*" in "o3s cage logs -") [ -d "$WORK/guest-logs" ] && tar -c -C "$WORK/guest-logs" . ;; *install.sh*|"o3s "*) ;; *) "$@" ;; esac ;;
 esac
 `
 

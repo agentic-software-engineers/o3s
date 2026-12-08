@@ -38,6 +38,20 @@ stderr '127\.0\.0\.1:1'
 exec o3s cage
 stdout '^vm +running$'
 
+# logs keeps the home's VM log and Lima's logs of the VM from this machine, and the logs the o3s the VM runs collects
+# there in a folder of their own, each part named by the o3s that collected it
+mkdir $WORK/.local/share/o3s/vm/o3s
+exec sh -c 'echo "$MESSAGE" > $WORK/.local/share/o3s/vm/o3s/ha.stderr.log'
+mkdir $WORK/guest-logs
+exec sh -c 'echo "o3s version $VERSION" > $WORK/guest-logs/o3s-version.txt'
+exec o3s cage logs $WORK/logs
+stdout '^'$WORK'/logs$'
+exists $WORK/logs/vm.log
+grep $MESSAGE $WORK/logs/lima/ha.stderr.log
+grep '^o3s version dev$' $WORK/logs/o3s-version.txt
+grep '^o3s version '$VERSION'$' $WORK/logs/vm/o3s-version.txt
+grep '^o3s cage logs -$' $WORK/vm.log
+
 # stop stops the VM
 exec o3s cage stop
 stdout '^Stopped the VM o3s$'
@@ -52,6 +66,10 @@ stderr 'the VM o3s is stopped, start it with o3s cage start'
 stderr 'the VM o3s is stopped, start it with o3s cage start'
 ! exec o3s firewall
 stderr 'the VM o3s is stopped, start it with o3s cage start'
+! exec o3s cage logs $WORK/stopped-logs
+stderr 'the VM o3s is stopped, start it with o3s cage start'
+exists $WORK/stopped-logs/vm.log
+exists $WORK/stopped-logs/lima/ha.stderr.log
 exec o3s cage start
 
 # Without a terminal or --yes, rm names the VM's disk and asks for --yes
