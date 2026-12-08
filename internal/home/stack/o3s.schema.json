@@ -30,35 +30,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "ports", "neededBy"],
+        "$ref": "#/$defs/hostFields",
+        "unevaluatedProperties": false,
+        "required": ["neededBy"],
         "properties": {
-          "name": {
-            "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address or an IPv4 range.",
-            "type": "string",
-            "anyOf": [
-              { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$" },
-              { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$" }
-            ]
-          },
-          "ports": {
-            "description": "The TCP ports the cage may reach on this host.",
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
-          },
-          "secret": {
-            "description": "The name of the secret the proxy injects for this host, whose value lives outside the cage.",
-            "type": "string",
-            "pattern": "^[A-Z_][A-Z0-9_]*$"
-          },
-          "inject": {
-            "description": "Where in a request the proxy places the secret.",
-            "type": "array",
-            "uniqueItems": true,
-            "items": { "enum": ["header", "query", "body"] }
-          },
           "neededBy": {
             "description": "Who needs this host in each phase, the user or a feature by its id. A host needs at least one phase.",
             "type": "object",
@@ -86,8 +61,7 @@
             "type": "string",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
           }
-        },
-        "dependentRequired": { "inject": ["secret"] }
+        }
       }
     },
     "appArmorProfile": {
@@ -97,6 +71,42 @@
     "isolation": {
       "description": "Set to process to run the stack straight on this machine's kernel, without the home's VM. The cage keeps its AppArmor profile, seccomp filter, capabilities and its one way out through the host process, and shares the kernel with everything else on the machine. o3s warns on every start while this is set.",
       "enum": ["process"]
+    }
+  },
+  "$defs": {
+    "hostFields": {
+      "description": "The fields every host on the allowlist carries, wherever it is named: the name it goes by, its ports and the secret the proxy injects there.",
+      "type": "object",
+      "required": ["name", "ports"],
+      "properties": {
+        "inject": {
+          "description": "Where in a request the proxy places the secret.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["body", "header", "query"] }
+        },
+        "name": {
+          "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address or an IPv4 range.",
+          "type": "string",
+          "anyOf": [
+            { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$" },
+            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$" }
+          ]
+        },
+        "ports": {
+          "description": "The TCP ports the cage may reach on this host.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
+        "secret": {
+          "description": "The name of the secret the proxy injects for this host, whose value lives outside the cage.",
+          "type": "string",
+          "pattern": "^[A-Z_][A-Z0-9_]*$"
+        }
+      },
+      "dependentRequired": { "inject": ["secret"] }
     }
   }
 }

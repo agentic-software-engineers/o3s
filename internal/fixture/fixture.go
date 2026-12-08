@@ -151,6 +151,18 @@ const (
 	ThirdFeature = "go"
 )
 
+// What a feature sets up in the cage beside its hosts.
+const (
+	// Variable is a variable a feature sets for every process in the cage.
+	Variable = "EXAMPLE_HOME"
+	// ManagedFile is the name a feature gives a file it places in the cage.
+	ManagedFile = "settings.json"
+	// ManagedTarget is the absolute path where ManagedFile lands.
+	ManagedTarget = "/etc/example/settings.json"
+	// ManagedContent is the file that holds ManagedFile's content, relative to the feature's folder.
+	ManagedContent = "o3s/settings.json"
+)
+
 // Repositories a project clones.
 const (
 	// Repo is a repository named by its owner, on the default host.
@@ -326,6 +338,10 @@ func Env() map[string]string {
 		"FEATURE":             Feature,
 		"OTHER_FEATURE":       OtherFeature,
 		"THIRD_FEATURE":       ThirdFeature,
+		"VARIABLE":            Variable,
+		"MANAGED_FILE":        ManagedFile,
+		"MANAGED_TARGET":      ManagedTarget,
+		"MANAGED_CONTENT":     ManagedContent,
 		"REPO":                Repo,
 		"OTHER_REPO":          OtherRepo,
 		"NESTED_REPO":         NestedRepo,
