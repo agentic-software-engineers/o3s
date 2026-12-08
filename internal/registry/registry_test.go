@@ -107,10 +107,6 @@ var aTool = fmt.Sprintf(`{
 // A feature's hosts list reads as the hosts it needs while it runs.
 func TestCollectionReadsHostsAsTheRunList(t *testing.T) {
 	r := aRegistry(t)
-	legacy := fmt.Sprintf(`{
-  "id": %q,
-  "customizations": {"o3s": {"hosts": [{"name": %q, "ports": [%d], "secret": %q, "inject": ["header"]}]}}
-}`, fixture.Feature, fixture.Host, fixture.Port, fixture.Secret)
 	// Stop when the store fails to publish
 	if err := r.PushFeatures("features", legacy); err != nil {
 		t.Fatalf("Setup: PushFeatures(features) = %v", err)
@@ -131,6 +127,12 @@ func TestCollectionReadsHostsAsTheRunList(t *testing.T) {
 		t.Errorf("Collection(features) mismatch (-want +got):\n%s", diff)
 	}
 }
+
+// legacy is the metadata of a feature that names its run hosts in the run list's earlier name.
+var legacy = fmt.Sprintf(`{
+  "id": %q,
+  "customizations": {"o3s": {"hosts": [{"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "description": "API"}]}}
+}`, fixture.Feature, fixture.Host, fixture.Port, fixture.Secret)
 
 // A feature that names its run hosts in both the run and the hosts list is turned away by its id.
 func TestCollectionTurnsAwayRunAndHostsTogether(t *testing.T) {
