@@ -155,6 +155,8 @@ Your security model lives in one file, which hosts the cage reaches and which se
 }
 ```
 
+See the [configuration](https://agentic-software-engineers.com/docs/o3s/configuration) for every setting it takes.
+
 ### Productivity
 
 Several agents work side by side, each on its own branch or worktree. Everything lands in one view for you to review.

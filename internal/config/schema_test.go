@@ -207,3 +207,22 @@ func TestTheSchemaTakesTheIsolationOptOut(t *testing.T) {
 		t.Errorf("schema on process = %v, on another value = %v, want it taken and turned away", opted, other)
 	}
 }
+
+// The example o3s.json the docs show passes the schema and loads in o3s.
+func TestTheDocsExampleHolds(t *testing.T) {
+	schema := theShippedSchema(t)
+	home := filepath.Join(t.TempDir(), "home")
+	// Stop when the home with the example stays unwritten
+	if err := os.CopyFS(home, os.DirFS(filepath.Join("testdata", "example"))); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home, config.File))
+
+	schemaErr := check(t, schema, data)
+	_, o3sErr := config.Load(home)
+
+	// Require the example taken by both
+	if schemaErr != nil || o3sErr != nil {
+		t.Errorf("schema says %v, o3s says %v, want the example taken by both", schemaErr, o3sErr)
+	}
+}
