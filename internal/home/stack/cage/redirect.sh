@@ -5,13 +5,13 @@
 #
 # DESCRIPTION
 #        Redirects the DNS queries of the containers of the engine inside, whether they ask
-#        the cage or a server beyond it, to o3s-cage's DNS port for them, and every TCP
+#        the cage or a server beyond it, to o3s-bridge's DNS port for them, and every TCP
 #        connection they open beyond the cage to its port for redirected connections, which
 #        tunnels each one through the host's proxy to the host it names. Packets between those
 #        containers, and to the ports the engine publishes on the cage, keep their way.
 #
 # SEE ALSO
-#        start.sh, cmd/o3s-cage
+#        start.sh, cmd/o3s-bridge
 
 set -euo pipefail
 
