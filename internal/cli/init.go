@@ -60,6 +60,14 @@ func newInit() *cobra.Command {
 				}
 				r.Path = filepath.Join(userHome, r.Stack())
 			}
+			// Record the engine of a new home whose stack runs on this machine's own kernel
+			if isNew && skipVM {
+				r.Engine = homes.Process
+			}
+			// Make the home whose VM a driver runs, its files kept on this machine
+			if r.Driven() {
+				return initDriven(cmd, r)
+			}
 			// Make the home inside its VM, the default, or go on where making it stopped
 			if r.InVM() {
 				return initVM(cmd, r)
@@ -126,17 +134,10 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 	if err := os.MkdirAll(r.Path, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount
 		return err
 	}
-	out := cmd.OutOrStdout()
-	fresh := !home.Exists(r.Path)
-	// Write a new home into a folder that lacks one
-	if fresh {
-		written, err := home.Init(r.Path)
-		// Hand back a folder that fails to become a home
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "Wrote %s\n", written[0])
-		fmt.Fprintf(out, "Wrote %s%c (%d files)\n", filepath.Join(r.Path, ".devcontainer"), filepath.Separator, len(written)-1)
+	fresh, err := writeHome(cmd, r)
+	// Hand back a folder that fails to become a home
+	if err != nil {
+		return err
 	}
 	// Record the choice of a home outside its VM, which every later start reads
 	if process {
@@ -144,15 +145,6 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 		if err := recordProcess(r.Path, skipAppArmor); err != nil {
 			return err
 		}
-	}
-	seeded, err := home.Seed(r.Path)
-	// Hand back a home whose missing files stay unwritten
-	if err != nil {
-		return err
-	}
-	// Name every file the home lacked
-	for _, path := range seeded {
-		fmt.Fprintf(out, "Wrote %s\n", path)
 	}
 	// Hand back a home that stays unrecorded
 	if err := homes.Save(r); err != nil {
@@ -162,17 +154,75 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 	if err := prepare(cmd, r); err != nil {
 		return err
 	}
+	pointOn(cmd.OutOrStdout(), r, fresh)
+	return nil
+}
+
+// initDriven makes a home whose VM a driver runs, where its folder on this machine lacks it, and readies what this
+// machine owns for it: the secrets file, the proxy's CA and the marker. The values its stack reads come from the VM the
+// stack runs in.
+func initDriven(cmd *cobra.Command, r homes.Record) error {
+	// Hand back a folder that fails to appear, open to its owner alone, since the VM gets its own copy
+	if err := os.MkdirAll(r.Path, 0o700); err != nil {
+		return err
+	}
+	fresh, err := writeHome(cmd, r)
+	// Hand back a folder that fails to become a home
+	if err != nil {
+		return err
+	}
+	// Hand back a home that stays unrecorded
+	if err := homes.Save(r); err != nil {
+		return err
+	}
+	// Hand back what this machine owns for the home, where it fails to appear
+	if err := own(cmd, r); err != nil {
+		return err
+	}
+	waiting(cmd.ErrOrStderr(), r.Path)
+	pointOn(cmd.OutOrStdout(), r, fresh)
+	return nil
+}
+
+// writeHome writes a new home into a folder that lacks one, and the files a home needs where it lacks them, naming
+// each, and reports whether the home is new.
+func writeHome(cmd *cobra.Command, r homes.Record) (bool, error) {
+	out := cmd.OutOrStdout()
+	fresh := !home.Exists(r.Path)
+	// Write a new home into a folder that lacks one
+	if fresh {
+		written, err := home.Init(r.Path)
+		// Hand back a folder that fails to become a home
+		if err != nil {
+			return false, err
+		}
+		fmt.Fprintf(out, "Wrote %s\n", written[0])
+		fmt.Fprintf(out, "Wrote %s%c (%d files)\n", filepath.Join(r.Path, ".devcontainer"), filepath.Separator, len(written)-1)
+	}
+	seeded, err := home.Seed(r.Path)
+	// Hand back a home whose missing files stay unwritten
+	if err != nil {
+		return false, err
+	}
+	// Name every file the home lacked
+	for _, path := range seeded {
+		fmt.Fprintf(out, "Wrote %s\n", path)
+	}
+	return fresh, nil
+}
+
+// pointOn points a new home at what comes next, and a home whose stack differs from this binary at update.
+func pointOn(out io.Writer, r homes.Record, fresh bool) {
 	// Point a new home at what comes next
 	if fresh {
 		nextSteps(out, r)
-		return nil
+		return
 	}
 	changes, err := home.Refresh(r.Path)
 	// Point a stack that differs from this binary at update
 	if err == nil && len(changes) > 0 {
 		fmt.Fprintln(out, "The stack differs from this o3s, run o3s update")
 	}
-	return nil
 }
 
 // initVM makes the home inside its VM, step by step, each named as it starts: it records the home, checks that this
@@ -286,11 +336,9 @@ func recordProcess(dir string, skipAppArmor bool) error {
 	return c.Save(dir)
 }
 
-// prepare readies the host for a home whose files live on this machine: the secrets file, the proxy's CA, the cage's
-// confinement and the values compose reads, the stack's name among them.
-func prepare(cmd *cobra.Command, r homes.Record) error {
-	dir := r.Path
-	out := cmd.OutOrStdout()
+// own readies what this machine keeps for a home whose files it owns: the secrets file, the proxy's CA, and the marker
+// the cage sends in place of every secret.
+func own(cmd *cobra.Command, r homes.Record) error {
 	path, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
 	if err != nil {
@@ -308,9 +356,21 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 	}
 	// Say whether the CA is new
 	if made {
-		fmt.Fprintf(out, "Made the proxy's CA in %s\n", caDir)
+		fmt.Fprintf(cmd.OutOrStdout(), "Made the proxy's CA in %s\n", caDir)
 	} else {
-		fmt.Fprintf(out, "The proxy's CA is ready in %s\n", caDir)
+		fmt.Fprintf(cmd.OutOrStdout(), "The proxy's CA is ready in %s\n", caDir)
+	}
+	return host.Mark(r.Path)
+}
+
+// prepare readies the host for a home whose stack runs on this machine: what this machine owns for the home, the
+// cage's confinement and the values compose reads, the stack's name among them.
+func prepare(cmd *cobra.Command, r homes.Record) error {
+	dir := r.Path
+	out := cmd.OutOrStdout()
+	// Hand back what this machine owns for the home, where it fails to appear
+	if err := own(cmd, r); err != nil {
+		return err
 	}
 	// Name a home that runs outside its VM on every start
 	if c, err := config.Load(dir); err == nil && c.Isolation == config.Process {
@@ -345,8 +405,8 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 	cage.Limits = limits
 	// Name every other home on this machine, since this release runs one home per machine
 	for _, other := range homes.List() {
-		// Name a home apart from this one whose files live on this machine
-		if other.Name != r.Name && !other.InVM() {
+		// Name a home apart from this one whose stack runs on this machine
+		if other.Name != r.Name && !other.InVM() && !other.Driven() {
 			warn(cmd.ErrOrStderr(), "the home %s in %s runs on this machine too, and o3s runs one home per machine for now", other.Name, other.Path)
 		}
 	}

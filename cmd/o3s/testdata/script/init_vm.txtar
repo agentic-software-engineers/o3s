@@ -66,9 +66,11 @@ stderr 'O3S_RELEASE_URL'
 ! exec o3s --home nowhere cage shell --vm -- true
 stderr 'no home named nowhere, list them with o3s home ls'
 
-# --dangerously-skip-vm makes the home on this host, records the choice, and warns on every start
+# --dangerously-skip-vm makes the home on this host, records the choice with the engine that runs its stack, and warns
+# on every start
 exec o3s init --dangerously-skip-vm --name process
 grep '"isolation": "process"' $WORK/o3s-process/o3s.json
+grep '"engine": "process"' $WORK/.local/state/o3s/homes/process/home.json
 exec o3s --home process init
 stderr '^warning: the home runs without its VM, remove "isolation" from o3s.json to go back to the secure default$'
 ! exec o3s --home process cage shell --vm -- true

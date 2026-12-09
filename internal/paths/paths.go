@@ -41,9 +41,13 @@ func Home(name string) string {
 	return filepath.Join(Homes(), name)
 }
 
+// FilesFolder is the name of the folder that holds the files of a home in its VM, on the host and in the VM alike, so the
+// workspace named after its folder takes one name in both.
+const FilesFolder = "o3s"
+
 // HomeFiles is the folder on the host that holds the files of a home in its VM, from which the host serves its cage.
 func HomeFiles(name string) string {
-	return filepath.Join(Home(name), "files")
+	return filepath.Join(Home(name), FilesFolder)
 }
 
 // Lima is where o3s's installer puts the VM manager it runs the homes' VMs with.

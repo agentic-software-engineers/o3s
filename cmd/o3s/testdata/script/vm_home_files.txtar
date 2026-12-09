@@ -1,0 +1,53 @@
+# A home whose VM a driver runs keeps its files on this machine, in the folder o3s keeps for the home
+home --engine cloud-hypervisor o3s
+env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
+
+# init writes the home's files and what the host owns for it, the secrets, the proxy's CA and the marker, and leaves the
+# stack's values to the machine the stack runs on
+exec o3s init
+stdout '^Wrote '$FILES'/o3s.json$'
+stdout '^Wrote '$FILES'/.devcontainer/ \([0-9]+ files\)$'
+stdout '^Wrote '$FILES'/o3s.code-workspace$'
+stdout '^Made the proxy''s CA in '$WORK'/.local/state/o3s/proxy$'
+stdout '^Next steps:$'
+exists $FILES/.devcontainer/devcontainer.json
+exists $WORK/.local/state/o3s/proxy/ca.crt
+exists $WORK/.config/o3s/secrets.env
+grep '^O3S_MARKER=o3s-[0-9a-f]{64}$' $FILES/.devcontainer/.env
+! grep '^O3S_STACK=' $FILES/.devcontainer/.env
+grep '"engine": "cloud-hypervisor"' $WORK/.local/state/o3s/homes/o3s/home.json
+! exists $WORK/docker.log
+! exists $WORK/limactl.log
+
+# Every later init keeps the home's files and its marker
+cp $FILES/.devcontainer/.env $WORK/env
+exec o3s init
+! stdout 'Wrote|Next steps'
+cmp $FILES/.devcontainer/.env $WORK/env
+
+# The commands that edit the home work on its files on this machine, from any folder
+exec o3s firewall add $HOST --port 443 --secret EXAMPLE_TOKEN
+stdout '^Allowed '$HOST':443'
+grep '"name": "'$HOST'"' $FILES/o3s.json
+stdin token
+exec o3s secret add EXAMPLE_TOKEN
+grep '^EXAMPLE_TOKEN=' $WORK/.config/o3s/secrets.env
+exec o3s feature
+stdout '^FEATURE'
+exec o3s project
+stdout '^NAME'
+! exists $WORK/limactl.log
+
+# The host process serves the cage from the home's files on this machine, over the vsock of the VM the driver made
+[linux] mkdir $WORK/.local/share/o3s/vm/o3s
+[linux] exec o3s host start
+[linux] stdout 'host process running, pid [0-9]+'
+[linux] exec o3s host status
+[linux] stdout 'host process running, pid [0-9]+, version '
+[linux] grep '"home":"'$FILES'"' $WORK/.local/state/o3s/homes/o3s/host.log
+[linux] ! exists $WORK/.local/state/o3s/homes/o3s/cage
+[linux] exec o3s host stop
+[linux] stdout 'host process stopping'
+
+-- token --
+example-token

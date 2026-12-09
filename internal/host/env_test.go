@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,34 +15,69 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
-// The values compose reads name the cage's socket folder and keep the marker the cage already holds.
-func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
+// aMarkedHome makes a home's stack folder whose owner drew the marker, as every home holds before its stack starts.
+func aMarkedHome(t *testing.T) string {
+	t.Helper()
 	home := t.TempDir()
 	// Stop when the stack folder fails to appear
 	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	// Stop when the first run fails
-	if err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
-		t.Fatalf("Env() = %v", err)
+	// Stop when the marker stays undrawn
+	if err := Mark(home); err != nil {
+		t.Fatalf("Setup: Mark() = %v", err)
 	}
-	first, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+	return home
+}
+
+// The owner of a home's files draws its marker once, and every later mark keeps it.
+func TestMarkDrawsTheMarkerOnce(t *testing.T) {
+	home := aMarkedHome(t)
+	first := Marker(home)
+
+	err := Mark(home)
+
+	// Require a drawn marker, the same on the second mark
+	if err != nil || !regexp.MustCompile(`^o3s-[0-9a-f]{64}$`).MatchString(first) || Marker(home) != first {
+		t.Errorf("Mark() = %v, marker %q then %q, want one drawn marker kept", err, first, Marker(home))
+	}
+}
+
+// The values compose reads name the cage's socket folder and keep the marker the home's owner drew.
+func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
+	home := aMarkedHome(t)
+	marker := Marker(home)
 
 	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
-	// Stop when the second run fails
+	// Stop when the values stay unwritten
 	if err != nil {
-		t.Fatalf("Env() again = %v", err)
+		t.Fatalf("Env() = %v", err)
 	}
-	second, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
-	marker := regexp.MustCompile(`(?m)^O3S_MARKER=o3s-[0-9a-f]{64}$`).Find(first)
-	// Require a fresh marker on the first run, kept on the second
-	if marker == nil || !strings.Contains(string(second), string(marker)) {
-		t.Errorf("markers %q then:\n%s", marker, second)
+	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+	// Require the marker the owner drew
+	if !strings.Contains(string(data), "O3S_MARKER="+marker+"\n") {
+		t.Errorf(".env lacks the marker %q:\n%s", marker, data)
 	}
 	// Require the cage's socket folder, and the proxy container's values gone
-	if want := "O3S_SOCKETS=" + paths.CageSockets(fixture.HomeName) + "\n"; !strings.Contains(string(second), want) || strings.Contains(string(second), "O3S_UID=") || strings.Contains(string(second), "O3S_SECRETS_DIR=") {
-		t.Errorf(".env lacks %q or keeps the proxy container's values:\n%s", want, second)
+	if want := "O3S_SOCKETS=" + paths.CageSockets(fixture.HomeName) + "\n"; !strings.Contains(string(data), want) || strings.Contains(string(data), "O3S_UID=") || strings.Contains(string(data), "O3S_SECRETS_DIR=") {
+		t.Errorf(".env lacks %q or keeps the proxy container's values:\n%s", want, data)
+	}
+}
+
+// The values compose reads wait for the home's marker, so a home that lacks one is turned away.
+func TestEnvTurnsAwayAHomeWithoutItsMarker(t *testing.T) {
+	home := t.TempDir()
+	// Stop when the stack folder fails to appear
+	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+
+	// Require the missing marker named
+	if !errors.Is(err, ErrNoMarker) {
+		t.Errorf("Env() = %v, want ErrNoMarker", err)
 	}
 }
 
@@ -51,8 +87,8 @@ func TestMarkerReadsTheMarkerTheHomeHolds(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750)
 	before := Marker(home)
 	// Stop when the env file stays unwritten
-	if err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"}); err != nil {
-		t.Fatalf("Setup: Env() = %v", err)
+	if err := Mark(home); err != nil {
+		t.Fatalf("Setup: Mark() = %v", err)
 	}
 	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 
@@ -78,11 +114,7 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 	}
 	// Write the values for every cage
 	for _, tt := range tests {
-		home := t.TempDir()
-		// Stop when the stack folder fails to appear
-		if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
+		home := aMarkedHome(t)
 
 		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, tt.cage)
 
@@ -98,13 +130,9 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 
 // The values compose reads name the proxy's CA folder and the cage's socket folder.
 func TestEnvNamesTheFoldersComposeMounts(t *testing.T) {
-	state, home := t.TempDir(), t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	// Stop when the stack folder fails to appear
-	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
+	home := aMarkedHome(t)
 
 	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
@@ -132,11 +160,7 @@ func TestEnvNamesTheFoldersComposeMounts(t *testing.T) {
 
 // The values compose reads name the stack after the home.
 func TestEnvNamesTheStackAfterTheHome(t *testing.T) {
-	home := t.TempDir()
-	// Stop when the stack folder fails to appear
-	if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
+	home := aMarkedHome(t)
 
 	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
@@ -158,11 +182,7 @@ func TestEnvNamesTheCageLimits(t *testing.T) {
 		{size.Limits{Pids: size.Pids}, fmt.Sprintf("O3S_CPUS=0\nO3S_MEMORY=0\nO3S_PIDS=%d\n", size.Pids)},
 		{size.Limits{}, "O3S_CPUS=0\nO3S_MEMORY=0\nO3S_PIDS=0\n"},
 	} {
-		home := t.TempDir()
-		// Stop when the stack folder fails to appear
-		if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
+		home := aMarkedHome(t)
 
 		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", Limits: tc.limits})
 
