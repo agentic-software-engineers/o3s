@@ -110,7 +110,7 @@ o3s home ls
    ```sh
    o3s cage shell
    ```
-   It also opens in VS Code through the [Remote - SSH extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) for a home in its VM.
+   It also opens in VS Code through the [Remote - SSH extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) for a home in its VM. VS Code fetches its server on your machine whenever the VM reaches no download host, and copies it in, so the VM and the cage need no way out to fetch it.
    ```sh
    o3s cage ide
    ```
