@@ -1,0 +1,11 @@
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [
+    { "id": "registry.example.com/features" }
+  ],
+  "hosts": [
+    { "name": "example.com", "ports": [22, 443], "neededBy": { "run": ["user"] } },
+    { "name": "api.example.com", "ports": [443], "secret": "EXAMPLE_TOKEN", "inject": ["header"], "neededBy": { "run": ["registry.example.com/features/tool"] } },
+    { "name": "*.example.org", "ports": [443], "neededBy": { "build": ["registry.example.com/features/tool"] } }
+  ]
+}
