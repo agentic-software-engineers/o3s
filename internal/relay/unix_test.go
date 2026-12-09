@@ -32,7 +32,7 @@ func socketDir(t *testing.T) string {
 
 // socketTransport is a transport whose services listen on Unix sockets at paths it names.
 type socketTransport interface {
-	relay.Transport
+	dialer
 	Path(relay.Service) string
 }
 
@@ -51,7 +51,7 @@ func TestSocketTransportsHoldTheContract(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			holdsTransportContract(t, func(t *testing.T) relay.Transport {
+			holdsTransportContract(t, func(t *testing.T) dialer {
 				t.Helper()
 				return layout(socketDir(t))
 			})

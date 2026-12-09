@@ -15,7 +15,7 @@ import (
 
 // newVsockTransport hands a test a vsock transport that reaches this machine itself, and skips the test on a machine
 // that lacks vsock.
-func newVsockTransport(t *testing.T) relay.Transport {
+func newVsockTransport(t *testing.T) dialer {
 	t.Helper()
 	// Skip on a machine that lacks a vsock device
 	if _, err := vsock.ContextID(); err != nil {
