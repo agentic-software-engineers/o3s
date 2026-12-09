@@ -61,7 +61,6 @@ stderr 'inject without a secret'
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "stores": [],
   "hosts": [
     {
       "name": "example.com",
@@ -106,5 +105,6 @@ stderr 'inject without a secret'
         ]
       }
     }
-  ]
+  ],
+  "stores": []
 }

@@ -324,7 +324,7 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 		return err
 	}
 	// Load the cage's own profile where the cage runs with it
-	if cage.AppArmorProfile == cageProfile {
+	if cage.AppArmorProfile == config.CageProfile {
 		note, err := host.Profile(cmd.Context(), filepath.Join(dir, ".devcontainer", "apparmor.conf"))
 		// Hand back a profile that fails to read
 		if err != nil {
@@ -429,9 +429,6 @@ func stackFree(cmd *cobra.Command, r homes.Record) error {
 	return nil
 }
 
-// cageProfile is the AppArmor profile the stack ships for the cage.
-const cageProfile = "o3s-cage"
-
 // appArmorProfile picks the cage's AppArmor profile: unconfined where the home opts out, its own where Docker confines
 // with AppArmor, and turns the cage away otherwise, since it would run less confined than it asks.
 func appArmorProfile(cmd *cobra.Command, dir string) (string, error) {
@@ -452,7 +449,7 @@ func appArmorProfile(cmd *cobra.Command, dir string) (string, error) {
 	}
 	// Refuse a cage Docker would start unconfined by its profile
 	if !confines {
-		return "", fmt.Errorf("the cage's profile %s needs AppArmor, but Docker reports it unavailable, so enable AppArmor on the daemon host or set \"appArmorProfile\": %q in %s", cageProfile, config.Unconfined, config.File)
+		return "", fmt.Errorf("the cage's profile %s needs AppArmor, but Docker reports it unavailable, so enable AppArmor on the daemon host or set \"appArmorProfile\": %q in %s", config.CageProfile, config.Unconfined, config.File)
 	}
-	return cageProfile, nil
+	return config.CageProfile, nil
 }

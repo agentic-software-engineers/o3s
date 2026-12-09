@@ -27,7 +27,6 @@ exec o3s firewall --json
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "stores": [],
   "hosts": [
     {
       "name": "example.org",
@@ -40,5 +39,6 @@ exec o3s firewall --json
         ]
       }
     }
-  ]
+  ],
+  "stores": []
 }

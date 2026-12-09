@@ -34,7 +34,6 @@ stderr 'unknown host absent.example'
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "stores": [],
   "hosts": [
     {
       "name": "api.example.com",
@@ -58,5 +57,6 @@ stderr 'unknown host absent.example'
         ]
       }
     }
-  ]
+  ],
+  "stores": []
 }

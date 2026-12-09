@@ -24,10 +24,10 @@ stderr 'unknown store registry.example.com/features'
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
+  "hosts": [],
   "stores": [
     {
       "id": "registry.example.org/features"
     }
-  ],
-  "hosts": []
+  ]
 }

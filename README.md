@@ -127,10 +127,6 @@ Your security model lives in one file, which hosts the cage reaches and which se
 ```jsonc
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "stores": [
-    { "id": "ghcr.io/devcontainers/features" },
-    { "id": "ghcr.io/agentic-software-engineers/devcontainer-features" }
-  ],
   "hosts": [
     // yours
     { "name": "github.com", "ports": [22, 443], "neededBy": { "run": ["user"] } },
@@ -151,6 +147,10 @@ Your security model lives in one file, which hosts the cage reaches and which se
     { "name": "index.crates.io", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] } },
     { "name": "static.crates.io", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] } },
     { "name": "static.rust-lang.org", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/rust"] } }
+  ],
+  "stores": [
+    { "id": "ghcr.io/devcontainers/features" },
+    { "id": "ghcr.io/agentic-software-engineers/devcontainer-features" }
   ]
 }
 ```

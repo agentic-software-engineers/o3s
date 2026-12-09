@@ -51,7 +51,6 @@ The host process picks the change up when it starts
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "stores": [],
   "hosts": [
     {
       "name": "example.org",
@@ -64,5 +63,6 @@ The host process picks the change up when it starts
         ]
       }
     }
-  ]
+  ],
+  "stores": []
 }

@@ -85,6 +85,7 @@ services: {}
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
+  "hosts": [],
   "stores": [
     {
       "id": "ghcr.io/agentic-software-engineers/devcontainer-features"
@@ -92,6 +93,5 @@ services: {}
     {
       "id": "ghcr.io/devcontainers/features"
     }
-  ],
-  "hosts": []
+  ]
 }
