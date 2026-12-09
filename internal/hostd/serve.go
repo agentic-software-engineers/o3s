@@ -2,6 +2,7 @@ package hostd
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -23,8 +24,9 @@ type ServeOptions struct {
 	Log *slog.Logger
 }
 
-// Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, answers on the
-// control socket, and serves the cage's connections from the home's files.
+// Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, serves the cage's
+// connections from the home's files, and answers on the control socket once every socket of the cage and the builds
+// listens.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	lock, err := TryLock(p.Lock())
 	// Turn away a second process for the home
@@ -47,27 +49,42 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	if err != nil {
 		return err
 	}
-	l, err := ListenControl(ctx, p.Control())
-	// Hand back a control socket that fails to listen
-	if err != nil {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	listening := make(chan struct{})
+	served := make(chan error, 1)
+	go func() {
+		served <- service.Serve(ctx, service.Options{
+			Files:     service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile},
+			CA:        host.CAFile(paths.Proxy()),
+			Marker:    host.Marker(p.Home),
+			Transport: t,
+			Build:     build,
+			Log:       o.Log,
+			Listening: func() { close(listening) },
+		})
+	}()
+	// Answer on the control socket once the service listens, or hand back a service that ends first
+	select {
+	case <-listening:
+	case err := <-served:
 		return err
+	}
+	l, err := ListenControl(ctx, p.Control())
+	// Hand back a control socket that fails to listen, once the service has stopped
+	if err != nil {
+		stop()
+		return errors.Join(err, <-served)
 	}
 	defer os.Remove(p.Control())
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
 	info := Info{Version: o.Version, PID: os.Getpid(), Home: p.Home}
 	wg.Go(func() { _ = ServeControl(ctx, l, info, stop, o.Log) })
 	o.Log.Info("serving", "home", p.Home, "sockets", p.Sockets, "version", o.Version)
-	return service.Serve(ctx, service.Options{
-		Files:     service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile},
-		CA:        host.CAFile(paths.Proxy()),
-		Marker:    host.Marker(p.Home),
-		Transport: t,
-		Build:     build,
-		Log:       o.Log,
-	})
+	err = <-served
+	stop()
+	return err
 }
 
 // buildTransport is what carries the connections of the cage's builds to the process: the place's own transport where

@@ -95,7 +95,8 @@ func TestServeStopsOnAShutdown(t *testing.T) {
 	}
 }
 
-// A home in its VM is served on the sockets its VM's vsock device reaches the host by, the proxy answering there.
+// A home in its VM is served on the sockets its VM's vsock device reaches the host by, the proxy answering there from
+// the moment its process answers.
 func TestServeTakesTheVMsConnectionsOverVsock(t *testing.T) {
 	p, v := aVMPlace(t)
 	running(t, p)
@@ -125,26 +126,19 @@ func TestServeTakesTheVMsConnectionsOverVsock(t *testing.T) {
 	}
 }
 
-// A home on this machine serves its builds on sockets of their own, apart from the cage's.
+// A home on this machine serves its builds on sockets of their own, apart from the cage's, from the moment its process
+// answers.
 func TestServeListensForTheBuilds(t *testing.T) {
 	p := aPlace(t)
 	running(t, p)
 	_ = answering(t, p)
 	build := relay.Unix{Dir: p.Build}
 
-	deadline := time.Now().Add(5 * time.Second)
-	// Look again until the builds' sockets stand or the time runs out
-	for {
-		_, proxyErr := os.Stat(build.Path(relay.BuildProxy))
-		_, dnsErr := os.Stat(build.Path(relay.BuildDNS))
-		// Finish once both stand
-		if proxyErr == nil && dnsErr == nil {
-			return
-		}
-		// Report sockets that stay missing
-		if time.Now().After(deadline) {
-			t.Fatalf("build sockets = %v, %v, want both in %s", proxyErr, dnsErr, p.Build)
-		}
-		time.Sleep(20 * time.Millisecond)
+	_, proxyErr := os.Stat(build.Path(relay.BuildProxy))
+	_, dnsErr := os.Stat(build.Path(relay.BuildDNS))
+
+	// Require both sockets in place once the process answers
+	if proxyErr != nil || dnsErr != nil {
+		t.Errorf("build sockets = %v, %v, want both in %s", proxyErr, dnsErr, p.Build)
 	}
 }

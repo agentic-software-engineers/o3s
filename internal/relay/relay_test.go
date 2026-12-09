@@ -221,3 +221,47 @@ func TestServeKeepsServingAfterAConnectionEnds(t *testing.T) {
 		t.Errorf("second connection read %q, want %q", got, fixture.Reply)
 	}
 }
+
+// Once the relay reports it listens, every handled service takes a connection.
+func TestServeReportsWhenEveryServiceListens(t *testing.T) {
+	tr := newPipeTransport(t)
+	r := relay.New(tr)
+	_ = r.Handle(relay.Proxy, answering(fixture.Reply))
+	_ = r.Handle(relay.DNS, answering(fixture.Reply))
+	serving(t, r)
+
+	<-r.Listening()
+
+	// Require each service to take a connection at once
+	for _, s := range []relay.Service{relay.DNS, relay.Proxy} {
+		c, err := tr.Dial(t.Context(), s)
+		// Report a service that is yet to listen
+		if err != nil {
+			t.Errorf("Dial(%s) after Listening = %v, want a connection", s, err)
+			continue
+		}
+		_ = c.Close()
+	}
+}
+
+// failingTransport is a transport whose services all fail to listen.
+type failingTransport struct{ relay.Transport }
+
+// Listen hands back the fixture's failure.
+func (failingTransport) Listen(relay.Service) (net.Listener, error) { return nil, errListen }
+
+// errListen is the failing transport's answer to every listen.
+var errListen = errors.New("listen fails")
+
+// A service that fails to listen at the start ends the relay with its failure.
+func TestServeHandsBackAServiceThatFailsToListen(t *testing.T) {
+	r := relay.New(failingTransport{})
+	_ = r.Handle(relay.Proxy, answering(fixture.Reply))
+
+	err := r.Serve(t.Context())
+
+	// Require the listen's failure
+	if !errors.Is(err, errListen) {
+		t.Errorf("Serve = %v, want %v", err, errListen)
+	}
+}

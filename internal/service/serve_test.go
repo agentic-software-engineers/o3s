@@ -58,9 +58,6 @@ func socketDir(t *testing.T) string {
 	return dir
 }
 
-// dialEvery is how often a test dials the service again while the service starts to listen.
-const dialEvery = 10 * time.Millisecond
-
 // serving runs the service over the home's files until the test ends, the host's traffic landing at the server.
 func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x509.CertPool) {
 	t.Helper()
@@ -69,7 +66,7 @@ func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x50
 }
 
 // servingBoth runs the service over the home's files for the cage and for the builds, each on sockets of its own,
-// until the test ends, the host's traffic landing at the server.
+// until the test ends, the host's traffic landing at the server. It hands them back once every socket listens.
 func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build relay.Unix, roots *x509.CertPool) {
 	t.Helper()
 	ca, roots := certtest.CA(t)
@@ -81,6 +78,7 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 	buildDir := socketDir(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
+	listening := make(chan struct{})
 	go func() {
 		done <- service.Serve(ctx, service.Options{
 			Files:     h.files,
@@ -96,6 +94,7 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 				var d net.Dialer
 				return d.DialContext(ctx, network, upstream.Listener.Addr().String())
 			},
+			Listening: func() { close(listening) },
 		})
 	}()
 	t.Cleanup(func() {
@@ -105,27 +104,26 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 			t.Errorf("Serve = %v, want a clean stop", err)
 		}
 	})
+	// Wait until every socket listens, or stop at a service that ends first
+	select {
+	case <-listening:
+	case err := <-done:
+		done <- err
+		t.Fatalf("Setup: Serve = %v before every socket listens", err)
+	}
 	return relay.Unix{Dir: dir}, relay.Unix{Dir: buildDir}, roots
 }
 
-// dialing reaches the service's socket once the service listens on it.
+// dialing reaches the service's socket, which listens from the start.
 func dialing(t *testing.T, u relay.Unix, s relay.Service) net.Conn {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	// Try again until the service listens or the time runs out
-	for {
-		c, err := u.Dial(t.Context(), s)
-		// Hand back the first connection that gets through
-		if err == nil {
-			t.Cleanup(func() { _ = c.Close() })
-			return c
-		}
-		// Stop once the service has had time enough to listen
-		if time.Now().After(deadline) {
-			t.Fatalf("Setup: Dial(%s) = %v", s, err)
-		}
-		time.Sleep(dialEvery)
+	c, err := u.Dial(t.Context(), s)
+	// Stop when the service's socket stays shut
+	if err != nil {
+		t.Fatalf("Setup: Dial(%s) = %v", s, err)
 	}
+	t.Cleanup(func() { _ = c.Close() })
+	return c
 }
 
 // The cage's request through the proxy socket reaches its host with the host's secret in place of the marker.
