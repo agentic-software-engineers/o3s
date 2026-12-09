@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
@@ -30,16 +29,18 @@ func envFile(home string) string {
 // SysboxRuntime is the runtime that runs a container in a user namespace of its own, with emulated /proc and /sys.
 const SysboxRuntime = "sysbox-runc"
 
-// Cage is how the cage runs: the runtime that starts it, the AppArmor profile it runs under, and whether its processes
-// keep the privileges they start with.
+// Cage is how the cage runs: the runtime that starts it, the AppArmor profile it runs under, whether its processes
+// keep the privileges they start with, and the limits it runs within, each zero where it runs free of one.
 type Cage struct {
 	Runtime         string
 	AppArmorProfile string
 	NoNewPrivileges bool
+	Limits          size.Limits
 }
 
-// Env writes the values compose reads at create time into a home's folder, the stack's name and the cage's runtime and
-// confinement among them, keeping the marker the cage already holds.
+// Env writes the values compose reads at create time into a home's folder, the stack's name and the cage's runtime,
+// confinement and limits among them, keeping the marker the cage already holds. Every limit is written as a number, since
+// compose turns an empty one away, and a zero leaves it unset.
 func Env(r homes.Record, cage Cage) error {
 	path := envFile(r.Path)
 	marker := markerIn(path)
@@ -61,7 +62,7 @@ func Env(r homes.Record, cage Cage) error {
 	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
 	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
 	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
-	fmt.Fprintf(&buf, "O3S_CPUS=%d\n", size.CageCPUs(runtime.NumCPU()))
+	fmt.Fprintf(&buf, "O3S_CPUS=%d\nO3S_MEMORY=%d\nO3S_PIDS=%d\n", cage.Limits.CPUs, cage.Limits.Memory, cage.Limits.Pids)
 	return atomicfile.Write(path, buf.Bytes(), 0o644)
 }
 

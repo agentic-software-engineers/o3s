@@ -76,6 +76,14 @@ const (
 	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
 )
 
+// What a home sets for its cage.
+const (
+	// CageCPUs is how many processors a home sets for its cage.
+	CageCPUs = 2
+	// CageMemory is the memory a home sets for its cage, as the settings write it.
+	CageMemory = "2GiB"
+)
+
 // Addresses the allowlist names.
 const (
 	// Address is a single address.
@@ -312,6 +320,8 @@ func Env() map[string]string {
 		"VM_MEMORY":           strconv.Itoa(VMMemory),
 		"VM_DISK":             strconv.Itoa(VMDisk),
 		"VM_DATA":             strconv.Itoa(VMData),
+		"CAGE_CPUS":           strconv.Itoa(CageCPUs),
+		"CAGE_MEMORY":         CageMemory,
 		"PUBLIC_KEY":          PublicKey,
 		"ADDRESS":             Address,
 		"ADDRESS_V6":          AddressV6,

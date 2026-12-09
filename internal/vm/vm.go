@@ -105,18 +105,25 @@ func Engine() (string, error) {
 // manager's default, which fits a VM that boots with its setup done.
 const firstStart = 30 * time.Minute
 
-// Start boots a home's VM, created from the template on its first start, with its progress on out.
-func (l Lima) Start(ctx context.Context, name string, out io.Writer) error {
+// Start boots a home's VM, created from the template on its first start, with its progress on out. The VM takes the
+// processors and memory the home sets and Lima's own defaults for the rest, and a VM that rests at another size than
+// the home sets takes that size as it starts.
+func (l Lima) Start(ctx context.Context, name string, set size.Settings, out io.Writer) error {
 	names, err := l.output(ctx, "list", "--quiet")
 	// Hand back a manager that fails to list its VMs
 	if err != nil {
 		return err
 	}
-	// Start the VM the home already has
+	// Start the VM the home already has, resized while it rests
 	if slices.Contains(strings.Fields(names), name) {
-		return l.run(ctx, nil, out, out, "start", name)
+		resize, err := l.resize(ctx, name, set)
+		// Hand back a VM whose size stays unknown
+		if err != nil {
+			return err
+		}
+		return l.run(ctx, nil, out, out, append(append([]string{"start"}, resize...), name)...)
 	}
-	args := []string{"start", "--name=" + name, "--vm-type=" + l.engine, "--timeout=" + firstStart.String(), "--cpus=" + strconv.Itoa(size.VMCPUs(runtime.NumCPU()))}
+	args := append([]string{"start", "--name=" + name, "--vm-type=" + l.engine, "--timeout=" + firstStart.String()}, sized(set)...)
 	// Name a DNS server for the engine that needs one set
 	if l.engine == "hcs" {
 		args = append(args, "--dns=8.8.8.8")
@@ -128,6 +135,58 @@ func (l Lima) Start(ctx context.Context, name string, out io.Writer) error {
 	}
 	return l.run(ctx, bytes.NewReader(machine), out, out, append(args, "-")...)
 }
+
+// sized is the manager's flags for the processors and memory a home sets, the memory in GiB as the manager reads it.
+func sized(set size.Settings) []string {
+	var flags []string
+	// Name the processors the home sets
+	if set.CPUs > 0 {
+		flags = append(flags, "--cpus="+strconv.Itoa(set.CPUs))
+	}
+	// Name the memory the home sets
+	if set.Memory > 0 {
+		flags = append(flags, "--memory="+strconv.FormatFloat(float64(set.Memory)/(1<<30), 'f', -1, 64))
+	}
+	return flags
+}
+
+// resize hands back the flags that give a resting VM the size the home sets, and none for a VM that runs, has that
+// size already, or keeps Lima's defaults.
+func (l Lima) resize(ctx context.Context, name string, set size.Settings) ([]string, error) {
+	// Leave a VM at Lima's defaults where the home sets no size
+	if set == (size.Settings{}) {
+		return nil, nil
+	}
+	current, err := l.output(ctx, "list", "--format={{.Status}} {{.CPUs}} {{.Memory}}", name)
+	// Hand back a VM whose size stays unknown
+	if err != nil {
+		return nil, err
+	}
+	var status string
+	var cpus int
+	var memory int64
+	// Hand back an answer in another shape
+	if _, err := fmt.Sscan(current, &status, &cpus, &memory); err != nil {
+		return nil, fmt.Errorf("read the size of the VM %s from %q: %w", name, current, err)
+	}
+	// Leave a running VM as it is
+	if status != "Stopped" {
+		return nil, nil
+	}
+	// Leave out the processors the VM has already
+	if set.CPUs == cpus {
+		set.CPUs = 0
+	}
+	// Leave out the memory the VM has already, comparing whole MiB since the manager keeps memory set in GiB at a
+	// float's precision
+	if mebibytes(set.Memory) == mebibytes(memory) {
+		set.Memory = 0
+	}
+	return sized(set), nil
+}
+
+// mebibytes rounds a size in bytes to whole MiB.
+func mebibytes(b int64) int64 { return (b + 1<<19) >> 20 }
 
 // Stop stops a home's VM.
 func (l Lima) Stop(ctx context.Context, name string, out io.Writer) error {

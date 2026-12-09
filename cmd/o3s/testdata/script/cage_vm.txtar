@@ -70,7 +70,10 @@ stderr 'the VM o3s is stopped, start it with o3s cage start'
 stderr 'the VM o3s is stopped, start it with o3s cage start'
 exists $WORK/stopped-logs/vm.log
 exists $WORK/stopped-logs/lima/ha.stderr.log
+
+# A stopped VM starts again at the size Lima gave it
 exec o3s cage start
+grep 'tty=false --log-format=json start o3s$' $WORK/limactl.log
 
 # Without a terminal or --yes, rm names the VM's disk and asks for --yes
 ! exec o3s cage rm

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -19,6 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -209,7 +211,7 @@ func initVM(cmd *cobra.Command, r homes.Record) error {
 	}
 	fmt.Fprintf(out, "Starting the VM %s, its first start downloads Ubuntu and takes a few minutes\n", name)
 	// Hand back a VM that fails to come up, in the manager's words
-	if err := m.lima.Start(ctx, name, errOut); err != nil {
+	if err := m.lima.Start(ctx, name, m.resources(), errOut); err != nil {
 		return vmFailure("start the VM "+name, err, vmLogPath(r.Name))
 	}
 	// Put this o3s into the VM where it runs another, and a dev build every time
@@ -335,6 +337,12 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 			fmt.Fprintln(out, note)
 		}
 	}
+	limits, err := cageLimits(cmd, dir)
+	// Hand back limits the machine fails to grant
+	if err != nil {
+		return err
+	}
+	cage.Limits = limits
 	// Name every other home on this machine, since this release runs one home per machine
 	for _, other := range homes.List() {
 		// Name a home apart from this one whose files live on this machine
@@ -412,6 +420,42 @@ func cageRuntime(cmd *cobra.Command, dir string) (host.Cage, error) {
 		return host.Cage{}, err
 	}
 	return host.Cage{Runtime: "runc", AppArmorProfile: profile}, nil
+}
+
+// cageLimits settles the cage's limits on the machine its stack runs on from the home's settings, and leaves out each
+// one Docker leaves unenforced, naming it. A cage that shares the host's own kernel and its processors and memory has
+// the way to limits of its own named.
+func cageLimits(cmd *cobra.Command, dir string) (size.Limits, error) {
+	c, err := config.Load(dir)
+	// Hand back a home whose settings fail to load
+	if err != nil {
+		return size.Limits{}, err
+	}
+	set, err := c.Resources.Settings()
+	// Hand back resources in another shape
+	if err != nil {
+		return size.Limits{}, err
+	}
+	limits, err := size.Cage(size.Host(), set)
+	// Hand back limits beyond the machine, in the settings' words
+	if err != nil {
+		return size.Limits{}, fmt.Errorf("size the cage: %w", err)
+	}
+	// Name the way to limits for a cage that shares the host's processors and memory
+	if c.Isolation == config.Process && set == (size.Settings{}) {
+		fmt.Fprintf(cmd.OutOrStdout(), "The cage shares this machine's processors and memory. Set %s in %s to give it limits of its own.\n", `"resources": {"cpus": 4, "memory": "8GiB"}`, config.File)
+	}
+	enforced, err := host.DaemonLimits(cmd.Context())
+	// Hand back the error that reading the daemon's limits meets
+	if err != nil {
+		return size.Limits{}, err
+	}
+	limits, unenforced := enforced.Apply(limits)
+	// Name every limit the engine leaves unenforced
+	if len(unenforced) > 0 {
+		warn(cmd.ErrOrStderr(), "the cage runs free of its %s limits, which Docker enforces once it holds their cgroup controllers, through cgroup delegation for rootless Docker", strings.Join(unenforced, ", "))
+	}
+	return limits, nil
 }
 
 // stackFree turns away a home whose stack's name another home's stack holds on this machine's Docker, with the flag

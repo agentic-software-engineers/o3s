@@ -20,7 +20,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the expected files inside the scripts")
 
 // fakeDocker stands in for the container engine, so a script sees which containers and stacks run, which security options
-// the daemon holds and which runtimes it offers.
+// the daemon holds, which runtimes it offers and which limits it enforces.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
@@ -31,6 +31,7 @@ case "$*" in
   compose\ version*) cat "$WORK/compose-version" 2>/dev/null || echo 5.8.1 ;;
   version*) cat "$WORK/engine-version" 2>/dev/null || echo 29.9.3 ;;
   info*Runtimes*) [ -f "$WORK/sysbox" ] && echo '{"runc":{"path":"runc"},"sysbox-runc":{"path":"/usr/bin/sysbox-runc"}}' || echo '{"runc":{"path":"runc"}}' ;;
+  info*MemoryLimit*) [ -f "$WORK/no-limits" ] && echo '{"cpus":false,"memory":false,"pids":false}' || echo '{"cpus":true,"memory":true,"pids":true}' ;;
   info*) [ -f "$WORK/no-apparmor" ] && echo '["name=seccomp,profile=builtin","name=cgroupns"]' || echo '["name=apparmor","name=seccomp,profile=builtin","name=cgroupns"]' ;;
 esac
 exit 0

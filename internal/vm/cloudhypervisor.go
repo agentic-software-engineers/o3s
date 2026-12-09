@@ -113,14 +113,14 @@ func (CloudHypervisor) Vsock(name string) relay.VsockHost {
 }
 
 // Create makes the VM's keys, its seed, its empty data disk and its disk from the base image, grown to the machine's
-// size, and leaves a VM that already exists as it is. The disk comes last, so a VM reads as created once all of it is in
-// place.
+// size, and gives a VM that already exists the machine's processors and memory for its next start. The disk comes last,
+// so a VM reads as created once all of it is in place.
 func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 	dir := vmDir(m.Name)
 	disk := filepath.Join(dir, diskFile)
-	// Leave a VM that exists as it is
+	// Resize a VM that exists, which takes the new size at its next start
 	if _, err := os.Stat(disk); err == nil {
-		return nil
+		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
 	base, err := c.base(ctx)
@@ -159,6 +159,28 @@ func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 		return err
 	}
 	return cloneDisk(base, disk, m.Disk)
+}
+
+// resize records a machine's processors and memory for the VM in a folder, keeping the sizes of the disks it has.
+func resize(dir string, m Machine) error {
+	var current Machine
+	path := filepath.Join(dir, machineFile)
+	spec, err := os.ReadFile(path)
+	// Hand back a machine that fails to read
+	if err != nil {
+		return err
+	}
+	// Hand back a machine that fails to parse
+	if err := json.Unmarshal(spec, &current); err != nil {
+		return fmt.Errorf("%s: %w", machineFile, err)
+	}
+	current.CPUs, current.Memory = m.CPUs, m.Memory
+	spec, err = json.Marshal(current)
+	// Hand back a machine that fails to write down
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(path, spec, 0o600)
 }
 
 // Start grows the VM's data disk to the machine's size, boots the VM in a hypervisor of its own, which keeps running
@@ -350,7 +372,8 @@ func awaitRunning(ctx context.Context, dir string, ended <-chan struct{}) error 
 }
 
 // command is the hypervisor's command line for a VM: its disk, its data disk with discard, known to the guest by its
-// serial, and a read-only seed, vsock as its one device to the host, and its sockets and logs in the VM's folder.
+// serial, and a read-only seed, vsock as its one device to the host, a balloon through which the guest reports the
+// memory it frees so the host takes it back, and its sockets and logs in the VM's folder.
 func command(dir, firmware string, m Machine) []string {
 	return []string{
 		"--api-socket", "path=" + filepath.Join(dir, apiSocket),
@@ -362,6 +385,7 @@ func command(dir, firmware string, m Machine) []string {
 		"path=" + filepath.Join(dir, dataFile) + ",image_type=raw,sparse=on,serial=" + dataSerial + ",id=data",
 		"path=" + filepath.Join(dir, seedFile) + ",image_type=raw,readonly=on",
 		"--vsock", "cid=" + strconv.Itoa(guestCID) + ",socket=" + filepath.Join(dir, vsockSocket),
+		"--balloon", "size=0,free_page_reporting=on",
 		"--serial", "file=" + filepath.Join(dir, serialLog),
 		"--console", "off",
 		"--log-file", filepath.Join(dir, chLog),

@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
 const (
@@ -49,8 +50,39 @@ type Config struct {
 	// Isolation names where the stack runs, the home's VM where it is empty.
 	Isolation string `json:"isolation,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
-	OCSF   bool    `json:"ocsf,omitempty"`
-	Stores []Store `json:"stores"`
+	OCSF bool `json:"ocsf,omitempty"`
+	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
+	Resources *Resources `json:"resources,omitempty"`
+	Stores    []Store    `json:"stores"`
+}
+
+// Resources are the cage's limits a home sets, each one shared with the machine where empty.
+type Resources struct {
+	CPUs   int    `json:"cpus,omitempty"`
+	Memory string `json:"memory,omitempty"`
+}
+
+// Settings reads the resources as the sizes they name, and none for a home that leaves them out.
+func (r *Resources) Settings() (size.Settings, error) {
+	// Hand back empty settings where the home sets none
+	if r == nil {
+		return size.Settings{}, nil
+	}
+	// Turn away a negative number of processors
+	if r.CPUs < 0 {
+		return size.Settings{}, fmt.Errorf("resources.cpus %d, where a cage takes one processor or more", r.CPUs)
+	}
+	set := size.Settings{CPUs: r.CPUs}
+	// Read the memory the home names
+	if r.Memory != "" {
+		memory, err := size.ParseMemory(r.Memory)
+		// Name memory in another shape
+		if err != nil {
+			return size.Settings{}, fmt.Errorf("resources.memory %w", err)
+		}
+		set.Memory = memory
+	}
+	return set, nil
 }
 
 // The values of AppArmorProfile, the cage's own profile by default, and unconfined for a Docker daemon without AppArmor.
@@ -215,6 +247,10 @@ func (c Config) check() error {
 	// Name an isolation outside the two the stack runs in
 	if !slices.Contains([]string{"", Process, VM}, c.Isolation) {
 		return fmt.Errorf("isolation %q, where the stack runs in %q or %q", c.Isolation, Process, VM)
+	}
+	// Name resources in another shape
+	if _, err := c.Resources.Settings(); err != nil {
+		return err
 	}
 	stores := map[string]bool{}
 	// Check every store

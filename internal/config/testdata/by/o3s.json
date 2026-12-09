@@ -42,5 +42,9 @@
         "user"
       ]
     }
-  ]
+  ],
+  "resources": {
+    "cpus": 2,
+    "memory": "2GiB"
+  }
 }

@@ -1,0 +1,49 @@
+# init writes the process limit alone by default, the cage sharing the machine's processors and memory
+exec o3s init --guest
+! stdout 'The cage shares'
+cd $WORK/o3s
+grep '^O3S_CPUS=0$' .devcontainer/.env
+grep '^O3S_MEMORY=0$' .devcontainer/.env
+grep '^O3S_PIDS=2048$' .devcontainer/.env
+
+# The limits a home sets go to the cage as they are
+cp $WORK/set.json o3s.json
+exec o3s init --guest
+grep '^O3S_CPUS=1$' .devcontainer/.env
+grep '^O3S_MEMORY=536870912$' .devcontainer/.env
+grep '^O3S_PIDS=2048$' .devcontainer/.env
+
+# A limit beyond what the machine offers is turned away by name
+cp $WORK/more-cpus.json o3s.json
+! exec o3s init --guest
+stderr 'size the cage: resources.cpus asks for 65536 processors, where this machine offers [0-9]+'
+cp $WORK/more-memory.json o3s.json
+! exec o3s init --guest
+stderr 'size the cage: resources.memory asks for 1048576GiB, where this machine offers [0-9]+(MiB|GiB)'
+
+# A daemon that enforces no limits gets none, and init names each limit the cage asks for
+cp $WORK/set.json o3s.json
+cp $WORK/set.json $WORK/no-limits
+exec o3s init --guest
+stderr '^warning: the cage runs free of its cpus, memory, pids limits'
+grep '^O3S_CPUS=0$' .devcontainer/.env
+grep '^O3S_MEMORY=0$' .devcontainer/.env
+grep '^O3S_PIDS=0$' .devcontainer/.env
+cp $WORK/empty.json o3s.json
+exec o3s init --guest
+stderr '^warning: the cage runs free of its pids limits'
+rm $WORK/no-limits
+
+# A home on this machine's kernel names the way to limits of its own
+cd $WORK
+exec o3s init --dangerously-skip-vm --name process
+stdout '^The cage shares this machine''s processors and memory. Set "resources": \{"cpus": 4, "memory": "8GiB"\} in o3s.json to give it limits of its own.$'
+
+-- set.json --
+{"stores": [], "hosts": [], "resources": {"cpus": 1, "memory": "512MiB"}}
+-- more-cpus.json --
+{"stores": [], "hosts": [], "resources": {"cpus": 65536}}
+-- more-memory.json --
+{"stores": [], "hosts": [], "resources": {"memory": "1048576GiB"}}
+-- empty.json --
+{"stores": [], "hosts": []}

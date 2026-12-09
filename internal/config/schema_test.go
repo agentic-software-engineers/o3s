@@ -365,3 +365,27 @@ func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
 		})
 	}
 }
+
+// The schema takes the cage's resources in the shapes the settings write, and turns away every other.
+func TestTheSchemaAgreesOnResources(t *testing.T) {
+	schema := theShippedSchema(t)
+	files := map[string]bool{
+		fmt.Sprintf(`{"cpus": %d, "memory": %q}`, fixture.CageCPUs, fixture.CageMemory): true,
+		`{"memory": "512MiB"}`: true,
+		`{"cpus": 0}`:          false,
+		`{"memory": "2G"}`:     false,
+		`{"memory": "1.5GiB"}`: false,
+		`{"swap": "2GiB"}`:     false,
+	}
+	// Check every resources entry in a file of its own
+	for resources, want := range files {
+		t.Run(resources, func(t *testing.T) {
+			err := check(t, schema, []byte(`{"stores": [], "hosts": [], "resources": `+resources+`}`))
+
+			// Require the schema to take exactly the shapes the settings write
+			if (err == nil) != want {
+				t.Errorf("schema on %s = %v, want taken %v", resources, err, want)
+			}
+		})
+	}
+}
