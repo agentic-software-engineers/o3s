@@ -13,6 +13,8 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
 // Limits the CLI keeps a host process running with.
@@ -46,7 +48,12 @@ func placeOf(r homes.Record) (hostd.Place, error) {
 	return hostd.PlaceOf(r.Name, r.Path)
 }
 
-// newHost builds the commands that run the home's host process, and start, stop and show it.
+// hostCarried are the variables the host process reads, which place the home's files and the CAs it trusts, and which
+// the home's service carries, since the service manager starts it with an environment of its own.
+var hostCarried = []string{"O3S_SECRETS_DIR", "SSL_CERT_DIR", "SSL_CERT_FILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME"}
+
+// newHost builds the commands that run the home's host process, install it as a service, start, stop and show it, and
+// remove its service.
 func newHost() *cobra.Command {
 	c := &cobra.Command{
 		Use:    "host",
@@ -54,7 +61,7 @@ func newHost() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHostServe(), newHostStart(), newHostStop(), newHostStatus(), newHostForward())
+	c.AddCommand(newHostForward(), newHostInstall(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall())
 	return c
 }
 
@@ -90,6 +97,95 @@ func newHostServe() *cobra.Command {
 	}
 }
 
+// newHostInstall builds the command that installs the home's host process as a service of the user's own, which the
+// system starts at login and again after a failure.
+func newHostInstall() *cobra.Command {
+	return &cobra.Command{
+		Use:   "install",
+		Short: "Install the home's host process as a service of the user's own",
+		Args:  usage(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			r, err := cageHome()
+			// Hand back a folder that lacks a home
+			if err != nil {
+				return err
+			}
+			m, err := hostService(r)
+			// Hand back a service that stays unknown
+			if err != nil {
+				return err
+			}
+			// Hand back a service that fails to install
+			if err := m.Install(cmd.Context()); err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), "host service installed")
+			return nil
+		},
+	}
+}
+
+// newHostUninstall builds the command that stops the home's service and removes it from the user's service manager.
+func newHostUninstall() *cobra.Command {
+	return &cobra.Command{
+		Use:   "uninstall",
+		Short: "Stop the home's host service and remove it",
+		Args:  usage(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			r, err := cageHome()
+			// Hand back a folder that lacks a home
+			if err != nil {
+				return err
+			}
+			// Hand back a service the manager keeps
+			if err := removeHostService(cmd, r); err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), "host service removed")
+			return nil
+		},
+	}
+}
+
+// hostService is the home's host process as the user's service manager runs it, from this binary.
+func hostService(r homes.Record) (supervise.Manager, error) {
+	exe, err := executable()
+	// Hand back a binary whose path stays unknown
+	if err != nil {
+		return nil, err
+	}
+	output := hostd.Place{State: paths.Home(r.Name)}.Crash()
+	return supervise.New(supervise.Service{Name: r.Name, Binary: exe, Env: hostEnv(), Output: output})
+}
+
+// hostEnv is every variable the home's service carries that holds a value, as KEY=VALUE.
+func hostEnv() []string {
+	var env []string
+	// Carry every variable the host process reads
+	for _, name := range hostCarried {
+		// Carry the variable where it holds a value
+		if value := os.Getenv(name); value != "" {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
+}
+
+// removeHostService stops the home's host service and removes it from the user's service manager, where the system
+// keeps one.
+func removeHostService(cmd *cobra.Command, r homes.Record) error {
+	m, err := hostService(r)
+	// Take a system outside the ones o3s supervises on as holding nothing to remove
+	if errors.Is(err, supervise.ErrUnsupported) {
+		return nil
+	}
+	// Hand back a service that stays unknown
+	if err != nil {
+		return err
+	}
+	return m.Uninstall(cmd.Context())
+}
+
 // newHostStart builds the command that keeps the home's host process running at this version.
 func newHostStart() *cobra.Command {
 	return &cobra.Command{
@@ -113,24 +209,29 @@ func newHostStart() *cobra.Command {
 	}
 }
 
-// ensureHost keeps the home's host process running at this version, starting it from this binary where it has gone.
+// ensureHost keeps the home's host process running at this version under the user's service manager, its service
+// installed or brought up to date first.
 func ensureHost(cmd *cobra.Command, r homes.Record) (hostd.Info, error) {
 	p, err := placeOf(r)
 	// Hand back a home whose place fails to settle
 	if err != nil {
 		return hostd.Info{}, err
 	}
-	exe, err := executable()
-	// Hand back a binary whose path stays unknown
+	m, err := hostService(r)
+	// Hand back a service that stays unknown
 	if err != nil {
 		return hostd.Info{}, err
 	}
+	// Hand back a service that fails to install
+	if err := m.Install(cmd.Context()); err != nil {
+		return hostd.Info{}, err
+	}
 	return hostd.Ensure(cmd.Context(), p, hostd.EnsureOptions{
-		Version:  version(),
-		Spawn:    func() error { return hostd.Spawn(cmd.Context(), exe, p) },
-		Ready:    hostReady,
-		Gone:     hostGone,
-		Attempts: hostAttempts,
+		Version:    version(),
+		Supervisor: m,
+		Ready:      hostReady,
+		Gone:       hostGone,
+		Attempts:   hostAttempts,
 	})
 }
 

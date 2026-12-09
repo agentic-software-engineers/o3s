@@ -14,12 +14,19 @@ const pollEvery = 50 * time.Millisecond
 // ErrUnready reports a host process that stayed silent through every start.
 var ErrUnready = errors.New("the host process stays silent")
 
+// Supervisor is the user's service manager, which runs the home's process as a service of the user's own and brings it
+// back after a failure.
+type Supervisor interface {
+	// Start asks the manager to run the home's service.
+	Start(ctx context.Context) error
+}
+
 // EnsureOptions are what Ensure keeps a process running with.
 type EnsureOptions struct {
 	// Version is the o3s version the process has to run.
 	Version string
-	// Spawn starts a new process for the home.
-	Spawn func() error
+	// Supervisor runs the home's process.
+	Supervisor Supervisor
 	// Ready is how long a new process may take to answer.
 	Ready time.Duration
 	// Gone is how long a process asked to stop may take to go before it is ended.
@@ -29,7 +36,7 @@ type EnsureOptions struct {
 }
 
 // Ensure hands back the info of the home's process at the version wanted: the running one where it answers at that
-// version, and otherwise a new one, after the running one of another version has stopped.
+// version, and otherwise a new one the service manager starts, after the running one of another version has stopped.
 func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 	ctl := p.Control()
 	// Start a process until one answers at the version wanted, or the attempts run out
@@ -44,7 +51,7 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 			retire(ctx, p, info, o.Gone)
 		}
 		// Hand back a start that fails
-		if err := o.Spawn(); err != nil {
+		if err := o.Supervisor.Start(ctx); err != nil {
 			return Info{}, err
 		}
 		info, err = await(ctx, ctl, o.Ready)

@@ -56,6 +56,11 @@ esac
 exit 0
 `
 
+// fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it.
+const fakeSystemctl = `#!/bin/sh
+echo "$*" >> "$WORK/systemctl.log"
+`
+
 // fakeLimactl stands in for Lima, keeping its VMs in a file, so a script sees each VM o3s boots, runs commands in and
 // deletes. It writes its log records as JSON on stderr and a download's progress as plain lines, and it fails
 // with a fatal record where $WORK/lima-fails holds the message.
@@ -153,8 +158,8 @@ const tool = `{
 // scriptCmds gathers every command the scripts call beyond testscript's own.
 func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []string) {
 	cmds := map[string]func(ts *testscript.TestScript, neg bool, args []string){}
-	maps.Copy(cmds, ptyCmds)
 	maps.Copy(cmds, hostCmds)
+	maps.Copy(cmds, ptyCmds)
 	cmds["home"] = homeCmd
 	return cmds
 }
@@ -232,7 +237,7 @@ func TestScripts(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "devcontainer"), []byte(fakeDevcontainer), 0o755); err != nil { //nolint:gosec // the scripts run the fake CLI
 				return err
 			}
-			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "limactl": fakeLimactl, "code": fakeCode, "wslpath": fakeWslpath, "cmd.exe": fakeCmd, "qemu-img": fakeQEMU, "qemu-system-x86_64": fakeQEMU, "qemu-system-aarch64": fakeQEMU}
+			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "limactl": fakeLimactl, "code": fakeCode, "wslpath": fakeWslpath, "cmd.exe": fakeCmd, "qemu-img": fakeQEMU, "qemu-system-x86_64": fakeQEMU, "qemu-system-aarch64": fakeQEMU, "systemctl": fakeSystemctl}
 			// Write every other fake the scripts call
 			for name, script := range fakes {
 				// Hand back a fake that stays unwritten
@@ -250,7 +255,6 @@ func TestScripts(t *testing.T) {
 			}
 			env.Setenv("PATH", bin+string(os.PathListSeparator)+env.Getenv("PATH"))
 			ptySetup(env)
-			hostSetup(env)
 			return nil
 		},
 		Cmds: scriptCmds(),

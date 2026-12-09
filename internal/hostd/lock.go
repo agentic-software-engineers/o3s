@@ -1,5 +1,5 @@
 // Package hostd keeps one o3s host process running for each home: it holds the home for one process, places its
-// sockets and log, serves its control socket, and starts it again from the CLI whenever it has gone.
+// sockets and log, serves its control socket, and has the user's service manager start it whenever it has gone.
 package hostd
 
 import (
