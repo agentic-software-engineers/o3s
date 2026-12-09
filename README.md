@@ -131,6 +131,10 @@ Your security model lives in one file, which hosts the cage reaches and which se
     // yours
     { "name": "github.com", "ports": [22, 443], "neededBy": { "run": ["user"] } },
 
+    // o3s
+    { "name": "ghcr.io", "ports": [443], "neededBy": { "build": ["o3s"] } },
+    { "name": "pkg-containers.githubusercontent.com", "ports": [443], "neededBy": { "build": ["o3s"] } },
+
     // claude-code
     { "name": "api.anthropic.com", "ports": [443], "secret": "ANTHROPIC_API_KEY", "inject": ["header"], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] } },
     { "name": "platform.claude.com", "ports": [443], "neededBy": { "run": ["ghcr.io/agentic-software-engineers/devcontainer-features/claude-code"] } },

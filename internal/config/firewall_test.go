@@ -158,6 +158,43 @@ func TestRemoveKeepsAHostAFeatureStillNeeds(t *testing.T) {
 	}
 }
 
+// Removing a host o3s itself needs drops it, since the user decides over o3s's own hosts.
+func TestRemoveDropsAHostO3sItselfNeeds(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{"o3s"}}})
+
+	kept, err := c.Remove(fixture.Host)
+
+	// Stop when the removal is turned away
+	if err != nil {
+		t.Fatalf("Remove(%s) = %v", fixture.Host, err)
+	}
+	// Require the host gone
+	if len(c.Hosts) != 0 || kept != nil {
+		t.Errorf("Remove(%s) = kept %v, hosts %v, want the host gone", fixture.Host, kept, c.Hosts)
+	}
+}
+
+// Removing a host o3s and a feature need keeps it for the feature alone, and names the feature.
+func TestRemoveKeepsAHostO3sSharesWithAFeature(t *testing.T) {
+	feature := fixture.Store + "/" + fixture.Feature
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{feature, "o3s"}}})
+
+	kept, err := c.Remove(fixture.Host)
+
+	// Stop when the removal is turned away
+	if err != nil {
+		t.Fatalf("Remove(%s) = %v", fixture.Host, err)
+	}
+	// Require the feature named as the one still in need
+	if diff := cmp.Diff([]string{feature}, kept); diff != "" {
+		t.Errorf("Remove(%s) kept (-want +got):\n%s", fixture.Host, diff)
+	}
+	// Require the feature alone to hold the host
+	if diff := cmp.Diff([]string{feature}, c.Hosts[0].NeededBy.Build); diff != "" {
+		t.Errorf("Remove(%s) build (-want +got):\n%s", fixture.Host, diff)
+	}
+}
+
 // Removing a host that features alone brought is turned away, since the features own it.
 func TestRemoveTurnsAwayAHostOnlyFeaturesBrought(t *testing.T) {
 	c := aConfigThatAllows(config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{fixture.Store + "/" + fixture.Feature}}})

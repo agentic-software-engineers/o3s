@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -256,6 +257,42 @@ func TestRemovingAHostNamesWhoKeepsItOpen(t *testing.T) {
 
 	// Require the feature named
 	if want := "~ " + fixture.OtherHost + " stays open, still needed by " + fixture.Store + "/" + fixture.Feature; asked[3].Preview[0] != want {
+		t.Errorf("preview = %v, want %q", asked[3].Preview, want)
+	}
+}
+
+// aHomeWith is the home above with one more host.
+func aHomeWith(host config.Host) Home {
+	h := aHome
+	h.Hosts = append(slices.Clone(aHome.Hosts), host)
+	return h
+}
+
+// A host o3s itself needs offers its removal, which takes it off the allowlist.
+func TestAHostO3sNeedsOffersItsRemoval(t *testing.T) {
+	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{"o3s"}}})
+
+	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{remove}, []string{"no"})
+
+	// Require the removal among the actions, and Back last
+	if got := asked[2].Options; len(got) != 5 || got[3].Value != remove || got[4].Value != back {
+		t.Errorf("actions = %v", got)
+	}
+	// Require the host named as gone
+	if want := "- " + fixture.NewHost + ":" + port; asked[3].Preview[0] != want {
+		t.Errorf("preview = %v, want %q", asked[3].Preview, want)
+	}
+}
+
+// Removing a host o3s shares with a feature names the feature that keeps it open for the build.
+func TestRemovingAHostO3sSharesNamesTheFeature(t *testing.T) {
+	feature := fixture.Store + "/" + fixture.Feature
+	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{feature, "o3s"}}})
+
+	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{remove}, []string{"no"})
+
+	// Require the feature named for the build
+	if want := "~ " + fixture.NewHost + " stays open, still needed by " + feature + " (build)"; asked[3].Preview[0] != want {
 		t.Errorf("preview = %v, want %q", asked[3].Preview, want)
 	}
 }

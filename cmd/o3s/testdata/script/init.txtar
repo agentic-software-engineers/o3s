@@ -40,9 +40,10 @@ exists $WORK/.config/o3s/secrets.env
 grep '"path": "'$WORK'/o3s"' $WORK/.local/state/o3s/homes/o3s/home.json
 grep '"initializeCommand": "o3s init"' .devcontainer/devcontainer.json
 
-# The new home works with every command, from its folder and from any other
+# The new home works with every command, from its folder and from any other, its firewall naming o3s as what needs
+# the registry its builds fetch from
 exec o3s firewall
-stdout '^HOST'
+cmp stdout $WORK/firewall.txt
 cd $WORK/elsewhere
 exec o3s secret
 stdout '^NAME'
@@ -82,10 +83,37 @@ exists $WORK/o3s-other/o3s.json
 
 -- edited.yaml --
 services: {}
+-- firewall.txt --
+HOST                                  PORTS  CLOSES    SECRET  NEEDED BY
+ghcr.io                               443    for good          o3s (build)
+pkg-containers.githubusercontent.com  443    for good          o3s (build)
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "hosts": [],
+  "hosts": [
+    {
+      "name": "ghcr.io",
+      "ports": [
+        443
+      ],
+      "neededBy": {
+        "build": [
+          "o3s"
+        ]
+      }
+    },
+    {
+      "name": "pkg-containers.githubusercontent.com",
+      "ports": [
+        443
+      ],
+      "neededBy": {
+        "build": [
+          "o3s"
+        ]
+      }
+    }
+  ],
   "stores": [
     {
       "id": "ghcr.io/agentic-software-engineers/devcontainer-features"

@@ -119,15 +119,20 @@ func TestLoadTurnsAwayAMalformedFile(t *testing.T) {
 	}
 }
 
-// A new home offers the official and the o3s feature stores, and starts with an empty host list.
-func TestNewOffersBothStoresAndNoHost(t *testing.T) {
+// A new home offers the official and the o3s feature stores, and opens the registry its builds fetch features and
+// images from, needed by o3s itself while the cage's image builds.
+func TestNewOffersBothStoresAndTheRegistryTheBuildsNeed(t *testing.T) {
 	got := config.New()
 
+	own := config.NeededBy{Build: []string{"o3s"}}
 	want := config.Config{
 		Stores: []config.Store{{ID: "ghcr.io/agentic-software-engineers/devcontainer-features"}, {ID: "ghcr.io/devcontainers/features"}},
-		Hosts:  []config.Host{},
+		Hosts: []config.Host{
+			{Name: "ghcr.io", Ports: []int{443}, NeededBy: own},
+			{Name: "pkg-containers.githubusercontent.com", Ports: []int{443}, NeededBy: own},
+		},
 	}
-	// Require both stores in order and an empty allowlist
+	// Require both stores in order and the registry's hosts for the build
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("New() (-want +got):\n%s", diff)
 	}

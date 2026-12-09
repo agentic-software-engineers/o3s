@@ -15,7 +15,7 @@
       "default": "o3s-cage"
     },
     "hosts": {
-      "description": "The allowlist, every host the cage may reach.",
+      "description": "The allowlist, every host the cage and its builds may reach. A new home opens the registry its builds fetch features and images from, for o3s.",
       "type": "array",
       "items": {
         "type": "object",
@@ -24,7 +24,7 @@
         "required": ["neededBy"],
         "properties": {
           "neededBy": {
-            "description": "Who needs this host in each phase, the user or a feature by its id. A host needs at least one phase.",
+            "description": "Who needs this host in each phase: the user, o3s for its own tools, or a feature by its id. A host needs at least one phase, and the user may remove a host the user or o3s needs.",
             "type": "object",
             "additionalProperties": false,
             "minProperties": 1,

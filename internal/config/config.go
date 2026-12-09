@@ -38,8 +38,15 @@ var (
 	ErrOwnedByFeatures = errors.New("needed by features alone")
 )
 
-// user is the name in a host's needed-by list for what the user added by hand.
-const user = "user"
+// The names in a host's needed-by list apart from the features: what the user added by hand, and what o3s's own tools
+// need.
+const (
+	o3s  = "o3s"
+	user = "user"
+)
+
+// removable lists the reasons the user may take off a host, their own and o3s's.
+var removable = []string{o3s, user}
 
 // Config is what an o3s home holds, in the order o3s writes it, the order its schema names the settings in.
 type Config struct {
@@ -108,7 +115,7 @@ type Host struct {
 	Ports  []int    `json:"ports"`
 	Secret string   `json:"secret,omitempty"`
 	Inject []string `json:"inject,omitempty"`
-	// NeededBy lists who needs the host in each phase, the user or a feature by its id.
+	// NeededBy lists who needs the host in each phase: the user, o3s for its own tools, or a feature by its id.
 	NeededBy NeededBy `json:"neededBy"`
 	// Expires is when the host closes, in UTC with whole seconds, and empty for a host that stays open.
 	Expires string `json:"expires,omitempty"`
@@ -144,11 +151,16 @@ type Change struct {
 	Phase Phase
 }
 
-// New hands back the settings of a new home, with both feature stores and an empty host list.
+// New hands back the settings of a new home, with both feature stores and the registry their builds fetch features and
+// images from, which o3s needs while the cage's image builds.
 func New() Config {
+	own := NeededBy{Build: []string{o3s}}
 	return Config{
 		Stores: []Store{{ID: release.FeatureStore}, {ID: "ghcr.io/devcontainers/features"}},
-		Hosts:  []Host{},
+		Hosts: []Host{
+			{Name: "ghcr.io", Ports: []int{443}, NeededBy: own},
+			{Name: "pkg-containers.githubusercontent.com", Ports: []int{443}, NeededBy: own},
+		},
 	}
 }
 
