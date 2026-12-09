@@ -1,0 +1,1 @@
+HTTP:GET DENIED GET https://example.org/ [rule:misdirected phase:run]

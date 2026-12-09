@@ -185,27 +185,34 @@ func (c *Config) Find(name string) (Host, bool) {
 // Allows reports whether the allowlist lets a host through on a port in a phase, by the host's name or by a wildcard
 // above it.
 func (c *Config) Allows(p Phase, host string, port int) bool {
+	_, ok := c.Rule(p, host, port)
+	return ok
+}
+
+// Rule hands back the entry that lets a host through on a port in a phase, the host's own name or a wildcard above it,
+// and reports whether one does.
+func (c *Config) Rule(p Phase, host string, port int) (string, bool) {
 	// Look at every host the allowlist holds
 	for _, h := range c.Hosts {
 		// Take the host by its name, or by a wildcard that covers it, on a port it opens in the phase
 		if h.Needed(p) && covers(h.Name, host) && slices.Contains(h.Ports, port) {
-			return true
+			return h.Name, true
 		}
 	}
-	return false
+	return "", false
 }
 
-// Lists reports whether the allowlist holds a name on any port in a phase, by the name itself or by a wildcard above
-// it.
-func (c *Config) Lists(p Phase, name string) bool {
+// NameRule hands back the entry that holds a name on any port in a phase, the name itself or a wildcard above it, and
+// reports whether one does.
+func (c *Config) NameRule(p Phase, name string) (string, bool) {
 	// Look at every host the allowlist holds
 	for _, h := range c.Hosts {
 		// Take the name by its own entry, or by a wildcard that covers it, in the phase
 		if h.Needed(p) && covers(h.Name, name) {
-			return true
+			return h.Name, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // covers reports whether an allowlist entry names the host: the entry itself, or a wildcard whose suffix the host

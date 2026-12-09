@@ -227,22 +227,45 @@ func TestAllowsReadsNamesAndWildcards(t *testing.T) {
 }
 
 // A name counts as listed on any port, by its own entry or by a wildcard above it, and a wildcard leaves its apex out.
-func TestListsReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
+func TestNameRuleReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
 	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 	tests := []struct {
 		name string
-		want bool
+		want string
 	}{
-		{fixture.Host, true},
-		{"api." + fixture.OtherHost, true},
-		{fixture.OtherHost, false},
-		{fixture.ThirdHost, false},
+		{fixture.Host, fixture.Host},
+		{"api." + fixture.OtherHost, fixture.OtherWildcard},
+		{fixture.OtherHost, ""},
+		{fixture.ThirdHost, ""},
 	}
 	// Check every name
 	for _, tt := range tests {
+		got, ok := c.NameRule(config.Run, tt.name)
 		// Report a name read otherwise
-		if got := c.Lists(config.Run, tt.name); got != tt.want {
-			t.Errorf("Lists(%s) = %v, want %v", tt.name, got, tt.want)
+		if got != tt.want || ok != (tt.want != "") {
+			t.Errorf("NameRule(%s) = %q, %v, want %q", tt.name, got, ok, tt.want)
+		}
+	}
+}
+
+// The entry that lets a host through is the one a test names, its own name or the wildcard above it.
+func TestRuleNamesTheEntryThatLetsAHostThrough(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	tests := []struct {
+		host string
+		port int
+		want string
+	}{
+		{fixture.Host, fixture.OtherPort, fixture.Host},
+		{"api." + fixture.OtherHost, fixture.Port, fixture.OtherWildcard},
+		{fixture.Host, fixture.Port, ""},
+	}
+	// Check every host and port
+	for _, tt := range tests {
+		got, ok := c.Rule(config.Run, tt.host, tt.port)
+		// Report an entry other than the one that covers the host
+		if got != tt.want || ok != (tt.want != "") {
+			t.Errorf("Rule(%s, %d) = %q, %v, want %q", tt.host, tt.port, got, ok, tt.want)
 		}
 	}
 }

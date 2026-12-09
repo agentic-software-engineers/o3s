@@ -1,0 +1,1 @@
+NET:REFUSE DENIED example.com:443 [rule:inward phase:run]

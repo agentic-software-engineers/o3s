@@ -1,0 +1,135 @@
+// Package audit records every decision the host takes about the cage's traffic as one OCSF event, built once in this
+// package, which the host's log shows as a short line and the home's audit file holds whole.
+package audit
+
+// Version is the OCSF version every event follows.
+const Version = "1.10.0"
+
+// The categories, classes and activities of the events o3s records.
+const (
+	categoryNetwork     = 4
+	categoryApplication = 6
+
+	classNetwork   = 4001
+	classHTTP      = 4002
+	classDNS       = 4003
+	classLifecycle = 6002
+
+	activityOpen   = 1
+	activityFail   = 4
+	activityRefuse = 5
+	activityQuery  = 1
+	activityStart  = 3
+	activityStop   = 4
+	activityOther  = 99
+)
+
+// The verdicts, severities and codes the events carry.
+const (
+	actionAllowed       = 1
+	actionDenied        = 2
+	dispositionAllowed  = 1
+	dispositionBlocked  = 2
+	severityInformation = 1
+	severityLow         = 2
+	directionOutbound   = 2
+	rcodeNXDomain       = 3
+)
+
+// The profiles an event declares beyond its class.
+const (
+	profileNetworkProxy    = "network_proxy"
+	profileSecurityControl = "security_control"
+)
+
+// Event is one OCSF event with exactly the attributes o3s fills.
+type Event struct {
+	ActivityID     int         `json:"activity_id"`
+	ActivityName   string      `json:"activity_name,omitempty"`
+	CategoryUID    int         `json:"category_uid"`
+	ClassUID       int         `json:"class_uid"`
+	TypeUID        int         `json:"type_uid"`
+	Time           int64       `json:"time"`
+	SeverityID     int         `json:"severity_id"`
+	Metadata       Metadata    `json:"metadata"`
+	ActionID       int         `json:"action_id,omitempty"`
+	DispositionID  int         `json:"disposition_id,omitempty"`
+	FirewallRule   *Rule       `json:"firewall_rule,omitempty"`
+	SrcEndpoint    *Endpoint   `json:"src_endpoint,omitempty"`
+	DstEndpoint    *Endpoint   `json:"dst_endpoint,omitempty"`
+	ProxyEndpoint  *Endpoint   `json:"proxy_endpoint,omitempty"`
+	ConnectionInfo *Connection `json:"connection_info,omitempty"`
+	HTTPRequest    *Request    `json:"http_request,omitempty"`
+	Query          *Query      `json:"query,omitempty"`
+	RcodeID        int         `json:"rcode_id,omitempty"`
+	Application    *App        `json:"application,omitempty"`
+	Unmapped       *Unmapped   `json:"unmapped,omitempty"`
+}
+
+// Metadata names the OCSF version, the profiles the event declares and the product that recorded it.
+type Metadata struct {
+	Product  Product  `json:"product"`
+	Profiles []string `json:"profiles,omitempty"`
+	Version  string   `json:"version"`
+}
+
+// Product is o3s at its version.
+type Product struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+}
+
+// Rule is what decided: the allowlist's entry that let an ask through, or the rule that turned it away, in its phase.
+type Rule struct {
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	Condition string `json:"condition,omitempty"`
+}
+
+// Endpoint is one side of a connection, named, addressed or both.
+type Endpoint struct {
+	Hostname string `json:"hostname,omitempty"`
+	IP       string `json:"ip,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Port     int    `json:"port,omitempty"`
+	SvcName  string `json:"svc_name,omitempty"`
+}
+
+// Connection is the way a connection runs.
+type Connection struct {
+	DirectionID  int    `json:"direction_id"`
+	ProtocolName string `json:"protocol_name"`
+}
+
+// Request is a web request as the event names it, its query left out, since a secret may travel there.
+type Request struct {
+	Method string `json:"http_method"`
+	URL    URL    `json:"url"`
+}
+
+// URL is where a request goes, its query left out.
+type URL struct {
+	Hostname string `json:"hostname"`
+	Path     string `json:"path"`
+	Port     int    `json:"port"`
+	Scheme   string `json:"scheme"`
+}
+
+// Query is a name lookup.
+type Query struct {
+	Hostname string `json:"hostname"`
+	Type     string `json:"type"`
+}
+
+// App is the program whose life an event records.
+type App struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+}
+
+// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in and the sites it went to,
+// the name standing in for the value.
+type Unmapped struct {
+	Secret string   `json:"secret"`
+	Sites  []string `json:"sites,omitempty"`
+}

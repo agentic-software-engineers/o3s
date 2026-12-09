@@ -64,12 +64,15 @@ func TestAllowsKeepsEachPhaseToItsOwnHosts(t *testing.T) {
 }
 
 // Each phase lists the names that phase needs.
-func TestListsKeepsEachPhaseToItsOwnHosts(t *testing.T) {
+func TestNameRuleKeepsEachPhaseToItsOwnHosts(t *testing.T) {
 	c := aConfigThatAllows(config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{tool}}})
 
+	_, build := c.NameRule(config.Build, fixture.OtherHost)
+	_, run := c.NameRule(config.Run, fixture.OtherHost)
+
 	// Require the name listed for the build and left out of the run
-	if !c.Lists(config.Build, fixture.OtherHost) || c.Lists(config.Run, fixture.OtherHost) {
-		t.Errorf("Lists(build, run) = %v, %v, want true, false", c.Lists(config.Build, fixture.OtherHost), c.Lists(config.Run, fixture.OtherHost))
+	if !build || run {
+		t.Errorf("NameRule(build, run) = %v, %v, want true, false", build, run)
 	}
 }
 

@@ -25,6 +25,12 @@ func Rotating(path string, limit int64) (*RotatingFile, error) {
 	return r, nil
 }
 
+// Deferred is a log at the path that opens on its first write, so a log nothing writes to stays absent, to move aside
+// at the limit in bytes.
+func Deferred(path string, limit int64) *RotatingFile {
+	return &RotatingFile{path: path, limit: limit}
+}
+
 // open opens the log for appending and notes how much it holds.
 func (r *RotatingFile) open() error {
 	f, err := os.OpenFile(r.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
@@ -46,6 +52,13 @@ func (r *RotatingFile) open() error {
 func (r *RotatingFile) Write(p []byte) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Open a deferred log on its first write
+	if r.f == nil {
+		// Hand back a log that fails to open
+		if err := r.open(); err != nil {
+			return 0, err
+		}
+	}
 	// Move the full log aside before it passes its limit
 	if r.size > 0 && r.size+int64(len(p)) > r.limit {
 		// Hand back a log that fails to move aside
@@ -72,5 +85,9 @@ func (r *RotatingFile) rotate() error {
 func (r *RotatingFile) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Leave a deferred log that stayed shut as it is
+	if r.f == nil {
+		return nil
+	}
 	return r.f.Close()
 }

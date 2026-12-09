@@ -1,0 +1,1 @@
+HTTP:GET ALLOWED GET http://example.com/ [rule:example.com phase:run]

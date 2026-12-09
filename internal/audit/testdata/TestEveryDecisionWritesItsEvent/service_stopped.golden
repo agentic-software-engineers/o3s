@@ -1,0 +1,19 @@
+{
+  "activity_id": 4,
+  "category_uid": 6,
+  "class_uid": 6002,
+  "type_uid": 600204,
+  "time": 1136214245000,
+  "severity_id": 1,
+  "metadata": {
+    "product": {
+      "name": "o3s",
+      "version": "1.0.0"
+    },
+    "version": "1.10.0"
+  },
+  "application": {
+    "name": "o3s host",
+    "version": "1.0.0"
+  }
+}

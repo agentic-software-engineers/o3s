@@ -52,7 +52,7 @@ func TestProxyRefusesANameThatResolvesInward(t *testing.T) {
 	for name, addr := range inward {
 		t.Run(name, func(t *testing.T) {
 			p, u, _ := proxying(t, listed(fixture.Port))
-			u.resolve(fixture.Host, addr)
+			u.resolve(addr)
 
 			status := connectTo(t, p, fixture.Host)
 
@@ -81,7 +81,7 @@ func TestProxyDialsTheAddressItChecked(t *testing.T) {
 func TestProxySkipsTheInwardAddressesOfAName(t *testing.T) {
 	p, u, _ := proxying(t, listed(fixture.Port))
 	u.route(fixture.Port, replying(t, true))
-	u.resolve(fixture.Host, "10.0.0.1", fixture.Address)
+	u.resolve("10.0.0.1", fixture.Address)
 
 	status := connectTo(t, p, fixture.Host)
 
@@ -126,7 +126,7 @@ func TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames(t *testing.T) {
 // Plain web traffic to a listed name that resolves inward is refused before any dial.
 func TestProxyRefusesPlainTrafficThatResolvesInward(t *testing.T) {
 	p, u, _ := proxying(t, listed(plainPort))
-	u.resolve(fixture.Host, "169.254.169.254")
+	u.resolve("169.254.169.254")
 
 	status, _ := get(t, client(t, p), "http://"+fixture.Host+"/")
 

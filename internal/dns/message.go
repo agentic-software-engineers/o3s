@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 )
 
 // typeIXFR is the incremental zone transfer, which dnsmessage leaves unnamed.
@@ -56,12 +58,22 @@ func (s *Server) answer(ctx context.Context, raw []byte) []byte {
 	if name == "localhost" || strings.HasSuffix(name, ".localhost") {
 		return q.reply(dnsmessage.RCodeSuccess, &question, loopback(question))
 	}
+	rule, ok := s.rule(name)
+	s.o.Audit.Query(name, strings.TrimPrefix(question.Type.String(), "Type"), audit.Listed(rule, ok))
 	// Answer a name outside the allowlist as missing, in a form every resolver drops at once
-	if s.o.Policy == nil || !s.o.Policy.Lists(name) {
-		s.o.Log.Info("denied", "name", name, "type", strings.TrimPrefix(question.Type.String(), "Type"))
+	if !ok {
 		return q.reply(dnsmessage.RCodeNameError, &question, nil)
 	}
 	return s.forward(ctx, q, &question, raw)
+}
+
+// rule hands back the policy's entry that holds the name, and reports whether one does.
+func (s *Server) rule(name string) (string, bool) {
+	// Answer every name as missing while the server waits for its policy
+	if s.o.Policy == nil {
+		return "", false
+	}
+	return s.o.Policy.NameRule(name)
 }
 
 // read parses a message from the cage, reporting false for one to drop and an error for one that is malformed.

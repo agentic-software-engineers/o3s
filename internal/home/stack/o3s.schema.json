@@ -71,6 +71,10 @@
     "isolation": {
       "description": "Set to process to run the stack straight on this machine's kernel, without the home's VM. The cage keeps its AppArmor profile, seccomp filter, capabilities and its one way out through the host process, and shares the kernel with everything else on the machine. o3s warns on every start while this is set.",
       "enum": ["process"]
+    },
+    "ocsf": {
+      "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
+      "type": "boolean"
     }
   },
   "$defs": {

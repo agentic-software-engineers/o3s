@@ -67,6 +67,11 @@ func changed(before, now [2]os.FileInfo) bool {
 	return false
 }
 
+// OCSF reports whether the latest snapshot asks for every decision as an OCSF event in the audit file.
+func (l *Live) OCSF() bool {
+	return l.latest().OCSF()
+}
+
 // In hands back the live view of one phase, the policy that phase's proxy and DNS follow.
 func (l *Live) In(p config.Phase) Phase {
 	return Phase{live: l, phase: p}
@@ -78,14 +83,14 @@ type Phase struct {
 	phase config.Phase
 }
 
-// Allows reports whether the latest snapshot lets the host through on the port in the phase.
-func (v Phase) Allows(host string, port int) bool {
-	return v.live.latest().Allows(v.phase, host, port)
+// Rule hands back the entry of the latest snapshot that lets the host through on the port in the phase.
+func (v Phase) Rule(host string, port int) (string, bool) {
+	return v.live.latest().Rule(v.phase, host, port)
 }
 
-// Lists reports whether the latest snapshot holds the name in the phase.
-func (v Phase) Lists(name string) bool {
-	return v.live.latest().Lists(v.phase, name)
+// NameRule hands back the entry of the latest snapshot that holds the name in the phase.
+func (v Phase) NameRule(name string) (string, bool) {
+	return v.live.latest().NameRule(v.phase, name)
 }
 
 // Secret hands back the host's secret in the phase in the latest snapshot.

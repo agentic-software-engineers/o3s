@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -64,6 +65,8 @@ type intercept struct {
 	ca        *x509.Certificate
 	client    *http.Client
 	got       <-chan received
+	log       *bytes.Buffer
+	file      *bytes.Buffer
 }
 
 // intercepting starts a proxy that holds the token for the listed host in the sites, trusting the host's test server,
@@ -76,22 +79,26 @@ func intercepting(t *testing.T, value string, sites []string, answer http.Handle
 	upstreamRoots.AddCert(s.Certificate())
 	u := newUpstreams()
 	u.route(fixture.Port, s)
+	var log, file bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil))
+	rec := audit.New(audit.Options{Log: logger, File: &syncWriter{w: &file}, OCSF: func() bool { return true }})
 	p := proxy.New(proxy.Options{
 		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
 		Dial:     u.dial,
 		Resolver: u,
-		Log:      slog.New(slog.DiscardHandler),
+		Log:      logger,
+		Audit:    rec.In(config.Run),
 		CA:       &ca,
 		Roots:    upstreamRoots,
 		Marker:   fixture.Marker,
 		Secrets: func(host string) (proxy.Secret, bool) {
-			return proxy.Secret{Value: value, Sites: sites}, host == fixture.Host
+			return proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites}, host == fixture.Host
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
 	c := client(t, p)
 	c.Transport.(*http.Transport).TLSClientConfig.RootCAs = roots
-	return intercept{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got}
+	return intercept{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got, log: &log, file: &file}
 }
 
 // send makes a request through the proxy and hands back the answer's status, headers and body.
@@ -181,6 +188,87 @@ func TestProxySwapsTheMarkerInTheBody(t *testing.T) {
 	}
 }
 
+// A request that carries the secret is recorded by the secret's name and the sites it went to, after the tunnel it
+// travels in.
+func TestProxyRecordsTheSecretAndItsSites(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header, proxy.Query, proxy.Body}, silent)
+
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/v1?key="+fixture.Marker), http.Header{"Authorization": {"Bearer " + fixture.Marker}}, "token="+fixture.Marker)
+
+	_ = first(t, in.got)
+	want := []string{
+		"NET:OPEN ALLOWED " + fixture.Host + ":443 [rule:" + fixture.Host + " phase:run]",
+		"HTTP:POST ALLOWED POST https://" + fixture.Host + "/v1 [rule:" + fixture.Host + " phase:run secret:" + fixture.Secret + " sites:header:authorization,query,body]",
+	}
+	// Require the tunnel and the request, the secret named by its sites
+	if diff := cmp.Diff(want, messages(t, in.log)); diff != "" {
+		t.Errorf("log (-want +got):\n%s", diff)
+	}
+}
+
+// The secret's value stays out of the log and the audit file in every form a request carries it, while both name the
+// secret.
+func TestProxyKeepsTheSecretValueOutOfItsRecords(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header, proxy.Query, proxy.Body}, silent)
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.Marker))
+
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.Marker), http.Header{"Authorization": {basic}, "X-Token": {fixture.Marker}}, "token="+fixture.Marker)
+
+	_ = first(t, in.got)
+	forms := []string{fixture.TokenValue, url.QueryEscape(fixture.TokenValue), base64.StdEncoding.EncodeToString([]byte(fixture.Repo + ":" + fixture.TokenValue))}
+	// Look through both renderings
+	for name, records := range map[string]string{"log": in.log.String(), "audit file": in.file.String()} {
+		// Require the secret named in each
+		if !strings.Contains(records, fixture.Secret) {
+			t.Errorf("%s lacks the secret's name:\n%s", name, records)
+		}
+		// Require every form of the value absent from each
+		for _, form := range forms {
+			// Report a form of the value that shows
+			if strings.Contains(records, form) {
+				t.Errorf("%s shows the secret's value as %q:\n%s", name, form, records)
+			}
+		}
+	}
+}
+
+// A tunnel to a host with a secret whose address leads inward is recorded once, refused, before the proxy intercepts it.
+func TestProxyRefusesAnInwardHostWithASecretOnce(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+	in.up.resolve("10.0.0.1")
+
+	status := connectTo(t, in.proxy, fixture.Host)
+
+	want := []string{"NET:REFUSE DENIED " + fixture.Host + ":443 [rule:inward phase:run]"}
+	// Require the refusal as the one record
+	if diff := cmp.Diff(want, messages(t, in.log)); diff != "" || status != http.StatusForbidden {
+		t.Errorf("CONNECT = %d, log (-want +got):\n%s", status, diff)
+	}
+}
+
+// A request for another host inside a tunnel is recorded as refused, misdirected.
+func TestProxyRecordsAMisdirectedRequest(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+	tlsConn := tunnelTo(t, in)
+
+	_, _ = io.WriteString(tlsConn, "GET / HTTP/1.1\r\nHost: "+fixture.OtherHost+"\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(tlsConn), nil)
+
+	// Stop when the proxy gives no answer
+	if err != nil {
+		t.Fatalf("read the proxy's answer = %v", err)
+	}
+	_ = resp.Body.Close()
+	want := []string{
+		"NET:OPEN ALLOWED " + fixture.Host + ":443 [rule:" + fixture.Host + " phase:run]",
+		"HTTP:GET DENIED GET https://" + fixture.OtherHost + "/ [rule:misdirected phase:run]",
+	}
+	// Require the tunnel and the refusal of the request
+	if diff := cmp.Diff(want, messages(t, in.log)); diff != "" {
+		t.Errorf("log (-want +got):\n%s", diff)
+	}
+}
+
 // The marker outside the sites the host carries its secret in stays the marker.
 func TestProxyLeavesTheMarkerOutsideTheHostsSites(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
@@ -223,7 +311,7 @@ func TestProxyKeepsTheSecretFromAHostWithoutOne(t *testing.T) {
 // share the address.
 func TestProxyRefusesAnotherHostInsideATunnel(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
-	tlsConn := tunnelTo(t, in, fixture.Host)
+	tlsConn := tunnelTo(t, in)
 
 	_, _ = io.WriteString(tlsConn, "GET / HTTP/1.1\r\nHost: "+fixture.OtherHost+"\r\nAuthorization: Bearer "+fixture.Marker+"\r\n\r\n")
 	resp, err := http.ReadResponse(bufio.NewReader(tlsConn), nil)
@@ -239,9 +327,10 @@ func TestProxyRefusesAnotherHostInsideATunnel(t *testing.T) {
 	}
 }
 
-// tunnelTo opens a tunnel to the host through the proxy and speaks TLS inside it, trusting the proxy's CA.
-func tunnelTo(t *testing.T, in intercept, host string) *tls.Conn {
+// tunnelTo opens a tunnel to the listed host through the proxy and speaks TLS inside it, trusting the proxy's CA.
+func tunnelTo(t *testing.T, in intercept) *tls.Conn {
 	t.Helper()
+	host := fixture.Host
 	addr := net.JoinHostPort(host, strconv.Itoa(fixture.Port))
 	status, r, c := rawRequest(t, in.proxy, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
 	// Stop when the tunnel stays shut
@@ -359,7 +448,7 @@ func TestProxySpeaksHTTP2InsideItsTunnel(t *testing.T) {
 func TestProxyShowsACertificateStrictClientsAccept(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
 
-	leaf := tunnelTo(t, in, fixture.Host).ConnectionState().PeerCertificates[0]
+	leaf := tunnelTo(t, in).ConnectionState().PeerCertificates[0]
 
 	_, verr := leaf.Verify(x509.VerifyOptions{DNSName: fixture.Host, Roots: in.roots})
 	type facts struct {
@@ -443,7 +532,7 @@ func TestProxyCarriesAWebSocketToAHostItOpens(t *testing.T) {
 		_, _ = io.ReadFull(rw, b)
 		_, _ = c.Write([]byte(fixture.Reply))
 	})
-	c := tunnelTo(t, in, fixture.Host)
+	c := tunnelTo(t, in)
 	_, _ = io.WriteString(c, "GET / HTTP/1.1\r\nHost: "+fixture.Host+"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
 	r := bufio.NewReader(c)
 	resp, err := http.ReadResponse(r, nil)

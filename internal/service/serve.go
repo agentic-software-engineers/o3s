@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"io"
 	"log/slog"
 	"net"
 	"os"
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dns"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
@@ -29,8 +31,12 @@ type Options struct {
 	// Build carries the connections of the builds that make the cage's image, and the builds go unserved while it is
 	// empty.
 	Build relay.Transport
-	// Log takes the service's log lines.
+	// Log takes the service's log lines, a short line for every decision among them.
 	Log *slog.Logger
+	// Audit takes every decision as an OCSF event while the home's settings ask for it.
+	Audit io.Writer
+	// Version is the o3s version the decisions name.
+	Version string
 	// Resolver finds the addresses of a listed name, and the system's does where it is empty.
 	Resolver proxy.Resolver
 	// Roots are the CAs the proxy trusts a host's certificate by, and the system's where it is empty.
@@ -55,17 +61,20 @@ func Serve(ctx context.Context, o Options) error {
 		o.Upstream = dns.System()
 	}
 	live := NewLive(o.Files, o.Log)
+	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
+	rec.Start()
+	defer rec.Stop()
 	ca, err := loadCA(o.CA)
 	// Carry every host sealed while the CA fails to read
 	if err != nil {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
-	run, closeRun := phase(o, live.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
+	run, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
 	defer closeRun()
 	relays := []*relay.Relay{run}
 	// Serve the builds on a transport of their own where the options name one
 	if o.Build != nil {
-		build, closeBuild := phase(o, live.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
+		build, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
 		defer closeBuild()
 		relays = append(relays, build)
 	}
@@ -93,14 +102,14 @@ func Serve(ctx context.Context, o Options) error {
 	return g.Wait()
 }
 
-// phase makes one phase's proxy and DNS behind a relay of their own, and hands back the relay with what closes the
-// proxy once the relay is done.
-func phase(o Options, policy Phase, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, func()) {
+// phase makes one phase's proxy and DNS behind a relay of their own, recording their decisions on the phase's trail,
+// and hands back the relay with what closes the proxy once the relay is done.
+func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, func()) {
 	p := proxy.New(proxy.Options{
-		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log,
+		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
 		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secret,
 	})
-	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log})
+	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log, Audit: trail})
 	r := relay.New(t)
 	_ = r.Handle(proxyService, p.Handle)
 	_ = r.Handle(dnsService, d.Handle)

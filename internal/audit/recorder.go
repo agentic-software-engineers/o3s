@@ -1,0 +1,127 @@
+package audit
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+)
+
+// product is the name every event gives o3s.
+const product = "o3s"
+
+// Options are what a recorder renders its events to.
+type Options struct {
+	// Log takes the short line of every event, and the lines go nowhere while it is empty.
+	Log *slog.Logger
+	// File takes every event whole, as one line of OCSF JSON, while OCSF reports true.
+	File io.Writer
+	// OCSF reports whether the file takes the events, asked at every event so a change to the setting holds at once.
+	OCSF func() bool
+	// Version is the o3s version the events name.
+	Version string
+	// Now tells the time of an event, and the clock does where it is empty.
+	Now func() time.Time
+}
+
+// Recorder renders each event twice from the same value, a short line in the log and the whole event in the file, so
+// the two always agree.
+type Recorder struct {
+	o  Options
+	mu sync.Mutex
+}
+
+// New makes a recorder with the options, filling the ones left empty.
+func New(o Options) *Recorder {
+	// Discard the lines while the options leave the log empty
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	// Keep the file shut while the options leave it or its switch empty
+	if o.OCSF == nil || o.File == nil {
+		o.OCSF = func() bool { return false }
+	}
+	// Tell the time by the clock while the options leave it empty
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Recorder{o: o}
+}
+
+// record stamps the event with its time and product, logs its short line, and writes it whole where the file takes it.
+func (r *Recorder) record(e Event) {
+	// Drop the event of a recorder left out
+	if r == nil {
+		return
+	}
+	e.Time = r.o.Now().UnixMilli()
+	e.Metadata.Product = Product{Name: product, Version: r.o.Version}
+	e.Metadata.Version = Version
+	r.o.Log.LogAttrs(context.Background(), slog.LevelInfo, short(e))
+	// Leave the file alone while the setting is off
+	if !r.o.OCSF() {
+		return
+	}
+	line, err := json.Marshal(e)
+	// Note an event that fails to encode in the log
+	if err != nil {
+		r.o.Log.Error("audit event unencodable", "err", err)
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	// Note a file that fails to take the event in the log
+	if _, err := r.o.File.Write(append(line, '\n')); err != nil {
+		r.o.Log.Error("audit file unwritable", "err", err)
+	}
+}
+
+// Start records the host's service starting.
+func (r *Recorder) Start() {
+	r.record(lifecycle(activityStart, r.version()))
+}
+
+// Stop records the host's service stopping.
+func (r *Recorder) Stop() {
+	r.record(lifecycle(activityStop, r.version()))
+}
+
+// version is the o3s version the recorder names, empty for a recorder left out.
+func (r *Recorder) version() string {
+	// Name an empty version for a recorder left out
+	if r == nil {
+		return ""
+	}
+	return r.o.Version
+}
+
+// In hands back the trail of one phase, which records the decisions of that phase's proxy and DNS.
+func (r *Recorder) In(p config.Phase) Trail {
+	return Trail{r: r, phase: p}
+}
+
+// Trail records the decisions of one phase, and records nothing while it is left empty.
+type Trail struct {
+	r     *Recorder
+	phase config.Phase
+}
+
+// Connect records a tunnel the cage asked for from a source, empty for the cage's own tools, to a host and port, with
+// the address the proxy connected to, empty where it connected to none.
+func (t Trail) Connect(from, host string, port int, addr string, v Verdict) {
+	t.r.record(connect(t.phase, from, host, port, addr, v))
+}
+
+// Request records a web request from a source to a URL, with the secret the proxy swapped in where it swapped one.
+func (t Trail) Request(from, method string, u URL, v Verdict, in *Injection) {
+	t.r.record(request(t.phase, from, method, u, v, in))
+}
+
+// Query records a lookup of a name of a record type.
+func (t Trail) Query(name, kind string, v Verdict) {
+	t.r.record(query(t.phase, name, kind, v))
+}

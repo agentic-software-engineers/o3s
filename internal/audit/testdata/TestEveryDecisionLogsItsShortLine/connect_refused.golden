@@ -1,0 +1,1 @@
+NET:REFUSE DENIED blocked.example:443 [rule:unlisted phase:run]

@@ -226,3 +226,25 @@ func TestTheDocsExampleHolds(t *testing.T) {
 		t.Errorf("schema says %v, o3s says %v, want the example taken by both", schemaErr, o3sErr)
 	}
 }
+
+// The schema and o3s each take ocsf as a switch, and turn away any other kind of value.
+func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
+	schema := theShippedSchema(t)
+	values := map[string]string{"off": "false", "on": "true", "text": `"yes"`}
+	// Hand every value to o3s and to the schema
+	for name, value := range values {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			data := []byte(`{"stores": [], "hosts": [], "ocsf": ` + value + `}`)
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
+
+			schemaErr := check(t, schema, data)
+
+			// Require both to agree on the value
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
