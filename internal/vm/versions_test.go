@@ -2,8 +2,10 @@ package vm
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/exp/golden"
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -15,6 +17,19 @@ func TestTemplateFillsEveryPinnedRelease(t *testing.T) {
 	if err != nil || bytes.Contains(got, []byte("@@")) {
 		t.Errorf("Template() = %v, holds a place still unfilled %v", err, bytes.Contains(got, []byte("@@")))
 	}
+}
+
+// The readiness probe checks the guest once per try and leaves the repeats to the VM manager.
+func TestProbeChecksTheGuestOncePerTry(t *testing.T) {
+	machine, err := Template()
+	// Stop when the template fails to fill
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	_, probes, _ := strings.Cut(strings.ReplaceAll(string(machine), "\r\n", "\n"), "\nprobes:\n")
+
+	golden.RequireEqual(t, "probes:\n"+probes)
 }
 
 // The pinned releases read past comments and blank lines.
