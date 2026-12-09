@@ -48,6 +48,15 @@ exec sh -c 'rm $WORK/cage-up'
 exec o3s cage stop
 stdout '^The cage is stopped already$'
 
+# A cage the out-of-memory killer ended names OOMKilled as it stands, and start names it before raising the cage again
+exec sh -c 'touch $WORK/cage-oom'
+exec o3s cage
+stdout '^cage +stopped \(OOMKilled\)$'
+exec o3s cage start
+stdout '^The cage ended OOMKilled, starting it again$'
+stdout '^The cage runs$'
+exec sh -c 'rm $WORK/cage-oom'
+
 # Without a terminal or --yes, rm names what goes and asks for --yes
 ! exec o3s cage rm
 stdout '^  - the stack''s containers$'

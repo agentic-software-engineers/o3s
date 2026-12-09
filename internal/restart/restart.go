@@ -1,8 +1,9 @@
-// Package restart finds the containers an o3s home runs, and stops or removes them.
+// Package restart finds the containers an o3s home runs, reads how they ended, and stops or removes them.
 package restart
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -77,6 +78,57 @@ func Labeled(ctx context.Context, home, service, label string) ([]Container, err
 func RemoveContainer(ctx context.Context, id string) error {
 	_, err := docker(ctx, "rm", id)
 	return err
+}
+
+// OOMKilled names a container the kernel's out-of-memory killer ended, as the engine and OpenShell name it.
+const OOMKilled = "OOMKilled"
+
+// State is the part of a container's state the engine reports that tells how it ended.
+type State struct {
+	// OOMKilled reports a container the kernel's out-of-memory killer ended.
+	OOMKilled bool `json:"OOMKilled"`
+	// ExitCode is the code the container's process ended with.
+	ExitCode int `json:"ExitCode"`
+	// Pid is the container's first process as this system sees it, zero while the container stands still.
+	Pid int `json:"Pid"`
+}
+
+// Reason names why a container ended where its state tells, OOMKilled for one the out-of-memory killer ended, and
+// empty for an ordinary end.
+func (s State) Reason() string {
+	// Name the out-of-memory killer's end
+	if s.OOMKilled {
+		return OOMKilled
+	}
+	return ""
+}
+
+// Ended names why the last container of one service of the home's stack ended, empty where it ended in the ordinary
+// way or the service has never ended.
+func Ended(ctx context.Context, home, service string) (string, error) {
+	out, err := docker(ctx, "ps", "-aq", "--latest", "--filter", Stack(home), "--filter", "label=com.docker.compose.service="+service, "--filter", "status=exited")
+	id := strings.TrimSpace(out)
+	// Hand back an engine that fails to answer, or a service that has never ended
+	if err != nil || id == "" {
+		return "", err
+	}
+	s, err := Inspect(ctx, id)
+	return s.Reason(), err
+}
+
+// Inspect reads a container's state.
+func Inspect(ctx context.Context, id string) (State, error) {
+	out, err := docker(ctx, "inspect", "--format", "{{json .State}}", id)
+	// Hand back a state that stays unread
+	if err != nil {
+		return State{}, err
+	}
+	var s State
+	// Hand back a state that fails to parse
+	if err := json.Unmarshal([]byte(out), &s); err != nil {
+		return State{}, fmt.Errorf("docker inspect %s: %w", id, err)
+	}
+	return s, nil
 }
 
 // Stack is the engine's filter for the containers of the home's stack, by the folder Compose read the stack from.

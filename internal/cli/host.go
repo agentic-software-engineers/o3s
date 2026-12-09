@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
@@ -52,8 +54,18 @@ func placeOf(r homes.Record) (hostd.Place, error) {
 // the home's service carries, since the service manager starts it with an environment of its own.
 var hostCarried = []string{"O3S_SECRETS_DIR", "SSL_CERT_DIR", "SSL_CERT_FILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME"}
 
-// newHost builds the commands that run the home's host process, install it as a service, start, stop and show it, and
-// remove its service.
+// homeOOM is the watch of a home's out-of-memory kills: the guest's watch followed through the VM's shell for a home
+// whose VM a driver runs, and the cgroups of the system the host process runs in otherwise.
+func homeOOM(r homes.Record) func(context.Context, func(oom.Kill)) error {
+	// Follow the guest's watch for a home whose VM a driver runs
+	if r.Driven() {
+		return vmOOM(r)
+	}
+	return oomWatch(r.Path)
+}
+
+// newHost builds the commands that run the home's host process, install it as a service, start, stop and show it,
+// remove its service, and stream the out-of-memory kills of the system it runs in.
 func newHost() *cobra.Command {
 	c := &cobra.Command{
 		Use:    "host",
@@ -61,7 +73,7 @@ func newHost() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHostForward(), newHostInstall(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall())
+	c.AddCommand(newHostForward(), newHostInstall(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), newHostWatch())
 	return c
 }
 
@@ -92,7 +104,9 @@ func newHostServe() *cobra.Command {
 			defer audit.Close()
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return hostd.Serve(ctx, p, hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit})
+			return hostd.Serve(ctx, p, hostd.ServeOptions{
+				Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r),
+			})
 		},
 	}
 }
