@@ -81,6 +81,9 @@ var decisions = map[string]func(r *audit.Recorder){
 	"connect allowed to an address": func(r *audit.Recorder) {
 		r.In(config.Run).Connect("", fixture.Address, fixture.Port, fixture.Address, audit.Listed(fixture.Address, true))
 	},
+	"connect allowed to an address in a range": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", fixture.RangeAddress, fixture.Port, fixture.RangeAddress, audit.Listed(fixture.Range, true))
+	},
 	"connect inward": func(r *audit.Recorder) {
 		r.In(config.Run).Connect("", fixture.Host, fixture.Port, "", audit.Denied(audit.Inward))
 	},

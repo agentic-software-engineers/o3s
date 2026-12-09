@@ -1,0 +1,1 @@
+NET:OPEN ALLOWED 198.51.100.7:443 [rule:198.51.100.0/24 phase:run]

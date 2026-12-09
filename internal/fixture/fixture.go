@@ -92,6 +92,10 @@ const (
 	AddressV6 = "2001:db8::1"
 	// Range is a range of addresses.
 	Range = "198.51.100.0/24"
+	// InnerRange is a narrower range inside Range.
+	InnerRange = "198.51.100.0/28"
+	// RangeAddress is an address inside InnerRange, and so inside Range.
+	RangeAddress = "198.51.100.7"
 )
 
 // Addresses on a network inside the cage.
@@ -326,6 +330,8 @@ func Env() map[string]string {
 		"ADDRESS":             Address,
 		"ADDRESS_V6":          AddressV6,
 		"RANGE":               Range,
+		"INNER_RANGE":         InnerRange,
+		"RANGE_ADDRESS":       RangeAddress,
 		"HELD_NAME":           HeldName,
 		"GATEWAY":             Gateway,
 		"SOURCE":              Source,

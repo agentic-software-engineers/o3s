@@ -91,8 +91,8 @@ func intercepting(t *testing.T, value string, sites []string, answer http.Handle
 		CA:       &ca,
 		Roots:    upstreamRoots,
 		Marker:   fixture.Marker,
-		Secrets: func(host string) (proxy.Secret, bool) {
-			return proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites}, host == fixture.Host
+		Secrets: func(rule string) (proxy.Secret, bool) {
+			return proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites}, rule == fixture.Host
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
@@ -293,8 +293,8 @@ func TestProxyKeepsTheSecretFromAHostWithoutOne(t *testing.T) {
 		Dial:     in.up.dial,
 		Resolver: in.up,
 		Marker:   fixture.Marker,
-		Secrets: func(host string) (proxy.Secret, bool) {
-			return proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, host == fixture.Host
+		Secrets: func(rule string) (proxy.Secret, bool) {
+			return proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, rule == fixture.Host
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })

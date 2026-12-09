@@ -155,8 +155,8 @@ func TestSnapshotRefusesEverythingWithoutAConfig(t *testing.T) {
 	}
 }
 
-// A host's secret comes from its own entry first, then from the nearest wildcard above it, into the sites the entry
-// names or the header while it leaves them empty.
+// A host's secret comes from the entry that lets it through, a name's own entry first, then the nearest wildcard above
+// it, and an address's narrowest range, into the sites the entry names or the header while it leaves them empty.
 func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 	deep := "*.api." + fixture.OtherHost
 	expired := carrying(fixture.NewHost, fixture.Secret)
@@ -165,6 +165,8 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 		carrying(fixture.Host, fixture.Secret, proxy.Query),
 		carrying(fixture.OtherWildcard, fixture.OtherSecret),
 		carrying(deep, fixture.NewSecret),
+		carrying(fixture.Range, fixture.OtherSecret),
+		open(fixture.InnerRange),
 		open(fixture.ThirdHost),
 		expired,
 	}, fixture.Secret+"="+fixture.TokenValue, fixture.OtherSecret+"="+fixture.SecretValue)
@@ -175,24 +177,42 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 	}
 
 	got := map[string]found{}
-	// Look up each host
-	for _, n := range []string{fixture.Host, "www." + fixture.OtherHost, "eu.api." + fixture.OtherHost, "cdn.eu.api." + fixture.OtherHost, fixture.ThirdHost, fixture.NewHost} {
-		sec, ok := s.Secret(config.Run, n)
+	// Look up each host's secret through the entry that lets it through
+	for _, n := range []string{fixture.Host, "www." + fixture.OtherHost, "eu.api." + fixture.OtherHost, "cdn.eu.api." + fixture.OtherHost, fixture.RangeAddress, fixture.Address, fixture.ThirdHost, fixture.NewHost} {
+		rule, _ := s.Rule(config.Run, n, fixture.Port)
+		sec, ok := s.Secret(config.Run, rule)
 		got[n] = found{sec, ok}
 	}
 
 	want := map[string]found{
+		fixture.Address:                   {},
 		fixture.Host:                      {proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Query}}, true},
-		"www." + fixture.OtherHost:        {proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}}, true},
-		"eu.api." + fixture.OtherHost:     {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
-		"cdn.eu.api." + fixture.OtherHost: {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
-		fixture.ThirdHost:                 {},
 		fixture.NewHost:                   {},
+		fixture.RangeAddress:              {},
+		fixture.ThirdHost:                 {},
+		"cdn.eu.api." + fixture.OtherHost: {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
+		"eu.api." + fixture.OtherHost:     {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
+		"www." + fixture.OtherHost:        {proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}}, true},
 	}
-	// Require each host's own secret, an empty value for one still waiting, and a sealed answer for hosts free of
-	// secrets or past their end
+	// Require each host the secret of its own entry, the nearest wildcard or the narrowest range, an empty value for one
+	// still waiting, and a sealed answer for hosts whose entry carries none or that no entry lets through
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("secrets by host (-want +got):\n%s", diff)
+	}
+}
+
+// An address inside a range that carries a secret takes the range's secret, as the range is the entry that lets it
+// through.
+func TestSnapshotHandsARangesSecretToAnAddressInIt(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Range, fixture.Secret)}, fixture.Secret+"="+fixture.TokenValue)
+	s := service.Load(h.files, h.logger())
+
+	rule, _ := s.Rule(config.Run, fixture.RangeAddress, fixture.Port)
+	got, ok := s.Secret(config.Run, rule)
+
+	// Require the range's secret in the header
+	if diff := cmp.Diff(proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}, got); diff != "" || !ok {
+		t.Errorf("Secret(%s) = %v (-want +got):\n%s", rule, ok, diff)
 	}
 }
 

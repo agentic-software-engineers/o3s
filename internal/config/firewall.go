@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,16 +13,17 @@ type Diff struct {
 	Field, Old, New string
 }
 
-// Allow adds or updates a host and reports each field it changed. A change that breaks a rule
-// leaves the config as it was.
+// Allow adds or updates a host and reports each field it changed, a range under its first address. A change that breaks
+// a rule leaves the config as it was.
 func (c *Config) Allow(ch Change) ([]Diff, error) {
 	// Turn away a change that breaks a rule of a single field
 	if err := validate(ch); err != nil {
 		return nil, err
 	}
+	ch.Name = spelling(ch.Name)
 	ch.Ports = normalPorts(ch.Ports)
 	ch.Inject = normalInject(ch.Inject)
-	i := slices.IndexFunc(c.Hosts, func(h Host) bool { return h.Name == ch.Name })
+	i := c.index(ch.Name)
 	// Add a host the allowlist lacks, with its defaults
 	if i < 0 {
 		h := newHost(ch)
@@ -45,7 +47,7 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 // Remove takes the user off a host and drops the host once it is left unneeded. It returns what still
 // needs a host it keeps.
 func (c *Config) Remove(name string) ([]string, error) {
-	i := slices.IndexFunc(c.Hosts, func(h Host) bool { return h.Name == name })
+	i := c.index(name)
 	// Turn away a host the allowlist lacks
 	if i < 0 {
 		return nil, fmt.Errorf("%w %s", ErrUnknownHost, name)
@@ -172,9 +174,9 @@ func JoinPorts(ns []int) string {
 	return strings.Join(parts, ",")
 }
 
-// Find hands back the host of a name, and whether the allowlist holds it.
+// Find hands back the host of a name, a range in any spelling, and whether the allowlist holds it.
 func (c *Config) Find(name string) (Host, bool) {
-	i := slices.IndexFunc(c.Hosts, func(h Host) bool { return h.Name == name })
+	i := c.index(name)
 	// Report a host the allowlist lacks
 	if i < 0 {
 		return Host{}, false
@@ -182,42 +184,85 @@ func (c *Config) Find(name string) (Host, bool) {
 	return c.Hosts[i], true
 }
 
-// Allows reports whether the allowlist lets a host through on a port in a phase, by the host's name or by a wildcard
-// above it.
+// index finds the place of the host a name spells, a range by the addresses it covers, or -1 where the allowlist lacks it.
+func (c *Config) index(name string) int {
+	want := spelling(name)
+	return slices.IndexFunc(c.Hosts, func(h Host) bool { return spelling(h.Name) == want })
+}
+
+// Allows reports whether the allowlist lets a host through on a port in a phase, a name by its own entry or a wildcard
+// above it, and an address by a range that holds it.
 func (c *Config) Allows(p Phase, host string, port int) bool {
 	_, ok := c.Rule(p, host, port)
 	return ok
 }
 
-// Rule hands back the entry that lets a host through on a port in a phase, the host's own name or a wildcard above it,
-// and reports whether one does.
-func (c *Config) Rule(p Phase, host string, port int) (string, bool) {
-	// Look at every host the allowlist holds
-	for _, h := range c.Hosts {
-		// Take the host by its name, or by a wildcard that covers it, on a port it opens in the phase
-		if h.Needed(p) && covers(h.Name, host) && slices.Contains(h.Ports, port) {
-			return h.Name, true
-		}
-	}
-	return "", false
-}
-
-// NameRule hands back the entry that holds a name on any port in a phase, the name itself or a wildcard above it, and
+// Rule hands back the entry that lets a host through on a port in a phase, the closest of those that cover it: a
+// name's own entry, then the nearest wildcard above it, and the narrowest address or range that holds an address. It
 // reports whether one does.
-func (c *Config) NameRule(p Phase, name string) (string, bool) {
-	// Look at every host the allowlist holds
-	for _, h := range c.Hosts {
-		// Take the name by its own entry, or by a wildcard that covers it, in the phase
-		if h.Needed(p) && covers(h.Name, name) {
-			return h.Name, true
+func (c *Config) Rule(p Phase, host string, port int) (string, bool) {
+	addr, err := netip.ParseAddr(host)
+	return c.closest(func(h Host) int {
+		// Pass over an entry the phase leaves out or that keeps the port shut
+		if !h.Needed(p) || !slices.Contains(h.Ports, port) {
+			return -1
 		}
-	}
-	return "", false
+		// Match an address by the ranges alone, an IPv4-mapped one by the address it wraps
+		if err == nil {
+			return width(h.Name, addr.Unmap())
+		}
+		return nearness(h.Name, host)
+	})
 }
 
-// covers reports whether an allowlist entry names the host: the entry itself, or a wildcard whose suffix the host
-// ends in, its apex left out.
-func covers(entry, host string) bool {
+// NameRule hands back the entry that holds a name on any port in a phase, its own entry or else the nearest wildcard
+// above it, and reports whether one does.
+func (c *Config) NameRule(p Phase, name string) (string, bool) {
+	return c.closest(func(h Host) int {
+		// Pass over an entry the phase leaves out
+		if !h.Needed(p) {
+			return -1
+		}
+		return nearness(h.Name, name)
+	})
+}
+
+// closest hands back the entry that ranks highest, the first in the allowlist's order among equals, and reports whether
+// any ranks at all, an entry that covers nothing ranking below zero.
+func (c *Config) closest(rank func(Host) int) (string, bool) {
+	rule, top := "", -1
+	// Look at every host the allowlist holds
+	for _, h := range c.Hosts {
+		// Take an entry that ranks above the best so far
+		if r := rank(h); r > top {
+			rule, top = h.Name, r
+		}
+	}
+	return rule, top >= 0
+}
+
+// width ranks an address or range by how narrowly it holds an address, by the bits it fixes, and ranks every other
+// entry below zero.
+func width(entry string, addr netip.Addr) int {
+	r, ok := Range(entry)
+	// Rank a range that holds the address by its width
+	if ok && r.Contains(addr) {
+		return r.Bits()
+	}
+	return -1
+}
+
+// nearness ranks how closely an entry names a host: its own name above every wildcard, a nearer wildcard, with a longer
+// suffix, above a farther one, and every other entry below zero. A wildcard leaves its apex out.
+func nearness(entry, host string) int {
+	// Rank the host's own name highest
+	if entry == host {
+		return len(host) + 1
+	}
 	suffix, wildcard := strings.CutPrefix(entry, "*")
-	return entry == host || wildcard && strings.HasSuffix(host, suffix)
+	// Rank a wildcard whose suffix the host ends in by the suffix's length
+	if wildcard && strings.HasSuffix(host, suffix) {
+		return len(suffix)
+	}
+	return -1
 }

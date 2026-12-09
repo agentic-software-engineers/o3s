@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -267,5 +268,137 @@ func TestRuleNamesTheEntryThatLetsAHostThrough(t *testing.T) {
 		if got != tt.want || ok != (tt.want != "") {
 			t.Errorf("Rule(%s, %d) = %q, %v, want %q", tt.host, tt.port, got, ok, tt.want)
 		}
+	}
+}
+
+// An address is let through by the narrowest address or range that holds it and opens the port, an IPv4-mapped address
+// read as the IPv4 address it wraps, and a name entry covers names alone.
+func TestRuleNamesTheNarrowestRangeThatHoldsAnAddress(t *testing.T) {
+	c := aConfigThatAllows(
+		config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		config.Host{Name: fixture.Address, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		config.Host{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		config.Host{Name: fixture.InnerRange, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+	)
+	tests := map[string]struct {
+		host string
+		port int
+		want string
+	}{
+		"IPv4-mapped address": {"::ffff:" + fixture.RangeAddress, fixture.OtherPort, fixture.InnerRange},
+		"IPv6 address":        {fixture.AddressV6, fixture.Port, ""},
+		"address by a wider range on its own port": {fixture.RangeAddress, fixture.Port, fixture.Range},
+		"address by its own entry":                 {fixture.Address, fixture.Port, fixture.Address},
+		"address by the narrowest range":           {fixture.RangeAddress, fixture.OtherPort, fixture.InnerRange},
+		"address on a port no entry opens":         {fixture.Address, fixture.OtherPort, ""},
+		"address outside every range":              {fixture.Gateway, fixture.Port, ""},
+		"name by its own entry":                    {fixture.Host, fixture.Port, fixture.Host},
+	}
+	// Check every host and port
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, ok := c.Rule(config.Run, tt.host, tt.port)
+
+			// Report an entry other than the narrowest that holds the host
+			if got != tt.want || ok != (tt.want != "") {
+				t.Errorf("Rule(%s, %d) = %q, %v, want %q", tt.host, tt.port, got, ok, tt.want)
+			}
+		})
+	}
+}
+
+// A range joins by its first address, so a range written past it, or a range of one, lands where its own spelling would.
+func TestAllowWritesARangeByItsFirstAddress(t *testing.T) {
+	tests := map[string]struct {
+		name string
+		want string
+	}{
+		"range by its first address":   {fixture.Range, fixture.Range},
+		"range of one":                 {fixture.Address + "/32", fixture.Address},
+		"range past its first address": {fixture.RangeAddress + "/24", fixture.Range},
+	}
+	// Allow every spelling in a config of its own
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+
+			_, err := c.Allow(config.Change{Name: tt.name})
+
+			// Stop when the change is turned away
+			if err != nil {
+				t.Fatalf("Allow(%s) = %v", tt.name, err)
+			}
+			// Require the host under the range's own spelling
+			if _, ok := c.Find(tt.want); !ok || len(c.Hosts) != 1 {
+				t.Errorf("Allow(%s) hosts = %+v, want one named %s", tt.name, c.Hosts, tt.want)
+			}
+		})
+	}
+}
+
+// Removing a range by another spelling of it takes off the entry the range joined as.
+func TestRemoveFindsARangeByAnySpelling(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	_, err := c.Remove(fixture.RangeAddress + "/24")
+
+	// Require the range gone
+	if err != nil || len(c.Hosts) != 0 {
+		t.Errorf("Remove(%s/24) = %v with hosts %+v, want nil and none", fixture.RangeAddress, err, c.Hosts)
+	}
+}
+
+// A name is let through by its own entry above every wildcard, and by the nearest wildcard above a farther one,
+// whichever order the allowlist holds them in.
+func TestRuleNamesTheClosestNameEntry(t *testing.T) {
+	deep := "*.api." + fixture.OtherHost
+	c := aConfigThatAllows(
+		config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		config.Host{Name: deep, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		config.Host{Name: "www." + fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+	)
+	tests := map[string]struct {
+		host string
+		want string
+	}{
+		"name by its own entry":        {"www." + fixture.OtherHost, "www." + fixture.OtherHost},
+		"name by the nearest wildcard": {"eu.api." + fixture.OtherHost, deep},
+		"name by the farther wildcard": {"cdn." + fixture.OtherHost, fixture.OtherWildcard},
+	}
+	// Check every host
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, ok := c.Rule(config.Run, tt.host, fixture.Port)
+
+			// Report an entry other than the closest that covers the host
+			if got != tt.want || !ok {
+				t.Errorf("Rule(%s) = %q, %v, want %q", tt.host, got, ok, tt.want)
+			}
+		})
+	}
+}
+
+// An address or range that reaches a range no rule opens is turned away, naming the range it reaches.
+func TestAllowNamesTheBlockedRangeAnEntryReaches(t *testing.T) {
+	tests := map[string]struct {
+		name, blocked string
+	}{
+		"benchmarking range": {"198.0.0.0/8", "198.18.0.0/15"},
+		"every address":      {"0.0.0.0/0", "0.0.0.0/8"},
+		"loopback address":   {"127.0.0.1", "127.0.0.0/8"},
+		"metadata server":    {"169.254.169.254", "169.254.0.0/16"},
+	}
+	// Allow every entry in a config of its own
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+
+			_, err := c.Allow(config.Change{Name: tt.name})
+
+			// Require the rejection to name the blocked range
+			if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), tt.blocked) {
+				t.Errorf("Allow(%s) = %v, want ErrInvalid naming %s", tt.name, err, tt.blocked)
+			}
+		})
 	}
 }

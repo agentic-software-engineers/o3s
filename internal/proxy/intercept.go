@@ -49,13 +49,13 @@ const maxCommonName = 64
 // errNoCA reports a CA that lacks its certificate.
 var errNoCA = errors.New("no CA to sign with")
 
-// secretOf hands back the secret the host carries, where the proxy can open the host's traffic.
-func (p *Proxy) secretOf(host string) (Secret, bool) {
+// secretOf hands back the secret the entry that let a host through carries, where the proxy can open the host's traffic.
+func (p *Proxy) secretOf(rule string) (Secret, bool) {
 	// Keep the host sealed while the proxy lacks secrets or a CA
 	if p.secrets == nil || p.certs == nil {
 		return Secret{}, false
 	}
-	return p.secrets(host)
+	return p.secrets(rule)
 }
 
 // tunnelTo is a tunnel the policy let through: its host and port, the entry that let it through, and the source that

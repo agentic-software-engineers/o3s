@@ -5,7 +5,6 @@ package service
 import (
 	"log/slog"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -71,15 +70,10 @@ func (s *Snapshot) NameRule(p config.Phase, name string) (string, bool) {
 	return s.open(p, time.Now()).NameRule(p, name)
 }
 
-// Secret hands back the secret of the phase's open entry that names the host, its own first and then the nearest
-// wildcard above it, with the sites the entry names, or the header while it leaves them empty.
-func (s *Snapshot) Secret(p config.Phase, host string) (proxy.Secret, bool) {
-	c := s.open(p, time.Now())
-	h, ok := c.Find(host)
-	// Look for the nearest wildcard where the host lacks an entry of its own
-	for i := strings.IndexByte(host, '.'); !ok && i >= 0; i = nextDot(host, i) {
-		h, ok = c.Find("*" + host[i:])
-	}
+// Secret hands back the secret of the phase's open entry the rule names, the entry that lets a host through, with the
+// sites the entry names, or the header while it leaves them empty.
+func (s *Snapshot) Secret(p config.Phase, rule string) (proxy.Secret, bool) {
+	h, ok := s.open(p, time.Now()).Find(rule)
 	// Carry a host sealed while its entry lacks a secret
 	if !ok || h.Secret == "" {
 		return proxy.Secret{}, false
@@ -91,16 +85,6 @@ func (s *Snapshot) Secret(p config.Phase, host string) (proxy.Secret, bool) {
 		sites = []string{proxy.Header}
 	}
 	return proxy.Secret{Name: h.Secret, Value: value, Sites: sites}, true
-}
-
-// nextDot hands back the place of the dot after the one at i, or -1 past the last.
-func nextDot(host string, i int) int {
-	j := strings.IndexByte(host[i+1:], '.')
-	// Report the end once the name's last dot is passed
-	if j < 0 {
-		return -1
-	}
-	return i + 1 + j
 }
 
 // OCSF reports whether the home's settings ask for every decision as an OCSF event in the audit file.

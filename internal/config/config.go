@@ -272,11 +272,11 @@ func (c Config) check() error {
 		if err := validateHost(h); err != nil {
 			return err
 		}
-		// Name a host that lacks a port or a reason, lists a phase without a reason, or is listed twice
-		if len(h.Ports) == 0 || !needed(h) || !h.NeededBy.listed() || hosts[h.Name] {
+		// Name a host that lacks a port or a reason, lists a phase without a reason, or is listed twice in any spelling
+		if len(h.Ports) == 0 || !needed(h) || !h.NeededBy.listed() || hosts[spelling(h.Name)] {
 			return fmt.Errorf("host %s lacks a port or a reason, lists a phase without one, or is listed twice", h.Name)
 		}
-		hosts[h.Name] = true
+		hosts[spelling(h.Name)] = true
 	}
 	return nil
 }

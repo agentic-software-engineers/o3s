@@ -1,13 +1,16 @@
 package proxy_test
 
 import (
+	"bytes"
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
@@ -148,5 +151,122 @@ func TestProxyRefusesEverythingWithoutAPolicy(t *testing.T) {
 	// Require a refusal before any dial
 	if status != http.StatusForbidden || len(u.dials()) != 0 {
 		t.Errorf("CONNECT %s without a policy = %d with dials %v, want %d and none", fixture.Host, status, u.dials(), http.StatusForbidden)
+	}
+}
+
+// ranging starts a proxy whose allowlist holds the ranges on the listed port.
+func ranging(t *testing.T, ranges ...string) (*proxy.Proxy, *upstreams, *bytes.Buffer) {
+	t.Helper()
+	hosts := make([]config.Host, len(ranges))
+	// List every range on the port
+	for i, r := range ranges {
+		hosts[i] = config.Host{Name: r, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+	}
+	return proxying(t, hosts...)
+}
+
+// An address inside a listed range is reached on the address itself, an IPv4-mapped one as the IPv4 address it wraps,
+// and the decision names the narrowest range that let it through.
+func TestProxyReachesAnAddressInsideAListedRange(t *testing.T) {
+	// Ask for the address in each spelling
+	for _, host := range []string{fixture.RangeAddress, "::ffff:" + fixture.RangeAddress} {
+		t.Run(host, func(t *testing.T) {
+			p, u, log := ranging(t, fixture.Range, fixture.InnerRange)
+
+			_ = connectTo(t, p, host)
+
+			// Require the proxy to dial the IPv4 address
+			if diff := cmp.Diff([]string{net.JoinHostPort(fixture.RangeAddress, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
+				t.Errorf("dials (-want +got):\n%s", diff)
+			}
+			// Require the decision to name the narrowest range
+			if want := "[rule:" + fixture.InnerRange + " phase:run]"; !strings.Contains(log.String(), want) {
+				t.Errorf("log lacks %q:\n%s", want, log.String())
+			}
+		})
+	}
+}
+
+// The always-blocked addresses stay refused under a range that holds them, and so does a private network under a range
+// wider than it, before any dial.
+func TestProxyRefusesBlockedAddressesARangeCovers(t *testing.T) {
+	tests := map[string]struct {
+		rule, addr string
+	}{
+		"benchmarking inside its own range":   {"198.18.0.0/15", "198.18.0.1"},
+		"loopback inside its own range":       {"127.0.0.0/8", "127.0.0.1"},
+		"metadata inside a link-local range":  {"169.254.0.0/16", "169.254.169.254"},
+		"private network a wider range spans": {"8.0.0.0/5", "10.0.0.5"},
+		"shared network a wider range spans":  {"100.0.0.0/8", "100.64.0.1"},
+	}
+	// Try each rule on its own
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			p, u, log := ranging(t, tt.rule)
+
+			status := connectTo(t, p, tt.addr)
+
+			// Require a refusal before any dial
+			if status != http.StatusForbidden || len(u.dials()) != 0 {
+				t.Errorf("CONNECT %s under %s = %d with dials %v, want %d and none", tt.addr, tt.rule, status, u.dials(), http.StatusForbidden)
+			}
+			// Require the refusal named as inward
+			if want := "[rule:inward phase:run]"; !strings.Contains(log.String(), want) {
+				t.Errorf("log lacks %q:\n%s", want, log.String())
+			}
+		})
+	}
+}
+
+// A range that lies inside a private network opens the addresses it holds, as the user named that network.
+func TestProxyReachesAPrivateRangeTheAllowlistNames(t *testing.T) {
+	const private = "10.0.0.5"
+	p, u, _ := ranging(t, "10.0.0.0/24")
+
+	_ = connectTo(t, p, private)
+
+	// Require the proxy to dial the named address
+	if diff := cmp.Diff([]string{net.JoinHostPort(private, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
+		t.Errorf("dials (-want +got):\n%s", diff)
+	}
+}
+
+// An address takes an address entry alone, so a listed name that resolves to it leaves it refused.
+func TestProxyRefusesAnAddressByTheNameItBelongsTo(t *testing.T) {
+	p, u, _ := proxying(t, listed(fixture.Port))
+	u.resolve(fixture.Address)
+
+	status := connectTo(t, p, fixture.Address)
+
+	// Require a refusal before any dial
+	if status != http.StatusForbidden || len(u.dials()) != 0 {
+		t.Errorf("CONNECT %s = %d with dials %v, want %d and none", fixture.Address, status, u.dials(), http.StatusForbidden)
+	}
+}
+
+// The proxy asks for the secret of the entry that let a tunnel through, so an address takes the secret of the range
+// that holds it.
+func TestProxyAsksForTheSecretOfTheEntryThatLetsATunnelThrough(t *testing.T) {
+	ca, _ := certtest.CA(t)
+	u := newUpstreams()
+	asked := make(chan string, 1)
+	p := proxy.New(proxy.Options{
+		Policy:   (&config.Config{Hosts: []config.Host{{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
+		Dial:     u.dial,
+		Resolver: u,
+		CA:       &ca,
+		Marker:   fixture.Marker,
+		Secrets: func(rule string) (proxy.Secret, bool) {
+			asked <- rule
+			return proxy.Secret{}, false
+		},
+	})
+	t.Cleanup(func() { _ = p.Close() })
+
+	_ = connectTo(t, p, fixture.RangeAddress)
+
+	// Require the question to name the range
+	if got := <-asked; got != fixture.Range {
+		t.Errorf("secret asked for %q, want %q", got, fixture.Range)
 	}
 }
