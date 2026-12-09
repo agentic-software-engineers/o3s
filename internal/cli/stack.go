@@ -40,13 +40,13 @@ func homeStack(ctx context.Context, r homes.Record) stack {
 	if len(ids) > 0 {
 		cage = running
 	}
-	return stack{{name: "cage", state: cage}, {name: "host", state: hostState(ctx, r.Name)}}
+	return stack{{name: "cage", state: cage}, {name: "host", state: hostState(ctx, r)}}
 }
 
-// hostState reads whether the host process of a home, by its name, answers.
-func hostState(ctx context.Context, name string) string {
+// hostState reads whether the host process of a home answers.
+func hostState(ctx context.Context, r homes.Record) string {
 	// Name a host process that answers as running
-	if _, err := hostd.GetInfo(ctx, hostd.Place{Sockets: paths.Sockets(name)}.Control()); err == nil {
+	if _, err := hostd.GetInfo(ctx, hostd.Place{Sockets: paths.Sockets(r.Name)}.Control()); err == nil {
 		return running
 	}
 	return stopped
