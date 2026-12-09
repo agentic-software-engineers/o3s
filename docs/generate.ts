@@ -1,5 +1,6 @@
 // Writes docs/content/configuration.mdx from the schemas of a home's settings and of a feature's o3s metadata, one
-// table row per property at every depth. The docs site runs it before copying docs/content.
+// section per property at every depth with its rules in a small table. The docs site runs it before copying
+// docs/content.
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
@@ -66,7 +67,7 @@ function merge(node: Schema, file: string): Schema {
   }
 }
 
-// named gives the definition an array's items stand for as a whole, which gets a table of its own
+// named gives the definition an array's items stand for as a whole, which gets a section of its own
 const named = (node?: Schema) =>
   node?.$ref?.startsWith("#/$defs/") && Object.keys(node).length === 1 ? node.$ref.slice("#/$defs/".length) : undefined
 
@@ -80,67 +81,81 @@ function type(node: Schema): string {
   return node.type ?? (node.enum ? typeof node.enum[0] : "")
 }
 
-// limits names what a value may be, prefixed for the values an array holds
-function limits(node: Schema, each = ""): string[] {
+type Rules = { rows: string[][]; patterns: string[][] }
+
+// limits gathers what a value may be as table rows, and its patterns apart, prefixed for the values an array holds
+function limits(node: Schema, each = ""): Rules {
   const s = (n: number) => (n > 1 ? "s" : "")
-  const patterns = node.anyOf?.every((n) => n.pattern) ? node.anyOf.map((n) => code(n.pattern)) : []
-  const rules: [unknown, () => string][] = [
-    [node.enum, () => `${each}${node.enum!.length > 1 ? "one of" : "only"} ${list(node.enum!.map(code), "or")}`],
-    [node.default !== undefined, () => `default ${code(JSON.stringify(node.default))}`],
-    [node.minimum !== undefined && node.maximum !== undefined, () => `${each}from ${node.minimum} to ${node.maximum}`],
-    [node.minLength, () => `${each}at least ${node.minLength} character${s(node.minLength!)}`],
-    [node.minItems, () => `at least ${node.minItems} item${s(node.minItems!)}`],
-    [node.minProperties, () => `at least ${node.minProperties} propert${node.minProperties! > 1 ? "ies" : "y"}`],
-    [node.uniqueItems, () => "unique items"],
-    [node.pattern, () => `${each}matches ${code(node.pattern)}`],
-    [patterns.length, () => `${each}matches ${list(patterns, "or")}`],
-    [node.not?.pattern, () => `${each}never matches ${code(node.not!.pattern)}`],
+  const rows: [unknown, string, () => string][] = [
+    [node.enum, "Values", () => `${each}${node.enum!.length > 1 ? "one of" : "only"} ${list(node.enum!.map(code), "or")}`],
+    [node.default !== undefined, "Default", () => code(JSON.stringify(node.default))],
+    [node.minimum !== undefined && node.maximum !== undefined, "Range", () => `${each}${node.minimum} to ${node.maximum}`],
+    [node.minLength, "Length", () => `${each}at least ${node.minLength} character${s(node.minLength!)}`],
+    [node.minItems || node.uniqueItems, "Items", () => list([...(node.minItems ? [`at least ${node.minItems}`] : []), ...(node.uniqueItems ? ["unique"] : [])], "and")],
+    [node.minProperties, "Properties", () => `at least ${node.minProperties}`],
   ]
-  const own = rules.filter(([set]) => set).map(([, rule]) => rule())
-  const items = node.type === "array" && node.items && !named(node.items) ? limits(node.items, "each ") : []
-  return [...own, ...items]
+  const matches = [...(node.pattern ? [node.pattern] : []), ...(node.anyOf ?? []).flatMap((n) => (n.pattern ? [n.pattern] : []))]
+  const patterns: string[][] = [
+    ...matches.map((p, i) => [`${each ? "Each " : ""}${i ? "or matches" : "matches"}`, p]),
+    ...(node.not?.pattern ? [[`${each ? "Each " : ""}never matches`, node.not.pattern]] : []),
+  ].map(([label, p]) => [label.charAt(0).toUpperCase() + label.slice(1), p])
+  const own = { rows: rows.filter(([set]) => set).map(([, name, value]) => [name, value()]), patterns }
+  // Carry on to the values an array holds
+  if (node.type === "array" && node.items && !named(node.items)) {
+    const items = limits(node.items, "each ")
+    return { rows: [...own.rows, ...items.rows], patterns: [...own.patterns, ...items.patterns] }
+  }
+  return own
 }
 
-// rows lists every property of an object and of the objects inside it, each under its path
-function rows(object: Schema, file: string, path = ""): string[][] {
+// fields writes a section for every property of an object and of the objects inside it, each under its path
+function fields(object: Schema, file: string, path = ""): string[] {
   const node = merge(object, file)
   const required = new Set(node.required ?? [])
   const apart = node.not?.required ?? []
-  const result: string[][] = []
+  const lines: string[] = []
   // Describe every property, then the ones nested in it
   for (const [name, raw] of Object.entries(node.properties ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
     const prop = merge(raw, file)
     const at = path ? `${path}.${name}` : name
-    const rules = [
-      ...(required.has(name) ? ["required"] : []),
-      ...limits(prop),
-      ...(node.dependentRequired?.[name] ? [`needs ${list(node.dependentRequired[name].map(code), "and")}`] : []),
-      ...(apart.includes(name) ? [`never with ${list(apart.filter((n) => n !== name).map(code), "or")}`] : []),
-    ]
-    result.push([code(at), type(prop), rules.join(", "), text(prop.description)])
+    const { rows, patterns } = limits(prop)
+    const needs = node.dependentRequired?.[name] ?? []
+    const others = apart.includes(name) ? apart.filter((n) => n !== name) : []
+    const facts = table(
+      ["Name", "Value"],
+      [
+        ["Type", type(prop)],
+        ...(required.has(name) ? [["Required", "yes"]] : []),
+        ...rows,
+        ...(needs.length ? [["Needs", list(needs.map(code), "and")]] : []),
+        ...(others.length ? [["Never with", list(others.map(code), "or")]] : []),
+      ],
+    )
+    lines.push("", `### ${code(at)}`, "", text(prop.description), "", facts)
+    // Show every pattern whole in a block of its own, named by what it asks of the value
+    for (const [label, pattern] of patterns) lines.push("", `${label}:`, "", "```text", pattern, "```")
     // Open the object the property holds
-    if (prop.type === "object") result.push(...rows(prop, file, at))
+    if (prop.type === "object") lines.push(...fields(prop, file, at))
     // Open the objects an array holds, unless they make a definition of their own
-    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) result.push(...rows(prop.items, file, `${at}[]`))
+    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, `${at}[]`))
   }
-  return result
+  return lines
 }
 
-// section writes one schema's description, any lines that lead into its table, the table, and a table for every
-// definition its arrays name
-function section(file: string, lead: string[] = []): string[] {
+// section writes one schema under its heading with any lines that lead into its fields, followed by a section for
+// every definition its arrays name
+function section(file: string, title: string, lead: string[] = []): string[] {
   const schema = read(file)
-  const head = ["Property", "Type", "Rules", "Description"]
   const defs = new Set(
     Object.values(schema.properties ?? {})
       .map((p) => named(p.items))
       .filter((d) => d !== undefined),
   )
-  const lines = [text(schema.description), "", ...lead, table(head, rows(schema, file))]
+  const lines = [`## ${title}`, "", text(schema.description), "", ...lead, ...fields(schema, file)]
   // Give every named definition its own heading to link to
   for (const def of [...defs].sort()) {
     const node = schema.$defs?.[def] ?? {}
-    lines.push("", `### ${def}`, "", text(node.description), "", table(head, rows(node, file)))
+    lines.push("", `## ${def.charAt(0).toUpperCase()}${def.slice(1)}`, "", text(node.description), ...fields(node, file))
   }
   return lines
 }
@@ -151,15 +166,11 @@ const page = [
   "description: The settings of a home and the metadata a feature brings to it.",
   "---",
   "",
-  "Two files tell o3s what a cage may do. A home keeps its settings in `o3s.json`, and a dev container feature names what it needs at `customizations.o3s` of its `devcontainer-feature.json`. Each table here comes from the JSON schema o3s ships for that file.",
+  "Two files tell o3s what a cage may do. A home keeps its settings in `o3s.json`, and a dev container feature names what it needs at `customizations.o3s` of its `devcontainer-feature.json`. Each section here comes from the JSON schema o3s ships for that file.",
   "",
-  "## Home settings",
+  ...section(home, "Home settings", ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```"]),
   "",
-  ...section(home, ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```", ""]),
-  "",
-  "## Feature metadata",
-  "",
-  ...section(feature),
+  ...section(feature, "Feature metadata"),
 ]
 
 writeFileSync(out, `${page.join("\n").trimEnd()}\n`)
