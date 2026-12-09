@@ -30,12 +30,13 @@ const proxyIssuer = "Egress Proxy CA"
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
 	dir := stacktest.AVMHost(t)
+	stacktest.RemoveVMAtEnd(t, dir)
 	out, err := stacktest.O3sIn(t, dir, "init")
-	// Stop when the home fails to come up in its VM
+	// Stop when the home fails to come up in its VM, with the logs of its start kept
 	if err != nil {
+		keepLogs(t, dir, "init")
 		t.Fatalf("o3s init = %v, want the home made inside its VM\n%s", err, out)
 	}
-	t.Cleanup(func() { _, _ = stacktest.O3sIn(t, dir, "cage", "rm", "--yes") })
 	stacktest.ACageIn(t, dir)
 	editor := anEditor(t)
 
@@ -251,9 +252,12 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	exportLogsOnFailure(t, dir, "running")
+	// Keep the logs of the first boot once one of its checks failed, while the VM holds them
+	if t.Failed() {
+		keepLogs(t, dir, "running")
+	}
 
-	t.Run("stops and starts again", func(t *testing.T) {
+	restarted := t.Run("stops and starts again", func(t *testing.T) {
 		// Stop when the VM fails to stop
 		if out, err := stacktest.O3sIn(t, dir, "cage", "stop"); err != nil {
 			t.Fatalf("o3s cage stop = %v\n%s", err, out)
@@ -268,13 +272,18 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	t.Run("stays reachable over SSH after a restart", func(t *testing.T) {
+	reached := t.Run("stays reachable over SSH after a restart", func(t *testing.T) {
 		editor.use(t)
 		// Require the entry to find the VM wherever its new start placed it
 		if out, err := editor.ssh(t); err != nil {
 			t.Errorf("ssh o3s after a restart = %v\n%s\nwant the VM reached at the address it holds now", err, out)
 		}
 	})
+
+	// Keep the logs of the restart once one of its checks failed, before the VM goes
+	if !restarted || !reached {
+		keepLogs(t, dir, "restart")
+	}
 
 	t.Run("goes away with o3s cage rm --yes", func(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "rm", "--yes")
@@ -332,17 +341,21 @@ func (e editor) ssh(t *testing.T) (string, error) {
 	return string(out), err
 }
 
-// exportLogsOnFailure keeps the home's logs and the log of the engine inside the cage in a sub-folder of the folder the
-// run names, once a subtest has failed and while the VM still holds the logs of that boot.
-func exportLogsOnFailure(t *testing.T, dir, folder string) {
+// keepLogs collects the home's logs with o3s cage logs into a folder named for the moment within the one the run names,
+// o3s's and the VM manager's logs on this host and o3s's logs with the engine's view of the cage in the VM, whatever
+// state the VM stands in, along with the log of the engine inside the cage.
+func keepLogs(t *testing.T, dir, moment string) {
 	t.Helper()
 	logs := os.Getenv(stacktest.FailureLogsSetting)
-	// Leave a passing run's logs, or a run that names no folder, to the VM
-	if !t.Failed() || logs == "" {
+	// Leave the logs of a run that names no folder to the VM
+	if logs == "" {
 		return
 	}
-	logs = filepath.Join(logs, folder)
-	keepCageLogs(t, dir, logs)
+	logs = filepath.Join(logs, moment)
+	// Note logs the command fails to collect in full
+	if out, err := stacktest.O3sIn(t, dir, "cage", "logs", logs); err != nil {
+		t.Logf("o3s cage logs %s = %v\n%s", logs, err, out)
+	}
 	engine, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c",
 		`docker exec "$(docker ps -q --filter label=com.docker.compose.service=cage | head -n 1)" cat /tmp/dockerd.log`)
 	// Note an engine log the cage fails to hand over
@@ -350,14 +363,4 @@ func exportLogsOnFailure(t *testing.T, dir, folder string) {
 		t.Logf("read the log of the engine inside the cage = %v", err)
 	}
 	_ = os.WriteFile(filepath.Join(logs, "engine.log"), []byte(engine), 0o600)
-}
-
-// keepCageLogs collects the home's logs with o3s cage logs into a folder: o3s's and the VM manager's logs on this host,
-// and o3s's logs with the engine's view of the cage in the VM, whatever state the VM stands in.
-func keepCageLogs(t *testing.T, dir, logs string) {
-	t.Helper()
-	// Note logs the command fails to collect in full
-	if out, err := stacktest.O3sIn(t, dir, "cage", "logs", logs); err != nil {
-		t.Logf("o3s cage logs %s = %v\n%s", logs, err, out)
-	}
 }
