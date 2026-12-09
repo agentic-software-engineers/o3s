@@ -31,6 +31,9 @@ services:
       - .env
       - proxy.env
       - trust.env
+    # The digest of the stack the cage is made from, which a start compares with the home's stack
+    labels:
+      io.o3s.stack.digest: ${O3S_STACK_DIGEST}
     volumes:
       # The home, read-only, with its policy and the stack's scripts
       - ../:/home/ubuntu/o3s:ro

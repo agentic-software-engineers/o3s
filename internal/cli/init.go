@@ -19,6 +19,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/restart"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
@@ -403,6 +404,11 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 		return err
 	}
 	cage.Limits = limits
+	cage.Sums, err = home.Stamp(dir)
+	// Hand back a stack whose sums stay unwritten
+	if err != nil {
+		return err
+	}
 	// Name every other home on this machine, since this release runs one home per machine
 	for _, other := range homes.List() {
 		// Name a home apart from this one whose stack runs on this machine
@@ -410,8 +416,13 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 			warn(cmd.ErrOrStderr(), "the home %s in %s runs on this machine too, and o3s runs one home per machine for now", other.Name, other.Path)
 		}
 	}
+	digest, err := host.Env(r, cage)
 	// Hand back values compose reads that stay unwritten
-	if err := host.Env(r, cage); err != nil {
+	if err != nil {
+		return err
+	}
+	// Hand back a cage whose stack stays unread
+	if err := renew(cmd, dir, digest); err != nil {
 		return err
 	}
 	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
@@ -424,6 +435,35 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 		fmt.Fprintf(out, "The host process runs, pid %d\n", info.PID)
 	}
 	waiting(cmd.ErrOrStderr(), dir)
+	return nil
+}
+
+// renew removes a stopped cage made from another stack than the one a cage made now comes from, its volumes kept, so
+// the start that follows makes it anew, the way Compose recreates a container whose config hash moved. A running cage
+// keeps its stack until its next start, which renews it.
+func renew(cmd *cobra.Command, dir, digest string) error {
+	containers, err := restart.Labeled(cmd.Context(), dir, "cage", home.StackLabel)
+	// Hand back a cage the engine fails to describe
+	if err != nil {
+		return err
+	}
+	// Weigh every container of the cage
+	for _, c := range containers {
+		// Keep a cage made from the stack as it stands
+		if c.Label == digest {
+			continue
+		}
+		// Name the start that renews a cage that runs
+		if c.Running {
+			fmt.Fprintln(cmd.OutOrStdout(), "The cage runs an earlier stack, its next start renews it")
+			continue
+		}
+		fmt.Fprintln(cmd.OutOrStdout(), "Removed the cage made from an earlier stack, its next start makes it anew")
+		// Hand back a cage that stays
+		if err := restart.RemoveContainer(cmd.Context(), c.ID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

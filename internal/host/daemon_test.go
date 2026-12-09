@@ -64,7 +64,7 @@ func TestEnvNamesTheProfile(t *testing.T) {
 	for _, profile := range []string{"o3s-cage", "unconfined"} {
 		home := aMarkedHome(t)
 
-		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: profile})
+		_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: profile})
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require the profile among the values

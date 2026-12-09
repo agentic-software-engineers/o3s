@@ -27,10 +27,13 @@ exists .devcontainer/cage/redirect.sh
 exists .devcontainer/proxy.env
 exists .devcontainer/trust.env
 exists .devcontainer/cage/check-egress.sh
+exists .devcontainer/cage/check-stack.sh
 ! exists .devcontainer/lifecycle
 ! exists .devcontainer/compose.dev.yaml
 exists .devcontainer/.env
 grep '^O3S_STACK=o3s$' .devcontainer/.env
+grep '^O3S_STACK_DIGEST=[0-9a-f]{64}$' .devcontainer/.env
+grep '^[0-9a-f]{64}  cage/start\.sh$' .devcontainer/stack.sum
 grep '^O3S_PROXY_DIR='$WORK'/.local/state/o3s/proxy$' .devcontainer/.env
 grep '^O3S_SOCKETS=' .devcontainer/.env
 ! grep '^O3S_SECRETS_DIR=' .devcontainer/.env

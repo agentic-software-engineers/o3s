@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	stack "github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/size"
@@ -48,7 +49,7 @@ func TestEnvKeepsTheMarkerAndNamesTheCageSockets(t *testing.T) {
 	home := aMarkedHome(t)
 	marker := Marker(home)
 
-	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Stop when the values stay unwritten
 	if err != nil {
@@ -73,7 +74,7 @@ func TestEnvTurnsAwayAHomeWithoutItsMarker(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Require the missing marker named
 	if !errors.Is(err, ErrNoMarker) {
@@ -116,7 +117,7 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 	for _, tt := range tests {
 		home := aMarkedHome(t)
 
-		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, tt.cage)
+		_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, tt.cage)
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require every value the cage asks for
@@ -134,7 +135,7 @@ func TestEnvNamesTheFoldersComposeMounts(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	home := aMarkedHome(t)
 
-	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	// Stop when the values stay unwritten
 	if err != nil {
@@ -162,12 +163,28 @@ func TestEnvNamesTheFoldersComposeMounts(t *testing.T) {
 func TestEnvNamesTheStackAfterTheHome(t *testing.T) {
 	home := aMarkedHome(t)
 
-	err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 
 	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 	// Require the stack named after the home
 	if want := "O3S_STACK=o3s-" + fixture.HomeName + "\n"; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
+	}
+}
+
+// The values compose reads carry the digest of the stack a cage made now comes from, over the stack's sums and those
+// values, the one it hands back.
+func TestEnvNamesTheStackDigest(t *testing.T) {
+	home := aMarkedHome(t)
+	sums := []byte(fixture.StackDigest + "  compose.yaml\n")
+
+	got, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", Sums: sums})
+
+	data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
+	want := stack.Digest(sums, data)
+	// Require the digest of the sums and the values, written and handed back
+	if err != nil || got != want || !strings.Contains(string(data), "\nO3S_STACK_DIGEST="+want+"\n") {
+		t.Errorf("Env() = %q, %v, want %q in .env:\n%s", got, err, want, data)
 	}
 }
 
@@ -184,7 +201,7 @@ func TestEnvNamesTheCageLimits(t *testing.T) {
 	} {
 		home := aMarkedHome(t)
 
-		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", Limits: tc.limits})
+		_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", Limits: tc.limits})
 
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require the limits among the values

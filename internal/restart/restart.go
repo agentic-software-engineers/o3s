@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -35,6 +36,47 @@ func Containers(ctx context.Context, home, service string) ([]string, error) {
 		}
 	}
 	return running, nil
+}
+
+// Container is one container of a service of the home's stack: its ID, whether it runs, and the value of one of its
+// labels.
+type Container struct {
+	ID      string
+	Running bool
+	Label   string
+}
+
+// Labeled lists every container of one service of the home's stack, running or stopped, with the value of one label,
+// empty where a container lacks it.
+func Labeled(ctx context.Context, home, service, label string) ([]Container, error) {
+	out, err := docker(ctx, "ps", "-aq", "--filter", Stack(home), "--filter", "label=com.docker.compose.service="+service)
+	ids := strings.Fields(out)
+	// Hand back an engine that fails to answer, or a service free of containers
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	out, err = docker(ctx, append([]string{"inspect", "--format", fmt.Sprintf("{{.State.Running}} {{index .Config.Labels %q}}", label)}, ids...)...)
+	// Hand back containers that stay unread
+	if err != nil {
+		return nil, err
+	}
+	var containers []Container
+	// Read every container's state and label, one line each in the order of the IDs
+	for i, line := range slices.Collect(strings.Lines(out)) {
+		// Leave a line beyond the containers asked for
+		if i >= len(ids) {
+			break
+		}
+		state, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		containers = append(containers, Container{ID: ids[i], Running: state == "true", Label: value})
+	}
+	return containers, nil
+}
+
+// RemoveContainer removes one stopped container of the home's stack, its volumes kept.
+func RemoveContainer(ctx context.Context, id string) error {
+	_, err := docker(ctx, "rm", id)
+	return err
 }
 
 // Stack is the engine's filter for the containers of the home's stack, by the folder Compose read the stack from.

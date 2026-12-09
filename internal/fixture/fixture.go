@@ -205,6 +205,8 @@ const (
 	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	// NewerCageVersion is a later build of the cage image.
 	NewerCageVersion = "2026.02.03.040506"
+	// StackDigest is the digest of a home's stack a cage was made from.
+	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
 )
 
 // Tags a feature carries.
@@ -366,6 +368,7 @@ func Env() map[string]string {
 		"CAGE_VERSION":        CageVersion,
 		"NEWER_CAGE_DIGEST":   NewerCageDigest,
 		"NEWER_CAGE_VERSION":  NewerCageVersion,
+		"STACK_DIGEST":        StackDigest,
 		"MAJOR":               Major,
 		"TOGGLE":              Toggle,
 		"CHOICE":              Choice,
