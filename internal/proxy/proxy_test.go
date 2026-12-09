@@ -413,34 +413,81 @@ func TestProxyCarriesAnUploadThatWaitsToContinue(t *testing.T) {
 	}
 }
 
-// A WebSocket to a listed host switches protocols and carries bytes both ways.
-func TestProxyCarriesAWebSocket(t *testing.T) {
-	p, u, _ := proxying(t, listed(plainPort))
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		c, rw, err := http.NewResponseController(w).Hijack()
-		// Leave a connection that cannot be taken over
-		if err != nil {
-			return
+// upgrade is one switch of protocols kubectl exec asks for, with the header that names its version.
+type upgrade struct {
+	method, token, header, version string
+}
+
+// upgrades are the switches kubectl exec asks for: a WebSocket first, and SPDY where the WebSocket fails to open.
+var upgrades = map[string]upgrade{
+	"WebSocket": {http.MethodGet, "websocket", "Sec-WebSocket-Protocol", "v5.channel.k8s.io"},
+	"SPDY":      {http.MethodPost, "SPDY/3.1", "X-Stream-Protocol-Version", "v4.channel.k8s.io"},
+}
+
+// request is the upgrade's request for the target, as the cage sends it.
+func (u upgrade) request(target string) string {
+	return u.method + " " + target + " HTTP/1.1\r\nHost: " + fixture.Host + "\r\nConnection: Upgrade\r\nUpgrade: " +
+		u.token + "\r\n" + u.header + ": " + u.version + "\r\n\r\n"
+}
+
+// switching answers an upgrade the way a cluster's API does: it switches to the protocol asked for, names the
+// version asked for back, reads the message and sends the reply.
+func switching(w http.ResponseWriter, r *http.Request) {
+	c, rw, err := http.NewResponseController(w).Hijack()
+	// Leave a connection that stays the server's
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	version := ""
+	// Name back the version of whichever upgrade asked for one
+	for _, u := range upgrades {
+		// Take the version header the request carries
+		if v := r.Header.Get(u.header); v != "" {
+			version = u.header + ": " + v + "\r\n"
 		}
-		defer c.Close()
-		_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
-		_ = rw.Flush()
-		b := make([]byte, len(fixture.Message))
-		_, _ = io.ReadFull(rw, b)
-		_, _ = c.Write([]byte(fixture.Reply))
-	}))
-	t.Cleanup(s.Close)
-	u.route(plainPort, s)
-	status, r, c := rawRequest(t, p, "GET http://"+fixture.Host+"/ HTTP/1.1\r\nHost: "+fixture.Host+
-		"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+	}
+	_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: " + r.Header.Get("Upgrade") +
+		"\r\n" + version + "\r\n")
+	_ = rw.Flush()
+	b := make([]byte, len(fixture.Message))
+	_, _ = io.ReadFull(rw, b)
+	_, _ = c.Write([]byte(fixture.Reply))
+}
 
-	_, _ = c.Write([]byte(fixture.Message))
-	got := make([]byte, len(fixture.Reply))
-	_, err := io.ReadFull(r, got)
+// Each upgrade kubectl exec asks for switches protocols at a listed host, keeps its version both ways and carries
+// bytes both ways.
+func TestProxyCarriesEveryUpgradeKubectlExecAsksFor(t *testing.T) {
+	// Try each upgrade
+	for name, u := range upgrades {
+		t.Run(name, func(t *testing.T) {
+			p, up, _ := proxying(t, listed(plainPort))
+			s := httptest.NewServer(http.HandlerFunc(switching))
+			t.Cleanup(s.Close)
+			up.route(plainPort, s)
+			c := connect(t, p)
+			_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+			go func() { _, _ = io.WriteString(c, u.request("http://"+fixture.Host+"/")) }()
+			r := bufio.NewReader(c)
+			resp, err := http.ReadResponse(r, nil)
+			// Stop when the proxy gives no answer
+			if err != nil {
+				t.Fatalf("read the proxy's answer = %v", err)
+			}
+			defer resp.Body.Close()
 
-	// Require the switch and the host's reply after it
-	if status != http.StatusSwitchingProtocols || err != nil || string(got) != fixture.Reply {
-		t.Errorf("WebSocket = %d, read %q, %v, want %d and %q", status, got, err, http.StatusSwitchingProtocols, fixture.Reply)
+			_, _ = c.Write([]byte(fixture.Message))
+			got := make([]byte, len(fixture.Reply))
+			_, err = io.ReadFull(r, got)
+
+			// Require the switch to the protocol, its version and the host's reply after it
+			if resp.StatusCode != http.StatusSwitchingProtocols || resp.Header.Get("Upgrade") != u.token ||
+				resp.Header.Get(u.header) != u.version || err != nil || string(got) != fixture.Reply {
+				t.Errorf("%s = %d to %q in %q, read %q, %v, want %d to %q in %q and %q", name, resp.StatusCode,
+					resp.Header.Get("Upgrade"), resp.Header.Get(u.header), got, err, http.StatusSwitchingProtocols, u.token,
+					u.version, fixture.Reply)
+			}
+		})
 	}
 }
 

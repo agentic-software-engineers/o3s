@@ -33,7 +33,7 @@ func TestEveryModeReachesTheTestServer(t *testing.T) {
 	sum := sha256.Sum256([]byte(fixture.Marker))
 	tests := map[string]struct{ path, want string }{
 		"grpc":  {"/echo.Echo/Say", message},
-		"ws":    {"/ws", message},
+		"exec":  {"/exec", message},
 		"token": {"/token", hex.EncodeToString(sum[:])},
 	}
 	// Run every mode

@@ -42,8 +42,8 @@ func probe(t *testing.T, mode, target string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
-// The proxy carries a gRPC call and a WebSocket in the subprotocol kubectl exec asks for, both through the
-// interception a secret's host takes, and swaps the secret in for its own host alone.
+// The proxy carries a gRPC call through the interception a secret's host takes, carries the WebSocket kubectl exec
+// opens both through that interception and through a plain tunnel, and swaps the secret in for its own host alone.
 func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
 	caPEM, _ := stacktest.ATestServer(t, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
 	aCage(t, serverPolicy())
@@ -109,12 +109,22 @@ func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
 		}
 	})
 
-	t.Run("carries a WebSocket in the subprotocol kubectl exec asks for", func(t *testing.T) {
-		_, err := probe(home, "ws", url(fixture.EchoHost, "/ws"))
+	// The probe's exec stands in for kubectl until an e2e test runs kubectl against a cluster
+	t.Run("carries kubectl exec's subprotocol and channels through the interception", func(t *testing.T) {
+		_, err := probe(home, "exec", url(fixture.EchoHost, "/exec"))
 
-		// Require the subprotocol and the message back
+		// Require the subprotocol both ways and the input back on the output channel
 		if err != nil {
-			t.Errorf("WebSocket through the proxy = %v, want the subprotocol and the message back", err)
+			t.Errorf("exec through the interception = %v, want the subprotocol and the input back", err)
+		}
+	})
+
+	t.Run("carries kubectl exec's subprotocol and channels through a plain tunnel", func(t *testing.T) {
+		_, err := probe(home, "exec", url(fixture.MirrorHost, "/exec"))
+
+		// Require the subprotocol both ways and the input back on the output channel
+		if err != nil {
+			t.Errorf("exec through a plain tunnel = %v, want the subprotocol and the input back", err)
 		}
 	})
 }
