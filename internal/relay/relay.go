@@ -84,16 +84,24 @@ type Handler func(ctx context.Context, c net.Conn)
 type Relay struct {
 	transport Transport
 
-	mu       sync.Mutex
-	handlers map[Service]Handler
-	started  bool
-	stopping bool
-	conns    map[net.Conn]struct{}
+	mu        sync.Mutex
+	handlers  map[Service]Handler
+	started   bool
+	stopping  bool
+	conns     map[net.Conn]struct{}
+	listening chan struct{}
 }
 
 // New makes a relay over the transport, before it handles any service.
 func New(t Transport) *Relay {
-	return &Relay{transport: t, handlers: map[Service]Handler{}, conns: map[net.Conn]struct{}{}}
+	return &Relay{
+		transport: t, handlers: map[Service]Handler{}, conns: map[net.Conn]struct{}{}, listening: make(chan struct{}),
+	}
+}
+
+// Listening closes once Serve listens for every handled service, so a connection to any of them finds its listener.
+func (r *Relay) Listening() <-chan struct{} {
+	return r.listening
 }
 
 // Handle hands the service's connections to the handler.
@@ -131,7 +139,8 @@ func (r *Relay) Forward(s Service, dial func(context.Context) (net.Conn, error))
 	})
 }
 
-// Serve listens for every handled service until the context ends, then closes what it carries and returns.
+// Serve listens for every handled service until the context ends, then closes what it carries and returns. A service
+// that fails to listen at the start ends it with that failure.
 func (r *Relay) Serve(ctx context.Context) error {
 	r.mu.Lock()
 	// Turn away a relay that has served already
@@ -143,10 +152,16 @@ func (r *Relay) Serve(ctx context.Context) error {
 	handlers := maps.Clone(r.handlers)
 	r.mu.Unlock()
 
+	listeners, err := r.listen(handlers)
+	// Hand back a service that fails to listen at the start
+	if err != nil {
+		return err
+	}
+	close(r.listening)
 	var wg sync.WaitGroup
-	// Listen for each service on its own
+	// Serve each service on its own
 	for s, h := range handlers {
-		wg.Go(func() { r.serve(ctx, &wg, s, h) })
+		wg.Go(func() { r.serve(ctx, &wg, listeners[s], s, h) })
 	}
 	<-ctx.Done()
 	r.closeAll()
@@ -154,21 +169,31 @@ func (r *Relay) Serve(ctx context.Context) error {
 	return nil
 }
 
-// serve listens for one service, and listens again whenever its listener ends, until the context ends.
-func (r *Relay) serve(ctx context.Context, wg *sync.WaitGroup, s Service, h Handler) {
+// listen opens a listener for every service, and closes the ones it opened once one fails.
+func (r *Relay) listen(handlers map[Service]Handler) (map[Service]net.Listener, error) {
+	listeners := make(map[Service]net.Listener, len(handlers))
+	// Open each service's listener
+	for s := range handlers {
+		l, err := r.transport.Listen(s)
+		// Close what is open and hand back the service that fails
+		if err != nil {
+			// Close each listener opened so far
+			for _, open := range listeners {
+				_ = open.Close()
+			}
+			return nil, fmt.Errorf("listen for %s: %w", s, err)
+		}
+		listeners[s] = l
+	}
+	return listeners, nil
+}
+
+// serve takes connections on the service's first listener, and listens again whenever a listener ends, until the
+// context ends.
+func (r *Relay) serve(ctx context.Context, wg *sync.WaitGroup, l net.Listener, s Service, h Handler) {
 	var wait time.Duration
 	// Keep the service listening until the relay stops
-	for ctx.Err() == nil {
-		l, err := r.transport.Listen(s)
-		// Wait a growing while before trying again when the service fails to listen
-		if err != nil {
-			wait = grow(wait)
-			// Stop when the relay stops while waiting
-			if !pause(ctx, wait) {
-				return
-			}
-			continue
-		}
+	for {
 		// Start the waits afresh after a listener that carried a connection, or wait longer after one that stayed idle
 		if r.accept(ctx, wg, l, h) {
 			wait = 0
@@ -178,6 +203,29 @@ func (r *Relay) serve(ctx context.Context, wg *sync.WaitGroup, s Service, h Hand
 		// Stop when the relay stops while waiting
 		if !pause(ctx, wait) {
 			return
+		}
+		l = r.relisten(ctx, s, wait)
+		// Stop when the relay stops before the service listens again
+		if l == nil {
+			return
+		}
+	}
+}
+
+// relisten opens the service's listener again, waiting a growing while after each failure, and hands back nil once the
+// context ends first.
+func (r *Relay) relisten(ctx context.Context, s Service, wait time.Duration) net.Listener {
+	// Try again until the service listens or the relay stops
+	for {
+		l, err := r.transport.Listen(s)
+		// Hand back the listener once the service listens
+		if err == nil {
+			return l
+		}
+		wait = grow(wait)
+		// Stop when the relay stops while waiting
+		if !pause(ctx, wait) {
+			return nil
 		}
 	}
 }

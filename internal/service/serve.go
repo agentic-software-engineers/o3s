@@ -39,9 +39,12 @@ type Options struct {
 	Upstream dns.Upstream
 	// Dial reaches an address the proxy checked, and a plain dialer does where it is empty.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// Listening hears once every socket of the cage and of the builds listens, where the options name it.
+	Listening func()
 }
 
-// Serve runs the proxy and the DNS behind the relay with a live view of the home's files, until the context ends.
+// Serve runs the proxy and the DNS behind the relay with a live view of the home's files, until the context ends. A
+// socket that fails to listen at the start ends it with that failure.
 func Serve(ctx context.Context, o Options) error {
 	// Discard the log lines while the options leave the log empty
 	if o.Log == nil {
@@ -57,32 +60,51 @@ func Serve(ctx context.Context, o Options) error {
 	if err != nil {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
-	g, ctx := errgroup.WithContext(ctx)
-	// Serve the cage on its own transport
-	g.Go(func() error {
-		return servePhase(ctx, o, live.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
-	})
-	// Serve the builds on theirs where the options name one
+	run, closeRun := phase(o, live.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
+	defer closeRun()
+	relays := []*relay.Relay{run}
+	// Serve the builds on a transport of their own where the options name one
 	if o.Build != nil {
+		build, closeBuild := phase(o, live.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
+		defer closeBuild()
+		relays = append(relays, build)
+	}
+	g, ctx := errgroup.WithContext(ctx)
+	// Serve each phase behind its own relay
+	for _, r := range relays {
+		g.Go(func() error { return r.Serve(ctx) })
+	}
+	// Tell the caller once every relay listens, where the options ask for it
+	if o.Listening != nil {
 		g.Go(func() error {
-			return servePhase(ctx, o, live.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
+			// Wait for each relay in turn
+			for _, r := range relays {
+				// Go on once the relay listens, or stop once the service ends first
+				select {
+				case <-r.Listening():
+				case <-ctx.Done():
+					return nil
+				}
+			}
+			o.Listening()
+			return nil
 		})
 	}
 	return g.Wait()
 }
 
-// servePhase runs one phase's proxy and DNS behind a relay of their own, until the context ends.
-func servePhase(ctx context.Context, o Options, policy Phase, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) error {
+// phase makes one phase's proxy and DNS behind a relay of their own, and hands back the relay with what closes the
+// proxy once the relay is done.
+func phase(o Options, policy Phase, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log,
 		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secret,
 	})
-	defer p.Close()
 	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log})
 	r := relay.New(t)
 	_ = r.Handle(proxyService, p.Handle)
 	_ = r.Handle(dnsService, d.Handle)
-	return r.Serve(ctx)
+	return r, func() { _ = p.Close() }
 }
 
 // loadCA reads the CA's key pair from its file.
