@@ -53,7 +53,9 @@ release:
   prerelease: auto
   # Name the release by its tag, the name release-please gives the draft
   name_template: "{{ .Tag }}"
-  # Upload into the draft release-please created, and publish it once every file is in place
+  # Upload into the draft release-please created, and keep it a draft for the publish workflow, which publishes it once
+  # every file of the release is in place
+  draft: true
   use_existing_draft: true
   extra_files:
     - glob: ./install.sh

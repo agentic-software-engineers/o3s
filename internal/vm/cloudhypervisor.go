@@ -83,7 +83,15 @@ var (
 	ErrNoKVM = errors.New("this machine's user lacks read and write access to /dev/kvm, which runs the home's VM on Linux")
 	// ErrAbsent marks a VM that is yet to be created.
 	ErrAbsent = errors.New("the VM is yet to be created")
+	// errUnpinned marks an architecture versions.env pins no hypervisor or firmware for.
+	errUnpinned = errors.New("versions.env pins no hypervisor or firmware for this architecture")
 )
+
+// pin is a download versions.env pins, where it lives and the checksum it carries.
+type pin struct {
+	url string
+	sum string
+}
 
 // CloudHypervisor runs each home's VM in a hypervisor process of its own, which keeps running after o3s ends, with
 // vsock as the VM's one device to the host.
@@ -578,25 +586,45 @@ func (c CloudHypervisor) imageURL() (string, error) {
 		return "file://" + abs, err
 	}
 	folder, err := release.Folder(c.Version)
-	return folder + "/o3s-vm-" + runtime.GOARCH + ".raw.zst", err
+	return folder + "/" + imageName(runtime.GOARCH), err
 }
 
-// hypervisor hands back the pinned hypervisor and its firmware, downloaded once into the data folder.
+// imageName names the packed base image a release publishes for an architecture.
+func imageName(arch string) string {
+	return "o3s-vm-" + arch + ".raw.zst"
+}
+
+// hypervisor hands back the pinned hypervisor and its firmware for this machine's architecture, downloaded once into
+// the data folder.
 func hypervisor(ctx context.Context) (string, string, error) {
-	pins := Versions()
-	arch := strings.ToUpper(runtime.GOARCH)
-	url, ok := pins["CLOUD_HYPERVISOR_"+arch]
-	// Turn away an architecture the pins lack
-	if !ok {
-		return "", "", fmt.Errorf("versions.env pins no hypervisor for %s", runtime.GOARCH)
+	binary, firmware, err := hypervisorPins(Versions(), runtime.GOARCH)
+	// Hand back an architecture the pins lack
+	if err != nil {
+		return "", "", err
 	}
-	binary, err := pinned(ctx, url, pins["CLOUD_HYPERVISOR_"+arch+"_SHA256"], 0o700)
+	binaryPath, err := pinned(ctx, binary.url, binary.sum, 0o700)
 	// Hand back a hypervisor out of reach
 	if err != nil {
 		return "", "", err
 	}
-	firmware, err := pinned(ctx, pins["CLOUD_HYPERVISOR_FIRMWARE"], pins["CLOUD_HYPERVISOR_FIRMWARE_SHA256"], 0o600)
-	return binary, firmware, err
+	firmwarePath, err := pinned(ctx, firmware.url, firmware.sum, 0o600)
+	return binaryPath, firmwarePath, err
+}
+
+// hypervisorPins picks the hypervisor and the firmware the pins name for an architecture.
+func hypervisorPins(pins map[string]string, arch string) (pin, pin, error) {
+	var picked [2]pin
+	// Take the hypervisor and then its firmware, each by its name and the architecture
+	for i, name := range []string{"CLOUD_HYPERVISOR", "CLOUD_HYPERVISOR_FIRMWARE"} {
+		key := name + "_" + strings.ToUpper(arch)
+		url, ok := pins[key]
+		// Turn away an architecture the pins lack
+		if !ok {
+			return pin{}, pin{}, fmt.Errorf("%w: %s for %s", errUnpinned, key, arch)
+		}
+		picked[i] = pin{url: url, sum: pins[key+"_SHA256"]}
+	}
+	return picked[0], picked[1], nil
 }
 
 // pinned hands back a pinned download in the data folder, below the release it comes from, fetching it the first
