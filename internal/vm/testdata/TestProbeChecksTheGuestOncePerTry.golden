@@ -1,0 +1,9 @@
+probes:
+  # Hold the start until the container engine answers and the runtime the cage runs under is up, each try one bounded
+  # check that the VM manager repeats
+  - script: |
+      #!/bin/sh
+      set -eu
+      timeout 30 docker info >/dev/null 2>&1
+      systemctl is-active --quiet sysbox
+    hint: See "/var/log/cloud-init-output.log" in the guest
