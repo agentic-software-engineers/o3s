@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -182,29 +184,144 @@ func TestTheSchemaTurnsAwayUnknownKeys(t *testing.T) {
 	}
 }
 
-// The schema takes unconfined as the one value of appArmorProfile, the opt-out from the cage's own profile.
-func TestTheSchemaTakesTheAppArmorOptOut(t *testing.T) {
+// The schema and o3s each take both AppArmor profiles, the cage's own and unconfined, and turn away any other.
+func TestTheSchemaAgreesOnTheAppArmorProfile(t *testing.T) {
 	schema := theShippedSchema(t)
+	values := map[string]bool{config.CageProfile: true, config.Unconfined: true, "complain": false}
+	// Hand every value to o3s and to the schema
+	for value, want := range values {
+		t.Run(value, func(t *testing.T) {
+			home := t.TempDir()
+			data := []byte(`{"hosts": [], "stores": [], "appArmorProfile": "` + value + `"}`)
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
 
-	opted := check(t, schema, []byte(`{"stores": [], "hosts": [], "appArmorProfile": "unconfined"}`))
-	other := check(t, schema, []byte(`{"stores": [], "hosts": [], "appArmorProfile": "o3s-cage"}`))
+			schemaErr := check(t, schema, data)
 
-	// Require the opt-out taken and any other value turned away
-	if opted != nil || other == nil {
-		t.Errorf("schema on unconfined = %v, on another value = %v, want it taken and turned away", opted, other)
+			// Require both to take the value exactly where it is one of the two
+			if (o3sErr == nil) != want || (schemaErr == nil) != want {
+				t.Errorf("o3s says %v, schema says %v, want taken = %v", o3sErr, schemaErr, want)
+			}
+		})
 	}
 }
 
-// The schema takes process as the one value of isolation, the opt-out from the home's VM.
-func TestTheSchemaTakesTheIsolationOptOut(t *testing.T) {
+// The schema and o3s each take both isolations, the VM and the process, and turn away any other.
+func TestTheSchemaAgreesOnTheIsolation(t *testing.T) {
 	schema := theShippedSchema(t)
+	values := map[string]bool{config.Process: true, config.VM: true, "container": false}
+	// Hand every value to o3s and to the schema
+	for value, want := range values {
+		t.Run(value, func(t *testing.T) {
+			home := t.TempDir()
+			data := []byte(`{"hosts": [], "stores": [], "isolation": "` + value + `"}`)
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
 
-	opted := check(t, schema, []byte(`{"stores": [], "hosts": [], "isolation": "process"}`))
-	other := check(t, schema, []byte(`{"stores": [], "hosts": [], "isolation": "vm"}`))
+			schemaErr := check(t, schema, data)
 
-	// Require the opt-out taken and any other value turned away
-	if opted != nil || other == nil {
-		t.Errorf("schema on process = %v, on another value = %v, want it taken and turned away", opted, other)
+			// Require both to take the value exactly where it is one of the two
+			if (o3sErr == nil) != want || (schemaErr == nil) != want {
+				t.Errorf("o3s says %v, schema says %v, want taken = %v", o3sErr, schemaErr, want)
+			}
+		})
+	}
+}
+
+// The schema names the default of every setting with a choice of values, the value o3s takes where the file leaves
+// the setting out.
+func TestTheSchemaNamesTheDefaultOfEveryChoice(t *testing.T) {
+	data, _ := os.ReadFile("../home/stack/o3s.schema.json")
+	var doc struct {
+		Properties map[string]struct {
+			Enum    []string `json:"enum"`
+			Default string   `json:"default"`
+		} `json:"properties"`
+	}
+	// Stop when the schema holds invalid JSON
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got := map[string]string{"appArmorProfile": doc.Properties["appArmorProfile"].Default, "isolation": doc.Properties["isolation"].Default}
+
+	want := map[string]string{"appArmorProfile": config.CageProfile, "isolation": config.VM}
+	// Require each default the value o3s takes for a setting left out
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("schema defaults (-want +got):\n%s", diff)
+	}
+}
+
+// keysOf lists the keys of a JSON object in the order the text holds them.
+func keysOf(t *testing.T, data []byte) []string {
+	t.Helper()
+	dec := json.NewDecoder(bytes.NewReader(data))
+	// Stop when the text opens no object
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		t.Fatalf("read an object from %s: %v", data, err)
+	}
+	var keys []string
+	// Take every key and skip past its value
+	for dec.More() {
+		tok, err := dec.Token()
+		// Stop when a key fails to read
+		if err != nil {
+			t.Fatalf("read a key from %s: %v", data, err)
+		}
+		var value json.RawMessage
+		// Stop when a value fails to read
+		if err := dec.Decode(&value); err != nil {
+			t.Fatalf("read a value from %s: %v", data, err)
+		}
+		keys = append(keys, tok.(string))
+	}
+	return keys
+}
+
+// schemaKeys lists the settings the shipped schema names, in the order it names them.
+func schemaKeys(t *testing.T) []string {
+	t.Helper()
+	data, _ := os.ReadFile("../home/stack/o3s.schema.json")
+	var doc struct {
+		Properties json.RawMessage `json:"properties"`
+	}
+	// Stop when the schema holds invalid JSON
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return keysOf(t, doc.Properties)
+}
+
+// The schema names its settings in alphabetical order after the schema's own key, so the reader finds each one.
+func TestTheSchemaSortsItsSettings(t *testing.T) {
+	keys := schemaKeys(t)
+
+	sorted := slices.Sorted(slices.Values(keys[1:]))
+
+	// Require the schema's own key first and the rest sorted
+	if diff := cmp.Diff(append([]string{"$schema"}, sorted...), keys); diff != "" {
+		t.Errorf("schema settings (-want +got):\n%s", diff)
+	}
+}
+
+// Saving writes every setting in the order the schema names it, so the file and its schema read alike.
+func TestSaveWritesTheSchemasOrder(t *testing.T) {
+	home := t.TempDir()
+	c := anUnorderedConfig()
+	c.AppArmorProfile = config.Unconfined
+	c.Isolation = config.Process
+	c.OCSF = true
+	// Stop when the file stays unwritten
+	if err := c.Save(home); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(home, config.File))
+
+	got := keysOf(t, data)
+
+	// Require the file's keys in the schema's order
+	if diff := cmp.Diff(schemaKeys(t), got); diff != "" {
+		t.Errorf("Save() wrote keys (-schema +file):\n%s", diff)
 	}
 }
 

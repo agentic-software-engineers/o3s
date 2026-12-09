@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -39,25 +40,30 @@ var (
 // user is the name in a host's needed-by list for what the user added by hand.
 const user = "user"
 
-// Config is what an o3s home holds, in the order o3s writes it.
+// Config is what an o3s home holds, in the order o3s writes it, the order its schema names the settings in.
 type Config struct {
-	Schema string  `json:"$schema"`
-	Stores []Store `json:"stores"`
-	Hosts  []Host  `json:"hosts"`
-	// AppArmorProfile opts the cage out of its own AppArmor profile where it reads unconfined, for a Docker daemon
-	// that lacks AppArmor.
+	Schema string `json:"$schema"`
+	// AppArmorProfile names the AppArmor profile the cage runs under, its own where it is empty.
 	AppArmorProfile string `json:"appArmorProfile,omitempty"`
-	// Isolation opts the home out of its VM where it reads process, so the stack shares the kernel of the machine it runs on.
+	Hosts           []Host `json:"hosts"`
+	// Isolation names where the stack runs, the home's VM where it is empty.
 	Isolation string `json:"isolation,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
-	OCSF bool `json:"ocsf,omitempty"`
+	OCSF   bool    `json:"ocsf,omitempty"`
+	Stores []Store `json:"stores"`
 }
 
-// Unconfined is the one value of AppArmorProfile, the opt-out from the cage's own profile.
-const Unconfined = "unconfined"
+// The values of AppArmorProfile, the cage's own profile by default, and unconfined for a Docker daemon without AppArmor.
+const (
+	CageProfile = "o3s-cage"
+	Unconfined  = "unconfined"
+)
 
-// Process is the one value of Isolation, the opt-out from the home's VM.
-const Process = "process"
+// The values of Isolation, the home's VM by default, and the process that shares the kernel of the machine it runs on.
+const (
+	Process = "process"
+	VM      = "vm"
+)
 
 // Store is a feature collection the menu offers features from.
 type Store struct {
@@ -134,7 +140,21 @@ func Load(home string) (Config, error) {
 	if err := c.check(); err != nil {
 		return Config{}, fmt.Errorf("%s %w, %w", File, ErrMalformed, err)
 	}
+	c.leaveDefaultsOut()
 	return c, nil
+}
+
+// leaveDefaultsOut clears every setting that holds its default, so a setting named at its default reads and writes as
+// one left out.
+func (c *Config) leaveDefaultsOut() {
+	// Read the cage's own profile as the profile left out
+	if c.AppArmorProfile == CageProfile {
+		c.AppArmorProfile = ""
+	}
+	// Read the home's VM as the isolation left out
+	if c.Isolation == VM {
+		c.Isolation = ""
+	}
 }
 
 // stored is the settings file as o3s reads it, whose hosts may still name who needs them the way an earlier o3s wrote.
@@ -188,13 +208,13 @@ func decode(data []byte) (Config, error) {
 
 // check holds every store and host to the rules o3s writes them by, and names the first that breaks one.
 func (c Config) check() error {
-	// Name an AppArmor profile other than the opt-out
-	if c.AppArmorProfile != "" && c.AppArmorProfile != Unconfined {
-		return fmt.Errorf("appArmorProfile %q, where only %q opts out", c.AppArmorProfile, Unconfined)
+	// Name an AppArmor profile outside the two the cage runs under
+	if !slices.Contains([]string{"", CageProfile, Unconfined}, c.AppArmorProfile) {
+		return fmt.Errorf("appArmorProfile %q, where the cage runs under %q or %q", c.AppArmorProfile, CageProfile, Unconfined)
 	}
-	// Name an isolation other than the opt-out
-	if c.Isolation != "" && c.Isolation != Process {
-		return fmt.Errorf("isolation %q, where only %q opts out", c.Isolation, Process)
+	// Name an isolation outside the two the stack runs in
+	if !slices.Contains([]string{"", Process, VM}, c.Isolation) {
+		return fmt.Errorf("isolation %q, where the stack runs in %q or %q", c.Isolation, Process, VM)
 	}
 	stores := map[string]bool{}
 	// Check every store
@@ -229,6 +249,7 @@ func (c Config) check() error {
 func (c *Config) Save(home string) error {
 	c.Schema = schema
 	c.order()
+	c.leaveDefaultsOut()
 	// Write empty lists as lists, so the shape stays the same
 	if c.Stores == nil {
 		c.Stores = []Store{}

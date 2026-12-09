@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // The stack built from this branch and where the cage's profile lives.
 const (
 	devProject       = "o3s-dev"
-	profileName      = "o3s-cage"
+	profileName      = config.CageProfile
 	kernelPolicy     = "/sys/kernel/security/apparmor/policy/profiles"
 	installedProfile = "/etc/apparmor.d/" + profileName
 )

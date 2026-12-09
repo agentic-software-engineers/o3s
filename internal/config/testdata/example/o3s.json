@@ -1,8 +1,5 @@
 {
   "$schema": "./.devcontainer/o3s.schema.json",
-  "stores": [
-    { "id": "registry.example.com/features" }
-  ],
   "hosts": [
     {
       "name": "example.com",
@@ -29,5 +26,8 @@
         ]
       }
     }
+  ],
+  "stores": [
+    { "id": "registry.example.com/features" }
   ]
 }

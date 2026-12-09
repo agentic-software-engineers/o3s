@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "o3s",
-  "description": "The hosts the cage may reach and the stores it takes features from. o3s writes this file, so edit it through the o3s commands.",
+  "description": "A home's settings: the hosts its cage may reach, the stores it takes features from, and how the cage runs. o3s writes this file, so edit it through the o3s commands.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -9,21 +9,10 @@
       "description": "The schema this file follows.",
       "type": "string"
     },
-    "stores": {
-      "description": "Feature collections the menu offers features from.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["id"],
-        "properties": {
-          "id": {
-            "description": "A feature collection, like ghcr.io/devcontainers/features.",
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      }
+    "appArmorProfile": {
+      "description": "The AppArmor profile the cage runs under: o3s-cage, its own, or unconfined, where the Docker daemon has no AppArmor. Unconfined, the cage keeps its seccomp filter, capabilities and its one way out through the host process, and loses AppArmor's file and mount rules. o3s refuses to start a cage without AppArmor unless this is unconfined.",
+      "enum": ["o3s-cage", "unconfined"],
+      "default": "o3s-cage"
     },
     "hosts": {
       "description": "The allowlist, every host the cage may reach.",
@@ -64,17 +53,30 @@
         }
       }
     },
-    "appArmorProfile": {
-      "description": "Set to unconfined to run the cage without its own AppArmor profile, where the Docker daemon has no AppArmor. The cage keeps its seccomp filter, capabilities and its one way out through the host process, and loses AppArmor's file and mount rules. o3s refuses to start a cage without AppArmor unless this is set.",
-      "enum": ["unconfined"]
-    },
     "isolation": {
-      "description": "Set to process to run the stack straight on this machine's kernel, without the home's VM. The cage keeps its AppArmor profile, seccomp filter, capabilities and its one way out through the host process, and shares the kernel with everything else on the machine. o3s warns on every start while this is set.",
-      "enum": ["process"]
+      "description": "Where the stack runs: vm, inside the home's own VM, or process, straight on this machine's kernel. As a process, the cage keeps its AppArmor profile, seccomp filter, capabilities and its one way out through the host process, and shares the kernel with everything else on the machine. o3s warns on every start while this is process.",
+      "enum": ["process", "vm"],
+      "default": "vm"
     },
     "ocsf": {
       "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
       "type": "boolean"
+    },
+    "stores": {
+      "description": "Feature collections the menu offers features from.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "description": "A feature collection, like ghcr.io/devcontainers/features.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   },
   "$defs": {

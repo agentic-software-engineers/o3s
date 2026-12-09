@@ -8,10 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // profileName is the name the cage's confinement profile carries.
-const profileName = "o3s-cage"
+const profileName = config.CageProfile
 
 var (
 	// mountTable is where the kernel lists its mounts.

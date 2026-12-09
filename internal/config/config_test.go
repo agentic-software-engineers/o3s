@@ -170,7 +170,7 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 	}
 }
 
-// A home keeps its opt-out from AppArmor through a save, and turns away any other profile.
+// A home keeps its opt-out from AppArmor through a save, and turns away a profile outside the two it knows.
 func TestLoadKeepsTheAppArmorOptOut(t *testing.T) {
 	home := t.TempDir()
 	saved := config.New()
@@ -187,7 +187,7 @@ func TestLoadKeepsTheAppArmorOptOut(t *testing.T) {
 		t.Errorf("Load() = %q, %v, want unconfined", loaded.AppArmorProfile, err)
 	}
 	// Stop when the other profile stays unwritten
-	if err := os.WriteFile(filepath.Join(home, config.File), []byte(`{"stores": [], "hosts": [], "appArmorProfile": "o3s-cage"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, config.File), []byte(`{"hosts": [], "stores": [], "appArmorProfile": "complain"}`), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Require any other profile turned away
@@ -196,7 +196,7 @@ func TestLoadKeepsTheAppArmorOptOut(t *testing.T) {
 	}
 }
 
-// A home keeps its opt-out from the VM through a save, and turns away any other isolation.
+// A home keeps its opt-out from the VM through a save, and turns away an isolation outside the two it knows.
 func TestLoadKeepsTheIsolationOptOut(t *testing.T) {
 	home := t.TempDir()
 	saved := config.New()
@@ -213,11 +213,44 @@ func TestLoadKeepsTheIsolationOptOut(t *testing.T) {
 		t.Errorf("Load() = %q, %v, want process", loaded.Isolation, err)
 	}
 	// Stop when the other isolation stays unwritten
-	if err := os.WriteFile(filepath.Join(home, config.File), []byte(`{"stores": [], "hosts": [], "isolation": "vm"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, config.File), []byte(`{"hosts": [], "stores": [], "isolation": "container"}`), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Require any other isolation turned away
 	if _, err := config.Load(home); err == nil {
 		t.Errorf("Load() with another isolation = nil, want an error")
+	}
+}
+
+// A file that names the default of a setting loads and saves as one that leaves the setting out.
+func TestLoadTakesADefaultAsLeftOut(t *testing.T) {
+	named, left := t.TempDir(), t.TempDir()
+	// Stop when the file that names the defaults stays unwritten
+	if err := os.WriteFile(filepath.Join(named, config.File), fmt.Appendf(nil, `{"appArmorProfile": %q, "hosts": [], "isolation": %q, "stores": []}`, config.CageProfile, config.VM), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the file that leaves them out stays unwritten
+	if err := os.WriteFile(filepath.Join(left, config.File), []byte(`{"hosts": [], "stores": []}`), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	fromNamed, namedErr := config.Load(named)
+	fromLeft, leftErr := config.Load(left)
+	_ = fromNamed.Save(named)
+	_ = fromLeft.Save(left)
+
+	// Stop when either file stays unread
+	if namedErr != nil || leftErr != nil {
+		t.Fatalf("Load() = %v and %v, want both read", namedErr, leftErr)
+	}
+	// Require the same settings from both
+	if diff := cmp.Diff(fromLeft, fromNamed); diff != "" {
+		t.Errorf("Load() of the named defaults (-left out +named):\n%s", diff)
+	}
+	namedFile, _ := os.ReadFile(filepath.Join(named, config.File))
+	leftFile, _ := os.ReadFile(filepath.Join(left, config.File))
+	// Require the same file written from both
+	if diff := cmp.Diff(string(leftFile), string(namedFile)); diff != "" {
+		t.Errorf("Save() of the named defaults (-left out +named):\n%s", diff)
 	}
 }
