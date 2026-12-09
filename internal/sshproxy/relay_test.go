@@ -46,6 +46,25 @@ func TestRelayCarriesBothWays(t *testing.T) {
 	}
 }
 
+// A connection the proxy opened itself carries its input to the far side and what comes back to its output, until both
+// sides end.
+func TestCarryCarriesBothWays(t *testing.T) {
+	addr := echoing(t)
+	c, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", addr)
+	// Stop where the far side stays out of reach
+	if err != nil {
+		t.Fatalf("Setup: dial = %v", err)
+	}
+	var out bytes.Buffer
+
+	err = sshproxy.Carry(c, strings.NewReader(fixture.Reply), &out)
+
+	// Require the reply the far side sent back
+	if err != nil || out.String() != fixture.Reply {
+		t.Errorf("Carry = %q, %v, want %q", out.String(), err, fixture.Reply)
+	}
+}
+
 // The relay names an address that stays out of reach.
 func TestRelayReportsAnAddressOutOfReach(t *testing.T) {
 	var lc net.ListenConfig

@@ -22,8 +22,6 @@ type Host struct {
 	KnownHosts string
 	// Proxy is the command that carries a connection to the VM, the program first.
 	Proxy []string
-	// Fdpass marks a proxy that hands SSH the connection it opens and leaves.
-	Fdpass bool
 }
 
 // WriteHost writes the VM's entry to path, readable by its owner alone, with paths in the form every SSH client reads.
@@ -40,10 +38,6 @@ func WriteHost(path string, h Host) error {
 		"  ControlMaster no",
 		"  ControlPath none",
 		"  ProxyCommand " + strings.Join(proxy, " "),
-	}
-	// Let a proxy that hands over its connection leave once it has
-	if h.Fdpass {
-		lines = append(lines, "  ProxyUseFdpass yes")
 	}
 	// Hand back a folder for the entry that fails to appear
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

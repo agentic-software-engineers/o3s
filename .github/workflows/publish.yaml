@@ -100,12 +100,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run test.yaml --repo "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF_NAME}"
 
-  binaries:
+  digests:
+    # read the digest of each tool image the publish job pushed, which the binaries and the VM image pin the stack to
     needs: publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       bridge: ${{ steps.digests.outputs.bridge }}
       nri: ${{ steps.digests.outputs.nri }}
+    steps:
+      # read each digest from the registry, by the tag of this release
+      - name: Read the images' digests
+        id: digests
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for pair in bridge:o3s-bridge nri:o3s-nri; do
+            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+            echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
+            echo "${pair%%:*}=${digest}" >> "${GITHUB_OUTPUT}"
+          done
+
+  binaries:
+    # build on macOS, which builds the macOS binaries with cgo and signs them with the virtualization entitlement
+    needs: digests
+    runs-on: macos-26
     permissions:
       contents: write
       id-token: write
@@ -123,18 +143,6 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # read the digest of each tool image the publish job pushed, which the binaries pin the stack to
-      - name: Read the images' digests
-        id: digests
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          for pair in bridge:o3s-bridge nri:o3s-nri; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
-            echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
-            echo "${pair%%:*}=${digest}" >> "${GITHUB_OUTPUT}"
-          done
-
       # build the binaries and their checksums, each carrying the tool images' digests, and attach them to the release
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -142,8 +150,8 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          O3S_BRIDGE_DIGEST: ${{ steps.digests.outputs.bridge }}
-          O3S_NRI_DIGEST: ${{ steps.digests.outputs.nri }}
+          O3S_BRIDGE_DIGEST: ${{ needs.digests.outputs.bridge }}
+          O3S_NRI_DIGEST: ${{ needs.digests.outputs.nri }}
 
       # sign the provenance of every binary, so a download can be checked against this build
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -153,7 +161,7 @@ jobs:
   vm-image:
     # build the base image a home's VM boots from with the release's o3s and the pinned cage for each architecture, boot
     # it where the runner offers KVM, and attach it with its checksum and its package list
-    needs: [binaries, cage]
+    needs: [binaries, cage, digests]
     strategy:
       fail-fast: false
       matrix:
@@ -178,10 +186,10 @@ jobs:
       attestations: write
     env:
       ARCH: ${{ matrix.arch }}
-      BRIDGE_DIGEST: ${{ needs.binaries.outputs.bridge }}
+      BRIDGE_DIGEST: ${{ needs.digests.outputs.bridge }}
       CAGE_IMAGE: ${{ needs.cage.outputs.image }}
       GH_TOKEN: ${{ github.token }}
-      NRI_DIGEST: ${{ needs.binaries.outputs.nri }}
+      NRI_DIGEST: ${{ needs.digests.outputs.nri }}
       TAG: ${{ github.ref_name }}
     steps:
       # check out the image's definition

@@ -1,4 +1,4 @@
-//go:build integration && linux
+//go:build integration && (linux || darwin)
 
 // Package vm_test boots a home's VM in the real hypervisor, from the base image the run names.
 package vm_test
@@ -26,6 +26,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // guestUser is the user the base image gives SSH to.
@@ -53,6 +54,47 @@ func anO3s(t *testing.T) string {
 		t.Fatalf("Setup: go build = %v\n%s", err, out)
 	}
 	return path
+}
+
+// keepingTheVMsLogs copies the VM's logs, its console's among them, into a folder by the test's name in the folder the
+// run names, where the test fails, ahead of the VM's removal.
+func keepingTheVMsLogs(t *testing.T, name string) {
+	t.Helper()
+	t.Cleanup(func() {
+		logs := os.Getenv(stacktest.FailureLogsSetting)
+		// Leave a passing test or a run that names no folder as it is
+		if !t.Failed() || logs == "" {
+			return
+		}
+		folder := filepath.Join(logs, strings.ReplaceAll(t.Name(), "/", "-"))
+		files, _ := vm.Logs(name)
+		// Note a folder for the logs that fails to appear
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Logf("keep the VM's logs: %v", err)
+			return
+		}
+		// Copy each log, noting one that fails to copy
+		for _, file := range files {
+			data, err := os.ReadFile(file)
+			// Note a log that fails to read
+			if err != nil {
+				t.Logf("keep the VM's log %s: %v", file, err)
+				continue
+			}
+			_ = os.WriteFile(filepath.Join(folder, filepath.Base(file)), data, 0o600)
+		}
+	})
+}
+
+// bootTimes reads how long each stage of the guest's last boot took, as systemd sums them up.
+func bootTimes(t *testing.T, d vm.Driver, name string) string {
+	t.Helper()
+	out, err := guest(t, d, name, "systemd-analyze", "time")
+	// Name a sum the guest fails to give
+	if err != nil {
+		return fmt.Sprintf("%v: %s", err, out)
+	}
+	return strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 }
 
 // started starts the VM, which returns once the guest says it is up, and hands back how long that took.
@@ -83,10 +125,11 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := vm.CloudHypervisor{Proxy: anO3s(t)}
+	d := aDriver(t)
 	name := fixture.VMName
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	keepingTheVMsLogs(t, name)
 	created := time.Now()
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
@@ -96,6 +139,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 
 	stopServing := servingTheCage(t, d.Vsock(name))
 	t.Logf("start to ready: %s", started(t, d, name).Round(time.Second))
+	t.Logf("boot: %s", bootTimes(t, d, name))
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
 	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
@@ -113,6 +157,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	grown.CPUs++
 	resizeErr := d.Create(t.Context(), grown)
 	t.Logf("start again to ready: %s", started(t, d, name).Round(time.Second))
+	t.Logf("boot again: %s", bootTimes(t, d, name))
 	again, _ := d.Status(t.Context(), name)
 	_, againErr := guest(t, d, name, "true")
 	cpus, cpusErr := guest(t, d, name, "nproc")
@@ -205,10 +250,11 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := vm.CloudHypervisor{Proxy: anO3s(t)}
+	d := aDriver(t)
 	name := fixture.VMName
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	keepingTheVMsLogs(t, name)
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
 		t.Fatalf("Create() = %v", err)

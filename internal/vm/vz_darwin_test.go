@@ -1,0 +1,228 @@
+package vm
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+)
+
+// aVMProcess starts a process that stands for the VM's process, named by its command and folder as the VM's process
+// is, which ends at a termination signal where it heeds one, records it in the VM's folder, and ends it with the test.
+// Its channel closes once the process ends.
+func aVMProcess(t *testing.T, dir string, heedsTerm bool) (*exec.Cmd, chan struct{}) {
+	t.Helper()
+	script := "trap '' TERM; while sleep 1; do :; done"
+	// Let the process end at a termination signal where it heeds one
+	if heedsTerm {
+		script = "trap 'exit 0' TERM; while sleep 1; do :; done"
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", script, "o3s", runCommand, dir)
+	// Stop when the process fails to start
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	ended := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(ended)
+	}()
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	_ = os.WriteFile(filepath.Join(dir, pidFile), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+	// Hand the process over once it reads as the VM's process
+	for !running(cmd.Process.Pid, dir) {
+		time.Sleep(time.Millisecond)
+	}
+	return cmd, ended
+}
+
+// The framework boots the VM from its disk, its data disk known to the guest by its serial and a read-only seed, with
+// its EFI store, its machine identifier and its console's log in the VM's folder.
+func TestVZSpecBootsFromTheVMsFolder(t *testing.T) {
+	dir := filepath.Join(fixture.HomeDir, fixture.VMName)
+	m := Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory + 1, Disk: fixture.VMDisk, Data: fixture.VMData}
+
+	got, err := json.MarshalIndent(newVZSpec(dir, m), "", "  ")
+
+	// Stop when the spec fails to write down
+	if err != nil {
+		t.Fatalf("json.MarshalIndent() = %v", err)
+	}
+	golden.RequireEqual(t, string(got)+"\n")
+}
+
+// A VM yet to be created reads as absent.
+func TestVZStatusOfAMissingVMIsAbsent(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as absent
+	if err != nil || got != "Absent" {
+		t.Errorf("Status() = %q, %v, want Absent", got, err)
+	}
+}
+
+// A VM whose process is gone reads as stopped, and the record of the process that is gone goes too.
+func TestVZStatusOfAStalePIDFileIsStopped(t *testing.T) {
+	dir := aVM(t)
+	cmd, ended := aVMProcess(t, dir, true)
+	_ = cmd.Process.Kill()
+	<-ended
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	_, gone := os.Stat(filepath.Join(dir, pidFile))
+	// Require the VM read as stopped and the record removed
+	if err != nil || got != "Stopped" || !errors.Is(gone, fs.ErrNotExist) {
+		t.Errorf("Status() = %q, %v, record %v, want Stopped and the record removed", got, err, gone)
+	}
+}
+
+// A VM whose process runs reads as running.
+func TestVZStatusOfARunningVMIsRunning(t *testing.T) {
+	dir := aVM(t)
+	aVMProcess(t, dir, true)
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as running
+	if err != nil || got != "Running" {
+		t.Errorf("Status() = %q, %v, want Running", got, err)
+	}
+}
+
+// A VM whose guest powers off once asked stops there, its record removed.
+func TestVZStopAsksTheGuestToPowerOff(t *testing.T) {
+	dir := aVM(t)
+	_, ended := aVMProcess(t, dir, true)
+
+	err := VZ{grace: time.Minute, settle: time.Minute}.Stop(t.Context(), fixture.VMName)
+
+	_, left := os.Stat(filepath.Join(dir, pidFile))
+	// Require the process ended
+	select {
+	case <-ended:
+	case <-time.After(time.Minute):
+		t.Errorf("Stop() left the VM's process running")
+	}
+	// Require the record removed
+	if err != nil || !errors.Is(left, fs.ErrNotExist) {
+		t.Errorf("Stop() = %v, record %v, want a clean stop and the record removed", err, left)
+	}
+}
+
+// A VM whose guest keeps running once asked has its process killed.
+func TestVZStopKillsAVMThatKeepsRunning(t *testing.T) {
+	dir := aVM(t)
+	_, ended := aVMProcess(t, dir, false)
+
+	err := VZ{grace: time.Millisecond, settle: 5 * time.Second}.Stop(t.Context(), fixture.VMName)
+
+	_, left := os.Stat(filepath.Join(dir, pidFile))
+	// Require the process ended
+	select {
+	case <-ended:
+	case <-time.After(time.Minute):
+		t.Errorf("Stop() left the VM's process running")
+	}
+	// Require the record removed
+	if err != nil || !errors.Is(left, fs.ErrNotExist) {
+		t.Errorf("Stop() = %v, record %v, want a clean stop and the record removed", err, left)
+	}
+}
+
+// errRefused is the fake guest's answer to a request to power off that it refuses.
+var errRefused = errors.New("the guest refuses to power off")
+
+// fakeVZ stands for a VM the framework runs: a guest that powers off at a request where it takes one, and a framework
+// that stops it at once when told to.
+type fakeVZ struct {
+	dir      string
+	takes    bool
+	stopped  chan error
+	requests chan struct{}
+	forced   chan struct{}
+}
+
+// aFakeVZ makes a fake VM whose guest takes a request to power off or refuses it, with its device's sockets in a short
+// folder.
+func aFakeVZ(t *testing.T, takes bool) *fakeVZ {
+	t.Helper()
+	return &fakeVZ{dir: sockettest.Dir(t), takes: takes, stopped: make(chan error, 1), requests: make(chan struct{}, 1), forced: make(chan struct{}, 1)}
+}
+
+// Listen takes the guest's connections to a port on a socket of its own.
+func (f *fakeVZ) Listen(port uint32) (net.Listener, error) {
+	return (&net.ListenConfig{}).Listen(context.Background(), "unix", filepath.Join(f.dir, strconv.Itoa(int(port))))
+}
+
+// Connect finds every guest port unserved.
+func (f *fakeVZ) Connect(context.Context, uint32) (net.Conn, error) {
+	return nil, errRefused
+}
+
+// RequestStop powers the guest off where it takes the request, and refuses it otherwise.
+func (f *fakeVZ) RequestStop() error {
+	f.requests <- struct{}{}
+	// Refuse the request where the guest is yet to take one
+	if !f.takes {
+		return errRefused
+	}
+	f.stopped <- nil
+	return nil
+}
+
+// Stop ends the VM at once.
+func (f *fakeVZ) Stop() error {
+	f.forced <- struct{}{}
+	f.stopped <- nil
+	return nil
+}
+
+// Stopped hands over the VM's end.
+func (f *fakeVZ) Stopped() <-chan error { return f.stopped }
+
+// A guest that powers off once asked ends the run at its own power off.
+func TestRunVZEndsAtTheGuestsPowerOff(t *testing.T) {
+	f := aFakeVZ(t, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard)
+
+	// Require a clean end after one request, the framework left idle
+	if err != nil || len(f.requests) != 1 || len(f.forced) != 0 {
+		t.Errorf("runVZ() = %v, requests %d, forced %d, want a clean end, one request and no forced stop", err, len(f.requests), len(f.forced))
+	}
+}
+
+// A guest that refuses the request keeps its VM running through the grace, and the framework stops the VM at its end.
+func TestRunVZStopsAGuestThatRefusesTheRequest(t *testing.T) {
+	f := aFakeVZ(t, false)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var log bytes.Buffer
+
+	err := runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Millisecond, &log)
+
+	// Require a clean end through a forced stop, with the refusal in the log
+	if err != nil || len(f.forced) != 1 || !strings.Contains(log.String(), errRefused.Error()) {
+		t.Errorf("runVZ() = %v, forced %d, log %q, want a clean end through one forced stop and the refusal logged", err, len(f.forced), log.String())
+	}
+}

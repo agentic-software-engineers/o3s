@@ -77,6 +77,39 @@ jobs:
       - name: Check the installer
         run: shellcheck install.sh
 
+  goreleaser-sign:
+    # build the macOS binaries as a release builds them, and check each carries the virtualization entitlement and runs
+    # from the oldest macOS the release names
+    runs-on: macos-26
+    steps:
+      # check out the release config, the code and the entitlements it signs with
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names, free of any cache another workflow could have written, as a release
+      # builds with it
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # build and sign the macOS binaries the way a release does
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.5
+          args: build --snapshot --clean --id o3s-darwin
+
+      # require a valid signature, the virtualization entitlement and the oldest macOS on each binary
+      - name: Check the signatures
+        run: |
+          for binary in dist/o3s-darwin_darwin_*/o3s; do
+            codesign --verify --strict "${binary}"
+            codesign --display --entitlements "${binary}.plist" --xml "${binary}"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.virtualization' "${binary}.plist")" = true
+            vtool -show-build "${binary}" | grep -Eq 'minos 13\.0$'
+          done
+
   go-test:
     runs-on: ubuntu-latest
     steps:

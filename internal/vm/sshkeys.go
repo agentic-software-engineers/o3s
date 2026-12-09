@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package vm
 
@@ -99,7 +99,6 @@ func writeSSHConfig(dir, name, proxy string) error {
 		Key:        filepath.Join(folder, userKeyFile),
 		KnownHosts: filepath.Join(folder, knownHostsFile),
 		Proxy:      []string{proxy, "ssh-proxy", name},
-		Fdpass:     true,
 	})
 }
 

@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package vm
 
@@ -13,6 +13,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // Each VM gets a key of its own for its user, which the host keeps for itself, and a host key the host pins before
@@ -46,7 +47,7 @@ func TestKeysPinTheGuestBeforeItsFirstBoot(t *testing.T) {
 	}
 }
 
-// A VM's SSH entry reaches the guest's user through this o3s, which hands SSH its connection, with the pinned key alone.
+// A VM's SSH entry reaches the guest's user through this o3s, which carries SSH's connection, with the pinned key alone.
 func TestSSHConfigReachesTheGuestThroughO3s(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), fixture.VMName)
 
@@ -61,7 +62,6 @@ func TestSSHConfigReachesTheGuestThroughO3s(t *testing.T) {
 		"  UserKnownHostsFile \"" + filepath.Join(dir, sshFolder, knownHostsFile) + "\"\n",
 		"  HostKeyAlias " + fixture.VMName + "\n",
 		"  ProxyCommand \"" + fixture.LogFile + "\" ssh-proxy " + fixture.VMName + "\n",
-		"  ProxyUseFdpass yes\n",
 	}
 	// Require every line that reaches and pins the guest
 	for _, line := range want {
@@ -93,7 +93,7 @@ func TestSSHArgsKeepEachWordWhole(t *testing.T) {
 // aReadyListener listens where a starting VM tells the host it is up.
 func aReadyListener(t *testing.T) (net.Listener, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "ready.sock")
+	path := filepath.Join(sockettest.Dir(t), "ready.sock")
 	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	// Stop when the socket fails to appear
 	if err != nil {
