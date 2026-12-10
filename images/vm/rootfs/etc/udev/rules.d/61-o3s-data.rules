@@ -1,0 +1,5 @@
+# Name the home's data disk the same on every hypervisor, where the guest mounts it
+# Cloud Hypervisor gives the disk the serial o3s-data
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="o3s-data", SYMLINK+="disk/o3s-data"
+# HCS puts the disk alone on the SCSI controller of this bus ID, which internal/vm/hcsdoc.go names
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNELS=="0110f83b-de10-5172-a266-78bca56bf50a", SYMLINK+="disk/o3s-data"

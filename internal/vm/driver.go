@@ -1,5 +1,3 @@
-//go:build unix
-
 package vm
 
 import (
@@ -23,7 +21,7 @@ type Driver interface {
 	Stop(ctx context.Context, name string) error
 	// Delete stops the VM and removes every file it has.
 	Delete(ctx context.Context, name string) error
-	// Vsock is the host side of the VM's vsock device, beside whose socket the host serves each port.
+	// Vsock is the host side of the VM's vsock device, on which the host serves each port and reaches the guest's.
 	Vsock(name string) relay.VsockHost
 }
 
@@ -38,6 +36,3 @@ type Machine struct {
 	// Data is the size of the disk that holds the home's data, in bytes, the default where empty. The disk only grows.
 	Data int64
 }
-
-// CloudHypervisor is a driver on every Unix host system.
-var _ Driver = CloudHypervisor{}

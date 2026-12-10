@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package vm
 
@@ -18,7 +18,7 @@ import (
 // The seed is a disk labeled for the guest's first boot, holding the user's key, the guest's own host key in place of
 // any other, the host name, and the instance it names.
 func TestSeedHoldsTheKeysAndTheHostName(t *testing.T) {
-	path := filepath.Join(t.TempDir(), seedFile)
+	path := filepath.Join(t.TempDir(), seedISO)
 	k := sshKeys{userPublic: fixture.PublicKey, hostPrivate: fixture.Message + "\n", hostPublic: fixture.Reply}
 
 	err := writeSeed(path, Machine{Name: fixture.VMName}, k)

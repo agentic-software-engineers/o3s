@@ -82,7 +82,7 @@ rm -rf /var/lib/containerd /var/lib/docker /var/lib/sysbox
 
 # Mount the data disk, made and grown at boot, and keep the engine's, the runtime's and the home's data on it
 cat >> /etc/fstab <<'FSTAB'
-/dev/disk/by-id/virtio-o3s-data /var/lib/o3s-data ext4 defaults,noatime,nofail,x-systemd.makefs,x-systemd.growfs 0 2
+/dev/disk/o3s-data /var/lib/o3s-data ext4 defaults,noatime,nofail,x-systemd.makefs,x-systemd.growfs 0 2
 /var/lib/o3s-data/containerd /var/lib/containerd none bind,nofail,x-systemd.requires=o3s-data.service 0 0
 /var/lib/o3s-data/docker /var/lib/docker none bind,nofail,x-systemd.requires=o3s-data.service 0 0
 /var/lib/o3s-data/home /home/ubuntu/o3s none bind,nofail,x-systemd.requires=o3s-data.service 0 0

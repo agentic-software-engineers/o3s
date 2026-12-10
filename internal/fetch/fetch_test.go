@@ -85,13 +85,24 @@ func TestChecksumReadsTheFirstField(t *testing.T) {
 	}
 }
 
+// A file's address names its path with forward slashes after the scheme's root, as a path that names its volume
+// does on Windows.
+func TestFileURLNamesTheFilesPath(t *testing.T) {
+	got := fetch.FileURL(filepath.FromSlash(fixture.LogFile))
+
+	// Require the address of the file's path
+	if want := "file://" + fixture.LogFile; got != want {
+		t.Errorf("FileURL() = %q, want %q", got, want)
+	}
+}
+
 // A file address stands in for a download, read from the local disk.
 func TestFileReadsAFileAddress(t *testing.T) {
 	src := filepath.Join(t.TempDir(), fixture.Feature)
 	_ = os.WriteFile(src, []byte(fixture.Message), 0o600)
 	dst := filepath.Join(t.TempDir(), fixture.Feature)
 
-	err := fetch.File(t.Context(), "file://"+src, sum(fixture.Message), dst)
+	err := fetch.File(t.Context(), fetch.FileURL(src), sum(fixture.Message), dst)
 
 	got, _ := os.ReadFile(dst)
 	// Require the file's content in place

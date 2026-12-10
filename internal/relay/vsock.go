@@ -1,6 +1,12 @@
 package relay
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
+
+// defaultWait is how long a connection into a VM waits for the VM to take it when the transport leaves the time empty.
+const defaultWait = 5 * time.Second
 
 // The vsock ports on which the host serves each service to a VM, one for each, above the ports only a privileged
 // process may take.

@@ -1,11 +1,13 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package vm
 
 import (
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -31,8 +33,8 @@ func TestKeysPinTheGuestBeforeItsFirstBoot(t *testing.T) {
 	private, _ := os.ReadFile(filepath.Join(dir, sshFolder, userKeyFile))
 	signer, parseErr := ssh.ParsePrivateKey(private)
 	info, _ := os.Stat(filepath.Join(dir, sshFolder, userKeyFile))
-	// Require the user's key kept to its owner, matching the key the guest accepts
-	if err != nil || parseErr != nil || info.Mode().Perm() != 0o600 || string(ssh.MarshalAuthorizedKey(signer.PublicKey())) != k.userPublic+"\n" {
+	// Require the user's key matching the key the guest accepts, kept to its owner where the system knows modes
+	if err != nil || parseErr != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 || string(ssh.MarshalAuthorizedKey(signer.PublicKey())) != k.userPublic+"\n" {
 		t.Errorf("user key = %v, %v, mode %v, want a private key for %q kept to its owner", err, parseErr, info.Mode().Perm(), k.userPublic)
 	}
 	known, _ := os.ReadFile(filepath.Join(dir, sshFolder, knownHostsFile))
@@ -57,9 +59,9 @@ func TestSSHConfigReachesTheGuestThroughO3s(t *testing.T) {
 	want := []string{
 		"Host " + fixture.VMName + "\n",
 		"  User " + guestUser + "\n",
-		"  IdentityFile \"" + filepath.Join(dir, sshFolder, userKeyFile) + "\"\n",
+		"  IdentityFile \"" + filepath.ToSlash(filepath.Join(dir, sshFolder, userKeyFile)) + "\"\n",
 		"  StrictHostKeyChecking yes\n",
-		"  UserKnownHostsFile \"" + filepath.Join(dir, sshFolder, knownHostsFile) + "\"\n",
+		"  UserKnownHostsFile \"" + filepath.ToSlash(filepath.Join(dir, sshFolder, knownHostsFile)) + "\"\n",
 		"  HostKeyAlias " + fixture.VMName + "\n",
 		"  ProxyCommand \"" + fixture.LogFile + "\" ssh-proxy " + fixture.VMName + "\n",
 	}
@@ -124,7 +126,7 @@ func TestAwaitReadyTakesTheReadyLine(t *testing.T) {
 	l, path := aReadyListener(t)
 	go say(t, path, fixture.Message, "ready")
 
-	err := awaitReady(t.Context(), l, make(chan struct{}), t.TempDir(), time.Minute)
+	err := awaitReady(t.Context(), l, make(chan struct{}), endedTooSoon, time.Minute)
 
 	// Require the VM counted as up
 	if err != nil {
@@ -132,17 +134,23 @@ func TestAwaitReadyTakesTheReadyLine(t *testing.T) {
 	}
 }
 
-// A hypervisor that ends before its VM is up ends the wait.
-func TestAwaitReadyEndsWithTheHypervisor(t *testing.T) {
+// errEnded is the reason a VM in a test gives for its end.
+var errEnded = errors.New("the VM ended")
+
+// endedTooSoon names the end of a VM in a test.
+func endedTooSoon() error { return errEnded }
+
+// A VM that ends before it is up ends the wait with the VM's own reason.
+func TestAwaitReadyEndsWithTheVM(t *testing.T) {
 	l, _ := aReadyListener(t)
 	ended := make(chan struct{})
 	close(ended)
 
-	err := awaitReady(t.Context(), l, ended, t.TempDir(), time.Minute)
+	err := awaitReady(t.Context(), l, ended, endedTooSoon, time.Minute)
 
-	// Require the wait to end in a failure
-	if err == nil {
-		t.Errorf("awaitReady() = nil, want the hypervisor's end")
+	// Require the VM's reason
+	if !errors.Is(err, errEnded) {
+		t.Errorf("awaitReady() = %v, want %v", err, errEnded)
 	}
 }
 
@@ -150,7 +158,7 @@ func TestAwaitReadyEndsWithTheHypervisor(t *testing.T) {
 func TestAwaitReadyEndsWhenTheTimeRunsOut(t *testing.T) {
 	l, _ := aReadyListener(t)
 
-	err := awaitReady(t.Context(), l, make(chan struct{}), t.TempDir(), time.Millisecond)
+	err := awaitReady(t.Context(), l, make(chan struct{}), endedTooSoon, time.Millisecond)
 
 	// Require the wait to end in a failure
 	if err == nil {

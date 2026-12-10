@@ -67,6 +67,9 @@ type CloudHypervisor struct {
 // Native is the driver this host system runs a home's VM with.
 type Native = CloudHypervisor
 
+// CloudHypervisor is a driver on Linux.
+var _ Driver = CloudHypervisor{}
+
 // Check names what this host lacks to run the VMs: KVM open to the user.
 func (CloudHypervisor) Check() error {
 	// Name KVM where the user lacks it
@@ -130,7 +133,7 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	if err := awaitRunning(ctx, dir, ended); err != nil {
 		return err
 	}
-	return awaitReady(ctx, ready, ended, dir, readyTimeout)
+	return awaitReady(ctx, ready, ended, func() error { return endedEarly(dir) }, readyTimeout)
 }
 
 // Exec runs a command in the VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
