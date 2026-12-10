@@ -23,11 +23,6 @@ export DEBIAN_FRONTEND=noninteractive
 # The pinned releases, shared with the VM manager's template
 . "${payload}/versions.env"
 
-# Read the Ubuntu archive at its pinned moment, so every build installs the same packages, naming the moment on every
-# source so the build stops at a source that lacks it
-cp /etc/apt/sources.list.d/ubuntu.sources /root/ubuntu.sources
-sed -i "/^Types:/a Snapshot: ${UBUNTU_SNAPSHOT}" /etc/apt/sources.list.d/ubuntu.sources
-
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
 systemctl daemon-reload

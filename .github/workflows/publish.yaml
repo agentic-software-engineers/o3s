@@ -152,7 +152,7 @@ jobs:
 
   vm-image:
     # build the base image a home's VM boots from with the release's o3s and the pinned cage, boot it, and attach it with
-    # its checksum
+    # its checksum and its package list
     needs: [binaries, cage]
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -203,11 +203,12 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
 
-      # attach the image and its checksum to the release
+      # attach the image, its checksum and its package list to the release
       - name: Attach the image
         run: |
           gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst.sha256"
+            "${RUNNER_TEMP}/image/o3s-vm-amd64.packages.txt" "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" \
+            "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst.sha256"
 
   smoke:
     needs: [binaries, cage]

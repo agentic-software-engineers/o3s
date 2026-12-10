@@ -13,7 +13,8 @@
 #        machine installs o3s from. Each image is an archive docker load reads, or the
 #        reference of a published image to pull: the cage and the images it mounts its tools
 #        from. Writes the sparse raw disk, compressed with zstd, and its checksum into the out
-#        dir as o3s-vm-amd64.raw.zst and .sha256.
+#        dir as o3s-vm-amd64.raw.zst and .sha256, and the packages the image holds, each with
+#        its version, as o3s-vm-amd64.packages.txt.
 #
 # SEE ALSO
 #        provision.sh, seal.sh, check.sh, internal/vm/versions.env, .github/workflows/vm-image.yaml
@@ -83,8 +84,16 @@ if ! grep -q 'o3s-image: sealed' "${work}/console.log"; then
 	exit 1
 fi
 
+# List the packages the sealed image holds, each with its version, read from the package database on its root
+# filesystem, so two builds compare by their lists
+root_start=$(partx -g -n 1 -o START "${work}/${name}")
+mkdir -p "${work}/dpkg" "${out}"
+debugfs -R "dump /var/lib/dpkg/status ${work}/dpkg/status" "${work}/${name}?offset=$((root_start * 512))"
+dpkg-query --admindir "${work}/dpkg" -W -f '${db:Status-Abbrev}${binary:Package}\t${Version}\n' |
+	sed -n 's/^ii *//p' | sort > "${out}/o3s-vm-amd64.packages.txt"
+test -s "${out}/o3s-vm-amd64.packages.txt"
+
 # Compress the disk, its holes kept for the copy that unpacks it, and write its checksum
-mkdir -p "${out}"
 zstd -q -T0 -12 -f "${work}/${name}" -o "${out}/${name}.zst"
 (cd "${out}" && sha256sum "${name}.zst" > "${name}.zst.sha256")
 du -h --apparent-size "${work}/${name}"
