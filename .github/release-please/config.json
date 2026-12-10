@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.6.0/schemas/config.json",
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.12.0/schemas/config.json",
   "release-type": "simple",
   "include-v-in-tag": true,
   "include-v-in-release-name": true,
@@ -14,6 +14,7 @@
   "draft": true,
   "force-tag-creation": true,
   "pull-request-title-pattern": "chore(repo): release${component} ${version}",
+  "include-commit-authors": true,
   "changelog-sections": [
     { "type": "feat", "section": "Features" },
     { "type": "fix", "section": "Bug Fixes" },
