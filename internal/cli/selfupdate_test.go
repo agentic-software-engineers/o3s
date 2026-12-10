@@ -24,7 +24,7 @@ func binaryAt(version string) string {
 // aReleasePage serves releases: the stable one /latest names, and every version the feed lists, each with its binary and checksums.
 func aReleasePage(t *testing.T, stable string, versions ...string) {
 	t.Helper()
-	asset := "o3s-linux-" + runtime.GOARCH
+	asset := "o3s-" + runtime.GOOS + "-" + runtime.GOARCH
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /o3s/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/o3s/releases/tag/v"+stable, http.StatusFound)

@@ -51,9 +51,17 @@ func base() string {
 	return "https://github.com/" + Repo + "/releases"
 }
 
-// Asset is the name a release gives the binary for this host.
-func Asset() string {
-	return "o3s-linux-" + runtime.GOARCH
+// goos and goarch are the system and architecture this binary runs on, which a test sets to play another host.
+var goos, goarch = runtime.GOOS, runtime.GOARCH
+
+// HostAsset is the name a release gives the binary for this host's own system and architecture.
+func HostAsset() string {
+	return "o3s-" + goos + "-" + goarch
+}
+
+// GuestAsset is the name a release gives the binary for a Linux guest of this host's architecture, the one its VM runs.
+func GuestAsset() string {
+	return "o3s-linux-" + goarch
 }
 
 // Latest reads the newest release's version from where the releases page redirects.
@@ -78,10 +86,11 @@ func Latest(ctx context.Context) (string, error) {
 	return strings.TrimPrefix(tag, "v"), nil
 }
 
-// Fetch downloads a release's binary for this host into a folder and checks it against the release's checksums.
+// Fetch downloads a release's binary for this host's own system into a folder and checks it against the release's checksums.
 func Fetch(ctx context.Context, version, dir string) (string, error) {
+	asset := HostAsset()
 	url := base() + "/download/v" + version + "/"
-	data, err := get(ctx, url+Asset())
+	data, err := get(ctx, url+asset)
 	// Hand back a binary that fails to download
 	if err != nil {
 		return "", err
@@ -91,17 +100,17 @@ func Fetch(ctx context.Context, version, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	want, ok := checksum(sums, Asset())
+	want, ok := checksum(sums, asset)
 	// Turn away a release whose checksums lack the binary
 	if !ok {
-		return "", fmt.Errorf("checksums.txt of %s names no %s", version, Asset())
+		return "", fmt.Errorf("checksums.txt of %s names no %s", version, asset)
 	}
 	sum := sha256.Sum256(data)
 	// Turn away a binary whose checksum differs
 	if hex.EncodeToString(sum[:]) != want {
-		return "", fmt.Errorf("%s of %s %w", Asset(), version, ErrChecksum)
+		return "", fmt.Errorf("%s of %s %w", asset, version, ErrChecksum)
 	}
-	target := filepath.Join(dir, Asset())
+	target := filepath.Join(dir, asset)
 	return target, atomicfile.Write(target, data, 0o755)
 }
 
@@ -130,7 +139,7 @@ func Bundle(ctx context.Context, folder, dir string) error {
 		return err
 	}
 	// Copy and check every file the install needs
-	for _, name := range []string{Asset(), "install.sh"} {
+	for _, name := range []string{GuestAsset(), "install.sh"} {
 		data, err := get(ctx, folder+"/"+name)
 		// Hand back a file that fails to download
 		if err != nil {

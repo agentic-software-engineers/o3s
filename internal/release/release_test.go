@@ -9,8 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -23,27 +26,48 @@ const latest = fixture.NewerVersion
 const binary = "#!/bin/sh\necho o3s version " + latest + "\n"
 
 // asset is the name the release gives this host's binary.
-var asset = "o3s-linux-" + runtime.GOARCH
+var asset = "o3s-" + runtime.GOOS + "-" + runtime.GOARCH
 
-// aRelease serves a releases page whose newest is the latest release, with checksums that match its binary until
-// tampered with.
+// guest is the name the release gives the binary of a Linux VM on this host.
+var guest = "o3s-linux-" + runtime.GOARCH
+
+// macOS and macOSGuest are the binaries of an Apple silicon host and of the Linux VM it runs.
+const (
+	macOS      = "o3s-darwin-arm64"
+	macOSGuest = "o3s-linux-arm64"
+)
+
+// binaryOf stands in for the latest release's binary under an asset's name, each one telling its system apart.
+func binaryOf(name string) string {
+	return binary + "# " + name + "\n"
+}
+
+// aRelease serves a releases page whose newest is the latest release, with the binaries of this host and of an Apple
+// silicon host and its VM, and checksums that match them until tampered with.
 func aRelease(t *testing.T, tampered bool) {
 	t.Helper()
-	sum := sha256.Sum256([]byte(binary))
-	digest := hex.EncodeToString(sum[:])
-	// Break the checksum where the test plays a tampered download
-	if tampered {
-		digest = strings.Repeat("0", 64)
-	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/tag/v"+latest, http.StatusFound)
 	})
-	mux.HandleFunc("GET /download/v"+latest+"/"+asset, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(binary))
-	})
+	var sums strings.Builder
+	// Serve every binary once with its line in the checksums
+	for _, name := range slices.Compact(slices.Sorted(slices.Values([]string{asset, guest, macOS, macOSGuest}))) {
+		data := binaryOf(name)
+		sum := sha256.Sum256([]byte(data))
+		digest := hex.EncodeToString(sum[:])
+		// Break the checksum where the test plays a tampered download
+		if tampered {
+			digest = strings.Repeat("0", 64)
+		}
+		sums.WriteString(digest + "  " + name + "\n")
+		mux.HandleFunc("GET /download/v"+latest+"/"+name, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(data))
+		})
+	}
+	sums.WriteString(strings.Repeat("1", 64) + "  install.sh\n")
 	mux.HandleFunc("GET /download/v"+latest+"/checksums.txt", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(digest + "  " + asset + "\n" + strings.Repeat("1", 64) + "  install.sh\n"))
+		_, _ = w.Write([]byte(sums.String()))
 	})
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
@@ -74,8 +98,28 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	}
 	data, err := os.ReadFile(path)
 	// Require the release's binary
-	if err != nil || string(data) != binary {
+	if err != nil || string(data) != binaryOf(asset) {
 		t.Errorf("Fetch() wrote %q, %v, want the release's binary", data, err)
+	}
+}
+
+// A macOS host updates to the release's macOS binary, the one its own system runs.
+func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
+	release.AHost(t, "darwin", "arm64")
+	aRelease(t, false)
+
+	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+
+	// Stop when the download fails
+	if err != nil {
+		t.Fatalf("Fetch() = %v", err)
+	}
+	data, err := os.ReadFile(path)
+	got := []string{filepath.Base(path), string(data)}
+	want := []string{macOS, binaryOf(macOS)}
+	// Require the macOS binary under its own name
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("Fetch() = %v (-want +got):\n%s", err, diff)
 	}
 }
 
@@ -204,10 +248,10 @@ func TestFolderOfARelease(t *testing.T) {
 	}
 }
 
-// A bundle copies the binary and install.sh from a local folder, and turns away a file that differs from the checksums.
-func TestBundleChecksEveryFile(t *testing.T) {
+// aFolder lays out release files with their checksums in a local folder and hands back the folder.
+func aFolder(t *testing.T, files map[string]string) string {
+	t.Helper()
 	src := t.TempDir()
-	files := map[string]string{asset: binary, "install.sh": "#!/bin/sh\n"}
 	var sums strings.Builder
 	// Lay out every release file with its checksum
 	for name, data := range files {
@@ -222,6 +266,12 @@ func TestBundleChecksEveryFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src, "checksums.txt"), []byte(sums.String()), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+	return src
+}
+
+// A bundle copies the binary and install.sh from a local folder, and turns away a file that differs from the checksums.
+func TestBundleChecksEveryFile(t *testing.T) {
+	src := aFolder(t, map[string]string{guest: binary, "install.sh": "#!/bin/sh\n"})
 	dst := t.TempDir()
 
 	err := release.Bundle(t.Context(), "file://"+filepath.ToSlash(src), dst)
@@ -231,7 +281,7 @@ func TestBundleChecksEveryFile(t *testing.T) {
 		t.Fatalf("Bundle() = %v", err)
 	}
 	// Require every file in place
-	for _, name := range []string{asset, "install.sh", "checksums.txt"} {
+	for _, name := range []string{guest, "install.sh", "checksums.txt"} {
 		// Name a file the bundle left out
 		if _, err := os.Stat(filepath.Join(dst, name)); err != nil {
 			t.Errorf("bundle lacks %s: %v", name, err)
@@ -244,5 +294,30 @@ func TestBundleChecksEveryFile(t *testing.T) {
 	// Require a tampered file turned away
 	if err := release.Bundle(t.Context(), "file://"+filepath.ToSlash(src), t.TempDir()); !errors.Is(err, release.ErrChecksum) {
 		t.Errorf("Bundle() with a tampered install.sh = %v, want ErrChecksum", err)
+	}
+}
+
+// The bundle a macOS host installs into its VM carries the Linux binary the VM runs.
+func TestBundleOfAMacOSHostCarriesTheLinuxBinary(t *testing.T) {
+	release.AHost(t, "darwin", "arm64")
+	src := aFolder(t, map[string]string{macOS: binaryOf(macOS), macOSGuest: binaryOf(macOSGuest), "install.sh": "#!/bin/sh\n"})
+	dst := t.TempDir()
+
+	err := release.Bundle(t.Context(), "file://"+filepath.ToSlash(src), dst)
+
+	// Stop when the bundle fails
+	if err != nil {
+		t.Fatalf("Bundle() = %v", err)
+	}
+	entries, err := os.ReadDir(dst)
+	var got []string
+	// Name every file the bundle holds
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	want := []string{"checksums.txt", "install.sh", macOSGuest}
+	// Require the Linux binary in place of the host's own
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("Bundle() wrote %v (-want +got):\n%s", err, diff)
 	}
 }
