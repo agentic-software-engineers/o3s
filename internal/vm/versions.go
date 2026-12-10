@@ -32,9 +32,17 @@ func Versions() map[string]string {
 	return v
 }
 
-// Template is the machine every home's VM boots from, with every pinned release filled in.
+// sysboxFSRestart starts Sysbox's filesystem service again when a start of it fails, a guest file every VM carries.
+//
+//go:embed rootfs/etc/systemd/system/sysbox-fs.service.d/restart.conf
+var sysboxFSRestart string
+
+// Template is the machine every home's VM boots from, with every pinned release and shared guest file filled in.
 func Template() ([]byte, error) {
-	return fill(template, Versions())
+	values := Versions()
+	// Indent the guest file's lines to the depth of the template's content block
+	values["SYSBOX_FS_RESTART"] = strings.ReplaceAll(strings.TrimRight(sysboxFSRestart, "\r\n"), "\n", "\n      ")
+	return fill(template, values)
 }
 
 // fill puts each pinned release where the template names it, and turns away a name the releases lack.

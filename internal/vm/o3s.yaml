@@ -40,6 +40,11 @@ provision:
     content: |
       @@SYSBOX_AMD64_SHA256@@  sysbox-ce_@@SYSBOX_VERSION@@.linux_amd64.deb
       @@SYSBOX_ARM64_SHA256@@  sysbox-ce_@@SYSBOX_VERSION@@.linux_arm64.deb
+  # Start Sysbox's filesystem service again when a start of it fails, from the guest file every VM carries
+  - mode: data
+    path: /etc/systemd/system/sysbox-fs.service.d/restart.conf
+    content: |
+      @@SYSBOX_FS_RESTART@@
   # Install the pinned Sysbox runtime, checked against its checksum, which runs the cage in a user namespace of its own
   - mode: system
     script: |

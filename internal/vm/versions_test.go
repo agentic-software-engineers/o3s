@@ -32,6 +32,32 @@ func TestProbeChecksTheGuestOncePerTry(t *testing.T) {
 	golden.RequireEqual(t, "probes:\n"+probes)
 }
 
+// The runtime's filesystem service starts again when a start of it fails, from the guest file every VM carries.
+func TestRuntimeFilesystemStartsAgainWhenAStartFails(t *testing.T) {
+	machine, err := Template()
+	// Stop when the template fails to fill
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	_, rest, found := strings.Cut(strings.ReplaceAll(string(machine), "\r\n", "\n"), "    path: /etc/systemd/system/sysbox-fs.service.d/restart.conf\n")
+	var dropIn []string
+	// Keep the lines of the entry, which sit deeper than the next entry
+	for line := range strings.SplitSeq(rest, "\n") {
+		// Stop at the first line of the next entry
+		if !strings.HasPrefix(line, "    ") {
+			break
+		}
+		dropIn = append(dropIn, line)
+	}
+
+	// Require a drop-in that restarts the service on failure
+	want := []string{"    content: |", "      # Start the service again when a start of it fails, so the runtime still comes up", "      [Service]", "      Restart=on-failure", "      RestartSec=1"}
+	if diff := cmp.Diff(want, dropIn); !found || diff != "" {
+		t.Errorf("Template() holds the drop-in %v (-want +got):\n%s", found, diff)
+	}
+}
+
 // The pinned releases read past comments and blank lines.
 func TestVersionsReadPastCommentsAndBlankLines(t *testing.T) {
 	got := Versions()
