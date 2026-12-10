@@ -16,19 +16,8 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
-
-// socketDir hands a test a short folder for sockets, since a socket's path has to fit the kernel's small limit.
-func socketDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the folder fails to appear
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
-}
 
 // socketTransport is a transport whose services listen on Unix sockets at paths it names.
 type socketTransport interface {
@@ -53,7 +42,7 @@ func TestSocketTransportsHoldTheContract(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			holdsTransportContract(t, func(t *testing.T) dialer {
 				t.Helper()
-				return layout(socketDir(t))
+				return layout(sockettest.Dir(t))
 			})
 		})
 	}
@@ -88,7 +77,7 @@ func TestUnixListenRemovesAStaleSocket(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(socketDir(t))
+			u := layout(sockettest.Dir(t))
 			stale, err := net.ListenUnix("unix", &net.UnixAddr{Name: u.Path(relay.DNS), Net: "unix"})
 			// Stop when the stale socket fails to appear
 			if err != nil {
@@ -113,7 +102,7 @@ func TestUnixListenRefusesALiveSocket(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(socketDir(t))
+			u := layout(sockettest.Dir(t))
 			first, err := u.Listen(relay.SSH)
 			// Stop when the first listener fails to listen
 			if err != nil {
@@ -136,7 +125,7 @@ func TestUnixListenRefusesALongPath(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(filepath.Join(socketDir(t), strings.Repeat("d", 120)))
+			u := layout(filepath.Join(sockettest.Dir(t), strings.Repeat("d", 120)))
 
 			_, err := u.Listen(relay.Proxy)
 
@@ -153,7 +142,7 @@ func TestUnixListenRefusesAnUnknownService(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(socketDir(t))
+			u := layout(sockettest.Dir(t))
 
 			_, err := u.Listen(relay.Service(fixture.AbsentName))
 
@@ -170,7 +159,7 @@ func TestUnixListenOpensTheSocketToOwnerAndGroup(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(socketDir(t))
+			u := layout(sockettest.Dir(t))
 			l, err := u.Listen(relay.Proxy)
 			// Stop when the service fails to listen
 			if err != nil {
@@ -190,9 +179,9 @@ func TestUnixListenOpensTheSocketToOwnerAndGroup(t *testing.T) {
 
 // When the cage's end closes its writing side, the target reads to its end and its reply still comes back.
 func TestRelayPassesAHalfClose(t *testing.T) {
-	u := relay.Unix{Dir: socketDir(t)}
+	u := relay.Unix{Dir: sockettest.Dir(t)}
 	var lc net.ListenConfig
-	target, err := lc.Listen(t.Context(), "unix", filepath.Join(socketDir(t), "target.sock"))
+	target, err := lc.Listen(t.Context(), "unix", filepath.Join(sockettest.Dir(t), "target.sock"))
 	// Stop when the target fails to listen
 	if err != nil {
 		t.Fatalf("Setup: target Listen = %v", err)
@@ -231,7 +220,7 @@ func TestServeListensAgainAfterTheSocketGoes(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(socketDir(t))
+			u := layout(sockettest.Dir(t))
 			r := relay.New(u)
 			_ = r.Handle(relay.Proxy, answering(fixture.Reply))
 			serving(t, r)
@@ -254,7 +243,7 @@ func TestUnixListenKeepsTheSocketThroughCleanUps(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
-			u := layout(socketDir(t))
+			u := layout(sockettest.Dir(t))
 			l, err := u.Listen(relay.DNS)
 			// Stop when the service fails to listen
 			if err != nil {

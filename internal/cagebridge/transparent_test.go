@@ -16,6 +16,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // clientHello is the first record a TLS client sends for the name.
@@ -80,7 +81,7 @@ func transparent(t *testing.T, l net.Listener, sock string, port int) {
 
 // A TLS connection tunnels to the name its ClientHello carries, at the port it was aimed at, with its bytes intact.
 func TestTransparentTunnelsTLSToItsServerName(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	hello := clientHello(t, fixture.Host)
 	target := make(chan string, 1)
 	echoProxy(t, sock, target, len(hello))
@@ -100,7 +101,7 @@ func TestTransparentTunnelsTLSToItsServerName(t *testing.T) {
 
 // A plain HTTP request tunnels to the host its Host header names, at the port it was aimed at.
 func TestTransparentTunnelsHTTPToItsHost(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	request := "GET / HTTP/1.1\r\nHost: " + fixture.Host + "\r\n\r\n"
 	target := make(chan string, 1)
 	echoProxy(t, sock, target, len(request))
@@ -120,7 +121,7 @@ func TestTransparentTunnelsHTTPToItsHost(t *testing.T) {
 
 // A connection that names no host closes before the bridge asks the proxy for a tunnel.
 func TestTransparentClosesAConnectionThatNamesNoHost(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	target := make(chan string, 1)
 	echoProxy(t, sock, target, 1)
 	l := loopback(t, "127.0.0.1")
@@ -143,7 +144,7 @@ func TestTransparentClosesAConnectionThatNamesNoHost(t *testing.T) {
 
 // A tunnel the proxy refuses closes the connection.
 func TestTransparentClosesATunnelTheProxyRefuses(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	unixServer(t, sock, func(c net.Conn) {
 		_, _ = http.ReadRequest(bufio.NewReader(c))
 		_, _ = io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")

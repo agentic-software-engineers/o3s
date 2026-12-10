@@ -7,32 +7,20 @@ import (
 	"errors"
 	"io"
 	"net"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
-
-// shortSocketDir hands a test a short folder, since a socket's path has to fit the kernel's small limit.
-func shortSocketDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the folder fails to appear
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
-}
 
 // farEnd stands in for the host: it reads each connection to its end, hands what it read to the channel and answers
 // with the reply.
 func farEnd(t *testing.T) (string, <-chan string) {
 	t.Helper()
-	path := filepath.Join(shortSocketDir(t), "host.sock")
+	path := filepath.Join(sockettest.Dir(t), "host.sock")
 	var lc net.ListenConfig
 	l, err := lc.Listen(t.Context(), "unix", path)
 	// Stop when the stand-in fails to listen
@@ -109,7 +97,7 @@ func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
 	for _, s := range []relay.Service{relay.BuildDNS, relay.BuildProxy, relay.DNS, relay.Proxy} {
 		t.Run(string(s), func(t *testing.T) {
 			path, got := farEnd(t)
-			cageDir, buildDir := shortSocketDir(t), shortSocketDir(t)
+			cageDir, buildDir := sockettest.Dir(t), sockettest.Dir(t)
 			asked := forwarding(t, cageDir, buildDir, func(ctx context.Context) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", path)
@@ -139,8 +127,8 @@ func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
 
 // A connection whose host stays out of reach ends at once, so the cage asks again.
 func TestForwardEndsAConnectionTheHostRefuses(t *testing.T) {
-	dir := shortSocketDir(t)
-	forwarding(t, dir, shortSocketDir(t), func(context.Context) (net.Conn, error) { return nil, errors.New(fixture.Reply) })
+	dir := sockettest.Dir(t)
+	forwarding(t, dir, sockettest.Dir(t), func(context.Context) (net.Conn, error) { return nil, errors.New(fixture.Reply) })
 	c := cageConn(t, dir, relay.Proxy)
 
 	_, err := c.Read(make([]byte, 1))

@@ -33,6 +33,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // resolver answers every name with the fixture's address.
@@ -48,18 +49,6 @@ type nameservers struct{}
 
 // Nameservers hands back an empty list.
 func (nameservers) Nameservers() ([]string, error) { return nil, nil }
-
-// socketDir hands a test a short folder for sockets, since a socket's path has to fit the kernel's small limit.
-func socketDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the folder fails to appear
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
-}
 
 // switchOCSF turns the setting that writes every decision to the audit file on.
 func (h aHome) switchOCSF(t *testing.T) {
@@ -112,8 +101,8 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 	_ = os.WriteFile(caFile, certtest.PEM(t, ca), 0o600)
 	upstreamRoots := x509.NewCertPool()
 	upstreamRoots.AddCert(upstream.Certificate())
-	dir := socketDir(t)
-	buildDir := socketDir(t)
+	dir := sockettest.Dir(t)
+	buildDir := sockettest.Dir(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	listening := make(chan struct{})

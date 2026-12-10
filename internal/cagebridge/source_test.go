@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // sourceProxy is a proxy on the socket that records the source each request names, and answers a CONNECT with a tunnel
@@ -48,7 +49,7 @@ func proxied(t *testing.T, l net.Listener, sock string, from func(net.Conn) stri
 
 // A redirected connection's tunnel names the container it comes from.
 func TestTransparentNamesTheSource(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	sources := make(chan string, 1)
 	sourceProxy(t, sock, sources)
 	l := loopback(t, "127.0.0.1")
@@ -72,7 +73,7 @@ func TestProxiedNamesTheSourceOfATunnel(t *testing.T) {
 	// Ask from every source
 	for label, tt := range tests {
 		t.Run(label, func(t *testing.T) {
-			sock := filepath.Join(socketDir(t), "proxy.sock")
+			sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 			sources := make(chan string, 1)
 			sourceProxy(t, sock, sources)
 			l := loopback(t, "127.0.0.1")
@@ -91,7 +92,7 @@ func TestProxiedNamesTheSourceOfATunnel(t *testing.T) {
 
 // A plain request through the proxy port goes on as it is, whatever its source.
 func TestProxiedLeavesAPlainRequestAsItIs(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	sources := make(chan string, 1)
 	sourceProxy(t, sock, sources)
 	l := loopback(t, "127.0.0.1")

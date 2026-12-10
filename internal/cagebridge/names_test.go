@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // typedQuery builds a DNS query for the name and record type.
@@ -53,7 +54,7 @@ func naming(t *testing.T, sock string, at net.IP) net.PacketConn {
 
 // The proxy's name resolves to the cage's address on the asker's network, with no trip to the socket.
 func TestProxyNameAnswersTheAddressFacingTheAsker(t *testing.T) {
-	pc := naming(t, filepath.Join(socketDir(t), "dns.sock"), net.ParseIP(fixture.Gateway))
+	pc := naming(t, filepath.Join(sockettest.Dir(t), "dns.sock"), net.ParseIP(fixture.Gateway))
 
 	m := askUDP(t, pc, typedQuery(t, fixture.HeldName, dnsmessage.TypeA))
 
@@ -70,7 +71,7 @@ func TestProxyNameAnswersTheAddressFacingTheAsker(t *testing.T) {
 
 // Another record type for the proxy's name comes back empty and successful, so a resolver takes the address alone.
 func TestProxyNameAnswersOtherTypesEmpty(t *testing.T) {
-	pc := naming(t, filepath.Join(socketDir(t), "dns.sock"), net.ParseIP(fixture.Gateway))
+	pc := naming(t, filepath.Join(sockettest.Dir(t), "dns.sock"), net.ParseIP(fixture.Gateway))
 
 	m := askUDP(t, pc, typedQuery(t, fixture.HeldName, dnsmessage.TypeAAAA))
 
@@ -82,7 +83,7 @@ func TestProxyNameAnswersOtherTypesEmpty(t *testing.T) {
 
 // Every other name goes on to the socket.
 func TestProxyNamePassesOtherNamesOn(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "dns.sock")
+	sock := filepath.Join(sockettest.Dir(t), "dns.sock")
 	dnsServer(t, sock, 300)
 	pc := naming(t, sock, net.ParseIP(fixture.Gateway))
 
