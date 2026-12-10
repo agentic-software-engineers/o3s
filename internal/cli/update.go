@@ -77,7 +77,7 @@ func newUpdate() *cobra.Command {
 			// Restart the stack where the allowlist changed
 			if hosts {
 				// Hand back a stack that fails to restart
-				if err := restartStack(cmd, dir); err != nil {
+				if err := restartStack(cmd); err != nil {
 					return err
 				}
 			}

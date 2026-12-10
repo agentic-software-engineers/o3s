@@ -1,0 +1,11 @@
+# A change on a home whose host process runs takes effect at once, from the home's folder and from any other
+exec o3s host start
+exec o3s firewall add $HOST
+stdout '^The host process applies the change$'
+mkdir elsewhere
+cd elsewhere
+exec o3s firewall rm $HOST --yes
+stdout '^The host process applies the change$'
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
