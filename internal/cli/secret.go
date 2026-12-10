@@ -21,7 +21,7 @@ import (
 // newSecret builds the commands that show, store and remove the values the proxy injects.
 func newSecret() *cobra.Command {
 	s := group("secret", "Show, store or remove the values the proxy injects", showSecrets)
-	s.AddCommand(newSecretAdd(), newSecretRm())
+	s.AddCommand(edits(newSecretAdd()), edits(newSecretRm()))
 	return s
 }
 

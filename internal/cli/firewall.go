@@ -22,7 +22,7 @@ func newFirewall() *cobra.Command {
 		return showFirewall(cmd, asJSON)
 	})
 	fw.Flags().BoolVar(&asJSON, "json", false, "write the allowed hosts as JSON")
-	fw.AddCommand(newFirewallAdd(), newFirewallRm(), newFirewallPrune())
+	fw.AddCommand(edits(newFirewallAdd()), edits(newFirewallRm()), edits(newFirewallPrune()))
 	return fw
 }
 

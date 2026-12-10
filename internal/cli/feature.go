@@ -23,7 +23,7 @@ import (
 // and the stores they come from.
 func newFeature() *cobra.Command {
 	f := group("feature", "Show, add, configure, order or remove the features the cage installs", showFeatures)
-	f.AddCommand(newFeatureAdd(), newFeatureConfigure(), newFeatureOrder(), newFeatureRm(), newStore())
+	f.AddCommand(edits(newFeatureAdd()), edits(newFeatureConfigure()), edits(newFeatureOrder()), edits(newFeatureRm()), newStore())
 	return f
 }
 

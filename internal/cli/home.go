@@ -2,11 +2,15 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/homeview"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // newHome builds the commands that show the homes this machine keeps.
@@ -16,8 +20,36 @@ func newHome() *cobra.Command {
 		Short: "Show the homes this machine keeps, each by its name",
 		Args:  usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHomeLs())
+	c.AddCommand(newHomeLs(), newHomeReceive())
 	return c
+}
+
+// newHomeReceive builds the command that runs inside a home's VM and takes in the view of the home's files its host
+// pushes on stdin, recording the home as one whose files the host owns.
+func newHomeReceive() *cobra.Command {
+	return &cobra.Command{
+		Use:    "receive <name>",
+		Short:  "Take in the files of a home its host pushes into this VM, on stdin",
+		Hidden: true,
+		Args:   usage(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			// Turn away a name outside the rules a home's name follows
+			if !homes.ValidName(args[0]) {
+				return fmt.Errorf("%w: name the home with up to 32 lowercase letters, digits, dashes and underscores, led by a letter or digit", ErrUsage)
+			}
+			user, err := os.UserHomeDir()
+			// Hand back a user's home folder that stays unknown
+			if err != nil {
+				return err
+			}
+			r := homes.Record{Name: args[0], Path: filepath.Join(user, paths.FilesFolder), Guest: true}
+			// Hand back a view that fails to land
+			if err := homeview.Receive(cmd.InOrStdin(), homeview.Place{Home: r.Path, Proxy: paths.Proxy()}); err != nil {
+				return err
+			}
+			return homes.Save(r)
+		},
+	}
 }
 
 // newHomeLs builds the command that lists every home this machine keeps, with where it runs and where it stands.

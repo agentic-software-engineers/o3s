@@ -65,6 +65,10 @@ func newInit() *cobra.Command {
 			if isNew && skipVM {
 				r.Engine = homes.Process
 			}
+			// Ready the stack of a home its host pushed into this VM, the host keeping what it owns
+			if r.Guest {
+				return stage(cmd, r)
+			}
 			// Make the home whose VM a driver runs, its files kept on this machine
 			if r.Driven() {
 				return initDriven(cmd, r)
@@ -365,14 +369,34 @@ func own(cmd *cobra.Command, r homes.Record) error {
 }
 
 // prepare readies the host for a home whose stack runs on this machine: what this machine owns for the home, the
-// cage's confinement and the values compose reads, the stack's name among them.
+// machine the stack runs on, and the host process the cage reaches the internet through.
 func prepare(cmd *cobra.Command, r homes.Record) error {
-	dir := r.Path
-	out := cmd.OutOrStdout()
 	// Hand back what this machine owns for the home, where it fails to appear
 	if err := own(cmd, r); err != nil {
 		return err
 	}
+	// Hand back a machine that fails to ready itself for the stack
+	if err := stage(cmd, r); err != nil {
+		return err
+	}
+	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
+	if os.Getenv(hostSetting) != hostSkip {
+		info, err := ensureHost(cmd, r)
+		// Hand back a host process that stays silent
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "The host process runs, pid %d\n", info.PID)
+	}
+	waiting(cmd.ErrOrStderr(), r.Path)
+	return nil
+}
+
+// stage readies the machine a home's stack runs on: the cage's confinement and limits, the values compose reads, the
+// stack's name among them, and the renewal of a cage made from an earlier stack.
+func stage(cmd *cobra.Command, r homes.Record) error {
+	dir := r.Path
+	out := cmd.OutOrStdout()
 	// Name a home that runs outside its VM on every start
 	if c, err := config.Load(dir); err == nil && c.Isolation == config.Process {
 		warn(cmd.ErrOrStderr(), `the home runs without its VM, remove "isolation" from o3s.json to go back to the secure default`)
@@ -421,21 +445,7 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 	if err != nil {
 		return err
 	}
-	// Hand back a cage whose stack stays unread
-	if err := renew(cmd, dir, digest); err != nil {
-		return err
-	}
-	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
-	if os.Getenv(hostSetting) != hostSkip {
-		info, err := ensureHost(cmd, r)
-		// Hand back a host process that stays silent
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "The host process runs, pid %d\n", info.PID)
-	}
-	waiting(cmd.ErrOrStderr(), dir)
-	return nil
+	return renew(cmd, dir, digest)
 }
 
 // renew removes a stopped cage made from another stack than the one a cage made now comes from, its volumes kept, so

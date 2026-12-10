@@ -1,0 +1,47 @@
+# A host's home, whose view the host pushes into the home's VM
+exec o3s init --dangerously-skip-vm --name host
+viewof $WORK/o3s-host $WORK/.local/state/o3s/proxy/ca.crt $WORK/view.tar
+cp $WORK/.local/state/o3s/proxy/ca.crt $WORK/host.crt
+
+# The VM takes the view into its home folder, with the host's marker and the proxy's certificate, and records the home
+# as one whose files the host owns
+stdin view.tar
+exec o3s home receive o3s
+cmp $WORK/o3s/o3s.json $WORK/o3s-host/o3s.json
+cmp $WORK/o3s/.devcontainer/compose.yaml $WORK/o3s-host/.devcontainer/compose.yaml
+cmp $WORK/.local/state/o3s/proxy/ca.crt $WORK/host.crt
+grep '"guest": true' $WORK/.local/state/o3s/homes/o3s/home.json
+exec grep '^O3S_' $WORK/o3s/.devcontainer/.env
+cp stdout $WORK/guest.values
+exec grep '^O3S_MARKER=' $WORK/o3s-host/.devcontainer/.env
+cmp stdout $WORK/guest.values
+
+# init in the VM readies the stack from the view, the cage's sockets where the VM's forward offers them, and leaves the
+# secrets, the CA and the host process to the host
+cd $WORK/o3s
+env O3S_HOST=
+exec o3s init
+! stdout 'CA|host process|Wrote'
+grep '^O3S_SOCKETS=/run/o3s-cage$' .devcontainer/.env
+grep '^O3S_STACK=o3s$' .devcontainer/.env
+exec grep '^O3S_MARKER=' .devcontainer/.env
+cmp stdout $WORK/guest.values
+env O3S_HOST=skip
+
+# The commands that change the home's files turn away inside the VM and name the command for the host
+! exec o3s firewall add $HOST --port 443
+stderr '^error: the host owns this home''s files, run o3s firewall add on the host$'
+! exec o3s feature store add $REGISTRY/features
+stderr 'run o3s feature store add on the host'
+! exec o3s feature order $REGISTRY/features/node $REGISTRY/features/go
+stderr 'run o3s feature order on the host'
+! exec o3s project create $HOST/owner/name
+stderr 'run o3s project create on the host'
+stdin $WORK/token
+! exec o3s secret add EXAMPLE_TOKEN
+stderr 'run o3s secret add on the host'
+exec o3s firewall
+stdout '^HOST'
+
+-- token --
+example-token

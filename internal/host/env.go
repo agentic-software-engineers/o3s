@@ -23,9 +23,12 @@ func Marker(home string) string {
 	return markerIn(envFile(home))
 }
 
+// EnvName is the file in a home's folder that holds the values compose reads, slash-separated.
+const EnvName = ".devcontainer/.env"
+
 // envFile is where a home keeps the values compose reads.
 func envFile(home string) string {
-	return filepath.Join(home, ".devcontainer", ".env")
+	return filepath.Join(home, filepath.FromSlash(EnvName))
 }
 
 // SysboxRuntime is the runtime that runs a container in a user namespace of its own, with emulated /proc and /sys.
@@ -60,7 +63,21 @@ func Mark(home string) error {
 	if _, err := rand.Read(b); err != nil {
 		return err
 	}
-	return atomicfile.Write(envFile(home), []byte(header+"O3S_MARKER=o3s-"+hex.EncodeToString(b)+"\n"), 0o644)
+	return Keep(home, "o3s-"+hex.EncodeToString(b))
+}
+
+// Keep keeps the marker the owner of a home's files drew, writing it where the home holds another one or none, and
+// leaving the values beside a marker that matches.
+func Keep(home, marker string) error {
+	// Leave a home that holds the marker as it is
+	if Marker(home) == marker {
+		return nil
+	}
+	// Hand back a stack folder that fails to appear
+	if err := os.MkdirAll(filepath.Dir(envFile(home)), 0o755); err != nil { //nolint:gosec // the cage's user reads the stack through its mount
+		return err
+	}
+	return atomicfile.Write(envFile(home), []byte(header+"O3S_MARKER="+marker+"\n"), 0o644)
 }
 
 // Env writes the values compose reads at create time into a home's folder, on the machine its stack runs on: the stack's
@@ -77,7 +94,7 @@ func Env(r homes.Record, cage Cage) (string, error) {
 	buf.WriteString(header)
 	fmt.Fprintf(&buf, "O3S_STACK=%s\n", r.Stack())
 	fmt.Fprintf(&buf, "O3S_MARKER=%s\n", marker)
-	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), paths.CageSockets(r.Name))
+	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), cageSockets(r))
 	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
 	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
 	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
@@ -85,6 +102,16 @@ func Env(r homes.Record, cage Cage) (string, error) {
 	digest := home.Digest(cage.Sums, buf.Bytes())
 	fmt.Fprintf(&buf, "%s=%s\n", home.DigestVariable, digest)
 	return digest, atomicfile.Write(envFile(r.Path), buf.Bytes(), 0o644)
+}
+
+// cageSockets is the folder the cage mounts its sockets from: the one the VM's forward offers them in for a home its
+// host pushed into the VM, and the home's own otherwise.
+func cageSockets(r homes.Record) string {
+	// Take the forward's folder in the home's VM
+	if r.Guest {
+		return paths.GuestCageSockets
+	}
+	return paths.CageSockets(r.Name)
 }
 
 // markerIn reads the marker an env file holds, and empty where the file lacks one.

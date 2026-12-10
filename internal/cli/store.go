@@ -16,7 +16,7 @@ import (
 // newStore builds the commands that show, add and remove the stores features come from.
 func newStore() *cobra.Command {
 	s := group("store", "Show, add or remove the stores features come from", showStores)
-	s.AddCommand(newStoreAdd(), newStoreRm())
+	s.AddCommand(edits(newStoreAdd()), edits(newStoreRm()))
 	return s
 }
 

@@ -5,8 +5,11 @@ import (
 	"fmt"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/homeview"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -21,6 +24,19 @@ func driverOf(r homes.Record) (vm.Driver, error) {
 		return nil, fmt.Errorf("the home %s runs its VM on %s, and %w", r.Name, r.Engine, errNoDriver)
 	}
 	return d, nil
+}
+
+// pushInto hands back what pushes a home's files into its VM through the VM's driver, the o3s inside receiving them.
+func pushInto(r homes.Record) (func(context.Context) error, error) {
+	d, err := driverOf(r)
+	// Hand back an engine whose driver this system lacks
+	if err != nil {
+		return nil, err
+	}
+	receive := []string{vm.GuestO3S, "home", "receive", r.Name}
+	return func(ctx context.Context) error {
+		return homeview.Push(ctx, d, r.VM(), receive, r.Path, host.CertFile(paths.Proxy()))
+	}, nil
 }
 
 // vmPlace settles where the host process of a home whose VM a driver runs keeps its files, the cage reaching it over

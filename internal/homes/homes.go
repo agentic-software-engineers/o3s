@@ -51,6 +51,9 @@ type Record struct {
 	Engine string `json:"engine,omitempty"`
 	// Path is the folder that holds the home's files on this machine, and empty for a home that lives in its VM.
 	Path string `json:"path,omitempty"`
+	// Guest marks a home inside the VM its host runs it in, whose files are the view the host pushes, the host owning
+	// them.
+	Guest bool `json:"guest,omitempty"`
 }
 
 // VMHome is the record of a home whose VM the engine runs, its files kept on this machine in the folder o3s keeps for

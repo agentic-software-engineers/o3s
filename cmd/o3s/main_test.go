@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
@@ -163,7 +165,20 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	maps.Copy(cmds, hostCmds)
 	maps.Copy(cmds, ptyCmds)
 	cmds["home"] = homeCmd
+	cmds["viewof"] = viewOfCmd
 	return cmds
+}
+
+// viewOfCmd writes the view of a home a host pushes into its VM, with the proxy's certificate, into a file: viewof HOME
+// CERT FILE.
+func viewOfCmd(ts *testscript.TestScript, neg bool, args []string) {
+	// Turn away a negation or a call without its three paths
+	if neg || len(args) != 3 {
+		ts.Fatalf("usage: viewof HOME CERT FILE")
+	}
+	f, err := os.Create(ts.MkAbs(args[2]))
+	ts.Check(err)
+	ts.Check(errors.Join(homeview.Write(f, ts.MkAbs(args[0]), ts.MkAbs(args[1])), f.Close()))
 }
 
 // homeCmd keeps a home under a name on the script's machine, with its folder, in its VM without one, or with the engine
