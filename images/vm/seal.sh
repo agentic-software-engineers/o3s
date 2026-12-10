@@ -7,7 +7,7 @@
 #        Runs once provision.sh finishes and cloud-init with it. Resets cloud-init, so every
 #        home's first boot reads its own seed, along with the machine ID, the SSH host keys,
 #        the network config of the build VM, the package caches and the logs. Then hands the
-#        freed blocks back to the disk, so the image stays sparse, marks the console as sealed
+#        freed blocks back to the disk, so the image stays sparse, marks the build as sealed
 #        and powers off.
 #
 # SEE ALSO
@@ -29,6 +29,6 @@ journalctl --vacuum-time=1s
 # Hand the freed blocks back, so the image stays sparse
 fstrim -av
 
-# Mark the build as sealed on the console build.sh reads, then power off
-echo "o3s-image: sealed" > /dev/ttyS0
+# Mark the build as sealed on the output build.sh reads, then power off
+echo "o3s-image: sealed"
 systemctl poweroff

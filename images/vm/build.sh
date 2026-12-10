@@ -61,25 +61,29 @@ size_mb=$(($(du -sm "${work}/payload" | cut -f1) * 2 + 64))
 mkfs.ext4 -q -F -L o3s-payload -d "${work}/payload" "${work}/payload.img" "${size_mb}M"
 rm -rf "${work}/payload"
 
-# Run the payload's provisioning at the build VM's first boot, powering off early where it stops
+# Run the payload's provisioning at the build VM's first boot, its output on the build's port, powering off early where
+# it stops
 cat > "${work}/user-data" <<'SEED'
 #cloud-config
 runcmd:
-  - [sh, -c, "mkdir -p /run/o3s-payload && mount -o ro LABEL=o3s-payload /run/o3s-payload && sh /run/o3s-payload/provision.sh || systemctl poweroff"]
+  - [sh, -c, "mkdir -p /run/o3s-payload && mount -o ro LABEL=o3s-payload /run/o3s-payload && sh /run/o3s-payload/provision.sh > /dev/virtio-ports/o3s.build 2>&1 || systemctl poweroff"]
 SEED
 echo "instance-id: o3s-image-build" > "${work}/meta-data"
 cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
 
-# Boot the build VM with a network until it powers itself off, its console in the build's log
+# Boot the build VM with a network until it powers itself off, its console and the port that carries the provisioning's
+# output and the seal's mark each in a log of the build
 timeout "${BUILD_TIMEOUT}" qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp "$(nproc)" -m 8G \
 	-display none -serial "file:${work}/console.log" \
+	-chardev "file,id=build,path=${work}/build.log" -device virtio-serial -device virtserialport,chardev=build,name=o3s.build \
 	-drive "file=${work}/${name},format=raw,if=virtio,discard=unmap" \
 	-drive "file=${work}/seed.img,format=raw,if=virtio,readonly=on" \
 	-drive "file=${work}/payload.img,format=raw,if=virtio,readonly=on" \
 	-netdev user,id=net0 -device virtio-net-pci,netdev=net0 || true
-# Require the seal's mark, written once provisioning completes, and show the console to explain a build that stops early
-if ! grep -q 'o3s-image: sealed' "${work}/console.log"; then
-	tail -n 200 "${work}/console.log"
+# Require the seal's mark, written once provisioning completes, and show the console and the provisioning's output to
+# explain a build that stops early
+if ! grep -q 'o3s-image: sealed' "${work}/build.log"; then
+	tail -n 100 "${work}/console.log" "${work}/build.log"
 	exit 1
 fi
 
