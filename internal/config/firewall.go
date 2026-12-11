@@ -44,8 +44,8 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 	return diffs, nil
 }
 
-// Remove takes the user and o3s off a host and drops the host once it is left unneeded. It returns what still
-// needs a host it keeps.
+// Remove takes the user and o3s off a host and drops the host once it is left unneeded, and drops an entry no rule
+// opens whole, as it lets nothing through. It returns what still needs a host it keeps.
 func (c *Config) Remove(name string) ([]string, error) {
 	i := c.index(name)
 	// Turn away a host the allowlist lacks
@@ -53,6 +53,11 @@ func (c *Config) Remove(name string) ([]string, error) {
 		return nil, fmt.Errorf("%w %s", ErrUnknownHost, name)
 	}
 	h := c.Hosts[i]
+	// Drop an entry no rule opens, whoever needs it
+	if checkOpen(h.Name) != nil {
+		c.Hosts = slices.Delete(c.Hosts, i, i+1)
+		return nil, nil
+	}
 	// Turn away a host its features brought, since they own it
 	if !h.Removable() {
 		return nil, fmt.Errorf("%s is %w: %s", name, ErrOwnedByFeatures, strings.Join(reasons(h), ", "))

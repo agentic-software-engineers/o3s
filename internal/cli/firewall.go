@@ -86,7 +86,7 @@ func newFirewallAdd() *cobra.Command {
 					return nil
 				}
 			}
-			return change(cmd, func(c *config.Config) error {
+			return change(cmd, config.Load, func(c *config.Config) error {
 				// Allow every host the command names as one change that lands whole
 				for _, name := range args {
 					one := ch
@@ -110,6 +110,16 @@ func newFirewallAdd() *cobra.Command {
 					}
 					h, _ := c.Find(name)
 					fmt.Fprintln(out, allowed(h, now))
+					closed := config.ClosedUnder(h.Name)
+					// Name the networks the range leaves closed, and what opens them
+					if len(closed) > 0 {
+						verb := "stays"
+						// Speak of several networks in the plural
+						if len(closed) > 1 {
+							verb = "stay"
+						}
+						fmt.Fprintf(out, "%s %s closed, as a private or special-use network opens to an entry inside it alone\n", words.JoinAnd(closed), verb)
+					}
 				}
 				return nil
 			})
@@ -132,7 +142,12 @@ func newFirewallRm() *cobra.Command {
 		Short: "Remove hosts",
 		Args:  usage(cobra.MinimumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			c, err := homeConfig()
+			dir, err := workingHome()
+			// Hand back a working folder that stays unknown
+			if err != nil {
+				return err
+			}
+			c, err := config.LoadToRemove(dir)
 			// Hand back a home that fails to load
 			if err != nil {
 				return err
@@ -165,7 +180,7 @@ func newFirewallRm() *cobra.Command {
 				fmt.Fprintln(out, "Left the allowlist as it was")
 				return nil
 			}
-			return change(cmd, func(c *config.Config) error {
+			return change(cmd, config.LoadToRemove, func(c *config.Config) error {
 				// Remove every host the command names, naming each by its entry
 				for _, name := range args {
 					h, _ := c.Find(name)
@@ -249,7 +264,7 @@ func newFirewallPrune() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := config.Load(dir)
+			c, err := config.LoadToRemove(dir)
 			// Hand back a home that fails to load
 			if err != nil {
 				return err
@@ -277,7 +292,7 @@ func newFirewallPrune() *cobra.Command {
 				fmt.Fprintln(out, "Left the allowlist as it was")
 				return nil
 			}
-			return change(cmd, func(c *config.Config) error {
+			return change(cmd, config.LoadToRemove, func(c *config.Config) error {
 				// Name every host that leaves
 				for _, name := range c.Prune(now) {
 					fmt.Fprintf(out, "Removed %s\n", name)
@@ -311,10 +326,10 @@ func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
 	return enc.Encode(doc)
 }
 
-// change applies a change to the home, saves it, and names how it takes effect.
-func change(cmd *cobra.Command, apply func(*config.Config) error) error {
+// change applies a change to the home as the load reads it, saves it, and names how it takes effect.
+func change(cmd *cobra.Command, load func(string) (config.Config, error), apply func(*config.Config) error) error {
 	// Hand back a change that fails to apply or save
-	if err := edit(apply); err != nil {
+	if err := edit(load, apply); err != nil {
 		return err
 	}
 	return restartStack(cmd)
@@ -337,14 +352,14 @@ func restartStack(cmd *cobra.Command) error {
 	return nil
 }
 
-// edit applies a change to the home and saves it.
-func edit(apply func(*config.Config) error) error {
+// edit applies a change to the home as the load reads it and saves it.
+func edit(load func(string) (config.Config, error), apply func(*config.Config) error) error {
 	dir, err := workingHome()
 	// Hand back a working folder that stays unknown
 	if err != nil {
 		return err
 	}
-	c, err := config.Load(dir)
+	c, err := load(dir)
 	// Hand back a home that fails to load
 	if err != nil {
 		return err

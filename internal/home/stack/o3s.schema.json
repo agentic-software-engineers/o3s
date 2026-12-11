@@ -109,7 +109,7 @@
           "items": { "enum": ["body", "header", "query"] }
         },
         "name": {
-          "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address, or an IPv4 range like 192.0.2.0/24 that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or 198.18.0.0/15, which stay closed under every rule.",
+          "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address, or an IPv4 range like 192.0.2.0/24 that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or 198.18.0.0/15, which stay closed under every rule. A private or special-use network, such as 10.0.0.0/8, opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
           "type": "string",
           "anyOf": [
             { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$" },

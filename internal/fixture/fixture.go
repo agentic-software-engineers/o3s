@@ -1,8 +1,9 @@
 // Package fixture holds the values o3s tests use for examples, one value for each part a fixture plays, so every
 // test reads the same and a value changes in one place.
 //
-// Names and addresses come from the ranges reserved for examples and documentation. A test keeps a literal where that value is itself what it checks, such as the order of versions, a
-// malformed address, or a real release the stack runs.
+// Names and addresses come from the ranges reserved for examples and documentation, and an address the proxy keeps
+// closed from the range it stands for. A test keeps a literal where that value is itself what it checks, such as the
+// order of versions, a malformed address, or a real release the stack runs.
 package fixture
 
 import (
@@ -96,6 +97,36 @@ const (
 	InnerRange = "198.51.100.0/28"
 	// RangeAddress is an address inside InnerRange, and so inside Range.
 	RangeAddress = "198.51.100.7"
+)
+
+// Addresses and ranges the proxy keeps closed, each from the range it stands for.
+const (
+	// LoopbackAddress is a machine's own address, which no rule opens.
+	LoopbackAddress = "127.0.0.1"
+	// LoopbackRange is the range that holds LoopbackAddress.
+	LoopbackRange = "127.0.0.0/8"
+	// MetadataAddress is the cloud metadata server's address, which no rule opens.
+	MetadataAddress = "169.254.169.254"
+	// LinkLocalRange is the range that holds MetadataAddress.
+	LinkLocalRange = "169.254.0.0/16"
+	// StandInAddress is an address that stands in for a name, which no rule opens.
+	StandInAddress = "198.18.0.1"
+	// StandInRange is the range that holds StandInAddress.
+	StandInRange = "198.18.0.0/15"
+	// WiderThanStandIn is a range that holds StandInRange.
+	WiderThanStandIn = "198.0.0.0/8"
+	// EveryAddress is the range that holds every IPv4 address.
+	EveryAddress = "0.0.0.0/0"
+	// ThisNetwork is the first range EveryAddress holds that no rule opens.
+	ThisNetwork = "0.0.0.0/8"
+	// PrivateAddress is an address on a private network.
+	PrivateAddress = "10.0.0.5"
+	// PrivateRange is a range inside PrivateNetwork that holds PrivateAddress.
+	PrivateRange = "10.0.0.0/24"
+	// PrivateNetwork is the private network that holds PrivateRange.
+	PrivateNetwork = "10.0.0.0/8"
+	// WiderThanPrivate is a range that holds PrivateNetwork.
+	WiderThanPrivate = "8.0.0.0/5"
 )
 
 // Addresses on a network inside the cage.
@@ -339,6 +370,19 @@ func Env() map[string]string {
 		"INNER_RANGE":         InnerRange,
 		"RANGE_ADDRESS":       RangeAddress,
 		"HELD_NAME":           HeldName,
+		"LOOPBACK_ADDRESS":    LoopbackAddress,
+		"LOOPBACK_RANGE":      LoopbackRange,
+		"METADATA_ADDRESS":    MetadataAddress,
+		"LINK_LOCAL_RANGE":    LinkLocalRange,
+		"STAND_IN_ADDRESS":    StandInAddress,
+		"STAND_IN_RANGE":      StandInRange,
+		"WIDER_THAN_STAND_IN": WiderThanStandIn,
+		"EVERY_ADDRESS":       EveryAddress,
+		"THIS_NETWORK":        ThisNetwork,
+		"PRIVATE_ADDRESS":     PrivateAddress,
+		"PRIVATE_RANGE":       PrivateRange,
+		"PRIVATE_NETWORK":     PrivateNetwork,
+		"WIDER_THAN_PRIVATE":  WiderThanPrivate,
 		"GATEWAY":             Gateway,
 		"SOURCE":              Source,
 		"OTHER_SOURCE":        OtherSource,

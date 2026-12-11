@@ -68,19 +68,40 @@ func TestAllowAcceptsEveryFormOfHost(t *testing.T) {
 }
 
 // A host reads as what it covers: a name or an address as it stands, a wildcard as every name below its domain, and a
-// range as every address in it.
+// range as every address in it outside the private networks it reaches past.
 func TestReadingNamesWhatAHostCovers(t *testing.T) {
 	tests := map[string]string{
-		fixture.Host:          fixture.Host,
-		fixture.OtherWildcard: "every name below " + fixture.OtherHost,
-		fixture.Address:       fixture.Address,
-		fixture.Range:         "every address in " + fixture.Range,
+		fixture.Host:             fixture.Host,
+		fixture.OtherWildcard:    "every name below " + fixture.OtherHost,
+		fixture.Address:          fixture.Address,
+		fixture.Range:            "every address in " + fixture.Range,
+		fixture.PrivateRange:     "every address in " + fixture.PrivateRange,
+		fixture.WiderThanPrivate: "every address in " + fixture.WiderThanPrivate + " outside " + fixture.PrivateNetwork,
 	}
 	// Read every form
 	for name, want := range tests {
 		// Report a host that reads otherwise
 		if got := config.Reading(name); got != want {
 			t.Errorf("Reading(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A range names the private networks it reaches past, which stay closed under it, and leaves out the one it lies in.
+func TestClosedUnderNamesThePrivateNetworksARangeReachesPast(t *testing.T) {
+	tests := map[string][]string{
+		fixture.Host:             nil,
+		fixture.Range:            nil,
+		fixture.PrivateAddress:   nil,
+		fixture.PrivateRange:     nil,
+		fixture.PrivateNetwork:   nil,
+		fixture.WiderThanPrivate: {fixture.PrivateNetwork},
+	}
+	// Read every entry
+	for name, want := range tests {
+		// Report an entry that names other networks
+		if diff := cmp.Diff(want, config.ClosedUnder(name)); diff != "" {
+			t.Errorf("ClosedUnder(%q) (-want +got):\n%s", name, diff)
 		}
 	}
 }

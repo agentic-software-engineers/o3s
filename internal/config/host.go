@@ -6,6 +6,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/fakeip"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 var (
@@ -16,12 +19,12 @@ var (
 	// injectSites lists where the proxy may place a secret in a request.
 	injectSites = []string{"header", "query", "body"}
 	// alwaysBlocked are the addresses no rule opens: a machine's own services, link-local, the cloud metadata servers
-	// and the benchmarking range o3s reserves for addresses that stand in for names.
+	// and the range of addresses that stand in for names.
 	alwaysBlocked = []netip.Prefix{
 		netip.MustParsePrefix("0.0.0.0/8"),
 		netip.MustParsePrefix("127.0.0.0/8"),
 		netip.MustParsePrefix("169.254.0.0/16"),
-		netip.MustParsePrefix("198.18.0.0/15"),
+		fakeip.Range,
 		netip.MustParsePrefix("::/128"),
 		netip.MustParsePrefix("::1/128"),
 		netip.MustParsePrefix("fe80::/10"),
@@ -29,17 +32,61 @@ var (
 		netip.MustParsePrefix("fd00:ec2::254/128"),
 		netip.MustParsePrefix("fd00:ec2::23/128"),
 	}
+	// inward are the private and special-use networks: private and shared networks, multicast and the reserved
+	// ranges. An address or range inside one of them opens it, while a wider range and a name that resolves into one
+	// leave it closed. The documentation ranges stay open, as they stay off the internet's routes.
+	inward = []netip.Prefix{
+		netip.MustParsePrefix("10.0.0.0/8"),
+		netip.MustParsePrefix("172.16.0.0/12"),
+		netip.MustParsePrefix("192.168.0.0/16"),
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("192.0.0.0/24"),
+		netip.MustParsePrefix("224.0.0.0/4"),
+		netip.MustParsePrefix("240.0.0.0/4"),
+		netip.MustParsePrefix("fc00::/7"),
+		netip.MustParsePrefix("ff00::/8"),
+	}
 )
+
+// ClosedError reports a host whose addresses reach a range no rule opens, with the first such range.
+type ClosedError struct {
+	Host  string
+	Range netip.Prefix
+}
+
+// Error names the host and the range it reaches.
+func (e *ClosedError) Error() string {
+	return fmt.Sprintf("%s host %q, which reaches %s, a range o3s keeps closed under every rule", ErrInvalid, e.Host, e.Range)
+}
+
+// Unwrap marks the host as one the allowlist turns away.
+func (e *ClosedError) Unwrap() error {
+	return ErrInvalid
+}
 
 // validate holds a change to the allowlist's rules, naming the first rule it breaks.
 func validate(ch Change) error {
+	// Require the fields in the forms the allowlist takes
+	if err := validateFields(ch); err != nil {
+		return err
+	}
+	return checkOpen(ch.Name)
+}
+
+// checkOpen requires an address or range to stay clear of the ranges no rule opens, naming the first it reaches.
+func checkOpen(name string) error {
+	// Name the first range no rule opens that the host reaches
+	if blocked, ok := reaches(name); ok {
+		return &ClosedError{Host: name, Range: blocked}
+	}
+	return nil
+}
+
+// validateFields holds a change's fields to the forms the allowlist takes, naming the first rule it breaks.
+func validateFields(ch Change) error {
 	// Require a host in one of the forms the allowlist matches
 	if !validName(ch.Name) {
 		return fmt.Errorf("%w host %q, want example.com, *.example.com, an IPv4 address or an IPv4 CIDR", ErrInvalid, ch.Name)
-	}
-	// Require an address or range to stay clear of the ranges no rule opens
-	if blocked, ok := reaches(ch.Name); ok {
-		return fmt.Errorf("%w host %q, which reaches %s, a range o3s keeps closed under every rule", ErrInvalid, ch.Name, blocked)
 	}
 	// Require every port inside the TCP range
 	for _, p := range ch.Ports {
@@ -72,11 +119,17 @@ func CheckHost(name string) error {
 }
 
 // Reading writes what a host's name covers, the way a sentence names it: a name or an address as it stands, a wildcard
-// as every name below the domain it leads, and a range as every address in it.
+// as every name below the domain it leads, and a range as every address in it outside the networks it leaves closed.
 func Reading(name string) string {
-	// Read a range as every address in it
+	// Read a range as every address in it, outside the networks it leaves closed
 	if r, ok := Range(name); ok && !r.IsSingleIP() {
-		return "every address in " + r.String()
+		reading := "every address in " + r.String()
+		closed := ClosedUnder(name)
+		// Name the networks the range leaves closed
+		if len(closed) > 0 {
+			reading += " outside " + words.JoinAnd(closed)
+		}
+		return reading
 	}
 	// Read a wildcard as every name below its domain
 	if domain, ok := strings.CutPrefix(name, "*."); ok {
@@ -102,6 +155,38 @@ func Range(name string) (netip.Prefix, bool) {
 // AlwaysBlocked reports whether an address lies in a range no rule opens.
 func AlwaysBlocked(ip netip.Addr) bool {
 	return slices.ContainsFunc(alwaysBlocked, func(r netip.Prefix) bool { return r.Contains(ip) })
+}
+
+// Inward reports whether an address lies in a private or special-use network.
+func Inward(ip netip.Addr) bool {
+	return slices.ContainsFunc(inward, func(r netip.Prefix) bool { return r.Contains(ip) })
+}
+
+// Opens reports whether the entry that let an address through opens it: an address outside the private and
+// special-use networks, or one inside such a network the entry lies within, as the user named that network.
+func Opens(ip netip.Addr, entry string) bool {
+	named, _ := Range(entry)
+	return !slices.ContainsFunc(inward, func(r netip.Prefix) bool { return r.Contains(ip) && !within(named, r) })
+}
+
+// ClosedUnder names the private and special-use networks a host's range reaches past, which stay closed under it
+// until an entry inside one of them opens it.
+func ClosedUnder(name string) []string {
+	named, ok := Range(name)
+	var closed []string
+	// Take each network the range overlaps without lying inside it
+	for _, r := range inward {
+		// Take a network the range reaches past
+		if ok && r.Overlaps(named) && !within(named, r) {
+			closed = append(closed, r.String())
+		}
+	}
+	return closed
+}
+
+// within reports whether a range lies inside another.
+func within(inner, outer netip.Prefix) bool {
+	return inner.Bits() >= outer.Bits() && outer.Contains(inner.Addr())
 }
 
 // reaches hands back the first range no rule opens that a host's addresses overlap, and reports whether they overlap

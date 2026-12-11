@@ -3,8 +3,8 @@ package config_test
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -420,10 +420,10 @@ func TestAllowNamesTheBlockedRangeAnEntryReaches(t *testing.T) {
 	tests := map[string]struct {
 		name, blocked string
 	}{
-		"benchmarking range": {"198.0.0.0/8", "198.18.0.0/15"},
-		"every address":      {"0.0.0.0/0", "0.0.0.0/8"},
-		"loopback address":   {"127.0.0.1", "127.0.0.0/8"},
-		"metadata server":    {"169.254.169.254", "169.254.0.0/16"},
+		"benchmarking range": {fixture.WiderThanStandIn, fixture.StandInRange},
+		"every address":      {fixture.EveryAddress, fixture.ThisNetwork},
+		"loopback address":   {fixture.LoopbackAddress, fixture.LoopbackRange},
+		"metadata server":    {fixture.MetadataAddress, fixture.LinkLocalRange},
 	}
 	// Allow every entry in a config of its own
 	for name, tt := range tests {
@@ -432,10 +432,28 @@ func TestAllowNamesTheBlockedRangeAnEntryReaches(t *testing.T) {
 
 			_, err := c.Allow(config.Change{Name: tt.name})
 
-			// Require the rejection to name the blocked range
-			if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), tt.blocked) {
-				t.Errorf("Allow(%s) = %v, want ErrInvalid naming %s", tt.name, err, tt.blocked)
+			// Require the rejection to name the entry and the blocked range
+			var got *config.ClosedError
+			want := &config.ClosedError{Host: tt.name, Range: netip.MustParsePrefix(tt.blocked)}
+			if !errors.Is(err, config.ErrInvalid) || !errors.As(err, &got) || *got != *want {
+				t.Errorf("Allow(%s) = %v, want ErrInvalid as %+v", tt.name, err, want)
 			}
 		})
+	}
+}
+
+// Removing an entry no rule opens drops it whole, whoever needs it, as it lets nothing through.
+func TestRemoveDropsAClosedEntryFeaturesBrought(t *testing.T) {
+	c := aConfigThatAllows(
+		config.Host{Name: fixture.LoopbackAddress, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{fixture.Store + "/" + fixture.Feature}}},
+		config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+	)
+
+	kept, err := c.Remove(fixture.LoopbackAddress)
+
+	// Require the entry gone and every other one kept
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	if err != nil || kept != nil || !cmp.Equal(want, c.Hosts) {
+		t.Errorf("Remove(%s) = %v, %v with hosts %v, want nil, nil with %v", fixture.LoopbackAddress, kept, err, c.Hosts, want)
 	}
 }

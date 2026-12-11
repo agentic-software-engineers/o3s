@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -28,27 +29,27 @@ func connectTo(t *testing.T, p *proxy.Proxy, host string) int {
 // dial, whichever range it lands in.
 func TestProxyRefusesANameThatResolvesInward(t *testing.T) {
 	inward := map[string]string{
-		"private ten":           "10.0.0.1",
+		"private ten":           fixture.PrivateAddress,
 		"private 172":           "172.16.0.1",
 		"private 192":           "192.168.1.1",
 		"shared carrier":        "100.64.0.1",
-		"loopback":              "127.0.0.1",
-		"metadata":              "169.254.169.254",
+		"loopback":              fixture.LoopbackAddress,
+		"metadata":              fixture.MetadataAddress,
 		"unspecified":           "0.0.0.0",
 		"protocol assignments":  "192.0.0.8",
-		"benchmarking":          "198.18.0.1",
+		"benchmarking":          fixture.StandInAddress,
 		"broadcast":             "255.255.255.255",
 		"multicast":             "224.0.0.1",
 		"loopback v6":           "::1",
 		"link-local v6":         "fe80::1",
 		"unique local v6":       "fd00::1",
-		"mapped loopback":       "::ffff:127.0.0.1",
-		"mapped private":        "::ffff:10.0.0.1",
+		"mapped loopback":       "::ffff:" + fixture.LoopbackAddress,
+		"mapped private":        "::ffff:" + fixture.PrivateAddress,
 		"aws metadata v6":       "fd00:ec2::254",
 		"gce metadata v6":       "fd20:ce::254",
 		"unspecified v6":        "::",
 		"multicast v6":          "ff02::1",
-		"mapped metadata":       "::ffff:169.254.169.254",
+		"mapped metadata":       "::ffff:" + fixture.MetadataAddress,
 		"mapped unspecified v4": "::ffff:0.0.0.0",
 	}
 	// Try each range on its own
@@ -84,7 +85,7 @@ func TestProxyDialsTheAddressItChecked(t *testing.T) {
 func TestProxySkipsTheInwardAddressesOfAName(t *testing.T) {
 	p, u, _ := proxying(t, listed(fixture.Port))
 	u.route(fixture.Port, replying(t, true))
-	u.resolve("10.0.0.1", fixture.Address)
+	u.resolve(fixture.PrivateAddress, fixture.Address)
 
 	status := connectTo(t, p, fixture.Host)
 
@@ -97,13 +98,12 @@ func TestProxySkipsTheInwardAddressesOfAName(t *testing.T) {
 
 // An address inside a network that the allowlist names itself is reached, as the user chose it.
 func TestProxyReachesAPrivateAddressTheAllowlistNames(t *testing.T) {
-	const private = "10.0.0.5"
-	p, u, _ := proxying(t, config.Host{Name: private, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	p, u, _ := proxying(t, config.Host{Name: fixture.PrivateAddress, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
-	_ = connectTo(t, p, private)
+	_ = connectTo(t, p, fixture.PrivateAddress)
 
 	// Require the proxy to dial the named address
-	if diff := cmp.Diff([]string{net.JoinHostPort(private, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
+	if diff := cmp.Diff([]string{net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
 		t.Errorf("dials (-want +got):\n%s", diff)
 	}
 }
@@ -112,7 +112,7 @@ func TestProxyReachesAPrivateAddressTheAllowlistNames(t *testing.T) {
 // same.
 func TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames(t *testing.T) {
 	// Try each always-blocked address on its own
-	for _, addr := range []string{"127.0.0.1", "169.254.169.254", "::1", "fd00:ec2::254"} {
+	for _, addr := range []string{fixture.LoopbackAddress, fixture.MetadataAddress, "::1", "fd00:ec2::254"} {
 		t.Run(addr, func(t *testing.T) {
 			p, u, _ := proxying(t, config.Host{Name: addr, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
@@ -129,7 +129,7 @@ func TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames(t *testing.T) {
 // Plain web traffic to a listed name that resolves inward is refused before any dial.
 func TestProxyRefusesPlainTrafficThatResolvesInward(t *testing.T) {
 	p, u, _ := proxying(t, listed(plainPort))
-	u.resolve("169.254.169.254")
+	u.resolve(fixture.MetadataAddress)
 
 	status, _ := get(t, client(t, p), "http://"+fixture.Host+"/")
 
@@ -193,10 +193,10 @@ func TestProxyRefusesBlockedAddressesARangeCovers(t *testing.T) {
 	tests := map[string]struct {
 		rule, addr string
 	}{
-		"benchmarking inside its own range":   {"198.18.0.0/15", "198.18.0.1"},
-		"loopback inside its own range":       {"127.0.0.0/8", "127.0.0.1"},
-		"metadata inside a link-local range":  {"169.254.0.0/16", "169.254.169.254"},
-		"private network a wider range spans": {"8.0.0.0/5", "10.0.0.5"},
+		"benchmarking inside its own range":   {fixture.StandInRange, fixture.StandInAddress},
+		"loopback inside its own range":       {fixture.LoopbackRange, fixture.LoopbackAddress},
+		"metadata inside a link-local range":  {fixture.LinkLocalRange, fixture.MetadataAddress},
+		"private network a wider range spans": {fixture.WiderThanPrivate, fixture.PrivateAddress},
 		"shared network a wider range spans":  {"100.0.0.0/8", "100.64.0.1"},
 	}
 	// Try each rule on its own
@@ -220,13 +220,12 @@ func TestProxyRefusesBlockedAddressesARangeCovers(t *testing.T) {
 
 // A range that lies inside a private network opens the addresses it holds, as the user named that network.
 func TestProxyReachesAPrivateRangeTheAllowlistNames(t *testing.T) {
-	const private = "10.0.0.5"
-	p, u, _ := ranging(t, "10.0.0.0/24")
+	p, u, _ := ranging(t, fixture.PrivateRange)
 
-	_ = connectTo(t, p, private)
+	_ = connectTo(t, p, fixture.PrivateAddress)
 
 	// Require the proxy to dial the named address
-	if diff := cmp.Diff([]string{net.JoinHostPort(private, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
+	if diff := cmp.Diff([]string{net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
 		t.Errorf("dials (-want +got):\n%s", diff)
 	}
 }
@@ -265,8 +264,14 @@ func TestProxyAsksForTheSecretOfTheEntryThatLetsATunnelThrough(t *testing.T) {
 
 	_ = connectTo(t, p, fixture.RangeAddress)
 
-	// Require the question to name the range
-	if got := <-asked; got != fixture.Range {
-		t.Errorf("secret asked for %q, want %q", got, fixture.Range)
+	// Require the question to name the range, and to come while the tunnel opens
+	select {
+	case got := <-asked:
+		// Report a question for another entry
+		if got != fixture.Range {
+			t.Errorf("secret asked for %q, want %q", got, fixture.Range)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("secret never asked for, want a question for %q", fixture.Range)
 	}
 }
