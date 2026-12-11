@@ -3,28 +3,31 @@ title: Comparison
 description: An overview of approaches to sandboxing AI agents.
 ---
 
-| | o3s | Agent Substrate | Anthropic devcontainer | Daytona | Docker Sandboxes | NVIDIA OpenShell |
+| | o3s | Agent Substrate | Anthropic Devcontainer | Daytona | Docker Sandboxes | NVIDIA OpenShell |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Data** | | | | | | |
-| PII filtering³ | Bring your own middleware | Bring your own middleware | ❌ | ❌ | ❌ | Bring your own middleware |
+| PII¹ filtering | Bring your own middleware | Bring your own middleware | ❌ | ❌ | ❌ | Bring your own middleware |
 | Secrets | On host, injected by proxy | On host, injected by proxy | In agent environment | In agent environment | On host, injected by proxy | On host, injected by proxy |
 | **GPU** | | | | | | |
-| Dedicated | ❌ | ❌ | ❌ | via CDI | via VFIO | via VFIO |
-| Shared | via CDI | ❌ | ❌ | ❌ | ❌ | via CDI |
+| Dedicated | ❌ | ❌ | ❌ | via CDI² | via VFIO³ | via VFIO³ |
+| Shared | via CDI² | ❌ | ❌ | ❌ | ❌ | via CDI² |
 | **Isolation** | | | | | | |
 | Process | Container in Sysbox or runc | gVisor | Container | Container in Sysbox | ❌ | Container |
-| VM | Container in Sysbox in Lima | Cloud Hypervisor | ❌ | ❌ | MicroVM | libkrun |
+| VM⁴ | Container in Sysbox in Lima | Cloud Hypervisor | ❌ | ❌ | MicroVM | libkrun |
+| **License** | | | | | | |
+| Terms | MIT | Apache-2.0 | Proprietary | Proprietary | Proprietary | Apache-2.0 |
 | **Nested engines** | | | | | | |
-| DinD¹ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
-| KinD² | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| DinD⁵ | ✅ | ❌ | 🟡 | ✅ | ✅ | ❌ |
+| KinD⁶ | ✅ | ❌ | 🟡 | ❌ | ❌ | ❌ |
 | **Network** | | | | | | |
 | Allowlist | In host proxy | In host proxy | In agent environment | In host proxy | In host proxy | In host proxy |
-| **Open source** | | | | | | |
-| Open source | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | **Workspace** | | | | | | |
 | Projects | All in one persistent workspace | One per actor | One per container | One per sandbox | Multiple mounts | Multiple mounts |
 | Tools | Dev container features | Dockerfile | Dockerfile | Dockerfile | Kits | Dockerfile |
 
-1. Docker in Docker
-2. Kubernetes in Docker
-3. Personally identifiable information
+1. Personally identifiable information
+2. Container Device Interface
+3. Virtual Function I/O
+4. Virtual machine
+5. Docker in Docker
+6. Kubernetes in Docker
