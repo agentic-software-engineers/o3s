@@ -22,20 +22,47 @@ concurrency:
 
 jobs:
   image:
-    # build the image with this commit's o3s and cage, then boot it the way a home runs it
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # build the image with this commit's o3s and cage for each architecture, then boot it the way a home runs it where
+    # the runner offers KVM
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # build and boot on the amd64 runner with KVM
+          - arch: amd64
+            kvm: true
+            qemu: qemu-system-x86
+            runner: ubuntu-26.04
+            timeout: 60
+          # build under QEMU's emulation on the arm64 runner, and boot on arm64 hosts with KVM
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 180
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
       # check out the image's definition, the installer and the source of o3s and the cage
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # hand the runner user the hardware virtualization and the tools the build and the boot use
-      - name: Set up KVM and the image tools
+      # install the tools the build and the boot use
+      - name: Set up the image tools
+        env:
+          QEMU: ${{ matrix.qemu }}
         run: |
+          read -ra qemu <<< "${QEMU}"
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils zstd socat
+          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
+
+      # hand the runner user the hardware virtualization
+      - name: Set up KVM
+        if: matrix.kvm
+        run: |
           sudo modprobe kvm
           sudo chown "${USER}" /dev/kvm
 
@@ -49,9 +76,9 @@ jobs:
       - name: Build the release files
         run: |
           mkdir -p "${RUNNER_TEMP}/release"
-          go build -o "${RUNNER_TEMP}/release/o3s-linux-amd64" ./cmd/o3s
+          go build -o "${RUNNER_TEMP}/release/o3s-linux-${ARCH}" ./cmd/o3s
           cp install.sh "${RUNNER_TEMP}/release/"
-          (cd "${RUNNER_TEMP}/release" && sha256sum o3s-linux-amd64 install.sh > checksums.txt)
+          (cd "${RUNNER_TEMP}/release" && sha256sum "o3s-linux-${ARCH}" install.sh > checksums.txt)
 
       # enable the buildx container driver, which saves an image as an archive
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -95,19 +122,21 @@ jobs:
       # keep the image's package list, so a review compares the packages of two builds
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vm-packages
-          path: ${{ runner.temp }}/image/o3s-vm-amd64.packages.txt
+          name: vm-packages-${{ env.ARCH }}
+          path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
 
       # boot the image with vsock as its one link to the host and check what it holds
       - name: Check the image
+        if: matrix.kvm
         run: |
-          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" \
+          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
             ghcr.io/agentic-software-engineers/o3s-bridge:latest \
             ghcr.io/agentic-software-engineers/o3s-cage:latest \
             ghcr.io/agentic-software-engineers/o3s-nri:latest
 
       # run a home's VM from this image through the driver, from its creation to its deletion
       - name: Run the VM through its life
+        if: matrix.kvm
         env:
-          O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
+          O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go test -tags integration -count=1 -v ./test/integration/vm/...

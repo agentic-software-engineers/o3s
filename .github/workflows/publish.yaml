@@ -151,16 +151,33 @@ jobs:
           subject-checksums: dist/checksums.txt
 
   vm-image:
-    # build the base image a home's VM boots from with the release's o3s and the pinned cage, boot it, and attach it with
-    # its checksum and its package list
+    # build the base image a home's VM boots from with the release's o3s and the pinned cage for each architecture, boot
+    # it where the runner offers KVM, and attach it with its checksum and its package list
     needs: [binaries, cage]
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # build and boot on the amd64 runner with KVM
+          - arch: amd64
+            kvm: true
+            qemu: qemu-system-x86
+            runner: ubuntu-26.04
+            timeout: 60
+          # build under QEMU's emulation on the arm64 runner, and boot on arm64 hosts with KVM
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 180
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
     permissions:
       contents: write
       id-token: write
       attestations: write
     env:
+      ARCH: ${{ matrix.arch }}
       BRIDGE_DIGEST: ${{ needs.binaries.outputs.bridge }}
       CAGE_IMAGE: ${{ needs.cage.outputs.image }}
       GH_TOKEN: ${{ github.token }}
@@ -172,11 +189,19 @@ jobs:
         with:
           persist-credentials: false
 
-      # hand the runner user the hardware virtualization and the tools the build and the boot use
-      - name: Set up KVM and the image tools
+      # install the tools the build and the boot use
+      - name: Set up the image tools
+        env:
+          QEMU: ${{ matrix.qemu }}
         run: |
+          read -ra qemu <<< "${QEMU}"
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils zstd socat
+          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
+
+      # hand the runner user the hardware virtualization
+      - name: Set up KVM
+        if: matrix.kvm
+        run: |
           sudo modprobe kvm
           sudo chown "${USER}" /dev/kvm
 
@@ -184,11 +209,13 @@ jobs:
       - name: Fetch the release files
         run: |
           gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release" \
-            --pattern o3s-linux-amd64 --pattern checksums.txt --pattern install.sh
+            --pattern "o3s-linux-${ARCH}" --pattern checksums.txt --pattern install.sh
 
       # build the image with the stack's images pulled by the references the release's o3s pins, then boot it and check
-      # what it holds
+      # what it holds where the runner offers KVM
       - name: Build and check the image
+        env:
+          KVM: ${{ matrix.kvm }}
         run: |
           images=(
             "ghcr.io/agentic-software-engineers/o3s-bridge:${TAG#v}@${BRIDGE_DIGEST}"
@@ -196,22 +223,39 @@ jobs:
             "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
           )
           images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
-          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${images[@]}"
+          # Boot the image where the runner offers KVM
+          if [ "${KVM}" = true ]; then
+            images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" "${images[@]}"
+          fi
 
       # sign the provenance of the image, so a download can be checked against this build
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
+          subject-path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
 
       # attach the image, its checksum and its package list to the release
       - name: Attach the image
         run: |
           gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            "${RUNNER_TEMP}/image/o3s-vm-amd64.packages.txt" "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" \
-            "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst.sha256"
+            "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.packages.txt" "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
+            "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst.sha256"
+
+  release:
+    # publish the draft once it holds the binaries and the image of every architecture, so a release carries them all
+    needs: [binaries, vm-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # turn the draft into the release, which makes it the latest where it is stable
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false
 
   smoke:
-    needs: [binaries, cage]
+    needs: [cage, release]
     runs-on: ubuntu-latest
     permissions:
       contents: read

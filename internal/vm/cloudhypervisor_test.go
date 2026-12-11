@@ -186,3 +186,67 @@ func TestStopEndsAVMThatKeepsRunning(t *testing.T) {
 		t.Errorf("Stop() left the hypervisor running")
 	}
 }
+
+// The pins hand over the hypervisor and the firmware of the architecture asked for.
+func TestHypervisorPinsTakeTheArchitecturesOwn(t *testing.T) {
+	pins := map[string]string{
+		"CLOUD_HYPERVISOR_AMD64":                 "https://" + fixture.Host + "/amd64/cloud-hypervisor",
+		"CLOUD_HYPERVISOR_AMD64_SHA256":          "amd64-hypervisor-sum",
+		"CLOUD_HYPERVISOR_ARM64":                 "https://" + fixture.Host + "/arm64/cloud-hypervisor",
+		"CLOUD_HYPERVISOR_ARM64_SHA256":          "arm64-hypervisor-sum",
+		"CLOUD_HYPERVISOR_FIRMWARE_AMD64":        "https://" + fixture.Host + "/amd64/firmware",
+		"CLOUD_HYPERVISOR_FIRMWARE_AMD64_SHA256": "amd64-firmware-sum",
+		"CLOUD_HYPERVISOR_FIRMWARE_ARM64":        "https://" + fixture.Host + "/arm64/firmware",
+		"CLOUD_HYPERVISOR_FIRMWARE_ARM64_SHA256": "arm64-firmware-sum",
+	}
+
+	binary, firmware, err := hypervisorPins(pins, "arm64")
+
+	want := []pin{
+		{url: "https://" + fixture.Host + "/arm64/cloud-hypervisor", sum: "arm64-hypervisor-sum"},
+		{url: "https://" + fixture.Host + "/arm64/firmware", sum: "arm64-firmware-sum"},
+	}
+	// Require the arm64 hypervisor and firmware
+	if diff := cmp.Diff(want, []pin{binary, firmware}, cmp.AllowUnexported(pin{})); err != nil || diff != "" {
+		t.Errorf("hypervisorPins() = %v (-want +got):\n%s", err, diff)
+	}
+}
+
+// An architecture the pins lack a firmware for is turned away as unpinned.
+func TestHypervisorPinsTurnAwayAnArchitectureThePinsLack(t *testing.T) {
+	pins := map[string]string{
+		"CLOUD_HYPERVISOR_ARM64":        "https://" + fixture.Host + "/arm64/cloud-hypervisor",
+		"CLOUD_HYPERVISOR_ARM64_SHA256": "arm64-hypervisor-sum",
+	}
+
+	_, _, err := hypervisorPins(pins, "arm64")
+
+	// Require the failure that names an unpinned architecture
+	if !errors.Is(err, errUnpinned) {
+		t.Errorf("hypervisorPins() = %v, want %v", err, errUnpinned)
+	}
+}
+
+// Every architecture a release builds the image for pins a hypervisor and a firmware, each with its checksum.
+func TestEveryImageArchitecturePinsItsHypervisor(t *testing.T) {
+	pins := Versions()
+
+	// Check each architecture the release builds the image for
+	for _, arch := range []string{"amd64", "arm64"} {
+		binary, firmware, err := hypervisorPins(pins, arch)
+		// Report an architecture that lacks a download or a checksum
+		if err != nil || binary.url == "" || binary.sum == "" || firmware.url == "" || firmware.sum == "" {
+			t.Errorf("hypervisorPins(%q) = %+v, %+v, %v, want both pinned with checksums", arch, binary, firmware, err)
+		}
+	}
+}
+
+// The base image carries the architecture it boots on in its name.
+func TestTheBaseImageIsNamedForItsArchitecture(t *testing.T) {
+	got := imageName("arm64")
+
+	// Require the name the release publishes the image by
+	if got != "o3s-vm-arm64.raw.zst" {
+		t.Errorf("imageName() = %q, want %q", got, "o3s-vm-arm64.raw.zst")
+	}
+}

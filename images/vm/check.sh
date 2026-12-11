@@ -8,13 +8,13 @@
 #
 # DESCRIPTION
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
-#        Cloud Hypervisor, with an empty data disk, a seed that names an SSH key and the
-#        hostname, and vsock as its one link to the host. Waits for the ready line on the host's
-#        socket for the ready port, then checks sshd over vsock with the socket systemd binds it
-#        to, the links the guest lists, the data disk with the stores and the home on it, the
-#        container engine with Sysbox and its restart on failure, the clock against the
-#        hypervisor's, the stack's images and o3s. Prints each check's outcome and fails on any
-#        failed check.
+#        Cloud Hypervisor and firmware for the host's architecture, with an empty data disk, a
+#        seed that names an SSH key and the hostname, and vsock as its one link to the host.
+#        Waits for the ready line on the host's socket for the ready port, then checks sshd over
+#        vsock with the socket systemd binds it to, the links the guest lists, the data disk with
+#        the stores and the home on it, the container engine with Sysbox and its restart on
+#        failure, the clock against the hypervisor's, the stack's images and o3s. Prints each
+#        check's outcome and fails on any failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
@@ -67,10 +67,15 @@ guest() {
 		-o ProxyCommand="sh -c '{ printf \"CONNECT 22\\n\"; cat; } | socat - UNIX-CONNECT:${sock}'" ubuntu@home "$@"
 }
 
-# Fetch the hypervisor and its firmware, checked against their pins
-curl -fsSLo "${work}/cloud-hypervisor" "${CLOUD_HYPERVISOR_AMD64}"
-curl -fsSLo "${work}/CLOUDHV.fd" "${CLOUD_HYPERVISOR_FIRMWARE}"
-printf '%s  %s\n' "${CLOUD_HYPERVISOR_AMD64_SHA256}" "${work}/cloud-hypervisor" "${CLOUD_HYPERVISOR_FIRMWARE_SHA256}" "${work}/CLOUDHV.fd" | sha256sum -c
+# Fetch the hypervisor and its firmware for the host's architecture, checked against their pins
+arch="$(dpkg --print-architecture)"
+hypervisor="CLOUD_HYPERVISOR_${arch^^}"
+hypervisor_sum="${hypervisor}_SHA256"
+firmware="CLOUD_HYPERVISOR_FIRMWARE_${arch^^}"
+firmware_sum="${firmware}_SHA256"
+curl -fsSLo "${work}/cloud-hypervisor" "${!hypervisor}"
+curl -fsSLo "${work}/firmware.fd" "${!firmware}"
+printf '%s  %s\n' "${!hypervisor_sum}" "${work}/cloud-hypervisor" "${!firmware_sum}" "${work}/firmware.fd" | sha256sum -c
 chmod +x "${work}/cloud-hypervisor"
 
 # Unpack the image, checked against its checksum, into the sparse disk a home's copy is
@@ -95,7 +100,7 @@ ready_pid=$!
 
 # Boot the VM with vsock alone and the data disk known by its serial
 start=${SECONDS}
-"${work}/cloud-hypervisor" --cpus boot=2 --memory size=4G --firmware "${work}/CLOUDHV.fd" \
+"${work}/cloud-hypervisor" --cpus boot=2 --memory size=4G --firmware "${work}/firmware.fd" \
 	--disk path="${work}/disk.raw",image_type=raw path="${work}/data.raw",image_type=raw,sparse=on,serial=o3s-data \
 	path="${work}/seed.img",image_type=raw,readonly=on \
 	--vsock cid=3,socket="${sock}" --serial file="${work}/console.log" --console off > "${work}/ch.log" 2>&1 &
