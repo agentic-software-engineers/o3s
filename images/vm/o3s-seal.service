@@ -1,0 +1,12 @@
+# The seal of the base image, which runs once cloud-init finishes the build VM's boot with its output on the port
+# build.sh reads, and powers the VM off where it fails, so the build names the cause at once
+[Unit]
+Description=Seal the base image
+After=cloud-final.service
+FailureAction=poweroff
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /run/o3s-payload/seal.sh
+StandardOutput=file:/dev/virtio-ports/o3s.build
+StandardError=inherit

@@ -23,6 +23,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  seal:
+    # check that a failed seal powers the build VM off at once, with its output on the port the build reads
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      # check out the seal's unit and its check
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # boot the unit with a failing seal in a container under systemd
+      - name: Check a failed seal
+        run: images/vm/check-seal.sh
+
   image:
     # build the image with this commit's o3s and cage for each architecture, then boot it the way a home runs it where
     # the runner offers KVM
