@@ -10,10 +10,10 @@
 #        home's first boot, installs o3s for the VM's user from the release files, and masks the
 #        waits for a network. Then moves the engine's, the runtime's and the home's data onto the
 #        data disk a home's VM attaches, with the stores of this build emptied, and hands the VM
-#        to seal.sh, which runs once cloud-init finishes.
+#        to seal.sh through o3s-seal.service, which runs it once cloud-init finishes.
 #
 # SEE ALSO
-#        build.sh, seal.sh, rootfs, internal/vm/versions.env
+#        build.sh, seal.sh, o3s-seal.service, rootfs, internal/vm/versions.env
 
 set -eu
 
@@ -89,6 +89,7 @@ cat >> /etc/fstab <<'FSTAB'
 /var/lib/o3s-data/sysbox /var/lib/sysbox none bind,nofail,x-systemd.requires=o3s-data.service 0 0
 FSTAB
 
-# Seal the image once cloud-init finishes this boot
-systemd-run --no-block --unit=o3s-seal --property=After=cloud-final.service \
-	--property=StandardOutput=file:/dev/virtio-ports/o3s.build --property=StandardError=inherit sh "${payload}/seal.sh"
+# Seal the image once cloud-init finishes this boot, through the unit that powers the VM off where the seal fails
+cp "${payload}/o3s-seal.service" /run/systemd/system/
+systemctl daemon-reload
+systemctl start --no-block o3s-seal.service
