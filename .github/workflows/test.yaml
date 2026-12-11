@@ -25,9 +25,6 @@ concurrency:
     github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
-env:
-  LIMA_VERSION: 2.3.1
-
 jobs:
   golangci-lint:
     # lint on every host system o3s runs on
@@ -491,15 +488,16 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # install the pinned VM manager, checked against its published sum
+      # install the VM manager at the release install.sh pins, checked against that release's published sum
       - name: Install Lima
         env:
-          ARCHIVE: lima-2.3.0-Windows-AMD64.zip
+          LIMA_VERSION: 2.3.0
           SHA256: fbd49036909ba3833ea8618743bd3a051eb21049c80c0772452f79ed45af99dc
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = Join-Path $env:RUNNER_TEMP $env:ARCHIVE
-          Invoke-WebRequest -Uri "https://github.com/lima-vm/lima/releases/download/v$env:LIMA_VERSION/$env:ARCHIVE" -OutFile $zip
+          $archive = "lima-$env:LIMA_VERSION-Windows-AMD64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          Invoke-WebRequest -Uri "https://github.com/lima-vm/lima/releases/download/v$env:LIMA_VERSION/$archive" -OutFile $zip
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
           # stop on an archive that differs from the published one
           if ($hash -ne $env:SHA256) { throw "checksum mismatch: $hash" }
