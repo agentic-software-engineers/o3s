@@ -10,6 +10,11 @@ stdout '^  ~ api.example.com stays open, still needed by registry.example.com/fe
 stdout '^Removed example.com$'
 stdout '^Kept api.example.com, still needed by registry.example.com/features/tool$'
 
+# A host o3s alone needs for the builds leaves the allowlist
+exec o3s firewall rm example.net --yes
+stdout '^  - example.net:443$'
+stdout '^Removed example.net$'
+
 # The file holds the host for the feature alone
 cmp o3s.json want.json
 
@@ -28,7 +33,8 @@ stderr 'unknown host absent.example'
   "hosts": [
     {"name": "example.org", "ports": [443], "neededBy": {"run": ["registry.example.com/features/tool"]}},
     {"name": "example.com", "ports": [22, 443], "neededBy": {"run": ["user"]}},
-    {"name": "api.example.com", "ports": [443], "neededBy": {"run": ["registry.example.com/features/tool", "user"]}}
+    {"name": "api.example.com", "ports": [443], "neededBy": {"run": ["registry.example.com/features/tool", "user"]}},
+    {"name": "example.net", "ports": [443], "neededBy": {"build": ["o3s"]}}
   ]
 }
 -- want.json --

@@ -77,8 +77,8 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 	// Show the host's facts and what the user can do with it
 	if !a.has("action") {
 		actions := []Option{{Value: changePorts, Label: "Change ports"}, {Value: changeEnd, Label: "Set an end time"}, {Value: changeSecret, Label: "Change secret"}}
-		// Offer the removal of a host the user added for either phase
-		if slices.Contains(host.NeededBy.Build, "user") || slices.Contains(host.NeededBy.Run, "user") {
+		// Offer the removal of a host the user may remove
+		if host.Removable() {
 			actions = append(actions, Option{Value: remove, Label: "Remove"})
 		}
 		return detail(name, hostFacts(h, host), actions...), false
@@ -329,11 +329,12 @@ func allowSummary(a Answers, hosts []string) string {
 
 // removeLines names what removing a host does, and who keeps it open where features still need it.
 func removeLines(h Home, name string) []string {
-	host, _ := (&config.Config{Hosts: h.Hosts}).Find(name)
-	others := slices.DeleteFunc(NeededBy(host), func(b string) bool { return b == "user" || b == "user"+buildMark })
-	// Name the features that keep the host open
-	if len(others) > 0 {
-		return []string{fmt.Sprintf("~ %s stays open, still needed by %s", name, words.JoinAnd(others))}
+	c := config.Config{Hosts: slices.Clone(h.Hosts)}
+	host, _ := c.Find(name)
+	_, _ = c.Remove(name)
+	// Name the features that keep the host open, by the host as the removal leaves it
+	if kept, ok := c.Find(name); ok {
+		return []string{fmt.Sprintf("~ %s stays open, still needed by %s", name, words.JoinAnd(NeededBy(kept)))}
 	}
 	line := fmt.Sprintf("- %s:%s", name, config.JoinPorts(host.Ports))
 	// Name the secret that stops being injected

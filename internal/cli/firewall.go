@@ -124,7 +124,7 @@ func newFirewallAdd() *cobra.Command {
 	return cmd
 }
 
-// newFirewallRm builds the command that takes hosts the user added off the allowlist, once the user agrees.
+// newFirewallRm builds the command that takes hosts the user or o3s needs off the allowlist, once the user agrees.
 func newFirewallRm() *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{

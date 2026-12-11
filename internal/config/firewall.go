@@ -44,7 +44,7 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 	return diffs, nil
 }
 
-// Remove takes the user off a host and drops the host once it is left unneeded. It returns what still
+// Remove takes the user and o3s off a host and drops the host once it is left unneeded. It returns what still
 // needs a host it keeps.
 func (c *Config) Remove(name string) ([]string, error) {
 	i := c.index(name)
@@ -54,12 +54,15 @@ func (c *Config) Remove(name string) ([]string, error) {
 	}
 	h := c.Hosts[i]
 	// Turn away a host its features brought, since they own it
-	if !slices.Contains(reasons(h), user) {
+	if !h.Removable() {
 		return nil, fmt.Errorf("%s is %w: %s", name, ErrOwnedByFeatures, strings.Join(reasons(h), ", "))
 	}
-	// Take the user off every phase
+	// Take the user and o3s off every phase
 	for _, p := range Phases {
-		h = withoutReason(h, p, user)
+		// Take each reason the user may take off
+		for _, r := range removable {
+			h = withoutReason(h, p, r)
+		}
 	}
 	// Drop the host once it is left unneeded
 	if !needed(h) {
@@ -68,6 +71,11 @@ func (c *Config) Remove(name string) ([]string, error) {
 	}
 	c.Hosts[i] = h
 	return reasons(h), nil
+}
+
+// Removable reports whether the user may remove the host, which holds while the user or o3s needs it.
+func (h Host) Removable() bool {
+	return slices.ContainsFunc(reasons(h), func(r string) bool { return slices.Contains(removable, r) })
 }
 
 // reasons lists who needs a host in any phase, each once and in order.
