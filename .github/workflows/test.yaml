@@ -3,6 +3,8 @@ on:
   # run the fast checks on every push to a pull request, and the long suites its labels ask for
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+  # run the fast checks again in the merge queue, on main as it will be with the pull requests ahead in line
+  merge_group:
   push:
     branches:
       - main
