@@ -91,6 +91,13 @@ func (s *Session) Screen() string {
 	return s.term.String()
 }
 
+// Render is the screen the terminal emulator shows now, with its colors and styles as ANSI escape codes.
+func (s *Session) Render() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.term.Render()
+}
+
 // Press presses keys one after another: a key by its name in Keys, any other word typed as it reads, with a moment
 // between them as a user's hands leave.
 func (s *Session) Press(keys ...string) error {
