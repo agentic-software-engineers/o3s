@@ -36,15 +36,6 @@
       "versioningTemplate": "docker"
     },
     {
-      "description": "Lima, pinned in the workflow that raises a VM.",
-      "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/workflows/test\\.yaml$/"],
-      "matchStrings": ["LIMA_VERSION: (?<currentValue>\\S+)"],
-      "depNameTemplate": "lima-vm/lima",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)$"
-    },
-    {
       "description": "Node, pinned in the workflow that lints commit messages.",
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/commitlint\\.yaml$/"],
