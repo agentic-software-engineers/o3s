@@ -3,89 +3,47 @@
 package vm
 
 import (
-	"bufio"
 	"bytes"
-	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
-	"github.com/charmbracelet/x/term"
 	"golang.org/x/sys/unix"
 
-	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
-	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
-// The files in a VM's folder.
+// The files of the hypervisor's process in a VM's folder.
 const (
-	diskFile    = "disk.raw"
-	dataFile    = "data.raw"
-	seedFile    = "seed.img"
-	machineFile = "machine.json"
-	pidFile     = "ch.pid"
-	apiSocket   = "ch.sock"
-	vsockSocket = "vm.vsock"
-	serialLog   = "serial.log"
-	chLog       = "ch.log"
-	stdoutLog   = "ch.stdout.log"
-	stderrLog   = "ch.stderr.log"
+	pidFile   = "ch.pid"
+	apiSocket = "ch.sock"
+	chLog     = "ch.log"
+	stdoutLog = "ch.stdout.log"
+	stderrLog = "ch.stderr.log"
 )
-
-// defaultData is the size of a home's data disk where its machine names none, a sparse file that takes up only what
-// the home writes.
-const defaultData = 100 << 30
-
-// dataSerial names the data disk to the guest, which finds it by this name.
-const dataSerial = "o3s-data"
 
 // guestCID is the vsock address the VM takes, the first one a guest may hold.
 const guestCID = 3
 
-// imageSetting names a packed base image on this machine, which takes the place of the release's for a dev build or a
-// test.
-const imageSetting = "O3S_VM_IMAGE"
+// startTimeout is how long a starting hypervisor has to run its VM.
+const startTimeout = 30 * time.Second
 
-// The times a VM's hypervisor has for each step of its life.
-const (
-	// defaultGrace is how long a VM has to power off at the power button.
-	defaultGrace = 3 * time.Minute
-	// defaultSettle is how long each later step of a stop waits for the hypervisor to end.
-	defaultSettle = 10 * time.Second
-	// startTimeout is how long a starting hypervisor has to run its VM.
-	startTimeout = 30 * time.Second
-	// readyTimeout is how long a starting VM has to tell the host it is up, its first boot included.
-	readyTimeout = 10 * time.Minute
-	// readyLineWait is how long the host waits for the line on each connection to the ready port.
-	readyLineWait = 5 * time.Second
-	// pollInterval is how often a wait looks at the hypervisor again.
-	pollInterval = 100 * time.Millisecond
-)
+// ErrNoKVM marks a Linux host whose user lacks KVM, which runs the home's VM there.
+var ErrNoKVM = errors.New("this machine's user lacks read and write access to /dev/kvm, which runs the home's VM on Linux")
 
-var (
-	// ErrNoKVM marks a Linux host whose user lacks KVM, which runs the home's VM there.
-	ErrNoKVM = errors.New("this machine's user lacks read and write access to /dev/kvm, which runs the home's VM on Linux")
-	// ErrAbsent marks a VM that is yet to be created.
-	ErrAbsent = errors.New("the VM is yet to be created")
-	// errUnpinned marks an architecture versions.env pins no hypervisor or firmware for.
-	errUnpinned = errors.New("versions.env pins no hypervisor or firmware for this architecture")
-)
+// errUnpinned marks an architecture versions.env pins no hypervisor or firmware for.
+var errUnpinned = errors.New("versions.env pins no hypervisor or firmware for this architecture")
 
 // pin is a download versions.env pins, where it lives and the checksum it carries.
 type pin struct {
@@ -106,6 +64,9 @@ type CloudHypervisor struct {
 	settle time.Duration
 }
 
+// Native is the driver this host system runs a home's VM with.
+type Native = CloudHypervisor
+
 // Check names what this host lacks to run the VMs: KVM open to the user.
 func (CloudHypervisor) Check() error {
 	// Name KVM where the user lacks it
@@ -124,71 +85,7 @@ func (CloudHypervisor) Vsock(name string) relay.VsockHost {
 // size, and gives a VM that already exists the machine's processors and memory for its next start. The disk comes last,
 // so a VM reads as created once all of it is in place.
 func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
-	dir := vmDir(m.Name)
-	disk := filepath.Join(dir, diskFile)
-	// Resize a VM that exists, which takes the new size at its next start
-	if _, err := os.Stat(disk); err == nil {
-		return resize(dir, m)
-	}
-	m.Data = cmp.Or(m.Data, defaultData)
-	base, err := c.base(ctx)
-	// Hand back a base image out of reach
-	if err != nil {
-		return err
-	}
-	// Hand back a folder that fails to appear
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	spec, err := json.Marshal(m)
-	// Hand back a machine that fails to write down
-	if err != nil {
-		return err
-	}
-	// Hand back a machine that fails to keep
-	if err := atomicfile.Write(filepath.Join(dir, machineFile), spec, 0o600); err != nil {
-		return err
-	}
-	keys, err := newSSHKeys()
-	// Hand back keys that fail to appear
-	if err != nil {
-		return err
-	}
-	// Hand back keys that fail to keep
-	if err := writeSSHKeys(dir, m.Name, keys); err != nil {
-		return err
-	}
-	// Hand back a seed that fails to write
-	if err := writeSeed(filepath.Join(dir, seedFile), m, keys); err != nil {
-		return err
-	}
-	// Hand back a data disk that fails to appear
-	if err := newDataDisk(filepath.Join(dir, dataFile), m.Data); err != nil {
-		return err
-	}
-	return cloneDisk(base, disk, m.Disk)
-}
-
-// resize records a machine's processors and memory for the VM in a folder, keeping the sizes of the disks it has.
-func resize(dir string, m Machine) error {
-	var current Machine
-	path := filepath.Join(dir, machineFile)
-	spec, err := os.ReadFile(path)
-	// Hand back a machine that fails to read
-	if err != nil {
-		return err
-	}
-	// Hand back a machine that fails to parse
-	if err := json.Unmarshal(spec, &current); err != nil {
-		return fmt.Errorf("%s: %w", machineFile, err)
-	}
-	current.CPUs, current.Memory = m.CPUs, m.Memory
-	spec, err = json.Marshal(current)
-	// Hand back a machine that fails to write down
-	if err != nil {
-		return err
-	}
-	return atomicfile.Write(path, spec, 0o600)
+	return create(ctx, c.Version, m)
 }
 
 // Start grows the VM's data disk to the machine's size, boots the VM in a hypervisor of its own, which keeps running
@@ -206,56 +103,27 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	case "Absent":
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
-	dir := vmDir(name)
-	var m Machine
-	spec, err := os.ReadFile(filepath.Join(dir, machineFile))
-	// Hand back a machine that fails to read
-	if err != nil {
-		return err
-	}
-	// Hand back a machine that fails to parse
-	if err := json.Unmarshal(spec, &m); err != nil {
-		return fmt.Errorf("%s: %w", machineFile, err)
-	}
-	// Hand back a data disk that fails to grow
-	if err := growDisk(filepath.Join(dir, dataFile), m.Data); err != nil {
-		return err
-	}
 	binary, firmware, err := hypervisor(ctx)
 	// Hand back a hypervisor out of reach
 	if err != nil {
 		return err
 	}
-	proxy, err := c.proxy()
+	proxy, err := self(c.Proxy)
 	// Hand back an o3s that fails to find itself
 	if err != nil {
 		return err
 	}
-	// Hand back an SSH entry that stays unwritten
-	if err := writeSSHConfig(dir, name, proxy); err != nil {
-		return err
-	}
+	dir := vmDir(name)
 	removeSockets(dir)
-	ready, err := c.Vsock(name).Listen(relay.Ready)
-	// Hand back a ready port that fails to listen
+	m, ready, err := prepare(dir, name, proxy, c.Vsock(name))
+	// Hand back a VM that fails to get ready to start
 	if err != nil {
 		return err
 	}
 	defer ready.Close()
-	cmd, err := launch(dir, binary, command(dir, firmware, m))
+	ended, err := spawn(dir, binary, command(dir, firmware, m))
 	// Hand back a hypervisor that fails to start
 	if err != nil {
-		return err
-	}
-	ended := make(chan struct{})
-	// Collect the hypervisor's exit whenever it ends while this process runs
-	go func() {
-		_ = cmd.Wait()
-		close(ended)
-	}()
-	// Hand back a record that fails to write, ending the hypervisor the record alone finds again
-	if err := atomicfile.Write(filepath.Join(dir, pidFile), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600); err != nil {
-		_ = cmd.Process.Kill()
 		return err
 	}
 	// Hand back a hypervisor that fails to run the VM
@@ -265,94 +133,10 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	return awaitReady(ctx, ready, ended, dir, readyTimeout)
 }
 
-// proxy names the o3s an SSH client runs to reach the VM: the one the driver names, else this o3s by the file it is.
-func (c CloudHypervisor) proxy() (string, error) {
-	// Take the o3s the driver names
-	if c.Proxy != "" {
-		return c.Proxy, nil
-	}
-	self, err := os.Executable()
-	// Hand back an o3s that fails to find itself
-	if err != nil {
-		return "", err
-	}
-	// Name the o3s behind a link by the file it links to
-	if target, err := filepath.EvalSymlinks(self); err == nil {
-		self = target
-	}
-	return self, nil
-}
-
-// awaitReady waits for the guest's ready line on the ready port, and hands back a hypervisor that ends first or a time
-// that runs out.
-func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, dir string, wait time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, wait)
-	defer cancel()
-	ready := make(chan struct{})
-	// Read each connection's line until the ready line arrives or the listener closes
-	go func() {
-		for {
-			c, err := l.Accept()
-			// End once the listener closes
-			if err != nil {
-				return
-			}
-			_ = c.SetReadDeadline(time.Now().Add(readyLineWait))
-			line, _ := bufio.NewReader(io.LimitReader(c, 64)).ReadString('\n')
-			_ = c.Close()
-			// Finish at the ready line
-			if strings.TrimSpace(line) == "ready" {
-				close(ready)
-				return
-			}
-		}
-	}()
-	// Wait for the ready line, the hypervisor's end, or the time to run out
-	select {
-	case <-ready:
-		return nil
-	case <-ended:
-		return endedEarly(dir)
-	case <-ctx.Done():
-		return fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
-	}
-}
-
-// endedEarly names a hypervisor that ended while its VM started, in the hypervisor's own words, and removes its record.
-func endedEarly(dir string) error {
-	_ = os.Remove(filepath.Join(dir, pidFile))
-	words, _ := os.ReadFile(filepath.Join(dir, stderrLog))
-	return fmt.Errorf("the VM's hypervisor ended while starting: %s", bytes.TrimSpace(words))
-}
-
 // Exec runs a command in the VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
 // and hands back the command's failure.
 func (CloudHypervisor) Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error {
-	f, isFile := in.(*os.File)
-	cmd := exec.CommandContext(ctx, "ssh", sshArgs(vmDir(name), name, isFile && term.IsTerminal(f.Fd()), args)...) //nolint:gosec // o3s runs the system's SSH with arguments it builds itself
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, errOut
-	return cmd.Run()
-}
-
-// launch starts the hypervisor in a process group of its own, so it keeps running after the caller ends, with its
-// output in the VM's folder.
-func launch(dir, binary string, args []string) (*exec.Cmd, error) {
-	stdout, err := os.Create(filepath.Join(dir, stdoutLog))
-	// Hand back a log that fails to open
-	if err != nil {
-		return nil, err
-	}
-	defer stdout.Close()
-	stderr, err := os.Create(filepath.Join(dir, stderrLog))
-	// Hand back a log that fails to open
-	if err != nil {
-		return nil, err
-	}
-	defer stderr.Close()
-	cmd := exec.Command(binary, args...) //nolint:noctx // the hypervisor outlives the call that starts it
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	return cmd, cmd.Start()
+	return sshExec(ctx, name, in, out, errOut, args...)
 }
 
 // awaitRunning waits until the hypervisor names its VM running, and hands back its own words where it ends first.
@@ -434,32 +218,6 @@ func (CloudHypervisor) Status(ctx context.Context, name string) (string, error) 
 	return "Stopped", nil
 }
 
-// readPID reads the process of the VM's hypervisor from its record, and zero where the record is missing or names a
-// process that is gone, which removes the record.
-func readPID(dir string) (int, error) {
-	record := filepath.Join(dir, pidFile)
-	b, err := os.ReadFile(record)
-	// Read a missing record as a hypervisor that is gone
-	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
-	}
-	// Hand back a record that fails to read
-	if err != nil {
-		return 0, err
-	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	// Hand back a record that fails to parse
-	if err != nil {
-		return 0, fmt.Errorf("%s: %w", record, err)
-	}
-	// Remove a record whose process is gone
-	if !running(pid, dir) {
-		_ = os.Remove(record)
-		return 0, nil
-	}
-	return pid, nil
-}
-
 // running reports whether a process is the hypervisor of the VM in a folder, known by the API socket its command line
 // names, so a process that took the number of one that is gone reads as gone.
 func running(pid int, dir string) bool {
@@ -477,58 +235,18 @@ func (c CloudHypervisor) Stop(ctx context.Context, name string) error {
 		return err
 	}
 	a := newAPI(filepath.Join(dir, apiSocket))
-	steps := []struct {
-		act  func()
-		wait time.Duration
-	}{
+	// Hand back a hypervisor that outlasts every step
+	if err := end(ctx, pid, dir, []step{
 		{func() { _ = a.powerButton(ctx) }, orDefault(c.grace, defaultGrace)},
 		{func() { _ = a.shutdown(ctx) }, orDefault(c.settle, defaultSettle)},
 		{func() { _ = unix.Kill(pid, unix.SIGTERM) }, orDefault(c.settle, defaultSettle)},
 		{func() { _ = unix.Kill(pid, unix.SIGKILL) }, orDefault(c.settle, defaultSettle)},
-	}
-	// Take each step while the hypervisor runs, a step the hypervisor refuses leading on to the next
-	for _, step := range steps {
-		// Finish once the hypervisor is gone
-		if !running(pid, dir) {
-			break
-		}
-		step.act()
-		// Hand back a stop the caller called off
-		if err := gone(ctx, pid, dir, step.wait); err != nil {
-			return err
-		}
-	}
-	// Hand back a hypervisor that outlasts every step
-	if pid != 0 && running(pid, dir) {
-		return fmt.Errorf("the VM's hypervisor %d keeps running", pid)
+	}); err != nil {
+		return err
 	}
 	_ = os.Remove(filepath.Join(dir, pidFile))
 	removeSockets(dir)
 	return nil
-}
-
-// gone waits up to a time for the hypervisor to end, and hands back the caller's reason where it calls the wait off.
-func gone(ctx context.Context, pid int, dir string, wait time.Duration) error {
-	deadline := time.Now().Add(wait)
-	// Look again until the hypervisor ends or the time runs out
-	for running(pid, dir) && time.Now().Before(deadline) {
-		// Wait for the next look, and hand back a wait the caller calls off
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(pollInterval):
-		}
-	}
-	return nil
-}
-
-// orDefault hands back a time, or the default where it is empty.
-func orDefault(d, fallback time.Duration) time.Duration {
-	// Fall back where the time is empty
-	if d <= 0 {
-		return fallback
-	}
-	return d
 }
 
 // removeSockets removes the sockets a hypervisor leaves behind in the VM's folder.
@@ -544,54 +262,6 @@ func (c CloudHypervisor) Delete(ctx context.Context, name string) error {
 		return err
 	}
 	return os.RemoveAll(vmDir(name))
-}
-
-// base hands back the raw base image a VM's disk starts from, unpacked once per image into the data folder: the image
-// the environment names, else the one of the running release.
-func (c CloudHypervisor) base(ctx context.Context) (string, error) {
-	url, err := c.imageURL()
-	// Hand back an image that stays unnamed
-	if err != nil {
-		return "", err
-	}
-	sum, err := fetch.Checksum(ctx, url+".sha256")
-	// Hand back an image whose checksum is out of reach
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Join(paths.Data(), "images", sum)
-	raw := filepath.Join(dir, "base.raw")
-	// Take the image unpacked before
-	if _, err := os.Stat(raw); err == nil {
-		return raw, nil
-	}
-	// Hand back a folder that fails to appear
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	packed := raw + ".zst"
-	defer os.Remove(packed)
-	// Hand back an image that fails to download
-	if err := fetch.File(ctx, url, sum, packed); err != nil {
-		return "", err
-	}
-	return raw, unpack(packed, raw)
-}
-
-// imageURL names where the packed base image lives: the file the environment names, else the running release's.
-func (c CloudHypervisor) imageURL() (string, error) {
-	// Take the image this machine holds
-	if local := os.Getenv(imageSetting); local != "" {
-		abs, err := filepath.Abs(local)
-		return "file://" + abs, err
-	}
-	folder, err := release.Folder(c.Version)
-	return folder + "/" + imageName(runtime.GOARCH), err
-}
-
-// imageName names the packed base image a release publishes for an architecture.
-func imageName(arch string) string {
-	return "o3s-vm-" + arch + ".raw.zst"
 }
 
 // hypervisor hands back the pinned hypervisor and its firmware for this machine's architecture, downloaded once into

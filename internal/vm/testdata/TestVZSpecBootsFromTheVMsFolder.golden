@@ -1,0 +1,20 @@
+{
+  "CPUs": 2,
+  "Memory": 4294967296,
+  "EFIVars": "/home/ubuntu/o3s/o3s-dev/vz.efi",
+  "MachineID": "/home/ubuntu/o3s/o3s-dev/vz.id",
+  "Disks": [
+    {
+      "Path": "/home/ubuntu/o3s/o3s-dev/disk.raw"
+    },
+    {
+      "Path": "/home/ubuntu/o3s/o3s-dev/data.raw",
+      "ID": "o3s-data"
+    },
+    {
+      "Path": "/home/ubuntu/o3s/o3s-dev/seed.img",
+      "ReadOnly": true
+    }
+  ],
+  "Serial": "/home/ubuntu/o3s/o3s-dev/serial.log"
+}

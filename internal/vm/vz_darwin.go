@@ -1,0 +1,273 @@
+package vm
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/agentic-software-engineers/o3s/internal/relay"
+)
+
+// The files of the VM's process in a VM's folder.
+const (
+	pidFile   = "vz.pid"
+	efiFile   = "vz.efi"
+	idFile    = "vz.id"
+	stdoutLog = "vz.stdout.log"
+	stderrLog = "vz.stderr.log"
+)
+
+// runCommand is the o3s command that runs a VM in its own process.
+const runCommand = "vz-run"
+
+// VZ runs each home's VM in Apple's Virtualization framework, in an o3s process of its own that keeps running after
+// the caller ends, with vsock as the VM's one device to the host.
+type VZ struct {
+	// Version is the o3s release whose base image a new VM starts from.
+	Version string
+	// O3s is the o3s that runs the VM and that an SSH client runs to reach it, this o3s where empty. It carries the
+	// virtualization entitlement.
+	O3s string
+	// grace is how long a VM has to power off once asked before its process stops it, the default where empty.
+	grace time.Duration
+	// settle is how long the VM's process has to end after the grace and once killed, the default where empty.
+	settle time.Duration
+}
+
+// Native is the driver this host system runs a home's VM with.
+type Native = VZ
+
+// VZ is a driver on macOS.
+var _ Driver = VZ{}
+
+// Check names what this host lacks to run the VMs, which macOS ships with its Virtualization framework.
+func (VZ) Check() error { return nil }
+
+// Vsock is the host side of the VM's vsock device, in the VM's folder.
+func (VZ) Vsock(name string) relay.VsockHost {
+	return relay.VsockHost{Socket: filepath.Join(vmDir(name), vsockSocket)}
+}
+
+// Create makes the VM's keys, its seed, its empty data disk and its disk from the base image, grown to the machine's
+// size, and gives a VM that already exists the machine's processors and memory for its next start. The disk comes last,
+// so a VM reads as created once all of it is in place.
+func (z VZ) Create(ctx context.Context, m Machine) error {
+	return create(ctx, z.Version, m)
+}
+
+// Start grows the VM's data disk to the machine's size, boots the VM in an o3s process of its own, which keeps running
+// after the caller ends, and waits until the guest says it is up. A VM that runs already stays as it is.
+func (z VZ) Start(ctx context.Context, name string) error {
+	status, err := z.Status(ctx, name)
+	// Hand back a VM whose state stays unknown
+	if err != nil {
+		return err
+	}
+	// Leave a running VM as it is, and turn away one yet to be created
+	switch status {
+	case "Running":
+		return nil
+	case "Absent":
+		return fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	o3s, err := self(z.O3s)
+	// Hand back an o3s that fails to find itself
+	if err != nil {
+		return err
+	}
+	dir := vmDir(name)
+	_, ready, err := prepare(dir, name, o3s, z.Vsock(name))
+	// Hand back a VM that fails to get ready to start
+	if err != nil {
+		return err
+	}
+	defer ready.Close()
+	ended, err := spawn(dir, o3s, []string{runCommand, dir})
+	// Hand back a VM's process that fails to start
+	if err != nil {
+		return err
+	}
+	return awaitReady(ctx, ready, ended, dir, readyTimeout)
+}
+
+// Exec runs a command in the VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
+// and hands back the command's failure.
+func (VZ) Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error {
+	return sshExec(ctx, name, in, out, errOut, args...)
+}
+
+// Status reads the VM's state: Absent before it is created, Running while its process runs it, and Stopped otherwise.
+func (VZ) Status(_ context.Context, name string) (string, error) {
+	dir := vmDir(name)
+	_, err := os.Stat(filepath.Join(dir, diskFile))
+	// Name a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return "Absent", nil
+	}
+	// Hand back a disk whose presence stays unknown
+	if err != nil {
+		return "", err
+	}
+	pid, err := readPID(dir)
+	// Hand back a record that fails to read
+	if err != nil {
+		return "", err
+	}
+	// Name a VM whose process is gone
+	if pid == 0 {
+		return "Stopped", nil
+	}
+	return "Running", nil
+}
+
+// running reports whether a process is the one that runs the VM in a folder, known by the command and folder its
+// command line names, so a process that took the number of one that is gone reads as gone.
+func running(pid int, dir string) bool {
+	args, err := unix.SysctlRaw("kern.procargs2", pid)
+	return err == nil && bytes.Contains(args, []byte("\x00"+runCommand+"\x00"+dir+"\x00"))
+}
+
+// Stop asks the VM's process to power the guest off, which stops the VM through the framework at the grace's end, and
+// waits for the process to end, then kills a process that outlasts that, and removes its record and sockets. A VM that is stopped already stays as it is.
+func (z VZ) Stop(ctx context.Context, name string) error {
+	dir := vmDir(name)
+	pid, err := readPID(dir)
+	// Hand back a record that fails to read
+	if err != nil {
+		return err
+	}
+	// Hand back a process that outlasts every step
+	if err := end(ctx, pid, dir, []step{
+		{func() { _ = unix.Kill(pid, unix.SIGTERM) }, orDefault(z.grace, defaultGrace) + orDefault(z.settle, defaultSettle)},
+		{func() { _ = unix.Kill(pid, unix.SIGKILL) }, orDefault(z.settle, defaultSettle)},
+	}); err != nil {
+		return err
+	}
+	_ = os.Remove(filepath.Join(dir, pidFile))
+	_ = os.Remove(filepath.Join(dir, vsockSocket))
+	return nil
+}
+
+// Delete stops the VM and removes its folder with everything in it.
+func (z VZ) Delete(ctx context.Context, name string) error {
+	// Hand back a VM that keeps running
+	if err := z.Stop(ctx, name); err != nil {
+		return err
+	}
+	return os.RemoveAll(vmDir(name))
+}
+
+// vzSpec is what the framework boots a VM with, besides the devices every VM has: an entropy source, a memory
+// balloon and a vsock device as the one link to the host.
+type vzSpec struct {
+	// CPUs is how many processors the VM sees.
+	CPUs uint
+	// Memory is the size of the VM's memory, in bytes, in whole MiB as the framework takes it.
+	Memory uint64
+	// EFIVars is the store of the VM's EFI variables, made at its first boot.
+	EFIVars string
+	// MachineID is the file that keeps the VM's machine identifier, made at its first boot.
+	MachineID string
+	// Disks are the VM's disks, in the order the guest sees them.
+	Disks []vzDisk
+	// Serial is the log of the VM's console.
+	Serial string
+}
+
+// vzDisk is one of a VM's disks.
+type vzDisk struct {
+	// Path is the disk's raw image.
+	Path string
+	// ReadOnly keeps the guest's writes off the disk.
+	ReadOnly bool `json:",omitempty"`
+	// ID names the disk to the guest, which finds it by this name.
+	ID string `json:",omitempty"`
+}
+
+// newVZSpec lays out the VM in a folder for the framework: its disk, its data disk known to the guest by its serial,
+// and a read-only seed, its EFI store and machine identifier, and its console's log.
+func newVZSpec(dir string, m Machine) vzSpec {
+	return vzSpec{
+		CPUs:      uint(max(m.CPUs, 0)),
+		Memory:    uint64(max(m.Memory, 0)) &^ (1<<20 - 1),
+		EFIVars:   filepath.Join(dir, efiFile),
+		MachineID: filepath.Join(dir, idFile),
+		Disks: []vzDisk{
+			{Path: filepath.Join(dir, diskFile)},
+			{Path: filepath.Join(dir, dataFile), ID: dataSerial},
+			{Path: filepath.Join(dir, seedFile), ReadOnly: true},
+		},
+		Serial: filepath.Join(dir, serialLog),
+	}
+}
+
+// vzVM is a VM the framework runs, reached through its vsock device.
+type vzVM interface {
+	relay.Device
+	// RequestStop asks the guest to power off, as the power button does.
+	RequestStop() error
+	// Stop ends the VM through the framework at once.
+	Stop() error
+	// Stopped hands over the VM's end once it stops, empty where it stopped cleanly.
+	Stopped() <-chan error
+}
+
+// RunVZ runs the VM in a folder in Apple's Virtualization framework in this process until it stops, serving the VM's
+// vsock device on the folder's sockets and logging to log. Once the context ends, it asks the guest to power off and
+// stops the VM through the framework where the guest is still up at the grace's end.
+func RunVZ(ctx context.Context, dir string, log io.Writer) error {
+	m, err := readMachine(dir)
+	// Hand back a machine that fails to read
+	if err != nil {
+		return err
+	}
+	vm, err := boot(newVZSpec(dir, m))
+	// Hand back a VM that fails to boot
+	if err != nil {
+		return err
+	}
+	return runVZ(ctx, vm, filepath.Join(dir, vsockSocket), defaultGrace, log)
+}
+
+// runVZ serves a running VM's vsock device beside a socket until the VM stops. Once the context ends, it asks the guest
+// to power off, logging a request the guest is yet to take, and stops the VM through the framework at the grace's end,
+// as vfkit does.
+func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log io.Writer) error {
+	serving, stopServing := context.WithCancel(context.Background())
+	defer stopServing()
+	served := make(chan error, 1)
+	go func() { served <- relay.VsockHost{Socket: socket}.Serve(serving, vm) }()
+	asked := ctx.Done()
+	var forced <-chan time.Time
+	// Serve the VM until it stops, asking the guest to power off once the context ends and stopping it at the grace's end
+	for {
+		select {
+		case <-asked:
+			asked = nil
+			forced = time.After(grace)
+			// Log a request the guest is yet to take, which the grace's end then settles
+			if err := vm.RequestStop(); err != nil {
+				_, _ = fmt.Fprintf(log, "ask the guest to power off: %v\n", err)
+			}
+		case <-forced:
+			forced = nil
+			// Hand back a VM the framework fails to stop
+			if err := vm.Stop(); err != nil {
+				return fmt.Errorf("stop the VM: %w", err)
+			}
+		case err := <-served:
+			return fmt.Errorf("serve the VM's vsock device: %w", err)
+		case err := <-vm.Stopped():
+			stopServing()
+			return errors.Join(err, <-served)
+		}
+	}
+}

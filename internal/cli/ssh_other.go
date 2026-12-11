@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !darwin
 
 package cli
 
@@ -7,7 +7,7 @@ import (
 	"io"
 )
 
-// handOver leaves every VM to its own engine on a host system that runs VMs in Cloud Hypervisor on Linux alone.
-func handOver(context.Context, string, io.Writer) (bool, error) {
+// handOver leaves every VM to its own manager on a host system whose engine is yet to run a home's VM.
+func handOver(context.Context, string, io.Reader, io.Writer) (bool, error) {
 	return false, nil
 }

@@ -21,7 +21,7 @@ func newSSHProxy() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			handed, err := handOver(cmd.Context(), args[0], cmd.OutOrStdout())
+			handed, err := handOver(cmd.Context(), args[0], cmd.InOrStdin(), cmd.OutOrStdout())
 			// Finish once the VM's engine hands SSH the connection, or hand back its failure
 			if handed || err != nil {
 				return err

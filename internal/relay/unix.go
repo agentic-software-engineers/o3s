@@ -80,7 +80,12 @@ type VsockHost struct {
 
 // Path is where the service's socket lives, the VM's socket followed by the service's vsock port.
 func (v VsockHost) Path(s Service) string {
-	return fmt.Sprintf("%s_%d", v.Socket, vsockPorts[s])
+	return v.portPath(vsockPorts[s])
+}
+
+// portPath is where the host serves a vsock port, the VM's socket followed by the port.
+func (v VsockHost) portPath(port uint32) string {
+	return fmt.Sprintf("%s_%d", v.Socket, port)
 }
 
 // Listen makes the service's socket, taking the place of one a listener left behind, and watches it so the listener
@@ -175,24 +180,14 @@ func (u sockets) Listen(s Service) (net.Listener, error) {
 		return nil, err
 	}
 	p := u.path(s)
-	// Turn away a path the kernel would cut short
-	if len(p) > maxSocketPath {
-		return nil, fmt.Errorf("%w: %s", ErrPathTooLong, p)
-	}
-	// Clear a socket left behind, but leave one a listener still serves
-	if err := clearStale(p); err != nil {
-		return nil, err
-	}
-	var lc net.ListenConfig
-	l, err := lc.Listen(context.Background(), "unix", p)
+	ul, err := listenAt(p)
 	// Hand back a socket that fails to appear
 	if err != nil {
 		return nil, err
 	}
-	ul := l.(*net.UnixListener)
 	ul.SetUnlinkOnClose(false)
-	info, err := lockDown(p)
-	// Remove the socket when it fails to be locked down
+	info, err := os.Lstat(p)
+	// Remove the socket when it fails to show
 	if err != nil {
 		_ = ul.Close()
 		_ = os.Remove(p)
@@ -216,6 +211,32 @@ func (u sockets) Dial(ctx context.Context, s Service) (net.Conn, error) {
 	return d.DialContext(ctx, "unix", u.path(s))
 }
 
+// listenAt makes a socket at a path, taking the place of one a listener left behind, with the mode that lets its owner
+// and group alone connect.
+func listenAt(p string) (*net.UnixListener, error) {
+	// Turn away a path the kernel would cut short
+	if len(p) > maxSocketPath {
+		return nil, fmt.Errorf("%w: %s", ErrPathTooLong, p)
+	}
+	// Clear a socket left behind, but leave one a listener still serves
+	if err := clearStale(p); err != nil {
+		return nil, err
+	}
+	var lc net.ListenConfig
+	l, err := lc.Listen(context.Background(), "unix", p)
+	// Hand back a socket that fails to appear
+	if err != nil {
+		return nil, err
+	}
+	ul := l.(*net.UnixListener)
+	// Close a socket whose mode fails to apply
+	if err := lockDown(p); err != nil {
+		_ = ul.Close()
+		return nil, err
+	}
+	return ul, nil
+}
+
 // clearStale removes a socket that lacks a listener, and turns away one a listener still serves.
 func clearStale(p string) error {
 	// Go on when the path is free
@@ -236,14 +257,9 @@ func clearStale(p string) error {
 	return nil
 }
 
-// lockDown gives the socket its mode, with the sticky bit that keeps it through a runtime folder's periodic clean-ups,
-// and reports what it is, so a watch can tell it from a later one.
-func lockDown(p string) (fs.FileInfo, error) {
-	// Hand back a mode that fails to apply
-	if err := os.Chmod(p, socketMode|os.ModeSticky); err != nil {
-		return nil, err
-	}
-	return os.Lstat(p)
+// lockDown gives the socket its mode, with the sticky bit that keeps it through a runtime folder's periodic clean-ups.
+func lockDown(p string) error {
+	return os.Chmod(p, socketMode|os.ModeSticky)
 }
 
 // watched is a listener that ends when its socket goes or another takes its place.

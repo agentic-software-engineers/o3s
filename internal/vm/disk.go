@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package vm
 
@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 
 	"github.com/klauspost/compress/zstd"
-	"golang.org/x/sys/unix"
 )
 
 // holeBlock is the span a sparse copy looks at, a filesystem block, each span of zeros alone left as a hole.
@@ -23,6 +22,23 @@ const copyChunk = 1 << 20
 // them and copying it with its holes otherwise, then grows it to the size asked for. The disk appears whole or stays
 // absent.
 func cloneDisk(base, disk string, size int64) error {
+	clone := filepath.Join(filepath.Dir(disk), "."+filepath.Base(disk)+".clone")
+	_ = os.Remove(clone)
+	defer os.Remove(clone)
+	// Copy the base where the filesystem keeps every file's blocks apart
+	if cloneFile(base, clone) != nil {
+		return copyDisk(base, disk, size)
+	}
+	// Hand back a clone that fails to grow
+	if err := growDisk(clone, size); err != nil {
+		return err
+	}
+	return os.Rename(clone, disk)
+}
+
+// copyDisk makes a home's disk as a copy of the base with its holes, grown to the size asked for. The disk appears
+// whole or stays absent.
+func copyDisk(base, disk string, size int64) error {
 	src, err := os.Open(base)
 	// Hand back a base out of reach
 	if err != nil {
@@ -30,12 +46,9 @@ func cloneDisk(base, disk string, size int64) error {
 	}
 	defer src.Close()
 	return replace(disk, func(dst *os.File) error {
-		// Copy the base where the filesystem keeps every file's blocks apart
-		if unix.IoctlFileClone(int(dst.Fd()), int(src.Fd())) != nil {
-			// Hand back a copy that fails part way
-			if err := copySparse(dst, src); err != nil {
-				return err
-			}
+		// Hand back a copy that fails part way
+		if err := copySparse(dst, src); err != nil {
+			return err
 		}
 		return grow(dst, size)
 	})
