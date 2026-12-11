@@ -74,7 +74,7 @@ sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}
 
 # Let the boot reach its targets at once in a VM whose one link is loopback
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service
-systemctl enable fstrim.timer o3s-forward.service o3s-images.service o3s-ready.service
+systemctl enable fstrim.timer o3s-forward.service o3s-images.service o3s-ready.service sshd-vsock.socket
 
 # Empty the stores of this build, whose folders the data disk takes over
 systemctl stop docker.socket docker.service containerd.service sysbox.service
