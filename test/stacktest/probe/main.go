@@ -1,8 +1,8 @@
 // Command probe runs inside the cage and asks one of the suite's test servers through the proxy the cage names, in the
-// way a tool there does: a gRPC call, a WebSocket in the subprotocol kubectl exec asks for, or a request that carries
+// way a tool there does: a gRPC call, a command run over the WebSocket kubectl exec opens, or a request that carries
 // the cage's marker as its token.
 //
-//	probe -ca FILE grpc|ws|token URL
+//	probe -ca FILE grpc|exec|token URL
 package main
 
 import (
@@ -28,7 +28,7 @@ const message = "hello through the proxy"
 const timeout = 30 * time.Second
 
 // errUsage reports a command line outside the probe's modes.
-var errUsage = errors.New("usage: probe -ca FILE grpc|ws|token URL")
+var errUsage = errors.New("usage: probe -ca FILE grpc|exec|token URL")
 
 func main() {
 	// Report a failure with a failing status
@@ -59,8 +59,8 @@ func run(args []string, out io.Writer) error {
 	switch fs.Arg(0) {
 	case "grpc":
 		return callGRPC(fs.Arg(1), roots, out)
-	case "ws":
-		return echoWebSocket(fs.Arg(1), roots, out)
+	case "exec":
+		return execOverWebSocket(fs.Arg(1), roots, out)
 	case "token":
 		return sendToken(fs.Arg(1), roots, out)
 	}
@@ -131,8 +131,10 @@ func callGRPC(url string, roots *x509.CertPool, out io.Writer) error {
 	return err
 }
 
-// echoWebSocket opens a WebSocket in the subprotocol kubectl exec asks for and requires its message echoed back.
-func echoWebSocket(url string, roots *x509.CertPool, out io.Writer) error {
+// execOverWebSocket opens the WebSocket kubectl exec opens, standing in for kubectl until an e2e test runs it against
+// a cluster. It requires the subprotocol named back and the opening message on the output channel, sends its message
+// on the input channel and requires it back on the output channel.
+func execOverWebSocket(url string, roots *x509.CertPool, out io.Writer) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -156,14 +158,19 @@ func echoWebSocket(url string, roots *x509.CertPool, out io.Writer) error {
 	if resp.StatusCode != http.StatusSwitchingProtocols || !ok || resp.Header.Get("Sec-WebSocket-Protocol") != wire.Protocol {
 		return fmt.Errorf("handshake = %s in %q, want 101 in %s", resp.Status, resp.Header.Get("Sec-WebSocket-Protocol"), wire.Protocol)
 	}
-	// Hand back a frame that fails to leave
-	if err := wire.WriteFrame(conn, []byte(message), true); err != nil {
+	channel, opening, err := wire.ReadFrame(conn)
+	// Turn away a start other than the empty message on the output channel
+	if err != nil || channel != wire.Stdout || len(opening) != 0 {
+		return fmt.Errorf("opening = %d, %q, want an empty message on %d: %w", channel, opening, wire.Stdout, err)
+	}
+	// Hand back input that fails to leave
+	if err := wire.WriteFrame(conn, wire.Stdin, []byte(message), true); err != nil {
 		return err
 	}
-	got, err := wire.ReadFrame(conn)
-	// Turn away an echo that fails to arrive or differs
-	if err != nil || string(got) != message {
-		return fmt.Errorf("echo = %q, want %q: %w", got, message, err)
+	channel, got, err := wire.ReadFrame(conn)
+	// Turn away an answer that fails to arrive, arrives off the output channel or differs
+	if err != nil || channel != wire.Stdout || string(got) != message {
+		return fmt.Errorf("answer = %d, %q, want %d, %q: %w", channel, got, wire.Stdout, message, err)
 	}
 	_, err = fmt.Fprintln(out, string(got))
 	return err

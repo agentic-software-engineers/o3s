@@ -516,9 +516,44 @@ func TestProxyWithholdsAnAnswerItCannotRead(t *testing.T) {
 	}
 }
 
-// A WebSocket through a host the proxy opens switches protocols and carries bytes both ways, even where the host also
-// speaks HTTP/2, whose streams keep to requests and answers.
-func TestProxyCarriesAWebSocketToAHostItOpens(t *testing.T) {
+// Each upgrade kubectl exec asks for switches protocols through a host the proxy opens, keeps its version both ways
+// and carries bytes both ways, even where the host also speaks HTTP/2, whose streams keep to requests and answers.
+func TestProxyCarriesEveryUpgradeKubectlExecAsksForToAHostItOpens(t *testing.T) {
+	// Try each upgrade
+	for name, u := range upgrades {
+		t.Run(name, func(t *testing.T) {
+			in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, switching)
+			c := tunnelTo(t, in)
+			_, _ = io.WriteString(c, u.request("/"))
+			r := bufio.NewReader(c)
+			resp, err := http.ReadResponse(r, nil)
+			// Stop when the answer fails to arrive
+			if err != nil {
+				t.Fatalf("read the handshake's answer: %v", err)
+			}
+			defer resp.Body.Close()
+
+			_, _ = c.Write([]byte(fixture.Message))
+			got := make([]byte, len(fixture.Reply))
+			_, err = io.ReadFull(r, got)
+
+			// Require the switch to the protocol, its version and the host's reply after it
+			if resp.StatusCode != http.StatusSwitchingProtocols || resp.Header.Get("Upgrade") != u.token ||
+				resp.Header.Get(u.header) != u.version || err != nil || string(got) != fixture.Reply {
+				t.Errorf("%s = %d to %q in %q, read %q, %v, want %d to %q in %q and %q", name, resp.StatusCode,
+					resp.Header.Get("Upgrade"), resp.Header.Get(u.header), got, err, http.StatusSwitchingProtocols, u.token,
+					u.version, fixture.Reply)
+			}
+		})
+	}
+}
+
+// A secret a host sends inside a binary frame on a channel of kubectl exec reaches the cage masked, the frame as long
+// as it was, so its length still holds.
+func TestProxyMasksTheSecretInAFrameAndKeepsItsLength(t *testing.T) {
+	frame := func(payload string) []byte {
+		return append([]byte{0x82, byte(1 + len(payload)), 1}, payload...) //nolint:gosec // the secret stays far below a short frame's limit
+	}
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, func(w http.ResponseWriter, _ *http.Request) {
 		c, rw, err := http.NewResponseController(w).Hijack()
 		// Leave a connection that stays the server's
@@ -527,13 +562,12 @@ func TestProxyCarriesAWebSocketToAHostItOpens(t *testing.T) {
 		}
 		defer c.Close()
 		_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+		_, _ = rw.Write(frame(fixture.TokenValue))
 		_ = rw.Flush()
-		b := make([]byte, len(fixture.Message))
-		_, _ = io.ReadFull(rw, b)
-		_, _ = c.Write([]byte(fixture.Reply))
+		_, _ = io.ReadAll(rw)
 	})
 	c := tunnelTo(t, in)
-	_, _ = io.WriteString(c, "GET / HTTP/1.1\r\nHost: "+fixture.Host+"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+	_, _ = io.WriteString(c, upgrades["WebSocket"].request("/"))
 	r := bufio.NewReader(c)
 	resp, err := http.ReadResponse(r, nil)
 	// Stop when the answer fails to arrive
@@ -541,13 +575,13 @@ func TestProxyCarriesAWebSocketToAHostItOpens(t *testing.T) {
 		t.Fatalf("read the handshake's answer: %v", err)
 	}
 	defer resp.Body.Close()
+	want := frame(strings.Repeat("*", len(fixture.TokenValue)))
 
-	_, _ = c.Write([]byte(fixture.Message))
-	got := make([]byte, len(fixture.Reply))
+	got := make([]byte, len(want))
 	_, err = io.ReadFull(r, got)
 
-	// Require the switch and the host's reply after it
-	if resp.StatusCode != http.StatusSwitchingProtocols || err != nil || string(got) != fixture.Reply {
-		t.Errorf("WebSocket = %d, read %q, %v, want %d and %q", resp.StatusCode, got, err, http.StatusSwitchingProtocols, fixture.Reply)
+	// Require the frame whole, its secret masked and its length as sent
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("frame = %v, mismatch (-want +got):\n%s", err, diff)
 	}
 }

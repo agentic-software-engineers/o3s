@@ -115,12 +115,12 @@ func leafFor(tb testing.TB, ca tls.Certificate, names []string) tls.Certificate 
 	return tls.Certificate{Certificate: [][]byte{der, ca.Certificate[0]}, PrivateKey: key}
 }
 
-// testHandler answers the suite's probes: a gRPC unary call over HTTP/2, a WebSocket that speaks the subprotocol
-// kubectl exec asks for, and the hash of the token a request carries.
+// testHandler answers the suite's probes: a gRPC unary call over HTTP/2, a command run over the WebSocket kubectl exec
+// opens, and the hash of the token a request carries.
 func testHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /echo.Echo/Say", echoGRPC)
-	mux.HandleFunc("GET /ws", echoWebSocket)
+	mux.HandleFunc("GET /exec", execOverWebSocket)
 	mux.HandleFunc("GET /token", hashToken)
 	return mux
 }
@@ -144,8 +144,11 @@ func echoGRPC(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Grpc-Status", "0")
 }
 
-// echoWebSocket upgrades to a WebSocket in the subprotocol kubectl exec asks for and echoes one frame.
-func echoWebSocket(w http.ResponseWriter, r *http.Request) {
+// execOverWebSocket stands in for a cluster's API answering kubectl exec, until an e2e test runs kubectl against a
+// cluster. It switches to a WebSocket only in the subprotocol kubectl asks for and names that subprotocol back, opens
+// with the empty message on the output channel that tells the client the streams are ready, and answers the input it
+// reads on the output channel.
+func execOverWebSocket(w http.ResponseWriter, r *http.Request) {
 	// Turn away a handshake other than an upgrade in the subprotocol
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || r.Header.Get("Sec-WebSocket-Protocol") != wire.Protocol {
 		http.Error(w, "want a WebSocket upgrade in "+wire.Protocol, http.StatusBadRequest)
@@ -160,16 +163,16 @@ func echoWebSocket(w http.ResponseWriter, r *http.Request) {
 	_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
 		"Sec-WebSocket-Accept: " + wire.Accept(r.Header.Get("Sec-WebSocket-Key")) + "\r\n" +
 		"Sec-WebSocket-Protocol: " + wire.Protocol + "\r\n\r\n")
-	// Stop when the answer fails to leave
-	if err := rw.Flush(); err != nil {
+	// Stop when the answer or the opening message fails to leave
+	if wire.WriteFrame(rw, wire.Stdout, nil, false) != nil || rw.Flush() != nil {
 		return
 	}
-	payload, err := wire.ReadFrame(rw.Reader)
-	// Stop when the client's frame fails to arrive
-	if err != nil {
+	channel, input, err := wire.ReadFrame(rw.Reader)
+	// Stop when the client's input fails to arrive on its channel
+	if err != nil || channel != wire.Stdin {
 		return
 	}
-	_ = wire.WriteFrame(c, payload, false)
+	_ = wire.WriteFrame(c, wire.Stdout, input, false)
 }
 
 // hashToken answers the hash of the token a request carries, which stays apart from the token itself in what the

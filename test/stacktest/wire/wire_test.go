@@ -2,6 +2,7 @@ package wire_test
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -18,22 +19,34 @@ func TestGRPCMessageReadsBack(t *testing.T) {
 	}
 }
 
-// A frame reads back whole, masked as a client sends it and plain as a server does.
-func TestFrameReadsBack(t *testing.T) {
+// A frame reads back whole on its channel, masked as a client sends it and plain as a server does.
+func TestFrameReadsBackOnItsChannel(t *testing.T) {
 	// Try both directions
 	for _, masked := range []bool{true, false} {
 		var buf bytes.Buffer
 		// Stop when the frame fails to write
-		if err := wire.WriteFrame(&buf, []byte(fixture.Message), masked); err != nil {
+		if err := wire.WriteFrame(&buf, wire.Stdout, []byte(fixture.Message), masked); err != nil {
 			t.Fatalf("WriteFrame = %v", err)
 		}
 
-		got, err := wire.ReadFrame(&buf)
+		channel, got, err := wire.ReadFrame(&buf)
 
-		// Require the payload as sent
-		if err != nil || string(got) != fixture.Message {
-			t.Errorf("masked %v: ReadFrame = %q, %v, want %q", masked, got, err, fixture.Message)
+		// Require the channel and the payload as sent
+		if err != nil || channel != wire.Stdout || string(got) != fixture.Message {
+			t.Errorf("masked %v: ReadFrame = %d, %q, %v, want %d, %q", masked, channel, got, err, wire.Stdout, fixture.Message)
 		}
+	}
+}
+
+// A text frame is turned away, as kubectl exec turns away every message other than a binary one.
+func TestReadFrameTurnsAwayATextFrame(t *testing.T) {
+	text := append([]byte{0x81, byte(len(fixture.Message))}, fixture.Message...)
+
+	_, _, err := wire.ReadFrame(bytes.NewReader(text))
+
+	// Require the error that names a frame off its channel
+	if !errors.Is(err, wire.ErrNotChannel) {
+		t.Errorf("ReadFrame = %v, want ErrNotChannel", err)
 	}
 }
 
