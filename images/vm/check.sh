@@ -12,9 +12,9 @@
 #        seed that names an SSH key and the hostname, and vsock as its one link to the host.
 #        Waits for the ready line on the host's socket for the ready port, then checks sshd over
 #        vsock with the socket systemd binds it to, the links the guest lists, the data disk with
-#        the stores and the home on it, the container engine with Sysbox and its restart on
-#        failure, the clock against the hypervisor's, the stack's images and o3s. Prints each
-#        check's outcome and fails on any failed check.
+#        the stores and the home on it, the container engine with Sysbox, the clock against the
+#        hypervisor's, the stack's images, o3s and Sysbox coming up after a start of its
+#        filesystem service times out. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
@@ -154,15 +154,6 @@ docker_sysbox() {
 }
 check "docker info works with the sysbox-runc runtime" docker_sysbox
 
-# Succeed where Sysbox's filesystem service starts again when a start of it fails, and the runtime is up
-sysbox_restarts() {
-	local restart
-	restart="$(guest systemctl show --property Restart --value sysbox-fs.service)"
-	echo "${restart}"
-	[ "${restart}" = on-failure ] && guest systemctl is-active sysbox.service
-}
-check "sysbox-fs restarts on failure and sysbox is active" sysbox_restarts
-
 # Succeed where the clock daemon follows the hypervisor's clock, waiting a minute for its first samples
 chrony_phc() {
 	local until=$((SECONDS + 60))
@@ -184,6 +175,27 @@ done
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
 check "the builds' sockets wait for them" guest test -S /run/o3s-build/build-proxy.sock -a -S /run/o3s-build/build-dns.sock
+
+# Succeed where the runtime comes up although the first start of its filesystem service outlasts the start timeout
+sysbox_outlasts_a_failed_start() {
+	guest sudo sh -s <<'GUEST'
+set -eu
+# Hold the filesystem service's next start past its start timeout, once, for this boot alone
+mkdir -p /run/systemd/system/sysbox-fs.service.d
+printf '%s\n' '[Service]' \
+	'ExecStartPre=/bin/sh -c "[ -e /run/o3s-check-held ] || { touch /run/o3s-check-held; exec sleep 30; }"' \
+	> /run/systemd/system/sysbox-fs.service.d/held.conf
+systemctl daemon-reload
+systemctl stop sysbox.service
+systemctl start sysbox.service
+rm /run/systemd/system/sysbox-fs.service.d/held.conf
+systemctl daemon-reload
+restarts="$(systemctl show --property NRestarts --value sysbox-fs.service)"
+echo "sysbox-fs restarts: ${restarts}"
+[ "${restarts}" -ge 1 ] && systemctl is-active sysbox.service
+GUEST
+}
+check "sysbox comes up after a timed-out start of sysbox-fs" sysbox_outlasts_a_failed_start
 
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]

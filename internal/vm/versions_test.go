@@ -2,6 +2,9 @@ package vm
 
 import (
 	"bytes"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -32,30 +35,65 @@ func TestProbeChecksTheGuestOncePerTry(t *testing.T) {
 	golden.RequireEqual(t, "probes:\n"+probes)
 }
 
-// The runtime's filesystem service starts again when a start of it fails, from the guest file every VM carries.
+// The template writes every guest file each VM carries, with the file's content.
+func TestTemplateCarriesEveryGuestFile(t *testing.T) {
+	machine, err := Template()
+
+	// Require the template to fill
+	if err != nil {
+		t.Fatalf("Template() = %v, want a filled template", err)
+	}
+	// Require each file under rootfs at its path in the guest, with its content
+	walkErr := fs.WalkDir(os.DirFS("rootfs"), ".", func(name string, d fs.DirEntry, err error) error {
+		// Hand a failed walk on, and pass the folders by
+		if err != nil || d.IsDir() {
+			return err
+		}
+		want, err := os.ReadFile(filepath.Join("rootfs", name))
+		// Hand a file that fails to read on
+		if err != nil {
+			return err
+		}
+		got, found := dataEntry(machine, "/"+name)
+		// Report a file the template lacks or holds with other content
+		if diff := cmp.Diff(strings.ReplaceAll(string(want), "\r\n", "\n"), got); !found || diff != "" {
+			t.Errorf("Template() writes /%s %v (-want +got):\n%s", name, found, diff)
+		}
+		return nil
+	})
+	// Require a walk through every file
+	if walkErr != nil {
+		t.Errorf("walk rootfs = %v, want every file read", walkErr)
+	}
+}
+
+// The runtime's filesystem service starts again when a start of it fails, with the runtime waiting for it.
 func TestRuntimeFilesystemStartsAgainWhenAStartFails(t *testing.T) {
 	machine, err := Template()
-	// Stop when the template fails to fill
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
 
-	_, rest, found := strings.Cut(strings.ReplaceAll(string(machine), "\r\n", "\n"), "    path: /etc/systemd/system/sysbox-fs.service.d/restart.conf\n")
-	var dropIn []string
-	// Keep the lines of the entry, which sit deeper than the next entry
+	got, found := dataEntry(machine, "/etc/systemd/system/sysbox-fs.service.d/restart.conf")
+
+	want := "# Start the service again when a start of it fails, while the runtime waits for it\n" +
+		"[Service]\nRestart=on-failure\nRestartMode=direct\nRestartSec=1\n"
+	// Require a drop-in that restarts the service on failure without failing the runtime
+	if diff := cmp.Diff(want, got); err != nil || !found || diff != "" {
+		t.Errorf("Template() = %v, holds the drop-in %v (-want +got):\n%s", err, found, diff)
+	}
+}
+
+// dataEntry reads the content the template writes to path, from the data entry that names it.
+func dataEntry(machine []byte, path string) (string, bool) {
+	_, rest, found := strings.Cut(strings.ReplaceAll(string(machine), "\r\n", "\n"), "    path: "+path+"\n    content: |\n")
+	var content strings.Builder
+	// Keep the lines of the content block, which sit deeper than the next entry
 	for line := range strings.SplitSeq(rest, "\n") {
-		// Stop at the first line of the next entry
-		if !strings.HasPrefix(line, "    ") {
+		// Stop at the first line past the block
+		if !strings.HasPrefix(line, "      ") && line != "" {
 			break
 		}
-		dropIn = append(dropIn, line)
+		content.WriteString(strings.TrimPrefix(line, "      ") + "\n")
 	}
-
-	// Require a drop-in that restarts the service on failure
-	want := []string{"    content: |", "      # Start the service again when a start of it fails, so the runtime still comes up", "      [Service]", "      Restart=on-failure", "      RestartSec=1"}
-	if diff := cmp.Diff(want, dropIn); !found || diff != "" {
-		t.Errorf("Template() holds the drop-in %v (-want +got):\n%s", found, diff)
-	}
+	return strings.TrimRight(content.String(), "\n") + "\n", found
 }
 
 // The pinned releases read past comments and blank lines.

@@ -2,8 +2,9 @@ package vm
 
 import (
 	"bufio"
-	_ "embed"
+	"embed"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"strings"
 )
@@ -32,17 +33,51 @@ func Versions() map[string]string {
 	return v
 }
 
-// sysboxFSRestart starts Sysbox's filesystem service again when a start of it fails, a guest file every VM carries.
+// guestFiles are the files every VM carries, each at its path in the guest under rootfs.
 //
-//go:embed rootfs/etc/systemd/system/sysbox-fs.service.d/restart.conf
-var sysboxFSRestart string
+//go:embed all:rootfs
+var guestFiles embed.FS
 
-// Template is the machine every home's VM boots from, with every pinned release and shared guest file filled in.
+// Template is the machine every home's VM boots from, with every pinned release and guest file filled in.
 func Template() ([]byte, error) {
 	values := Versions()
-	// Indent the guest file's lines to the depth of the template's content block
-	values["SYSBOX_FS_RESTART"] = strings.ReplaceAll(strings.TrimRight(sysboxFSRestart, "\r\n"), "\n", "\n      ")
+	entries, err := guestEntries()
+	// Stop at a guest file that fails to read
+	if err != nil {
+		return nil, err
+	}
+	values["GUEST_FILES"] = entries
 	return fill(template, values)
+}
+
+// guestEntries writes each guest file as a data entry of the template's provision list.
+func guestEntries() (string, error) {
+	var entries []string
+	err := fs.WalkDir(guestFiles, "rootfs", func(name string, d fs.DirEntry, err error) error {
+		// Hand a failed walk on, and pass the folders by
+		if err != nil || d.IsDir() {
+			return err
+		}
+		content, err := guestFiles.ReadFile(name)
+		// Hand a file that fails to read on
+		if err != nil {
+			return err
+		}
+		lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(content), "\r\n", "\n"), "\n"), "\n")
+		entry := []string{"  - mode: data", "    path: " + strings.TrimPrefix(name, "rootfs"), "    content: |"}
+		// Indent each line to the depth of the content block
+		for _, line := range lines {
+			indented := "      " + line
+			// Leave a blank line blank
+			if line == "" {
+				indented = ""
+			}
+			entry = append(entry, indented)
+		}
+		entries = append(entries, strings.Join(entry, "\n"))
+		return nil
+	})
+	return strings.Join(entries, "\n"), err
 }
 
 // fill puts each pinned release where the template names it, and turns away a name the releases lack.
