@@ -31,15 +31,15 @@ var (
 	procHcsWaitForOperationResult = computecore.NewProc("HcsWaitForOperationResult")
 )
 
-// The Host Compute Service's words for the states a call finds a compute system in, as hcsshim names them.
+// The Host Compute Service's words for the states a call finds a compute system in, the HRESULTs its computecore API
+// hands back, as Microsoft's HCS reference lists them.
 var (
 	// errSystemNotFound is HCS_E_SYSTEM_NOT_FOUND, a compute system the service lacks.
-	errSystemNotFound = syscall.Errno(0xc037010e)
-	// errAlreadyStopped and errSystemAlreadyStopped are a compute system whose VM stopped already.
-	errAlreadyStopped       = syscall.Errno(0xc0370110)
+	errSystemNotFound = syscall.Errno(0x8037010e)
+	// errSystemAlreadyStopped is HCS_E_SYSTEM_ALREADY_STOPPED, a compute system whose VM stopped already.
 	errSystemAlreadyStopped = syscall.Errno(0x80370110)
-	// errOperationPending is a request the service carries out on its own time.
-	errOperationPending = syscall.Errno(0xc0370103)
+	// errOperationPending is HCS_E_OPERATION_PENDING, a request the service carries out on its own time.
+	errOperationPending = syscall.Errno(0x80370117)
 )
 
 // callLimit is the longest one call of the service waits for its operation, as Multipass waits.
@@ -211,10 +211,10 @@ func (s hcsSystem) terminate(ctx context.Context) error {
 	return settled(err)
 }
 
-// settled reads a request the service found done already, or carries out on its own time, as granted, as hcsshim does.
+// settled reads a request the service found done already, or carries out on its own time, as granted.
 func settled(err error) error {
 	// Grant a request whose VM stopped already, is gone, or stops in the service's own time
-	if errors.Is(err, errAlreadyStopped) || errors.Is(err, errSystemAlreadyStopped) || isNotFound(err) || errors.Is(err, errOperationPending) {
+	if errors.Is(err, errSystemAlreadyStopped) || isNotFound(err) || errors.Is(err, errOperationPending) {
 		return nil
 	}
 	return err
