@@ -210,3 +210,46 @@ func TestEnvNamesTheCageLimits(t *testing.T) {
 		}
 	}
 }
+
+// A home whose files arrive from their owner keeps the marker the owner drew.
+func TestKeepTakesTheOwnersMarker(t *testing.T) {
+	home := t.TempDir()
+
+	err := Keep(home, fixture.Marker)
+
+	// Require the owner's marker
+	if got := Marker(home); err != nil || got != fixture.Marker {
+		t.Errorf("Keep() = %v, Marker() = %q, want %q", err, got, fixture.Marker)
+	}
+}
+
+// A home that holds the owner's marker keeps the values written beside it.
+func TestKeepLeavesTheValuesBesideTheSameMarker(t *testing.T) {
+	home := aMarkedHome(t)
+	// Stop when the values stay unwritten
+	if _, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc"}); err != nil {
+		t.Fatalf("Setup: Env() = %v", err)
+	}
+	before, _ := os.ReadFile(filepath.Join(home, EnvName))
+
+	err := Keep(home, Marker(home))
+
+	after, _ := os.ReadFile(filepath.Join(home, EnvName))
+	// Require the file as it was
+	if err != nil || string(after) != string(before) {
+		t.Errorf("Keep() = %v, .env changed:\n%s\nwant:\n%s", err, after, before)
+	}
+}
+
+// The values compose reads in a home's VM name the folder where the VM's forward offers the cage its sockets.
+func TestEnvNamesTheForwardsSocketsInTheVM(t *testing.T) {
+	home := aMarkedHome(t)
+
+	_, err := Env(homes.Record{Name: fixture.HomeName, Path: home, Guest: true}, Cage{Runtime: "runc"})
+
+	data, _ := os.ReadFile(filepath.Join(home, EnvName))
+	// Require the forward's folder
+	if want := "O3S_SOCKETS=" + paths.GuestCageSockets + "\n"; err != nil || !strings.Contains(string(data), want) {
+		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
+	}
+}

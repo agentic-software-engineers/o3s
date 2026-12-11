@@ -9,7 +9,7 @@ import (
 
 // GuestWatch is the command line of the out-of-memory watch inside a home's VM, run by the o3s the base image installs
 // for the VM's user.
-var GuestWatch = []string{"/home/ubuntu/.local/bin/o3s", "host", "watch"}
+var GuestWatch = []string{GuestO3S, "host", "watch"}
 
 // Shell runs a command inside a VM with the given streams, as each driver's Exec does.
 type Shell interface {

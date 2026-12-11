@@ -22,7 +22,7 @@ const noAgent = 2
 // newProject builds the commands that show, clone, create and remove the projects in the home's workspace.
 func newProject() *cobra.Command {
 	p := group("project", "Show, clone, create or remove the projects in the workspace", showProjects)
-	p.AddCommand(newProjectAdd(), newProjectCreate(), newProjectRm())
+	p.AddCommand(edits(newProjectAdd()), edits(newProjectCreate()), edits(newProjectRm()))
 	return p
 }
 

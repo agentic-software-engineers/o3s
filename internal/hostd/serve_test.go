@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -199,5 +200,39 @@ func TestServeLogsEachOutOfMemoryKill(t *testing.T) {
 	// Require the kill's warning in the log
 	if got := log.String(); !strings.Contains(got, want) {
 		t.Errorf("log = %s, want a line with %s", got, want)
+	}
+}
+
+// The host process of a home in its VM pushes the home's files into the VM as it starts, and again once they change.
+func TestServePushesTheHomesFilesAtTheStartAndOnAChange(t *testing.T) {
+	p, _ := aVMPlace(t)
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	pushes := make(chan struct{}, 8)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() {
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{
+			Version: fixture.Version, Log: slog.New(slog.DiscardHandler),
+			Push: func(context.Context) error { pushes <- struct{}{}; return nil },
+		})
+	}()
+	_ = answering(t, p)
+	started := pushedIn(pushes)
+
+	err := os.WriteFile(filepath.Join(p.Home, "o3s.json"), []byte("{}"), 0o600)
+
+	// Require a push at the start and one once the change settles
+	if changed := pushedIn(pushes); !started || err != nil || !changed {
+		t.Errorf("push at the start %v, WriteFile() = %v, push after it %v, want both pushes", started, err, changed)
+	}
+}
+
+// pushedIn waits for a push and reports whether one came in time.
+func pushedIn(pushes <-chan struct{}) bool {
+	select {
+	case <-pushes:
+		return true
+	case <-time.After(5 * time.Second):
+		return false
 	}
 }

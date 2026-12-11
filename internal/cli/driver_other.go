@@ -11,6 +11,11 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/oom"
 )
 
+// pushInto names the engine of a home whose VM driver this system lacks.
+func pushInto(r homes.Record) (func(context.Context) error, error) {
+	return nil, fmt.Errorf("the home %s runs its VM on %s, and %w", r.Name, r.Engine, errNoDriver)
+}
+
 // vmPlace names the engine of a home whose VM driver this system lacks.
 func vmPlace(r homes.Record) (hostd.Place, error) {
 	return hostd.Place{}, fmt.Errorf("the home %s runs its VM on %s, and %w", r.Name, r.Engine, errNoDriver)

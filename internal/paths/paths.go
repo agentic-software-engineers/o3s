@@ -91,6 +91,10 @@ func BuildSockets(name string) string {
 	return filepath.Join(Sockets(name), "build")
 }
 
+// GuestCageSockets is the folder in a home's VM where the VM's forward offers the cage its sockets, as the VM's image
+// names it.
+const GuestCageSockets = "/run/o3s-cage"
+
 // CageSockets is the subfolder of a home's sockets that its cage reaches, apart from the sockets that control the host
 // process.
 func CageSockets(name string) string {

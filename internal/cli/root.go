@@ -34,10 +34,14 @@ func newRoot(s Streams) *cobra.Command {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		// Turn away a change to the files of a home whose host owns them
+		if err := ownedByHost(cmd); err != nil {
+			return err
+		}
 		return intoItsVM(cmd)
 	}
 	root.AddCommand(newInit(), newHome(), onHomeFiles(newFirewall()), onHomeFiles(newSecret()), onHomeFiles(newFeature()),
-		onHomeFiles(newProject()), newCage(), newUpdate(), onHomeFiles(newHost()), newSSHProxy(), newVZRun())
+		onHomeFiles(newProject()), newCage(), edits(newUpdate()), onHomeFiles(newHost()), newSSHProxy(), newVZRun())
 	return root
 }
 
@@ -48,6 +52,33 @@ const homeFiles = "o3s.home-files"
 func onHomeFiles(c *cobra.Command) *cobra.Command {
 	c.Annotations = map[string]string{homeFiles: "true"}
 	return c
+}
+
+// changesHome marks a command that changes a home's files, which the host owns for a home in its VM.
+const changesHome = "o3s.changes-home"
+
+// edits marks a command as one that changes a home's files.
+func edits(c *cobra.Command) *cobra.Command {
+	c.Annotations = map[string]string{changesHome: "true"}
+	return c
+}
+
+// errHostOwned marks a change to the files of a home inside its VM, which go through the host that owns them.
+var errHostOwned = errors.New("the host owns this home's files")
+
+// ownedByHost turns away a command that changes the files of a home its host pushed into this VM, naming the command
+// that makes the change on the host, which pushes it into the VM.
+func ownedByHost(cmd *cobra.Command) error {
+	// Leave a command that leaves the home's files as they are to itself
+	if cmd.Annotations[changesHome] != "true" {
+		return nil
+	}
+	r, err := currentHome()
+	// Leave a home on this machine, or one that stays unknown, to the command itself
+	if err != nil || !r.Guest {
+		return nil
+	}
+	return fmt.Errorf("%w, run %s on the host", errHostOwned, homeCommand(r, strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()+" ")))
 }
 
 // invocation is the command line o3s runs, with the choice of home taken out, as a home's VM runs it in turn.

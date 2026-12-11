@@ -201,6 +201,7 @@ func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
 		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false, false},
 		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false, false},
 		{"a home whose VM a driver runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), false, true},
+		{"a home its host pushed into this VM", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}, false, false},
 	}
 	// Read every record
 	for _, tt := range tests {
@@ -210,5 +211,19 @@ func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
 		if inVM != tt.inVM || driven != tt.driven {
 			t.Errorf("%s: InVM() = %v, Driven() = %v, want %v, %v", tt.name, inVM, driven, tt.inVM, tt.driven)
 		}
+	}
+}
+
+// A home its host pushed into this VM reads back as one whose files the host owns.
+func TestSaveKeepsAHomeFromTheHost(t *testing.T) {
+	aMachine(t)
+	want := homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}
+
+	err := homes.Save(want)
+
+	got, loadErr := homes.Load(fixture.HomeName)
+	// Require the home back as one from its host
+	if err != nil || loadErr != nil || got != want {
+		t.Errorf("Save() = %v, Load() = %+v, %v, want %+v", err, got, loadErr, want)
 	}
 }

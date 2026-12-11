@@ -102,11 +102,18 @@ func newHostServe() *cobra.Command {
 			defer w.Close()
 			audit := hostd.Deferred(p.Audit(), hostLogLimit)
 			defer audit.Close()
+			o := hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r)}
+			// Fill the VM of a home whose VM a driver runs from the home's files, on every change
+			if r.Driven() {
+				o.Push, err = pushInto(r)
+				// Hand back an engine whose driver this system lacks
+				if err != nil {
+					return err
+				}
+			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return hostd.Serve(ctx, p, hostd.ServeOptions{
-				Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r),
-			})
+			return hostd.Serve(ctx, p, o)
 		},
 	}
 }
