@@ -61,8 +61,8 @@ type Options struct {
 	Roots *x509.CertPool
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker string
-	// Secrets hands back the secret a host carries and where, and reports whether the host carries one.
-	Secrets func(host string) (Secret, bool)
+	// Secrets hands back the secret an allowlist entry carries and where, and reports whether the entry carries one.
+	Secrets func(rule string) (Secret, bool)
 }
 
 // Proxy serves the cage's connections one by one, as the relay hands them over.
@@ -79,7 +79,7 @@ type Proxy struct {
 	srv      *http.Server
 	fwd      *httputil.ReverseProxy
 	marker   string
-	secrets  func(host string) (Secret, bool)
+	secrets  func(rule string) (Secret, bool)
 	certs    *certs
 	secure   *http.Transport
 	upgrade  *http.Transport
@@ -193,11 +193,11 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 		refuse(w, host, port)
 		return
 	}
-	// Open the traffic of a host whose secret the proxy swaps in, once its addresses lead outward, apart from a source
-	// whose client turned the proxy's certificate for the host down
-	if sec, ok := p.secretOf(host); ok && !p.declined.has(source, host) {
+	// Open the traffic of a host whose entry carries a secret the proxy swaps in, once its addresses lead outward, apart
+	// from a source whose client turned the proxy's certificate for the host down
+	if sec, ok := p.secretOf(rule); ok && !p.declined.has(source, host) {
 		// Turn away a host whose addresses lead inward or stay unknown
-		if _, err := p.outward(r.Context(), host); err != nil {
+		if _, err := p.outward(r.Context(), host, rule); err != nil {
 			p.audit.Connect(source, host, port, "", failed(rule, err))
 			p.unreachable(w, r, err)
 			return
@@ -206,7 +206,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source}, sec)
 		return
 	}
-	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port))
+	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port), rule)
 	// Report a listed host whose addresses lead inward or that cannot be reached
 	if err != nil {
 		p.audit.Connect(source, host, port, "", failed(rule, err))
@@ -250,7 +250,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Turn away a host whose addresses lead inward
-	if _, err := p.outward(r.Context(), host); errors.Is(err, errInward) {
+	if _, err := p.outward(r.Context(), host, rule); errors.Is(err, errInward) {
 		p.audit.Request("", r.Method, urlOf(r, host, port), audit.Denied(audit.Inward), nil)
 		p.unreachable(w, r, err)
 		return

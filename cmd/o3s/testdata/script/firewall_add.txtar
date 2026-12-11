@@ -15,6 +15,14 @@ exec o3s firewall add $OTHER_WILDCARD
 stdout '^Allowed '${OTHER_WILDCARD@R}':'$PORT' \(every name below '${OTHER_HOST@R}'\)$'
 exec o3s firewall rm $OTHER_WILDCARD --yes
 
+# A range joins by its first address, names every address in it, and leaves by any spelling
+exec o3s firewall add ${RANGE_ADDRESS}/24
+stdout '^Allowed '${RANGE@R}':'$PORT' \(every address in '${RANGE@R}'\)$'
+exec o3s firewall add ${RANGE}
+! stdout '~'
+exec o3s firewall rm ${RANGE_ADDRESS}/24 --yes
+stdout '^Removed '${RANGE@R}'$'
+
 # An update lists each field it changed before it confirms
 exec o3s firewall add example.com --port 22 --port 443
 stdout '^example.com$'
@@ -42,6 +50,11 @@ cmp o3s.json want.json
 ! exec o3s firewall add Example.com
 stderr 'invalid host "Example.com"'
 stderr 'for usage'
+cmp o3s.json want.json
+
+# An address that no rule opens is turned away, naming the range it lies in
+! exec o3s firewall add 169.254.169.254
+stderr '169\.254\.0\.0/16'
 cmp o3s.json want.json
 
 # A port outside the range is turned away

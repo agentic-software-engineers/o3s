@@ -87,6 +87,8 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		"wildcard":              {Name: fixture.OtherWildcard},
 		"address":               {Name: fixture.Address},
 		"range":                 {Name: fixture.Range},
+		"range of one":          {Name: fixture.Address + "/32"},
+		"range past its first":  {Name: fixture.RangeAddress + "/24"},
 		"uppercase host":        {Name: "Example.com"},
 		"wildcard in a label":   {Name: "api.*.example.com"},
 		"IPv6 address":          {Name: "::1"},

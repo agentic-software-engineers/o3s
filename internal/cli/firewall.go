@@ -140,7 +140,7 @@ func newFirewallRm() *cobra.Command {
 			out := cmd.OutOrStdout()
 			dry := c
 			dry.Hosts = slices.Clone(c.Hosts)
-			// Name what removing each host does, before anything changes
+			// Name what removing each host does under its entry's name, before anything changes
 			for _, name := range args {
 				h, _ := dry.Find(name)
 				kept, err := dry.Remove(name)
@@ -150,10 +150,10 @@ func newFirewallRm() *cobra.Command {
 				}
 				// Name a host that stays for what still needs it
 				if len(kept) > 0 {
-					fmt.Fprintf(out, "  ~ %s stays open, still needed by %s\n", name, words.JoinAnd(kept))
+					fmt.Fprintf(out, "  ~ %s stays open, still needed by %s\n", h.Name, words.JoinAnd(kept))
 					continue
 				}
-				fmt.Fprintf(out, "  - %s:%s\n", name, config.JoinPorts(h.Ports))
+				fmt.Fprintf(out, "  - %s:%s\n", h.Name, config.JoinPorts(h.Ports))
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "remove")
 			// Hand back an answer that fails to arrive
@@ -166,8 +166,9 @@ func newFirewallRm() *cobra.Command {
 				return nil
 			}
 			return change(cmd, func(c *config.Config) error {
-				// Remove every host the command names
+				// Remove every host the command names, naming each by its entry
 				for _, name := range args {
+					h, _ := c.Find(name)
 					kept, err := c.Remove(name)
 					// Hand back a removal the allowlist turns away
 					if err != nil {
@@ -175,10 +176,10 @@ func newFirewallRm() *cobra.Command {
 					}
 					// Name what still needs a host that stays
 					if len(kept) > 0 {
-						fmt.Fprintf(out, "Kept %s, still needed by %s\n", name, words.JoinAnd(kept))
+						fmt.Fprintf(out, "Kept %s, still needed by %s\n", h.Name, words.JoinAnd(kept))
 						continue
 					}
-					fmt.Fprintf(out, "Removed %s\n", name)
+					fmt.Fprintf(out, "Removed %s\n", h.Name)
 				}
 				return nil
 			})

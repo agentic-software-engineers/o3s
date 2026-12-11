@@ -26,13 +26,9 @@ type hostKey struct {
 
 // keyOf places a host in the apex order.
 func keyOf(name string) hostKey {
-	// Place a range by its first address and its width
-	if prefix, err := netip.ParsePrefix(name); err == nil {
+	// Place an address or a range by its first address and its width
+	if prefix, ok := Range(name); ok {
 		return hostKey{address: true, prefix: prefix}
-	}
-	// Place a single address as a range of one
-	if addr, err := netip.ParseAddr(name); err == nil {
-		return hostKey{address: true, prefix: netip.PrefixFrom(addr, addr.BitLen())}
 	}
 	bare := strings.TrimPrefix(name, "*.")
 	apex, err := publicsuffix.EffectiveTLDPlusOne(bare)
