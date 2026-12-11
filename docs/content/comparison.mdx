@@ -3,18 +3,26 @@ title: Comparison
 description: An overview of approaches to sandboxing AI agents.
 ---
 
-| | o3s | [Agent Substrate](https://github.com/agent-substrate/substrate) | [Anthropic devcontainer](https://github.com/anthropics/claude-code/tree/main/.devcontainer) | [Daytona](https://github.com/daytonaio/daytona) | [Docker Sandboxes](https://github.com/docker/sbx-releases) | [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) |
+| | o3s | Agent Substrate | Anthropic devcontainer | Daytona | Docker Sandboxes | NVIDIA OpenShell |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| DinD¹ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
-| GPU | Shared, via CDI | ❌ | ❌ | Dedicated, via CDI | Dedicated, via VFIO | Dedicated, via VFIO \| Shared, via CDI |
-| Isolation | VM \| Process | VM \| Process | Process | Process | VM | VM \| Process |
-| Isolation technique | Container in Sysbox in Lima \| Container in Sysbox or runc | Cloud Hypervisor \| gVisor | Container | Container in Sysbox | MicroVM | libkrun \| Container |
-| KinD² | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Network | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in agent environment | Allowlist, in host proxy | Allowlist, in host proxy | Allowlist, in host proxy |
-| Open source | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| **Data** | | | | | | |
 | PII filtering³ | Bring your own middleware | Bring your own middleware | ❌ | ❌ | ❌ | Bring your own middleware |
-| Projects | All in one persistent workspace | One per actor | One per container | One per sandbox | Multiple mounts | Multiple mounts |
 | Secrets | On host, injected by proxy | On host, injected by proxy | In agent environment | In agent environment | On host, injected by proxy | On host, injected by proxy |
+| **GPU** | | | | | | |
+| Dedicated | ❌ | ❌ | ❌ | via CDI | via VFIO | via VFIO |
+| Shared | via CDI | ❌ | ❌ | ❌ | ❌ | via CDI |
+| **Isolation** | | | | | | |
+| Process | Container in Sysbox or runc | gVisor | Container | Container in Sysbox | ❌ | Container |
+| VM | Container in Sysbox in Lima | Cloud Hypervisor | ❌ | ❌ | MicroVM | libkrun |
+| **Nested engines** | | | | | | |
+| DinD¹ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| KinD² | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Network** | | | | | | |
+| Allowlist | In host proxy | In host proxy | In agent environment | In host proxy | In host proxy | In host proxy |
+| **Open source** | | | | | | |
+| Open source | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| **Workspace** | | | | | | |
+| Projects | All in one persistent workspace | One per actor | One per container | One per sandbox | Multiple mounts | Multiple mounts |
 | Tools | Dev container features | Dockerfile | Dockerfile | Dockerfile | Kits | Dockerfile |
 
 1. Docker in Docker
