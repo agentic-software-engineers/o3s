@@ -386,12 +386,22 @@ jobs:
       # use o3s on the job's setup
       - name: Run the CLI suite
         env:
-          O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
+          O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
+          O3S_SCREENS: ${{ runner.temp }}/screens
           O3S_SETUP: ${{ matrix.setup }}
         run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsage ./test/e2e/usage/...
+
+      # keep the screens the suite walked, as the user's terminal showed them
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-${{ matrix.setup }}
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: error
+          retention-days: 30
 
   unix:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
