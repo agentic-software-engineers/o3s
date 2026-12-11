@@ -13,7 +13,6 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,19 +22,8 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
-
-// socketDir hands a test a short folder, since a socket's path has to fit the kernel's small limit.
-func socketDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the folder fails to appear
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
-}
 
 // unixServer serves each connection on a socket in the folder with the handler until the test ends.
 func unixServer(t *testing.T, path string, handle func(c net.Conn)) {
@@ -106,7 +94,7 @@ func dial(t *testing.T, l net.Listener) net.Conn {
 
 // A connection to the loopback reaches the socket, and a half-close lets the far side answer after reading to its end.
 func TestStreamCarriesBothWaysAndPassesAHalfClose(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	unixServer(t, sock, func(c net.Conn) {
 		_, _ = io.ReadAll(c)
 		_, _ = c.Write([]byte(fixture.Reply))
@@ -129,7 +117,7 @@ func TestStreamCarriesBothWaysAndPassesAHalfClose(t *testing.T) {
 func TestStreamCarriesALargeBodyWhole(t *testing.T) {
 	body := bytes.Repeat([]byte(fixture.Message), 50<<20/len(fixture.Message))
 	want := sha256.Sum256(body)
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	unixServer(t, sock, func(c net.Conn) { _, _ = c.Write(body) })
 	l := loopback(t, "127.0.0.1")
 	bridging(t, l, sock)
@@ -145,7 +133,7 @@ func TestStreamCarriesALargeBodyWhole(t *testing.T) {
 
 // The IPv6 loopback reaches the socket as the IPv4 one does.
 func TestStreamAnswersOnTheIPv6Loopback(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	unixServer(t, sock, func(c net.Conn) { _, _ = c.Write([]byte(fixture.Reply)) })
 	l := loopback(t, "::1")
 	bridging(t, l, sock)
@@ -275,7 +263,7 @@ func askUDP(t *testing.T, pc net.PacketConn, q []byte) dnsmessage.Message {
 
 // A UDP query reaches the socket framed, and an answer that fits comes back whole.
 func TestDatagramsCarryAQueryThatFits(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "dns.sock")
+	sock := filepath.Join(sockettest.Dir(t), "dns.sock")
 	dnsServer(t, sock, 300)
 	pc := datagrams(t, sock)
 
@@ -294,7 +282,7 @@ func TestDatagramsTruncateAnAnswerPastTheClientsSize(t *testing.T) {
 	// Ask with each client size on its own
 	for label, size := range tests {
 		t.Run(label, func(t *testing.T) {
-			sock := filepath.Join(socketDir(t), "dns.sock")
+			sock := filepath.Join(sockettest.Dir(t), "dns.sock")
 			dnsServer(t, sock, 4000)
 			pc := datagrams(t, sock)
 
@@ -328,7 +316,7 @@ func connectProxy(t *testing.T, sock string, target chan<- string) {
 
 // Connect opens a tunnel to the host and port through the proxy socket and carries the standard streams through it.
 func TestConnectTunnelsTheStandardStreams(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	target := make(chan string, 1)
 	connectProxy(t, sock, target)
 	var out bytes.Buffer
@@ -343,7 +331,7 @@ func TestConnectTunnelsTheStandardStreams(t *testing.T) {
 
 // A tunnel the proxy refuses ends with an error that names the refusal.
 func TestConnectReportsARefusal(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "proxy.sock")
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
 	unixServer(t, sock, func(c net.Conn) {
 		_, _ = http.ReadRequest(bufio.NewReader(c))
 		_, _ = io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
@@ -359,7 +347,7 @@ func TestConnectReportsARefusal(t *testing.T) {
 
 // Waiting for sockets holds while one is missing and ends once every one of them has appeared.
 func TestWaitForReturnsOnceTheSocketsAppear(t *testing.T) {
-	dir := socketDir(t)
+	dir := sockettest.Dir(t)
 	sock := filepath.Join(dir, "proxy.sock")
 	done := make(chan error, 1)
 
@@ -386,7 +374,7 @@ func TestWaitForReturnsOnceTheSocketsAppear(t *testing.T) {
 
 // An answer past the classic size that fits the EDNS size the client names comes back whole.
 func TestDatagramsKeepAnAnswerWithinTheClientsEDNSSize(t *testing.T) {
-	sock := filepath.Join(socketDir(t), "dns.sock")
+	sock := filepath.Join(sockettest.Dir(t), "dns.sock")
 	dnsServer(t, sock, 1000)
 	pc := datagrams(t, sock)
 

@@ -13,14 +13,15 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // aVMPlace settles the place of a home in its VM, its VM's vsock socket in a short folder of the test's own.
 func aVMPlace(t *testing.T) (hostd.Place, relay.VsockHost) {
 	t.Helper()
-	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
-	v := relay.VsockHost{Socket: filepath.Join(shortDir(t), filepath.Base(fixture.VsockSocket))}
+	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+	v := relay.VsockHost{Socket: filepath.Join(sockettest.Dir(t), filepath.Base(fixture.VsockSocket))}
 	p, err := hostd.PlaceInVM(fixture.HomeName, v)
 	// Stop when the place fails to settle
 	if err != nil {
@@ -47,9 +48,9 @@ func TestPlaceInVMServesTheHomeFromTheHost(t *testing.T) {
 
 // A VM whose vsock socket paths outgrow the kernel's limit is turned away before anything listens.
 func TestPlaceInVMRefusesALongVsockPath(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
-	v := relay.VsockHost{Socket: filepath.Join(shortDir(t), strings.Repeat("v", 100))}
+	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+	v := relay.VsockHost{Socket: filepath.Join(sockettest.Dir(t), strings.Repeat("v", 100))}
 
 	_, err := hostd.PlaceInVM(fixture.HomeName, v)
 

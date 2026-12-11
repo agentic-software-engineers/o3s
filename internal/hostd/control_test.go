@@ -12,13 +12,14 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // aPlace settles a home's place in short folders of the test's own.
 func aPlace(t *testing.T) hostd.Place {
 	t.Helper()
-	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
+	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 	// Stop when the place fails to settle
 	if err != nil {

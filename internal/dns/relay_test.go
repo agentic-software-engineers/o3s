@@ -5,7 +5,6 @@ package dns_test
 import (
 	"context"
 	"net"
-	"os"
 	"testing"
 	"time"
 
@@ -14,18 +13,14 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/dns"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // The cage resolves a listed name over the relay's DNS socket.
 func TestDNSServesTheCageOverTheRelay(t *testing.T) {
 	ns := nameserver(t, addressAnswer())
 	s := dns.New(dns.Options{Policy: listing(), Upstream: &servers{list: []string{ns.addr}}})
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the folder fails to appear
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := sockettest.Dir(t)
 	u := relay.Unix{Dir: dir}
 	r := relay.New(u)
 	_ = r.Handle(relay.DNS, s.Handle)

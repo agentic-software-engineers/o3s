@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // homes holds, per test, the o3s home made for it.
@@ -30,14 +32,8 @@ func aHome(tb testing.TB) string {
 	for _, kind := range []string{"CONFIG", "STATE", "DATA"} {
 		tb.Setenv("XDG_"+kind+"_HOME", filepath.Join(xdg, kind))
 	}
-	runtimeDir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the runtime folder fails to appear
-	if err != nil {
-		tb.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	tb.Cleanup(func() { _ = os.RemoveAll(runtimeDir) })
 	// Keep the host process's sockets in a short folder of the test's own
-	tb.Setenv("XDG_RUNTIME_DIR", runtimeDir)
+	tb.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(tb))
 	user := tb.TempDir()
 	// Open the home folder to read, as a user's own, since the cage's user reads the home through its mount
 	if err := os.Chmod(user, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount

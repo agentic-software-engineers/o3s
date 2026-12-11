@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // AVMHost makes a bare host for a home's VM and installs o3s on it the way a user does, with install.sh from release files
@@ -19,17 +21,7 @@ import (
 // The folders sit below a short temporary folder, since the VM manager keeps sockets there and socket paths are capped in length.
 func AVMHost(tb testing.TB) string {
 	tb.Helper()
-	base := ""
-	// Keep the folder short on hosts with Unix sockets
-	if runtime.GOOS != "windows" {
-		base = "/tmp"
-	}
-	root, err := os.MkdirTemp(base, "o3s") //nolint:usetesting // tb.TempDir() is named after the test, too long for Lima's sockets
-	// Stop when the host's folders fail to find a place
-	if err != nil {
-		tb.Fatalf("Setup: %v", err)
-	}
-	tb.Cleanup(func() { _ = os.RemoveAll(root) })
+	root := sockettest.Dir(tb)
 	// Give every XDG folder a place of its own
 	for _, kind := range []string{"CONFIG", "STATE", "DATA"} {
 		tb.Setenv("XDG_"+kind+"_HOME", filepath.Join(root, kind))

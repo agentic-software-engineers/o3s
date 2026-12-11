@@ -24,6 +24,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -81,7 +82,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	if os.Getenv("O3S_VM_IMAGE") == "" {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	d := vm.CloudHypervisor{Proxy: anO3s(t)}
 	name := fixture.VMName
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
@@ -203,7 +204,7 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 	if os.Getenv("O3S_VM_IMAGE") == "" {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	d := vm.CloudHypervisor{Proxy: anO3s(t)}
 	name := fixture.VMName
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}

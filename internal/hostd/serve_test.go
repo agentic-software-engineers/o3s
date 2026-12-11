@@ -17,12 +17,13 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // running serves the home at the place until the test ends, and hands back the channel Serve's result arrives on.
 func running(t *testing.T, p hostd.Place) <-chan error {
 	t.Helper()
-	t.Setenv("O3S_SECRETS_DIR", shortDir(t))
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {

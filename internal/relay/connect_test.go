@@ -15,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // guestPort is the port in the VM a test connects to.
@@ -24,7 +25,7 @@ const guestPort = 22
 // the test says, and hands back the transport that reaches it and the requests it took.
 func aVsockDevice(t *testing.T, answer func(c net.Conn)) (relay.VsockHost, <-chan string) {
 	t.Helper()
-	socket := filepath.Join(socketDir(t), filepath.Base(fixture.VsockSocket))
+	socket := filepath.Join(sockettest.Dir(t), filepath.Base(fixture.VsockSocket))
 	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", socket)
 	// Stop when the device's socket fails to appear
 	if err != nil {

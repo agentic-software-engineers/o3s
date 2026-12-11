@@ -11,25 +11,14 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
-
-// shortDir hands a test a short folder, since a socket's path has to fit the kernel's small limit.
-func shortDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when the folder fails to appear
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
-}
 
 // With a runtime folder set, the sockets go into a folder of the home's own inside it, open to its owner alone.
 func TestPlacePutsTheSocketsInTheRuntimeFolder(t *testing.T) {
-	runtimeDir := shortDir(t)
+	runtimeDir := sockettest.Dir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 
 	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
@@ -48,7 +37,7 @@ func TestPlacePutsTheSocketsInTheRuntimeFolder(t *testing.T) {
 // While the runtime folder is unset, the sockets go into the home's own state folder.
 func TestPlacePutsTheSocketsInTheStateFolderOtherwise(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 
 	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
@@ -60,8 +49,8 @@ func TestPlacePutsTheSocketsInTheStateFolderOtherwise(t *testing.T) {
 
 // A folder whose socket paths outgrow the kernel's limit is turned away before anything listens.
 func TestPlaceRefusesALongSocketPath(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(shortDir(t), strings.Repeat("d", 100)))
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
+	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(sockettest.Dir(t), strings.Repeat("d", 100)))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 
 	_, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
@@ -73,8 +62,8 @@ func TestPlaceRefusesALongSocketPath(t *testing.T) {
 
 // The cage's sockets go into a folder of their own inside the sockets folder, apart from the control socket.
 func TestPlaceKeepsTheCageSocketsApart(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
+	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 
 	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 
@@ -87,8 +76,8 @@ func TestPlaceKeepsTheCageSocketsApart(t *testing.T) {
 
 // The builds' sockets go into a folder of their own inside the sockets folder, apart from the cage's.
 func TestPlaceKeepsTheBuildSocketsApart(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", shortDir(t))
-	t.Setenv("XDG_STATE_HOME", shortDir(t))
+	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 
 	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 

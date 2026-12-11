@@ -6,24 +6,19 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // relaying serves the proxy over a relay on Unix sockets for the rest of the test, and hands back the transport the
 // cage dials.
 func relaying(t *testing.T, h relay.Handler) relay.Unix {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "o3s") //nolint:usetesting // t.TempDir's long path outgrows a socket's path limit
-	// Stop when no folder can be made
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := sockettest.Dir(t)
 	u := relay.Unix{Dir: dir}
 	r := relay.New(u)
 	_ = r.Handle(relay.Proxy, h)

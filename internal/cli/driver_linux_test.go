@@ -6,13 +6,14 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // The host process of a home whose VM a driver runs serves the home's files on this machine over the VM's vsock.
 func TestPlaceOfADrivenHomeServesItsFilesOverTheVsock(t *testing.T) {
-	t.Setenv("XDG_DATA_HOME", shortSocketDir(t))
-	t.Setenv("XDG_STATE_HOME", shortSocketDir(t))
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	r := homes.VMHome(fixture.HomeName, homes.CloudHypervisor)
 
