@@ -1,9 +1,9 @@
-// Command o3s-cage runs inside the cage: it carries the cage's proxy and DNS ports to the host's sockets, tunnels the
+// Command o3s-bridge runs inside the cage: it carries the cage's proxy and DNS ports to the host's sockets, tunnels the
 // connections the packet filter redirects from the containers inside to the hosts they name, and opens the tunnels ssh
 // asks for through the proxy.
 //
-//	o3s-cage serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] [-transparent ADDR]
-//	o3s-cage connect HOST PORT [-sockets DIR]
+//	o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] [-transparent ADDR]
+//	o3s-bridge connect HOST PORT [-sockets DIR]
 package main
 
 import (
@@ -39,7 +39,7 @@ const (
 const proxyName = "proxy.o3s.internal"
 
 // errUsage reports a command line outside the bridge's commands.
-var errUsage = errors.New("usage: o3s-cage serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] | o3s-cage connect HOST PORT [-sockets DIR]")
+var errUsage = errors.New("usage: o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] | o3s-bridge connect HOST PORT [-sockets DIR]")
 
 func main() {
 	os.Exit(realMain())
@@ -51,7 +51,7 @@ func realMain() int {
 	defer stop()
 	// Report a failure with a failing status
 	if err := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
-		fmt.Fprintln(os.Stderr, "o3s-cage:", err)
+		fmt.Fprintln(os.Stderr, "o3s-bridge:", err)
 		return 1
 	}
 	return 0
@@ -99,7 +99,7 @@ func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, t
 		l, err := lc.Listen(ctx, "tcp", addr)
 		// Carry on past an address the system lacks, such as IPv6 loopback while IPv6 is off
 		if err != nil {
-			fmt.Fprintln(errOut, "o3s-cage: proxy port skipped:", err)
+			fmt.Fprintln(errOut, "o3s-bridge: proxy port skipped:", err)
 			continue
 		}
 		wg.Go(func() { _ = cagebridge.Proxied(ctx, l, proxySock, cagebridge.Outside) })

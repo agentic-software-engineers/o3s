@@ -13,7 +13,7 @@
 #        docker build -f images/bridge/Dockerfile .
 #
 # SEE ALSO
-#        cmd/o3s-cage, internal/home/stack/compose.yaml, .github/workflows/publish.yaml
+#        cmd/o3s-bridge, internal/home/stack/compose.yaml, .github/workflows/publish.yaml
 
 # Build the bridge on the build machine for the platform the image runs on
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS build
@@ -21,10 +21,10 @@ ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY cmd/o3s-cage ./cmd/o3s-cage
+COPY cmd/o3s-bridge ./cmd/o3s-bridge
 COPY internal ./internal
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=-s -o /out/o3s-cage ./cmd/o3s-cage
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=-s -o /out/o3s-bridge ./cmd/o3s-bridge
 
 # The bridge alone, which the cage runs from where it mounts the image
 FROM scratch
-COPY --from=build /out/o3s-cage /o3s-cage
+COPY --from=build /out/o3s-bridge /o3s-bridge

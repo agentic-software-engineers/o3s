@@ -6,7 +6,7 @@
 # DESCRIPTION
 #        The cage container's command: trusts this host's proxy CA, exports the markers the
 #        allowlist declares, leads the way out of the containers inside through the bridge where
-#        the runtime allows it, then runs o3s-cage, which carries the cage's proxy and DNS ports
+#        the runtime allows it, then runs o3s-bridge, which carries the cage's proxy and DNS ports
 #        and those containers' connections to the host's sockets for as long as the container
 #        runs.
 #
@@ -30,4 +30,4 @@ if [ "${O3S_RUNTIME:-runc}" = sysbox-runc ]; then
 fi
 
 # Carry the proxy and DNS ports to the host's sockets, holding the container open
-exec /opt/o3s/o3s-cage serve -sockets /run/o3s
+exec /opt/o3s/o3s-bridge serve -sockets /run/o3s

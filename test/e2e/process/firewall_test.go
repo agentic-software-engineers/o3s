@@ -73,6 +73,29 @@ func TestTheCageHoldsTheProxyVariablesAsWritten(t *testing.T) {
 	}
 }
 
+// The ssh command git runs in the cage reaches a listed host through the bridge, far enough for the host to ask for a
+// key.
+func TestTheSSHCommandOfGitReachesAListedHostThroughTheBridge(t *testing.T) {
+	_, err := stacktest.O3s(t, "firewall", "add", "github.com", "--port", strconv.Itoa(fixture.OtherPort))
+	// Stop when the host stays closed
+	if err != nil {
+		t.Fatalf("Setup: o3s firewall add = %v", err)
+	}
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+
+	out, _ := stacktest.ContainerExecAs(t, raised.ContainerID, "ubuntu", "sh", "-c",
+		`eval "$GIT_SSH_COMMAND" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -T git@github.com 2>&1`)
+
+	// Require the host's own answer to a session that holds no key
+	if !strings.Contains(out, "Permission denied (publickey)") {
+		t.Errorf("ssh git@github.com through the proxy command = %q, want the host to ask for a key", out)
+	}
+}
+
 // A host allowed for a set time is reachable until its end and refused after it, with the stack running throughout.
 func TestATimedHostClosesAtItsEnd(t *testing.T) {
 	opened := time.Now()
