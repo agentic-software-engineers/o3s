@@ -59,7 +59,9 @@ echo "failed seal to power off: $((SECONDS - start))s"
 
 # Require the power off to come from the seal's failure, as systemd names it on the console
 if ! docker logs "${name}" 2>&1 | grep -qF "unit o3s-seal.service failed"; then
-	docker logs "${name}" 2>&1 | tail -n 50
+	docker logs "${name}" 2>&1 | head -n 120
+	echo "--- port:"; cat "${work}/ports/o3s.build" || true
+	docker run --rm --entrypoint /usr/lib/systemd/systemd "${name}" --version || true
 	echo "FAIL the power off names a cause other than the seal"
 	exit 1
 fi
