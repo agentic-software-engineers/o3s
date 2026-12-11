@@ -6,6 +6,7 @@ on:
       - images/vm/**
       - images/bridge/**
       - images/nri/**
+      - internal/atomicfile/**
       - internal/fetch/**
       - internal/relay/**
       - internal/sshproxy/**
@@ -139,7 +140,7 @@ jobs:
 
       # run the unit tests of the code the driver runs on Windows
       - name: Run the Windows unit tests
-        run: go test -count=1 ./internal/fetch/... ./internal/relay/... ./internal/sshproxy/... ./internal/vm/...
+        run: go test -count=1 ./internal/atomicfile/... ./internal/fetch/... ./internal/relay/... ./internal/sshproxy/... ./internal/vm/...
 
       # run the VM's life as a local user in Hyper-V Administrators, from a task that runs without elevation
       - name: Run the VM through its life without admin rights
