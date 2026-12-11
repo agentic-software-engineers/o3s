@@ -27,6 +27,9 @@ set -euo pipefail
 DISK_SIZE=10G
 # The UEFI firmware the arm64 build VM boots from, as Ubuntu's qemu-efi-aarch64 installs it
 ARM64_FIRMWARE=/usr/share/AAVMF/AAVMF_CODE.fd
+# The processor the arm64 build VM emulates, a named model with 48-bit physical addresses, which that firmware maps
+# its memory with
+ARM64_EMULATED_CPU=neoverse-n1
 # How long the build VM may take from boot to power off, with KVM and under emulation
 BUILD_TIMEOUT_KVM=40m
 BUILD_TIMEOUT_TCG=150m
@@ -50,8 +53,14 @@ cloud_image_sum="${cloud_image}_SHA256"
 
 # Boot the build VM on the machine QEMU offers for the architecture, with the firmware the cloud image boots from
 case "${arch}" in
-amd64) qemu=(qemu-system-x86_64 -machine q35) ;;
-arm64) qemu=(qemu-system-aarch64 -machine virt -drive "if=pflash,format=raw,readonly=on,file=${ARM64_FIRMWARE}") ;;
+amd64)
+	qemu=(qemu-system-x86_64 -machine q35)
+	emulated_cpu=max
+	;;
+arm64)
+	qemu=(qemu-system-aarch64 -machine virt -drive "if=pflash,format=raw,readonly=on,file=${ARM64_FIRMWARE}")
+	emulated_cpu=${ARM64_EMULATED_CPU}
+	;;
 *)
 	echo "build.sh builds the image for amd64 and arm64, and this host is ${arch}" >&2
 	exit 1
@@ -63,7 +72,7 @@ if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
 	build_timeout=${BUILD_TIMEOUT_KVM}
 else
 	echo "build.sh builds under QEMU's emulation, which takes a few times longer than KVM" >&2
-	qemu+=(-accel tcg -cpu max)
+	qemu+=(-accel tcg -cpu "${emulated_cpu}")
 	build_timeout=${BUILD_TIMEOUT_TCG}
 fi
 
