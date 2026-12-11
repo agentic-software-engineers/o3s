@@ -109,7 +109,7 @@ func newFeatureAdd() *cobra.Command {
 			// Restart the stack where the allowlist changed
 			if hosts {
 				// Hand back a stack that fails to restart
-				if err := restartStack(cmd, dir); err != nil {
+				if err := restartStack(cmd); err != nil {
 					return err
 				}
 			}
@@ -223,7 +223,7 @@ func newFeatureRm() *cobra.Command {
 			}
 			// Restart the stack where the allowlist changed
 			if len(all.hosts) > 0 {
-				return restartStack(cmd, dir)
+				return restartStack(cmd)
 			}
 			return nil
 		},

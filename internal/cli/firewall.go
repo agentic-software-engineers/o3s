@@ -313,18 +313,23 @@ func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
 
 // change applies a change to the home, saves it, and names how it takes effect.
 func change(cmd *cobra.Command, apply func(*config.Config) error) error {
-	dir, err := edit(apply)
 	// Hand back a change that fails to apply or save
+	if err := edit(apply); err != nil {
+		return err
+	}
+	return restartStack(cmd)
+}
+
+// restartStack names how a saved change to the command's home takes effect, now that the host process reads the
+// home's files as they change.
+func restartStack(cmd *cobra.Command) error {
+	r, err := currentHome()
+	// Hand back a home that stays unknown
 	if err != nil {
 		return err
 	}
-	return restartStack(cmd, dir)
-}
-
-// restartStack names how a saved change takes effect, now that the host process reads the home's files as they change.
-func restartStack(cmd *cobra.Command, dir string) error {
 	// Name how the change takes effect: at once where the host process runs, and once it starts otherwise
-	if hostState(cmd.Context(), dir) == running {
+	if hostState(cmd.Context(), r) == running {
 		fmt.Fprintln(cmd.OutOrStdout(), "The host process applies the change")
 		return nil
 	}
@@ -332,23 +337,23 @@ func restartStack(cmd *cobra.Command, dir string) error {
 	return nil
 }
 
-// edit applies a change to the home and saves it, and hands back the home's folder.
-func edit(apply func(*config.Config) error) (string, error) {
+// edit applies a change to the home and saves it.
+func edit(apply func(*config.Config) error) error {
 	dir, err := workingHome()
 	// Hand back a working folder that stays unknown
 	if err != nil {
-		return "", err
+		return err
 	}
 	c, err := config.Load(dir)
 	// Hand back a home that fails to load
 	if err != nil {
-		return "", err
+		return err
 	}
 	// Leave the file as it was when the change fails
 	if err := apply(&c); err != nil {
-		return "", err
+		return err
 	}
-	return dir, c.Save(dir)
+	return c.Save(dir)
 }
 
 // allowed confirms a host with its ports, what it covers where that is more than its name, its secret where it

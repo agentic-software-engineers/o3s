@@ -28,7 +28,7 @@ func newStoreAdd() *cobra.Command {
 		Args:  usage(cobra.MinimumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			offered := map[string][]registry.Feature{}
-			_, err := edit(func(c *config.Config) error {
+			err := edit(func(c *config.Config) error {
 				// Add every store as one change that lands whole
 				for _, id := range args {
 					// Turn away a store id that breaks a rule
@@ -80,7 +80,7 @@ func newStoreRm() *cobra.Command {
 				fmt.Fprintln(out, "Left the stores as they were")
 				return nil
 			}
-			_, err = edit(func(c *config.Config) error {
+			err = edit(func(c *config.Config) error {
 				// Remove every store as one change that lands whole
 				for _, id := range args {
 					// Hand back a store the list lacks
