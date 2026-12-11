@@ -20,13 +20,15 @@ import (
 // update rewrites the expected files inside the scripts to what the binary now writes.
 var update = flag.Bool("update", false, "rewrite the expected files inside the scripts")
 
-// fakeDocker stands in for the container engine, so a script sees which containers and stacks run, which security options
-// the daemon holds, which runtimes it offers and which limits it enforces.
+// fakeDocker stands in for the container engine, so a script sees which containers and stacks run, the stack the cage
+// was made from as $WORK/cage-digest holds it, which security options the daemon holds, which runtimes it offers and
+// which limits it enforces.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
 case "$*" in
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
+  inspect*io.o3s.stack.digest*) echo "$([ -f "$WORK/cage-up" ] && echo true || echo false) $(cat "$WORK/cage-digest" 2>/dev/null)" ;;
   inspect*) [ -f "$WORK/cage-up" ] && echo true || echo false ;;
   compose\ ls*) cat "$WORK/stacks" 2>/dev/null || echo '[]' ;;
   compose\ version*) cat "$WORK/compose-version" 2>/dev/null || echo 5.8.1 ;;

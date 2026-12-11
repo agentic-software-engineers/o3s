@@ -1,0 +1,42 @@
+# A start removes a stopped cage made from another stack, so the devcontainer CLI makes it anew, its volumes kept
+exec o3s init --guest
+cd $WORK/o3s
+exec sh -c 'touch $WORK/cage-listed && echo $STACK_DIGEST > $WORK/cage-digest'
+rm $WORK/docker.log
+exec o3s init --guest
+stdout '^Removed the cage made from an earlier stack, its next start makes it anew$'
+grep '^rm cage-id$' $WORK/docker.log
+
+# A start leaves a running cage made from another stack, and names the start that renews it
+exec sh -c 'touch $WORK/cage-up'
+rm $WORK/docker.log
+exec o3s init --guest
+stdout '^The cage runs an earlier stack, its next start renews it$'
+! grep '^rm ' $WORK/docker.log
+exec sh -c 'rm $WORK/cage-up'
+
+# A start leaves a cage made from the stack and the values the home holds, start after start
+exec sh -c 'sed -n "s/^O3S_STACK_DIGEST=//p" .devcontainer/.env > $WORK/cage-digest'
+rm $WORK/docker.log
+exec o3s init --guest
+! stdout 'Removed the cage|earlier stack'
+! grep '^rm ' $WORK/docker.log
+
+# A start removes a stopped cage made for another runtime
+cp $WORK/marker $WORK/sysbox
+rm $WORK/docker.log
+exec o3s init --guest
+stdout '^Removed the cage made from an earlier stack, its next start makes it anew$'
+grep '^rm cage-id$' $WORK/docker.log
+rm $WORK/sysbox
+
+# A start removes a stopped cage made with other limits
+exec o3s init --guest
+exec sh -c 'sed -n "s/^O3S_STACK_DIGEST=//p" .devcontainer/.env > $WORK/cage-digest'
+cp $WORK/marker $WORK/no-limits
+rm $WORK/docker.log
+exec o3s init --guest
+stdout '^Removed the cage made from an earlier stack, its next start makes it anew$'
+grep '^rm cage-id$' $WORK/docker.log
+
+-- marker --

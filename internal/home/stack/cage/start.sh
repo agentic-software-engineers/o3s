@@ -18,6 +18,9 @@ set -euo pipefail
 # This script's own directory, holding the helpers it calls
 CAGE_DIR="$(dirname "$0")"
 
+# Start on the stack the cage was made from alone
+bash "$CAGE_DIR/check-stack.sh"
+
 # Trust this host's proxy CA
 update-ca-certificates >/dev/null 2>&1 || true
 
