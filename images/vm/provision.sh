@@ -90,4 +90,5 @@ cat >> /etc/fstab <<'FSTAB'
 FSTAB
 
 # Seal the image once cloud-init finishes this boot
-systemd-run --no-block --unit=o3s-seal --property=After=cloud-final.service sh "${payload}/seal.sh"
+systemd-run --no-block --unit=o3s-seal --property=After=cloud-final.service \
+	--property=StandardOutput=file:/dev/virtio-ports/o3s.build --property=StandardError=inherit sh "${payload}/seal.sh"
