@@ -45,6 +45,19 @@ func TestVersionsReadPastCommentsAndBlankLines(t *testing.T) {
 	}
 }
 
+// The pins hold the base image and the key pieces, and leave the rest of the packages to Ubuntu's live archive.
+func TestVersionsLeaveTheRestToTheLiveArchive(t *testing.T) {
+	got := Versions()
+
+	// Look at every pin by its name
+	for name := range got {
+		// Report a pin that holds the archive at a moment
+		if strings.Contains(name, "SNAPSHOT") {
+			t.Errorf("Versions()[%q] = %q, want no pin of the archive", name, got[name])
+		}
+	}
+}
+
 // A place that names a release the pins lack is turned away by name.
 func TestFillNamesAReleaseThePinsLack(t *testing.T) {
 	got, err := fill([]byte("version @@KNOWN@@ and @@UNKNOWN@@"), map[string]string{"KNOWN": "1.0"})
