@@ -16,6 +16,12 @@ import (
 // errNoListener is the fake transport's answer to a dial that lacks a listener.
 var errNoListener = errors.New("no listener for the service")
 
+// dialer is a transport that a test also dials, as the cage does, through the transport's own type.
+type dialer interface {
+	relay.Transport
+	Dial(ctx context.Context, s relay.Service) (net.Conn, error)
+}
+
 // pipeTransport is an in-memory transport for the relay's tests, held to the real one by the transport contract.
 type pipeTransport struct {
 	mu        sync.Mutex
@@ -23,7 +29,7 @@ type pipeTransport struct {
 }
 
 // newPipeTransport hands a test an in-memory transport before any listener joins.
-func newPipeTransport(*testing.T) relay.Transport {
+func newPipeTransport(*testing.T) dialer {
 	return &pipeTransport{listeners: map[relay.Service]*pipeListener{}}
 }
 
@@ -98,7 +104,7 @@ func (pipeAddr) Network() string { return "pipe" }
 func (pipeAddr) String() string  { return "pipe" }
 
 // holdsTransportContract checks what every transport promises the relay.
-func holdsTransportContract(t *testing.T, newTransport func(*testing.T) relay.Transport) {
+func holdsTransportContract(t *testing.T, newTransport func(*testing.T) dialer) {
 	t.Helper()
 
 	// A dial reaches the listener of its service, carrying bytes to it.

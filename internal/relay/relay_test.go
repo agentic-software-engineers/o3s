@@ -30,7 +30,7 @@ func serving(t *testing.T, r *relay.Relay) {
 }
 
 // dialing reaches the service once the relay listens for it, failing the test once the time runs out.
-func dialing(t *testing.T, tr relay.Transport, s relay.Service) net.Conn {
+func dialing(t *testing.T, tr dialer, s relay.Service) net.Conn {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	// Try again until the relay listens or the time runs out
@@ -244,8 +244,8 @@ func TestServeReportsWhenEveryServiceListens(t *testing.T) {
 	}
 }
 
-// failingTransport is a transport whose services all fail to listen.
-type failingTransport struct{ relay.Transport }
+// failingTransport is a transport that only listens, each of its services failing to.
+type failingTransport struct{}
 
 // Listen hands back the fixture's failure.
 func (failingTransport) Listen(relay.Service) (net.Listener, error) { return nil, errListen }

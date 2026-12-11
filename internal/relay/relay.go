@@ -69,12 +69,11 @@ func known(s Service) error {
 	return nil
 }
 
-// Transport reaches the services from the cage's side and listens for them on the host's side.
+// Transport listens for the services on the host's side, and each transport's own type reaches them from the cage's
+// side.
 type Transport interface {
 	// Listen waits on the host's side for connections to one service.
 	Listen(Service) (net.Listener, error)
-	// Dial connects to one service, as the cage does.
-	Dial(context.Context, Service) (net.Conn, error)
 }
 
 // Handler serves one connection from the cage, which the relay closes once the handler returns.
