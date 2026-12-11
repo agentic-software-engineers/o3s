@@ -45,22 +45,51 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # build and boot on the amd64 runner with KVM
-          - arch: amd64
-            kvm: true
-            qemu: qemu-system-x86
-            runner: ubuntu-26.04
-            timeout: 60
-          # build under QEMU's emulation on the arm64 runner, and boot on arm64 hosts with KVM
           - arch: arm64
             kvm: false
             qemu: qemu-system-arm qemu-efi-aarch64
             runner: ubuntu-26.04-arm
-            timeout: 180
+            timeout: 35
+            cpu: "max,sve=off,sme=off"
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 35
+            cpu: "max,pauth=off"
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 35
+            cpu: "max,lpa2=off"
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 35
+            cpu: "neoverse-n1"
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 35
+            cpu: "neoverse-v1"
+          - arch: arm64
+            kvm: false
+            qemu: qemu-system-arm qemu-efi-aarch64
+            runner: ubuntu-26.04-arm
+            timeout: 35
+            cpu: "cortex-a76"
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
     env:
       ARCH: ${{ matrix.arch }}
+      DIAG_CPU: ${{ matrix.cpu }}
+      DIAG_VARS: ${{ matrix.variant == 'vars' && '1' || '' }}
+      DIAG_SEED: ${{ matrix.variant == 'seed-scsi' && 'scsi' || '' }}
+      DIAG_CONSOLE: ${{ matrix.variant == 'console-grub' && 'grub' || '' }}
+      DIAG_SERIAL: ${{ matrix.variant == 'serial-mmio' && 'mmio' || '' }}
     steps:
       # check out the image's definition, the installer and the source of o3s and the cage
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

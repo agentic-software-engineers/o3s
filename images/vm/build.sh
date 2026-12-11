@@ -29,7 +29,7 @@ DISK_SIZE=10G
 ARM64_FIRMWARE=/usr/share/AAVMF/AAVMF_CODE.fd
 # How long the build VM may take from boot to power off, with KVM and under emulation
 BUILD_TIMEOUT_KVM=40m
-BUILD_TIMEOUT_TCG=150m
+BUILD_TIMEOUT_TCG=12m
 # The label of the root filesystem in Ubuntu's cloud images
 ROOT_LABEL=cloudimg-rootfs
 
@@ -63,7 +63,7 @@ if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
 	build_timeout=${BUILD_TIMEOUT_KVM}
 else
 	echo "build.sh builds under QEMU's emulation, which takes a few times longer than KVM" >&2
-	qemu+=(-accel tcg -cpu max)
+	qemu+=(-accel tcg -cpu "${DIAG_CPU:-max}")
 	build_timeout=${BUILD_TIMEOUT_TCG}
 fi
 
@@ -103,16 +103,61 @@ SEED
 echo "instance-id: o3s-image-build" > "${work}/meta-data"
 cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
 
+# DIAG: variants
+"${qemu[0]}" --version
+diag_dev=()
+serial_dev=(-device virtio-serial)
+[ "${DIAG_SERIAL:-}" = mmio ] && serial_dev=(-device virtio-serial-device)
+seed_dev=(-drive "file=${work}/seed.img,format=raw,if=virtio,readonly=on")
+[ "${DIAG_SEED:-}" = scsi ] && seed_dev=(-drive "id=seed,if=none,file=${work}/seed.img,format=raw,readonly=on" -device virtio-scsi-pci,id=scsi0 -device scsi-cd,bus=scsi0.0,drive=seed)
+if [ "${DIAG_VARS:-}" = 1 ]; then
+	cp /usr/share/AAVMF/AAVMF_VARS.fd "${work}/vars.fd"
+	diag_dev+=(-drive "if=pflash,format=raw,file=${work}/vars.fd")
+fi
+ls -la /usr/share/AAVMF/
+partx -s "${work}/${name}" || true
+grub_part=""
+grub_path=""
+while read -r start; do
+	echo "=== partition at ${start}: $(blkid -p -O "$((start * 512))" -o export "${work}/${name}" | tr '\n' ' ')"
+	for path in /boot/grub/grub.cfg /grub/grub.cfg /EFI/ubuntu/grub.cfg; do
+		if debugfs -R "stat ${path}" "${work}/${name}?offset=$((start * 512))" > /dev/null 2>&1; then
+			echo "=== ${path} at ${start}"
+			debugfs -R "cat ${path}" "${work}/${name}?offset=$((start * 512))" 2>/dev/null | grep -n -E 'linux|terminal|serial|timeout|search|configfile' | head -20 || true
+			if [ "${path}" != /EFI/ubuntu/grub.cfg ]; then grub_part=${start}; grub_path=${path}; fi
+		fi
+	done
+done < <(partx -g -o START "${work}/${name}")
+root_start=${grub_part}
+debugfs -R "dump ${grub_path} ${work}/grub.cfg" "${work}/${name}?offset=$((root_start * 512))" || true
+if [ "${DIAG_CONSOLE:-}" = grub ]; then
+	sed -i 's/console=ttyS0/console=ttyAMA0/g' "${work}/grub.cfg"
+	printf 'rm %s\nwrite %s %s\n' "${grub_path}" "${work}/grub.cfg" "${grub_path}" > "${work}/debugfs.cmd"
+	debugfs -w -f "${work}/debugfs.cmd" "${work}/${name}?offset=$((root_start * 512))"
+	debugfs -R "cat ${grub_path}" "${work}/${name}?offset=$((root_start * 512))" | grep -n 'linux' | head -5 || true
+else
+	diag_dev+=(-chardev "file,id=kernel,path=${work}/kernel.log" -device pci-serial,chardev=kernel)
+fi
+touch "${work}/kernel.log" "${work}/console.log" "${work}/build.log"
+(while sleep 60; do echo "=== $(date -u +%T) kernel $(wc -c < "${work}/kernel.log") console $(wc -c < "${work}/console.log") build $(wc -c < "${work}/build.log")"; tail -n 4 "${work}/kernel.log" "${work}/console.log" "${work}/build.log" | tr -d '\r' | cut -c1-200; done) &
+diag=$!
+set -x
+
 # Boot the build VM from its disk with a network until it powers itself off, its console and the port that carries the
 # provisioning's output and the seal's mark each in a log of the build. The network card goes without a boot ROM, as
 # the firmware boots the disk and the guest's kernel drives the card.
-timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m 8G \
+timeout "${build_timeout}" "${qemu[@]}" "${diag_dev[@]}" -smp "$(nproc)" -m 8G \
 	-display none -serial "file:${work}/console.log" \
-	-chardev "file,id=build,path=${work}/build.log" -device virtio-serial -device virtserialport,chardev=build,name=o3s.build \
+	-chardev "file,id=build,path=${work}/build.log" "${serial_dev[@]}" -device virtserialport,chardev=build,name=o3s.build \
 	-drive "file=${work}/${name},format=raw,if=virtio,discard=unmap" \
-	-drive "file=${work}/seed.img,format=raw,if=virtio,readonly=on" \
+	"${seed_dev[@]}" \
 	-drive "file=${work}/payload.img,format=raw,if=virtio,readonly=on" \
 	-netdev user,id=net0 -device virtio-net-pci,netdev=net0,romfile= || true
+set +x
+kill "${diag}" || true
+echo "=== full kernel.log"; tr -d '\r' < "${work}/kernel.log" || true
+echo "=== full console.log"; tr -d '\r' < "${work}/console.log" | cat -v || true
+echo "=== full build.log"; cat "${work}/build.log" || true
 # Require the seal's mark, written once provisioning completes, and show the console and the provisioning's output to
 # explain a build that stops early
 if ! grep -q 'o3s-image: sealed' "${work}/build.log"; then
