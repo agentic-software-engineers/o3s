@@ -46,7 +46,7 @@ func Refresh(dir string) ([]FileChange, error) {
 		}
 		want := f.data
 		// Keep the home's own part of the config
-		if f.path == "devcontainer.json" {
+		if f.path == configFile {
 			want, err = withHomeKeys(want, have)
 			// Hand back a config that fails to merge
 			if err != nil {
@@ -106,6 +106,28 @@ func withHomeKeys(shipped, home []byte) ([]byte, error) {
 		}
 	}
 	return out.Pack(), nil
+}
+
+// withoutHomeKeys hands back a home's config with the keys the home owns left out, the part of it the binary ships.
+func withoutHomeKeys(config []byte) ([]byte, error) {
+	v, err := hujson.Parse(config)
+	// Hand back a config that fails to parse as JSON with comments
+	if err != nil {
+		return nil, err
+	}
+	o, ok := v.Value.(*hujson.Object)
+	// Take a config that holds no object as it is
+	if !ok {
+		return config, nil
+	}
+	// Leave out every key the home owns
+	for _, key := range homeKeys {
+		// Drop the member where the config holds it
+		if i := index(o, key); i >= 0 {
+			o.Members = append(o.Members[:i], o.Members[i+1:]...)
+		}
+	}
+	return v.Pack(), nil
 }
 
 // member finds a member of an object by its name.
