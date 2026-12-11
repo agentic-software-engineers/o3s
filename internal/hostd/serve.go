@@ -11,6 +11,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
@@ -25,6 +26,9 @@ type ServeOptions struct {
 	Log *slog.Logger
 	// Audit takes every decision as an OCSF event while the home's settings ask for it.
 	Audit io.Writer
+	// OOM watches the out-of-memory kills of the system the process runs in, each one a warning in the log, where the
+	// options name it.
+	OOM func(ctx context.Context, report func(oom.Kill)) error
 }
 
 // Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, serves the cage's
@@ -86,10 +90,23 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer wg.Wait()
 	info := Info{Version: o.Version, PID: os.Getpid(), Home: p.Home}
 	wg.Go(func() { _ = ServeControl(ctx, l, info, stop, o.Log) })
+	// Log the system's out-of-memory kills while the process runs, where the options ask for it
+	if o.OOM != nil {
+		wg.Go(func() { watchOOM(ctx, o.OOM, o.Log) })
+	}
 	o.Log.Info("serving", "home", p.Home, "sockets", p.Sockets, "version", o.Version)
 	err = <-served
 	stop()
 	return err
+}
+
+// watchOOM logs each out-of-memory kill the watch reports until the context ends, and logs a watch that ends early.
+func watchOOM(ctx context.Context, watch func(context.Context, func(oom.Kill)) error, log *slog.Logger) {
+	err := watch(ctx, oom.Log(log))
+	// Log a watch that ends while the process runs
+	if err != nil && ctx.Err() == nil {
+		log.Error("out-of-memory watch ended", "err", err)
+	}
 }
 
 // buildTransport is what carries the connections of the cage's builds to the process: the place's own transport where

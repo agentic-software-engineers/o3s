@@ -19,9 +19,31 @@ const (
 	unknown = "unknown"
 )
 
-// part is one part of the home's stack on this machine, by its compose service, and where it stands.
+// part is one part of the home's stack on this machine, by its compose service, where it stands, and why it ended where
+// the engine tells, such as OOMKilled.
 type part struct {
-	name, state string
+	name, state, reason string
+}
+
+// shown is where the part stands, with the reason it ended where it has one.
+func (p part) shown() string {
+	// Name the state alone for a part without a reason
+	if p.reason == "" {
+		return p.state
+	}
+	return p.state + " (" + p.reason + ")"
+}
+
+// ended names why the cage ended, empty where it runs or ended in the ordinary way.
+func (s stack) ended() string {
+	// Find the cage among the parts
+	for _, p := range s {
+		// Name the cage's reason
+		if p.name == "cage" {
+			return p.reason
+		}
+	}
+	return ""
 }
 
 // stack is where every part of the home's stack on this machine stands, read once.
@@ -40,7 +62,12 @@ func homeStack(ctx context.Context, r homes.Record) stack {
 	if len(ids) > 0 {
 		cage = running
 	}
-	return stack{{name: "cage", state: cage}, {name: "host", state: hostState(ctx, r)}}
+	var reason string
+	// Name why a stopped cage ended, where the engine tells
+	if cage == stopped {
+		reason, _ = restart.Ended(ctx, r.Path, "cage")
+	}
+	return stack{{name: "cage", state: cage, reason: reason}, {name: "host", state: hostState(ctx, r)}}
 }
 
 // hostState reads whether the host process of a home answers.
@@ -67,7 +94,7 @@ func (s stack) facts() []menu.Fact {
 	out := make([]menu.Fact, len(s))
 	// Name every part with where it stands
 	for i, p := range s {
-		out[i] = menu.Fact{Label: strings.ToUpper(p.name[:1]) + p.name[1:], Value: p.state}
+		out[i] = menu.Fact{Label: strings.ToUpper(p.name[:1]) + p.name[1:], Value: p.shown()}
 	}
 	return out
 }

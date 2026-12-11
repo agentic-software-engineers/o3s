@@ -53,7 +53,7 @@ func showCage(cmd *cobra.Command) error {
 	fmt.Fprintln(w, "PART\tSTATE")
 	// Write where each part of the stack stands
 	for _, p := range homeStack(cmd.Context(), r) {
-		fmt.Fprintf(w, "%s\t%s\n", p.name, p.state)
+		fmt.Fprintf(w, "%s\t%s\n", p.name, p.shown())
 	}
 	return w.Flush()
 }
@@ -171,10 +171,15 @@ func newCageStart() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			s := homeStack(cmd.Context(), r)
 			// Leave a cage that runs as it is
-			if homeStack(cmd.Context(), r).caged() {
+			if s.caged() {
 				fmt.Fprintln(cmd.OutOrStdout(), "The cage runs already")
 				return nil
+			}
+			// Name why the cage ended where the engine tells
+			if reason := s.ended(); reason != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "The cage ended %s, starting it again\n", reason)
 			}
 			// Hand back a cage that fails to come up
 			if _, err := raise(cmd, r); err != nil {

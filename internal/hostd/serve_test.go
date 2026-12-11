@@ -4,6 +4,7 @@ package hostd_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,11 +12,13 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
@@ -141,5 +144,60 @@ func TestServeListensForTheBuilds(t *testing.T) {
 	// Require both sockets in place once the process answers
 	if proxyErr != nil || dnsErr != nil {
 		t.Errorf("build sockets = %v, %v, want both in %s", proxyErr, dnsErr, p.Build)
+	}
+}
+
+// lockedBuffer is a log that a test reads while the process writes to it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+// Write adds to the log.
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+// String reads the log so far.
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// The process logs each out-of-memory kill its watch reports as a warning.
+func TestServeLogsEachOutOfMemoryKill(t *testing.T) {
+	p := aPlace(t)
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	var log lockedBuffer
+	watch := func(ctx context.Context, report func(oom.Kill)) error {
+		report(oom.Kill{Cgroup: "system.slice", Cause: oom.Elsewhere, Count: 1})
+		<-ctx.Done()
+		return nil
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	go func() {
+		defer close(done)
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{Version: fixture.Version, Log: slog.New(slog.NewJSONHandler(&log, nil)), OOM: watch})
+	}()
+	_ = answering(t, p)
+	deadline := time.Now().Add(5 * time.Second)
+	// Read the log until the warning shows or the time runs out
+	for !strings.Contains(log.String(), `"level":"WARN"`) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	want := `"level":"WARN","msg":"out-of-memory kill outside the cage","cgroup":"system.slice","cause":"elsewhere","processes":1`
+	// Require the kill's warning in the log
+	if got := log.String(); !strings.Contains(got, want) {
+		t.Errorf("log = %s, want a line with %s", got, want)
 	}
 }
