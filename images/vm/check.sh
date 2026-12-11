@@ -12,8 +12,9 @@
 #        hostname, and vsock as its one link to the host. Waits for the ready line on the host's
 #        socket for the ready port, then checks sshd over vsock with the socket systemd binds it
 #        to, the links the guest lists, the data disk with the stores and the home on it, the
-#        container engine with Sysbox, the clock against the hypervisor's, the stack's images and
-#        o3s. Prints each check's outcome and fails on any failed check.
+#        container engine with Sysbox and its restart on failure, the clock against the
+#        hypervisor's, the stack's images and o3s. Prints each check's outcome and fails on any
+#        failed check.
 #
 # SEE ALSO
 #        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
@@ -147,6 +148,15 @@ docker_sysbox() {
 	grep -q '"sysbox-runc"' <<< "${runtimes}"
 }
 check "docker info works with the sysbox-runc runtime" docker_sysbox
+
+# Succeed where Sysbox's filesystem service starts again when a start of it fails, and the runtime is up
+sysbox_restarts() {
+	local restart
+	restart="$(guest systemctl show --property Restart --value sysbox-fs.service)"
+	echo "${restart}"
+	[ "${restart}" = on-failure ] && guest systemctl is-active sysbox.service
+}
+check "sysbox-fs restarts on failure and sysbox is active" sysbox_restarts
 
 # Succeed where the clock daemon follows the hypervisor's clock, waiting a minute for its first samples
 chrony_phc() {

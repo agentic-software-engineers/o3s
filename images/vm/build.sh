@@ -17,7 +17,8 @@
 #        its version, as o3s-vm-amd64.packages.txt.
 #
 # SEE ALSO
-#        provision.sh, seal.sh, check.sh, internal/vm/versions.env, .github/workflows/vm-image.yaml
+#        provision.sh, seal.sh, check.sh, internal/vm/versions.env, internal/vm/rootfs,
+#        .github/workflows/vm-image.yaml
 
 set -euo pipefail
 
@@ -48,6 +49,8 @@ qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 # Gather what the build VM installs on a payload disk
 mkdir -p "${work}/payload/release"
 cp -R "${here}/rootfs" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
+# Lay the guest files every VM carries, which the VM manager's template reads as well, over the image's own
+cp -R "${here}/../../internal/vm/rootfs/." "${work}/payload/rootfs/"
 cp "${release}/o3s-linux-amd64" "${release}/checksums.txt" "${release}/install.sh" "${work}/payload/release/"
 # Carry each image's archive, or the reference the VM pulls
 mkdir -p "${work}/payload/images"
