@@ -1,9 +1,12 @@
 # A change on a home whose host process runs takes effect at once
-exec o3s host start
+exec o3s --home o3s host serve &
+hostanswers
 exec o3s firewall add example.com
 stdout '^Allowed example.com:443$'
 stdout '^The host process applies the change$'
 ! stdout 'picks the change up'
+exec o3s host stop
+wait
 
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
