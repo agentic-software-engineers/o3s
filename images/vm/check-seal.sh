@@ -46,27 +46,30 @@ CMD ["/usr/lib/systemd/systemd"]
 DOCKERFILE
 docker build -q -t "${name}" "${work}/context"
 
-# Boot systemd with the port as a folder of the host, and wait for it to power off
-docker run -d -t --name "${name}" --privileged -v "${work}/ports:/dev/virtio-ports" "${name}" > /dev/null
+# Boot systemd with the port as a folder of the host, attached so the console's whole output reaches its file by the
+# time the machine powers off
 start=${SECONDS}
-# Show the machine's log where it keeps running past its time
-if ! timeout "${POWEROFF_TIMEOUT}" docker wait "${name}" > /dev/null; then
-	docker logs "${name}" 2>&1 | tail -n 50
+status=0
+timeout "${POWEROFF_TIMEOUT}" docker run -t --name "${name}" --privileged -v "${work}/ports:/dev/virtio-ports" "${name}" \
+	> "${work}/console.log" 2>&1 || status=$?
+# Show the machine's log where it keeps running past its time, which timeout reports as 124
+if [ "${status}" -eq 124 ]; then
+	tail -n 50 "${work}/console.log"
 	echo "FAIL the failed seal leaves the machine running past ${POWEROFF_TIMEOUT}s"
 	exit 1
 fi
 echo "failed seal to power off: $((SECONDS - start))s"
 
 # Require the power off to come from the seal's failure, as systemd names it on the console
-if ! docker logs "${name}" 2>&1 | grep -qF "unit o3s-seal.service failed"; then
-	docker logs "${name}" 2>&1 | tail -n 50
+if ! grep -qF "unit o3s-seal.service failed" "${work}/console.log"; then
+	tail -n 50 "${work}/console.log"
 	echo "FAIL the power off names a cause other than the seal"
 	exit 1
 fi
 
 # Require the failure's output on the port
 if ! grep -qx "${FAILURE}" "${work}/ports/o3s.build"; then
-	docker logs "${name}" 2>&1 | tail -n 50
+	tail -n 50 "${work}/console.log"
 	echo "FAIL the port lacks the failure's output"
 	exit 1
 fi
