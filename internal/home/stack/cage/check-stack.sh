@@ -35,7 +35,8 @@ if [ ! -f "$STACK_DIR/stack.sum" ] || [ ! -f "$STACK_DIR/.env" ] ||
   changed
 fi
 
-# Require the files those sums cover, the one message above naming any that moved
-if ! (cd "$STACK_DIR" && sha256sum --check --status --strict stack.sum >/dev/null 2>&1); then
+# Require the files those sums cover that the cage runs with, the config left to the host that reads it, the one message
+# above naming any that moved
+if ! (cd "$STACK_DIR" && grep -v '  devcontainer\.json$' stack.sum | sha256sum --check --status --strict - >/dev/null 2>&1); then
   changed
 fi

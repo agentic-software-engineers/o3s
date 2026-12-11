@@ -104,7 +104,7 @@ func stack() ([]file, error) {
 			return err
 		}
 		// Start the config free of features, the way a home starts free of hosts, and the binary as its start hook
-		if d.Name() == "devcontainer.json" {
+		if d.Name() == configFile {
 			data, err = withoutFeatures(data)
 			// Hand back a config that fails to edit
 			if err != nil {

@@ -3,6 +3,7 @@ package home_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -86,6 +87,39 @@ func TestStampMovesWithEveryFileThatShapesTheCage(t *testing.T) {
 		if moved := after != before; moved != tt.moves {
 			t.Errorf("an edit of %s moves the sums: %t, want %t", tt.path, moved, tt.moves)
 		}
+	}
+}
+
+// withTheHomesOwnKeys gives a home's config features, env and an install order of its own, the keys the home owns.
+func withTheHomesOwnKeys(t *testing.T, dir string) {
+	t.Helper()
+	config := filepath.Join(dir, ".devcontainer", "devcontainer.json")
+	data, err := os.ReadFile(config)
+	// Stop when the config fails to read
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	ref := fixture.Store + "/" + fixture.Feature
+	edited := strings.Replace(string(data), `"features": {}`, fmt.Sprintf(`"features": {%q: {}}`, ref+":"+fixture.Major), 1)
+	edited = strings.Replace(edited, "\n}", fmt.Sprintf(",\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"},\n    \"overrideFeatureInstallOrder\": [%q]\n}", ref), 1)
+	// Stop when the config stays unedited
+	if edited == string(data) || os.WriteFile(config, []byte(edited), 0o600) != nil { //nolint:gosec // the tests edit the stack of a home they made
+		t.Fatalf("Setup: the config of %s stays unedited", dir)
+	}
+}
+
+// The features, env and install order a home gives its config leave the sums, since a rebuild the user asks for applies
+// them, while the rest of the config moves them.
+func TestStampLeavesTheKeysTheHomeOwns(t *testing.T) {
+	dir := anInitializedHome(t)
+	before := sumsOf(t, dir)
+	withTheHomesOwnKeys(t, dir)
+
+	after := sumsOf(t, dir)
+
+	// Require the same sums for the home's own keys
+	if after != before {
+		t.Errorf("Stamp() after the home's own keys = %q, want %q", after, before)
 	}
 }
 
@@ -226,6 +260,19 @@ func TestCheckStackPassesTheStackTheCageWasMadeFrom(t *testing.T) {
 func TestCheckStackPassesTheValuesInAnotherOrder(t *testing.T) {
 	dir, digest := aStampedHome(t)
 	valuesFor(t, dir, "O3S_STACK_DIGEST="+digest+"\nO3S_MARKER="+fixture.Marker+"\nO3S_CPUS="+strconv.Itoa(fixture.CageCPUs)+"\nO3S_RUNTIME=runc\nO3S_STACK="+fixture.HomeName+"\n")
+
+	out, err := checkStack(t, dir, digest)
+
+	// Require a quiet pass
+	if err != nil || out != "" {
+		t.Errorf("check-stack.sh = %v\n%s\nwant a quiet pass", err, out)
+	}
+}
+
+// A cage starts on the stack it was made from after the home gives its config features, env and an install order.
+func TestCheckStackPassesTheKeysTheHomeOwns(t *testing.T) {
+	dir, digest := aStampedHome(t)
+	withTheHomesOwnKeys(t, dir)
 
 	out, err := checkStack(t, dir, digest)
 

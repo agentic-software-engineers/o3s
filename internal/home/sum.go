@@ -19,6 +19,9 @@ const StackLabel = "io.o3s.stack.digest"
 // SumFile is where a home keeps the sums of its stack's files, which the cage reads as it starts.
 const SumFile = "stack.sum"
 
+// configFile is the stack's devcontainer config, part of which the home owns.
+const configFile = "devcontainer.json"
+
 // editorOnly are the files of the stack that serve the editor alone, which leave the digest as it is.
 var editorOnly = []string{"o3s.schema.json"}
 
@@ -51,13 +54,22 @@ func sums(dir string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		// Sum the config by the part the binary ships, its features, env and install order left to a rebuild the user asks for
+		if p == configFile {
+			data, err = withoutHomeKeys(data)
+			// Hand back a config that fails to parse
+			if err != nil {
+				return nil, err
+			}
+		}
 		sum := sha256.Sum256(data)
 		fmt.Fprintf(&out, "%s  %s\n", hex.EncodeToString(sum[:]), p)
 	}
 	return []byte(out.String()), nil
 }
 
-// Stamp writes the sums of the home's stack, which the cage checks its files against as it starts, and hands them back.
+// Stamp writes the sums of the home's stack, which the cage checks its files against as it starts, all but the config,
+// which the devcontainer CLI reads on the host, and hands them back.
 func Stamp(dir string) ([]byte, error) {
 	data, err := sums(dir)
 	// Hand back a stack that fails to read
