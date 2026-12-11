@@ -3,8 +3,10 @@ package vm
 import (
 	"bytes"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,16 +111,33 @@ func TestVersionsReadPastCommentsAndBlankLines(t *testing.T) {
 	}
 }
 
-// The pins hold the base image and the key pieces, and leave the rest of the packages to Ubuntu's live archive.
-func TestVersionsLeaveTheRestToTheLiveArchive(t *testing.T) {
-	got := Versions()
+// The pins name the cloud image, the container engine, the runtime and the hypervisor, each with its checksum.
+func TestVersionsPinTheImagesBuildingBlocks(t *testing.T) {
+	got := slices.Sorted(maps.Keys(Versions()))
 
-	// Look at every pin by its name
-	for name := range got {
-		// Report a pin that holds the archive at a moment
-		if strings.Contains(name, "SNAPSHOT") {
-			t.Errorf("Versions()[%q] = %q, want no pin of the archive", name, got[name])
-		}
+	want := []string{
+		"CLOUD_HYPERVISOR_AMD64",
+		"CLOUD_HYPERVISOR_AMD64_SHA256",
+		"CLOUD_HYPERVISOR_ARM64",
+		"CLOUD_HYPERVISOR_ARM64_SHA256",
+		"CLOUD_HYPERVISOR_FIRMWARE_AMD64",
+		"CLOUD_HYPERVISOR_FIRMWARE_AMD64_SHA256",
+		"CLOUD_HYPERVISOR_FIRMWARE_ARM64",
+		"CLOUD_HYPERVISOR_FIRMWARE_ARM64_SHA256",
+		"DOCKER_INSTALL_SHA256",
+		"DOCKER_INSTALL_URL",
+		"DOCKER_VERSION",
+		"SYSBOX_AMD64_SHA256",
+		"SYSBOX_ARM64_SHA256",
+		"SYSBOX_VERSION",
+		"UBUNTU_IMAGE_AMD64",
+		"UBUNTU_IMAGE_AMD64_SHA256",
+		"UBUNTU_IMAGE_ARM64",
+		"UBUNTU_IMAGE_ARM64_SHA256",
+	}
+	// Require the whole set of pins
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Versions() names (-want +got):\n%s", diff)
 	}
 }
 

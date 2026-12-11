@@ -30,6 +30,8 @@ ARM64_FIRMWARE=/usr/share/AAVMF/AAVMF_CODE.fd
 # How long the build VM may take from boot to power off, with KVM and under emulation
 BUILD_TIMEOUT_KVM=40m
 BUILD_TIMEOUT_TCG=150m
+# The label of the root filesystem in Ubuntu's cloud images
+ROOT_LABEL=cloudimg-rootfs
 
 release="$(realpath "$1")"
 out="$(realpath "$2")"
@@ -118,9 +120,18 @@ if ! grep -q 'o3s-image: sealed' "${work}/build.log"; then
 	exit 1
 fi
 
+# Find the root filesystem among the image's partitions by its label
+root_start=""
+while read -r start; do
+	# Take the partition whose filesystem carries the root's label
+	if [ "$(blkid -p -O "$((start * 512))" -s LABEL -o value "${work}/${name}")" = "${ROOT_LABEL}" ]; then
+		root_start=${start}
+	fi
+done < <(partx -g -o START "${work}/${name}")
+test -n "${root_start}"
+
 # List the packages the sealed image holds, each with its version, read from the package database on its root
 # filesystem, so two builds compare by their lists
-root_start=$(partx -g -n 1 -o START "${work}/${name}")
 mkdir -p "${work}/dpkg" "${out}"
 debugfs -R "dump /var/lib/dpkg/status ${work}/dpkg/status" "${work}/${name}?offset=$((root_start * 512))"
 dpkg-query --admindir "${work}/dpkg" -W -f '${db:Status-Abbrev}${binary:Package}\t${Version}\n' |
