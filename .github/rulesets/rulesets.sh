@@ -1,6 +1,6 @@
 #!/bin/sh
 # NAME
-#        rulesets.sh — keep the repository's live rulesets equal to their files
+#        rulesets.sh — keep the repository's live rulesets and settings equal to their files
 #
 # SYNOPSIS
 #        .github/rulesets/rulesets.sh check
@@ -8,15 +8,17 @@
 #
 # DESCRIPTION
 #        check fails where a live ruleset is missing or differs from the JSON file of this
-#        folder that defines it. apply creates or updates the live rulesets from their files,
-#        a step for admins.
+#        folder that defines it, or where a repository setting differs from .github/repository.json.
+#        apply creates or updates the live rulesets from their files and sets the repository's
+#        settings from theirs, a step for admins.
 #
 # SEE ALSO
-#        .github/workflows/rulesets.yaml, main.json
+#        .github/workflows/rulesets.yaml, main.json, .github/repository.json
 set -eu
 
 repo="${GITHUB_REPOSITORY:-agentic-software-engineers/o3s}"
 dir="$(dirname "$0")"
+settings="$(dirname "$dir")/repository.json"
 
 # drift prints how a live ruleset differs from its file: every value of the file must equal the live one, while the
 # live ruleset may hold fields the file leaves out, such as its id. Rules compare by type, and a live rule the file
@@ -44,9 +46,26 @@ id() {
 	gh api "repos/$repo/rulesets?includes_parents=false&per_page=100" --jq ".[] | select(.name == \"$1\") | .id"
 }
 
-# check names every ruleset that is missing or differs from its file, and fails where one does.
+# settings_drift prints every repository setting whose live value differs from its file, comparing the settings the
+# API shows to the caller.
+settings_drift() {
+	jq -rn --argjson want "$1" --argjson live "$2" '
+		$want | keys[] as $k | select($live[$k] != null and $live[$k] != $want[$k])
+		| ".\($k): \($want[$k]) in the file, \($live[$k]) live"'
+}
+
+# check names every ruleset that is missing or differs from its file, and every repository setting that differs from
+# its file, and fails where one does.
 check() {
 	failed=0
+	diffs="$(settings_drift "$(cat "$settings")" "$(gh api "repos/$repo")")"
+	# Name every repository setting that drifted from its file
+	if [ -n "$diffs" ]; then
+		echo "::error file=$settings::The settings of $repo differ from $settings. Apply the file, or update it to match the settings:%0A$(printf '%s' "$diffs" | sed ':a;N;$!ba;s/\n/%0A/g')"
+		failed=1
+	else
+		echo "The settings of $repo match $settings."
+	fi
 	# Check every ruleset this folder defines
 	for file in "$dir"/*.json; do
 		name="$(jq -r .name "$file")"
@@ -69,8 +88,10 @@ check() {
 	return "$failed"
 }
 
-# apply creates or updates every ruleset this folder defines, which takes an admin of the repository.
+# apply creates or updates every ruleset this folder defines and sets the repository's settings from their file,
+# which takes an admin of the repository.
 apply() {
+	gh api -X PATCH "repos/$repo" --input "$settings" --jq '"Updated the settings of \(.full_name)"'
 	# Apply every ruleset this folder defines
 	for file in "$dir"/*.json; do
 		rid="$(id "$(jq -r .name "$file")")"
