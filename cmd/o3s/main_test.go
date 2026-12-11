@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
 
@@ -80,14 +81,19 @@ case "$1" in
 esac
 `
 
-// recordHome keeps a home under a name in the state folder of a script's machine, whose home folder is its work folder.
-func recordHome(work, name, dir string) error {
-	state := filepath.Join(work, ".local", "state", "o3s", "homes", name)
+// homeState is the folder o3s keeps for a home on a script's machine, whose home folder is its work folder.
+func homeState(work, name string) string {
+	return filepath.Join(work, ".local", "state", "o3s", "homes", name)
+}
+
+// recordHome keeps a home in the state folder of a script's machine.
+func recordHome(work string, r homes.Record) error {
+	state := homeState(work, r.Name)
 	// Hand back a state folder that stays uncreated
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		return err
 	}
-	data, err := json.Marshal(homes.Record{Name: name, Path: dir})
+	data, err := json.Marshal(r)
 	// Hand back a record that fails to encode
 	if err != nil {
 		return err
@@ -151,18 +157,25 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	return cmds
 }
 
-// homeCmd keeps a home under a name on the script's machine, with its folder, or in its VM without one: home NAME [DIR].
+// homeCmd keeps a home under a name on the script's machine, with its folder, in its VM without one, or with the engine
+// that runs its VM and its files in the folder o3s keeps for it: home [--engine ENGINE] NAME [DIR].
 func homeCmd(ts *testscript.TestScript, neg bool, args []string) {
+	var r homes.Record
+	// Take the engine that runs the home's VM, its files in the home's state folder
+	if len(args) > 2 && args[0] == "--engine" {
+		r.Engine, args = args[1], args[2:]
+		r.Path = filepath.Join(homeState(ts.Getenv("WORK"), args[0]), paths.FilesFolder)
+	}
 	// Turn away a negation or a call without its name
 	if neg || len(args) < 1 || len(args) > 2 {
-		ts.Fatalf("usage: home NAME [DIR]")
+		ts.Fatalf("usage: home [--engine ENGINE] NAME [DIR]")
 	}
-	dir := ""
+	r.Name = args[0]
 	// Take the folder of a home on this machine
 	if len(args) == 2 {
-		dir = ts.MkAbs(args[1])
+		r.Path = ts.MkAbs(args[1])
 	}
-	ts.Check(recordHome(ts.Getenv("WORK"), args[0], dir))
+	ts.Check(recordHome(ts.Getenv("WORK"), r))
 }
 
 // TestMain lets the scripts run this binary as o3s.
@@ -193,7 +206,7 @@ func TestScripts(t *testing.T) {
 			// Keep the home a script's archive lays out in its work folder as the machine's default home
 			if _, err := os.Stat(filepath.Join(env.WorkDir, "o3s.json")); err == nil {
 				// Hand back a home that stays unrecorded
-				if err := recordHome(env.WorkDir, homes.Default, env.WorkDir); err != nil {
+				if err := recordHome(env.WorkDir, homes.Record{Name: homes.Default, Path: env.WorkDir}); err != nil {
 					return err
 				}
 			}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -32,6 +33,19 @@ const (
 	hostSkip    = "skip"
 )
 
+// errNoDriver marks a home whose VM runs on an engine this system lacks the driver of.
+var errNoDriver = errors.New("this system lacks its driver")
+
+// placeOf settles where the host process of a home keeps its files: beside the VM's vsock for a home whose VM a driver
+// runs, and beside the cage's sockets on this machine otherwise.
+func placeOf(r homes.Record) (hostd.Place, error) {
+	// Serve a home whose VM a driver runs over the VM's vsock
+	if r.Driven() {
+		return vmPlace(r)
+	}
+	return hostd.PlaceOf(r.Name, r.Path)
+}
+
 // newHost builds the commands that run the home's host process, and start, stop and show it.
 func newHost() *cobra.Command {
 	c := &cobra.Command{
@@ -56,7 +70,7 @@ func newHostServe() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			p, err := hostd.PlaceOf(r.Name, r.Path)
+			p, err := placeOf(r)
 			// Hand back a place that fails to settle
 			if err != nil {
 				return err
@@ -101,7 +115,7 @@ func newHostStart() *cobra.Command {
 
 // ensureHost keeps the home's host process running at this version, starting it from this binary where it has gone.
 func ensureHost(cmd *cobra.Command, r homes.Record) (hostd.Info, error) {
-	p, err := hostd.PlaceOf(r.Name, r.Path)
+	p, err := placeOf(r)
 	// Hand back a home whose place fails to settle
 	if err != nil {
 		return hostd.Info{}, err
@@ -172,5 +186,5 @@ func hostPlace() (hostd.Place, error) {
 	if err != nil {
 		return hostd.Place{}, err
 	}
-	return hostd.PlaceOf(r.Name, r.Path)
+	return placeOf(r)
 }

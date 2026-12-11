@@ -174,3 +174,41 @@ func TestHoldingTakesTheInnermostHome(t *testing.T) {
 		t.Errorf("Holding(%s) = %+v, %v, want %s", inner, got, ok, fixture.HomeName)
 	}
 }
+
+// A home whose VM an engine runs keeps its files in the folder o3s keeps for the home, and reads back with its engine.
+func TestVMHomeKeepsItsFilesInItsStateFolder(t *testing.T) {
+	aMachine(t)
+	want := homes.Record{Name: fixture.HomeName, Engine: homes.CloudHypervisor, Path: paths.HomeFiles(fixture.HomeName)}
+
+	err := homes.Save(homes.VMHome(fixture.HomeName, homes.CloudHypervisor))
+
+	got, loadErr := homes.Load(fixture.HomeName)
+	// Require the home with its engine and its files in its state folder
+	if err != nil || loadErr != nil || got != want {
+		t.Errorf("Save() = %v, Load() = %+v, %v, want %+v", err, got, loadErr, want)
+	}
+}
+
+// A record tells where the home's files live and whether a VM driver runs its stack: a driver for a home whose engine is
+// a VM's, and the home's folder alone for one whose record names no VM engine.
+func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
+	tests := []struct {
+		name         string
+		r            homes.Record
+		inVM, driven bool
+	}{
+		{"a home whose VM keeps its files", homes.Record{Name: fixture.HomeName}, true, false},
+		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false, false},
+		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false, false},
+		{"a home whose VM a driver runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), false, true},
+	}
+	// Read every record
+	for _, tt := range tests {
+		inVM, driven := tt.r.InVM(), tt.r.Driven()
+
+		// Report a reading that differs
+		if inVM != tt.inVM || driven != tt.driven {
+			t.Errorf("%s: InVM() = %v, Driven() = %v, want %v, %v", tt.name, inVM, driven, tt.inVM, tt.driven)
+		}
+	}
+}

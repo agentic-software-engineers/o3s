@@ -62,11 +62,7 @@ func TestDaemonAppArmorNamesADaemonOutOfReach(t *testing.T) {
 func TestEnvNamesTheProfile(t *testing.T) {
 	// Write the values for each profile
 	for _, profile := range []string{"o3s-cage", "unconfined"} {
-		home := t.TempDir()
-		// Stop when the stack folder fails to appear
-		if err := os.MkdirAll(filepath.Join(home, ".devcontainer"), 0o750); err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
+		home := aMarkedHome(t)
 
 		err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: profile})
 

@@ -1,5 +1,5 @@
-// Package homes keeps the record of every o3s home on this machine, each under its name: the folder its files live in
-// where they live on this machine, and none for a home that lives in its VM.
+// Package homes keeps the record of every o3s home on this machine, each under its name: the engine that runs its stack
+// where the record names one, and the folder its files live in where they live on this machine.
 package homes
 
 import (
@@ -32,17 +32,41 @@ const recordFile = "home.json"
 // ErrUnknown marks a name this machine keeps no home under.
 var ErrUnknown = errors.New("no home named")
 
+// The engines that run a home's stack, by the names a record carries.
+const (
+	// CloudHypervisor runs the home's stack in its VM on Linux.
+	CloudHypervisor = "cloud-hypervisor"
+	// Process runs the home's stack on this machine's own kernel.
+	Process = "process"
+)
+
+// vmEngines are the engines that run a home's stack in its VM through a driver.
+var vmEngines = []string{CloudHypervisor}
+
 // Record is what this machine keeps of one home.
 type Record struct {
 	// Name is the home's name, which names its state folder and its sockets, and with Stack its VM and its stack.
 	Name string `json:"name"`
+	// Engine names the engine that runs the home's stack, and is empty for a home its folder alone describes.
+	Engine string `json:"engine,omitempty"`
 	// Path is the folder that holds the home's files on this machine, and empty for a home that lives in its VM.
 	Path string `json:"path,omitempty"`
+}
+
+// VMHome is the record of a home whose VM the engine runs, its files kept on this machine in the folder o3s keeps for
+// the home, from which the host serves the cage and fills the VM.
+func VMHome(name, engine string) Record {
+	return Record{Name: name, Engine: engine, Path: paths.HomeFiles(name)}
 }
 
 // InVM reports whether the home lives in its VM, its files kept there.
 func (r Record) InVM() bool {
 	return r.Path == ""
+}
+
+// Driven reports whether a driver runs the home's VM, the home's files kept on this machine.
+func (r Record) Driven() bool {
+	return slices.Contains(vmEngines, r.Engine)
 }
 
 // Stack is the name everything a home runs carries, its VM and its stack: o3s for the default home, and o3s followed
