@@ -3,8 +3,10 @@ package config_test
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -153,7 +155,7 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"no port":                    fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "neededBy": {"run": ["user"]}}]}`, fixture.Host),
 		"nobody named":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d]}]}`, fixture.Host, fixture.Port),
 		"port past the range":        fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.BadPort),
-		"range across a blocked one": fmt.Sprintf(`{"hosts": [{"name": "198.0.0.0/8", "ports": [%[1]d], "neededBy": {"run": ["user"]}}]}`, fixture.Port),
+		"range across a blocked one": fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}]}`, fixture.WiderThanStandIn, fixture.Port),
 		"range listed twice":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}, {"name": %[2]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}]}`, fixture.Range, fixture.RangeAddress+"/24", fixture.Port),
 		"reason listed twice":        fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user", "user"]}}]}`, fixture.Host, fixture.Port),
 		"reason without a name":      fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": [""]}}]}`, fixture.Host, fixture.Port),
@@ -178,6 +180,100 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 				t.Errorf("Load(%s) = %v, want ErrMalformed", content, err)
 			}
 		})
+	}
+}
+
+// writeHome writes a settings file into a new home and hands back its folder.
+func writeHome(t *testing.T, content string) string {
+	t.Helper()
+	home := t.TempDir()
+	// Stop when the file stays unwritten
+	if err := os.WriteFile(filepath.Join(home, config.File), []byte(content), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return home
+}
+
+// userHosts writes a settings file's host list with an entry the user needs on the HTTPS port for each name.
+func userHosts(names ...string) string {
+	entries := make([]string, len(names))
+	// Write an entry for every name
+	for i, n := range names {
+		entries[i] = fmt.Sprintf(`{"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}`, n, fixture.Port)
+	}
+	return `{"stores": [], "hosts": [` + strings.Join(entries, ", ") + `]}`
+}
+
+// Loading a file that holds entries no rule opens names the first with the range it reaches, and the command that
+// removes them all.
+func TestLoadNamesTheCommandThatRemovesClosedEntries(t *testing.T) {
+	first := &config.ClosedError{Host: fixture.LoopbackAddress, Range: netip.MustParsePrefix(fixture.LoopbackRange)}
+	tests := map[string]struct {
+		names []string
+		want  string
+	}{
+		"one entry": {
+			[]string{fixture.Host, fixture.LoopbackAddress},
+			fmt.Sprintf("%s %s, %s, remove it with o3s firewall rm %s", config.File, config.ErrMalformed, first, fixture.LoopbackAddress),
+		},
+		"two entries": {
+			[]string{fixture.LoopbackAddress, fixture.Host, fixture.MetadataAddress},
+			fmt.Sprintf("%s %s, %s, remove them with o3s firewall rm %s %s", config.File, config.ErrMalformed, first, fixture.LoopbackAddress, fixture.MetadataAddress),
+		},
+	}
+	// Load every file in its own home
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			home := writeHome(t, userHosts(tt.names...))
+
+			_, err := config.Load(home)
+
+			// Require a broken file that names the first closed entry and the whole command
+			var got *config.ClosedError
+			if !errors.Is(err, config.ErrMalformed) || !errors.As(err, &got) || *got != *first || err.Error() != tt.want {
+				t.Errorf("Load() = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// A file whose only break is an entry no rule opens loads for a removal, and the removal leaves a file that loads.
+func TestLoadToRemoveReadsAFileWhoseOnlyBreakIsAClosedEntry(t *testing.T) {
+	home := writeHome(t, userHosts(fixture.Host, fixture.LoopbackAddress))
+
+	c, err := config.LoadToRemove(home)
+	// Stop when the file fails to load for the removal
+	if err != nil {
+		t.Fatalf("LoadToRemove() = %v", err)
+	}
+	_, err = c.Remove(fixture.LoopbackAddress)
+	// Stop when the removal is turned away
+	if err != nil {
+		t.Fatalf("Remove(%s) = %v", fixture.LoopbackAddress, err)
+	}
+	// Stop when the file stays unwritten
+	if err := c.Save(home); err != nil {
+		t.Fatalf("Save() = %v", err)
+	}
+	loaded, err := config.Load(home)
+
+	// Require the file to load with the other entry alone
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	if diff := cmp.Diff(want, loaded.Hosts); err != nil || diff != "" {
+		t.Errorf("Load() = %v, hosts (-want +got):\n%s", err, diff)
+	}
+}
+
+// A file that breaks any rule beside the closed ranges stays broken for a removal as well.
+func TestLoadToRemoveNamesEveryOtherBreak(t *testing.T) {
+	content := fmt.Sprintf(`{"stores": [], "hosts": [{"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}, {"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}]}`, fixture.LoopbackAddress, fixture.Port, fixture.Host, fixture.BadPort)
+	home := writeHome(t, content)
+
+	_, err := config.LoadToRemove(home)
+
+	// Require the file turned away as broken
+	if !errors.Is(err, config.ErrMalformed) {
+		t.Errorf("LoadToRemove() = %v, want ErrMalformed", err)
 	}
 }
 

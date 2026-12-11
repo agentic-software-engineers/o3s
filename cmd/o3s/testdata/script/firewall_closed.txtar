@@ -1,0 +1,53 @@
+# A home whose file holds an entry no rule opens keeps its host process from starting, naming the command that removes it
+! exec o3s host start
+stderr 'invalid host "'${LOOPBACK_ADDRESS@R}'", which reaches '${LOOPBACK_RANGE@R}', a range o3s keeps closed under every rule, remove it with o3s firewall rm '${LOOPBACK_ADDRESS@R}'$'
+! exec o3s host status
+
+# Every command that reads the allowlist names the command that removes the entry
+! exec o3s firewall
+stderr 'remove it with o3s firewall rm '${LOOPBACK_ADDRESS@R}'$'
+! exec o3s firewall add $HOST
+stderr 'o3s firewall rm '${LOOPBACK_ADDRESS@R}'$'
+
+# Pruning works on the file and keeps the entry to its own command
+exec o3s firewall prune
+stdout '^No expired host$'
+
+# Removing the entry leaves a file every command reads again, and the host process starts
+exec o3s firewall rm $LOOPBACK_ADDRESS --yes
+stdout '^Removed '${LOOPBACK_ADDRESS@R}'$'
+cmp o3s.json want.json
+exec o3s firewall
+stdout '^'${HOST@R}' '
+exec o3s --home o3s host serve &
+hostanswers
+exec o3s host stop
+wait
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [
+    {"name": "example.com", "ports": [443], "neededBy": {"run": ["user"]}},
+    {"name": "127.0.0.1", "ports": [443], "neededBy": {"run": ["user"]}}
+  ]
+}
+-- want.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "hosts": [
+    {
+      "name": "example.com",
+      "ports": [
+        443
+      ],
+      "neededBy": {
+        "run": [
+          "user"
+        ]
+      }
+    }
+  ],
+  "stores": []
+}

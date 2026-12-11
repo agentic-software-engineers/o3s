@@ -20,57 +20,6 @@ type Resolver interface {
 // errInward reports a host whose address leads into a network or to a machine's own services.
 var errInward = errors.New("address leads inward")
 
-// inward are the addresses a listed name is refused at, on top of the ones no rule opens: private and shared networks
-// and the special-use ranges. An address entry opens the ones inside the network it lies in. The documentation ranges
-// stay open, as they stay off the internet's routes.
-var inward = prefixes(
-	"10.0.0.0/8",
-	"172.16.0.0/12",
-	"192.168.0.0/16",
-	"100.64.0.0/10",
-	"192.0.0.0/24",
-	"224.0.0.0/4",
-	"240.0.0.0/4",
-	"fc00::/7",
-	"ff00::/8",
-)
-
-// prefixes reads the ranges.
-func prefixes(ranges ...string) []netip.Prefix {
-	out := make([]netip.Prefix, len(ranges))
-	// Read each range
-	for i, r := range ranges {
-		out[i] = netip.MustParsePrefix(r)
-	}
-	return out
-}
-
-// within reports whether the address lies in one of the ranges.
-func within(ip netip.Addr, ranges []netip.Prefix) bool {
-	// Look at each range
-	for _, r := range ranges {
-		// Report the first range that holds the address
-		if r.Contains(ip) {
-			return true
-		}
-	}
-	return false
-}
-
-// opens reports whether the entry that let an address through opens it: an address outside the inward ranges, or one
-// inside an inward range the entry lies within, as the user named that network.
-func opens(ip netip.Addr, rule string) bool {
-	named, _ := config.Range(rule)
-	// Look at each inward range
-	for _, r := range inward {
-		// Keep an inward address shut to an entry that reaches past the range
-		if r.Contains(ip) && (named.Bits() < r.Bits() || !r.Contains(named.Addr())) {
-			return false
-		}
-	}
-	return true
-}
-
 // outward hands back the addresses the proxy may dial for a host the entry let through: an address as the IPv4 address
 // it wraps where it lies outside the ranges no rule opens and the entry opens it, and a name's outward addresses in the
 // order the resolver gave.
@@ -79,7 +28,7 @@ func (p *Proxy) outward(ctx context.Context, host, rule string) ([]netip.Addr, e
 	if ip, err := netip.ParseAddr(host); err == nil {
 		ip = ip.Unmap()
 		// Refuse an address no rule opens, or an inward one the entry leaves shut
-		if config.AlwaysBlocked(ip) || !opens(ip, rule) {
+		if config.AlwaysBlocked(ip) || !config.Opens(ip, rule) {
 			return nil, fmt.Errorf("%w: %s", errInward, ip)
 		}
 		return []netip.Addr{ip}, nil
@@ -94,7 +43,7 @@ func (p *Proxy) outward(ctx context.Context, host, rule string) ([]netip.Addr, e
 	for _, ip := range ips {
 		ip = ip.Unmap()
 		// Keep an address that leads outward
-		if !config.AlwaysBlocked(ip) && !within(ip, inward) {
+		if !config.AlwaysBlocked(ip) && !config.Inward(ip) {
 			out = append(out, ip)
 		}
 	}

@@ -3,6 +3,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -164,8 +166,39 @@ func New() Config {
 	}
 }
 
-// Load reads the settings of the o3s home in a folder.
+// Load reads the settings of the o3s home in a folder, and turns away a file with an entry no rule opens, naming the
+// command that removes it.
 func Load(home string) (Config, error) {
+	c, err := LoadToRemove(home)
+	// Hand back a home that fails to read
+	if err != nil {
+		return Config{}, err
+	}
+	var names []string
+	var first error
+	// Name every entry that reaches a range no rule opens, the first with the range it reaches
+	for _, h := range c.Hosts {
+		// Note an entry no rule opens
+		if err := checkOpen(h.Name); err != nil {
+			names = append(names, h.Name)
+			first = cmp.Or(first, err)
+		}
+	}
+	// Turn away a file with an entry no rule opens, naming the command that removes it
+	if first != nil {
+		them := "it"
+		// Speak of several entries as them
+		if len(names) > 1 {
+			them = "them"
+		}
+		return Config{}, fmt.Errorf("%s %w, %w, remove %s with o3s firewall rm %s", File, ErrMalformed, first, them, strings.Join(names, " "))
+	}
+	return c, nil
+}
+
+// LoadToRemove reads the settings of the o3s home in a folder for a command that removes entries, keeping the entries
+// no rule opens so the command can remove them.
+func LoadToRemove(home string) (Config, error) {
 	data, err := os.ReadFile(filepath.Join(home, File))
 	// Point a folder that lacks a home at the command that starts one
 	if errors.Is(err, fs.ErrNotExist) {
@@ -276,8 +309,8 @@ func (c Config) check() error {
 	hosts := map[string]bool{}
 	// Check every host
 	for _, h := range c.Hosts {
-		// Name a host that breaks a rule of a single field
-		if err := validate(Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject, Expires: h.Expires}); err != nil {
+		// Name a host that breaks a rule of a single field, leaving the ranges no rule opens to the load
+		if err := validateFields(Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject, Expires: h.Expires}); err != nil {
 			return err
 		}
 		// Name a host whose fields contradict each other

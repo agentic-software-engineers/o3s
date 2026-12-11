@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -139,6 +140,20 @@ func TestSnapshotRefusesEverythingOnABrokenConfig(t *testing.T) {
 	// Require every host refused and an error in the log
 	if allows(s, config.Run, fixture.Host) || lists(s, config.Run, fixture.Host) || !strings.Contains(h.log.String(), `"level":"ERROR"`) {
 		t.Errorf("broken config allows %s, or the log lacks an error:\n%s", fixture.Host, h.log.String())
+	}
+}
+
+// A config that holds an entry no rule opens refuses every host, and the log names the command that removes it.
+func TestSnapshotRefusesEverythingOnAClosedEntry(t *testing.T) {
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	closed := fmt.Sprintf(`{"stores": [], "hosts": [{"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}, {"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.LoopbackAddress, fixture.Port)
+	_ = os.WriteFile(h.files.Config, []byte(closed), 0o600)
+
+	s := service.Load(h.files, h.logger())
+
+	// Require every host refused and the command in the log
+	if want := "remove it with o3s firewall rm " + fixture.LoopbackAddress; allows(s, config.Run, fixture.Host) || lists(s, config.Run, fixture.Host) || !strings.Contains(h.log.String(), want) {
+		t.Errorf("a config with %s allows %s, or the log lacks %q:\n%s", fixture.LoopbackAddress, fixture.Host, want, h.log.String())
 	}
 }
 

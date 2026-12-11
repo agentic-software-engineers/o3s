@@ -23,6 +23,12 @@ exec o3s firewall add ${RANGE}
 exec o3s firewall rm ${RANGE_ADDRESS}/24 --yes
 stdout '^Removed '${RANGE@R}'$'
 
+# A range wider than a private network names the network it leaves closed, which an entry inside it opens
+exec o3s firewall add $WIDER_THAN_PRIVATE
+stdout '^Allowed '${WIDER_THAN_PRIVATE@R}':'$PORT' \(every address in '${WIDER_THAN_PRIVATE@R}' outside '${PRIVATE_NETWORK@R}'\)$'
+stdout '^'${PRIVATE_NETWORK@R}' stays closed, as a private or special-use network opens to an entry inside it alone$'
+exec o3s firewall rm $WIDER_THAN_PRIVATE --yes
+
 # An update lists each field it changed before it confirms
 exec o3s firewall add example.com --port 22 --port 443
 stdout '^example.com$'
