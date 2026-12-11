@@ -1,0 +1,131 @@
+//go:build integration && windows
+
+package vm_test
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
+)
+
+// The data disk as the guest sees it.
+const (
+	// dataDevice is the data disk's name in the guest, which the image gives it on every hypervisor.
+	dataDevice = "/dev/disk/o3s-data"
+	// dataMount is where the guest mounts the data disk.
+	dataMount = "/var/lib/o3s-data"
+)
+
+// A VM boots under HCS for a user who lacks an administrator's rights, with Hyper-V sockets as its one link, tells the
+// host it is up, runs commands over SSH on those sockets against the host key the host pinned before its first boot,
+// keeps the home's data on its data disk, reaches the listed host through the host's proxy, which serves the VM while
+// it runs since Hyper-V sockets bind to a running VM, stops, boots again at a new size and goes with every file it had.
+func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
+	// Skip a run that leaves the base image unnamed
+	if os.Getenv("O3S_VM_IMAGE") == "" {
+		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
+	}
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
+	d := vm.HCS{Proxy: anO3s(t)}
+	name := fixture.VMName
+	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
+	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	keepingTheVMsLogs(t, name)
+	checkErr := d.Check()
+	created := time.Now()
+	// Stop when the VM fails to be created
+	if err := d.Create(t.Context(), m); err != nil {
+		t.Fatalf("Create() = %v", err)
+	}
+	t.Logf("create: %s", time.Since(created).Round(time.Second))
+
+	t.Logf("start to ready: %s", started(t, d, name).Round(time.Second))
+	stopServing := servingTheCage(t, d.Vsock(name))
+	running, _ := d.Status(t.Context(), name)
+	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
+	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
+	built, builtErr := throughTheBuildProxy(t, d, name, fixture.OtherHost)
+	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
+	user, userErr := guest(t, d, name, "id", "-un")
+	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
+	mount, mountErr := guest(t, d, name, "sh", "-c", "findmnt -rn -o SOURCE,FSTYPE --target "+dataMount+" && readlink -f "+dataDevice)
+	_, writeErr := guest(t, d, name, "sh", "-c", "printf %s '"+fixture.Message+"' > "+dataMount+"/home/kept && sync")
+	// Let the host's service go before its VM, as a home's host process does
+	stopServing()
+	stopped := time.Now()
+	stopErr := d.Stop(t.Context(), name)
+	t.Logf("stop: %s", time.Since(stopped).Round(time.Second))
+	after, _ := d.Status(t.Context(), name)
+	grown := m
+	grown.CPUs++
+	resizeErr := d.Create(t.Context(), grown)
+	withData(t, grown, 2*fixture.VMData)
+	t.Logf("start again to ready: %s", started(t, d, name).Round(time.Second))
+	stopServingAgain := servingTheCage(t, d.Vsock(name))
+	again, _ := d.Status(t.Context(), name)
+	cpus, cpusErr := guest(t, d, name, "nproc")
+	kept, keptErr := guest(t, d, name, "cat", dataMount+"/home/kept")
+	size, sizeErr := guest(t, d, name, "lsblk", "-bdno", "SIZE", dataDevice)
+	allowedAgain, againProxyErr := throughTheProxy(t, d, name, fixture.Host)
+	stopServingAgain()
+	deleted := time.Now()
+	deleteErr := d.Delete(t.Context(), name)
+	t.Logf("delete: %s", time.Since(deleted).Round(time.Second))
+	gone, _ := d.Status(t.Context(), name)
+	_, left := os.Stat(filepath.Join(paths.VMs(), name))
+
+	// Require a host fit to run the VM for this user
+	if checkErr != nil {
+		t.Errorf("Check() = %v, want a host fit to run the VM", checkErr)
+	}
+	// Require the VM read as running, stopped, running again and absent, in turn
+	if got := []string{running, after, again, gone}; strings.Join(got, " ") != "Running Stopped Running Absent" || stopErr != nil || deleteErr != nil {
+		t.Errorf("Status through the VM's life = %v, Stop() = %v, Delete() = %v, want Running Stopped Running Absent", got, stopErr, deleteErr)
+	}
+	// Require the guest's user over SSH on Hyper-V sockets
+	if userErr != nil || strings.TrimSpace(user) != "ubuntu" {
+		t.Errorf("guest user = %q, %v, want ubuntu", user, userErr)
+	}
+	// Require loopback among the guest's links, every one of them virtual
+	if linkErr != nil || !strings.Contains(links, ": lo:") || strings.Contains(links, "/device") {
+		t.Errorf("links in the guest = %v\n%s\nwant loopback and virtual links alone", linkErr, links)
+	}
+	// Require the data disk mounted under its own name, its file kept through a restart
+	if fields := strings.Fields(mount); mountErr != nil || len(fields) != 3 || fields[0] != fields[2] || fields[1] != "ext4" || writeErr != nil || keptErr != nil || kept != fixture.Message {
+		t.Errorf("data disk = %q, %v, write %v, kept %q, %v, want %s mounted as ext4 and %q kept", mount, mountErr, writeErr, kept, keptErr, dataDevice, fixture.Message)
+	}
+	// Require the processors and the data disk the VM was resized to after its restart
+	if diff := cmp.Diff([]string{strconv.Itoa(grown.CPUs), strconv.Itoa(2 * fixture.VMData)}, []string{strings.TrimSpace(cpus), strings.TrimSpace(size)}); resizeErr != nil || cpusErr != nil || sizeErr != nil || diff != "" {
+		t.Errorf("Create() = %v, after a restart %v, %v (-want +got):\n%s", resizeErr, cpusErr, sizeErr, diff)
+	}
+	// Require the cage's way out through the host, to the listed host alone, before and after a restart
+	if allowedErr != nil || allowed != fixture.Reply || !strings.Contains(refused, "403") || againProxyErr != nil || allowedAgain != fixture.Reply {
+		t.Errorf("through the proxy: listed %q, %v, unlisted %q, listed after a restart %q, %v, want %q, a 403 and %q", allowed, allowedErr, refused, allowedAgain, againProxyErr, fixture.Reply, fixture.Reply)
+	}
+	// Require the builds' way out through the host
+	if builtErr != nil || built != fixture.Reply {
+		t.Errorf("through the builds' proxy = %q, %v, want %q", built, builtErr, fixture.Reply)
+	}
+	// Require the host's dns to answer the cage, an unlisted name as missing
+	if dnsErr != nil || missing != dnsmessage.RCodeNameError {
+		t.Errorf("dns for an unlisted name = %v, %v, want %v", missing, dnsErr, dnsmessage.RCodeNameError)
+	}
+	// Require the VM's folder gone
+	if !errors.Is(left, fs.ErrNotExist) {
+		t.Errorf("the VM's folder after Delete() = %v, want it gone", left)
+	}
+}

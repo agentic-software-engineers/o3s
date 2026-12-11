@@ -72,6 +72,13 @@ const (
 	VMDisk = 17179869184
 	// VMData is the size of the disk that holds the home's data, in bytes.
 	VMData = 68719476736
+	// VMFolder is the folder a Windows host keeps the VM's files in.
+	VMFolder = `C:\Users\dev\AppData\Local\o3s\vm\o3s-dev`
+	// OtherVMName and OtherVMFolder are a second VM and its folder, apart from the first.
+	OtherVMName   = "o3s-other"
+	OtherVMFolder = `C:\Users\guest\AppData\Local\o3s\vm\o3s-other`
+	// UserSID is the security identifier of the Windows user the VM belongs to.
+	UserSID = "S-1-5-21-1-2-3-1001"
 	// PublicKey is the public key the VM's user takes for SSH, a key of the right shape that holds example text in place
 	// of key material.
 	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
@@ -361,6 +368,10 @@ func Env() map[string]string {
 		"VM_MEMORY":           strconv.Itoa(VMMemory),
 		"VM_DISK":             strconv.Itoa(VMDisk),
 		"VM_DATA":             strconv.Itoa(VMData),
+		"VM_FOLDER":           VMFolder,
+		"OTHER_VM_NAME":       OtherVMName,
+		"OTHER_VM_FOLDER":     OtherVMFolder,
+		"USER_SID":            UserSID,
 		"CAGE_CPUS":           strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":         CageMemory,
 		"PUBLIC_KEY":          PublicKey,

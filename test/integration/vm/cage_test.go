@@ -1,4 +1,4 @@
-//go:build integration && (linux || darwin)
+//go:build integration && (linux || darwin || windows)
 
 package vm_test
 
@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"path"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -110,14 +111,14 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 // throughTheProxy asks for the host from inside the VM through the cage's proxy socket, and hands back what came back.
 func throughTheProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
 	t.Helper()
-	return throughSocket(t, d, name, relay.Unix{Dir: cageSockets}.Path(relay.Proxy), host)
+	return throughSocket(t, d, name, path.Join(cageSockets, relay.SocketName(relay.Proxy)), host)
 }
 
 // throughTheBuildProxy asks for the host from inside the VM through the builds' proxy socket, and hands back what came
 // back.
 func throughTheBuildProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
 	t.Helper()
-	return throughSocket(t, d, name, relay.Unix{Dir: buildSockets}.Path(relay.BuildProxy), host)
+	return throughSocket(t, d, name, path.Join(buildSockets, relay.SocketName(relay.BuildProxy)), host)
 }
 
 // throughSocket asks for the host from inside the VM through the proxy socket at the path, and hands back what came

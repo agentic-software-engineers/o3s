@@ -1,0 +1,69 @@
+{
+  "Owner": "o3s",
+  "SchemaVersion": {
+    "Major": 2,
+    "Minor": 5
+  },
+  "ShouldTerminateOnLastHandleClosed": false,
+  "VirtualMachine": {
+    "Chipset": {
+      "Uefi": {
+        "BootThis": {
+          "DeviceType": "ScsiDrive",
+          "DevicePath": "df6d0690-79e5-55b6-a5ec-c1e2f77f580a",
+          "DiskNumber": 0
+        },
+        "Console": "ComPort1"
+      }
+    },
+    "ComputeTopology": {
+      "Memory": {
+        "Backing": "Virtual",
+        "SizeInMB": 4096
+      },
+      "Processor": {
+        "Count": 2
+      }
+    },
+    "Devices": {
+      "ComPorts": {
+        "0": {
+          "NamedPipe": "\\\\.\\pipe\\o3s-dev-548422ea-com1"
+        }
+      },
+      "HvSocket": {
+        "HvSocketConfig": {
+          "DefaultBindSecurityDescriptor": "D:P(A;;FA;;;SY)(A;;FA;;;S-1-5-21-1-2-3-1001)",
+          "DefaultConnectSecurityDescriptor": "D:P(A;;FA;;;SY)(A;;FA;;;S-1-5-21-1-2-3-1001)"
+        }
+      },
+      "Scsi": {
+        "0110f83b-de10-5172-a266-78bca56bf50a": {
+          "Attachments": {
+            "0": {
+              "Path": "C:\\Users\\dev\\AppData\\Local\\o3s\\vm\\o3s-dev\\data.vhdx",
+              "Type": "VirtualDisk"
+            }
+          }
+        },
+        "df6d0690-79e5-55b6-a5ec-c1e2f77f580a": {
+          "Attachments": {
+            "0": {
+              "Path": "C:\\Users\\dev\\AppData\\Local\\o3s\\vm\\o3s-dev\\root.vhdx",
+              "Type": "VirtualDisk"
+            },
+            "1": {
+              "Path": "C:\\Users\\dev\\AppData\\Local\\o3s\\vm\\o3s-dev\\seed.iso",
+              "ReadOnly": true,
+              "Type": "Iso"
+            }
+          }
+        }
+      }
+    },
+    "Services": {
+      "Heartbeat": {},
+      "Shutdown": {}
+    }
+  }
+}

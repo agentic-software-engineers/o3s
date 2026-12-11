@@ -21,9 +21,32 @@ var ErrChecksum = errors.New("differs from its pinned checksum")
 // client reaches web addresses and file addresses alike, so a local file stands in for a download.
 var client = func() *http.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.RegisterProtocol("file", http.NewFileTransport(http.Dir("/"))) //nolint:gosec // a file address reaches whichever file the user names
+	t.RegisterProtocol("file", http.NewFileTransport(localFiles{}))
 	return &http.Client{Transport: t}
 }()
+
+// FileURL is the address of a local file, its path with forward slashes below the scheme's root.
+func FileURL(path string) string {
+	slashed := filepath.ToSlash(path)
+	// Root a path that starts at its volume, as a Windows path does
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return "file://" + slashed
+}
+
+// localFiles reads the files that file addresses name, each address's path a path on this machine.
+type localFiles struct{}
+
+// Open opens the file at an address's path, read as a path that names its volume where it holds one.
+func (localFiles) Open(name string) (http.File, error) {
+	p := filepath.FromSlash(name)
+	// Read a path that names its volume without the root the address puts before it
+	if filepath.VolumeName(p[1:]) != "" {
+		p = p[1:]
+	}
+	return os.Open(p)
+}
 
 // File downloads a URL to dst and checks it against a SHA-256 checksum, writing beside dst and moving the file into
 // place once it matches, so dst holds a whole and checked file or stays as it was.

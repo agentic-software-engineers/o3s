@@ -95,7 +95,7 @@ func (z VZ) Start(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	return awaitReady(ctx, ready, ended, dir, readyTimeout)
+	return awaitReady(ctx, ready, ended, func() error { return endedEarly(dir) }, readyTimeout)
 }
 
 // Exec runs a command in the VM over SSH through the VM's own entry, with a terminal where the caller's input is one,

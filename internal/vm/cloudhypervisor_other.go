@@ -22,6 +22,9 @@ type CloudHypervisor struct {
 	Proxy string
 }
 
+// CloudHypervisor is a driver on the other Unix host systems.
+var _ Driver = CloudHypervisor{}
+
 // Check reports that the engine belongs to Linux.
 func (CloudHypervisor) Check() error { return errLinuxOnly }
 

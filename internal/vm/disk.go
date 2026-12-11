@@ -103,26 +103,6 @@ func unpack(packed, raw string) error {
 	return replace(raw, func(dst *os.File) error { return copySparse(dst, z) })
 }
 
-// replace writes a file beside its place with the function given and moves it into place once the function succeeds.
-func replace(path string, write func(*os.File) error) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
-	// Hand back a folder that refuses a new file
-	if err != nil {
-		return err
-	}
-	// Clean up the temporary file whenever it stays behind
-	defer os.Remove(tmp.Name())
-	// Hand back a write that fails
-	if err := write(tmp); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	// Hand back a file that fails to close
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
 // copySparse copies src to dst, writing each run of blocks that hold data and passing over each block of zeros, so
 // those stay holes, and sets dst's length to the bytes copied.
 func copySparse(dst *os.File, src io.Reader) error {

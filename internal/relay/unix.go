@@ -23,10 +23,6 @@ const maxSocketPath = 103
 // socketMode lets the socket's owner and group alone connect.
 const socketMode = 0o660
 
-// defaultWait is how long a connection into a VM waits for the VM's vsock device to take it when the transport leaves
-// the time empty.
-const defaultWait = 5 * time.Second
-
 // maxAnswer is the longest answer a VM's vsock device gives a connection it takes.
 const maxAnswer = 32
 

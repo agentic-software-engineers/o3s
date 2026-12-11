@@ -137,7 +137,7 @@ check "the guest lists loopback alone" loopback_alone
 # Succeed where the data disk holds an ext4 filesystem and each store and the home's folder are folders on it
 data_disk() {
 	local disk mounts want
-	disk="$(guest readlink -f /dev/disk/by-id/virtio-o3s-data)"
+	disk="$(guest readlink -f /dev/disk/o3s-data)"
 	mounts="$(guest 'for p in /var/lib/o3s-data /var/lib/containerd /var/lib/docker /var/lib/sysbox /home/ubuntu/o3s; do findmnt -rn -o SOURCE,FSTYPE --target "$p"; done')"
 	echo "${mounts}"
 	want="$(printf '%s ext4\n' "${disk}" "${disk}[/containerd]" "${disk}[/docker]" "${disk}[/sysbox]" "${disk}[/home]")"
