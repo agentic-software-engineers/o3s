@@ -242,6 +242,14 @@ jobs:
           sudo ip addr add 192.0.2.10/32 dev lo
           echo "192.0.2.10 echo.example mirror.example" | sudo tee -a /etc/hosts
 
+      # name the runner user's runtime folder the way a login session does, where the user's service manager, which
+      # runs each home's host process, listens
+      - name: Name the user's runtime folder
+        run: |
+          runtime="/run/user/$(id -u)"
+          test -S "${runtime}/systemd/private"
+          echo "XDG_RUNTIME_DIR=${runtime}" >> "${GITHUB_ENV}"
+
       # run the tests that raise one component of the stack, on the cage image this run built
       - name: Run the integration tests
         env:

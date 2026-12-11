@@ -86,9 +86,13 @@ grep '^o3s firewall$' $WORK/vm.log
 exec o3s --home o3s firewall add $OTHER_HOST --port 443
 grep '^o3s firewall add '$OTHER_HOST' --port 443$' $WORK/vm.log
 
-# rm deletes the VM and forgets the home that lived in it
+# rm deletes the VM and forgets the home that lived in it, its host service stopped and removed first
+[linux] mkdir $WORK/.config/systemd/user
+[linux] cp host.service $WORK/.config/systemd/user/o3s-host-o3s.service
 exec o3s cage rm --yes
 stdout '^Deleted the VM o3s$'
+[linux] grep '^--user disable --now o3s-host-o3s.service$' $WORK/systemctl.log
+[linux] ! exists $WORK/.config/systemd/user/o3s-host-o3s.service
 ! exists $WORK/.local/state/o3s/ssh/o3s.config
 ! exists $WORK/.local/state/o3s/homes/o3s
 ! exec o3s cage shell --vm -- true
@@ -111,3 +115,6 @@ stderr 'put limactl on PATH'
 -- .local/state/o3s/homes/o3s/vm-ready --
 -- vms --
 o3s
+-- host.service --
+[Service]
+ExecStart=o3s --home o3s host serve

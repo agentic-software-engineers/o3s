@@ -40,7 +40,7 @@ func TestEnsureLetsAnObedientProcessEndItself(t *testing.T) {
 	p := aPlace(t)
 	pid, ended := sleeper(t)
 	controlled(t, p, hostd.Info{Version: fixture.NewerVersion, PID: pid})
-	s := &spawner{t: t, p: p, version: fixture.Version, start: true}
+	s := &supervisor{t: t, p: p, version: fixture.Version, start: true}
 
 	_, err := hostd.Ensure(t.Context(), p, ensuring(s))
 
@@ -57,7 +57,7 @@ func TestEnsureEndsAProcessThatStaysAfterItsShutdown(t *testing.T) {
 	p := aPlace(t)
 	pid, ended := sleeper(t)
 	stubborn(t, p, hostd.Info{Version: fixture.NewerVersion, PID: pid}, ended)
-	s := &spawner{t: t, p: p, version: fixture.Version, start: true}
+	s := &supervisor{t: t, p: p, version: fixture.Version, start: true}
 	o := ensuring(s)
 	o.Gone = 200 * time.Millisecond
 

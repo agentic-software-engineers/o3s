@@ -261,10 +261,14 @@ const (
 
 // Folders a test works in.
 const (
+	// Binary is the o3s binary a user installed.
+	Binary = "/home/ubuntu/.local/bin/o3s"
 	// HomeDir is the folder a test's home lives in.
 	HomeDir = "/home/ubuntu/o3s"
 	// HomeName is the name a test gives a home of its own, apart from the default.
 	HomeName = "dev"
+	// StateDir is the user's state folder, as XDG_STATE_HOME names it.
+	StateDir = "/home/ubuntu/.local/state"
 )
 
 // Moments, in UTC with whole seconds.
@@ -389,8 +393,10 @@ func Env() map[string]string {
 		"CHOICE_ABOUT":        ChoiceAbout,
 		"FREE_ABOUT":          FreeAbout,
 		"STACK_CHANGE":        StackChange,
+		"BINARY":              Binary,
 		"HOME_DIR":            HomeDir,
 		"HOME_NAME":           HomeName,
+		"STATE_DIR":           StateDir,
 		"NEWER_MAJOR":         NewerMajor,
 		"MINOR_TAG":           MinorTag,
 		"FLOATING_TAG":        FloatingTag,

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>XDG_STATE_HOME</key>
+		<string>/home/ubuntu/state &amp; more</string>
+	</dict>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>Label</key>
+	<string>io.github.agentic-software-engineers.o3s.host.dev</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/home/ubuntu/&lt;o3s&gt; &amp; &#34;tools&#34;/o3s</string>
+		<string>--home</string>
+		<string>dev</string>
+		<string>host</string>
+		<string>serve</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/home/ubuntu/.local/state/o3s/homes/dev/host.out</string>
+	<key>StandardOutPath</key>
+	<string>/home/ubuntu/.local/state/o3s/homes/dev/host.out</string>
+</dict>
+</plist>

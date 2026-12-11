@@ -257,10 +257,14 @@ func newCageRm() *cobra.Command {
 				fmt.Fprintln(out, "Left the cage as it was")
 				return nil
 			}
-			// Delete the VM of a home that lives in one, and forget the home that goes with it
+			// Delete the VM of a home that lives in one, and forget the home that goes with it and its host service
 			if inVM {
 				// Hand back a VM that stays
 				if err := m.remove(cmd); err != nil {
+					return err
+				}
+				// Hand back a host service that stays
+				if err := removeHostService(cmd, homes.Record{Name: m.home}); err != nil {
 					return err
 				}
 				return homes.Remove(m.home)

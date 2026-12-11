@@ -40,14 +40,15 @@ stdout '^NAME'
 
 # The host process serves the cage from the home's files on this machine, over the vsock of the VM the driver made
 [linux] mkdir $WORK/.local/share/o3s/vm/o3s
-[linux] exec o3s host start
-[linux] stdout 'host process running, pid [0-9]+'
+[linux] exec o3s --home o3s host serve &
+[linux] hostanswers
 [linux] exec o3s host status
 [linux] stdout 'host process running, pid [0-9]+, version '
 [linux] grep '"home":"'$FILES'"' $WORK/.local/state/o3s/homes/o3s/host.log
 [linux] ! exists $WORK/.local/state/o3s/homes/o3s/cage
 [linux] exec o3s host stop
 [linux] stdout 'host process stopping'
+[linux] wait
 
 -- token --
 example-token

@@ -1,0 +1,16 @@
+[Unit]
+Description=o3s host process of the home dev
+Documentation=https://github.com/agentic-software-engineers/o3s
+
+[Service]
+Environment=XDG_STATE_HOME=/home/ubuntu/.local/state
+ExecStart=/home/ubuntu/.local/bin/o3s --home dev host serve
+Restart=on-failure
+RestartSec=5s
+StandardError=append:/home/ubuntu/.local/state/o3s/homes/dev/host.out
+StandardOutput=append:/home/ubuntu/.local/state/o3s/homes/dev/host.out
+Type=exec
+UMask=0077
+
+[Install]
+WantedBy=default.target
