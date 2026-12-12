@@ -486,8 +486,18 @@ func walkMenu(u *user, f found) {
 	if err != nil {
 		t.Fatalf("menutest.Walk() = %v", err)
 	}
-	// Walk every path
+	root := os.Getenv("O3S_SCREENS")
+	lines := make([]string, 0, len(paths))
+	// Name every path the walk takes
 	for _, p := range paths {
+		lines = append(lines, menutest.Line(p))
+	}
+	// Stop where the paths stay unnamed beside their screens
+	if err := usagetest.NamePaths(root, u.setup, lines); err != nil {
+		t.Fatalf("usagetest.NamePaths() = %v", err)
+	}
+	// Walk every path
+	for i, p := range paths {
 		where := "menu " + strings.Split(menutest.Line(p), " → ")[0]
 		name, args := u.command(true)
 		s, err := ptytest.Start(u.home, u.env(), u.setup.Cols, u.setup.Rows, name, args...)
@@ -500,9 +510,18 @@ func walkMenu(u *user, f found) {
 			t.Fatalf("o3s drew no menu within %v, on:\n%s", ptytest.Wait(), s.Screen())
 		}
 		s.Settle()
-		// Answer every question up to the last, checking every screen
+		keep := func(step int) {
+			// Stop where a screen stays unkept
+			if err := usagetest.Keep(root, u.setup, i, step, s.Render()); err != nil {
+				t.Fatalf("usagetest.Keep() = %v", err)
+			}
+		}
+		step := 0
+		// Answer every question up to the last, checking and keeping every screen
 		for j, a := range p.Answers[:max(len(p.Answers)-1, 0)] {
 			f.note(t, where, s.Screen(), screentest.Breaks(strings.Split(s.Screen(), "\n"), u.setup.Cols, u.setup.Rows)...)
+			keep(step)
+			step++
 			// Note a path whose rows sit out of a user's reach
 			if err := usagetest.Answer(s, p.Asked[j], a.Values); err != nil {
 				f.note(t, where, s.Screen(), "row out of sight")
@@ -510,6 +529,7 @@ func walkMenu(u *user, f found) {
 			}
 		}
 		f.note(t, where, s.Screen(), screentest.Breaks(strings.Split(s.Screen(), "\n"), u.setup.Cols, u.setup.Rows)...)
+		keep(step)
 		s.Stop()
 	}
 }
