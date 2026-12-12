@@ -126,6 +126,8 @@ sshd_answers() {
 }
 check "sshd answers over vsock" sshd_answers
 check "systemd binds sshd to vsock" guest systemctl is-active sshd-vsock.socket
+check "the image binds sshd to vsock on every hypervisor" \
+	test "$(guest systemctl show -P FragmentPath sshd-vsock.socket)" = /etc/systemd/system/sshd-vsock.socket
 
 # Succeed where the guest lists loopback as its one link with a device behind it
 loopback_alone() {

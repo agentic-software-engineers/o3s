@@ -1,0 +1,15 @@
+# Answer SSH on vsock port 22 on every hypervisor, where the host reaches the guest's shell, in place of the socket
+# systemd's SSH generator binds only once the vsock device names a CID of the guest's own
+[Unit]
+Description=OpenSSH server socket on vsock
+Wants=ssh-access.target
+Before=ssh-access.target
+
+[Socket]
+ListenStream=vsock::22
+Accept=yes
+PollLimitIntervalSec=30s
+PollLimitBurst=50
+
+[Install]
+WantedBy=sockets.target

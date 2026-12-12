@@ -1,0 +1,9 @@
+# Serve one SSH connection that arrives over vsock
+[Unit]
+Description=OpenSSH per-connection server on vsock
+
+[Service]
+ExecStart=-/usr/sbin/sshd -i
+StandardInput=socket
+RuntimeDirectory=sshd
+RuntimeDirectoryPreserve=yes
