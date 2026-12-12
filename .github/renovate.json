@@ -71,6 +71,7 @@
     {
       "description": "Go modules are reviewed as one batch, so the split into minor and patch is lifted for them.",
       "matchManagers": ["gomod"],
+      "matchDepTypes": ["require", "indirect"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "go modules"
     },
@@ -120,6 +121,30 @@
         "release-please"
       ],
       "groupName": "release-please"
+    },
+    {
+      "description": "The Go version the code is written for is raised too, not only the one to build with.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Patch releases of Go raise only the version to build with.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "matchUpdateTypes": ["patch"],
+      "enabled": false
+    },
+    {
+      "description": "A new Go version raises both lines of go.mod in one pull request with the label breaking and stays open.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "go",
+      "addLabels": ["breaking"],
+      "automerge": false
     }
   ]
 }
