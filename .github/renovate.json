@@ -20,6 +20,16 @@
   ],
   "packageRules": [
     {
+      "description": "Indirect Go modules get updates too.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "enabled": true
+    },
+    {
       "description": "Go modules are reviewed as one batch, so the split into minor and patch is lifted for them.",
       "matchManagers": [
         "gomod"
