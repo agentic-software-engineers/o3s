@@ -120,6 +120,35 @@
         "release-please"
       ],
       "groupName": "release-please"
+    },
+    {
+      "description": "The Go version the code is written for is raised too, not only the one to build with.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Patch releases of Go raise only the version to build with.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "matchUpdateTypes": ["patch"],
+      "enabled": false
+    },
+    {
+      "description": "Go itself comes in a pull request of its own, apart from the Go modules.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "groupName": "go"
+    },
+    {
+      "description": "A new Go version raises both lines of go.mod with the label breaking and stays open.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchUpdateTypes": ["minor"],
+      "addLabels": ["breaking"],
+      "automerge": false
     }
   ]
 }
