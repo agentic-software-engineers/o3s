@@ -301,6 +301,8 @@ const (
 const (
 	// Binary is the o3s binary a user installed.
 	Binary = "/home/ubuntu/.local/bin/o3s"
+	// UserHome is the user's home folder, as HOME names it.
+	UserHome = "/home/ubuntu"
 	// HomeDir is the folder a test's home lives in.
 	HomeDir = "/home/ubuntu/o3s"
 	// HomeName is the name a test gives a home of its own, apart from the default.
@@ -452,6 +454,7 @@ func Env() map[string]string {
 		"HOME_DIR":            HomeDir,
 		"HOME_NAME":           HomeName,
 		"STATE_DIR":           StateDir,
+		"USER_HOME":           UserHome,
 		"NEWER_MAJOR":         NewerMajor,
 		"MINOR_TAG":           MinorTag,
 		"FLOATING_TAG":        FloatingTag,
