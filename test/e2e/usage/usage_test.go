@@ -486,18 +486,22 @@ func walkMenu(u *user, f found) {
 	if err != nil {
 		t.Fatalf("menutest.Walk() = %v", err)
 	}
-	root := os.Getenv("O3S_SCREENS")
-	lines := make([]string, 0, len(paths))
-	// Name every path the walk takes
-	for _, p := range paths {
-		lines = append(lines, menutest.Line(p))
-	}
-	// Stop where the paths stay unnamed beside their screens
-	if err := usagetest.NamePaths(root, u.setup, lines); err != nil {
-		t.Fatalf("usagetest.NamePaths() = %v", err)
-	}
+	walk := usagetest.NewWalk(os.Getenv("O3S_SCREENS"), u.setup)
+	// Save the record of the walk beside its screens, also where the walk stops early
+	t.Cleanup(func() {
+		// Report a record that stays unsaved
+		if err := walk.Save(); err != nil {
+			t.Errorf("walk.Save() = %v", err)
+		}
+	})
 	// Walk every path
-	for i, p := range paths {
+	for _, p := range paths {
+		steps := make([]usagetest.Step, len(p.Answers))
+		// Name every answer by its question and as the trail shows it
+		for j, a := range p.Answers {
+			steps[j] = usagetest.Step{Question: p.Asked[j].Key, Answer: menutest.Label(p.Asked[j], a.Values)}
+		}
+		i := walk.Path(steps, menutest.End(p))
 		where := "menu " + strings.Split(menutest.Line(p), " → ")[0]
 		name, args := u.command(true)
 		s, err := ptytest.Start(u.home, u.env(), u.setup.Cols, u.setup.Rows, name, args...)
@@ -512,8 +516,8 @@ func walkMenu(u *user, f found) {
 		s.Settle()
 		keep := func(step int) {
 			// Stop where a screen stays unkept
-			if err := usagetest.Keep(root, u.setup, i, step, s.Render()); err != nil {
-				t.Fatalf("usagetest.Keep() = %v", err)
+			if err := walk.Keep(i, step, s.Render()); err != nil {
+				t.Fatalf("walk.Keep() = %v", err)
 			}
 		}
 		step := 0
