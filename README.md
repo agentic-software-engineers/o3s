@@ -1,4 +1,9 @@
 <p align="center">
+  <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/ase/badge/banner.svg" alt="Agentic Software Engineers" width="100%">
+</p>
+<p align="center">Built by agents, harnessed by Agentic Software Engineers</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/o3s/logo/mark/color.svg" alt="o3s logo" width="170">
 </p>
 
