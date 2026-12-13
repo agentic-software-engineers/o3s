@@ -1,0 +1,8 @@
+[
+  {"context": "go-test"},
+  {"context": "golangci-lint (macos-26)"},
+  {"context": "golangci-lint (ubuntu-latest)"},
+  {"context": "golangci-lint (windows-2025)"},
+  {"context": "goreleaser-check"},
+  {"context": "merge-checks"}
+]

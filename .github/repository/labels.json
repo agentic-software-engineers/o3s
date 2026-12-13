@@ -1,0 +1,6 @@
+[
+  {"name": "verify:all", "color": "0075ca", "description": "Runs every suite, the gate before a release"},
+  {"name": "verify:cli", "color": "0075ca", "description": "Runs the cli suite alone"},
+  {"name": "verify:process", "color": "0075ca", "description": "Runs the process suite alone"},
+  {"name": "verify:vm", "color": "0075ca", "description": "Runs the vm suite alone"}
+]
