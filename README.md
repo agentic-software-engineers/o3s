@@ -15,35 +15,6 @@
   <b>Everything ready. Everything parallel. Everything locked down.</b>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/architecture-dark.excalidraw.svg">
-    <img src=".github/assets/architecture.excalidraw.svg" alt="Agents work side by side in the cage alongside predefined and self-built features; every connection they open goes through o3s on the host, which holds the allowlist and the secrets, and is either allowed out to the internet or denied" width="100%">
-  </picture>
-</p>
-
-<p align="center">
-  <img src="https://cdn.simpleicons.org/googlechrome" alt="Chrome Headless Shell" title="Chrome Headless Shell" height="48">
-  <img src="https://cdn.simpleicons.org/claude" alt="Claude Code" title="Claude Code" height="48">
-  <img src="https://cdn.simpleicons.org/docker" alt="Docker (DinD)" title="Docker (DinD)" height="48">
-  <img src="https://cdn.simpleicons.org/gitea" alt="Gitea CLI (tea)" title="Gitea CLI (tea)" height="48">
-  <img src="https://cdn.simpleicons.org/github" alt="GitHub CLI (gh)" title="GitHub CLI (gh)" height="48">
-  <img src="https://cdn.simpleicons.org/gitlab" alt="GitLab CLI (glab)" title="GitLab CLI (glab)" height="48">
-  <img src="https://cdn.simpleicons.org/go" alt="Go" title="Go" height="48">
-  <img src="https://cdn.simpleicons.org/kubernetes" alt="Kubernetes (KinD)" title="Kubernetes (KinD)" height="48">
-  <img src="https://cdn.simpleicons.org/latex" alt="LaTeX" title="LaTeX" height="48">
-  <img src="https://cdn.simpleicons.org/nodedotjs" alt="Node" title="Node" height="48">
-  <img src="https://cdn.simpleicons.org/opencode" alt="OpenCode" title="OpenCode" height="48">
-  <img src="https://cdn.simpleicons.org/python" alt="Python" title="Python" height="48">
-  <img src="https://cdn.simpleicons.org/rust" alt="Rust" title="Rust" height="48">
-</p>
-
-If you are not willing to trade security for productivity, o3s is a match. Let an agent generate every line of code, and review every line by hand or none at all. Either way, the features that shape your agents' environment, the hosts they reach and the secrets they can read stay yours to decide.
-
-[Anthropic][ref] and [OpenAI][cdx] both ship a reference devcontainer, deliberately minimal: Anthropic's applies a short hardcoded allowlist from inside the container, and OpenAI's tells you to add your own DNS filtering. o3s starts where they stop: productivity on steroids, and deterministic enforcement (harness) to get there.
-
-We created o3s to keep pace: trusted environments, several projects at once, and several features inside each. AI will not be the death of good engineering. It is the golden era of agentic software engineers. This is how we build with it and still stand behind every line that ships.
-
 ## Commands
 
 Run `o3s` alone for a menu that leads through each of them.
@@ -255,6 +226,3 @@ Something here you would do differently? Open an issue, send a pull request, or 
 <p align="center">
   open secure software suite, or osss, shortened to o3s.
 </p>
-
-[ref]: https://github.com/anthropics/claude-code/tree/d945a61bc6346abce607252d5667df8a3bf0461a/.devcontainer
-[cdx]: https://github.com/openai/codex/tree/900b1e4cec1c4eada106a8071fc89c11c50de9a6/.devcontainer
