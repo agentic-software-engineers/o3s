@@ -12,7 +12,7 @@
 <h1 align="center">o3s</h1>
 
 <p align="center">
-  <b>Everything ready. Everything parallel. Everything locked down.</b>
+  <b>Open the projects. Start the agents. Get things done.</b>
 </p>
 
 <p align="center">
