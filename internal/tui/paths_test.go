@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 )
@@ -73,6 +74,7 @@ func commands(plan []menu.Command) [][]string {
 // Every screen that asks a question shows the same as before, once per home it first shows in, so a change of
 // wording, order or layout shows in review.
 func TestScreens(t *testing.T) {
+	t.Setenv("HOME", fixture.UserHome)
 	seen := map[string]bool{}
 	// Write the screens every home first shows
 	for _, h := range menutest.Homes() {

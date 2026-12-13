@@ -108,3 +108,24 @@ func TestSocketsFollowTheRuntimeFolder(t *testing.T) {
 		})
 	}
 }
+
+// A folder below the user's home folder reads from ~, as a shell writes it, and any other folder stays whole.
+func TestShortWritesTheHomeFolderAsTilde(t *testing.T) {
+	t.Setenv("HOME", fixture.UserHome)
+	tests := map[string]string{
+		fixture.HomeDir:            "~/o3s",
+		fixture.UserHome:           "~",
+		fixture.UserHome + "2/o3s": fixture.UserHome + "2/o3s",
+		"/srv/o3s":                 "/srv/o3s",
+		"":                         "",
+	}
+	// Check every folder
+	for dir, want := range tests {
+		got := paths.Short(dir)
+
+		// Report a folder written another way
+		if got != want {
+			t.Errorf("Short(%q) = %q, want %q", dir, got, want)
+		}
+	}
+}

@@ -4,6 +4,7 @@ package paths
 import (
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Config is where the user's own o3s files live, such as the secrets.
@@ -99,4 +100,22 @@ const GuestCageSockets = "/run/o3s-cage"
 // process.
 func CageSockets(name string) string {
 	return filepath.Join(Sockets(name), "cage")
+}
+
+// Short writes a folder below the user's home folder from ~, the way a shell shows it, and any other folder as it is.
+func Short(dir string) string {
+	home, err := os.UserHomeDir()
+	// Keep the folder whole where the user's home folder stays unknown
+	if err != nil || home == "" || dir == "" {
+		return dir
+	}
+	// Write the home folder itself as ~
+	if dir == home {
+		return "~"
+	}
+	// Write a folder below the home folder from ~
+	if rest, ok := strings.CutPrefix(dir, home+string(filepath.Separator)); ok {
+		return filepath.Join("~", rest)
+	}
+	return dir
 }
