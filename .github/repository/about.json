@@ -1,0 +1,8 @@
+{
+  "description": "A plug-and-play dev container for all your projects, and the AI agents building them. Locked down by default.",
+  "topics": [
+    "agents",
+    "sandbox",
+    "security"
+  ]
+}
