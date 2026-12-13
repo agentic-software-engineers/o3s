@@ -1,11 +1,7 @@
 <p align="center">
-  <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/ase/badge/banner-mobile-dark.svg">
-    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/ase/badge/banner-mobile-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/ase/badge/banner-dark.svg">
-    <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/ase/badge/banner-light.svg" alt="Built by agents, harnessed by Agentic Software Engineers" width="100%">
-  </picture>
+  <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/ase/badge/banner.svg" alt="Agentic Software Engineers" width="100%">
 </p>
+<p align="center">Built by agents, harnessed by Agentic Software Engineers</p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/o3s/logo/mark/color.svg" alt="o3s logo" width="170">
