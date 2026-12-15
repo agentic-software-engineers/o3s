@@ -1,6 +1,6 @@
 # Architecture
 
-The pictures are drawn from `model.yaml` and `views/` with `npx @agentic-software-engineers/elements@0.4.0 architecture docs/architecture docs/architecture/pictures`.
+The pictures are drawn from `model.yaml` and `views/` with `npx @agentic-software-engineers/elements@0.5.0 architecture docs/architecture docs/architecture/pictures`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/context.dark.svg">
