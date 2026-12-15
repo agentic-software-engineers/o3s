@@ -20,14 +20,17 @@
   ],
   "packageRules": [
     {
-      "description": "Indirect Go modules get updates too.",
+      "description": "Indirect Go modules get updates too, and go mod tidy keeps go.sum in step.",
       "matchManagers": [
         "gomod"
       ],
       "matchDepTypes": [
         "indirect"
       ],
-      "enabled": true
+      "enabled": true,
+      "postUpdateOptions": [
+        "gomodTidy"
+      ]
     },
     {
       "description": "Go modules are reviewed as one batch, so the split into minor and patch is lifted for them.",
