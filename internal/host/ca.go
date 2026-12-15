@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
@@ -34,12 +35,8 @@ func CertFile(dir string) string {
 
 // CA makes the proxy's CA in a folder once, keeps what the folder holds, and reports whether it made a new one.
 func CA(dir string) (bool, error) {
-	// Hand back a folder that stays uncreated
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return false, err
-	}
 	// Keep the folder for its owner alone, as an earlier run may have left it otherwise
-	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // a folder needs its search bit, and only its owner gets it
+	if err := paths.Private(dir); err != nil {
 		return false, err
 	}
 	pemPath, crtPath := CAFile(dir), CertFile(dir)

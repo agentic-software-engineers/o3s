@@ -3,7 +3,6 @@ package hostd
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
@@ -55,8 +54,8 @@ func PlaceOf(name, home string) (Place, error) {
 	}
 	// Make each folder, open to its owner alone
 	for _, dir := range []string{p.State, p.Sockets, p.Build, p.Cage} {
-		// Hand back a folder that fails to appear
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+		// Hand back a folder that fails to close to its owner
+		if err := paths.Private(dir); err != nil {
 			return Place{}, err
 		}
 	}

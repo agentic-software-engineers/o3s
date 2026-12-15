@@ -31,7 +31,7 @@ type Device interface {
 // context ends. A connection on the VM's socket asks for a port in the guest and reaches it once the device takes it,
 // and a connection the guest opens to a service's port reaches the socket beside the VM's for that port.
 func (v VsockHost) Serve(ctx context.Context, d Device) error {
-	host, err := listenAt(v.Socket)
+	host, err := Listen(v.Socket)
 	// Hand back a socket that fails to appear
 	if err != nil {
 		return err

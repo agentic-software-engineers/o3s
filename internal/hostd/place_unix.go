@@ -4,7 +4,6 @@ package hostd
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
@@ -24,8 +23,8 @@ func PlaceInVM(name string, v relay.VsockHost) (Place, error) {
 	}
 	// Make each folder, open to its owner alone
 	for _, dir := range []string{p.State, p.Sockets, p.Home} {
-		// Hand back a folder that fails to appear
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+		// Hand back a folder that fails to close to its owner
+		if err := paths.Private(dir); err != nil {
 			return Place{}, err
 		}
 	}

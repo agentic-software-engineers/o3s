@@ -3,7 +3,6 @@ package hostd_test
 import (
 	"context"
 	"log/slog"
-	"net"
 	"os"
 	"testing"
 	"time"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
@@ -45,10 +45,10 @@ func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends 
 	if err != nil {
 		t.Fatalf("Setup: TryLock = %v", err)
 	}
-	l, err := hostd.ListenControl(t.Context(), p.Control())
+	l, err := relay.Listen(p.Control())
 	// Stop when the control socket fails to listen
 	if err != nil {
-		t.Fatalf("Setup: ListenControl = %v", err)
+		t.Fatalf("Setup: Listen = %v", err)
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	onShutdown := stop
@@ -108,27 +108,6 @@ func TestControlShutdownEndsTheProcess(t *testing.T) {
 	}
 }
 
-// A socket a crashed process left behind gives way to the new listener.
-func TestListenControlReplacesAStaleSocket(t *testing.T) {
-	p := aPlace(t)
-	var lc net.ListenConfig
-	stale, err := lc.Listen(t.Context(), "unix", p.Control())
-	// Stop when the stale socket fails to appear
-	if err != nil {
-		t.Fatalf("Setup: Listen = %v", err)
-	}
-	stale.(*net.UnixListener).SetUnlinkOnClose(false)
-	_ = stale.Close()
-
-	l, err := hostd.ListenControl(t.Context(), p.Control())
-
-	// Require the new listener in the stale socket's place
-	if err != nil {
-		t.Fatalf("ListenControl over a stale socket = %v, want it listening", err)
-	}
-	_ = l.Close()
-}
-
 // Asking a home whose process is gone reports the failure.
 func TestGetInfoReportsAMissingProcess(t *testing.T) {
 	p := aPlace(t)
@@ -138,23 +117,5 @@ func TestGetInfoReportsAMissingProcess(t *testing.T) {
 	// Require the failure
 	if err == nil {
 		t.Error("GetInfo with no process = nil, want an error")
-	}
-}
-
-// The control socket lets its owner alone connect, and carries the sticky bit that keeps it through clean-ups.
-func TestListenControlOpensTheSocketToItsOwnerAlone(t *testing.T) {
-	p := aPlace(t)
-	l, err := hostd.ListenControl(t.Context(), p.Control())
-	// Stop when the control socket fails to listen
-	if err != nil {
-		t.Fatalf("Setup: ListenControl = %v", err)
-	}
-	t.Cleanup(func() { _ = l.Close() })
-
-	info, err := os.Stat(p.Control())
-
-	// Require mode 0600 with the sticky bit
-	if err != nil || info.Mode().Perm() != 0o600 || info.Mode()&os.ModeSticky == 0 {
-		t.Errorf("control socket mode = %v, %v, want 0600 with the sticky bit", info.Mode(), err)
 	}
 }

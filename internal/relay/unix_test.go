@@ -154,8 +154,8 @@ func TestUnixListenRefusesAnUnknownService(t *testing.T) {
 	}
 }
 
-// A socket lets its owner and group alone connect.
-func TestUnixListenOpensTheSocketToOwnerAndGroup(t *testing.T) {
+// A socket lets its owner alone connect.
+func TestUnixListenOpensTheSocketToItsOwnerAlone(t *testing.T) {
 	// Check the behavior on each layout of sockets
 	for name, layout := range layouts {
 		t.Run(name, func(t *testing.T) {
@@ -169,11 +169,34 @@ func TestUnixListenOpensTheSocketToOwnerAndGroup(t *testing.T) {
 
 			info, err := os.Stat(u.Path(relay.Proxy))
 
-			// Require the socket's mode to admit owner and group alone
-			if err != nil || info.Mode().Perm() != 0o660 {
-				t.Errorf("socket mode = %v, %v, want %v", info.Mode().Perm(), err, os.FileMode(0o660))
+			// Require the socket's mode to admit its owner alone
+			if err != nil || info.Mode().Perm() != 0o600 {
+				t.Errorf("socket mode = %v, %v, want %v", info.Mode().Perm(), err, os.FileMode(0o600))
 			}
 		})
+	}
+}
+
+// A socket's folder closes to its owner alone, also where an earlier run left it open to others.
+func TestUnixListenClosesTheSocketsFolder(t *testing.T) {
+	dir := filepath.Join(sockettest.Dir(t), "s")
+	// Stop when the folder open to its group fails to appear
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatalf("Setup: Mkdir = %v", err)
+	}
+	u := relay.Unix{Dir: dir}
+	l, err := u.Listen(relay.Proxy)
+	// Stop when the service fails to listen
+	if err != nil {
+		t.Fatalf("Setup: Listen(%s) = %v", relay.Proxy, err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+
+	info, err := os.Stat(dir)
+
+	// Require the folder's mode to admit its owner alone
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("folder mode = %v, %v, want %v", info.Mode().Perm(), err, os.FileMode(0o700))
 	}
 }
 
