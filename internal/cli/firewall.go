@@ -105,7 +105,7 @@ func newFirewallAdd() *cobra.Command {
 							if d.Field == "expires" {
 								d.Old, d.New = config.ClosesAtOrNone(d.Old, now), config.ClosesAt(d.New, now)
 							}
-							fmt.Fprintf(out, "  ~ %s %s -> %s\n", d.Field, words.Or(d.Old, "none"), words.Or(d.New, "none"))
+							say(out, fmt.Sprintf("  ~ %s %s -> %s", d.Field, words.Or(d.Old, "none"), words.Or(d.New, "none")))
 						}
 					}
 					h, _ := c.Find(name)
@@ -165,10 +165,10 @@ func newFirewallRm() *cobra.Command {
 				}
 				// Name a host that stays for what still needs it
 				if len(kept) > 0 {
-					fmt.Fprintf(out, "  ~ %s stays open, still needed by %s\n", h.Name, words.JoinAnd(kept))
+					say(out, fmt.Sprintf("  ~ %s stays open, still needed by %s", h.Name, words.JoinAnd(kept)))
 					continue
 				}
-				fmt.Fprintf(out, "  - %s:%s\n", h.Name, config.JoinPorts(h.Ports))
+				say(out, fmt.Sprintf("  - %s:%s", h.Name, config.JoinPorts(h.Ports)))
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "remove")
 			// Hand back an answer that fails to arrive

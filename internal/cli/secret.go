@@ -102,7 +102,7 @@ func newSecretRm() *cobra.Command {
 				if hosts := hostsNaming(name); len(hosts) > 0 {
 					line += ", " + words.JoinAnd(hosts) + " stop receiving it"
 				}
-				fmt.Fprintln(out, line)
+				say(out, line)
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "remove")
 			// Hand back an answer that fails to arrive

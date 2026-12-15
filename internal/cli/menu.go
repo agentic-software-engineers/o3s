@@ -29,7 +29,7 @@ import (
 func runMenu(ctx context.Context, s Streams) int {
 	// Report a menu that fails to run
 	if err := openMenu(ctx, menuAt(), nil); err != nil {
-		fmt.Fprintf(s.Err, "error: %v\n", err)
+		say(s.Err, fmt.Sprintf("error: %v", err))
 		return 1
 	}
 	return 0

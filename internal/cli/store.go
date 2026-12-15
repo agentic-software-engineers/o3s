@@ -68,7 +68,7 @@ func newStoreRm() *cobra.Command {
 			out := cmd.OutOrStdout()
 			// Name every store that leaves, the features installed from it staying
 			for _, id := range args {
-				fmt.Fprintf(out, "  - %s\n", id)
+				say(out, "  - "+id)
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "remove")
 			// Hand back an answer that fails to arrive
