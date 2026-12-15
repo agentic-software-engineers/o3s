@@ -1,5 +1,5 @@
 {
-  "description": "A plug-and-play dev container for all your projects, and the AI agents building them. Locked down by default.",
+  "description": "Run AI agents on all your projects in one locked-down dev container, hardened by Claude Mythos.",
   "topics": [
     "agents",
     "sandbox",
