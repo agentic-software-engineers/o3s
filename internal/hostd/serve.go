@@ -99,7 +99,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	case err := <-served:
 		return err
 	}
-	l, err := ListenControl(ctx, p.Control())
+	l, err := relay.Listen(p.Control())
 	// Hand back a control socket that fails to listen, once the service has stopped
 	if err != nil {
 		stop()

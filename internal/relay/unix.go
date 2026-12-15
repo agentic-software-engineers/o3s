@@ -16,13 +16,6 @@ import (
 	"time"
 )
 
-// maxSocketPath is the longest socket path every Unix the host may run takes: 104 bytes on macOS and the BSDs, 108 on
-// Linux, less the closing zero.
-const maxSocketPath = 103
-
-// socketMode lets the socket's owner and group alone connect.
-const socketMode = 0o660
-
 // maxAnswer is the longest answer a VM's vsock device gives a connection it takes.
 const maxAnswer = 32
 
@@ -31,10 +24,6 @@ const maxAnswer = 32
 const defaultPoll = 200 * time.Millisecond
 
 var (
-	// ErrSocketInUse reports a socket another listener still serves.
-	ErrSocketInUse = errors.New("socket in use")
-	// ErrPathTooLong reports a socket path longer than the kernel takes.
-	ErrPathTooLong = errors.New("socket path too long")
 	// ErrClosedPort reports a port in the VM that is yet to be served.
 	ErrClosedPort = errors.New("the VM is yet to serve this port")
 )
@@ -176,7 +165,7 @@ func (u sockets) Listen(s Service) (net.Listener, error) {
 		return nil, err
 	}
 	p := u.path(s)
-	ul, err := listenAt(p)
+	ul, err := Listen(p)
 	// Hand back a socket that fails to appear
 	if err != nil {
 		return nil, err
@@ -205,57 +194,6 @@ func (u sockets) Dial(ctx context.Context, s Service) (net.Conn, error) {
 	}
 	var d net.Dialer
 	return d.DialContext(ctx, "unix", u.path(s))
-}
-
-// listenAt makes a socket at a path, taking the place of one a listener left behind, with the mode that lets its owner
-// and group alone connect.
-func listenAt(p string) (*net.UnixListener, error) {
-	// Turn away a path the kernel would cut short
-	if len(p) > maxSocketPath {
-		return nil, fmt.Errorf("%w: %s", ErrPathTooLong, p)
-	}
-	// Clear a socket left behind, but leave one a listener still serves
-	if err := clearStale(p); err != nil {
-		return nil, err
-	}
-	var lc net.ListenConfig
-	l, err := lc.Listen(context.Background(), "unix", p)
-	// Hand back a socket that fails to appear
-	if err != nil {
-		return nil, err
-	}
-	ul := l.(*net.UnixListener)
-	// Close a socket whose mode fails to apply
-	if err := lockDown(p); err != nil {
-		_ = ul.Close()
-		return nil, err
-	}
-	return ul, nil
-}
-
-// clearStale removes a socket that lacks a listener, and turns away one a listener still serves.
-func clearStale(p string) error {
-	// Go on when the path is free
-	if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	d := net.Dialer{Timeout: time.Second}
-	c, err := d.DialContext(context.Background(), "unix", p)
-	// Leave a socket that still answers to its listener
-	if err == nil {
-		_ = c.Close()
-		return fmt.Errorf("%w: %s", ErrSocketInUse, p)
-	}
-	// Remove the socket that lacks a listener
-	if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
-}
-
-// lockDown gives the socket its mode, with the sticky bit that keeps it through a runtime folder's periodic clean-ups.
-func lockDown(p string) error {
-	return os.Chmod(p, socketMode|os.ModeSticky)
 }
 
 // watched is a listener that ends when its socket goes or another takes its place.

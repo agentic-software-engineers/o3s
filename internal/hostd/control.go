@@ -4,11 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"time"
 )
 
@@ -29,27 +27,6 @@ type Info struct {
 	PID int `json:"pid"`
 	// Home is the folder of the home it serves.
 	Home string `json:"home"`
-}
-
-// ListenControl listens on the control socket, taking the place of one a process left behind. The caller holds the
-// home's lock, so a socket at the path belongs to a process that is gone.
-func ListenControl(ctx context.Context, path string) (net.Listener, error) {
-	// Clear the socket a gone process left behind
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	var lc net.ListenConfig
-	l, err := lc.Listen(ctx, "unix", path)
-	// Hand back a socket that fails to listen
-	if err != nil {
-		return nil, err
-	}
-	// Open the socket to its owner alone, and keep it through the runtime folder's clean-ups
-	if err := os.Chmod(path, 0o600|os.ModeSticky); err != nil {
-		_ = l.Close()
-		return nil, err
-	}
-	return l, nil
 }
 
 // ServeControl answers on the listener until the context ends: the info on GET /v1/info, and a stop of the process on
