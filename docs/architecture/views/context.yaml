@@ -1,0 +1,8 @@
+type: context
+scope: o3s
+
+place:
+  developer: {at: [0, 3], size: [14, 7]}
+  editor: {at: [0, 16], size: [14, 7]}
+  o3s: {at: [30, 6], size: [18, 14]}
+  internet: {at: [64, 9], size: [16, 7]}

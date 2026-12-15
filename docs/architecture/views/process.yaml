@@ -1,0 +1,24 @@
+type: deployment
+scope: process
+
+place:
+  machine: {at: [0, 0], size: [120, 32]}
+  editor: {at: [2, 8], size: [14, 7]}
+  cli: {at: [2, 21], size: [14, 7]}
+  engine: {at: [30, 3], size: [56, 16]}
+  sysbox: {at: [2, 3], size: [20, 11]}
+  cage: {at: [2, 3], size: [16, 7]}
+  runc: {at: [34, 3], size: [20, 11]}
+  gate: {at: [2, 3], size: [16, 7]}
+  host: {at: [100, 9], size: [16, 7]}
+  net: {at: [126, 6], size: [20, 13]}
+  internet: {at: [2, 3], size: [16, 7]}
+
+exclude:
+  - {from: netstack, to: tun}
+  - {from: editor, to: sshproxy}
+
+routes:
+  - {from: cli, to: cage, via: [[40, 22]], label: [28, 22]}
+  - {from: cli, to: gate, via: [[72, 24]], label: [56, 24]}
+  - {from: cli, to: host, via: [[108, 27]], label: [92, 27]}
