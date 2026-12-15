@@ -12,7 +12,7 @@
 <h1 align="center">o3s</h1>
 
 <p align="center">
-  <b>Open the projects. Start the agents. Get things done.</b>
+  <b>Open the projects. Run the agents. Stay locked down.</b>
 </p>
 
 ## Commands
