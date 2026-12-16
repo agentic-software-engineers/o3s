@@ -163,7 +163,7 @@ function section(file: string, title: string, lead: string[] = []): string[] {
 const page = [
   "---",
   "title: Configuration",
-  "description: The settings of a home and the metadata a feature brings to it.",
+  "description: The rules of your cage, from hosts to secrets.",
   "---",
   "",
   "Two files tell o3s what a cage may do. A home keeps its settings in `o3s.json`, and a dev container feature names what it needs at `customizations.o3s` of its `devcontainer-feature.json`. Each section here comes from the JSON schema o3s ships for that file.",
