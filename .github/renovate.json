@@ -55,11 +55,12 @@
       "pinDigests": false
     },
     {
-      "description": "The cage image is this repository's own build, so each new one is pinned as soon as it is pushed.",
+      "description": "The cage image is this repository's own build, so each new one is pinned as soon as it is pushed, under a short name that keeps its commit's header within the commitlint limit.",
       "matchPackageNames": [
         "ghcr.io/agentic-software-engineers/o3s-cage"
       ],
-      "minimumReleaseAge": "0 days"
+      "minimumReleaseAge": "0 days",
+      "commitMessageTopic": "cage image"
     },
     {
       "description": "The Go version the code is written for is raised too, not only the one to build with.",
