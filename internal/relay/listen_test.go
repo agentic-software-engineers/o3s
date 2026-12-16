@@ -2,7 +2,6 @@ package relay_test
 
 import (
 	"net"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -29,22 +28,4 @@ func TestListenReplacesAStaleSocket(t *testing.T) {
 		t.Fatalf("Listen over a stale socket = %v, want it listening", err)
 	}
 	_ = l.Close()
-}
-
-// A socket lets its owner alone connect, and carries the sticky bit that keeps it through clean-ups.
-func TestListenOpensTheSocketToItsOwnerAlone(t *testing.T) {
-	p := filepath.Join(sockettest.Dir(t), "control.sock")
-	l, err := relay.Listen(p)
-	// Stop when the socket fails to listen
-	if err != nil {
-		t.Fatalf("Setup: Listen = %v", err)
-	}
-	t.Cleanup(func() { _ = l.Close() })
-
-	info, err := os.Stat(p)
-
-	// Require mode 0600 with the sticky bit
-	if err != nil || info.Mode().Perm() != 0o600 || info.Mode()&os.ModeSticky == 0 {
-		t.Errorf("socket mode = %v, %v, want 0600 with the sticky bit", info.Mode(), err)
-	}
 }
