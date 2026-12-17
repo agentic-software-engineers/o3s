@@ -123,9 +123,10 @@ jobs:
           done
 
   binaries:
-    # build on macOS, which builds the macOS binaries with cgo and signs them with the virtualization entitlement
+    # build on macOS, which builds the macOS binaries with cgo and signs them with the virtualization entitlement, on
+    # its Intel runners, whose pool has the capacity to take every release, and whose clang builds arm64 as well
     needs: digests
-    runs-on: macos-26
+    runs-on: macos-26-intel
     permissions:
       contents: write
       id-token: write
