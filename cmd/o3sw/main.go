@@ -2,7 +2,7 @@
 
 // Command o3sw runs a program of o3s's own on Windows without a window, for the service manager that starts the
 // home's host process at logon: it sets the variables the launch names, appends the program's output to its file,
-// and ends with the program's own code, so the manager's restart on failure follows the program.
+// runs the program again after a failure, and ends every process the program started once the launcher ends.
 package main
 
 import (
@@ -21,9 +21,15 @@ func main() {
 	if err != nil {
 		os.Exit(badArgs)
 	}
-	code, err := l.Run(context.Background())
-	// End with a failure where the program fails to start
+	// End where the program's processes would outlive the launcher
+	if err := supervise.BindChildren(); err != nil {
+		l.Note(err.Error())
+		os.Exit(1)
+	}
+	code, err := l.Keep(context.Background())
+	// Say why the launcher stopped
 	if err != nil {
+		l.Note(err.Error())
 		os.Exit(1)
 	}
 	os.Exit(code)
