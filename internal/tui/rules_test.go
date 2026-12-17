@@ -33,7 +33,6 @@ var instant = map[string]string{
 // Fixing one removes its entry, and a new break fails the test.
 var knownBreaks = map[string]string{
 	"no footer: update / 3 marked / yes":  "a running command names no key, though ctrl+c leaves",
-	"taller than 14: feature":             "the feature view runs past a short terminal, its footer out of sight",
 	"no footer: update / unmarks 1 / yes": "a running command names no key, though ctrl+c leaves",
 }
 

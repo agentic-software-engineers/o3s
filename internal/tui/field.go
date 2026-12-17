@@ -33,6 +33,8 @@ type field interface {
 	Update(msg tea.Msg) (field, result, tea.Cmd)
 	// View draws the question within the width and the height given.
 	View(width, height int) string
+	// Fit keeps the window of rows where the user scrolled it, within the width and the height the field has.
+	Fit(width, height int) field
 	// Keys are the keys the field takes now, as the footer names them.
 	Keys() []key.Binding
 }

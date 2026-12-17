@@ -72,3 +72,8 @@ func (c confirm) View(width, _ int) string {
 func (confirm) Keys() []key.Binding {
 	return []key.Binding{keyNavigate, digits(2), keyYesNo, keySelect, keyBack}
 }
+
+// Fit leaves the field as it is, since it shows every line it has.
+func (c confirm) Fit(_, _ int) field {
+	return c
+}

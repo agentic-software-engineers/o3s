@@ -30,19 +30,29 @@ var features = menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features"
 // groups is a choice of groups with notes.
 var groups = menu.Question{Key: "do", Kind: menu.Select, Title: "What do you want to do?", Options: []menu.Option{{Value: "firewall", Note: "allow hosts"}, {Value: "secret", Note: "values"}, {Value: "store", Note: "stores"}}}
 
-// A long list names how many options wait below its window.
-func TestListNamesTheOptionsBelow(t *testing.T) {
+// A long list names how many options wait above and below its window, within the height it has.
+func TestListNamesTheOptionsBeyondItsWindow(t *testing.T) {
 	q := menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features"}
 	// Offer more options than the window holds
-	for i := range rows + 3 {
+	for i := range paneLines * 2 {
 		q.Options = append(q.Options, menu.Option{Value: fmt.Sprintf("feature-%02d", i)})
 	}
+	f := field(newMulti(q))
+	top := stripped(f.View(usualWidth, paneLines))
+	// Move the cursor to the middle of the list
+	for range paneLines {
+		f, _, _ = f.Update(down)
+	}
 
-	view := stripped(newMulti(q).View(usualWidth, 0))
+	middle := stripped(f.View(usualWidth, paneLines))
 
-	// Require the count of the options below
-	if !strings.Contains(view, "↓ 3 more") {
-		t.Errorf("view lacks ↓ 3 more:\n%s", view)
+	// Require the counts beyond the window, each view within its height
+	if !strings.Contains(top, "↓ ") || strings.Contains(top, "↑ ") || strings.Count(top, "\n") >= paneLines {
+		t.Errorf("top view lacks a count below alone within %d lines:\n%s", paneLines, top)
+	}
+	// Require both counts in the middle
+	if !strings.Contains(middle, "↑ ") || !strings.Contains(middle, "↓ ") || strings.Count(middle, "\n") >= paneLines {
+		t.Errorf("middle view lacks the counts above and below within %d lines:\n%s", paneLines, middle)
 	}
 }
 
@@ -131,7 +141,7 @@ func TestTextStartsFromItsDefault(t *testing.T) {
 		t.Errorf("answers (-want +got):\n%s", diff)
 	}
 	// Require the hidden value shown as dots
-	if view := stripped(f.View(narrow, 0)); !containsFold(view, "•••") {
+	if view := stripped(f.View(narrow, paneLines)); !containsFold(view, "•••") {
 		t.Errorf("hidden view = %q, want dots", view)
 	}
 }
@@ -154,7 +164,7 @@ func TestConfirmAnswersYesOrNo(t *testing.T) {
 		t.Errorf("answers (-want +got):\n%s", diff)
 	}
 	// Require both answers numbered, the one chosen pointed at
-	if view := stripped(newConfirm(apply).View(usualWidth, 0)); !strings.Contains(view, "  1. Yes") || !strings.Contains(view, "❯ 2. No") {
+	if view := stripped(newConfirm(apply).View(usualWidth, paneLines)); !strings.Contains(view, "  1. Yes") || !strings.Contains(view, "❯ 2. No") {
 		t.Errorf("view:\n%s", view)
 	}
 }
@@ -170,7 +180,7 @@ func TestChoicePicksANumberedOption(t *testing.T) {
 		t.Errorf("answer = %v, want 22,443", r)
 	}
 	// Require the options numbered
-	if view := stripped(newChoice(q).View(usualWidth, 0)); !strings.Contains(view, "1. 443") || !strings.Contains(view, "2. 22,443") {
+	if view := stripped(newChoice(q).View(usualWidth, paneLines)); !strings.Contains(view, "1. 443") || !strings.Contains(view, "2. 22,443") {
 		t.Errorf("view:\n%s", view)
 	}
 }
@@ -181,7 +191,7 @@ func TestChoiceShowsADetailsFacts(t *testing.T) {
 
 	f, _ := press(newChoice(q), keys("zzz")...)
 
-	view := stripped(f.View(usualWidth, 0))
+	view := stripped(f.View(usualWidth, paneLines))
 	// Require the facts lined up and every action, unfiltered
 	if !strings.Contains(view, "Ports       443") || !strings.Contains(view, "Needed by   user") || !strings.Contains(view, "Remove") || !strings.Contains(view, "Back") {
 		t.Errorf("view:\n%s", view)
@@ -202,20 +212,20 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	good, taken := press(newText(q), keys(fixture.Host, enter)...)
 
 	// Require the bad line held with its rule named, and the good one taken with its reading
-	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, 0)), "✗ \"bad!\" is not a host name") {
-		t.Errorf("bad line = %v, view:\n%s", held, stripped(bad.View(usualWidth, 0)))
+	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, paneLines)), "✗ \"bad!\" is not a host name") {
+		t.Errorf("bad line = %v, view:\n%s", held, stripped(bad.View(usualWidth, paneLines)))
 	}
 	// Require the good line taken
 	if taken.outcome != answered || !cmp.Equal([]string{fixture.Host}, taken.values) {
 		t.Errorf("good line = %v, want %s taken", taken, fixture.Host)
 	}
 	// Require the example shown and the reading named
-	if view := stripped(good.View(usualWidth, 0)); !strings.Contains(view, "e.g. "+fixture.Host) {
+	if view := stripped(good.View(usualWidth, paneLines)); !strings.Contains(view, "e.g. "+fixture.Host) {
 		t.Errorf("view lacks the example:\n%s", view)
 	}
 	reading, _ := press(newText(q), keys(fixture.Host)...)
 	// Require the reading named while the line holds
-	if view := stripped(reading.View(usualWidth, 0)); !strings.Contains(view, "✓ 1 host") {
+	if view := stripped(reading.View(usualWidth, paneLines)); !strings.Contains(view, "✓ 1 host") {
 		t.Errorf("view lacks the reading:\n%s", view)
 	}
 }
@@ -365,7 +375,7 @@ func TestTextCompletesToASuggestion(t *testing.T) {
 func TestListCutsALongRow(t *testing.T) {
 	q := menu.Question{Key: "feature", Kind: menu.Select, Title: "Features", Options: []menu.Option{{Value: "tool", Detail: strings.Repeat("does a lot ", 20)}}}
 
-	view := stripped(newChoice(q).View(narrow, 0))
+	view := stripped(newChoice(q).View(narrow, paneLines))
 
 	// Require every line within the width, the long one cut
 	for line := range strings.SplitSeq(view, "\n") {
@@ -423,4 +433,72 @@ func column(line, text string) int {
 		return -1
 	}
 	return ansi.StringWidth(before)
+}
+
+// A scrolled list keeps its window while the cursor moves back up inside it, and moves it once the cursor leaves it.
+func TestListKeepsItsWindowUntilTheCursorLeavesIt(t *testing.T) {
+	q := menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features"}
+	// Offer more options than the window holds
+	for i := range paneLines * 2 {
+		q.Options = append(q.Options, menu.Option{Value: fmt.Sprintf("feature-%02d", i)})
+	}
+	f := field(newMulti(q))
+	step := func(k tea.KeyPressMsg) string {
+		f, _, _ = f.Update(k)
+		f = f.Fit(usualWidth, paneLines)
+		return stripped(f.View(usualWidth, paneLines))
+	}
+	// Scroll the window down past its first rows
+	for range paneLines + 2 {
+		step(down)
+	}
+	scrolled := step(down)
+
+	inside := step(up)
+	// Move the cursor to the window's first row and past it
+	for range strings.Count(scrolled, "feature-") - 2 {
+		step(up)
+	}
+	left := step(up)
+
+	// Require the window kept while the cursor moves inside it, and moved once the cursor leaves it
+	if first(scrolled) != first(inside) || first(left) == first(inside) {
+		t.Errorf("first rows = %q, %q, %q, want the first two equal and the third above them", first(scrolled), first(inside), first(left))
+	}
+}
+
+// A filter that keeps fewer rows than the window held brings the window back to the rows it keeps.
+func TestListBringsItsWindowBackWhenAFilterNarrowsIt(t *testing.T) {
+	q := menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features", Filterable: true}
+	// Offer more options than the window holds
+	for i := range paneLines * 2 {
+		q.Options = append(q.Options, menu.Option{Value: fmt.Sprintf("feature-%02d", i)})
+	}
+	f := field(newMulti(q))
+	// Scroll the window down past its first rows
+	for range paneLines * 2 {
+		f, _, _ = f.Update(down)
+		f = f.Fit(usualWidth, paneLines)
+	}
+	f, _ = press(f, keys("1")...)
+	f = f.Fit(usualWidth, paneLines)
+
+	view := stripped(f.View(usualWidth, paneLines))
+
+	// Require the first row the filter keeps under the cursor
+	if !strings.Contains(view, "❯ [ ] feature-01") {
+		t.Errorf("view lacks the first row the filter keeps under the cursor:\n%s", view)
+	}
+}
+
+// first is the first option a view shows.
+func first(view string) string {
+	// Find the first line with an option
+	for line := range strings.SplitSeq(view, "\n") {
+		// Take the line that names an option
+		if strings.Contains(line, "feature-") {
+			return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "❯"))
+		}
+	}
+	return ""
 }

@@ -212,6 +212,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.state == asking {
 		var cmd tea.Cmd
 		m.field, _, cmd = m.field.Update(msg)
+		m.field = m.field.Fit(m.width, m.fieldRoom())
 		return m, cmd
 	}
 	return m, nil
@@ -284,6 +285,7 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		var r result
 		var cmd tea.Cmd
 		m.field, r, cmd = m.field.Update(k)
+		m.field = m.field.Fit(m.width, m.fieldRoom())
 		return m.follow(r, cmd)
 	case done:
 		// Go back to the group's view on Enter
@@ -614,14 +616,19 @@ func (m model) summaryLines() []string {
 	return wrapped(m.q.Summary, m.width)
 }
 
-// fieldView draws the field in the room the screen leaves it below the summary and the start of a preview.
+// fieldView draws the field in the room the screen leaves it.
 func (m model) fieldView() string {
+	return m.field.View(m.width, m.fieldRoom())
+}
+
+// fieldRoom is the room the screen leaves the field below the summary and the start of a preview.
+func (m model) fieldRoom() int {
 	room := m.height - chromeLines - len(m.summaryLines())
 	// Keep room for the start of a preview and the gap below it
 	if len(m.q.Preview) > 0 {
 		room -= min(len(m.previewLines()), minPaneLines) + 1
 	}
-	return m.field.View(m.width, max(room, minPaneLines))
+	return max(room, minPaneLines)
 }
 
 // previewRoom is how many lines the preview gets beside the summary, the question and its answers.

@@ -11,9 +11,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
-// rows is how many options a list shows at once where the screen leaves its height unset.
-const rows = 12
-
 // list is the options, the filter, the cursor and the marks that a choice, a multi-select and a view's tab share.
 type list struct {
 	options []menu.Option
@@ -27,6 +24,8 @@ type list struct {
 	// before are the options as they stood when the user picked the row under the cursor up, and nil while every row
 	// rests in place.
 	before []menu.Option
+	// top is the first row in view, which stays until the cursor leaves the window.
+	top int
 }
 
 // pick takes the row under the cursor up, so the arrows move it.
@@ -145,8 +144,11 @@ func (l list) marked() []string {
 	return out
 }
 
-// view draws the options in reach of the cursor, each on a line cut to the width with its columns lined up, and the
-// line that says what the highlighted one is below it, within the height given.
+// view draws the options in the window, each on a line cut to the width with its columns lined up, the line that says
+// what the highlighted one is below it, and the line that counts the ones above and below, within the height given.
+//
+// Where the height runs short, the rows keep their room first, then the count of the rest, the column labels and the
+// line that says what the highlighted one is.
 func (l list) view(width, height int) []string {
 	shown := l.shown()
 	// Name a filter that misses every option
@@ -154,40 +156,86 @@ func (l list) view(width, height int) []string {
 		return []string{dim.Render("  No match for \"" + l.filter + "\"")}
 	}
 	label, columns := widths(shown, l.header)
-	detail := 0
-	// Keep a line for the highlighted option to say what it is, where any option says it
-	if slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" }) {
-		detail = 1
-	}
+	w := l.window(height)
 	var lines []string
 	// Label the columns above the rows
-	if len(l.header) > 0 {
+	if w.header {
 		lines = append(lines, cut(dim.Render(l.heading(label, columns)), width))
-		height--
 	}
-	fit := len(shown)
-	// Fit the options into the height, keeping a line for the ones below, and into the usual rows at an unset height
-	switch {
-	case height > 0 && fit+detail > height:
-		fit = max(height-1-detail, 1)
-	case height <= 0 && fit > rows:
-		fit = rows
+	// Draw the options in the window
+	for i := w.start; i < min(w.start+w.fit, len(shown)); i++ {
+		lines = append(lines, l.row(shown[i], i, i == l.cursor, w.detail, label, columns, width)...)
 	}
-	start := max(l.cursor-fit+1, 0)
-	// Draw the options in reach of the cursor
-	for i := start; i < min(start+fit, len(shown)); i++ {
-		lines = append(lines, l.row(shown[i], i, i == l.cursor, label, columns, width)...)
-	}
-	// Name the options below the window
-	if rest := len(shown) - start - fit; rest > 0 {
-		lines = append(lines, dim.Render(fmt.Sprintf("  ↓ %d more", rest)))
+	// Count the options above and below the window where a line is left for them
+	if counts := beyond(w.start, len(shown)-w.start-w.fit); counts != "" && len(lines) < height {
+		lines = append(lines, dim.Render("  "+counts))
 	}
 	return lines
 }
 
+// window is the part of a list in view: its first row, how many rows fit, and whether the column labels and the line
+// that says what the highlighted option is show.
+type window struct {
+	start, fit     int
+	header, detail bool
+}
+
+// window fits the rows and the line that counts the rest into the height, leaving out the detail, then the labels,
+// and keeps the first row in view until the cursor leaves the window.
+func (l list) window(height int) window {
+	shown := l.shown()
+	w := window{fit: len(shown), header: len(l.header) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
+	// Make room for the line that counts the rest where the rows run past the height
+	if w.fit+lineOf(w.header)+lineOf(w.detail) > height {
+		w.fit = height - 1 - lineOf(w.header) - lineOf(w.detail)
+		// Leave out the line that says what the highlighted option is where the rows lack room
+		if w.fit < 1 && w.detail {
+			w.detail = false
+			w.fit++
+		}
+		// Leave out the column labels where the rows still lack room
+		if w.fit < 1 && w.header {
+			w.header = false
+			w.fit++
+		}
+		w.fit = max(w.fit, 1)
+	}
+	// Keep the first row until the cursor leaves the window, and the window within the rows the filter keeps
+	w.start = max(min(l.top, l.cursor, len(shown)-w.fit), l.cursor-w.fit+1, 0)
+	return w
+}
+
+// settle keeps the window where view draws it, so the next key moves the cursor within it.
+func (l *list) settle(height int) {
+	l.top = l.window(height).start
+}
+
+// beyond counts the options above and below the window, and is empty where every option is in view.
+func beyond(above, below int) string {
+	var parts []string
+	// Count the options above the window
+	if above > 0 {
+		parts = append(parts, fmt.Sprintf("↑ %d more", above))
+	}
+	// Count the options below the window
+	if below > 0 {
+		parts = append(parts, fmt.Sprintf("↓ %d more", below))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// lineOf is the line a part of a list takes where it shows, and none where it stays out.
+func lineOf(shows bool) int {
+	// Count a line for a part that shows
+	if shows {
+		return 1
+	}
+	return 0
+}
+
 // row draws one option: the pointer where the cursor is, its number, its mark, its label and columns lined up, its
-// note, and its detail below.
-func (l list) row(o menu.Option, i int, current bool, label int, columns []int, width int) []string {
+// note, and its detail below where the list shows it.
+func (l list) row(o menu.Option, i int, current, detailed bool, label int, columns []int, width int) []string {
 	var b strings.Builder
 	b.WriteString("  ")
 	// Point at the highlighted option, as held where the user carries it
@@ -225,7 +273,7 @@ func (l list) row(o menu.Option, i int, current bool, label int, columns []int, 
 	}
 	lines := []string{cut(strings.TrimRight(b.String(), " "), width)}
 	// Say below the highlighted option what it is
-	if current && o.Detail != "" {
+	if current && detailed && o.Detail != "" {
 		indent := "    "
 		// Indent the detail under the label of a numbered or markable option
 		if l.numbered {
