@@ -217,6 +217,10 @@ const (
 	ManagedTarget = "/etc/example/settings.json"
 	// ManagedContent is the file that holds ManagedFile's content, relative to the feature's folder.
 	ManagedContent = "o3s/settings.json"
+	// EscapingContent is a content file that climbs out of the feature's folder.
+	EscapingContent = "../o3s/settings.json"
+	// StateDirTarget is a target inside the state dir, which moves with the home.
+	StateDirTarget = "${stateDir}/settings.json"
 )
 
 // Repositories a project clones.
@@ -430,6 +434,8 @@ func Env() map[string]string {
 		"MANAGED_FILE":        ManagedFile,
 		"MANAGED_TARGET":      ManagedTarget,
 		"MANAGED_CONTENT":     ManagedContent,
+		"ESCAPING_CONTENT":    EscapingContent,
+		"STATE_DIR_TARGET":    StateDirTarget,
 		"REPO":                Repo,
 		"OTHER_REPO":          OtherRepo,
 		"NESTED_REPO":         NestedRepo,

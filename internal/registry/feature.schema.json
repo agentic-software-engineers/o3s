@@ -47,7 +47,8 @@
             "description": "The file that holds the content, relative to the feature's folder and inside it.",
             "type": "string",
             "pattern": "^[^/]",
-            "not": { "pattern": "(^|/)\\.\\.(/|$)" }
+            "examples": ["o3s/settings.json"],
+            "not": { "pattern": "(^|/)\\.\\.(/|$)", "examples": ["../o3s/settings.json"] }
           },
           "description": {
             "description": "What the file is for.",
@@ -63,7 +64,8 @@
             "description": "The absolute path where the file lands, a fixed place outside the state dir.",
             "type": "string",
             "pattern": "^/",
-            "not": { "pattern": "\\$\\{stateDir\\}" }
+            "examples": ["/etc/example/settings.json"],
+            "not": { "pattern": "\\$\\{stateDir\\}", "examples": ["${stateDir}/settings.json"] }
           }
         }
       }

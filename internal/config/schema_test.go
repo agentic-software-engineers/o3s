@@ -14,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/schematest"
 )
 
 // theShippedSchema compiles the schema every home receives.
@@ -389,5 +390,25 @@ func TestTheSchemaAgreesOnResources(t *testing.T) {
 				t.Errorf("schema on %s = %v, want taken %v", resources, err, want)
 			}
 		})
+	}
+}
+
+// Every pattern in the schema shows examples from the fixture set that fit it, which the docs print beside it.
+func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
+	data, err := os.ReadFile("../home/stack/o3s.schema.json")
+	// Stop when the stack lacks a schema
+	if err != nil {
+		t.Fatalf("Setup: read the shipped schema: %v", err)
+	}
+
+	faults, err := schematest.Examples(data)
+
+	// Stop when the schema stays unread
+	if err != nil {
+		t.Fatalf("Examples: %v", err)
+	}
+	// Report every example that falls short
+	for _, f := range faults {
+		t.Error(f)
 	}
 }

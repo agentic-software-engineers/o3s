@@ -10,12 +10,12 @@
       "type": "string"
     },
     "appArmorProfile": {
-      "description": "The AppArmor profile the cage runs under: o3s-cage, its own, or unconfined, where the Docker daemon has no AppArmor. Unconfined, the cage keeps its seccomp filter, capabilities and its one way out through the host process, and loses AppArmor's file and mount rules. o3s refuses to start a cage without AppArmor unless this is unconfined.",
+      "description": "The AppArmor profile the cage runs under. Unconfined keeps the seccomp filter, the capabilities and the one way out, and drops AppArmor's file and mount rules.",
       "enum": ["o3s-cage", "unconfined"],
       "default": "o3s-cage"
     },
     "hosts": {
-      "description": "The allowlist, every host the cage and its builds may reach. A new home opens the registry its builds fetch features and images from, for o3s.",
+      "description": "The allowlist: every host the cage and its builds may reach.",
       "type": "array",
       "items": {
         "type": "object",
@@ -24,7 +24,7 @@
         "required": ["neededBy"],
         "properties": {
           "neededBy": {
-            "description": "Who needs this host in each phase: the user, o3s for its own tools, or a feature by its id. A host needs at least one phase, and the user may remove a host the user or o3s needs.",
+            "description": "Who needs this host in each phase. A host needs at least one phase.",
             "type": "object",
             "additionalProperties": false,
             "minProperties": 1,
@@ -46,20 +46,21 @@
             }
           },
           "expires": {
-            "description": "When the host closes, in UTC with whole seconds. The host process stops admitting it at that moment, and o3s firewall prune removes it afterwards.",
+            "description": "When the host closes, in UTC with whole seconds. From then on the host process turns it away.",
             "type": "string",
-            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "examples": ["2006-01-02T16:04:05Z"]
           }
         }
       }
     },
     "isolation": {
-      "description": "Where the stack runs: vm, inside the home's own VM, or process, straight on this machine's kernel. As a process, the cage keeps its AppArmor profile, seccomp filter, capabilities and its one way out through the host process, and shares the kernel with everything else on the machine. o3s warns on every start while this is process.",
+      "description": "Where the stack runs: in the home's own VM, or straight on this machine's kernel, which the cage then shares with everything else on it.",
       "enum": ["process", "vm"],
       "default": "vm"
     },
     "ocsf": {
-      "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
+      "description": "Writes every allow decision as an OCSF event to the home's audit file. The log names each decision either way.",
       "type": "boolean"
     },
     "resources": {
@@ -73,9 +74,10 @@
           "minimum": 1
         },
         "memory": {
-          "description": "The memory the cage may use, swap included, in whole MiB or GiB like 8GiB, at most as much as the machine offers.",
+          "description": "The memory the cage may use, swap included, at most as much as the machine offers.",
           "type": "string",
-          "pattern": "^[1-9][0-9]*(MiB|GiB)$"
+          "pattern": "^[1-9][0-9]*(MiB|GiB)$",
+          "examples": ["2GiB"]
         }
       }
     },
@@ -88,7 +90,7 @@
         "required": ["id"],
         "properties": {
           "id": {
-            "description": "A feature collection, like ghcr.io/devcontainers/features.",
+            "description": "A feature collection, by its registry path.",
             "type": "string",
             "minLength": 1
           }
@@ -109,11 +111,11 @@
           "items": { "enum": ["body", "header", "query"] }
         },
         "name": {
-          "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address, or an IPv4 range like 192.0.2.0/24 that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or 198.18.0.0/15, which stay closed under every rule. A private or special-use network, such as 10.0.0.0/8, opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
+          "description": "A domain, a wildcard for its subdomains, an IPv4 address or an IPv4 range. An address takes the narrowest range that holds it, and a name never matches by address. Loopback, link-local, cloud metadata and the proxy's own range stay closed under every rule. A private network opens only to an address or range inside it.",
           "type": "string",
           "anyOf": [
-            { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$" },
-            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$" }
+            { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$", "examples": ["example.com", "*.example.org"] },
+            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$", "examples": ["192.0.2.1", "198.51.100.0/24"] }
           ]
         },
         "ports": {
@@ -126,7 +128,8 @@
         "secret": {
           "description": "The name of the secret the proxy injects for this host, whose value lives outside the cage.",
           "type": "string",
-          "pattern": "^[A-Z_][A-Z0-9_]*$"
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "examples": ["EXAMPLE_TOKEN"]
         }
       },
       "dependentRequired": { "inject": ["secret"] }
