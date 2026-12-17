@@ -40,8 +40,8 @@ deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
 		"${SYSBOX_ARM64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_arm64.deb" | sha256sum -c --ignore-missing)
 apt-get install -y -q "/tmp/${deb}"
 
-# Install the clock daemon and the tool that tells the host the system is up
-apt-get install -y -q chrony socat
+# Install the clock daemon, the tool that tells the host the system is up, and the one that loads the capture's rules
+apt-get install -y -q chrony nftables socat
 # Leave the clock to the hypervisor's, with the image's step rule in place of the stock one
 sed -i 's/^\(server \|pool \|peer \|makestep \)/# &/' /etc/chrony/chrony.conf
 rm -f /etc/chrony/sources.d/*.sources
@@ -72,9 +72,9 @@ sed 's/@.*//' /usr/lib/o3s/images.ref | xargs docker save -o /usr/lib/o3s/images
 # Install o3s for the VM's user from the release files, the way a bare machine installs it
 sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}/release/install.sh" --no-lima
 
-# Let the boot reach its targets at once in a VM whose one link is loopback
+# Let the boot reach its targets at once in a VM whose links never reach a network
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service
-systemctl enable fstrim.timer o3s-forward.service o3s-images.service o3s-ready.service sshd-vsock.socket
+systemctl enable fstrim.timer o3s-capture.service o3s-forward.service o3s-images.service o3s-ready.service sshd-vsock.socket systemd-networkd.service
 
 # Empty the stores of this build, whose folders the data disk takes over
 systemctl stop docker.socket docker.service containerd.service sysbox.service

@@ -58,7 +58,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
 	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
-	built, builtErr := throughTheBuildProxy(t, d, name, fixture.OtherHost)
+	built, builtErr := captured(t, d, name, "https://"+fixture.OtherHost+"/")
 	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
@@ -118,7 +118,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	}
 	// Require the builds' way out through the host
 	if builtErr != nil || built != fixture.Reply {
-		t.Errorf("through the builds' proxy = %q, %v, want %q", built, builtErr, fixture.Reply)
+		t.Errorf("captured to the builds' host = %q, %v, want %q", built, builtErr, fixture.Reply)
 	}
 	// Require the host's dns to answer the cage, an unlisted name as missing
 	if dnsErr != nil || missing != dnsmessage.RCodeNameError {

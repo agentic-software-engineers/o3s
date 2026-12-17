@@ -1,0 +1,14 @@
+# The gate's address, which the capture's DNS answers on, and the default route that takes every other address
+[Match]
+Name=o3s0
+
+[Network]
+Address=198.18.0.1/15
+DNS=198.18.0.1
+Domains=~.
+ConfigureWithoutCarrier=yes
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+
+[Route]
+Destination=0.0.0.0/0

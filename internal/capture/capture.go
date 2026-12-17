@@ -1,0 +1,173 @@
+// Package capture carries every flow a network namespace sends out to the host's proxy. Its rules send each TCP flow
+// to one listener, which reads where the flow was headed, and each DNS query to the capture's own DNS server, which
+// answers every name with a stand-in address. A flow to a stand-in address reaches the proxy as a tunnel to the name
+// the address stands for, so the host's rules decide on names alone.
+package capture
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/fakeip"
+	"github.com/agentic-software-engineers/o3s/internal/gatedns"
+)
+
+// exchangeTimeout bounds one query's trip to the host's DNS and back.
+const exchangeTimeout = 5 * time.Second
+
+// ErrRefused reports a tunnel the proxy turns away.
+var ErrRefused = errors.New("the proxy refused the tunnel")
+
+// Dial opens a connection to one of the host's services.
+type Dial func(ctx context.Context) (net.Conn, error)
+
+// Options are what a capture works with.
+type Options struct {
+	// Store holds the stand-in addresses and the names they stand for.
+	Store *fakeip.Store
+	// Proxy reaches the host's proxy, which takes CONNECT.
+	Proxy Dial
+	// DNS reaches the host's DNS, which speaks DNS over a stream.
+	DNS Dial
+	// Origin reads where a captured connection was headed.
+	Origin func(net.Conn) (netip.AddrPort, error)
+	// Log takes the capture's diagnostics.
+	Log *slog.Logger
+}
+
+// Capture serves the captured flows and DNS queries of one network namespace.
+type Capture struct {
+	o       Options
+	answers *gatedns.Answers
+}
+
+// New makes a capture with the options.
+func New(o Options) *Capture {
+	// Discard the log lines while the options leave the log empty
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	c := &Capture{o: o}
+	c.answers = gatedns.New(o.Store, c.exchange)
+	return c
+}
+
+// closeWriter is a connection that can end its writing side alone.
+type closeWriter interface {
+	CloseWrite() error
+}
+
+// Streams carries every connection the listener takes to the host's proxy, until the context ends.
+func (c *Capture) Streams(ctx context.Context, l net.Listener) error {
+	return accept(ctx, l, c.carry)
+}
+
+// accept hands each connection the listener takes to the handler, until the context ends, and waits for the handlers.
+func accept(ctx context.Context, l net.Listener, handle func(context.Context, net.Conn)) error {
+	stop := context.AfterFunc(ctx, func() { _ = l.Close() })
+	defer stop()
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	// Take connections until the listener closes
+	for {
+		conn, err := l.Accept()
+		// Report a clean stop once the context ends, and any other failure as it is
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		wg.Go(func() {
+			defer conn.Close()
+			handle(ctx, conn)
+		})
+	}
+}
+
+// carry tunnels one connection to the name or address it was headed for, and ends it where the name stays unknown or
+// the proxy refuses it.
+func (c *Capture) carry(ctx context.Context, conn net.Conn) {
+	dst, err := c.o.Origin(conn)
+	// End a connection whose destination stays unknown
+	if err != nil {
+		c.o.Log.Info("capture: destination unknown", "from", conn.RemoteAddr(), "err", err)
+		return
+	}
+	host, done, err := c.target(dst.Addr())
+	// End a connection to a stand-in address that names nothing
+	if err != nil {
+		c.o.Log.Info("capture: stand-in names nothing", "to", dst, "err", err)
+		return
+	}
+	defer done()
+	up, r, err := c.tunnel(ctx, net.JoinHostPort(host, strconv.Itoa(int(dst.Port()))))
+	// End a connection the proxy refuses or stays out of reach for
+	if err != nil {
+		c.o.Log.Info("capture: no tunnel", "to", host, "port", dst.Port(), "err", err)
+		return
+	}
+	defer up.Close()
+	go func() {
+		_, _ = io.Copy(up, conn)
+		// Pass the end of the input on as a half-close where the connection allows it
+		if cw, ok := up.(closeWriter); ok {
+			_ = cw.CloseWrite()
+		}
+	}()
+	_, _ = io.Copy(conn, r)
+}
+
+// target names the host a destination address stands for, counted as a flow until done is called, or the address
+// itself where it stands for nothing.
+func (c *Capture) target(addr netip.Addr) (string, func(), error) {
+	// Name a real address by itself
+	if !c.o.Store.Contains(addr) {
+		return addr.String(), func() {}, nil
+	}
+	f, err := c.o.Store.Open(addr)
+	// Report a stand-in address that names nothing
+	if err != nil {
+		return "", nil, err
+	}
+	return f.Name(), f.Close, nil
+}
+
+// tunnel asks the proxy for a tunnel to the address and hands back the open connection with the reader that holds
+// whatever the far side sent past the proxy's answer.
+func (c *Capture) tunnel(ctx context.Context, addr string) (net.Conn, *bufio.Reader, error) {
+	up, err := c.o.Proxy(ctx)
+	// Hand back a proxy out of reach
+	if err != nil {
+		return nil, nil, err
+	}
+	// Hand back a request that fails to go out
+	if _, err := fmt.Fprintf(up, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", addr, addr); err != nil {
+		_ = up.Close()
+		return nil, nil, err
+	}
+	r := bufio.NewReader(up)
+	resp, err := http.ReadResponse(r, &http.Request{Method: http.MethodConnect})
+	// Hand back an answer that fails to arrive
+	if err != nil {
+		_ = up.Close()
+		return nil, nil, err
+	}
+	_ = resp.Body.Close()
+	// Turn away a tunnel the proxy refuses
+	if resp.StatusCode != http.StatusOK {
+		_ = up.Close()
+		return nil, nil, fmt.Errorf("%w: %s to %s", ErrRefused, resp.Status, addr)
+	}
+	return up, r, nil
+}

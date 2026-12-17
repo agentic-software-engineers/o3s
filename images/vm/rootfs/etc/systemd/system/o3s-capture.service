@@ -1,0 +1,20 @@
+# Carry every flow and name lookup of the VM and of its containers to the host's build proxy and DNS over vsock, from
+# before the container engine starts for as long as the VM runs
+[Unit]
+Description=Carry the VM's way out to the host
+Before=docker.service
+After=systemd-networkd.service
+StartLimitIntervalSec=0
+
+[Service]
+User=ubuntu
+# Load the capture's rules, bind the gate's DNS port and read where each flow was headed, with no other right
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+ExecStart=/home/ubuntu/.local/bin/o3s host capture
+Restart=always
+RestartSec=1
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target
