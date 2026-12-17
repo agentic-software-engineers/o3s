@@ -23,13 +23,13 @@ func main() {
 	}
 	// End where the program's processes would outlive the launcher
 	if err := supervise.BindChildren(); err != nil {
-		l.Note("o3sw: " + err.Error())
+		l.Note(err.Error())
 		os.Exit(1)
 	}
 	code, err := l.Keep(context.Background())
 	// Say why the launcher stopped
 	if err != nil {
-		l.Note("o3sw: " + err.Error())
+		l.Note(err.Error())
 		os.Exit(1)
 	}
 	os.Exit(code)

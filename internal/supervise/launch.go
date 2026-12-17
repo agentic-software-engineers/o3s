@@ -136,7 +136,8 @@ func (l Launch) Keep(ctx context.Context) (int, error) {
 	}
 }
 
-// Note appends a line to the launch's output file, for what the launcher itself has to say, which has no console.
+// Note appends a line to the launch's output file under the launcher's name, for what the launcher itself has to
+// say, which has no console.
 func (l Launch) Note(line string) {
 	out, err := os.OpenFile(l.Output, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	// Leave the note unsaid where the file fails to open
@@ -144,5 +145,5 @@ func (l Launch) Note(line string) {
 		return
 	}
 	defer out.Close()
-	_, _ = fmt.Fprintln(out, line)
+	_, _ = fmt.Fprintln(out, "o3sw: "+line)
 }

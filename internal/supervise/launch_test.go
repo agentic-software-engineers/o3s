@@ -184,8 +184,8 @@ func TestKeepRetriesABinaryThatFailsToStart(t *testing.T) {
 	if err != nil || code != 0 {
 		t.Errorf("Keep() = %d, %v, want 0", code, err)
 	}
-	// Require a note of the failed start before the binary's own output
-	if got, want := held(t, output), "\nstate "+fixture.StateDir+"\nsaid on stderr\n"; !strings.HasSuffix(got, want) || len(got) == len(want) {
+	// Require a launcher note of the failed start before the binary's own output
+	if got, want := held(t, output), "\nstate "+fixture.StateDir+"\nsaid on stderr\n"; !strings.HasPrefix(got, "o3sw: ") || !strings.HasSuffix(got, want) || len(got) == len(want) {
 		t.Errorf("output = %q, want notes then %q", got, want)
 	}
 }
