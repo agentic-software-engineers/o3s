@@ -65,7 +65,7 @@
             "type": "string",
             "pattern": "^/",
             "examples": ["/etc/example/settings.json"],
-            "not": { "pattern": "\\$\\{stateDir\\}", "examples": ["${stateDir}/settings.json"] }
+            "not": { "pattern": "\\$\\{stateDir\\}", "examples": ["/srv/${stateDir}/settings.json"] }
           }
         }
       }

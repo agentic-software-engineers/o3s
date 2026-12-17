@@ -219,8 +219,8 @@ const (
 	ManagedContent = "o3s/settings.json"
 	// EscapingContent is a content file that climbs out of the feature's folder.
 	EscapingContent = "../o3s/settings.json"
-	// StateDirTarget is a target inside the state dir, which moves with the home.
-	StateDirTarget = "${stateDir}/settings.json"
+	// StateDirTarget is an absolute target that names the state dir, which moves with the home.
+	StateDirTarget = "/srv/${stateDir}/settings.json"
 )
 
 // Repositories a project clones.

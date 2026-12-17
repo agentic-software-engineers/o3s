@@ -17,14 +17,16 @@ func TestExamplesNamesEveryFault(t *testing.T) {
 		at   string
 		want string
 	}{
-		"a fitting example":       {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "examples": [%q]}`, fixture.Host)},
-		"a pattern alone":         {node: `{"pattern": "^[a-z.]+$"}`, want: "has no example"},
-		"an example that misses":  {node: fmt.Sprintf(`{"pattern": "^[0-9]+$", "examples": [%q]}`, fixture.Host), want: "misses pattern"},
-		"an example that meets":   {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "com$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), want: "stays apart from"},
-		"an example from nowhere": {node: `{"pattern": "^[a-z.]+$", "examples": ["elsewhere"]}`, want: "holds nowhere"},
-		"a refused example":       {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host)},
-		"a refusal alone":         {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "^[0-9.]+$"}, "examples": [%q]}`, fixture.Host), at: "/not", want: "has no example"},
-		"a refusal that misses":   {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), at: "/not", want: "misses pattern"},
+		"a fitting example":           {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "examples": [%q]}`, fixture.Host)},
+		"a pattern alone":             {node: `{"pattern": "^[a-z.]+$"}`, want: "has no example"},
+		"an example that misses":      {node: fmt.Sprintf(`{"pattern": "^[0-9]+$", "examples": [%q]}`, fixture.Host), want: "misses pattern"},
+		"an example that meets":       {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "com$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), want: "stays apart from"},
+		"an example from nowhere":     {node: `{"pattern": "^[a-z.]+$", "examples": ["elsewhere"]}`, want: "holds nowhere"},
+		"a refused example":           {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host)},
+		"a refusal alone":             {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$"}, "examples": [%q]}`, fixture.Host), at: "/not", want: "has no example"},
+		"a refusal that misses":       {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), at: "/not", want: "misses pattern"},
+		"a refusal the pattern makes": {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "[0-9]", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host), want: "the pattern refuses already"},
+		"an example of another type":  {node: `{"pattern": "^[a-z.]+$", "examples": [7]}`, want: "names a value other than a string"},
 	}
 	// Check every schema on its own
 	for name, c := range cases {

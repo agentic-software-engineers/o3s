@@ -72,6 +72,7 @@ func check(path string, node map[string]any, known map[string]bool) []string {
 		return []string{fmt.Sprintf("%s: pattern %s: %v", path, pattern, err)}
 	}
 	var avoid *regexp.Regexp
+	var faults []string
 	// Read the pattern the value stays apart from, where the object names one
 	if not, ok := node["not"].(map[string]any); ok {
 		if p, ok := not["pattern"].(string); ok {
@@ -81,11 +82,22 @@ func check(path string, node map[string]any, known map[string]bool) []string {
 				return []string{fmt.Sprintf("%s/not: pattern %s: %v", path, p, err)}
 			}
 		}
+		refused, _ := not["examples"].([]any)
+		// Ask of every refused example that the value's own pattern takes it, so it shows what the refusal adds
+		for _, e := range refused {
+			if s, ok := e.(string); ok && !match.MatchString(s) {
+				faults = append(faults, fmt.Sprintf("%s: refused example %q is one the pattern refuses already", path, s))
+			}
+		}
 	}
-	var faults []string
 	// Hold every example to its patterns and to the fixture set
 	for _, e := range examples {
-		s, _ := e.(string)
+		s, ok := e.(string)
+		// Name an example of another type, which the docs print as text alone
+		if !ok {
+			faults = append(faults, fmt.Sprintf("%s: example %v names a value other than a string", path, e))
+			continue
+		}
 		if !match.MatchString(s) {
 			faults = append(faults, fmt.Sprintf("%s: example %q misses pattern %s", path, s, pattern))
 		}
