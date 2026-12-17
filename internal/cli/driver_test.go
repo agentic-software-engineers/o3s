@@ -1,7 +1,10 @@
+//go:build linux || darwin || windows
+
 package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 	"testing"
 
@@ -15,17 +18,41 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
+// Each system reaches the homes its own engine runs through its native driver, and names an engine it lacks.
+func TestDriverOfTakesThisSystemsNativeDriver(t *testing.T) {
+	native := vm.Native{}.Engine()
+
+	d, err := driverOf(homes.VMHome(fixture.HomeName, native))
+
+	// Require the native driver for the system's own engine
+	if _, ok := d.(vm.Native); err != nil || !ok {
+		t.Errorf("driverOf(%s) = %T, %v, want %T", native, d, err, vm.Native{})
+	}
+	// Name every other engine as one this system lacks
+	for _, engine := range []string{homes.CloudHypervisor, homes.HCS, homes.VZ} {
+		// Leave out the system's own engine
+		if engine == native {
+			continue
+		}
+		_, err := driverOf(homes.VMHome(fixture.HomeName, engine))
+		// Report an engine reached without its driver
+		if !errors.Is(err, errNoDriver) {
+			t.Errorf("driverOf(%s) = %v, want %v", engine, err, errNoDriver)
+		}
+	}
+}
+
 // The host process of a home whose VM a driver runs serves the home's files on this machine over the VM's vsock.
 func TestPlaceOfADrivenHomeServesItsFilesOverTheVsock(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	r := homes.VMHome(fixture.HomeName, homes.CloudHypervisor)
+	r := homes.VMHome(fixture.HomeName, vm.Native{}.Engine())
 
 	p, err := placeOf(r)
 
 	// Require the home's files on this machine, reached over the VM's vsock
-	if want := (vm.CloudHypervisor{}).Vsock(r.VM()); err != nil || p.Home != paths.HomeFiles(fixture.HomeName) || p.Transport != want {
+	if want := (vm.Native{}).Vsock(r.VM()); err != nil || p.Home != paths.HomeFiles(fixture.HomeName) || p.Transport != want {
 		t.Errorf("placeOf(%+v) = %+v, %v, want home %s over %+v", r, p, err, paths.HomeFiles(fixture.HomeName), want)
 	}
 }
@@ -49,10 +76,10 @@ func (g guestShell) Exec(ctx context.Context, name string, _ io.Reader, out, _ i
 // run over the VM's shell.
 func TestADrivenHomeFollowsTheGuestsOutOfMemoryKills(t *testing.T) {
 	shell := guestShell{ran: make(chan []string, 1)}
-	before := drivers[homes.CloudHypervisor]
-	drivers[homes.CloudHypervisor] = shell
-	t.Cleanup(func() { drivers[homes.CloudHypervisor] = before })
-	r := homes.VMHome(fixture.HomeName, homes.CloudHypervisor)
+	before := drivers[vm.Native{}.Engine()]
+	drivers[vm.Native{}.Engine()] = shell
+	t.Cleanup(func() { drivers[vm.Native{}.Engine()] = before })
+	r := homes.VMHome(fixture.HomeName, vm.Native{}.Engine())
 	kills := make(chan oom.Kill, 1)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)

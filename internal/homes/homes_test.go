@@ -200,7 +200,9 @@ func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
 		{"a home whose VM keeps its files", homes.Record{Name: fixture.HomeName}, true, false},
 		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false, false},
 		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false, false},
-		{"a home whose VM a driver runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), false, true},
+		{"a home whose VM Cloud Hypervisor runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), false, true},
+		{"a home whose VM HCS runs", homes.VMHome(fixture.HomeName, homes.HCS), false, true},
+		{"a home whose VM Virtualization.framework runs", homes.VMHome(fixture.HomeName, homes.VZ), false, true},
 		{"a home its host pushed into this VM", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}, false, false},
 	}
 	// Read every record
