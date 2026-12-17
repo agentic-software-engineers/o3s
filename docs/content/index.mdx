@@ -1,32 +1,179 @@
 ---
 title: Introduction
+description: From install to your first agent in a locked-down cage.
 ---
 
-If you are not willing to trade security for productivity, o3s is a match.
-Let an agent generate every line of code, and review every line by hand or none at all.
-Either way, the features that shape your agents' environment, the hosts they reach and the secrets they can read stay yours to decide.
+o3s runs your agents in a cage, a dev container that reaches only the hosts you allow, with secrets that stay on your machine.
+Build one up step by step, with the commands for <PlatformName />, chosen in the tabs above.
 
-## How it works
+## Before you start
 
-Agents work side by side in the **cage**, a dev container with the features you choose.
-Every connection they open goes through **o3s on the host**, which holds the allowlist and the secrets, and is either allowed out to the internet or denied.
+The installer and `o3s init` check what they need, and name anything your machine misses.
 
-## What you get
+<Platform only="linux">
+- Linux on amd64 or arm64.
+- curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
+- QEMU with its UEFI firmware to run the home's VM, and KVM so it runs at full speed.
+- For a home without its VM, Docker Engine with Compose instead.
+</Platform>
 
-- **Security:** your security model lives in one file: which hosts the cage reaches and which secrets it uses. Their values stay on the host, and the proxy injects them on the way out.
-- **Productivity:** several agents work side by side, each on its own branch or worktree. Everything lands in one view for you to review.
-- **Velocity:** your agents see every repository at once, the best context they can get. With Docker, Compose and Kubernetes inside the cage they run your whole stack there, break it and bring it back without touching anything real.
+<Platform only="macos">
+- macOS on Intel or Apple silicon.
+- curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
+</Platform>
 
-## Is it for you?
+<Platform only="windows">
+- Windows Pro or higher, on amd64 or arm64.
+- The Hyper-V platform to run the home's VM.
+- Your user in the Hyper-V Administrators group, so it runs the VM without an administrator's rights.
+</Platform>
 
-- **My agent is actively malicious and tries to escape:** no, a VM boundary is stronger than containers.
-- **My long-leash-but-not-weaponized agent needs deterministic boundaries:** yes, the architecture delivers security coupled with convenience.
+<Platform only="windows">
+On other editions, such as Home, install Debian in WSL and follow the Linux tab inside it.
 
-## What the name means
+```powershell
+wsl --install -d Debian
+```
 
-**O**pen **S**ecure **S**oftware **S**uite, or osss, shortened to o3s.
+There, the home's VM runs at full speed where WSL offers KVM, and slower without it. A home without its VM runs on Docker Engine inside WSL either way.
+</Platform>
 
-- **Open:** read every line, shape it however you like, and make the whole setup truly your own to trust and extend.
-- **Secure:** give AI agents and untrusted code a long leash while you control the network they reach and the secrets they read.
-- **Software:** built for engineers and their agents to take your whole stack from prototype to production with minimal friction.
-- **Suite:** agents, containers, languages and all your projects, wired together into one platform you just open and use.
+<div className="fd-steps">
+<div className="fd-step">
+
+## Prepare your system
+
+<Platform only="linux">
+Your package manager brings curl, xz and QEMU with its UEFI firmware, for example on Debian and Ubuntu:
+
+On amd64:
+
+```sh
+sudo apt-get install curl xz-utils qemu-system-x86 qemu-utils ovmf
+```
+
+On arm64:
+
+```sh
+sudo apt-get install curl xz-utils qemu-system-arm qemu-utils qemu-efi-aarch64
+```
+</Platform>
+
+<Platform only="macos">
+macOS brings curl, tar and the virtualization o3s runs its VM with. xz comes from [Homebrew](https://brew.sh).
+
+```sh
+brew install xz
+```
+</Platform>
+
+<Platform only="windows">
+Turn on Hyper-V and join its administrators group once, in PowerShell as an administrator, then restart Windows.
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All
+Add-LocalGroupMember -Group "Hyper-V Administrators" -Member $env:USERNAME
+```
+</Platform>
+
+</div>
+<div className="fd-step">
+
+## Install o3s
+
+The installer brings o3s and the tools it runs your home with.
+
+<Platform only="linux macos">
+```sh
+curl -fsSL https://github.com/agentic-software-engineers/o3s/releases/latest/download/install.sh | sh
+```
+</Platform>
+
+<Platform only="windows">
+```powershell
+irm https://github.com/agentic-software-engineers/o3s/releases/latest/download/install.ps1 | iex
+```
+</Platform>
+
+</div>
+<div className="fd-step">
+
+## Create your home
+
+A home holds the cage, its features, its firewall and its secrets.
+
+```sh
+o3s init
+```
+
+</div>
+<div className="fd-step">
+
+## Add the agent
+
+A feature installs a tool properly, pinned and wired to its hosts, env and config.
+
+```sh
+o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/claude-code
+```
+
+</div>
+<div className="fd-step">
+
+## Allow a host
+
+The firewall lets the cage reach the hosts you name, for good or for a set time.
+
+```sh
+o3s firewall add github.com --port 22 --port 443 --for 1h
+```
+
+</div>
+<div className="fd-step">
+
+## Hand over a secret
+
+The cage uses a secret while its value stays on the host, where the proxy adds it on the way out.
+
+<Platform only="linux macos">
+```sh
+echo "$EXAMPLE_TOKEN" | o3s secret add EXAMPLE_TOKEN
+```
+</Platform>
+
+<Platform only="windows">
+```powershell
+$env:EXAMPLE_TOKEN | o3s secret add EXAMPLE_TOKEN
+```
+</Platform>
+
+</div>
+<div className="fd-step">
+
+## Add a project
+
+o3s clones a repository into ~/projects in the cage and adds it to the workspace.
+
+```sh
+o3s project add example/app
+```
+
+</div>
+<div className="fd-step">
+
+## Open the cage
+
+A shell opens in the home's cage, where your agent works.
+
+```sh
+o3s cage shell
+```
+
+It also opens in [VS Code](https://code.visualstudio.com/download) with the [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) and [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extensions. VS Code fetches its server on your machine whenever the VM reaches no download host, and copies it in, so the VM and the cage need no way out to fetch it.
+
+```sh
+o3s cage ide
+```
+
+</div>
+</div>
