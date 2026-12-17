@@ -22,6 +22,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
 // The files of the hypervisor's process in a VM's folder.
@@ -69,6 +71,9 @@ type Native = CloudHypervisor
 
 // CloudHypervisor is a driver on Linux.
 var _ Driver = CloudHypervisor{}
+
+// Engine names the engine homes record for this driver.
+func (CloudHypervisor) Engine() string { return homes.CloudHypervisor }
 
 // Check names what this host lacks to run the VMs: KVM open to the user.
 func (CloudHypervisor) Check() error {

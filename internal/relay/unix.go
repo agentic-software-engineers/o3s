@@ -14,6 +14,10 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"maps"
+
+	"slices"
 )
 
 // maxAnswer is the longest answer a VM's vsock device gives a connection it takes.
@@ -66,6 +70,16 @@ type VsockHost struct {
 // Path is where the service's socket lives, the VM's socket followed by the service's vsock port.
 func (v VsockHost) Path(s Service) string {
 	return v.portPath(vsockPorts[s])
+}
+
+// Paths are where the host serves the VM's vsock ports, one for every service, all of one length.
+func (v VsockHost) Paths() []string {
+	paths := make([]string, 0, len(vsockPorts))
+	// Name the path of every service's port
+	for _, s := range slices.Sorted(maps.Keys(vsockPorts)) {
+		paths = append(paths, v.Path(s))
+	}
+	return paths
 }
 
 // portPath is where the host serves a vsock port, the VM's socket followed by the port.

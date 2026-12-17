@@ -8,6 +8,8 @@ import (
 	"io"
 
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
 // errLinuxOnly marks a host system other than Linux, which runs a home's VM with its own engine.
@@ -24,6 +26,9 @@ type CloudHypervisor struct {
 
 // CloudHypervisor is a driver on the other Unix host systems.
 var _ Driver = CloudHypervisor{}
+
+// Engine names the engine homes record for this driver.
+func (CloudHypervisor) Engine() string { return homes.CloudHypervisor }
 
 // Check reports that the engine belongs to Linux.
 func (CloudHypervisor) Check() error { return errLinuxOnly }
