@@ -17,12 +17,10 @@ type text struct {
 	input textinput.Model
 }
 
-// newText starts a text field with a steady cursor, holding the default of a shown question.
-func newText(q menu.Question) text {
+// newText starts a text field drawn for a dark background or a light one, holding the default of a shown question.
+func newText(q menu.Question, dark bool) text {
 	in := textinput.New()
-	st := in.Styles()
-	st.Cursor.Blink = false
-	in.SetStyles(st)
+	in.SetStyles(textStyles(dark))
 	in.Prompt = "❯ "
 	// Hide what the user types for a secret
 	if q.Kind == menu.Hidden {
@@ -69,6 +67,11 @@ func (t text) Update(msg tea.Msg) (field, result, tea.Cmd) {
 			}
 			return t, result{outcome: answered, values: []string{strings.TrimSpace(t.input.Value())}}, nil
 		}
+	}
+	// Draw for the background the terminal names
+	if bg, isBackground := msg.(tea.BackgroundColorMsg); isBackground {
+		t.input.SetStyles(textStyles(bg.IsDark()))
+		return t, result{}, nil
 	}
 	var cmd tea.Cmd
 	t.input, cmd = t.input.Update(msg)

@@ -58,6 +58,26 @@ jobs:
         with:
           version: v2.16.0
 
+  wasm-build:
+    runs-on: ubuntu-latest
+    steps:
+      # check out the menu's code
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # build the menu for the browser, so a page that embeds it keeps building
+      - name: Build the menu for js and wasm
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: go build ./internal/menu/... ./internal/vmstate
+
   goreleaser-check:
     runs-on: ubuntu-latest
     steps:

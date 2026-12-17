@@ -83,9 +83,10 @@ type Phase struct {
 	phase config.Phase
 }
 
-// Rule hands back the entry of the latest snapshot that lets the host through on the port in the phase.
-func (v Phase) Rule(host string, port int) (string, bool) {
-	return v.live.latest().Rule(v.phase, host, port)
+// Rule hands back the entry of the latest snapshot that lets the host through on the port over the network in the
+// phase.
+func (v Phase) Rule(network, host string, port int) (string, bool) {
+	return v.live.latest().Rule(v.phase, network, host, port)
 }
 
 // NameRule hands back the entry of the latest snapshot that holds the name in the phase.

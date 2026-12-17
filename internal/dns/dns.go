@@ -4,20 +4,14 @@ package dns
 
 import (
 	"context"
-	"encoding/binary"
-	"errors"
-	"io"
 	"log/slog"
-	"math"
 	"net"
 	"sync"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 )
-
-// errTooLong reports a message longer than a stream's two-byte length can carry.
-var errTooLong = errors.New("DNS message longer than 65535 bytes")
 
 // Timings and limits a server takes where its options leave them at zero.
 const (
@@ -113,7 +107,7 @@ func (s *Server) Handle(ctx context.Context, c net.Conn) {
 	// Read one full query after another until the stream ends
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(s.o.Idle))
-		msg, err := readFrame(c)
+		msg, err := dnswire.ReadFrame(c)
 		// End the stream once it closes, idles out or breaks off a query
 		if err != nil {
 			return
@@ -134,30 +128,7 @@ func (s *Server) Handle(ctx context.Context, c net.Conn) {
 			write.Lock()
 			defer write.Unlock()
 			_ = c.SetWriteDeadline(time.Now().Add(s.o.Idle))
-			_ = writeFrame(c, reply)
+			_ = dnswire.WriteFrame(c, reply)
 		})
 	}
-}
-
-// readFrame reads one DNS message behind its two-byte length.
-func readFrame(r io.Reader) ([]byte, error) {
-	var size [2]byte
-	// Hand back a stream that ends before the length
-	if _, err := io.ReadFull(r, size[:]); err != nil {
-		return nil, err
-	}
-	msg := make([]byte, binary.BigEndian.Uint16(size[:]))
-	_, err := io.ReadFull(r, msg)
-	return msg, err
-}
-
-// writeFrame sends one DNS message with its two-byte length in a single write.
-func writeFrame(w io.Writer, msg []byte) error {
-	size := len(msg)
-	// Turn away a message longer than its two-byte length can carry
-	if size > math.MaxUint16 {
-		return errTooLong
-	}
-	_, err := w.Write(append(binary.BigEndian.AppendUint16(nil, uint16(size)), msg...))
-	return err
 }

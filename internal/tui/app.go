@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -37,15 +36,18 @@ const (
 type Config struct {
 	// Home reads the home the menu runs in, anew for each dialog.
 	Home func() menu.Home
-	// Command builds the command line of a dialog's command, the binary's own.
-	Command func(args []string) *exec.Cmd
-	// Exec hands the terminal to a command and calls back once the command ends.
-	Exec func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd
+	// Runner runs the commands the dialogs plan.
+	Runner Runner
 	// Start are the answers the menu opens with, such as the group whose view a command named.
 	Start menu.Answers
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
 	// replaced itself was at.
 	Resume menu.Answers
+	// Background is the shade the app draws for, asked of the terminal where the caller leaves it open.
+	Background Background
+	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
+	// the app.
+	Options []tea.ProgramOption
 }
 
 // Messages the app's own commands send.
@@ -89,22 +91,24 @@ type model struct {
 	failed  bool
 	width   int
 	height  int
+	// dark marks a dark background, which the fields draw for.
+	dark bool
 }
 
 // Run shows the menu until the user leaves, or until commands replaced the binary it runs, where it hands back the path
 // of the group whose view the new binary opens at.
 func Run(ctx context.Context, cfg Config) ([]string, error) {
-	// Hand the terminal to a command the usual way where the caller leaves the way open
-	if cfg.Exec == nil {
-		cfg.Exec = tea.ExecProcess
-	}
-	final, err := tea.NewProgram(newModel(cfg), tea.WithContext(ctx)).Run()
+	final, err := tea.NewProgram(newModel(cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
 	m, _ := final.(model)
 	return m.reopen, err
 }
 
-// Init reads the home for the first dialog.
+// Init reads the home for the first dialog, and asks the terminal for its background where the caller leaves it open.
 func (m model) Init() tea.Cmd {
+	// Ask the terminal for the background the caller leaves open
+	if m.cfg.Background == TerminalBackground {
+		return tea.Batch(m.reload(), tea.RequestBackgroundColor)
+	}
 	return m.reload()
 }
 
@@ -160,6 +164,10 @@ func (m model) busy() bool {
 
 // update follows a message in the state the app is in.
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// Draw the fields to come for the background the terminal names, the field that asks taking it below
+	if bg, isBackground := msg.(tea.BackgroundColorMsg); isBackground {
+		m.dark = bg.IsDark()
+	}
 	// Follow the message
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -229,7 +237,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	if m.carry != nil {
 		q.Default, m.carry = m.carry, nil
 	}
-	m.q, m.field, m.state, m.previewTop = q, newField(q), asking, 0
+	m.q, m.field, m.state, m.previewTop = q, newField(q, m.dark), asking, 0
 	// Ask again for the rows still on their way
 	if q.Pending() {
 		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
@@ -352,17 +360,16 @@ func (m model) runNext() (tea.Model, tea.Cmd) {
 	m.queue, m.ran = m.queue[1:], m.ran+1
 	m.shown = m.shown || !c.Quiet && !c.Terminal
 	m.out.add(dim.Render("$ o3s " + echoed(c.Args)))
-	cmd := m.cfg.Command(c.Args)
 	// Hand the terminal to a command that needs it, and come back when it ends
 	if c.Terminal {
-		return m, inTerminalLeaving(cmd, m.cfg.Exec)
+		return m, m.cfg.Runner.Terminal(c.Args, func(err error, reason string) tea.Msg { return endMsg{err: err, reason: reason} })
 	}
 	stdin := ""
 	// Hand the value the dialog collected over stdin
 	if c.Stdin != nil {
 		stdin = *c.Stdin
 	}
-	m.stream = capture(cmd, stdin)
+	m.stream = capture(m.cfg.Runner, c.Args, stdin)
 	return m, m.stream.next()
 }
 
@@ -744,7 +751,7 @@ func (m model) keys() []key.Binding {
 
 // newModel is the app before it reads the home, opening where the configuration says.
 func newModel(cfg Config) model {
-	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot))}
+	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
 // working says that the app works, beside the spinner that turns while it does.

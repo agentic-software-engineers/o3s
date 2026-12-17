@@ -60,9 +60,9 @@ func (s *Snapshot) open(p config.Phase, now time.Time) *config.Config {
 	return c
 }
 
-// Rule hands back the entry of the phase's open allowlist that lets the host through on the port.
-func (s *Snapshot) Rule(p config.Phase, host string, port int) (string, bool) {
-	return s.open(p, time.Now()).Rule(p, host, port)
+// Rule hands back the entry of the phase's open allowlist that lets the host through on the port over the network.
+func (s *Snapshot) Rule(p config.Phase, network, host string, port int) (string, bool) {
+	return s.open(p, time.Now()).Rule(p, network, host, port)
 }
 
 // NameRule hands back the entry of the phase's open allowlist that holds the name.

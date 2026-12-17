@@ -20,7 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 	"github.com/agentic-software-engineers/o3s/internal/update"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
@@ -48,13 +48,13 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Home:   func() menu.Home { return menuHome(ctx, cats) },
 		Start:  menu.Open(path...),
 		Resume: menu.Open(resume...),
-		Command: func(args []string) *exec.Cmd {
+		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
 			// Run every command on the home --home names, which the working folder leaves open
 			if homeName != "" {
 				args = append([]string{"--home", homeName}, args...)
 			}
 			return exec.CommandContext(ctx, self, args...)
-		},
+		}},
 	})
 	// End where the user left the menu
 	if err != nil || reopen == nil {
@@ -206,7 +206,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	h := menu.Home{Name: r.Name, Dir: r.Path, Lookup: lookup, Now: now}
 	// Show where the VM of a home that lives in one stands, in place of the stack it runs inside
 	if r.InVM() {
-		h.VM = vm.Absent
+		h.VM = vmstate.Absent
 		// Read the VM's state where its manager answers
 		if m, err := managed(r); err == nil {
 			h.VM, _ = m.state(ctx)

@@ -176,7 +176,15 @@ for ref in "$@"; do
 done
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
-check "the builds' sockets wait for them" guest test -S /run/o3s-build/build-proxy.sock -a -S /run/o3s-build/build-dns.sock
+check "the capture runs" guest systemctl is-active o3s-capture.service
+check "the capture's rules are loaded" guest sudo nft list table ip o3s_capture
+# Succeed where the guest holds one default route, through the capture's link
+default_route_on_the_capture() {
+	routes="$(guest ip route show default)"
+	printf '%s\n' "${routes}"
+	[ "$(printf '%s\n' "${routes}" | grep -c .)" -eq 1 ] && printf '%s\n' "${routes}" | grep -q '^default dev o3s0 '
+}
+check "the default route leads to the capture's link alone" default_route_on_the_capture
 
 # Succeed where the runtime comes up although the first start of its filesystem service outlasts the start timeout
 sysbox_outlasts_a_failed_start() {

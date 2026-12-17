@@ -8,6 +8,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // status is an engine that names one status for every VM.
@@ -23,12 +24,12 @@ func TestStateReadsAnyEnginesStatus(t *testing.T) {
 	tests := []struct {
 		status string
 		marked bool
-		want   vm.State
+		want   vmstate.State
 	}{
-		{"Absent", false, vm.Absent},
-		{"Running", false, vm.Unfinished},
-		{"Running", true, vm.Running},
-		{"Stopped", true, vm.Stopped},
+		{"Absent", false, vmstate.Absent},
+		{"Running", false, vmstate.Unfinished},
+		{"Running", true, vmstate.Running},
+		{"Stopped", true, vmstate.Stopped},
 	}
 
 	// Read the state for every status, for a finished home and an unfinished one

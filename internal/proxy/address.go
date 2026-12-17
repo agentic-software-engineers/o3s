@@ -84,7 +84,7 @@ func (p *Proxy) reach(ctx context.Context, network, addr string) (net.Conn, erro
 		return nil, err
 	}
 	n, _ := strconv.Atoi(port)
-	rule, _ := p.rule(host, n)
+	rule, _ := p.rule("tcp", host, n)
 	c, _, err := p.open(ctx, network, host, port, rule)
 	return c, err
 }

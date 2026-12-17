@@ -1,0 +1,5 @@
+# The VM's one link beside loopback: it holds the default route and the stand-in addresses, so every flow the VM sends
+# out meets the capture's rules, and nothing it carries leaves the VM
+[NetDev]
+Name=o3s0
+Kind=dummy

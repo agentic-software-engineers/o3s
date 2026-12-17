@@ -1,0 +1,1 @@
+NET:REFUSE DENIED api.example.com:443/udp [rule:sealed phase:run]

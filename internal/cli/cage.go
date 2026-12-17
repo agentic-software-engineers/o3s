@@ -23,7 +23,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -129,7 +129,7 @@ func openInVM(cmd *cobra.Command, h homes.Record) error {
 		return err
 	}
 	// Point a VM that stays down at what starts it
-	if state != vm.Running {
+	if state != vmstate.Running {
 		return notRunning(m.name, state)
 	}
 	// Hand back an SSH entry for the VM that stays unwritten
