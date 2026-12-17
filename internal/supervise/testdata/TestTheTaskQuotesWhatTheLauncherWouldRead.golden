@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>o3s host process of the home dev</Description>
+    <Documentation>https://github.com/agentic-software-engineers/o3s</Documentation>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>S-1-5-21-1-2-3-1001</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>S-1-5-21-1-2-3-1001</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <Enabled>true</Enabled>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <MultipleInstancesPolicy>StopExisting</MultipleInstancesPolicy>
+    <Priority>5</Priority>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>&#34;C:\Program Files\o3s\o3sw.exe&#34;</Command>
+      <Arguments>--output C:\Users\dev\.local\state\o3s\homes\dev\host.out --env &#34;XDG_STATE_HOME=C:\state &lt;dir&gt;\\&#34; --env &#34;SSL_CERT_FILE=say \&#34;hi\&#34;&#34; -- &#34;C:\Program Files\o3s &amp; \&#34;tools\&#34;\o3s.exe&#34; --home dev host serve</Arguments>
+    </Exec>
+  </Actions>
+</Task>
