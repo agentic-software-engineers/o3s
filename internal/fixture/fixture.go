@@ -79,8 +79,12 @@ const (
 	OtherVMFolder = `C:\Users\guest\AppData\Local\o3s\vm\o3s-other`
 	// UserSID is the security identifier of the Windows user the VM belongs to.
 	UserSID = "S-1-5-21-1-2-3-1001"
+	// WindowsBinary is the o3s binary a Windows user installed.
+	WindowsBinary = `C:\Users\dev\AppData\Local\o3s\bin\o3s.exe`
 	// Launcher is the windowless launcher a Windows user installed beside the o3s binary.
 	Launcher = `C:\Users\dev\AppData\Local\o3s\bin\o3sw.exe`
+	// WindowsStateDir is a Windows user's state folder, as XDG_STATE_HOME names it.
+	WindowsStateDir = `C:\Users\dev\.local\state`
 	// PublicKey is the public key the VM's user takes for SSH, a key of the right shape that holds example text in place
 	// of key material.
 	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
@@ -377,6 +381,8 @@ func Env() map[string]string {
 		"OTHER_VM_FOLDER":     OtherVMFolder,
 		"USER_SID":            UserSID,
 		"LAUNCHER":            Launcher,
+		"WINDOWS_BINARY":      WindowsBinary,
+		"WINDOWS_STATE_DIR":   WindowsStateDir,
 		"CAGE_CPUS":           strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":         CageMemory,
 		"PUBLIC_KEY":          PublicKey,

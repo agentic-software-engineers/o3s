@@ -23,14 +23,14 @@
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <Enabled>true</Enabled>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <MultipleInstancesPolicy>StopExisting</MultipleInstancesPolicy>
     <Priority>5</Priority>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
   </Settings>
   <Actions Context="Author">
     <Exec>
       <Command>C:\Users\dev\AppData\Local\o3s\bin\o3sw.exe</Command>
-      <Arguments>--output /home/ubuntu/.local/state/o3s/homes/dev/host.out --env XDG_STATE_HOME=/home/ubuntu/.local/state -- /home/ubuntu/.local/bin/o3s --home dev host serve</Arguments>
+      <Arguments>--output C:\Users\dev\.local\state\o3s\homes\dev\host.out --env XDG_STATE_HOME=C:\Users\dev\.local\state -- C:\Users\dev\AppData\Local\o3s\bin\o3s.exe --home dev host serve</Arguments>
     </Exec>
   </Actions>
 </Task>

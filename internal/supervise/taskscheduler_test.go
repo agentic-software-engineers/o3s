@@ -22,13 +22,13 @@ const taskName = "o3s-host-" + fixture.HomeName
 func aTaskScheduler(t *testing.T) (supervise.TaskScheduler, *commands) {
 	t.Helper()
 	c := &commands{}
-	return supervise.TaskScheduler{Service: aService(t), Run: c.run, Tasks: t.TempDir(), Launcher: fixture.Launcher, User: fixture.UserSID}, c
+	return supervise.TaskScheduler{Service: aWindowsService(), Run: c.run, Tasks: t.TempDir(), Launcher: fixture.Launcher, User: fixture.UserSID}, c
 }
 
 // The task runs the home's host process through the launcher at the user's logon, for as long as it lasts, with the
 // user's own rights and at the priority of the user's own programs.
 func TestTheTaskRunsTheHomesHostProcess(t *testing.T) {
-	s := aService(t)
+	s := aWindowsService()
 
 	task := supervise.Task(s, fixture.Launcher, fixture.UserSID)
 
@@ -37,7 +37,7 @@ func TestTheTaskRunsTheHomesHostProcess(t *testing.T) {
 
 // The task keeps paths and variables with spaces, quotes and the characters XML reserves as they are.
 func TestTheTaskQuotesWhatTheLauncherWouldRead(t *testing.T) {
-	s := aService(t)
+	s := aWindowsService()
 	s.Binary = `C:\Program Files\o3s & "tools"\o3s.exe`
 	s.Env = []string{`XDG_STATE_HOME=C:\state <dir>\`, `SSL_CERT_FILE=say "hi"`}
 
@@ -144,6 +144,16 @@ func TestUninstallTakesAMissingTaskAsRemoved(t *testing.T) {
 	// Require only the question
 	if diff := cmp.Diff(want, c.ran); err != nil || diff != "" {
 		t.Errorf("Uninstall = %v, ran (-want +got):\n%s", err, diff)
+	}
+}
+
+// aWindowsService is the service of the test's home on a Windows host.
+func aWindowsService() supervise.Service {
+	return supervise.Service{
+		Name:   fixture.HomeName,
+		Binary: fixture.WindowsBinary,
+		Env:    []string{"XDG_STATE_HOME=" + fixture.WindowsStateDir},
+		Output: fixture.WindowsStateDir + `\o3s\homes\` + fixture.HomeName + `\host.out`,
 	}
 }
 
