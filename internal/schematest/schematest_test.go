@@ -17,16 +17,24 @@ func TestExamplesNamesEveryFault(t *testing.T) {
 		at   string
 		want string
 	}{
-		"a fitting example":           {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "examples": [%q]}`, fixture.Host)},
-		"a pattern alone":             {node: `{"pattern": "^[a-z.]+$"}`, want: "has no example"},
-		"an example that misses":      {node: fmt.Sprintf(`{"pattern": "^[0-9]+$", "examples": [%q]}`, fixture.Host), want: "misses pattern"},
-		"an example that meets":       {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "com$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), want: "stays apart from"},
-		"an example from nowhere":     {node: `{"pattern": "^[a-z.]+$", "examples": ["elsewhere"]}`, want: "holds nowhere"},
-		"a refused example":           {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host)},
-		"a refusal alone":             {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$"}, "examples": [%q]}`, fixture.Host), at: "/not", want: "has no example"},
-		"a refusal that misses":       {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), at: "/not", want: "misses pattern"},
-		"a refusal the pattern makes": {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "[0-9]", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host), want: "the pattern refuses already"},
-		"an example of another type":  {node: `{"pattern": "^[a-z.]+$", "examples": [7]}`, want: "names a value other than a string"},
+		"a fitting example":             {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "examples": [%q]}`, fixture.Host)},
+		"a pattern alone":               {node: `{"pattern": "^[a-z.]+$"}`, want: "has no example"},
+		"an example that misses":        {node: fmt.Sprintf(`{"pattern": "^[0-9]+$", "examples": [%q]}`, fixture.Host), want: "misses pattern"},
+		"an example that meets":         {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "com$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), want: "stays apart from"},
+		"an example from nowhere":       {node: `{"pattern": "^[a-z.]+$", "examples": ["elsewhere"]}`, want: "holds nowhere"},
+		"a refused example":             {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host)},
+		"a refusal alone":               {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$"}, "examples": [%q]}`, fixture.Host), at: "/not", want: "has no example"},
+		"a refusal that misses":         {node: fmt.Sprintf(`{"pattern": "^[a-z0-9.]+$", "not": {"pattern": "^[0-9.]+$", "examples": [%q]}, "examples": [%q]}`, fixture.Host, fixture.Host), at: "/not", want: "misses pattern"},
+		"a refusal the pattern makes":   {node: fmt.Sprintf(`{"pattern": "^[a-z.]+$", "not": {"pattern": "[0-9]", "examples": [%q]}, "examples": [%q]}`, fixture.Address, fixture.Host), want: "the pattern refuses already"},
+		"a refusal under branches":      {node: fmt.Sprintf(`{"anyOf": [{"pattern": "^[a-z.]+$", "examples": [%q]}, {"pattern": "^[0-9.]+$", "examples": [%q]}], "not": {"pattern": "^127[.]", "examples": [%q]}}`, fixture.Host, fixture.Address, fixture.LoopbackAddress)},
+		"a branch example refused":      {node: fmt.Sprintf(`{"anyOf": [{"pattern": "^[a-z.]+$", "examples": [%q]}, {"pattern": "^[0-9.]+$", "examples": [%q]}], "not": {"pattern": "^(127|192)[.]", "examples": [%q]}}`, fixture.Host, fixture.Address, fixture.LoopbackAddress), want: "stays apart from"},
+		"a refusal no branch takes":     {node: fmt.Sprintf(`{"anyOf": [{"pattern": "^[a-z.]+$", "examples": [%q]}], "not": {"pattern": "^127[.]", "examples": [%q]}}`, fixture.Host, fixture.LoopbackAddress), want: "the pattern refuses already"},
+		"a description with an address": {node: `{"description": "Reaches 192.0.2.1 alone."}`, want: "names a concrete value"},
+		"a description with a range":    {node: `{"description": "Stays apart from 198.18.0.0/15."}`, want: "names a concrete value"},
+		"a description with a size":     {node: `{"description": "At most 8GiB."}`, want: "names a concrete value"},
+		"a description with a path":     {node: `{"description": "Lands in /etc/example."}`, want: "names a concrete value"},
+		"an abstract description":       {node: `{"description": "Reaches an address inside a private network, in whole MiB or GiB."}`},
+		"an example of another type":    {node: `{"pattern": "^[a-z.]+$", "examples": [7]}`, want: "names a value other than a string"},
 	}
 	// Check every schema on its own
 	for name, c := range cases {

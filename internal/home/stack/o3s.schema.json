@@ -111,12 +111,13 @@
           "items": { "enum": ["body", "header", "query"] }
         },
         "name": {
-          "description": "A domain, a wildcard that covers every subdomain, an IPv4 address, or an IPv4 range that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or 198.18.0.0/15, which stay closed under every rule. A private or special-use network, such as 10.0.0.0/8, opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
+          "description": "A domain, a wildcard that covers every subdomain, an IPv4 address, or an IPv4 range that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or the range of addresses o3s stands in for names with, which stay closed under every rule. A private or special-use network opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
           "type": "string",
           "anyOf": [
             { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$", "examples": ["example.com", "*.example.org"] },
-            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$", "examples": ["192.0.2.1", "198.51.100.0/24"] }
-          ]
+            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$", "examples": ["192.0.2.1", "198.51.100.0/24", "10.0.0.5"] }
+          ],
+          "not": { "pattern": "^(0|127|169\\.254|198\\.1[89])(\\.[0-9]+)+(/[0-9]+)?$", "examples": ["127.0.0.1", "169.254.169.254", "198.18.0.1"] }
         },
         "ports": {
           "description": "The TCP ports the cage may reach on this host.",

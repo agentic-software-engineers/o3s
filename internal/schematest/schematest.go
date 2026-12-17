@@ -1,4 +1,5 @@
-// Package schematest checks the examples a JSON schema shows beside its patterns, which the docs print as they stand.
+// Package schematest checks the examples a JSON schema shows beside its patterns, which the docs print as they stand,
+// and keeps its descriptions abstract, the concrete values living in the examples alone.
 package schematest
 
 import (
@@ -6,13 +7,15 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // Examples names every way the schema's examples fall short: a pattern without an example, an example that misses
 // its pattern or meets the pattern it stays apart from, and an example the fixture set holds nowhere. A pattern a
-// value stays apart from holds examples of the values it refuses, each meeting it.
+// value stays apart from holds examples of the values it refuses, each meeting it and taken by the value's own
+// pattern. A description that names a concrete value, an address, a range, a size or a path, falls short as well.
 func Examples(schema []byte) ([]string, error) {
 	var doc any
 	// Stop at a schema that holds invalid JSON
@@ -27,6 +30,8 @@ func Examples(schema []byte) ([]string, error) {
 	var faults []string
 	walk(doc, "", func(path string, node map[string]any) {
 		faults = append(faults, check(path, node, known)...)
+		faults = append(faults, refusals(path, node)...)
+		faults = append(faults, prose(path, node)...)
 	})
 	return faults, nil
 }
@@ -71,25 +76,7 @@ func check(path string, node map[string]any, known map[string]bool) []string {
 	if err != nil {
 		return []string{fmt.Sprintf("%s: pattern %s: %v", path, pattern, err)}
 	}
-	var avoid *regexp.Regexp
 	var faults []string
-	// Read the pattern the value stays apart from, where the object names one
-	if not, ok := node["not"].(map[string]any); ok {
-		if p, ok := not["pattern"].(string); ok {
-			avoid, err = regexp.Compile(p)
-			// Name a pattern Go reads apart from the schema
-			if err != nil {
-				return []string{fmt.Sprintf("%s/not: pattern %s: %v", path, p, err)}
-			}
-		}
-		refused, _ := not["examples"].([]any)
-		// Ask of every refused example that the value's own pattern takes it, so it shows what the refusal adds
-		for _, e := range refused {
-			if s, ok := e.(string); ok && !match.MatchString(s) {
-				faults = append(faults, fmt.Sprintf("%s: refused example %q is one the pattern refuses already", path, s))
-			}
-		}
-	}
 	// Hold every example to its patterns and to the fixture set
 	for _, e := range examples {
 		s, ok := e.(string)
@@ -101,12 +88,76 @@ func check(path string, node map[string]any, known map[string]bool) []string {
 		if !match.MatchString(s) {
 			faults = append(faults, fmt.Sprintf("%s: example %q misses pattern %s", path, s, pattern))
 		}
-		if avoid != nil && avoid.MatchString(s) {
-			faults = append(faults, fmt.Sprintf("%s: example %q meets pattern %s it stays apart from", path, s, avoid))
-		}
 		if !known[s] {
 			faults = append(faults, fmt.Sprintf("%s: example %q is a value the fixture set holds nowhere", path, s))
 		}
 	}
 	return faults
+}
+
+// refusals names the faults of an object's pattern to stay apart from: a refused example the value's own patterns
+// refuse already, and an example of the value's own that the refusal meets.
+func refusals(path string, node map[string]any) []string {
+	not, ok := node["not"].(map[string]any)
+	p, hasPattern := not["pattern"].(string)
+	// Look only at objects that stay apart from a pattern
+	if !ok || !hasPattern {
+		return nil
+	}
+	avoid, err := regexp.Compile(p)
+	// Leave a pattern Go reads apart from the schema to the check of the refusal itself
+	if err != nil {
+		return nil
+	}
+	own := []map[string]any{node}
+	// Read the value's patterns from its branches where it names some
+	if branches, ok := node["anyOf"].([]any); ok {
+		own = nil
+		for _, b := range branches {
+			if m, ok := b.(map[string]any); ok {
+				own = append(own, m)
+			}
+		}
+	}
+	var takes []*regexp.Regexp
+	var faults []string
+	// Gather the value's own patterns and hold their examples apart from the refusal
+	for _, o := range own {
+		pattern, ok := o["pattern"].(string)
+		re, err := regexp.Compile(pattern)
+		// Pass over a branch without a pattern Go reads
+		if !ok || err != nil {
+			continue
+		}
+		takes = append(takes, re)
+		examples, _ := o["examples"].([]any)
+		for _, e := range examples {
+			if s, ok := e.(string); ok && avoid.MatchString(s) {
+				faults = append(faults, fmt.Sprintf("%s: example %q meets pattern %s it stays apart from", path, s, avoid))
+			}
+		}
+	}
+	refused, _ := not["examples"].([]any)
+	// Ask of every refused example that the value's own patterns take it, so it shows what the refusal adds
+	for _, e := range refused {
+		s, ok := e.(string)
+		if ok && len(takes) > 0 && !slices.ContainsFunc(takes, func(re *regexp.Regexp) bool { return re.MatchString(s) }) {
+			faults = append(faults, fmt.Sprintf("%s: refused example %q is one the pattern refuses already", path, s))
+		}
+	}
+	return faults
+}
+
+// concrete matches a concrete value in prose: an IPv4 address or range, an IPv6 address, a size with its unit, or a
+// path of at least two segments.
+var concrete = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?\b|[0-9a-f]*::[0-9a-f]|\b\d+ ?[KMGT]i?B\b|(^|[\s(])~?/[\w.$-]+|\b[\w.$-]+/[\w.$-]+/`)
+
+// prose names a description that holds a concrete value, which belongs in the examples beside a pattern.
+func prose(path string, node map[string]any) []string {
+	d, _ := node["description"].(string)
+	// Name the first concrete value a description holds
+	if v := concrete.FindString(d); v != "" {
+		return []string{fmt.Sprintf("%s: description names a concrete value, %q, which belongs in an example", path, strings.TrimSpace(v))}
+	}
+	return nil
 }
