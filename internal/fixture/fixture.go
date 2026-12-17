@@ -79,6 +79,8 @@ const (
 	OtherVMFolder = `C:\Users\guest\AppData\Local\o3s\vm\o3s-other`
 	// UserSID is the security identifier of the Windows user the VM belongs to.
 	UserSID = "S-1-5-21-1-2-3-1001"
+	// Launcher is the windowless launcher a Windows user installed beside the o3s binary.
+	Launcher = `C:\Users\dev\AppData\Local\o3s\bin\o3sw.exe`
 	// PublicKey is the public key the VM's user takes for SSH, a key of the right shape that holds example text in place
 	// of key material.
 	PublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com"
@@ -374,6 +376,7 @@ func Env() map[string]string {
 		"OTHER_VM_NAME":       OtherVMName,
 		"OTHER_VM_FOLDER":     OtherVMFolder,
 		"USER_SID":            UserSID,
+		"LAUNCHER":            Launcher,
 		"CAGE_CPUS":           strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":         CageMemory,
 		"PUBLIC_KEY":          PublicKey,

@@ -19,8 +19,8 @@ import (
 // ErrUnavailable reports a user's service manager out of reach, along with the one step that brings it up.
 var ErrUnavailable = errors.New("the host process runs under the user's service manager, which is out of reach")
 
-// ErrUnsupported reports a system whose host process arrives with its VM driver, outside the systems o3s supervises on.
-var ErrUnsupported = errors.New("o3s runs the host process on Linux and macOS, and on this system with its VM driver")
+// ErrUnsupported reports a system outside the ones o3s supervises the host process on.
+var ErrUnsupported = errors.New("o3s runs the host process on Linux, macOS and Windows")
 
 // Service is a home's host process as the service manager runs it.
 type Service struct {
