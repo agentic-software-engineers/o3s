@@ -76,3 +76,24 @@ func (p Place) Audit() string { return filepath.Join(p.State, "audit.jsonl") }
 
 // Crash is where the process's own output lands, which holds what it says before its log opens.
 func (p Place) Crash() string { return filepath.Join(p.State, "host.out") }
+
+// PlaceInVM settles where the host process of a home in its VM keeps its files, the cage's connections arriving over
+// the VM's vsock, and makes the folders open to their owner alone.
+func PlaceInVM(name string, v relay.VsockHost) (Place, error) {
+	p := Place{Name: name, Home: paths.HomeFiles(name), State: paths.Home(name), Sockets: paths.Sockets(name), Transport: v}
+	// Turn away socket paths the kernel would cut short, the vsock ports' paths sharing one length where they have paths
+	for _, path := range append([]string{filepath.Join(p.Sockets, longestSocket)}, vsockPaths(v)...) {
+		// Name the first path past the limit
+		if len(path) > maxSocketPath {
+			return Place{}, fmt.Errorf("%w: %s", ErrPathTooLong, path)
+		}
+	}
+	// Make each folder, open to its owner alone
+	for _, dir := range []string{p.State, p.Sockets, p.Home} {
+		// Hand back a folder that fails to close to its owner
+		if err := paths.Private(dir); err != nil {
+			return Place{}, err
+		}
+	}
+	return p, nil
+}

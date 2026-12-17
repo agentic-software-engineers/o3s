@@ -36,12 +36,16 @@ var ErrUnknown = errors.New("no home named")
 const (
 	// CloudHypervisor runs the home's stack in its VM on Linux.
 	CloudHypervisor = "cloud-hypervisor"
+	// HCS runs the home's stack in its VM on Windows, through the Host Compute Service.
+	HCS = "hcs"
 	// Process runs the home's stack on this machine's own kernel.
 	Process = "process"
+	// VZ runs the home's stack in its VM on macOS, through Apple's Virtualization framework.
+	VZ = "vz"
 )
 
 // vmEngines are the engines that run a home's stack in its VM through a driver.
-var vmEngines = []string{CloudHypervisor}
+var vmEngines = []string{CloudHypervisor, HCS, VZ}
 
 // Record is what this machine keeps of one home.
 type Record struct {

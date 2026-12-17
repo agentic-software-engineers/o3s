@@ -1,3 +1,5 @@
+//go:build linux || darwin || windows
+
 package cli
 
 import (
@@ -13,8 +15,9 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// drivers are the drivers that run the homes' VMs on this system, by the engine names the homes' records carry.
-var drivers = map[string]vm.Driver{homes.CloudHypervisor: vm.CloudHypervisor{}}
+// drivers are the drivers that run the homes' VMs on this system, by the engine names the homes' records carry: the
+// system's native driver under its own engine.
+var drivers = map[string]vm.Driver{homes.Native: vm.Native{}}
 
 // driverOf finds the driver that runs a home's VM, by the engine its record names.
 func driverOf(r homes.Record) (vm.Driver, error) {
