@@ -27,7 +27,7 @@ func main() {
 		os.Exit(1)
 	}
 	code, err := l.Keep(context.Background())
-	// Say why the program failed to start
+	// Say why the launcher stopped
 	if err != nil {
 		l.Note("o3sw: " + err.Error())
 		os.Exit(1)

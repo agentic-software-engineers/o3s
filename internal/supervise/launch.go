@@ -107,14 +107,23 @@ func (l Launch) Run(ctx context.Context) (int, error) {
 }
 
 // Keep runs the binary until it ends with success, again after each failure a pause apart, as launchd's KeepAlive and
-// systemd's Restart=on-failure do, and hands back the code of its last run once the context ends.
+// systemd's Restart=on-failure do. A binary that fails to start counts as a failure, which keeps the launcher through
+// an upgrade that replaces the binary. Keep hands back the code of the last run once the context ends.
 func (l Launch) Keep(ctx context.Context) (int, error) {
 	// Run the binary again while it fails and the context lasts
 	for {
 		code, err := l.Run(ctx)
-		// Hand back a binary that fails to start, a success, or a run the context ended
-		if err != nil || code == 0 || ctx.Err() != nil {
-			return code, errors.Join(err, ctx.Err())
+		// Hand back a run the context ended
+		if ctx.Err() != nil {
+			return code, ctx.Err()
+		}
+		// End with the binary's success
+		if err == nil && code == 0 {
+			return 0, nil
+		}
+		// Say why the binary failed to start, since the output file is the launcher's only voice
+		if err != nil {
+			l.Note(err.Error())
 		}
 		t := time.NewTimer(l.Pause)
 		// Wait out the pause, or stop once the context ends

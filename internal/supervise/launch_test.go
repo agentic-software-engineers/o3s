@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,4 +157,58 @@ func TestKeepStopsOnceItsContextEnds(t *testing.T) {
 	if err == nil && code == 0 {
 		t.Errorf("Keep() = %d, %v, want the end of the context", code, err)
 	}
+}
+
+// Keep runs the binary again after it fails to start, as when an upgrade replaces it, and notes each failure.
+func TestKeepRetriesABinaryThatFailsToStart(t *testing.T) {
+	self, err := os.Executable()
+	// Stop when the test binary stays unknown
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	dir := t.TempDir()
+	t.Setenv(childEnv, "1")
+	output := filepath.Join(dir, "host.out")
+	binary := filepath.Join(dir, filepath.Base(self))
+	l := supervise.Launch{Output: output, Env: []string{"XDG_STATE_HOME=" + fixture.StateDir}, Binary: binary, Args: []string{"0"}, Pause: time.Millisecond}
+	placed := make(chan error, 1)
+	go func() { placed <- placeOnceNoted(output, self, binary) }()
+
+	code, err := l.Keep(t.Context())
+
+	// Stop when the binary failed to reach its place
+	if err := <-placed; err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Require the success of the binary once it is in place
+	if err != nil || code != 0 {
+		t.Errorf("Keep() = %d, %v, want 0", code, err)
+	}
+	// Require a note of the failed start before the binary's own output
+	if got, want := held(t, output), "\nstate "+fixture.StateDir+"\nsaid on stderr\n"; !strings.HasSuffix(got, want) || len(got) == len(want) {
+		t.Errorf("output = %q, want notes then %q", got, want)
+	}
+}
+
+// placeOnceNoted copies the binary into its place once the output file holds the launcher's first note.
+func placeOnceNoted(output, from, to string) error {
+	// Wait for the note of the first failed start
+	for {
+		// Go on once the note is written
+		if info, err := os.Stat(output); err == nil && info.Size() > 0 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	body, err := os.ReadFile(from)
+	// Hand back a binary that fails to read
+	if err != nil {
+		return err
+	}
+	staged := to + ".new"
+	// Hand back a copy that fails to write
+	if err := os.WriteFile(staged, body, 0o700); err != nil { //nolint:gosec // the copy is the test's own binary, which runs
+		return err
+	}
+	return os.Rename(staged, to)
 }
