@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +70,25 @@ func TestVsockHostPathNamesTheServicePort(t *testing.T) {
 	// Require the socket to carry the service's vsock port
 	if want := fmt.Sprintf("%s_%d", fixture.VsockSocket, relay.DNSPort); got != want {
 		t.Errorf("Path(%s) = %q, want %q", relay.DNS, got, want)
+	}
+}
+
+// A VM's vsock ports are served at one path each, all of the length the host checks against the kernel's limit.
+func TestVsockHostPathsNameEveryPortAtOneLength(t *testing.T) {
+	v := relay.VsockHost{Socket: fixture.VsockSocket}
+
+	paths := v.Paths()
+
+	// Require the DNS port's path among them, every path of its length
+	if !slices.Contains(paths, v.Path(relay.DNS)) {
+		t.Errorf("Paths() = %q, want %q among them", paths, v.Path(relay.DNS))
+	}
+	// Check every path
+	for _, p := range paths {
+		// Report a path of another length
+		if len(p) != len(v.Path(relay.DNS)) {
+			t.Errorf("Paths() holds %q, want every path as long as %q", p, v.Path(relay.DNS))
+		}
 	}
 }
 

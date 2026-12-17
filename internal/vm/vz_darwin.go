@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -47,6 +48,9 @@ type Native = VZ
 
 // VZ is a driver on macOS.
 var _ Driver = VZ{}
+
+// Engine names the engine homes record for this driver.
+func (VZ) Engine() string { return homes.VZ }
 
 // Check names what this host lacks to run the VMs, which macOS ships with its Virtualization framework.
 func (VZ) Check() error { return nil }

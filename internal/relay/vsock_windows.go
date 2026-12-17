@@ -24,6 +24,11 @@ type VsockHost struct {
 	Wait time.Duration
 }
 
+// Paths are where the host serves the VM's vsock ports, none for Hyper-V sockets, which the VM's GUID addresses.
+func (VsockHost) Paths() []string {
+	return nil
+}
+
 // Listen waits on the service's vsock port for the VM's connections to the service.
 func (v VsockHost) Listen(s Service) (net.Listener, error) {
 	port, err := VsockPort(s)

@@ -10,6 +10,8 @@ import (
 // Driver runs a home's VM through its life, each VM known by its name, on one engine.
 type Driver interface {
 	Inspector
+	// Engine names the engine the driver runs, the name a home's record carries.
+	Engine() string
 	// Create makes the VM's disk and seed, and gives a VM that already exists the machine's processors and memory for its
 	// next start.
 	Create(ctx context.Context, m Machine) error

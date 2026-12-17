@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -53,6 +54,9 @@ type HCS struct {
 
 // HCS is a driver on Windows.
 var _ Driver = HCS{}
+
+// Engine names the engine homes record for this driver.
+func (HCS) Engine() string { return homes.HCS }
 
 // Native is the driver this host system runs a home's VM with.
 type Native = HCS

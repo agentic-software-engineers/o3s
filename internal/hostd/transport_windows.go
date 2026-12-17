@@ -8,10 +8,11 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// errAwaitsTransport reports a system whose cage transport arrives with its VM.
-var errAwaitsTransport = errors.New("the host process on Windows serves the cage once its VM transport arrives")
+// errVMOnly reports a home outside a VM, where every home on Windows runs in its VM, whose driver carries the cage's
+// connections.
+var errVMOnly = errors.New("a home on Windows runs in its VM, whose driver carries the cage's connections")
 
-// transport reports the cage transport this system awaits.
+// transport reports that this system carries the cage's connections through the VM's driver alone.
 func transport(string) (relay.Transport, error) {
-	return nil, errAwaitsTransport
+	return nil, errVMOnly
 }
