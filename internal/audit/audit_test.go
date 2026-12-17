@@ -73,28 +73,34 @@ var decisions = map[string]func(r *audit.Recorder){
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
 	},
 	"connect allowed": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+		r.In(config.Run).Connect("", "tcp", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
 	},
 	"connect allowed from a container": func(r *audit.Recorder) {
-		r.In(config.Run).Connect(fixture.Source, fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+		r.In(config.Run).Connect(fixture.Source, "tcp", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
 	},
 	"connect allowed to an address": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.Address, fixture.Port, fixture.Address, audit.Listed(fixture.Address, true))
+		r.In(config.Run).Connect("", "tcp", fixture.Address, fixture.Port, fixture.Address, audit.Listed(fixture.Address, true))
 	},
 	"connect allowed to an address in a range": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.RangeAddress, fixture.Port, fixture.RangeAddress, audit.Listed(fixture.Range, true))
+		r.In(config.Run).Connect("", "tcp", fixture.RangeAddress, fixture.Port, fixture.RangeAddress, audit.Listed(fixture.Range, true))
 	},
 	"connect inward": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.Host, fixture.Port, "", audit.Denied(audit.Inward))
+		r.In(config.Run).Connect("", "tcp", fixture.Host, fixture.Port, "", audit.Denied(audit.Inward))
 	},
 	"connect intercepted": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.Subdomain, fixture.Port, "", audit.Listed(fixture.Subdomain, true))
+		r.In(config.Run).Connect("", "tcp", fixture.Subdomain, fixture.Port, "", audit.Listed(fixture.Subdomain, true))
 	},
 	"connect refused": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.RefusedName, fixture.Port, "", audit.Listed("", false))
+		r.In(config.Run).Connect("", "tcp", fixture.RefusedName, fixture.Port, "", audit.Listed("", false))
+	},
+	"connect over udp allowed": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", "udp", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+	},
+	"connect over udp sealed": func(r *audit.Recorder) {
+		r.In(config.Run).Connect("", "udp", fixture.Subdomain, fixture.Port, "", audit.Denied(audit.Sealed))
 	},
 	"connect unreached": func(r *audit.Recorder) {
-		r.In(config.Run).Connect("", fixture.Host, fixture.Port, "", audit.Unreached(fixture.Host))
+		r.In(config.Run).Connect("", "tcp", fixture.Host, fixture.Port, "", audit.Unreached(fixture.Host))
 	},
 	"query allowed": func(r *audit.Recorder) {
 		r.In(config.Run).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
@@ -192,7 +198,7 @@ func TestEveryEventFollowsOCSF(t *testing.T) {
 func TestTheFileTakesEventsWhileTheSettingIsOn(t *testing.T) {
 	r, out := aRecorder(false)
 
-	r.In(config.Run).Connect("", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+	r.In(config.Run).Connect("", "tcp", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
 
 	// Require the line in the log and the file left empty
 	if out.file.Len() != 0 || len(out.records(t)) != 1 {
@@ -206,10 +212,10 @@ func TestTheSettingHoldsAtTheNextEvent(t *testing.T) {
 	var file bytes.Buffer
 	r := audit.New(audit.Options{File: &file, OCSF: func() bool { return on }})
 	trail := r.In(config.Run)
-	trail.Connect("", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
+	trail.Connect("", "tcp", fixture.Host, fixture.Port, fixture.Address, audit.Listed(fixture.Host, true))
 	on = true
 
-	trail.Connect("", fixture.OtherHost, fixture.Port, fixture.Address, audit.Listed(fixture.OtherHost, true))
+	trail.Connect("", "tcp", fixture.OtherHost, fixture.Port, fixture.Address, audit.Listed(fixture.OtherHost, true))
 
 	// Require the event after the change alone
 	if lines := strings.Count(file.String(), "\n"); lines != 1 || !strings.Contains(file.String(), fixture.OtherHost) {

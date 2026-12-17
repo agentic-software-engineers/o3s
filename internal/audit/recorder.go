@@ -110,10 +110,10 @@ type Trail struct {
 	phase config.Phase
 }
 
-// Connect records a tunnel the cage asked for from a source, empty for the cage's own tools, to a host and port, with
-// the address the proxy connected to, empty where it connected to none.
-func (t Trail) Connect(from, host string, port int, addr string, v Verdict) {
-	t.r.record(connect(t.phase, from, host, port, addr, v))
+// Connect records a tunnel over the network, tcp or udp, the cage asked for from a source, empty for the cage's own
+// tools, to a host and port, with the address the proxy connected to, empty where it connected to none.
+func (t Trail) Connect(from, network, host string, port int, addr string, v Verdict) {
+	t.r.record(connect(t.phase, from, network, host, port, addr, v))
 }
 
 // Request records a web request from a source to a URL, with the secret the proxy swapped in where it swapped one.

@@ -38,8 +38,9 @@ var errBadTarget = errors.New("no host and port")
 
 // Policy decides which hosts the cage may reach, and on which ports.
 type Policy interface {
-	// Rule hands back the allowlist's entry that lets the host through on the port, and reports whether one does.
-	Rule(host string, port int) (string, bool)
+	// Rule hands back the allowlist's entry that lets the host through on the port over the network, tcp or udp, and
+	// reports whether one does.
+	Rule(network, host string, port int) (string, bool)
 }
 
 // Options are what the proxy works with.
@@ -167,11 +168,16 @@ func (p *Proxy) Close() error {
 	return p.srv.Close()
 }
 
-// ServeHTTP opens a tunnel for a CONNECT and forwards every other request.
+// ServeHTTP opens a tunnel for a CONNECT, carries datagrams for a connect-udp upgrade, and forwards every other request.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Open a tunnel where the cage asks for one
 	if r.Method == http.MethodConnect {
 		p.tunnel(w, r)
+		return
+	}
+	// Carry datagrams where the cage asks for UDP
+	if asksForDatagrams(r) {
+		p.datagrams(w, r)
 		return
 	}
 	p.forward(w, r)
@@ -186,10 +192,10 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	source := r.Header.Get(relay.SourceHeader)
-	rule, ok := p.rule(host, port)
+	rule, ok := p.rule("tcp", host, port)
 	// Turn away a host the policy does not let through
 	if !ok {
-		p.audit.Connect(source, host, port, "", audit.Listed(rule, ok))
+		p.audit.Connect(source, "tcp", host, port, "", audit.Listed(rule, ok))
 		refuse(w, host, port)
 		return
 	}
@@ -198,22 +204,22 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	if sec, ok := p.secretOf(rule); ok && !p.declined.has(source, host) {
 		// Turn away a host whose addresses lead inward or stay unknown
 		if _, err := p.outward(r.Context(), host, rule); err != nil {
-			p.audit.Connect(source, host, port, "", failed(rule, err))
+			p.audit.Connect(source, "tcp", host, port, "", failed(rule, err))
 			p.unreachable(w, r, err)
 			return
 		}
-		p.audit.Connect(source, host, port, "", audit.Listed(rule, true))
+		p.audit.Connect(source, "tcp", host, port, "", audit.Listed(rule, true))
 		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source}, sec)
 		return
 	}
 	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port), rule)
 	// Report a listed host whose addresses lead inward or that cannot be reached
 	if err != nil {
-		p.audit.Connect(source, host, port, "", failed(rule, err))
+		p.audit.Connect(source, "tcp", host, port, "", failed(rule, err))
 		p.unreachable(w, r, err)
 		return
 	}
-	p.audit.Connect(source, host, port, addr.String(), audit.Listed(rule, true))
+	p.audit.Connect(source, "tcp", host, port, addr.String(), audit.Listed(rule, true))
 	defer up.Close()
 	c, rw, err := http.NewResponseController(w).Hijack()
 	// Give up on a connection the server will not hand over
@@ -242,7 +248,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "a proxy request names its http:// host", http.StatusBadRequest)
 		return
 	}
-	rule, ok := p.rule(host, port)
+	rule, ok := p.rule("tcp", host, port)
 	// Turn away a host the policy does not let through
 	if !ok {
 		p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, ok), nil)
@@ -269,13 +275,14 @@ func failed(rule string, err error) audit.Verdict {
 	return audit.Unreached(rule)
 }
 
-// rule hands back the policy's entry that lets the host through on the port, and reports whether one does.
-func (p *Proxy) rule(host string, port int) (string, bool) {
+// rule hands back the policy's entry that lets the host through on the port over the network, and reports whether one
+// does.
+func (p *Proxy) rule(network, host string, port int) (string, bool) {
 	// Refuse every host while the proxy waits for its policy
 	if p.policy == nil {
 		return "", false
 	}
-	return p.policy.Rule(host, port)
+	return p.policy.Rule(network, host, port)
 }
 
 // refuse answers a request for a host outside the allowlist on the port.

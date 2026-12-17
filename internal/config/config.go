@@ -117,6 +117,8 @@ type Host struct {
 	Ports  []int    `json:"ports"`
 	Secret string   `json:"secret,omitempty"`
 	Inject []string `json:"inject,omitempty"`
+	// UDP opens the host's ports to datagrams as well as streams.
+	UDP bool `json:"udp,omitempty"`
 	// NeededBy lists who needs the host in each phase: the user, o3s for its own tools, or a feature by its id.
 	NeededBy NeededBy `json:"neededBy"`
 	// Expires is when the host closes, in UTC with whole seconds, and empty for a host that stays open.

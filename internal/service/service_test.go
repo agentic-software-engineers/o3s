@@ -82,7 +82,7 @@ func (h aHome) logger() *slog.Logger {
 
 // allows reports whether the snapshot lets the host through on the HTTPS port in the phase.
 func allows(s *service.Snapshot, p config.Phase, host string) bool {
-	_, ok := s.Rule(p, host, fixture.Port)
+	_, ok := s.Rule(p, "tcp", host, fixture.Port)
 	return ok
 }
 
@@ -94,7 +94,7 @@ func lists(s *service.Snapshot, p config.Phase, name string) bool {
 
 // phaseAllows reports whether the live view of a phase lets the host through on the HTTPS port.
 func phaseAllows(v service.Phase, host string) bool {
-	_, ok := v.Rule(host, fixture.Port)
+	_, ok := v.Rule("tcp", host, fixture.Port)
 	return ok
 }
 
@@ -194,7 +194,7 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 	got := map[string]found{}
 	// Look up each host's secret through the entry that lets it through
 	for _, n := range []string{fixture.Host, "www." + fixture.OtherHost, "eu.api." + fixture.OtherHost, "cdn.eu.api." + fixture.OtherHost, fixture.RangeAddress, fixture.Address, fixture.ThirdHost, fixture.NewHost} {
-		rule, _ := s.Rule(config.Run, n, fixture.Port)
+		rule, _ := s.Rule(config.Run, "tcp", n, fixture.Port)
 		sec, ok := s.Secret(config.Run, rule)
 		got[n] = found{sec, ok}
 	}
@@ -222,7 +222,7 @@ func TestSnapshotHandsARangesSecretToAnAddressInIt(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Range, fixture.Secret)}, fixture.Secret+"="+fixture.TokenValue)
 	s := service.Load(h.files, h.logger())
 
-	rule, _ := s.Rule(config.Run, fixture.RangeAddress, fixture.Port)
+	rule, _ := s.Rule(config.Run, "tcp", fixture.RangeAddress, fixture.Port)
 	got, ok := s.Secret(config.Run, rule)
 
 	// Require the range's secret in the header
