@@ -1,10 +1,12 @@
 package supervise_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -15,10 +17,25 @@ import (
 // childEnv marks the test binary run as the launched program, which prints a variable and ends with a code.
 const childEnv = "O3S_LAUNCH_CHILD"
 
+// countEnv names the file in which the launched program counts its runs, failing until its third.
+const countEnv = "O3S_LAUNCH_COUNT"
+
 // TestMain runs the test binary as the launched program where the launch asks for it, and as the tests otherwise.
 func TestMain(m *testing.M) {
 	// Act as the launched program: print the carried variable and end with the code the arguments name
 	if os.Getenv(childEnv) != "" {
+		// Fail until the count file holds the given number of runs, where the launch names one
+		if count := os.Getenv(countEnv); count != "" {
+			runs, _ := os.ReadFile(count) //nolint:gosec // the test names its own count file
+			runs = append(runs, '.')
+			_ = os.WriteFile(count, runs, 0o600) //nolint:gosec // the test names its own count file
+			fmt.Printf("run %d\n", len(runs))
+			// Succeed on the third run
+			if len(runs) >= 3 {
+				os.Exit(0)
+			}
+			os.Exit(1)
+		}
 		fmt.Printf("state %s\n", os.Getenv("XDG_STATE_HOME"))
 		fmt.Fprintln(os.Stderr, "said on stderr")
 		var code int
@@ -34,7 +51,7 @@ func TestLaunchOfAServiceRunsItsBinary(t *testing.T) {
 
 	l := supervise.LaunchOf(s)
 
-	want := supervise.Launch{Output: s.Output, Env: s.Env, Binary: s.Binary, Args: s.Args()}
+	want := supervise.Launch{Output: s.Output, Env: s.Env, Binary: s.Binary, Args: s.Args(), Pause: supervise.RestartPause}
 	// Require the service's binary, arguments, variables and output
 	if diff := cmp.Diff(want, l); diff != "" {
 		t.Errorf("LaunchOf (-want +got):\n%s", diff)
@@ -46,6 +63,7 @@ func TestLaunchReadsBackFromItsFlags(t *testing.T) {
 	l := supervise.Launch{Output: fixture.StateDir + "/host.out", Env: []string{"XDG_STATE_HOME=" + fixture.StateDir, "SSL_CERT_FILE=a=b"}, Binary: fixture.Binary, Args: []string{"--home", fixture.HomeName, "--", "--env"}}
 
 	got, err := supervise.ParseLaunch(l.Flags())
+	l.Pause = supervise.RestartPause
 
 	// Require the same launch back
 	if diff := cmp.Diff(l, got); err != nil || diff != "" {
@@ -56,7 +74,7 @@ func TestLaunchReadsBackFromItsFlags(t *testing.T) {
 // The launcher turns away arguments that name no binary, or a flag it lacks.
 func TestParseLaunchRefusesArgumentsWithoutABinary(t *testing.T) {
 	// Check every malformed line
-	for _, args := range [][]string{{}, {"--output", "x"}, {"--output"}, {"--env", "NOEQUALS", "--", fixture.Binary}, {"--home", "x", "--", fixture.Binary}, {"--"}} {
+	for _, args := range [][]string{{}, {"--output", "x"}, {"--output"}, {"--", fixture.Binary}, {"--env", "NOEQUALS", "--", fixture.Binary}, {"--home", "x", "--", fixture.Binary}, {"--"}} {
 		_, err := supervise.ParseLaunch(args)
 
 		// Report a line taken as a launch
@@ -92,5 +110,50 @@ func TestLaunchRunsTheBinaryWithItsVariablesAndOutput(t *testing.T) {
 	// Require the earlier output kept and the binary's output after it
 	if got := held(t, output); got != want {
 		t.Errorf("output = %q, want %q", got, want)
+	}
+}
+
+// Keep runs the binary again after each failure, a pause apart, until it ends with success.
+func TestKeepRestartsTheBinaryAfterAFailure(t *testing.T) {
+	self, err := os.Executable()
+	// Stop when the test binary stays unknown
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	dir := t.TempDir()
+	t.Setenv(childEnv, "1")
+	t.Setenv(countEnv, filepath.Join(dir, "runs"))
+	output := filepath.Join(dir, "host.out")
+	l := supervise.Launch{Output: output, Binary: self, Pause: time.Millisecond}
+
+	code, err := l.Keep(t.Context())
+
+	// Require the success that ends the runs
+	if err != nil || code != 0 {
+		t.Errorf("Keep() = %d, %v, want 0", code, err)
+	}
+	// Require three runs, the first two failing
+	if got, want := held(t, output), "run 1\nrun 2\nrun 3\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
+	}
+}
+
+// Keep ends with the code of the last run once its context ends, rather than starting the binary again.
+func TestKeepStopsOnceItsContextEnds(t *testing.T) {
+	self, err := os.Executable()
+	// Stop when the test binary stays unknown
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv(childEnv, "1")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	l := supervise.Launch{Output: filepath.Join(t.TempDir(), "host.out"), Binary: self, Args: []string{"4"}, Pause: time.Hour}
+
+	code, err := l.Keep(ctx)
+
+	// Require an end without a second run or the pause
+	if err == nil && code == 0 {
+		t.Errorf("Keep() = %d, %v, want the end of the context", code, err)
 	}
 }

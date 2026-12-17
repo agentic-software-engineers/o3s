@@ -7,7 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
+
+// RestartPause is how long the launcher waits before it runs a binary again after a failure, as the systemd unit's
+// RestartSec does.
+const RestartPause = 5 * time.Second
 
 // ErrLaunchArgs reports launcher arguments that name no binary, or a flag the launcher lacks.
 var ErrLaunchArgs = errors.New("the launcher takes --output FILE, --env KEY=VALUE, then -- and the binary with its arguments")
@@ -23,11 +28,13 @@ type Launch struct {
 	Binary string
 	// Args are the arguments the binary runs with.
 	Args []string
+	// Pause is how long Keep waits before it runs the binary again after a failure.
+	Pause time.Duration
 }
 
 // LaunchOf is the launch of a service's host process.
 func LaunchOf(s Service) Launch {
-	return Launch{Output: s.Output, Env: s.Env, Binary: s.Binary, Args: s.Args()}
+	return Launch{Output: s.Output, Env: s.Env, Binary: s.Binary, Args: s.Args(), Pause: RestartPause}
 }
 
 // Flags are the launcher's arguments that carry the launch.
@@ -40,15 +47,15 @@ func (l Launch) Flags() []string {
 	return append(append(flags, "--", l.Binary), l.Args...)
 }
 
-// ParseLaunch reads the launch the launcher's arguments carry.
+// ParseLaunch reads the launch the launcher's arguments carry, which name the output file and the binary.
 func ParseLaunch(args []string) (Launch, error) {
-	var l Launch
+	l := Launch{Pause: RestartPause}
 	// Read each flag up to the binary
 	for i := 0; i < len(args); i += 2 {
 		// Take the binary and its arguments after the separator
 		if args[i] == "--" {
-			// Turn away a separator that names no binary
-			if i+1 >= len(args) {
+			// Turn away a separator that names no binary, or a launch without its output file
+			if i+1 >= len(args) || l.Output == "" {
 				return Launch{}, ErrLaunchArgs
 			}
 			l.Binary, l.Args = args[i+1], args[i+2:]
@@ -97,4 +104,36 @@ func (l Launch) Run(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return 0, nil
+}
+
+// Keep runs the binary until it ends with success, again after each failure a pause apart, as launchd's KeepAlive and
+// systemd's Restart=on-failure do, and hands back the code of its last run once the context ends.
+func (l Launch) Keep(ctx context.Context) (int, error) {
+	// Run the binary again while it fails and the context lasts
+	for {
+		code, err := l.Run(ctx)
+		// Hand back a binary that fails to start, a success, or a run the context ended
+		if err != nil || code == 0 || ctx.Err() != nil {
+			return code, errors.Join(err, ctx.Err())
+		}
+		t := time.NewTimer(l.Pause)
+		// Wait out the pause, or stop once the context ends
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return code, ctx.Err()
+		case <-t.C:
+		}
+	}
+}
+
+// Note appends a line to the launch's output file, for what the launcher itself has to say, which has no console.
+func (l Launch) Note(line string) {
+	out, err := os.OpenFile(l.Output, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	// Leave the note unsaid where the file fails to open
+	if err != nil {
+		return
+	}
+	defer out.Close()
+	_, _ = fmt.Fprintln(out, line)
 }
