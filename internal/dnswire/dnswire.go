@@ -13,10 +13,10 @@ import (
 
 // Sizes a UDP answer keeps to.
 const (
-	// ClassicUDP is the largest UDP answer a client takes while it leaves its size unnamed.
-	ClassicUDP = 512
-	// EDNSSize is the size an EDNS record of o3s's own names.
-	EDNSSize = 1232
+	// classicUDP is the largest UDP answer a client takes while it leaves its size unnamed.
+	classicUDP = 512
+	// ednsSize is the size an EDNS record of o3s's own names.
+	ednsSize = 1232
 )
 
 // ErrTooLong reports a message longer than a stream's two-byte length can carry.
@@ -80,7 +80,7 @@ func Fit(q, a []byte) []byte {
 	if edns {
 		_ = b.StartAdditionals()
 		var rh dnsmessage.ResourceHeader
-		_ = rh.SetEDNS0(EDNSSize, dnsmessage.RCodeSuccess, false)
+		_ = rh.SetEDNS0(ednsSize, dnsmessage.RCodeSuccess, false)
 		_ = b.OPTResource(rh, dnsmessage.OPTResource{})
 	}
 	cut, err := b.Finish()
@@ -96,7 +96,7 @@ func udpLimit(q []byte) (int, bool) {
 	var p dnsmessage.Parser
 	// Take the classic size for a query whose header fails to parse
 	if _, err := p.Start(q); err != nil {
-		return ClassicUDP, false
+		return classicUDP, false
 	}
 	_ = p.SkipAllQuestions()
 	_ = p.SkipAllAnswers()
@@ -106,11 +106,11 @@ func udpLimit(q []byte) (int, bool) {
 		h, err := p.AdditionalHeader()
 		// Take the classic size once the section ends ahead of an EDNS record
 		if err != nil {
-			return ClassicUDP, false
+			return classicUDP, false
 		}
 		// Take the size the EDNS record names, at the classic size or above
 		if h.Type == dnsmessage.TypeOPT {
-			return max(int(h.Class), ClassicUDP), true
+			return max(int(h.Class), classicUDP), true
 		}
 		_ = p.SkipAdditional()
 	}

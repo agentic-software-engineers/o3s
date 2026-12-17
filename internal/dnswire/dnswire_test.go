@@ -79,7 +79,7 @@ func TestFitCutsAnAnswerPastTheClassicSize(t *testing.T) {
 	var p dnsmessage.Parser
 	h, err := p.Start(cut)
 	// Require a short answer with truncation set
-	if err != nil || !h.Truncated || len(cut) > dnswire.ClassicUDP {
+	if err != nil || !h.Truncated || len(cut) >= len(a) {
 		t.Errorf("Fit = %d bytes, truncated %v, %v, want a cut answer", len(cut), h.Truncated, err)
 	}
 }

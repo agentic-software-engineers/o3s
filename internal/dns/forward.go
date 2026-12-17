@@ -61,12 +61,8 @@ func (s *Server) exchange(ctx context.Context, addr string, raw []byte, id uint1
 	defer c.Close()
 	deadline, _ := ctx.Deadline()
 	_ = c.SetDeadline(deadline)
-	// Hand back a query that fails to go out
-	if err := dnswire.WriteFrame(c, raw); err != nil {
-		return nil, err
-	}
-	answer, err := dnswire.ReadFrame(c)
-	// Hand back an answer that fails to arrive
+	answer, err := dnswire.Exchange(c, raw)
+	// Hand back a query that fails to go out, or an answer that fails to arrive
 	if err != nil {
 		return nil, err
 	}
