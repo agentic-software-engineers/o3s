@@ -29,11 +29,11 @@ concurrency:
 
 jobs:
   golangci-lint:
-    # lint on every host system o3s runs on
+    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-26, windows-2025]
+        runner: [ubuntu-latest, macos-26-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
     steps:
       # keep LF endings, which the formatters expect
@@ -78,8 +78,8 @@ jobs:
 
   goreleaser-sign:
     # build the macOS binaries as a release builds them, and check each carries the virtualization entitlement and runs
-    # from the oldest macOS the release names
-    runs-on: macos-26
+    # from the oldest macOS the release names, on the Intel runners the release builds on
+    runs-on: macos-26-intel
     steps:
       # check out the release config, the code and the entitlements it signs with
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
