@@ -140,6 +140,28 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 	}
 }
 
+// o3s alone turns away a range that reaches across a closed network from outside it: the schema's pattern reads where
+// a range starts, and o3s reads its width. The schema turns away only what o3s turns away as well.
+func TestO3sAloneTurnsAwayARangeAcrossAClosedOne(t *testing.T) {
+	schema := theShippedSchema(t)
+	// Hand every range to o3s and to the schema
+	for _, name := range []string{fixture.WiderThanLoopback, fixture.WiderThanStandIn} {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+			_, o3sErr := c.Allow(config.Change{Name: name})
+			host := map[string]any{"name": name, "ports": []int{fixture.Port}, "neededBy": map[string]any{"run": []string{"user"}}}
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
+
+			schemaErr := check(t, schema, data)
+
+			// Require o3s to turn the range away and the schema to take it
+			if o3sErr == nil || schemaErr != nil {
+				t.Errorf("o3s says %v, schema says %v, want o3s alone to turn it away", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
 // The schema and o3s each take a host that a phase needs, and turn away one that every phase leaves out.
 func TestTheSchemaAgreesOnPhases(t *testing.T) {
 	schema := theShippedSchema(t)
