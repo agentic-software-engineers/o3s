@@ -39,14 +39,14 @@ type field interface {
 	Keys() []key.Binding
 }
 
-// newField builds the field that asks a question of its kind.
-func newField(q menu.Question) field {
+// newField builds the field that asks a question of its kind, drawn for a dark background or a light one.
+func newField(q menu.Question, dark bool) field {
 	// Build the field of the question's kind
 	switch q.Kind {
 	case menu.Multi:
 		return newMulti(q)
 	case menu.Input, menu.Hidden:
-		return newText(q)
+		return newText(q, dark)
 	case menu.Confirm:
 		return newConfirm(q)
 	case menu.View:

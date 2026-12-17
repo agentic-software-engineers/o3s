@@ -1,7 +1,10 @@
 // Package tui shows the menu's dialogs and runs their commands in one full-screen app.
 package tui
 
-import "charm.land/lipgloss/v2"
+import (
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/lipgloss/v2"
+)
 
 // The app's one theme.
 var (
@@ -17,6 +20,32 @@ var (
 	separator = dim.Render(" / ")
 	tabOn     = lipgloss.NewStyle().Foreground(lipgloss.Color("0")).Background(accent).Bold(true)
 )
+
+// Background is the shade of the screen the app draws on.
+type Background int
+
+// The backgrounds the app draws on.
+const (
+	// TerminalBackground asks the terminal for its background as the app starts, and draws for a dark one until the
+	// terminal answers.
+	TerminalBackground Background = iota
+	// DarkBackground draws for a dark screen.
+	DarkBackground
+	// LightBackground draws for a light screen.
+	LightBackground
+)
+
+// textStyles are a text field's styles on a dark background or a light one: a steady cursor, with the prompt and the
+// cursor in ink that stands out on the background.
+func textStyles(dark bool) textinput.Styles {
+	ink := lipgloss.LightDark(dark)(lipgloss.Color("0"), lipgloss.Color("7"))
+	st := textinput.DefaultStyles(dark)
+	st.Focused.Prompt = st.Focused.Prompt.Foreground(ink)
+	st.Blurred.Prompt = st.Blurred.Prompt.Foreground(ink)
+	st.Cursor.Color = ink
+	st.Cursor.Blink = false
+	return st
+}
 
 // Sizes the screen holds to, whatever the terminal reports.
 const (

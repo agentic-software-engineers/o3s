@@ -46,6 +46,11 @@ type Config struct {
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
 	// replaced itself was at.
 	Resume menu.Answers
+	// Background is the shade the app draws for, asked of the terminal where the caller leaves it open.
+	Background Background
+	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
+	// the app.
+	Options []tea.ProgramOption
 }
 
 // Messages the app's own commands send.
@@ -89,6 +94,8 @@ type model struct {
 	failed  bool
 	width   int
 	height  int
+	// dark marks a dark background, which the fields draw for.
+	dark bool
 }
 
 // Run shows the menu until the user leaves, or until commands replaced the binary it runs, where it hands back the path
@@ -98,13 +105,17 @@ func Run(ctx context.Context, cfg Config) ([]string, error) {
 	if cfg.Exec == nil {
 		cfg.Exec = tea.ExecProcess
 	}
-	final, err := tea.NewProgram(newModel(cfg), tea.WithContext(ctx)).Run()
+	final, err := tea.NewProgram(newModel(cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
 	m, _ := final.(model)
 	return m.reopen, err
 }
 
-// Init reads the home for the first dialog.
+// Init reads the home for the first dialog, and asks the terminal for its background where the caller leaves it open.
 func (m model) Init() tea.Cmd {
+	// Ask the terminal for the background the caller leaves open
+	if m.cfg.Background == TerminalBackground {
+		return tea.Batch(m.reload(), tea.RequestBackgroundColor)
+	}
 	return m.reload()
 }
 
@@ -160,6 +171,10 @@ func (m model) busy() bool {
 
 // update follows a message in the state the app is in.
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// Draw the fields to come for the background the terminal names, the field that asks taking it below
+	if bg, isBackground := msg.(tea.BackgroundColorMsg); isBackground {
+		m.dark = bg.IsDark()
+	}
 	// Follow the message
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -229,7 +244,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	if m.carry != nil {
 		q.Default, m.carry = m.carry, nil
 	}
-	m.q, m.field, m.state, m.previewTop = q, newField(q), asking, 0
+	m.q, m.field, m.state, m.previewTop = q, newField(q, m.dark), asking, 0
 	// Ask again for the rows still on their way
 	if q.Pending() {
 		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
@@ -744,7 +759,7 @@ func (m model) keys() []key.Binding {
 
 // newModel is the app before it reads the home, opening where the configuration says.
 func newModel(cfg Config) model {
-	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot))}
+	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
 // working says that the app works, beside the spinner that turns while it does.

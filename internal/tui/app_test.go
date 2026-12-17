@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"image/color"
 	"os"
 	"os/exec"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
@@ -293,7 +296,7 @@ func TestAppShowsTheExplanationOfEveryQuestion(t *testing.T) {
 	// Ask every kind of question
 	for _, kind := range []menu.Kind{menu.Input, menu.Select, menu.Confirm} {
 		q := menu.Question{Key: "k", Kind: kind, Title: "node version", Options: []menu.Option{{Value: "lts"}}, Default: []string{"lts"}, Preview: []string{note}}
-		m := model{width: narrow, height: usualHeight, state: asking, q: q, field: newField(q)}
+		m := model{width: narrow, height: usualHeight, state: asking, q: q, field: newField(q, true)}
 
 		view := stripped(m.View().Content)
 
@@ -333,7 +336,7 @@ func aLongConfirmation() model {
 		preview = append(preview, fmt.Sprintf("  + line %02d", i))
 	}
 	q := menu.Question{Key: "apply", Kind: menu.Confirm, Title: "Apply?", Preview: preview, Summary: "Adds 4 features with 9 hosts"}
-	return model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q)}
+	return model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q, true)}
 }
 
 // A confirmation keeps its summary, its question and its answers in view however long its preview runs.
@@ -371,7 +374,7 @@ func TestAppPagesThroughALongPreview(t *testing.T) {
 // A preview that fits shows whole, free of the way to scroll it.
 func TestAppShowsAShortPreviewWhole(t *testing.T) {
 	q := menu.Question{Key: "apply", Kind: menu.Confirm, Title: "Apply?", Preview: []string{"  + line 00", "  + line 01"}, Summary: "Adds 1 feature"}
-	m := model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q)}
+	m := model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q, true)}
 
 	view := stripped(m.View().Content)
 
@@ -624,5 +627,47 @@ func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
 	// Require a next frame while working and a halt to frames once asking
 	if working == nil || asking != nil {
 		t.Errorf("next frame while working %v, while asking %v, want one and none", working != nil, asking != nil)
+	}
+}
+
+// onBackground is the app on a home with the background the caller names, after the messages arrive, asking for the
+// host to allow.
+func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
+	t.Helper()
+	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
+	m.width, m.height = usualWidth, usualHeight
+	m, _ = settle(m, m.Init())
+	m, _ = drive(m, append(msgs, keys("fir", enter, enter)...)...)
+	return m
+}
+
+// An app the caller names a light background for asks on it, and an app left to the terminal follows the background
+// the terminal names, for the field it shows and the ones after.
+func TestAppDrawsOnTheBackgroundItIsGiven(t *testing.T) {
+	light := lipgloss.Color("0")
+
+	named := onBackground(t, LightBackground)
+	told := onBackground(t, TerminalBackground, tea.BackgroundColorMsg{Color: color.White})
+
+	// Require dark ink for both on the light background
+	if diff := cmp.Diff([][]color.Color{{light, light}, {light, light}}, [][]color.Color{ink(named.field), ink(told.field)}); diff != "" {
+		t.Errorf("ink named light, told white (-want +got):\n%s", diff)
+	}
+}
+
+// The app runs on the input, the output and the size the caller hands it, as a page that embeds it does.
+func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
+	var out bytes.Buffer
+	cfg := Config{
+		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+		Background: DarkBackground,
+		Options:    []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(usualWidth, usualHeight)},
+	}
+
+	_, err := Run(t.Context(), cfg)
+
+	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
+	if err != nil || !strings.Contains(stripped(out.String()), "o3s") {
+		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
 	}
 }
