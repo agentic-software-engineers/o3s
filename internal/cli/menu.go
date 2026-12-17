@@ -48,13 +48,13 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Home:   func() menu.Home { return menuHome(ctx, cats) },
 		Start:  menu.Open(path...),
 		Resume: menu.Open(resume...),
-		Command: func(args []string) *exec.Cmd {
+		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
 			// Run every command on the home --home names, which the working folder leaves open
 			if homeName != "" {
 				args = append([]string{"--home", homeName}, args...)
 			}
 			return exec.CommandContext(ctx, self, args...)
-		},
+		}},
 	})
 	// End where the user left the menu
 	if err != nil || reopen == nil {

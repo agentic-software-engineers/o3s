@@ -26,13 +26,12 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	var ran [][]string
 	m := newModel(Config{
 		Home: func() menu.Home { return h },
-		Command: func(args []string) *exec.Cmd {
+		Runner: Process{Command: func(args []string) *exec.Cmd {
 			ran = append(ran, args)
 			return exec.CommandContext(t.Context(), "echo", append([]string{"ran"}, args...)...) //nolint:gosec // the tests echo the menu's own arguments
-		},
-		Exec: func(_ *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+		}, Exec: func(_ *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 			return func() tea.Msg { return fn(nil) }
-		},
+		}},
 	})
 	m.width, m.height = width, height
 	m, _ = settle(m, m.Init())

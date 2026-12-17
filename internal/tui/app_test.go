@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -60,7 +61,7 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	var handed []string
 	m := newModel(Config{
 		Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
-		Command: func(args []string) *exec.Cmd {
+		Runner: Process{Command: func(args []string) *exec.Cmd {
 			line := strings.Join(args, " ")
 			script, ok := scripts[line]
 			// Echo a command lacking its own script
@@ -68,11 +69,10 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 				script = "echo ran " + line
 			}
 			return exec.CommandContext(t.Context(), "sh", "-c", script)
-		},
-		Exec: func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+		}, Exec: func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 			handed = append(handed, strings.Join(cmd.Args[4:], " "))
 			return func() tea.Msg { return fn(nil) }
-		},
+		}},
 	})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
@@ -217,7 +217,8 @@ func TestAppShowsAFailure(t *testing.T) {
 // A command on the real terminal that fails leaves its own reason in the menu, which outlasts the terminal it printed on.
 func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 	m, _ := anApp(t, nil)
-	m.cfg.Exec = func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+	process, _ := m.cfg.Runner.(Process)
+	process.Exec = func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 		// Write the reason where the command is told to, as o3s does
 		for _, kv := range cmd.Env {
 			// Write into the file the menu named
@@ -227,6 +228,7 @@ func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 		}
 		return func() tea.Msg { return fn(errors.New("exit status 1")) }
 	}
+	m.cfg.Runner = process
 
 	m, _ = drive(m, keys("cage", enter, "shell", enter)...)
 
@@ -669,5 +671,39 @@ func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
 	if err != nil || !strings.Contains(stripped(out.String()), "o3s") {
 		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// recorded plays back the output and the end recorded for each command, by its arguments, as a page that shows
+// recorded runs of the menu does.
+type recorded map[string]string
+
+// Capture writes the output recorded for the command.
+func (r recorded) Capture(args []string, _ string, out io.Writer) error {
+	_, err := io.WriteString(out, r[strings.Join(args, " ")])
+	return err
+}
+
+// Terminal ends the command at once with the output recorded for it as its reason.
+func (r recorded) Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd {
+	return func() tea.Msg { return done(nil, r[strings.Join(args, " ")]) }
+}
+
+// A runner that plays back recorded results stands in for the binary, the app showing what it recorded.
+func TestAppShowsTheResultsARunnerPlaysBack(t *testing.T) {
+	m := newModel(Config{
+		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+		Background: DarkBackground,
+		Runner:     recorded{allowLine: fixture.Message + "\n"},
+	})
+	m.width, m.height = usualWidth, usualHeight
+	m, _ = settle(m, m.Init())
+
+	m, _ = drive(m, append(allowing(), enter)...)
+
+	view := stripped(m.View().Content)
+	// Require the recorded output and the success it ended in
+	if m.failed || !strings.Contains(view, fixture.Message) || !strings.Contains(view, "✓ done") {
+		t.Errorf("failed %v, view:\n%s", m.failed, view)
 	}
 }

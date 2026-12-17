@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -37,10 +36,8 @@ const (
 type Config struct {
 	// Home reads the home the menu runs in, anew for each dialog.
 	Home func() menu.Home
-	// Command builds the command line of a dialog's command, the binary's own.
-	Command func(args []string) *exec.Cmd
-	// Exec hands the terminal to a command and calls back once the command ends.
-	Exec func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd
+	// Runner runs the commands the dialogs plan.
+	Runner Runner
 	// Start are the answers the menu opens with, such as the group whose view a command named.
 	Start menu.Answers
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
@@ -101,10 +98,6 @@ type model struct {
 // Run shows the menu until the user leaves, or until commands replaced the binary it runs, where it hands back the path
 // of the group whose view the new binary opens at.
 func Run(ctx context.Context, cfg Config) ([]string, error) {
-	// Hand the terminal to a command the usual way where the caller leaves the way open
-	if cfg.Exec == nil {
-		cfg.Exec = tea.ExecProcess
-	}
 	final, err := tea.NewProgram(newModel(cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
 	m, _ := final.(model)
 	return m.reopen, err
@@ -367,17 +360,16 @@ func (m model) runNext() (tea.Model, tea.Cmd) {
 	m.queue, m.ran = m.queue[1:], m.ran+1
 	m.shown = m.shown || !c.Quiet && !c.Terminal
 	m.out.add(dim.Render("$ o3s " + echoed(c.Args)))
-	cmd := m.cfg.Command(c.Args)
 	// Hand the terminal to a command that needs it, and come back when it ends
 	if c.Terminal {
-		return m, inTerminalLeaving(cmd, m.cfg.Exec)
+		return m, m.cfg.Runner.Terminal(c.Args, func(err error, reason string) tea.Msg { return endMsg{err: err, reason: reason} })
 	}
 	stdin := ""
 	// Hand the value the dialog collected over stdin
 	if c.Stdin != nil {
 		stdin = *c.Stdin
 	}
-	m.stream = capture(cmd, stdin)
+	m.stream = capture(m.cfg.Runner, c.Args, stdin)
 	return m, m.stream.next()
 }
 
