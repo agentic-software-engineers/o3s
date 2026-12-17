@@ -10,7 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // Dir is the folder every home of the tests lives in.
@@ -38,9 +38,9 @@ func Homes() []Home {
 		{Name: "running", Home: full()},
 		{Name: "stopped", Home: stopped},
 		{Name: "empty", Home: menu.Home{Name: homes.Default, Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack("stopped"), Lookup: Lookup{}}},
-		{Name: "vm-unfinished", Home: inVM(vm.Unfinished)},
-		{Name: "vm-stopped", Home: inVM(vm.Stopped)},
-		{Name: "vm-running", Home: inVM(vm.Running)},
+		{Name: "vm-unfinished", Home: inVM(vmstate.Unfinished)},
+		{Name: "vm-stopped", Home: inVM(vmstate.Stopped)},
+		{Name: "vm-running", Home: inVM(vmstate.Running)},
 	}
 }
 
@@ -78,7 +78,7 @@ func stack(state string) []menu.Fact {
 }
 
 // inVM is a home that lives in its VM, in the state given.
-func inVM(state vm.State) menu.Home {
+func inVM(state vmstate.State) menu.Home {
 	return menu.Home{Name: homes.Default, Now: fixture.Now, VM: state, Stack: []menu.Fact{{Label: "VM", Value: string(state)}}, Lookup: Lookup{}}
 }
 

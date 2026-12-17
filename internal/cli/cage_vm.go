@@ -6,10 +6,9 @@ import (
 	"os/exec"
 
 	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 
 	"github.com/spf13/cobra"
-
-	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // show writes where the machine's VM stands.
@@ -31,7 +30,7 @@ func (m machine) start(cmd *cobra.Command) error {
 		return err
 	}
 	// Point an unfinished or absent VM at init, which makes and finishes it
-	if state == vm.Unfinished || state == vm.Absent {
+	if state == vmstate.Unfinished || state == vmstate.Absent {
 		return fmt.Errorf("the VM %s is %s, run o3s init to make it", m.name, state)
 	}
 	// Hand back a VM that fails to start, in the manager's words
@@ -75,7 +74,7 @@ func (m machine) shell(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	// Point a stopped VM at what starts it
-	if state != vm.Running {
+	if state != vmstate.Running {
 		return notRunning(m.name, state)
 	}
 	err = m.lima.Exec(cmd.Context(), m.name, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args...)
@@ -88,9 +87,9 @@ func (m machine) shell(cmd *cobra.Command, args []string) error {
 
 // notRunning names a VM that stays down, and what starts it: init for one it has yet to finish, cage start
 // otherwise.
-func notRunning(name string, state vm.State) error {
+func notRunning(name string, state vmstate.State) error {
 	// Point a VM init has yet to finish at init
-	if state == vm.Unfinished || state == vm.Absent {
+	if state == vmstate.Unfinished || state == vmstate.Absent {
 		return fmt.Errorf("the VM %s is %s, run o3s init to make it", name, state)
 	}
 	return fmt.Errorf("the VM %s is %s, start it with o3s cage start", name, state)
