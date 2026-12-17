@@ -23,7 +23,7 @@ type pane struct {
 
 // add appends a line and keeps the end in view.
 func (p *pane) add(line string) {
-	p.lines = append(p.lines, colored(line))
+	p.lines = append(p.lines, Colored(line))
 	p.fill()
 }
 
@@ -34,7 +34,7 @@ func (p *pane) redraw(line string) {
 		p.add(line)
 		return
 	}
-	p.lines[len(p.lines)-1] = colored(line)
+	p.lines[len(p.lines)-1] = Colored(line)
 	p.fill()
 }
 
@@ -120,8 +120,8 @@ func longestWord(line string) int {
 	return widest
 }
 
-// colored marks the lines that add, remove, change or warn with the theme's colors.
-func colored(line string) string {
+// Colored marks the lines that add, remove, change or warn with the theme's colors.
+func Colored(line string) string {
 	trimmed := strings.TrimLeft(line, " ")
 	// Color a line by the sign it starts with
 	switch {

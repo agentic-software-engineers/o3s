@@ -196,22 +196,22 @@ func show(out, errOut io.Writer, p update.Plan) {
 		if fc.OldTag != fc.NewTag {
 			line += fmt.Sprintf("   %s -> %s", fc.OldTag, fc.NewTag)
 		}
-		fmt.Fprintln(out, line)
+		say(out, line)
 		// Show every host the feature needs anew
 		for _, h := range fc.HostsAdded {
-			fmt.Fprintf(out, "  + %s:%s%s\n", h.Name, config.JoinPorts(registry.PortsOf(h)), buildNote(h))
+			say(out, fmt.Sprintf("  + %s:%s%s", h.Name, config.JoinPorts(registry.PortsOf(h)), buildNote(h)))
 		}
 		// Show every host the feature leaves
 		for _, name := range fc.HostsDropped {
-			fmt.Fprintf(out, "  - %s\n", name)
+			say(out, "  - "+name)
 		}
 		// Show every variable the feature brings
 		for _, e := range fc.EnvAdded {
-			fmt.Fprintf(out, "  + %s=%s\n", e.Name, e.Value)
+			say(out, fmt.Sprintf("  + %s=%s", e.Name, e.Value))
 		}
 		// Show every variable that takes another value
 		for _, e := range fc.EnvChanged {
-			fmt.Fprintf(out, "  ~ %s=%s -> %s\n", e.Name, e.Old, e.New)
+			say(out, fmt.Sprintf("  ~ %s=%s -> %s", e.Name, e.Old, e.New))
 		}
 	}
 	// Name every feature its store left as it was

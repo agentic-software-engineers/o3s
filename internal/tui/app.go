@@ -600,7 +600,7 @@ func (m model) previewLines() []string {
 	var out []string
 	// Break every line of the preview
 	for _, line := range m.q.Preview {
-		out = append(out, wrapped(colored(line), m.width)...)
+		out = append(out, wrapped(Colored(line), m.width)...)
 	}
 	return out
 }

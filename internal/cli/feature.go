@@ -90,7 +90,7 @@ func newFeatureAdd() *cobra.Command {
 				if !noPreview {
 					// Print every line of the change
 					for _, line := range lines {
-						fmt.Fprintln(out, line)
+						say(out, line)
 					}
 				}
 				fmt.Fprintf(out, "Added %s\n", s.Ref.Package())
@@ -193,7 +193,7 @@ func newFeatureRm() *cobra.Command {
 				if !noPreview {
 					// Print every line of the change
 					for _, line := range rmLines(pkg, gone) {
-						fmt.Fprintln(out, line)
+						say(out, line)
 					}
 				}
 				pkgs = append(pkgs, pkg)
@@ -285,7 +285,7 @@ func newFeatureConfigure() *cobra.Command {
 				if name == registry.StateDir {
 					continue
 				}
-				fmt.Fprintf(out, "  ~ %s %s -> %v\n", name, valueOrDefault(had, name, s.Offered), setups[0].Options[name])
+				say(out, fmt.Sprintf("  ~ %s %s -> %v", name, valueOrDefault(had, name, s.Offered), setups[0].Options[name]))
 			}
 			fmt.Fprintln(out, "Rebuild the cage to apply it")
 			return nil

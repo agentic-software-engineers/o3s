@@ -47,7 +47,7 @@ func Run(ctx context.Context, args []string, s Streams) int {
 		return exit.code
 	}
 	err = inItsVM(ctx, err)
-	fmt.Fprintf(s.Err, "error: %v\n", err)
+	say(s.Err, fmt.Sprintf("error: %v", err))
 	// Leave the error where the menu asks for it, which outlasts the terminal it printed on
 	if file := os.Getenv(tui.ErrorFileEnv); file != "" {
 		_ = os.WriteFile(file, fmt.Appendf(nil, "error: %v\n", err), 0o600) //nolint:gosec // the menu names a file it made for this run alone
@@ -95,5 +95,5 @@ func isUsage(err error) bool {
 
 // warn names something the user should know on stderr, so it stays apart from a command's output.
 func warn(w io.Writer, format string, args ...any) {
-	fmt.Fprintf(w, "warning: "+format+"\n", args...)
+	say(w, fmt.Sprintf("warning: "+format, args...))
 }
