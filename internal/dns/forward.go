@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 )
 
 // errMismatch reports an answer that belongs to another query.
@@ -59,12 +61,8 @@ func (s *Server) exchange(ctx context.Context, addr string, raw []byte, id uint1
 	defer c.Close()
 	deadline, _ := ctx.Deadline()
 	_ = c.SetDeadline(deadline)
-	// Hand back a query that fails to go out
-	if err := writeFrame(c, raw); err != nil {
-		return nil, err
-	}
-	answer, err := readFrame(c)
-	// Hand back an answer that fails to arrive
+	answer, err := dnswire.Exchange(c, raw)
+	// Hand back a query that fails to go out, or an answer that fails to arrive
 	if err != nil {
 		return nil, err
 	}

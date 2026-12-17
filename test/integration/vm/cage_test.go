@@ -24,17 +24,16 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// The folders in the VM where the guest's forward offers the cage and the builds their sockets.
-const (
-	buildSockets = "/run/o3s-build"
-	cageSockets  = "/run/o3s-cage"
-)
+// cageSockets is the folder in the VM where the guest's forward offers the cage its sockets.
+const cageSockets = "/run/o3s-cage"
 
 // resolver answers every name with the fixture's address.
 type resolver struct{}
@@ -44,11 +43,51 @@ func (resolver) LookupNetIP(context.Context, string, string) ([]netip.Addr, erro
 	return []netip.Addr{netip.MustParseAddr(fixture.Address)}, nil
 }
 
-// nameservers is an empty upstream list.
-type nameservers struct{}
+// nameservers is the upstream list, the test's own nameserver alone.
+type nameservers []string
 
-// Nameservers hands back an empty list.
-func (nameservers) Nameservers() ([]string, error) { return nil, nil }
+// Nameservers hands back the list.
+func (n nameservers) Nameservers() ([]string, error) { return n, nil }
+
+// aNameserver serves DNS over TCP for the test's lifetime, answering every address query with the fixture's address,
+// and hands back its address.
+func aNameserver(t *testing.T) string {
+	t.Helper()
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	// Stop when the listener fails to open
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		// Answer every connection until the listener closes
+		for {
+			c, err := l.Accept()
+			// Stop once the listener closes
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				q, err := dnswire.ReadFrame(c)
+				var m dnsmessage.Message
+				// Leave a query that fails to arrive or to parse
+				if err != nil || m.Unpack(q) != nil || len(m.Questions) != 1 {
+					return
+				}
+				m.Response = true
+				m.Answers = []dnsmessage.Resource{{
+					Header: dnsmessage.ResourceHeader{Name: m.Questions[0].Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 60},
+					Body:   &dnsmessage.AResource{A: netip.MustParseAddr(fixture.Address).As4()},
+				}}
+				a, _ := m.Pack()
+				_ = dnswire.WriteFrame(c, a)
+			}()
+		}
+	}()
+	return l.Addr().String()
+}
 
 // servingTheCage serves the VM's cage and its builds from the host over its vsock, allowing the fixture's host to the
 // cage and the other host to the builds, sending their traffic to a server of the test's own, and hands back what stops
@@ -87,7 +126,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 			Build:     v,
 			Log:       slog.New(slog.DiscardHandler),
 			Resolver:  resolver{},
-			Upstream:  nameservers{},
+			Upstream:  nameservers{aNameserver(t)},
 			Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, network, upstream.Listener.Addr().String())
@@ -114,11 +153,25 @@ func throughTheProxy(t *testing.T, d vm.Driver, name, host string) (string, erro
 	return throughSocket(t, d, name, path.Join(cageSockets, relay.SocketName(relay.Proxy)), host)
 }
 
-// throughTheBuildProxy asks for the host from inside the VM through the builds' proxy socket, and hands back what came
-// back.
-func throughTheBuildProxy(t *testing.T, d vm.Driver, name, host string) (string, error) {
+// captured asks for the URL from inside the VM with no proxy named, as an image build does, so the VM's capture
+// carries the lookup and the flow to the host, and hands back what came back.
+func captured(t *testing.T, d vm.Driver, name, url string) (string, error) {
 	t.Helper()
-	return throughSocket(t, d, name, path.Join(buildSockets, relay.SocketName(relay.BuildProxy)), host)
+	return guest(t, d, name, "curl", "-sSk", "--max-time", "20", url)
+}
+
+// betweenContainers serves TCP from one container of the cage's image and reaches it from a second container on
+// the same network, as a build that runs a service beside its tests does, so the flow keeps its own route past the
+// capture, and hands back what the second container printed.
+func betweenContainers(t *testing.T, d vm.Driver, name string) (string, error) {
+	t.Helper()
+	script := fmt.Sprintf(`image=$(grep -m1 -F '%[1]s:' /usr/lib/o3s/images.ref | sed 's/@.*//')
+docker network create between >/dev/null || exit 1
+trap 'docker rm -f server >/dev/null 2>&1; docker network rm between >/dev/null 2>&1' EXIT
+docker run -d --name server --network between --entrypoint sh "${image}" -c 'git init -q --bare /tmp/served.git && exec git daemon --export-all --base-path=/tmp --listen=0.0.0.0 --port=%[2]d' >/dev/null || exit 1
+docker run --rm --network between --entrypoint sh "${image}" -c 'for try in 1 2 3 4 5 6 7 8 9 10; do git ls-remote git://server:%[2]d/served.git && echo served && exit 0; sleep 1; done; exit 1'`,
+		release.CageImage, fixture.ServerPort)
+	return guest(t, d, name, "sh", "-c", script)
 }
 
 // throughSocket asks for the host from inside the VM through the proxy socket at the path, and hands back what came

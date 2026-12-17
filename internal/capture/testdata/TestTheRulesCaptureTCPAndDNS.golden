@@ -1,0 +1,16 @@
+add table ip o3s_capture
+flush table ip o3s_capture
+table ip o3s_capture {
+	chain output {
+		type nat hook output priority dstnat - 10; policy accept;
+		oifname != "o3s0" return
+		meta l4proto { tcp, udp } th dport 53 dnat to 198.18.0.1:53
+		meta l4proto tcp redirect to :15001
+	}
+	chain prerouting {
+		type nat hook prerouting priority dstnat - 10; policy accept;
+		fib daddr oifname != "o3s0" return
+		meta l4proto { tcp, udp } th dport 53 dnat to 198.18.0.1:53
+		meta l4proto tcp redirect to :15001
+	}
+}
