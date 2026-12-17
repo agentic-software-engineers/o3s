@@ -9,21 +9,7 @@ import (
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
-)
-
-// State is where a home's VM stands, as every command that shows or takes the VM reads it.
-type State string
-
-// The states a home's VM is in.
-const (
-	// Absent is a home whose VM the manager lacks, gone or yet to be made.
-	Absent State = "absent"
-	// Unfinished is a VM that o3s init started making and has yet to finish.
-	Unfinished State = "unfinished"
-	// Stopped is a finished VM at rest.
-	Stopped State = "stopped"
-	// Running is a finished VM that runs.
-	Running State = "running"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // readyFile is the file in a home's state folder that marks its VM as finished.
@@ -48,7 +34,7 @@ type Inspector interface {
 }
 
 // ReadState reads where a home's VM stands, by the VM's name and the home's, from whichever engine runs it.
-func ReadState(ctx context.Context, engine Inspector, name, home string) (State, error) {
+func ReadState(ctx context.Context, engine Inspector, name, home string) (vmstate.State, error) {
 	status, err := engine.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
 	if err != nil {
@@ -57,11 +43,11 @@ func ReadState(ctx context.Context, engine Inspector, name, home string) (State,
 	// Read the state the manager names, a VM o3s init has yet to finish read as unfinished whatever it does
 	switch {
 	case status == "Absent":
-		return Absent, nil
+		return vmstate.Absent, nil
 	case !ready(home):
-		return Unfinished, nil
+		return vmstate.Unfinished, nil
 	case strings.EqualFold(status, "Running"):
-		return Running, nil
+		return vmstate.Running, nil
 	}
-	return Stopped, nil
+	return vmstate.Stopped, nil
 }

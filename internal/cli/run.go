@@ -13,7 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // ErrUsage marks a command line with missing or malformed arguments.
@@ -78,7 +78,7 @@ func inItsVM(ctx context.Context, err error) error {
 	}
 	state, serr := m.state(ctx)
 	// Point a stopped VM at what starts or finishes it
-	if serr == nil && state != vm.Running {
+	if serr == nil && state != vmstate.Running {
 		return fmt.Errorf("this home lives in its VM: %w", notRunning(m.name, state))
 	}
 	return errors.New("this home lives in its VM, run its commands there: o3s cage shell --vm")

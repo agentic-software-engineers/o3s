@@ -10,7 +10,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // Ports as a dialog takes them, the one a host opens by default and both a host may open.
@@ -511,7 +511,7 @@ func TestSecretStateReadsSetOrEmpty(t *testing.T) {
 }
 
 // aVMHome is a folder whose home lives in its VM, the VM in the state given.
-func aVMHome(state vm.State) Home {
+func aVMHome(state vmstate.State) Home {
 	return Home{Dir: aHome.Dir, VM: state, Stack: []Fact{{Label: "VM", Value: string(state)}}, Lookup: fakeLookup{}}
 }
 
@@ -526,10 +526,10 @@ func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
 		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {shell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
 		{"stopping the VM", [][]string{{"cage"}, {stop}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "stop"}}}},
-	}.check(t, aVMHome(vm.Running))
+	}.check(t, aVMHome(vmstate.Running))
 	dialogs{
 		{"finishing the VM", [][]string{{"cage"}, {finish}}, []string{"do", "action"}, []Command{{Args: []string{"init", "--yes"}}}},
-	}.check(t, aVMHome(vm.Unfinished))
+	}.check(t, aVMHome(vmstate.Unfinished))
 }
 
 // The cage view offers what applies where the cage stands, and removing it always.
@@ -543,9 +543,9 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 	}{
 		{"a stopped stack", Home{Dir: aHome.Dir, Exists: true, Stack: []Fact{{Label: "Cage", Value: "stopped"}}}, []string{ide, shell, start, remove}},
 		{"a running stack", running, []string{ide, shell, stop, remove}},
-		{"an unfinished VM", aVMHome(vm.Unfinished), []string{finish, remove}},
-		{"a stopped VM", aVMHome(vm.Stopped), []string{start, remove}},
-		{"a running VM", aVMHome(vm.Running), []string{shell, stop, remove}},
+		{"an unfinished VM", aVMHome(vmstate.Unfinished), []string{finish, remove}},
+		{"a stopped VM", aVMHome(vmstate.Stopped), []string{start, remove}},
+		{"a running VM", aVMHome(vmstate.Running), []string{shell, stop, remove}},
 	}
 	// Check every state
 	for _, tt := range tests {
@@ -566,7 +566,7 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 // Beside a home in its VM, the main menu offers the cage alone, noting the VM's state, since the home's secrets live
 // in the VM, and the removal names the VM's disk.
 func TestAHomeInItsVMOffersItsCage(t *testing.T) {
-	h := aVMHome(vm.Running)
+	h := aVMHome(vmstate.Running)
 
 	q, _ := Next(h, nil)
 	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{"no"})

@@ -38,25 +38,28 @@ func (s stream) next() tea.Cmd {
 	return func() tea.Msg { return <-s }
 }
 
-// capture runs a command with stdout and stderr piped into a stream line by line, the value given on stdin, and its end last.
-func capture(cmd *exec.Cmd, stdin string) stream {
+// Runner runs the commands a dialog plans, each by its arguments to the binary, so the caller decides how they run,
+// as processes or as results it plays back.
+type Runner interface {
+	// Capture runs a command with the value given on stdin, writes what it prints to out, and hands back how it ended.
+	Capture(args []string, stdin string, out io.Writer) error
+	// Terminal hands the terminal to a command and calls back with how it ended and the reason it left for failing.
+	Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd
+}
+
+// capture runs a command through the runner with the value given on stdin, its output passed into a stream line by
+// line and its end last.
+func capture(r Runner, args []string, stdin string) stream {
 	s := make(stream, 64)
-	r, w := io.Pipe()
-	cmd.Stdin = strings.NewReader(stdin)
-	cmd.Stdout, cmd.Stderr = w, w
+	pr, pw := io.Pipe()
+	done := make(chan error, 1)
 	go func() {
-		// Report a command that fails to start
-		if err := cmd.Start(); err != nil {
-			s <- endMsg{err: err}
-			return
-		}
-		done := make(chan error, 1)
-		go func() {
-			err := cmd.Wait()
-			_ = w.Close()
-			done <- err
-		}()
-		lines := bufio.NewScanner(r)
+		err := r.Capture(args, stdin, pw)
+		_ = pw.Close()
+		done <- err
+	}()
+	go func() {
+		lines := bufio.NewScanner(pr)
 		lines.Split(splitLines)
 		told, redraw := false, false
 		// Pass every line on as it comes, a line after a carriage return redrawing the one before, until the command
@@ -94,19 +97,41 @@ func splitLines(data []byte, atEOF bool) (int, []byte, error) {
 	return 0, nil, nil
 }
 
-// inTerminalLeaving runs a command on the real terminal and keeps the reason it gives for failing.
-func inTerminalLeaving(cmd *exec.Cmd, hand func(*exec.Cmd, tea.ExecCallback) tea.Cmd) tea.Cmd {
+// Process runs each command as a process of the binary.
+type Process struct {
+	// Command builds the command line of a dialog's command, the binary's own.
+	Command func(args []string) *exec.Cmd
+	// Exec hands the terminal to a command and calls back once the command ends, the program's own way where it is
+	// left empty.
+	Exec func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd
+}
+
+// Capture runs the command's process with the value given on stdin, its output and its errors written to out.
+func (p Process) Capture(args []string, stdin string, out io.Writer) error {
+	cmd := p.Command(args)
+	cmd.Stdin = strings.NewReader(stdin)
+	cmd.Stdout, cmd.Stderr = out, out
+	return cmd.Run()
+}
+
+// Terminal runs the command's process on the real terminal and keeps the reason it gives for failing.
+func (p Process) Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd {
+	hand, cmd := p.Exec, p.Command(args)
+	// Hand the terminal over the program's own way where the caller leaves it open
+	if hand == nil {
+		hand = tea.ExecProcess
+	}
 	file, err := os.CreateTemp("", "o3s-error-*")
 	// Run the command as before where the handoff is out of reach
 	if err != nil {
-		return hand(inTerminal(cmd), func(err error) tea.Msg { return endMsg{err: err} })
+		return hand(inTerminal(cmd), func(err error) tea.Msg { return done(err, "") })
 	}
 	_ = file.Close()
 	cmd.Env = append(cmd.Environ(), ErrorFileEnv+"="+file.Name())
 	return hand(inTerminal(cmd), func(err error) tea.Msg {
 		data, _ := os.ReadFile(file.Name())
 		_ = os.Remove(file.Name())
-		return endMsg{err: err, reason: strings.TrimSpace(string(data))}
+		return done(err, strings.TrimSpace(string(data)))
 	})
 }
 

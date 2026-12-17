@@ -10,6 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // errExit carries the exit code of a command that ran in the VM and failed, so o3s fails with it too.
@@ -49,7 +50,7 @@ func managed(r homes.Record) (machine, error) {
 }
 
 // state reads where the machine's VM stands.
-func (m machine) state(ctx context.Context) (vm.State, error) {
+func (m machine) state(ctx context.Context) (vmstate.State, error) {
 	return vm.ReadState(ctx, m.lima, m.name, m.home)
 }
 

@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
+	"image/color"
 	"strconv"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
@@ -133,8 +135,8 @@ func TestTextStartsFromItsDefault(t *testing.T) {
 	ports := menu.Question{Key: "ports", Kind: menu.Input, Title: "Ports", Default: []string{strconv.Itoa(fixture.Port)}}
 	value := menu.Question{Key: "value", Kind: menu.Hidden, Title: "Value", Default: []string{fixture.SecretValue}}
 
-	_, kept := press(newText(ports), enter)
-	f, typedValue := press(newText(value), keys("abc", enter)...)
+	_, kept := press(newText(ports, true), enter)
+	f, typedValue := press(newText(value, true), keys("abc", enter)...)
 
 	// Require the default kept, and the hidden value typed alone
 	if diff := cmp.Diff([][]string{{strconv.Itoa(fixture.Port)}, {"abc"}}, [][]string{kept.values, typedValue.values}); diff != "" {
@@ -208,8 +210,8 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 		return "1 host", nil
 	}}
 
-	bad, held := press(newText(q), keys("bad!", enter)...)
-	good, taken := press(newText(q), keys(fixture.Host, enter)...)
+	bad, held := press(newText(q, true), keys("bad!", enter)...)
+	good, taken := press(newText(q, true), keys(fixture.Host, enter)...)
 
 	// Require the bad line held with its rule named, and the good one taken with its reading
 	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, paneLines)), "✗ \"bad!\" is not a host name") {
@@ -223,7 +225,7 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	if view := stripped(good.View(usualWidth, paneLines)); !strings.Contains(view, "e.g. "+fixture.Host) {
 		t.Errorf("view lacks the example:\n%s", view)
 	}
-	reading, _ := press(newText(q), keys(fixture.Host)...)
+	reading, _ := press(newText(q, true), keys(fixture.Host)...)
 	// Require the reading named while the line holds
 	if view := stripped(reading.View(usualWidth, paneLines)); !strings.Contains(view, "✓ 1 host") {
 		t.Errorf("view lacks the reading:\n%s", view)
@@ -363,7 +365,7 @@ func TestListSaysWhatTheHighlightedOptionIs(t *testing.T) {
 func TestTextCompletesToASuggestion(t *testing.T) {
 	q := menu.Question{Key: "option:version", Kind: menu.Input, Title: "version", Suggestions: []string{fixture.MinorTag, fixture.FloatingTag}}
 
-	_, r := press(newText(q), append(typed(fixture.FloatingTag[:2]), tea.KeyPressMsg{Code: tea.KeyTab}, enter)...)
+	_, r := press(newText(q, true), append(typed(fixture.FloatingTag[:2]), tea.KeyPressMsg{Code: tea.KeyTab}, enter)...)
 
 	// Require the whole value the start completed to
 	if !cmp.Equal([]string{fixture.FloatingTag}, r.values) {
@@ -501,4 +503,26 @@ func first(view string) string {
 		}
 	}
 	return ""
+}
+
+// ink is the color a text field draws its prompt and its cursor in.
+func ink(f field) []color.Color {
+	st := f.(text).input.Styles()
+	return []color.Color{st.Focused.Prompt.GetForeground(), st.Cursor.Color}
+}
+
+// A text field draws its prompt and its cursor to stand out on the background it is drawn on, and follows the
+// background the terminal names once it names one.
+func TestTextStandsOutOnItsBackground(t *testing.T) {
+	q := menu.Question{Key: "name", Kind: menu.Input, Title: "Name"}
+	light, dark := lipgloss.Color("0"), lipgloss.Color("7")
+
+	onDark := ink(newText(q, true))
+	onLight := ink(newText(q, false))
+	followed, _ := press(newText(q, true), tea.BackgroundColorMsg{Color: color.White})
+
+	// Require light ink on a dark background and dark ink on a light one, the field following the terminal
+	if diff := cmp.Diff([][]color.Color{{dark, dark}, {light, light}, {light, light}}, [][]color.Color{onDark, onLight, ink(followed)}); diff != "" {
+		t.Errorf("ink on dark, light, and after the terminal named white (-want +got):\n%s", diff)
+	}
 }

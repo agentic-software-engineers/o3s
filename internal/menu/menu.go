@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // Home is what the menu knows about the home it runs in when it starts, and where it asks the stores.
@@ -19,7 +19,7 @@ type Home struct {
 	// Exists marks a folder that holds a home already.
 	Exists bool
 	// VM is where the VM of a home that lives in one stands, and empty for a home on this machine.
-	VM vm.State
+	VM vmstate.State
 	// Now is the moment the menu reads the home at, which end times count from.
 	Now     time.Time
 	Hosts   []config.Host

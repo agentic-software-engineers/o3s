@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // toStdout is the folder argument that hands the logs over as a tar archive on stdout, as docker cp does with -.
@@ -107,7 +108,7 @@ func vmLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 		return err
 	}
 	// Point a VM that stays down at what starts it, its logs kept inside
-	if state != vm.Running {
+	if state != vmstate.Running {
 		return notRunning(m.name, state)
 	}
 	// Hand back a folder for the VM's part that fails to appear

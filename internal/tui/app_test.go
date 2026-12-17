@@ -1,8 +1,11 @@
 package tui
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"image/color"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -10,6 +13,7 @@ import (
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
@@ -57,7 +61,7 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	var handed []string
 	m := newModel(Config{
 		Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
-		Command: func(args []string) *exec.Cmd {
+		Runner: Process{Command: func(args []string) *exec.Cmd {
 			line := strings.Join(args, " ")
 			script, ok := scripts[line]
 			// Echo a command lacking its own script
@@ -65,11 +69,10 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 				script = "echo ran " + line
 			}
 			return exec.CommandContext(t.Context(), "sh", "-c", script)
-		},
-		Exec: func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+		}, Exec: func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 			handed = append(handed, strings.Join(cmd.Args[4:], " "))
 			return func() tea.Msg { return fn(nil) }
-		},
+		}},
 	})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
@@ -214,7 +217,8 @@ func TestAppShowsAFailure(t *testing.T) {
 // A command on the real terminal that fails leaves its own reason in the menu, which outlasts the terminal it printed on.
 func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 	m, _ := anApp(t, nil)
-	m.cfg.Exec = func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+	process, _ := m.cfg.Runner.(Process)
+	process.Exec = func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 		// Write the reason where the command is told to, as o3s does
 		for _, kv := range cmd.Env {
 			// Write into the file the menu named
@@ -224,6 +228,7 @@ func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 		}
 		return func() tea.Msg { return fn(errors.New("exit status 1")) }
 	}
+	m.cfg.Runner = process
 
 	m, _ = drive(m, keys("cage", enter, "shell", enter)...)
 
@@ -293,7 +298,7 @@ func TestAppShowsTheExplanationOfEveryQuestion(t *testing.T) {
 	// Ask every kind of question
 	for _, kind := range []menu.Kind{menu.Input, menu.Select, menu.Confirm} {
 		q := menu.Question{Key: "k", Kind: kind, Title: "node version", Options: []menu.Option{{Value: "lts"}}, Default: []string{"lts"}, Preview: []string{note}}
-		m := model{width: narrow, height: usualHeight, state: asking, q: q, field: newField(q)}
+		m := model{width: narrow, height: usualHeight, state: asking, q: q, field: newField(q, true)}
 
 		view := stripped(m.View().Content)
 
@@ -333,7 +338,7 @@ func aLongConfirmation() model {
 		preview = append(preview, fmt.Sprintf("  + line %02d", i))
 	}
 	q := menu.Question{Key: "apply", Kind: menu.Confirm, Title: "Apply?", Preview: preview, Summary: "Adds 4 features with 9 hosts"}
-	return model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q)}
+	return model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q, true)}
 }
 
 // A confirmation keeps its summary, its question and its answers in view however long its preview runs.
@@ -371,7 +376,7 @@ func TestAppPagesThroughALongPreview(t *testing.T) {
 // A preview that fits shows whole, free of the way to scroll it.
 func TestAppShowsAShortPreviewWhole(t *testing.T) {
 	q := menu.Question{Key: "apply", Kind: menu.Confirm, Title: "Apply?", Preview: []string{"  + line 00", "  + line 01"}, Summary: "Adds 1 feature"}
-	m := model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q)}
+	m := model{width: usualWidth, height: usualHeight, state: asking, q: q, field: newField(q, true)}
 
 	view := stripped(m.View().Content)
 
@@ -624,5 +629,81 @@ func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
 	// Require a next frame while working and a halt to frames once asking
 	if working == nil || asking != nil {
 		t.Errorf("next frame while working %v, while asking %v, want one and none", working != nil, asking != nil)
+	}
+}
+
+// onBackground is the app on a home with the background the caller names, after the messages arrive, asking for the
+// host to allow.
+func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
+	t.Helper()
+	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
+	m.width, m.height = usualWidth, usualHeight
+	m, _ = settle(m, m.Init())
+	m, _ = drive(m, append(msgs, keys("fir", enter, enter)...)...)
+	return m
+}
+
+// An app the caller names a light background for asks on it, and an app left to the terminal follows the background
+// the terminal names, for the field it shows and the ones after.
+func TestAppDrawsOnTheBackgroundItIsGiven(t *testing.T) {
+	light := lipgloss.Color("0")
+
+	named := onBackground(t, LightBackground)
+	told := onBackground(t, TerminalBackground, tea.BackgroundColorMsg{Color: color.White})
+
+	// Require dark ink for both on the light background
+	if diff := cmp.Diff([][]color.Color{{light, light}, {light, light}}, [][]color.Color{ink(named.field), ink(told.field)}); diff != "" {
+		t.Errorf("ink named light, told white (-want +got):\n%s", diff)
+	}
+}
+
+// The app runs on the input, the output and the size the caller hands it, as a page that embeds it does.
+func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
+	var out bytes.Buffer
+	cfg := Config{
+		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+		Background: DarkBackground,
+		Options:    []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(usualWidth, usualHeight)},
+	}
+
+	_, err := Run(t.Context(), cfg)
+
+	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
+	if err != nil || !strings.Contains(stripped(out.String()), "o3s") {
+		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// recorded plays back the output and the end recorded for each command, by its arguments, as a page that shows
+// recorded runs of the menu does.
+type recorded map[string]string
+
+// Capture writes the output recorded for the command.
+func (r recorded) Capture(args []string, _ string, out io.Writer) error {
+	_, err := io.WriteString(out, r[strings.Join(args, " ")])
+	return err
+}
+
+// Terminal ends the command at once with the output recorded for it as its reason.
+func (r recorded) Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd {
+	return func() tea.Msg { return done(nil, r[strings.Join(args, " ")]) }
+}
+
+// A runner that plays back recorded results stands in for the binary, the app showing what it recorded.
+func TestAppShowsTheResultsARunnerPlaysBack(t *testing.T) {
+	m := newModel(Config{
+		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+		Background: DarkBackground,
+		Runner:     recorded{allowLine: fixture.Message + "\n"},
+	})
+	m.width, m.height = usualWidth, usualHeight
+	m, _ = settle(m, m.Init())
+
+	m, _ = drive(m, append(allowing(), enter)...)
+
+	view := stripped(m.View().Content)
+	// Require the recorded output and the success it ended in
+	if m.failed || !strings.Contains(view, fixture.Message) || !strings.Contains(view, "✓ done") {
+		t.Errorf("failed %v, view:\n%s", m.failed, view)
 	}
 }
