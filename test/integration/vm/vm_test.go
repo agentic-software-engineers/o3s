@@ -82,6 +82,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	built, builtErr := captured(t, d, name, "https://"+fixture.OtherHost+"/")
 	unbuilt, unbuiltErr := captured(t, d, name, "https://"+fixture.Host+"/")
 	literal, literalErr := captured(t, d, name, "https://"+fixture.Address+"/")
+	beside, besideErr := betweenContainers(t, d, name)
 	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
@@ -135,6 +136,10 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// the builds lack refused
 	if builtErr != nil || built != fixture.Reply || unbuiltErr == nil || literalErr == nil {
 		t.Errorf("captured: the builds' host %q, %v, the cage's host %q, %v, an address %q, %v, want %q and two refusals", built, builtErr, unbuilt, unbuiltErr, literal, literalErr, fixture.Reply)
+	}
+	// Require a flow between two containers on one network served on its own route, past the capture
+	if besideErr != nil || !strings.HasSuffix(beside, "served\n") {
+		t.Errorf("between containers = %v\n%s\nwant the flow served", besideErr, beside)
 	}
 	// Require the host's dns to answer the cage, an unlisted name as missing
 	if dnsErr != nil || missing != dnsmessage.RCodeNameError {

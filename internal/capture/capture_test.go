@@ -22,11 +22,14 @@ import (
 
 // proxy stands in for the host's proxy on a TCP listener of its own, so a tunnel passes half-closes on: it records
 // the target of every tunnel, refuses the targets the test names, and echoes what flows through the tunnels it opens.
+// A target the test names as speaking first sends the message and ends its side, then hands what it hears to heard.
 type proxy struct {
-	mu      sync.Mutex
-	asked   []string
-	refused map[string]bool
-	addr    string
+	mu          sync.Mutex
+	asked       []string
+	refused     map[string]bool
+	speaksFirst map[string]bool
+	heard       chan string
+	addr        string
 }
 
 // listen opens the stand-in proxy's listener for the test's lifetime.
@@ -70,7 +73,7 @@ func (p *proxy) serve(c net.Conn) {
 	}
 	p.mu.Lock()
 	p.asked = append(p.asked, req.Method+" "+req.Host)
-	refused := p.refused[req.Host]
+	refused, first := p.refused[req.Host], p.speaksFirst[req.Host]
 	p.mu.Unlock()
 	// Refuse a target the test names
 	if refused {
@@ -78,6 +81,14 @@ func (p *proxy) serve(c net.Conn) {
 		return
 	}
 	_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\n\r\n")
+	// Speak first and end this side, then hand on what the flow still sends
+	if first {
+		_, _ = io.WriteString(c, fixture.Message)
+		_ = c.(*net.TCPConn).CloseWrite()
+		heard, _ := io.ReadAll(r)
+		p.heard <- string(heard)
+		return
+	}
 	_, _ = io.Copy(c, r)
 	_ = c.(*net.TCPConn).CloseWrite()
 }
@@ -201,6 +212,35 @@ func TestStreamsTunnelAFlowToARealAddress(t *testing.T) {
 	// Require the tunnel named by the address and the bytes back through it
 	if want := []string{"CONNECT " + fixture.Address + ":22"}; got != fixture.Message || !slices.Equal(p.targets(), want) {
 		t.Errorf("echo %q, proxy asked %q, want %q", got, p.targets(), want)
+	}
+}
+
+// A flow whose far side ends first still carries what the flow sends after that.
+func TestStreamsCarryAFlowOnAfterTheFarSideEnds(t *testing.T) {
+	origin := netip.AddrPortFrom(netip.MustParseAddr(fixture.Address), 22)
+	p := &proxy{speaksFirst: map[string]bool{origin.String(): true}, heard: make(chan string, 1)}
+	c, _ := aCapture(t, p, &origin)
+	var d net.Dialer
+	conn, err := d.DialContext(t.Context(), "tcp", serveStreams(t, c))
+	// Stop when the connection fails to open
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+
+	greeting, _ := io.ReadAll(conn)
+	_, _ = io.WriteString(conn, fixture.Message)
+	_ = conn.(*net.TCPConn).CloseWrite()
+
+	// Require the far side's message first and the flow's message at the far side after it ended
+	select {
+	case heard := <-p.heard:
+		if string(greeting) != fixture.Message || heard != fixture.Message {
+			t.Errorf("flow read %q, far side heard %q, want %q both ways", greeting, heard, fixture.Message)
+		}
+	case <-time.After(5 * time.Second):
+		t.Errorf("far side heard nothing, want %q", fixture.Message)
 	}
 }
 

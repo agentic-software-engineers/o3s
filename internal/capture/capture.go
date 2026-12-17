@@ -118,14 +118,23 @@ func (c *Capture) carry(ctx context.Context, conn net.Conn) {
 		return
 	}
 	defer up.Close()
-	go func() {
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		_, _ = io.Copy(up, conn)
-		// Pass the end of the input on as a half-close where the connection allows it
-		if cw, ok := up.(closeWriter); ok {
-			_ = cw.CloseWrite()
-		}
-	}()
+		closeWrite(up)
+	})
 	_, _ = io.Copy(conn, r)
+	closeWrite(conn)
+	wg.Wait()
+}
+
+// closeWrite passes the end of one direction on as a half-close where the connection allows it, so the other
+// direction carries on until its own end.
+func closeWrite(c net.Conn) {
+	// Half-close a connection that can end its writing side alone
+	if cw, ok := c.(closeWriter); ok {
+		_ = cw.CloseWrite()
+	}
 }
 
 // target names the host a destination address stands for, counted as a flow until done is called, or the address

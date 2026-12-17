@@ -17,24 +17,27 @@ const (
 	StreamPort = 15001
 	// DNSPort is the port of the capture's DNS server on the gate's address.
 	DNSPort = 53
+	// Link is the dummy link that holds the gate's address and the namespace's default route, so every flow bound
+	// out of the namespace leads through it.
+	Link = "o3s0"
 )
 
-// rulesTemplate is the capture's own nftables table: every TCP flow and DNS query the namespace sends out, or routes
-// from a container on one of its bridges, goes to the capture, apart from what stays inside the namespace. The table
-// is flushed and filled in one transaction, so a capture that starts again replaces its rules whole.
+// rulesTemplate is the capture's own nftables table: every TCP flow and DNS query whose route leads out the capture's
+// link goes to the capture, whether the namespace sends it or routes it from a container on one of its bridges.
+// Traffic to the namespace itself and to its containers keeps its own route. The table is flushed and filled in one
+// transaction, so a capture that starts again replaces its rules whole.
 var rulesTemplate = template.Must(template.New("rules").Parse(`add table ip o3s_capture
 flush table ip o3s_capture
 table ip o3s_capture {
 	chain output {
 		type nat hook output priority dstnat - 10; policy accept;
-		fib daddr type local return
+		oifname != "{{.Link}}" return
 		meta l4proto { tcp, udp } th dport 53 dnat to {{.DNS}}
 		meta l4proto tcp redirect to :{{.Stream}}
 	}
 	chain prerouting {
 		type nat hook prerouting priority dstnat - 10; policy accept;
-		iifname "lo" return
-		fib daddr type local return
+		fib daddr oifname != "{{.Link}}" return
 		meta l4proto { tcp, udp } th dport 53 dnat to {{.DNS}}
 		meta l4proto tcp redirect to :{{.Stream}}
 	}
@@ -46,8 +49,9 @@ func Rules() []byte {
 	var b bytes.Buffer
 	_ = rulesTemplate.Execute(&b, struct {
 		DNS    string
+		Link   string
 		Stream string
-	}{netip.AddrPortFrom(fakeip.Gate, DNSPort).String(), strconv.Itoa(StreamPort)})
+	}{netip.AddrPortFrom(fakeip.Gate, DNSPort).String(), Link, strconv.Itoa(StreamPort)})
 	return b.Bytes()
 }
 

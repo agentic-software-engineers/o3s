@@ -27,6 +27,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -157,6 +158,20 @@ func throughTheProxy(t *testing.T, d vm.Driver, name, host string) (string, erro
 func captured(t *testing.T, d vm.Driver, name, url string) (string, error) {
 	t.Helper()
 	return guest(t, d, name, "curl", "-sSk", "--max-time", "20", url)
+}
+
+// betweenContainers serves TCP from one container of the cage's image and reaches it from a second container on
+// the same network, as a build that runs a service beside its tests does, so the flow keeps its own route past the
+// capture, and hands back what the second container printed.
+func betweenContainers(t *testing.T, d vm.Driver, name string) (string, error) {
+	t.Helper()
+	script := fmt.Sprintf(`image=$(grep -m1 -F '%[1]s:' /usr/lib/o3s/images.ref | sed 's/@.*//')
+docker network create between >/dev/null || exit 1
+trap 'docker rm -f server >/dev/null 2>&1; docker network rm between >/dev/null 2>&1' EXIT
+docker run -d --name server --network between --entrypoint sh "${image}" -c 'git init -q --bare /tmp/served.git && exec git daemon --export-all --base-path=/tmp --listen=0.0.0.0 --port=%[2]d' >/dev/null || exit 1
+docker run --rm --network between --entrypoint sh "${image}" -c 'for try in 1 2 3 4 5 6 7 8 9 10; do git ls-remote git://server:%[2]d/served.git && echo served && exit 0; sleep 1; done; exit 1'`,
+		release.CageImage, fixture.ServerPort)
+	return guest(t, d, name, "sh", "-c", script)
 }
 
 // throughSocket asks for the host from inside the VM through the proxy socket at the path, and hands back what came

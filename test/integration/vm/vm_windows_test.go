@@ -59,6 +59,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
 	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
 	built, builtErr := captured(t, d, name, "https://"+fixture.OtherHost+"/")
+	beside, besideErr := betweenContainers(t, d, name)
 	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
@@ -95,6 +96,10 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	// Require the VM read as running, stopped, running again and absent, in turn
 	if got := []string{running, after, again, gone}; strings.Join(got, " ") != "Running Stopped Running Absent" || stopErr != nil || deleteErr != nil {
 		t.Errorf("Status through the VM's life = %v, Stop() = %v, Delete() = %v, want Running Stopped Running Absent", got, stopErr, deleteErr)
+	}
+	// Require a flow between two containers on one network served on its own route, past the capture
+	if besideErr != nil || !strings.HasSuffix(beside, "served\n") {
+		t.Errorf("between containers = %v\n%s\nwant the flow served", besideErr, beside)
 	}
 	// Require the guest's user over SSH on Hyper-V sockets
 	if userErr != nil || strings.TrimSpace(user) != "ubuntu" {
