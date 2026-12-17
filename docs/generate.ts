@@ -12,6 +12,7 @@ type Schema = {
   description?: string
   enum?: unknown[]
   examples?: unknown[]
+  "x-refused-examples"?: unknown[]
   items?: Schema
   maximum?: number
   minItems?: number
@@ -100,7 +101,7 @@ function limits(node: Schema, each = ""): Rules {
   const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
   const patterns: [string, string, string[]][] = [
     ...matches.map((n, i): [string, string, string[]] => [label(`${each}${i ? "or matches" : "matches"}`), n.pattern!, (n.examples ?? []).map(String)]),
-    ...(node.not?.pattern ? [[label(`${each}never matches`), node.not.pattern, (node.not.examples ?? []).map(String)] as [string, string, string[]]] : []),
+    ...(node.not?.pattern ? [[label(`${each}never matches`), node.not.pattern, (node["x-refused-examples"] ?? []).map(String)] as [string, string, string[]]] : []),
   ]
   const own = { rows: rows.filter(([set]) => set).map(([, name, value]) => [name, value()]), patterns }
   // Carry on to the values an array holds

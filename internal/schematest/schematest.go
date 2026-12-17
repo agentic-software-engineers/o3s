@@ -14,8 +14,8 @@ import (
 
 // Examples names every way the schema's examples fall short: a pattern without an example, an example that misses
 // its pattern or meets the pattern it stays apart from, and an example the fixture set holds nowhere. A pattern a
-// value stays apart from holds examples of the values it refuses, each meeting it and taken by the value's own
-// pattern. A description that names a concrete value, an address, a range, a size or a path, falls short as well.
+// value stays apart from, in a not that keeps to validation alone, comes with x-refused-examples beside it, each
+// meeting it and taken by the value's own pattern. A description that names a concrete value, an address, a range, a size or a path, falls short as well.
 func Examples(schema []byte) ([]string, error) {
 	var doc any
 	// Stop at a schema that holds invalid JSON
@@ -30,7 +30,7 @@ func Examples(schema []byte) ([]string, error) {
 	var faults []string
 	walk(doc, "", func(path string, node map[string]any) {
 		faults = append(faults, check(path, node, known)...)
-		faults = append(faults, refusals(path, node)...)
+		faults = append(faults, refusals(path, node, known)...)
 		faults = append(faults, prose(path, node)...)
 	})
 	return faults, nil
@@ -62,11 +62,19 @@ func walk(doc any, path string, visit func(string, map[string]any)) {
 // check names the faults of one object's examples, for an object that holds a pattern.
 func check(path string, node map[string]any, known map[string]bool) []string {
 	pattern, ok := node["pattern"].(string)
-	// Look only at objects that hold a pattern
+	// Look only at objects that hold a pattern, a pattern to stay apart from keeping to validation alone
 	if !ok {
 		return nil
 	}
 	examples, _ := node["examples"].([]any)
+	// Turn away examples inside a not, whose annotations JSON Schema drops, and leave its refused examples to the object
+	// around it
+	if strings.HasSuffix(path, "/not") {
+		if len(examples) > 0 {
+			return []string{fmt.Sprintf("%s: examples inside a not, whose annotations JSON Schema drops, belong in %s beside it", path, refusedKey)}
+		}
+		return nil
+	}
 	// Ask for at least one example beside every pattern
 	if len(examples) == 0 {
 		return []string{fmt.Sprintf("%s: pattern %s has no example", path, pattern)}
@@ -95,19 +103,28 @@ func check(path string, node map[string]any, known map[string]bool) []string {
 	return faults
 }
 
-// refusals names the faults of an object's pattern to stay apart from: a refused example the value's own patterns
-// refuse already, and an example of the value's own that the refusal meets.
-func refusals(path string, node map[string]any) []string {
-	not, ok := node["not"].(map[string]any)
-	p, hasPattern := not["pattern"].(string)
+// refusedKey names the values a pattern to stay apart from refuses, beside the not, which keeps to validation alone.
+const refusedKey = "x-refused-examples"
+
+// refusals names the faults of an object's pattern to stay apart from: a pattern without refused examples, a refused
+// example the pattern misses, one the value's own patterns refuse already or the fixture set holds nowhere, and an
+// example of the value's own that the pattern meets.
+func refusals(path string, node map[string]any, known map[string]bool) []string {
+	not, _ := node["not"].(map[string]any)
+	p, ok := not["pattern"].(string)
 	// Look only at objects that stay apart from a pattern
-	if !ok || !hasPattern {
+	if !ok {
 		return nil
 	}
 	avoid, err := regexp.Compile(p)
-	// Leave a pattern Go reads apart from the schema to the check of the refusal itself
+	// Name a pattern Go reads apart from the schema
 	if err != nil {
-		return nil
+		return []string{fmt.Sprintf("%s/not: pattern %s: %v", path, p, err)}
+	}
+	refused, _ := node[refusedKey].([]any)
+	// Ask for at least one refused example beside every pattern to stay apart from
+	if len(refused) == 0 {
+		return []string{fmt.Sprintf("%s: pattern %s it stays apart from has no refused example", path, p)}
 	}
 	own := []map[string]any{node}
 	// Read the value's patterns from its branches where it names some
@@ -137,12 +154,22 @@ func refusals(path string, node map[string]any) []string {
 			}
 		}
 	}
-	refused, _ := not["examples"].([]any)
-	// Ask of every refused example that the value's own patterns take it, so it shows what the refusal adds
+	// Hold every refused example to the refusal, to the value's own patterns and to the fixture set
 	for _, e := range refused {
 		s, ok := e.(string)
-		if ok && len(takes) > 0 && !slices.ContainsFunc(takes, func(re *regexp.Regexp) bool { return re.MatchString(s) }) {
+		// Name a refused example of another type, which the docs print as text alone
+		if !ok {
+			faults = append(faults, fmt.Sprintf("%s: refused example %v names a value other than a string", path, e))
+			continue
+		}
+		if !avoid.MatchString(s) {
+			faults = append(faults, fmt.Sprintf("%s: refused example %q misses pattern %s it stays apart from", path, s, avoid))
+		}
+		if len(takes) > 0 && !slices.ContainsFunc(takes, func(re *regexp.Regexp) bool { return re.MatchString(s) }) {
 			faults = append(faults, fmt.Sprintf("%s: refused example %q is one the pattern refuses already", path, s))
+		}
+		if !known[s] {
+			faults = append(faults, fmt.Sprintf("%s: refused example %q is a value the fixture set holds nowhere", path, s))
 		}
 	}
 	return faults

@@ -48,7 +48,8 @@
             "type": "string",
             "pattern": "^[^/]",
             "examples": ["o3s/settings.json"],
-            "not": { "pattern": "(^|/)\\.\\.(/|$)", "examples": ["../o3s/settings.json"] }
+            "not": { "pattern": "(^|/)\\.\\.(/|$)" },
+            "x-refused-examples": ["../o3s/settings.json"]
           },
           "description": {
             "description": "What the file is for.",
@@ -65,7 +66,8 @@
             "type": "string",
             "pattern": "^/",
             "examples": ["/etc/example/settings.json"],
-            "not": { "pattern": "\\$\\{stateDir\\}", "examples": ["/srv/${stateDir}/settings.json"] }
+            "not": { "pattern": "\\$\\{stateDir\\}" },
+            "x-refused-examples": ["/srv/${stateDir}/settings.json"]
           }
         }
       }
