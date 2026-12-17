@@ -3,6 +3,7 @@
 package capsule
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -124,12 +125,13 @@ func ReadDatagram(r Reader) ([]byte, error) {
 			return nil, err
 		}
 		// Pass over a capsule of another type
-		if typ != Datagram || len(value) == 0 {
+		if typ != Datagram {
 			continue
 		}
-		// Hand back the payload of the default context, its context ID a single zero byte
-		if value[0] == 0 {
-			return value[1:], nil
+		payload := bytes.NewReader(value)
+		// Hand back the payload of the default context, its context ID a varint in any spelling
+		if id, err := ReadVarint(payload); err == nil && id == 0 {
+			return value[len(value)-payload.Len():], nil
 		}
 	}
 }

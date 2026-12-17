@@ -66,16 +66,17 @@ func TestDatagramsPassThroughCapsules(t *testing.T) {
 	}
 }
 
-// A reader passes over capsules of other types and datagrams of other contexts, as RFC 9297 and RFC 9298 ask.
+// A reader passes over capsules of other types and datagrams of other contexts, as RFC 9297 and RFC 9298 ask, and
+// reads the default context in any varint spelling.
 func TestReadDatagramPassesOverWhatItLeavesAside(t *testing.T) {
 	var b bytes.Buffer
 	_ = capsule.Write(&b, 0x2a, []byte(fixture.Host))
 	_ = capsule.Write(&b, capsule.Datagram, append([]byte{0x02}, fixture.Host...))
-	_ = capsule.WriteDatagram(&b, []byte(fixture.Message))
+	_ = capsule.Write(&b, capsule.Datagram, append([]byte{0x40, 0x00}, fixture.Message...))
 
 	got, err := capsule.ReadDatagram(bufio.NewReader(&b))
 
-	// Require the datagram of the default context alone
+	// Require the datagram of the default context alone, its context spelled in two bytes
 	if err != nil || string(got) != fixture.Message {
 		t.Errorf("ReadDatagram() = %q, %v, want %q", got, err, fixture.Message)
 	}
