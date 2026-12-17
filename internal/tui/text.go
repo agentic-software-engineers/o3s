@@ -103,3 +103,8 @@ func (t text) Keys() []key.Binding {
 	}
 	return []key.Binding{keyContinue, keyCancel}
 }
+
+// Fit leaves the field as it is, since it shows every line it has.
+func (t text) Fit(_, _ int) field {
+	return t
+}

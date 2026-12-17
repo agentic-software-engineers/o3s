@@ -193,6 +193,27 @@ func (v view) carry(k tea.KeyPressMsg, l *list) (field, result, tea.Cmd) {
 // empty.
 func (v view) View(width, height int) string {
 	t, l := v.current()
+	lines := v.above(width)
+	// Say what the tab holds while it is empty
+	if len(t.Options) == 0 {
+		return strings.Join(append(lines, "", t.Empty), "\n")
+	}
+	lines = append(lines, l.view(width, height-lipgloss.Height(strings.Join(lines, "\n")))...)
+	return strings.Join(lines, "\n")
+}
+
+// Fit keeps the window of the tab in view where the user scrolled it, within the room below the lines above its rows.
+func (v view) Fit(width, height int) field {
+	v.lists = slices.Clone(v.lists)
+	_, l := v.current()
+	l.settle(height - lipgloss.Height(strings.Join(v.above(width), "\n")))
+	return v
+}
+
+// above draws the tabs, what the tab in view holds and the search box, the lines above its rows, and leaves the
+// search box out of a tab without rows.
+func (v view) above(width int) []string {
+	t, l := v.current()
 	var lines []string
 	// Draw the tab bar where the view has several tabs
 	if len(v.q.Tabs) > 1 {
@@ -216,13 +237,11 @@ func (v view) View(width, height int) string {
 	if t.About != "" {
 		lines = append(lines, dim.Render(cut(t.About, width)))
 	}
-	// Say what the tab holds while it is empty
-	if len(t.Options) == 0 {
-		return strings.Join(append(lines, "", t.Empty), "\n")
+	// Frame the search above the rows of a tab that has them
+	if len(t.Options) > 0 {
+		lines = append(lines, v.search(l, width))
 	}
-	lines = append(lines, v.search(l, width))
-	lines = append(lines, l.view(width, height-len(lines)-2)...)
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // search draws the framed search box, with what the user typed or the hint to search.

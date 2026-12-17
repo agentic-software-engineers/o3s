@@ -61,13 +61,25 @@ func (m multi) Update(msg tea.Msg) (field, result, tea.Cmd) {
 
 // View draws the title, the filter once typed, and the options with their marks.
 func (m multi) View(width, height int) string {
+	lines := m.above(width)
+	lines = append(lines, m.view(width, height-len(lines))...)
+	return strings.Join(lines, "\n")
+}
+
+// Fit keeps the options' window where the user scrolled it, within the room below the lines above them.
+func (m multi) Fit(width, height int) field {
+	m.settle(height - len(m.above(width)))
+	return m
+}
+
+// above draws the title and the filter once typed, the lines above the options.
+func (m multi) above(width int) []string {
 	lines := heading(m.q, width)
 	// Show the filter once the user types
 	if m.filter != "" {
 		lines = append(lines, dim.Render("  ⌕ ")+m.filter)
 	}
-	lines = append(lines, m.view(width, height-len(lines))...)
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // Keys are the keys of a multi-select.

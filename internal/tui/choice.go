@@ -67,6 +67,19 @@ func (c choice) filters() bool {
 
 // View draws the title, the facts of a detail, the filter once typed, and the options.
 func (c choice) View(width, height int) string {
+	lines := c.above(width)
+	lines = append(lines, c.view(width, height-len(lines))...)
+	return strings.Join(lines, "\n")
+}
+
+// Fit keeps the options' window where the user scrolled it, within the room below the lines above them.
+func (c choice) Fit(width, height int) field {
+	c.settle(height - len(c.above(width)))
+	return c
+}
+
+// above draws the title, the facts of a detail and the filter once typed, the lines above the options.
+func (c choice) above(width int) []string {
 	lines := heading(c.q, width)
 	// Show a detail's facts above what the user can do
 	if len(c.q.Facts) > 0 {
@@ -78,8 +91,7 @@ func (c choice) View(width, height int) string {
 	if c.filter != "" {
 		lines = append(lines, dim.Render("  ⌕ ")+c.filter)
 	}
-	lines = append(lines, c.view(width, height-len(lines))...)
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // Keys are the keys of a choice.
