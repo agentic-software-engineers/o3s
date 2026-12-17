@@ -117,7 +117,7 @@
           ]
         },
         "ports": {
-          "description": "The TCP ports the cage may reach on this host.",
+          "description": "The ports the cage may reach on this host, over TCP, and over UDP as well where udp opens them.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -127,6 +127,10 @@
           "description": "The name of the secret the proxy injects for this host, whose value lives outside the cage.",
           "type": "string",
           "pattern": "^[A-Z_][A-Z0-9_]*$"
+        },
+        "udp": {
+          "description": "Opens the host's ports to UDP as well, such as for QUIC, which the proxy carries as CONNECT-UDP.",
+          "type": "boolean"
         }
       },
       "dependentRequired": { "inject": ["secret"] }

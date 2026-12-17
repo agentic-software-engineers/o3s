@@ -16,6 +16,8 @@ const (
 	Inward = "inward"
 	// Misdirected turns away a request for another host inside the tunnel of a host with a secret.
 	Misdirected = "misdirected"
+	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
+	Sealed = "sealed"
 )
 
 // The rule types, which say whether a rule lets an ask through or turns it away.
@@ -103,9 +105,9 @@ func target(host string, port int, addr string) *Endpoint {
 	return &Endpoint{Hostname: host, IP: addr, Port: port}
 }
 
-// connect is the event of a tunnel the cage asks for, once the proxy decided it: opened on the address it connected
-// to, refused where a rule turned it away, and failed where the host stayed out of reach.
-func connect(p config.Phase, from, host string, port int, addr string, v Verdict) Event {
+// connect is the event of a tunnel over the network, tcp or udp, the cage asks for, once the proxy decided it: opened
+// on the address it connected to, refused where a rule turned it away, and failed where the host stayed out of reach.
+func connect(p config.Phase, from, network, host string, port int, addr string, v Verdict) Event {
 	activity := activityOpen
 	// Record a turned away tunnel as refused
 	if !v.Allowed {
@@ -122,7 +124,7 @@ func connect(p config.Phase, from, host string, port int, addr string, v Verdict
 		SrcEndpoint:    source(p, from),
 		DstEndpoint:    target(host, port, addr),
 		ProxyEndpoint:  &Endpoint{SvcName: string(sides[p].proxy)},
-		ConnectionInfo: &Connection{DirectionID: directionOutbound, ProtocolName: "tcp"},
+		ConnectionInfo: &Connection{DirectionID: directionOutbound, ProtocolName: network},
 	}
 	return decided(e, p, v, profileNetworkProxy, profileSecurityControl)
 }

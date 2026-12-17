@@ -98,9 +98,9 @@ type View struct {
 	phase  Phase
 }
 
-// Rule hands back the entry that lets the host through on the port in the phase.
-func (v View) Rule(host string, port int) (string, bool) {
-	return v.config.Rule(v.phase, host, port)
+// Rule hands back the entry that lets the host through on the port over the network in the phase.
+func (v View) Rule(network, host string, port int) (string, bool) {
+	return v.config.Rule(v.phase, network, host, port)
 }
 
 // NameRule hands back the entry that holds the name in the phase.

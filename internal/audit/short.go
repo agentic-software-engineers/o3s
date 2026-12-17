@@ -21,7 +21,7 @@ func short(e Event) string {
 	// Render each class in its own words
 	switch e.ClassUID {
 	case classNetwork:
-		return "NET:" + netActivities[e.ActivityID] + " " + verdict(e) + " " + from(e) + hostPort(e.DstEndpoint) + tags(e)
+		return "NET:" + netActivities[e.ActivityID] + " " + verdict(e) + " " + from(e) + hostPort(e.DstEndpoint) + datagrams(e) + tags(e)
 	case classHTTP:
 		u := e.HTTPRequest.URL
 		return "HTTP:" + e.HTTPRequest.Method + " " + verdict(e) + " " + from(e) + e.HTTPRequest.Method + " " + link(u) + tags(e)
@@ -59,6 +59,15 @@ func hostPort(ep *Endpoint) string {
 		host = ep.IP
 	}
 	return net.JoinHostPort(host, strconv.Itoa(ep.Port))
+}
+
+// datagrams marks a tunnel that carries UDP after its host and port, as /udp.
+func datagrams(e Event) string {
+	// Mark the tunnel of datagrams
+	if e.ConnectionInfo != nil && e.ConnectionInfo.ProtocolName == "udp" {
+		return "/udp"
+	}
+	return ""
 }
 
 // link spells a URL, its port left out where the scheme takes it anyway.

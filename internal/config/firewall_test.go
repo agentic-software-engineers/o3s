@@ -286,6 +286,31 @@ func TestNameRuleReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
 	}
 }
 
+// A host lets datagrams through only where its entry opens UDP, on the ports it lists, while streams pass either way.
+func TestRuleLetsDatagramsThroughWhereTheEntryOpensUDP(t *testing.T) {
+	run := config.NeededBy{Run: []string{"user"}}
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, UDP: true, NeededBy: run}, config.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: run})
+	tests := []struct {
+		network, host string
+		port          int
+		want          string
+	}{
+		{"udp", fixture.Host, fixture.Port, fixture.Host},
+		{"tcp", fixture.Host, fixture.Port, fixture.Host},
+		{"udp", fixture.Host, fixture.OtherPort, ""},
+		{"udp", fixture.OtherHost, fixture.Port, ""},
+		{"tcp", fixture.OtherHost, fixture.Port, fixture.OtherHost},
+	}
+	// Check every network, host and port
+	for _, tt := range tests {
+		got, ok := c.Rule(config.Run, tt.network, tt.host, tt.port)
+		// Report an entry other than the one that opens the network
+		if got != tt.want || ok != (tt.want != "") {
+			t.Errorf("Rule(%s, %s, %d) = %q, %v, want %q", tt.network, tt.host, tt.port, got, ok, tt.want)
+		}
+	}
+}
+
 // The entry that lets a host through is the one a test names, its own name or the wildcard above it.
 func TestRuleNamesTheEntryThatLetsAHostThrough(t *testing.T) {
 	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}, config.Host{Name: fixture.OtherWildcard, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
@@ -300,7 +325,7 @@ func TestRuleNamesTheEntryThatLetsAHostThrough(t *testing.T) {
 	}
 	// Check every host and port
 	for _, tt := range tests {
-		got, ok := c.Rule(config.Run, tt.host, tt.port)
+		got, ok := c.Rule(config.Run, "tcp", tt.host, tt.port)
 		// Report an entry other than the one that covers the host
 		if got != tt.want || ok != (tt.want != "") {
 			t.Errorf("Rule(%s, %d) = %q, %v, want %q", tt.host, tt.port, got, ok, tt.want)
@@ -334,7 +359,7 @@ func TestRuleNamesTheNarrowestRangeThatHoldsAnAddress(t *testing.T) {
 	// Check every host and port
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, ok := c.Rule(config.Run, tt.host, tt.port)
+			got, ok := c.Rule(config.Run, "tcp", tt.host, tt.port)
 
 			// Report an entry other than the narrowest that holds the host
 			if got != tt.want || ok != (tt.want != "") {
@@ -405,7 +430,7 @@ func TestRuleNamesTheClosestNameEntry(t *testing.T) {
 	// Check every host
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, ok := c.Rule(config.Run, tt.host, fixture.Port)
+			got, ok := c.Rule(config.Run, "tcp", tt.host, fixture.Port)
 
 			// Report an entry other than the closest that covers the host
 			if got != tt.want || !ok {

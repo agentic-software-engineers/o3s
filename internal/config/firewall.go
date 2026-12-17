@@ -203,21 +203,21 @@ func (c *Config) index(name string) int {
 	return slices.IndexFunc(c.Hosts, func(h Host) bool { return spelling(h.Name) == want })
 }
 
-// Allows reports whether the allowlist lets a host through on a port in a phase, a name by its own entry or a wildcard
-// above it, and an address by a range that holds it.
+// Allows reports whether the allowlist lets a host's streams through on a port in a phase, a name by its own entry or a
+// wildcard above it, and an address by a range that holds it.
 func (c *Config) Allows(p Phase, host string, port int) bool {
-	_, ok := c.Rule(p, host, port)
+	_, ok := c.Rule(p, "tcp", host, port)
 	return ok
 }
 
-// Rule hands back the entry that lets a host through on a port in a phase, the closest of those that cover it: a
-// name's own entry, then the nearest wildcard above it, and the narrowest address or range that holds an address. It
-// reports whether one does.
-func (c *Config) Rule(p Phase, host string, port int) (string, bool) {
+// Rule hands back the entry that lets a host through on a port in a phase over the network, tcp or udp, the closest
+// of those that cover it: a name's own entry, then the nearest wildcard above it, and the narrowest address or range
+// that holds an address. It reports whether one does.
+func (c *Config) Rule(p Phase, network, host string, port int) (string, bool) {
 	addr, err := netip.ParseAddr(host)
 	return c.closest(func(h Host) int {
-		// Pass over an entry the phase leaves out or that keeps the port shut
-		if !h.Needed(p) || !slices.Contains(h.Ports, port) {
+		// Pass over an entry the phase leaves out, that keeps the port shut, or that keeps datagrams out
+		if !h.Needed(p) || !slices.Contains(h.Ports, port) || network == "udp" && !h.UDP {
 			return -1
 		}
 		// Match an address by the ranges alone, an IPv4-mapped one by the address it wraps
