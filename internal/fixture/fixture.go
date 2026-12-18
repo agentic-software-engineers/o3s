@@ -128,6 +128,8 @@ const (
 	StandInRange = "198.18.0.0/15"
 	// WiderThanStandIn is a range that holds StandInRange.
 	WiderThanStandIn = "198.0.0.0/8"
+	// WiderThanLoopback is a range that holds LoopbackRange and starts outside it.
+	WiderThanLoopback = "64.0.0.0/2"
 	// EveryAddress is the range that holds every IPv4 address.
 	EveryAddress = "0.0.0.0/0"
 	// ThisNetwork is the first range EveryAddress holds that no rule opens.
@@ -217,6 +219,10 @@ const (
 	ManagedTarget = "/etc/example/settings.json"
 	// ManagedContent is the file that holds ManagedFile's content, relative to the feature's folder.
 	ManagedContent = "o3s/settings.json"
+	// EscapingContent is a content file that climbs out of the feature's folder.
+	EscapingContent = "../o3s/settings.json"
+	// StateDirTarget is an absolute target that names the state dir, which moves with the home.
+	StateDirTarget = "/srv/${stateDir}/settings.json"
 )
 
 // Repositories a project clones.
@@ -399,6 +405,7 @@ func Env() map[string]string {
 		"STAND_IN_ADDRESS":    StandInAddress,
 		"STAND_IN_RANGE":      StandInRange,
 		"WIDER_THAN_STAND_IN": WiderThanStandIn,
+		"WIDER_THAN_LOOPBACK": WiderThanLoopback,
 		"EVERY_ADDRESS":       EveryAddress,
 		"THIS_NETWORK":        ThisNetwork,
 		"PRIVATE_ADDRESS":     PrivateAddress,
@@ -430,6 +437,8 @@ func Env() map[string]string {
 		"MANAGED_FILE":        ManagedFile,
 		"MANAGED_TARGET":      ManagedTarget,
 		"MANAGED_CONTENT":     ManagedContent,
+		"ESCAPING_CONTENT":    EscapingContent,
+		"STATE_DIR_TARGET":    StateDirTarget,
 		"REPO":                Repo,
 		"OTHER_REPO":          OtherRepo,
 		"NESTED_REPO":         NestedRepo,

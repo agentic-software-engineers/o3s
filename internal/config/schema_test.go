@@ -14,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/schematest"
 )
 
 // theShippedSchema compiles the schema every home receives.
@@ -83,25 +84,31 @@ func TestTheSchemaAcceptsWhatO3sWrites(t *testing.T) {
 func TestTheSchemaAgreesWithO3s(t *testing.T) {
 	schema := theShippedSchema(t)
 	changes := map[string]config.Change{
-		"domain":                {Name: fixture.Host},
-		"wildcard":              {Name: fixture.OtherWildcard},
-		"address":               {Name: fixture.Address},
-		"range":                 {Name: fixture.Range},
-		"range of one":          {Name: fixture.Address + "/32"},
-		"range past its first":  {Name: fixture.RangeAddress + "/24"},
-		"uppercase host":        {Name: "Example.com"},
-		"wildcard in a label":   {Name: "api.*.example.com"},
-		"IPv6 address":          {Name: "::1"},
-		"range past 32 bits":    {Name: "192.0.2.0/33"},
-		"octet past 255":        {Name: "256.0.0.1"},
-		"digits as top level":   {Name: "example.123"},
-		"digits leading a name": {Name: "1example.com"},
-		"port zero":             {Name: fixture.Host, Ports: []int{0}},
-		"port past the range":   {Name: fixture.Host, Ports: []int{65536}},
-		"lowercase secret":      {Name: fixture.Subdomain, Secret: "example_token"},
-		"unknown inject site":   {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cookie"}},
-		"inject with a secret":  {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"header", "body"}},
-		"inject alone":          {Name: fixture.Subdomain, Inject: []string{"header"}},
+		"domain":                 {Name: fixture.Host},
+		"wildcard":               {Name: fixture.OtherWildcard},
+		"address":                {Name: fixture.Address},
+		"range":                  {Name: fixture.Range},
+		"range of one":           {Name: fixture.Address + "/32"},
+		"range past its first":   {Name: fixture.RangeAddress + "/24"},
+		"uppercase host":         {Name: "Example.com"},
+		"wildcard in a label":    {Name: "api.*.example.com"},
+		"IPv6 address":           {Name: "::1"},
+		"loopback address":       {Name: fixture.LoopbackAddress},
+		"metadata address":       {Name: fixture.MetadataAddress},
+		"stand-in address":       {Name: fixture.StandInAddress},
+		"every address":          {Name: fixture.EveryAddress},
+		"private address":        {Name: fixture.PrivateAddress},
+		"digits leading a label": {Name: "0." + fixture.Host},
+		"range past 32 bits":     {Name: "192.0.2.0/33"},
+		"octet past 255":         {Name: "256.0.0.1"},
+		"digits as top level":    {Name: "example.123"},
+		"digits leading a name":  {Name: "1example.com"},
+		"port zero":              {Name: fixture.Host, Ports: []int{0}},
+		"port past the range":    {Name: fixture.Host, Ports: []int{65536}},
+		"lowercase secret":       {Name: fixture.Subdomain, Secret: "example_token"},
+		"unknown inject site":    {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cookie"}},
+		"inject with a secret":   {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"header", "body"}},
+		"inject alone":           {Name: fixture.Subdomain, Inject: []string{"header"}},
 	}
 	// Hand every change to o3s and to the schema
 	for name, ch := range changes {
@@ -128,6 +135,28 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 			// Require both to agree on the change
 			if (o3sErr == nil) != (schemaErr == nil) {
 				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
+// o3s alone turns away a range that reaches across a closed network from outside it: the schema's pattern reads where
+// a range starts, and o3s reads its width. The schema turns away only what o3s turns away as well.
+func TestO3sAloneTurnsAwayARangeAcrossAClosedOne(t *testing.T) {
+	schema := theShippedSchema(t)
+	// Hand every range to o3s and to the schema
+	for _, name := range []string{fixture.WiderThanLoopback, fixture.WiderThanStandIn} {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+			_, o3sErr := c.Allow(config.Change{Name: name})
+			host := map[string]any{"name": name, "ports": []int{fixture.Port}, "neededBy": map[string]any{"run": []string{"user"}}}
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
+
+			schemaErr := check(t, schema, data)
+
+			// Require o3s to turn the range away and the schema to take it
+			if o3sErr == nil || schemaErr != nil {
+				t.Errorf("o3s says %v, schema says %v, want o3s alone to turn it away", o3sErr, schemaErr)
 			}
 		})
 	}
@@ -389,5 +418,25 @@ func TestTheSchemaAgreesOnResources(t *testing.T) {
 				t.Errorf("schema on %s = %v, want taken %v", resources, err, want)
 			}
 		})
+	}
+}
+
+// Every pattern in the schema shows examples from the fixture set that fit it, which the docs print beside it.
+func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
+	data, err := os.ReadFile("../home/stack/o3s.schema.json")
+	// Stop when the stack lacks a schema
+	if err != nil {
+		t.Fatalf("Setup: read the shipped schema: %v", err)
+	}
+
+	faults, err := schematest.Examples(data)
+
+	// Stop when the schema stays unread
+	if err != nil {
+		t.Fatalf("Examples: %v", err)
+	}
+	// Report every example that falls short
+	for _, f := range faults {
+		t.Error(f)
 	}
 }

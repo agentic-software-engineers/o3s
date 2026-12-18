@@ -48,7 +48,8 @@
           "expires": {
             "description": "When the host closes, in UTC with whole seconds. The host process stops admitting it at that moment, and o3s firewall prune removes it afterwards.",
             "type": "string",
-            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "examples": ["2006-01-02T16:04:05Z"]
           }
         }
       }
@@ -73,9 +74,10 @@
           "minimum": 1
         },
         "memory": {
-          "description": "The memory the cage may use, swap included, in whole MiB or GiB like 8GiB, at most as much as the machine offers.",
+          "description": "The memory the cage may use, swap included, in whole MiB or GiB, at most as much as the machine offers.",
           "type": "string",
-          "pattern": "^[1-9][0-9]*(MiB|GiB)$"
+          "pattern": "^[1-9][0-9]*(MiB|GiB)$",
+          "examples": ["2GiB"]
         }
       }
     },
@@ -88,7 +90,7 @@
         "required": ["id"],
         "properties": {
           "id": {
-            "description": "A feature collection, like ghcr.io/devcontainers/features.",
+            "description": "A feature collection, by its registry path.",
             "type": "string",
             "minLength": 1
           }
@@ -109,12 +111,14 @@
           "items": { "enum": ["body", "header", "query"] }
         },
         "name": {
-          "description": "A domain, a wildcard like *.example.com that covers every subdomain, an IPv4 address, or an IPv4 range like 192.0.2.0/24 that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or 198.18.0.0/15, which stay closed under every rule. A private or special-use network, such as 10.0.0.0/8, opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
+          "description": "A domain, a wildcard that covers every subdomain, an IPv4 address, or an IPv4 range that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or the range of addresses o3s stands in for names with, which stay closed under every rule. A private or special-use network opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
           "type": "string",
           "anyOf": [
-            { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$" },
-            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$" }
-          ]
+            { "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$", "examples": ["example.com", "*.example.org"] },
+            { "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}(/(3[0-2]|[12]?[0-9]))?$", "examples": ["192.0.2.1", "198.51.100.0/24", "10.0.0.5"] }
+          ],
+          "not": { "pattern": "^(0|127|169\\.254|198\\.1[89])(\\.[0-9]+)+(/[0-9]+)?$" },
+          "x-refused-examples": ["127.0.0.1", "169.254.169.254", "198.18.0.1"]
         },
         "ports": {
           "description": "The ports the cage may reach on this host, over TCP, and over UDP as well where udp opens them.",
@@ -126,7 +130,8 @@
         "secret": {
           "description": "The name of the secret the proxy injects for this host, whose value lives outside the cage.",
           "type": "string",
-          "pattern": "^[A-Z_][A-Z0-9_]*$"
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "examples": ["EXAMPLE_TOKEN"]
         },
         "udp": {
           "description": "Opens the host's ports to UDP as well, such as for QUIC, which the proxy carries as CONNECT-UDP.",

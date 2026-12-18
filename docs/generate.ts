@@ -11,6 +11,8 @@ type Schema = {
   dependentRequired?: Record<string, string[]>
   description?: string
   enum?: unknown[]
+  examples?: unknown[]
+  "x-refused-examples"?: unknown[]
   items?: Schema
   maximum?: number
   minItems?: number
@@ -81,9 +83,10 @@ function type(node: Schema): string {
   return node.type ?? (node.enum ? typeof node.enum[0] : "")
 }
 
-type Rules = { rows: string[][]; patterns: string[][] }
+type Rules = { rows: string[][]; patterns: [string, string, string[]][] }
 
-// limits gathers what a value may be as table rows, and its patterns apart, prefixed for the values an array holds
+// limits gathers what a value may be as table rows, and its patterns apart with the examples that match each, prefixed
+// for the values an array holds
 function limits(node: Schema, each = ""): Rules {
   const s = (n: number) => (n > 1 ? "s" : "")
   const rows: [unknown, string, () => string][] = [
@@ -94,11 +97,12 @@ function limits(node: Schema, each = ""): Rules {
     [node.minItems || node.uniqueItems, "Items", () => list([...(node.minItems ? [`at least ${node.minItems}`] : []), ...(node.uniqueItems ? ["unique"] : [])], "and")],
     [node.minProperties, "Properties", () => `at least ${node.minProperties}`],
   ]
-  const matches = [...(node.pattern ? [node.pattern] : []), ...(node.anyOf ?? []).flatMap((n) => (n.pattern ? [n.pattern] : []))]
-  const patterns: string[][] = [
-    ...matches.map((p, i) => [`${each ? "Each " : ""}${i ? "or matches" : "matches"}`, p]),
-    ...(node.not?.pattern ? [[`${each ? "Each " : ""}never matches`, node.not.pattern]] : []),
-  ].map(([label, p]) => [label.charAt(0).toUpperCase() + label.slice(1), p])
+  const matches = [node, ...(node.anyOf ?? [])].filter((n) => n.pattern)
+  const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+  const patterns: [string, string, string[]][] = [
+    ...matches.map((n, i): [string, string, string[]] => [label(`${each}${i ? "or matches" : "matches"}`), n.pattern!, (n.examples ?? []).map(String)]),
+    ...(node.not?.pattern ? [[label(`${each}never matches`), node.not.pattern, (node["x-refused-examples"] ?? []).map(String)] as [string, string, string[]]] : []),
+  ]
   const own = { rows: rows.filter(([set]) => set).map(([, name, value]) => [name, value()]), patterns }
   // Carry on to the values an array holds
   if (node.type === "array" && node.items && !named(node.items)) {
@@ -132,8 +136,12 @@ function fields(object: Schema, file: string, path = ""): string[] {
       ],
     )
     lines.push("", `### ${code(at)}`, "", text(prop.description), "", facts)
-    // Show every pattern whole in a block of its own, named by what it asks of the value
-    for (const [label, pattern] of patterns) lines.push("", `${label}:`, "", "```text", pattern, "```")
+    // Show every pattern whole in a block of its own, named by what it asks of the value, after a block of the values
+    // it takes or, for a pattern the value stays apart from, the values it refuses
+    for (const [label, pattern, examples] of patterns) {
+      const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
+      lines.push("", `${kind}:`, "", "```text", ...examples, "```", "", `${label}:`, "", "```text", pattern, "```")
+    }
     // Open the object the property holds
     if (prop.type === "object") lines.push(...fields(prop, file, at))
     // Open the objects an array holds, unless they make a definition of their own

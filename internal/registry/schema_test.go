@@ -3,6 +3,7 @@ package registry_test
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/schematest"
 )
 
 // theFeatureSchema compiles the schema a feature's o3s metadata follows, loading the schemas it refers to by their path
@@ -131,7 +133,7 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 	schema := theFeatureSchema(t)
 	metadata := map[string]map[string]any{
-		"content file above the folder":   {"files": []any{with(aFile(), "contentFile", "../"+fixture.ManagedContent)}},
+		"content file above the folder":   {"files": []any{with(aFile(), "contentFile", fixture.EscapingContent)}},
 		"content file from the root":      {"files": []any{with(aFile(), "contentFile", "/"+fixture.ManagedContent)}},
 		"empty name":                      {"run": []any{with(aHost(), "name", "")}},
 		"host name outside the allowlist": {"build": []any{with(aHost(), "name", "bad host!")}},
@@ -139,7 +141,7 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"port past the range":             {"run": []any{with(aHost(), "ports", []int{65536})}},
 		"port zero":                       {"run": []any{with(aHost(), "ports", []int{0})}},
 		"relative target":                 {"files": []any{with(aFile(), "target", strings.TrimPrefix(fixture.ManagedTarget, "/"))}},
-		"target in the state dir":         {"files": []any{with(aFile(), "target", "${stateDir}/"+fixture.ManagedFile)}},
+		"target in the state dir":         {"files": []any{with(aFile(), "target", fixture.StateDirTarget)}},
 		"unknown key in a file":           {"files": []any{with(aFile(), "extra", true)}},
 		"unknown key in a host":           {"run": []any{with(aHost(), "extra", true)}},
 		"unknown key in a variable":       {"env": []any{with(aVariable(), "extra", true)}},
@@ -157,5 +159,25 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 				t.Errorf("schema accepts %s", data)
 			}
 		})
+	}
+}
+
+// Every pattern in the schema shows examples from the fixture set that fit it, which the docs print beside it.
+func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
+	data, err := os.ReadFile("feature.schema.json")
+	// Stop when the package lacks its schema
+	if err != nil {
+		t.Fatalf("Setup: read the feature schema: %v", err)
+	}
+
+	faults, err := schematest.Examples(data)
+
+	// Stop when the schema stays unread
+	if err != nil {
+		t.Fatalf("Examples: %v", err)
+	}
+	// Report every example that falls short
+	for _, f := range faults {
+		t.Error(f)
 	}
 }
