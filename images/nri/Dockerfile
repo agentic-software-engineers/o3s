@@ -18,7 +18,7 @@
 #        cmd/o3s-nri, internal/home/stack/compose.yaml, .github/workflows/publish.yaml
 
 # Build the plugin on the build machine for the platform the image runs on
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:cf40e1b34de12ac6ed54971f02603801f1ae6071e4cf469d34af8b5f7ac5be3b AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
