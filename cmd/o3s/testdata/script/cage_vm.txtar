@@ -1,7 +1,21 @@
-# cage start starts the default home's finished VM, named o3s, from any folder
+# A finished home whose VM this system's own engine runs, stopped
+home --engine $ENGINE o3s
+env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
+exec o3s init
+rm $WORK/vm.log
+exec o3s cage stop
+stdout '^Stopped the VM o3s$'
+
+# cage start starts the default home's VM from any folder, hands it the home's files, and has the o3s there start the
+# cage
+mkdir $WORK/elsewhere
+cd $WORK/elsewhere
 exec o3s cage start
-stdout '^The VM o3s runs$'
-grep 'LIMA_HOME=\S+/\.local/share/o3s/vm --tty=false --log-format=json start o3s$' $WORK/limactl.log
+stdout '^Starting the VM o3s$'
+stdout '^The cage runs in the VM o3s$'
+grep '^start o3s$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage start$' $WORK/vm.log
 
 # A command in the VM runs with its exit code passed on
 exec o3s cage shell --vm -- echo inside
@@ -9,17 +23,19 @@ stdout '^inside$'
 ! exec o3s cage shell --vm -- sh -c 'exit 7'
 [exec:sh] ! stderr 'error'
 
-# cage shell on a home in its VM opens the cage through the o3s the VM runs
+# cage shell opens the cage through the o3s the VM runs
 exec o3s cage shell
-grep '^o3s cage shell$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage shell$' $WORK/vm.log
 
-# cage ide opens a home's cage in its VM through the SSH entry o3s writes for the VM, which the user's config includes
+# cage ide opens the cage through the SSH entry o3s writes for the VM, with the VM's own key, which the user's config
+# includes
 exec o3s cage ide
 stdout '^Opening the home o3s in the cage$'
 grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+o3s/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
 grep '^Host o3s$' $WORK/.local/state/o3s/ssh/o3s.config
 grep '^  ProxyCommand ".+" ssh-proxy o3s$' $WORK/.local/state/o3s/ssh/o3s.config
-grep '^  UserKnownHostsFile ".+/\.local/share/o3s/vm/o3s/ssh\.known_hosts"$' $WORK/.local/state/o3s/ssh/o3s.config
+grep '^  IdentityFile ".+/\.local/share/o3s/vm/o3s/ssh/key"$' $WORK/.local/state/o3s/ssh/o3s.config
+grep '^  UserKnownHostsFile ".+/\.local/share/o3s/vm/o3s/ssh/known_hosts"$' $WORK/.local/state/o3s/ssh/o3s.config
 grep '^Include ".+/\.local/state/o3s/ssh/\*\.config"$' $WORK/.ssh/config
 exec o3s cage ide
 grep -count=1 '^Include' $WORK/.ssh/config
@@ -30,67 +46,61 @@ env WSL_DISTRO_NAME=Ubuntu
 stderr 'o3s cage shell'
 env WSL_DISTRO_NAME=
 
-# The SSH proxy names the VM's address where it stays out of reach
-! exec o3s ssh-proxy o3s
-stderr '127\.0\.0\.1:1'
-
-# Bare cage shows the VM's state
+# Bare cage and home ls show the VM's state
 exec o3s cage
 stdout '^vm +running$'
+exec o3s home ls
+stdout '^o3s +vm +'$FILES' +running$'
 
-# logs keeps the home's VM log and Lima's logs of the VM from this machine, and the logs the o3s the VM runs collects
-# there in a folder of their own, each part named by the o3s that collected it
+# The commands on the home's files work on this machine
+exec o3s firewall add $OTHER_HOST --port 443
+grep '"name": "'$OTHER_HOST'"' $FILES/o3s.json
+
+# logs keeps the logs of the VM's folder and the logs the o3s the VM runs collects there, each in a folder of its own,
+# each part named by the o3s that collected it
 mkdir $WORK/.local/share/o3s/vm/o3s
-exec sh -c 'echo "$MESSAGE" > $WORK/.local/share/o3s/vm/o3s/ha.stderr.log'
+exec sh -c 'echo "$MESSAGE" > $WORK/.local/share/o3s/vm/o3s/serial.log'
 mkdir $WORK/guest-logs
 exec sh -c 'echo "o3s version $VERSION" > $WORK/guest-logs/o3s-version.txt'
 exec o3s cage logs $WORK/logs
 stdout '^'$WORK'/logs$'
-exists $WORK/logs/vm.log
-grep $MESSAGE $WORK/logs/lima/ha.stderr.log
+grep $MESSAGE $WORK/logs/machine/serial.log
 grep '^o3s version dev$' $WORK/logs/o3s-version.txt
 grep '^o3s version '$VERSION'$' $WORK/logs/vm/o3s-version.txt
-grep '^o3s cage logs -$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage logs -$' $WORK/vm.log
 
-# stop stops the VM
+# A stopped VM points at what starts it, from its shell and from the commands that run in it
 exec o3s cage stop
 stdout '^Stopped the VM o3s$'
-grep 'tty=false --log-format=json stop o3s$' $WORK/limactl.log
-
-# A stopped VM points at what starts it, from its shell and from a command that runs in it
 exec o3s cage
 stdout '^vm +stopped$'
 ! exec o3s cage shell --vm -- true
 stderr 'the VM o3s is stopped, start it with o3s cage start'
 ! exec o3s cage ide
 stderr 'the VM o3s is stopped, start it with o3s cage start'
-! exec o3s firewall
-stderr 'the VM o3s is stopped, start it with o3s cage start'
 ! exec o3s cage logs $WORK/stopped-logs
 stderr 'the VM o3s is stopped, start it with o3s cage start'
-exists $WORK/stopped-logs/vm.log
-exists $WORK/stopped-logs/lima/ha.stderr.log
+exists $WORK/stopped-logs/machine/serial.log
 
-# A stopped VM starts again at the size Lima gave it
-exec o3s cage start
-grep 'tty=false --log-format=json start o3s$' $WORK/limactl.log
+# A VM o3s init has yet to finish points at init
+rm $WORK/.local/state/o3s/homes/o3s/vm-ready
+! exec o3s cage start
+stderr 'the VM o3s is unfinished, run o3s init to make it'
+exec o3s init
+exists $WORK/.local/state/o3s/homes/o3s/vm-ready
 
-# Without a terminal or --yes, rm names the VM's disk and asks for --yes
+# Without a terminal or --yes, rm names the VM's disks and the home's files and asks for --yes
 ! exec o3s cage rm
-stdout 'the VM o3s and its disk, with the home and the projects inside'
+stdout 'the VM o3s and its disks, with the projects inside'
+stdout 'the home''s files in '$FILES
 stderr 'pass --yes'
 
-# A command on the home's files runs in the VM, where those files live, with the choice of home left to the VM
-exec o3s firewall
-grep '^o3s firewall$' $WORK/vm.log
-exec o3s --home o3s firewall add $OTHER_HOST --port 443
-grep '^o3s firewall add '$OTHER_HOST' --port 443$' $WORK/vm.log
-
-# rm deletes the VM and forgets the home that lived in it, its host service stopped and removed first
+# rm deletes the VM and forgets the home, its files and its SSH entry, its host service stopped and removed first
 [linux] mkdir $WORK/.config/systemd/user
-[linux] cp host.service $WORK/.config/systemd/user/o3s-host-o3s.service
+[linux] cp $WORK/host.service $WORK/.config/systemd/user/o3s-host-o3s.service
 exec o3s cage rm --yes
 stdout '^Deleted the VM o3s$'
+grep '^delete o3s$' $WORK/vm.log
 [linux] grep '^--user disable --now o3s-host-o3s.service$' $WORK/systemctl.log
 [linux] ! exists $WORK/.config/systemd/user/o3s-host-o3s.service
 ! exists $WORK/.local/state/o3s/ssh/o3s.config
@@ -98,23 +108,6 @@ stdout '^Deleted the VM o3s$'
 ! exec o3s cage shell --vm -- true
 stderr 'no o3s home yet, make one with o3s init'
 
-# An unknown engine is turned away
-home o3s
-env O3S_ENGINE=firecracker
-! exec o3s cage start
-stderr 'O3S_ENGINE=firecracker, where o3s boots a VM with qemu, vz, hcs'
-env O3S_ENGINE=
-
-# A host that needs the VM manager gets pointed at its installation
-env PATH=$O3S_DIR
-! exec o3s cage start
-stderr 'put limactl on PATH'
-
--- .local/state/o3s/homes/o3s/home.json --
-{"name": "o3s"}
--- .local/state/o3s/homes/o3s/vm-ready --
--- vms --
-o3s
 -- host.service --
 [Service]
 ExecStart=o3s --home o3s host serve

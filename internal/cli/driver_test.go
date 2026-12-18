@@ -76,9 +76,9 @@ func (g guestShell) Exec(ctx context.Context, name string, _ io.Reader, out, _ i
 // run over the VM's shell.
 func TestADrivenHomeFollowsTheGuestsOutOfMemoryKills(t *testing.T) {
 	shell := guestShell{ran: make(chan []string, 1)}
-	before := drivers[vm.Native{}.Engine()]
-	drivers[vm.Native{}.Engine()] = shell
-	t.Cleanup(func() { drivers[vm.Native{}.Engine()] = before })
+	before := Drivers[vm.Native{}.Engine()]
+	Drivers[vm.Native{}.Engine()] = shell
+	t.Cleanup(func() { Drivers[vm.Native{}.Engine()] = before })
 	r := homes.VMHome(fixture.HomeName, vm.Native{}.Engine())
 	kills := make(chan oom.Kill, 1)
 	ctx, cancel := context.WithCancel(t.Context())

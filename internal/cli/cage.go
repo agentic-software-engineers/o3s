@@ -23,6 +23,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
@@ -72,7 +73,7 @@ func newCageIDE() *cobra.Command {
 				return err
 			}
 			// Open the cage of a home in its VM over the VM's SSH
-			if h.InVM() {
+			if h.Driven() {
 				return openInVM(cmd, h)
 			}
 			r, err := cageHome()
@@ -133,16 +134,10 @@ func openInVM(cmd *cobra.Command, h homes.Record) error {
 		return notRunning(m.name, state)
 	}
 	// Hand back an SSH entry for the VM that stays unwritten
-	if err := m.writeSSH(cmd.Context()); err != nil {
+	if err := m.writeSSH(); err != nil {
 		return err
 	}
-	guest, err := m.lima.GuestHome(cmd.Context(), m.name)
-	// Hand back a VM whose user's folder stays unknown
-	if err != nil {
-		return err
-	}
-	dir := path.Join(guest, homes.Default)
-	uri := ide.URI(dir, m.name, path.Base(dir)+".code-workspace")
+	uri := ide.URI(path.Join(vm.GuestHome, paths.FilesFolder), m.name, filepath.Base(home.Workspace(h.Path)))
 	// Hand back a VS Code that fails to start
 	if err := exec.CommandContext(cmd.Context(), code, "--file-uri", uri).Run(); err != nil {
 		return err
@@ -243,7 +238,8 @@ func newCageRm() *cobra.Command {
 			out := cmd.OutOrStdout()
 			// Name what goes with the VM, or with the stack on this machine
 			if inVM {
-				say(out, fmt.Sprintf("  - the VM %s and its disk, with the home and the projects inside", m.name))
+				say(out, fmt.Sprintf("  - the VM %s and its disks, with the projects inside", m.name))
+				say(out, fmt.Sprintf("  - the home's files in %s", m.r.Path))
 			} else {
 				// Hand back a folder that lacks a home
 				if _, err := cageHome(); err != nil {
@@ -269,10 +265,10 @@ func newCageRm() *cobra.Command {
 					return err
 				}
 				// Hand back a host service that stays
-				if err := removeHostService(cmd, homes.Record{Name: m.home}); err != nil {
+				if err := removeHostService(cmd, m.r); err != nil {
 					return err
 				}
-				return homes.Remove(m.home)
+				return homes.Remove(m.r.Name)
 			}
 			dir, err := workingHome()
 			// Hand back a working folder that stays unknown
@@ -309,7 +305,7 @@ func newCageShell() *cobra.Command {
 					return err
 				}
 				// Point a home on this machine at the shell of its cage
-				if !r.InVM() {
+				if !r.Driven() {
 					return fmt.Errorf("the home %s runs on this machine without a VM, open its cage with o3s cage shell", r.Name)
 				}
 				m, err := managed(r)
@@ -317,7 +313,7 @@ func newCageShell() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return m.shell(cmd, args)
+				return m.shell(cmd, args...)
 			}
 			// Turn away a command, which runs in the VM alone
 			if len(args) > 0 {
@@ -329,13 +325,13 @@ func newCageShell() *cobra.Command {
 				return err
 			}
 			// Open the cage of a home in its VM through the o3s the VM runs, which holds the cage's files
-			if h.InVM() {
+			if h.Driven() {
 				m, err := managed(h)
 				// Hand back a VM out of reach
 				if err != nil {
 					return err
 				}
-				return m.shell(cmd, []string{"o3s", "cage", "shell"})
+				return m.shell(cmd, m.guest("cage", "shell")...)
 			}
 			r, err := cageHome()
 			// Hand back a folder that lacks a home

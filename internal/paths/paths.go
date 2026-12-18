@@ -51,11 +51,6 @@ func HomeFiles(name string) string {
 	return filepath.Join(Home(name), FilesFolder)
 }
 
-// Lima is where o3s's installer puts the VM manager it runs the homes' VMs with.
-func Lima() string {
-	return filepath.Join(Data(), "lima")
-}
-
 // VMs is where o3s keeps its homes' VMs, apart from the user's own.
 func VMs() string {
 	return filepath.Join(Data(), "vm")

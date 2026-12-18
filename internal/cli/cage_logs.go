@@ -64,24 +64,24 @@ func logsFolder(args []string) (string, error) {
 const versionFile = "o3s-version.txt"
 
 // collectLogs writes the version of this o3s, the logs o3s keeps for the home, and the engine's view of a home on this
-// machine, or the VM manager's logs and the logs the home's VM collects in a folder of their own, into the folder. A
-// part that fails leaves the others to go on.
+// machine, or the logs of the home's VM and the logs the o3s there collects, each in a folder of its own, into the
+// folder. A part that fails leaves the others to go on.
 func collectLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 	state := paths.Home(h.Name)
 	host := hostd.Place{State: state}
 	err := errors.Join(
 		os.WriteFile(filepath.Join(dir, versionFile), []byte(cmd.Root().Name()+" version "+version()+"\n"), 0o600),
-		cagelogs.Files(dir, cageLogPath(h.Name), host.Log(), host.Crash(), vmLogPath(h.Name)))
-	// Collect the logs of a home that lives in a VM from the VM's manager and from inside the VM
-	if h.InVM() {
-		return errors.Join(err, managerLogs(h, filepath.Join(dir, "lima")), vmLogs(cmd, h, filepath.Join(dir, "vm")))
+		cagelogs.Files(dir, cageLogPath(h.Name), host.Log(), host.Crash()))
+	// Collect the logs of a home in its VM from the VM's folder and from inside the VM
+	if h.Driven() {
+		return errors.Join(err, machineLogs(h, filepath.Join(dir, "machine")), guestLogs(cmd, h, filepath.Join(dir, "vm")))
 	}
 	return errors.Join(err, cagelogs.Engine(cmd.Context(), h.Path, dir))
 }
 
-// managerLogs copies the logs the VM manager keeps in the VM's folder on this machine, its host agent's and its serial
-// consoles', which tell how far the VM came whatever state it stands in.
-func managerLogs(h homes.Record, dir string) error {
+// machineLogs copies the logs the VM's engine keeps in the VM's folder on this machine, its own and its serial
+// console's, which tell how far the VM came whatever state it stands in.
+func machineLogs(h homes.Record, dir string) error {
 	logs, err := vm.Logs(h.VM())
 	// Hand back a VM folder that fails to read, or leave a folder free of logs as it is
 	if err != nil || len(logs) == 0 {
@@ -94,9 +94,9 @@ func managerLogs(h homes.Record, dir string) error {
 	return cagelogs.Files(dir, logs...)
 }
 
-// vmLogs has the o3s the home's VM runs collect the logs there, and unpacks them into a folder of their own, which
+// guestLogs has the o3s the home's VM runs collect the logs there, and unpacks them into a folder of their own, which
 // keeps the VM's part, its version included, apart from this machine's.
-func vmLogs(cmd *cobra.Command, h homes.Record, dir string) error {
+func guestLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 	m, err := managed(h)
 	// Hand back a VM out of reach
 	if err != nil {
@@ -122,7 +122,7 @@ func vmLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 		_ = r.CloseWithError(err)
 		done <- err
 	}()
-	err = m.lima.Exec(cmd.Context(), m.name, nil, w, cmd.ErrOrStderr(), "o3s", "cage", "logs", toStdout)
+	err = m.d.Exec(cmd.Context(), m.name, nil, w, cmd.ErrOrStderr(), m.guest("cage", "logs", toStdout)...)
 	_ = w.Close()
 	return errors.Join(err, <-done)
 }

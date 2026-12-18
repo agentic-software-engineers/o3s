@@ -130,35 +130,6 @@ func Folder(version string) (string, error) {
 	return base() + "/download/v" + version, nil
 }
 
-// Bundle copies what installs o3s on a Linux machine of this host's architecture, its binary and install.sh, from a release
-// folder into dir, with the checksums both are checked against.
-func Bundle(ctx context.Context, folder, dir string) error {
-	sums, err := get(ctx, folder+"/checksums.txt")
-	// Hand back checksums that fail to download
-	if err != nil {
-		return err
-	}
-	// Copy and check every file the install needs
-	for _, name := range []string{GuestAsset(), "install.sh"} {
-		data, err := get(ctx, folder+"/"+name)
-		// Hand back a file that fails to download
-		if err != nil {
-			return err
-		}
-		want, ok := checksum(sums, name)
-		sum := sha256.Sum256(data)
-		// Turn away a file the checksums lack or that differs from them
-		if !ok || hex.EncodeToString(sum[:]) != want {
-			return fmt.Errorf("%s %w", name, ErrChecksum)
-		}
-		// Hand back a file that stays unwritten
-		if err := atomicfile.Write(filepath.Join(dir, name), data, 0o755); err != nil {
-			return err
-		}
-	}
-	return atomicfile.Write(filepath.Join(dir, "checksums.txt"), sums, 0o644)
-}
-
 // VerifyHint is the command a user runs to check a binary's build attestation by hand.
 func VerifyHint(binary string) string {
 	return "gh attestation verify " + binary + " --repo " + Repo + " --signer-workflow " + signer

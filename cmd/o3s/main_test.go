@@ -12,11 +12,13 @@ import (
 
 	"github.com/rogpeppe/go-internal/testscript"
 
+	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // update rewrites the expected files inside the scripts to what the binary now writes.
@@ -65,33 +67,6 @@ const fakeSystemctl = `#!/bin/sh
 echo "$*" >> "$WORK/systemctl.log"
 `
 
-// fakeLimactl stands in for Lima, keeping its VMs in a file, so a script sees each VM o3s boots, runs commands in and
-// deletes. It writes its log records as JSON on stderr and a download's progress as plain lines, and it fails
-// with a fatal record where $WORK/lima-fails holds the message.
-const fakeLimactl = `#!/bin/sh
-echo "LIMA_HOME=$LIMA_HOME $*" >> "$WORK/limactl.log"
-# Read past the global flags to the command
-while [ "${1#--}" != "$1" ]; do shift; done
-# Fail with the record a test asks for
-if [ -f "$WORK/lima-fails" ] && [ "$1" = start ]; then
-  printf '{"level":"fatal","msg":"%s"}\n' "$(cat "$WORK/lima-fails")" >&2
-  exit 1
-fi
-# Answer each command the way Lima does, with the VMs listed in $WORK/vms
-case "$1" in
-  list) case "$2" in --format=*SSHAddress*) echo 127.0.0.1:1 ;; --format=*) grep -qx "$3" "$WORK/vms" || exit 1; grep -qx "$3" "$WORK/stopped" 2>/dev/null && echo Stopped || echo Running ;; *) cat "$WORK/vms" 2>/dev/null || true ;; esac ;;
-  stop) echo "$2" >> "$WORK/stopped" ;;
-  start) rm -f "$WORK/stopped"; echo '{"level":"info","msg":"Starting the instance"}' >&2
-    echo '819.29 MiB / 819.29 MiB [--] 100.00%' >&2
-    for a in "$@"; do case "$a" in --name=*) echo "${a#--name=}" >> "$WORK/vms" ;; -) cat > "$WORK/template.yaml" ;; esac; done ;;
-  delete) grep -v "$3" "$WORK/vms" > "$WORK/vms.left"; mv "$WORK/vms.left" "$WORK/vms" ;;
-  shell) grep -qx "$2" "$WORK/vms" 2>/dev/null || { echo '{"level":"fatal","msg":"instance does not exist"}' >&2; exit 1; }; shift 2; echo "$*" >> "$WORK/vm.log"
-    # Hand over the logs $WORK/guest-logs holds as the VM's o3s collects them, leave the installer and the VM's own o3s
-    # to the log, and run any other command here
-    case "$*" in "o3s cage logs -") [ -d "$WORK/guest-logs" ] && tar -c -C "$WORK/guest-logs" . ;; *install.sh*|"o3s "*) ;; *) "$@" ;; esac ;;
-esac
-`
-
 // homeState is the folder o3s keeps for a home on a script's machine, whose home folder is its work folder.
 func homeState(work, name string) string {
 	return filepath.Join(work, ".local", "state", "o3s", "homes", name)
@@ -111,9 +86,6 @@ func recordHome(work string, r homes.Record) error {
 	}
 	return os.WriteFile(filepath.Join(state, "home.json"), data, 0o600)
 }
-
-// fakeQEMU stands in for QEMU's tools, which a Linux host runs the VM with.
-const fakeQEMU = "#!/bin/sh\n"
 
 // fakeCode stands in for the VS Code CLI, so a script sees what it opens.
 const fakeCode = `#!/bin/sh
@@ -181,8 +153,8 @@ func viewOfCmd(ts *testscript.TestScript, neg bool, args []string) {
 	ts.Check(errors.Join(homeview.Write(f, ts.MkAbs(args[0]), ts.MkAbs(args[1])), f.Close()))
 }
 
-// homeCmd keeps a home under a name on the script's machine, with its folder, in its VM without one, or with the engine
-// that runs its VM and its files in the folder o3s keeps for it: home [--engine ENGINE] NAME [DIR].
+// homeCmd keeps a home under a name on the script's machine, with its folder, or with the engine that runs its VM and
+// its files in the folder o3s keeps for it: home --engine ENGINE NAME or home NAME DIR.
 func homeCmd(ts *testscript.TestScript, neg bool, args []string) {
 	var r homes.Record
 	// Take the engine that runs the home's VM, its files in the home's state folder
@@ -190,21 +162,29 @@ func homeCmd(ts *testscript.TestScript, neg bool, args []string) {
 		r.Engine, args = args[1], args[2:]
 		r.Path = filepath.Join(homeState(ts.Getenv("WORK"), args[0]), paths.FilesFolder)
 	}
-	// Turn away a negation or a call without its name
-	if neg || len(args) < 1 || len(args) > 2 {
-		ts.Fatalf("usage: home [--engine ENGINE] NAME [DIR]")
+	want := 2
+	// Take the name alone after the engine
+	if r.Engine != "" {
+		want = 1
+	}
+	// Turn away a negation, or a call without its name and its folder or engine
+	if neg || len(args) != want {
+		ts.Fatalf("usage: home --engine ENGINE NAME, or home NAME DIR")
 	}
 	r.Name = args[0]
 	// Take the folder of a home on this machine
-	if len(args) == 2 {
+	if r.Engine == "" {
 		r.Path = ts.MkAbs(args[1])
 	}
 	ts.Check(recordHome(ts.Getenv("WORK"), r))
 }
 
-// TestMain lets the scripts run this binary as o3s.
+// TestMain lets the scripts run this binary as o3s, its homes' VMs run by the scripted driver.
 func TestMain(m *testing.M) {
-	testscript.Main(m, map[string]func(){"o3s": main})
+	testscript.Main(m, map[string]func(){"o3s": func() {
+		cli.Drivers[vm.Native{}.Engine()] = scriptVM{}
+		main()
+	}})
 }
 
 // Every scenario in the scripts holds for the o3s binary.
@@ -237,6 +217,8 @@ func TestScripts(t *testing.T) {
 			// Leave the host process to the scripts that start it themselves
 			env.Setenv("O3S_HOST", "skip")
 			env.Setenv("REGISTRY", reg.Host)
+			// Name the engine this system runs its homes' VMs on
+			env.Setenv("ENGINE", vm.Native{}.Engine())
 			// Hand the scripts every value of the fixture set by its name
 			for name, value := range fixture.Env() {
 				env.Setenv(name, value)
@@ -254,7 +236,7 @@ func TestScripts(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "devcontainer"), []byte(fakeDevcontainer), 0o755); err != nil { //nolint:gosec // the scripts run the fake CLI
 				return err
 			}
-			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "limactl": fakeLimactl, "code": fakeCode, "wslpath": fakeWslpath, "cmd.exe": fakeCmd, "qemu-img": fakeQEMU, "qemu-system-x86_64": fakeQEMU, "qemu-system-aarch64": fakeQEMU, "systemctl": fakeSystemctl}
+			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
 			// Write every other fake the scripts call
 			for name, script := range fakes {
 				// Hand back a fake that stays unwritten

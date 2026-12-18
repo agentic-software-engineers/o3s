@@ -15,13 +15,13 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// drivers are the drivers that run the homes' VMs on this system, by the engine names the homes' records carry: the
-// system's native driver under the engine it names.
-var drivers = map[string]vm.Driver{vm.Native{}.Engine(): vm.Native{}}
+// Drivers are the drivers that run the homes' VMs on this system, by the engine names the homes' records carry: the
+// system's native driver under the engine it names, where a build or a test may set a driver of its own.
+var Drivers = map[string]vm.Driver{vm.Native{}.Engine(): vm.Native{}}
 
 // driverOf finds the driver that runs a home's VM, by the engine its record names.
 func driverOf(r homes.Record) (vm.Driver, error) {
-	d, ok := drivers[r.Engine]
+	d, ok := Drivers[r.Engine]
 	// Name an engine whose driver this system lacks
 	if !ok {
 		return nil, fmt.Errorf("the home %s runs its VM on %s, and %w", r.Name, r.Engine, errNoDriver)

@@ -14,12 +14,15 @@ const (
 	gib = 1 << 30
 )
 
-// The most a home's VM takes of a host unless the home sets its own, Lima's own defaults from lima-vm/lima v2.3.0
-// pkg/limayaml/defaults.go L115-129.
+// The most a home's VM takes of a host unless the home sets its own.
 const (
 	mostVMCPUs   = 4
 	mostVMMemory = 4 * gib
 )
+
+// VMDisk is the size of a home's VM disk, which holds the system and takes up only what the guest writes, the home's
+// data living on a disk of its own.
+const VMDisk = 32 * gib
 
 // Pids is the cage's process limit, Podman's default for a container from containers/podman v6.2.1
 // vendor/go.podman.io/common/pkg/config/default.go L170-172.
@@ -54,10 +57,10 @@ type Limits struct {
 	Pids   int
 }
 
-// VMCPUs is how many processors a home's VM gets on a host, Lima's default: the host's processors up to four.
+// VMCPUs is how many processors a home's VM gets on a host: the host's processors up to four.
 func VMCPUs(host int) int { return min(mostVMCPUs, host) }
 
-// VMMemory is how much memory a home's VM gets on a host, Lima's default: half the host's memory up to four gibibytes.
+// VMMemory is how much memory a home's VM gets on a host: half the host's memory up to four gibibytes.
 func VMMemory(host int64) int64 { return min(mostVMMemory, host/2) }
 
 // Cage settles the cage's limits on the machine its stack runs on: the processors and memory the home sets, each
@@ -70,7 +73,7 @@ func Cage(machine Machine, set Settings) (Limits, error) {
 	return Limits{CPUs: set.CPUs, Memory: set.Memory, Pids: Pids}, nil
 }
 
-// VM settles what a home's VM takes of a host: Lima's defaults, each replaced by the setting the home names.
+// VM settles what a home's VM takes of a host: the defaults, each replaced by the setting the home names.
 func VM(host Machine, set Settings) (Machine, error) {
 	// Hand back settings beyond the host
 	if err := within(host, set); err != nil {

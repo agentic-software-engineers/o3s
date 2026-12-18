@@ -204,17 +204,6 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		return menu.Home{Name: cmp.Or(homeName, homes.Default), Lookup: lookup, Now: now}
 	}
 	h := menu.Home{Name: r.Name, Dir: r.Path, Lookup: lookup, Now: now}
-	// Show where the VM of a home that lives in one stands, in place of the stack it runs inside
-	if r.InVM() {
-		h.VM = vmstate.Absent
-		// Read the VM's state where its manager answers
-		if m, err := managed(r); err == nil {
-			h.VM, _ = m.state(ctx)
-		}
-		h.Stack = []menu.Fact{{Label: "VM", Value: string(h.VM)}}
-		h.Secrets = menuSecrets(nil)
-		return h
-	}
 	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
@@ -230,7 +219,12 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	if err == nil {
 		h.Installed = installed(dc)
 	}
-	h.Stack = stackFacts(ctx, r, h.Exists)
+	// Show where the VM of a home in one stands, in place of the stack it runs inside
+	if r.Driven() {
+		h.VM, h.Stack = vmFacts(ctx, r)
+	} else {
+		h.Stack = stackFacts(ctx, r, h.Exists)
+	}
 	ws, err := workspace.Load(home.Workspace(r.Path))
 	// Offer every project the workspace lists
 	if err == nil {
@@ -241,6 +235,19 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	}
 	h.Secrets = menuSecrets(h.Hosts)
 	return h
+}
+
+// vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it.
+func vmFacts(ctx context.Context, r homes.Record) (vmstate.State, []menu.Fact) {
+	state := vmstate.Absent
+	// Read the VM's state where its driver answers
+	if m, err := managed(r); err == nil {
+		// Take the state the driver names
+		if s, err := m.state(ctx); err == nil {
+			state = s
+		}
+	}
+	return state, []menu.Fact{{Label: "VM", Value: string(state)}}
 }
 
 // installed lists the features the config installs from a store, in the order the cage installs them, each with its

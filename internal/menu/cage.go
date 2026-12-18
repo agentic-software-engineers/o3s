@@ -21,9 +21,9 @@ func cageDialog(h Home, a Answers) (Question, bool) {
 	// Confirm a removal, naming what goes
 	if a.get("action") == remove {
 		lines := []string{"- the stack's containers", "= the home's files and the projects volume stay"}
-		// Name the VM and its disk, which hold the home and its projects
+		// Name the VM and its disks, which hold the projects, and the home's files, which go with it
 		if h.VM != "" {
-			lines = []string{"- the VM and its disk, with the home and the projects inside"}
+			lines = []string{"- the VM and its disks, with the projects inside", "- the home's files"}
 		}
 		return ask(a, apply(lines, "Removes the cage", true))
 	}

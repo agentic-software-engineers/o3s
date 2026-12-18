@@ -12,6 +12,8 @@ type Driver interface {
 	Inspector
 	// Engine names the engine the driver runs, the name a home's record carries.
 	Engine() string
+	// Check names what this machine lacks to run the engine, before anything is written or downloads.
+	Check() error
 	// Create makes the VM's disk and seed, and gives a VM that already exists the machine's processors and memory for its
 	// next start.
 	Create(ctx context.Context, m Machine) error

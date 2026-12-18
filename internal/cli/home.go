@@ -63,13 +63,13 @@ func newHomeLs() *cobra.Command {
 			fmt.Fprintln(w, "NAME\tISOLATION\tFOLDER\tSTATE")
 			// Write every home on a line of its own
 			for _, r := range homes.List() {
-				isolation, folder, state := "process", r.Path, stopped
-				// Name a home in its VM by the VM, and read the VM's state where its manager answers
-				if r.InVM() {
-					isolation, folder, state = "vm", "-", unknown
-					// Read the VM's state where its manager answers
+				isolation, state := "process", stopped
+				// Name a home in its VM by the VM, and read the VM's state where its driver answers
+				if r.Driven() {
+					isolation, state = "vm", unknown
+					// Read the VM's state where its driver answers
 					if m, err := managed(r); err == nil {
-						// Take the state the manager names
+						// Take the state the driver names
 						if s, err := m.state(cmd.Context()); err == nil {
 							state = string(s)
 						}
@@ -77,7 +77,7 @@ func newHomeLs() *cobra.Command {
 				} else if homeStack(cmd.Context(), r).caged() {
 					state = running
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, isolation, folder, state)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, isolation, r.Path, state)
 			}
 			return w.Flush()
 		},

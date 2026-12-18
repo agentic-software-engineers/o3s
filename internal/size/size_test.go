@@ -11,20 +11,20 @@ import (
 // gib is a gibibyte, the unit the memory tables read in.
 const gib = 1 << 30
 
-// A home's VM takes the host's processors up to four, as Lima's own default does.
-func TestVMCPUsFollowLimasDefault(t *testing.T) {
+// A home's VM takes the host's processors up to four, the default share.
+func TestVMCPUsTakeTheDefaultShare(t *testing.T) {
 	for _, tc := range []struct{ host, want int }{{1, 1}, {2, 2}, {4, 4}, {8, 4}, {16, 4}} {
-		// Require Lima's share of the host's processors
+		// Require the default share of the host's processors
 		if got := size.VMCPUs(tc.host); got != tc.want {
 			t.Errorf("VMCPUs(%d) = %d, want %d", tc.host, got, tc.want)
 		}
 	}
 }
 
-// A home's VM takes half the host's memory up to four gibibytes, as Lima's own default does.
-func TestVMMemoryFollowsLimasDefault(t *testing.T) {
+// A home's VM takes half the host's memory up to four gibibytes, the default share.
+func TestVMMemoryTakesTheDefaultShare(t *testing.T) {
 	for _, tc := range []struct{ host, want int64 }{{2 * gib, 1 * gib}, {6 * gib, 3 * gib}, {8 * gib, 4 * gib}, {64 * gib, 4 * gib}} {
-		// Require Lima's share of the host's memory
+		// Require the default share of the host's memory
 		if got := size.VMMemory(tc.host); got != tc.want {
 			t.Errorf("VMMemory(%d GiB) = %d, want %d", tc.host/gib, got, tc.want)
 		}
@@ -82,14 +82,14 @@ func TestCageTakesMemoryTheMachineHides(t *testing.T) {
 	}
 }
 
-// Left to the defaults, a home's VM takes Lima's share of the host.
-func TestVMTakesLimasDefaults(t *testing.T) {
+// Left to the defaults, a home's VM takes the default share of the host.
+func TestVMTakesTheDefaultShare(t *testing.T) {
 	host := size.Machine{CPUs: 16, Memory: 32 * gib}
 
 	got, err := size.VM(host, size.Settings{})
 
 	want := size.Machine{CPUs: 4, Memory: 4 * gib}
-	// Require Lima's share
+	// Require the default share
 	if err != nil || got != want {
 		t.Errorf("VM() = %+v, %v, want %+v", got, err, want)
 	}
