@@ -4,6 +4,7 @@ package homeview_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,11 +43,11 @@ func TestPushNamesAReceiveThatFails(t *testing.T) {
 	}
 }
 
-// settle is how long the test's watch waits for changes to settle.
-const settle = 20 * time.Millisecond
+// timing is how long the test's watch waits for changes to settle and before it tries a failed push again.
+var timing = homeview.Timing{Settle: 20 * time.Millisecond, Retry: 20 * time.Millisecond, MaxRetry: 40 * time.Millisecond}
 
-// watching watches a home in the background with the push given until the test ends.
-func watching(t *testing.T, home string, push func(context.Context) error) {
+// watching watches a home in the background with the push given until the test ends, and hands back the watch.
+func watching(t *testing.T, home string, push func(context.Context) error) *homeview.Watch {
 	t.Helper()
 	w, err := homeview.NewWatch(home)
 	// Stop when the watch fails to start
@@ -55,7 +56,7 @@ func watching(t *testing.T, home string, push func(context.Context) error) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- w.Run(ctx, settle, push, nil) }()
+	go func() { done <- w.Run(ctx, timing, push, nil) }()
 	t.Cleanup(func() {
 		cancel()
 		// Report a watch that ends with a failure
@@ -63,6 +64,7 @@ func watching(t *testing.T, home string, push func(context.Context) error) {
 			t.Errorf("Run() = %v, want a clean end", err)
 		}
 	})
+	return w
 }
 
 // pushes watches a home in the background and hands back, for each push it makes, the home's settings as the push
@@ -98,6 +100,71 @@ func TestWatchPushesAsItStarts(t *testing.T) {
 	// Require a push of the files as they stand
 	if got, ok := next(pushed); !ok || got != fixture.Message {
 		t.Errorf("first push found %q, %v, want %q", got, ok, fixture.Message)
+	}
+}
+
+// A push that fails is tried again until it lands, with no change to the files, so a VM that was down when they
+// changed gets them once it is up.
+func TestWatchTriesAFailedPushAgain(t *testing.T) {
+	home := t.TempDir()
+	tries := make(chan error, 8)
+	failing := 2
+	watching(t, home, func(context.Context) error {
+		var err error
+		// Fail the first pushes, as a VM that is still down does
+		if failing > 0 {
+			failing--
+			err = errors.New(fixture.Message)
+		}
+		tries <- err
+		return err
+	})
+
+	var got []error
+	// Take the pushes until one lands or the wait runs out
+	for len(got) == 0 || got[len(got)-1] != nil {
+		select {
+		case err := <-tries:
+			got = append(got, err)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("pushes = %v, want two failures and a push that lands", got)
+		}
+	}
+
+	// Require two failed pushes before the one that landed
+	if len(got) != 3 {
+		t.Errorf("pushes = %v, want two failures and a push that lands", got)
+	}
+}
+
+// A push asked for pushes the view at once and hands back how it went.
+func TestWatchPushesWhenAsked(t *testing.T) {
+	home := t.TempDir()
+	pushed := make(chan struct{}, 8)
+	fail := errors.New(fixture.Message)
+	failing := false
+	w := watching(t, home, func(context.Context) error {
+		pushed <- struct{}{}
+		// Fail the push the test asks to fail
+		if failing {
+			return fail
+		}
+		return nil
+	})
+	started := false
+	select {
+	case <-pushed:
+		started = true
+	case <-time.After(5 * time.Second):
+	}
+
+	landed := w.Push(t.Context())
+	failing = true
+	refused := w.Push(t.Context())
+
+	// Require a push for each ask, each one's outcome handed back
+	if !started || landed != nil || !errors.Is(refused, fail) {
+		t.Errorf("started %v, asked pushes = %v and %v, want a start, nil and %v", started, landed, refused, fail)
 	}
 }
 

@@ -19,6 +19,9 @@ const headerTimeout = 10 * time.Second
 // shutdownGrace bounds how long the control socket lets the answers under way finish once the process stops.
 const shutdownGrace = 5 * time.Second
 
+// ErrNoPush reports a host process that pushes no files, as for a home on this machine.
+var ErrNoPush = errors.New("the host process pushes no files for this home")
+
 // Info is what a running host process says about itself.
 type Info struct {
 	// Version is the o3s version the process runs.
@@ -29,9 +32,17 @@ type Info struct {
 	Home string `json:"home"`
 }
 
-// ServeControl answers on the listener until the context ends: the info on GET /v1/info, and a stop of the process on
-// POST /v1/shutdown.
-func ServeControl(ctx context.Context, l net.Listener, info Info, stop context.CancelFunc, log *slog.Logger) error {
+// Controls are what the control socket does for the one who asks.
+type Controls struct {
+	// Stop ends the process.
+	Stop context.CancelFunc
+	// Push pushes the home's files into its VM at once, where the process pushes them.
+	Push func(ctx context.Context) error
+}
+
+// ServeControl answers on the listener until the context ends: the info on GET /v1/info, a stop of the process on
+// POST /v1/shutdown, and a push of the home's files on POST /v1/push.
+func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set(versionHeader, info.Version)
@@ -42,7 +53,21 @@ func ServeControl(ctx context.Context, l net.Listener, info Info, stop context.C
 		w.Header().Set(versionHeader, info.Version)
 		w.WriteHeader(http.StatusAccepted)
 		log.Info("shutdown asked")
-		stop()
+		c.Stop()
+	})
+	mux.HandleFunc("POST /v1/push", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(versionHeader, info.Version)
+		// Say so where the process pushes no files
+		if c.Push == nil {
+			http.Error(w, ErrNoPush.Error(), http.StatusNotFound)
+			return
+		}
+		// Name a push that fails in its own words
+		if err := c.Push(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	srv := &http.Server{
 		Handler:           mux,

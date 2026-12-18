@@ -42,10 +42,21 @@ func Push(ctx context.Context, s vm.Shell, name string, receive []string, home, 
 }
 
 // Watch watches every folder of a home, since fsnotify watches the entries of a folder and leaves its subfolders to
-// watches of their own, as Kata's shim watches the folders whose files it copies into its VM.
+// watches of their own.
 type Watch struct {
 	home string
 	w    *fsnotify.Watcher
+	// asks carries the pushes asked for, each waiting for how it went.
+	asks chan chan error
+}
+
+// Timing is how a watch paces its pushes.
+type Timing struct {
+	// Settle is how long the home's files stay unchanged before a push, so a burst of writes makes one push.
+	Settle time.Duration
+	// Retry is how long a failed push waits before the watch tries it again, the wait doubling with each failure up
+	// to MaxRetry.
+	Retry, MaxRetry time.Duration
 }
 
 // NewWatch starts watching every folder of a home.
@@ -59,7 +70,7 @@ func NewWatch(home string) (*Watch, error) {
 	if err := watchFolders(w, home); err != nil {
 		return nil, errors.Join(err, w.Close())
 	}
-	return &Watch{home: home, w: w}, nil
+	return &Watch{home: home, w: w, asks: make(chan chan error)}, nil
 }
 
 // watchFolders watches a folder and every folder below it, passing over links. Adding a folder under watch already
@@ -74,19 +85,59 @@ func watchFolders(w *fsnotify.Watcher, dir string) error {
 	})
 }
 
-// Run pushes the view as the watch starts, as Kata's shim copies a watched folder into its VM when it shares it, and
-// again once the home's files have changed and the changes have settled for the given while, until the context ends.
-// Before each push it walks the home and takes every folder that appeared or moved under watch, since a renamed folder
-// loses its watch, and the same walk follows a watch that lost events. A push that fails waits for the next change, and
-// the log names it.
-func (w *Watch) Run(ctx context.Context, settle time.Duration, push func(context.Context) error, log *slog.Logger) error {
+// Push asks the running watch to push the view at once, and hands back how the push went.
+func (w *Watch) Push(ctx context.Context) error {
+	done := make(chan error, 1)
+	select {
+	case w.asks <- done:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Run pushes the view as the watch starts, again once the home's files have changed and the changes have settled,
+// and at once when asked, until the context ends. Before each push it walks the home and takes every folder that
+// appeared or moved under watch, since a renamed folder loses its watch, and the same walk follows a watch that lost
+// events. A push that fails is tried again after a wait that grows with each failure, so a VM that was down gets the
+// files once it is up, and the log names each failure.
+func (w *Watch) Run(ctx context.Context, t Timing, push func(context.Context) error, log *slog.Logger) error {
 	defer w.w.Close()
 	// Discard the log lines while the caller leaves the log empty
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
+	retry := t.Retry
+	attempt := func() error {
+		// Log a folder that fails to come under watch, which the next walk tries again
+		if err := watchFolders(w.w, w.home); err != nil {
+			log.Warn("watch the home's folders", "home", w.home, "err", err)
+		}
+		err := push(ctx)
+		// Count a push that lands as the end of the failures
+		if err == nil {
+			retry = t.Retry
+		}
+		return err
+	}
 	timer := time.NewTimer(0)
-	// Push once now, and again once changes settle, until the context ends
+	// again waits for the next push where one landed, and tries a failed one again once its wait is over
+	again := func(err error) {
+		// Wait for the next change or ask after a push that lands
+		if err == nil {
+			timer.Stop()
+			return
+		}
+		log.Warn("push the home's files", "home", w.home, "err", err, "retry", retry)
+		timer.Reset(retry)
+		retry = min(2*retry, t.MaxRetry)
+	}
+	// Push once now, again once changes settle or a failed push waits its turn, and when asked, until the context ends
 	for {
 		select {
 		case <-ctx.Done():
@@ -96,23 +147,20 @@ func (w *Watch) Run(ctx context.Context, settle time.Duration, push func(context
 			if !ok {
 				return nil
 			}
-			timer.Reset(settle)
+			timer.Reset(t.Settle)
 		case err, ok := <-w.w.Errors:
 			// End where the watch has closed
 			if !ok {
 				return nil
 			}
 			log.Warn("watch the home's files", "home", w.home, "err", err)
-			timer.Reset(settle)
+			timer.Reset(t.Settle)
+		case done := <-w.asks:
+			err := attempt()
+			done <- err
+			again(err)
 		case <-timer.C:
-			// Log a folder that fails to come under watch, which the next walk tries again
-			if err := watchFolders(w.w, w.home); err != nil {
-				log.Warn("watch the home's folders", "home", w.home, "err", err)
-			}
-			// Log a push that fails, which the next change makes again
-			if err := push(ctx); err != nil {
-				log.Warn("push the home's files", "home", w.home, "err", err)
-			}
+			again(attempt())
 		}
 	}
 }
