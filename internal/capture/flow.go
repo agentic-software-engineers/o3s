@@ -201,29 +201,7 @@ func (c *Capture) drain(ctx context.Context, f *flow) {
 // path, and hands back the open connection with the reader that holds the capsules past the proxy's answer.
 func (c *Capture) datagramTunnel(ctx context.Context, addr string) (net.Conn, *bufio.Reader, error) {
 	host, port, _ := net.SplitHostPort(addr)
-	up, err := c.o.Proxy(ctx)
-	// Hand back a proxy out of reach
-	if err != nil {
-		return nil, nil, err
-	}
 	path := "/.well-known/masque/udp/" + url.PathEscape(host) + "/" + port + "/"
-	// Hand back a request that fails to go out
-	if _, err := fmt.Fprintf(up, "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n", path, addr); err != nil {
-		_ = up.Close()
-		return nil, nil, err
-	}
-	r := bufio.NewReader(up)
-	resp, err := http.ReadResponse(r, &http.Request{Method: http.MethodGet})
-	// Hand back an answer that fails to arrive
-	if err != nil {
-		_ = up.Close()
-		return nil, nil, err
-	}
-	// Turn away a tunnel the proxy refuses
-	if resp.StatusCode != http.StatusSwitchingProtocols {
-		_ = resp.Body.Close()
-		_ = up.Close()
-		return nil, nil, fmt.Errorf("%w: %s to %s over UDP", ErrRefused, resp.Status, addr)
-	}
-	return up, r, nil
+	request := fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n", path, addr)
+	return c.ask(ctx, request, http.MethodGet, http.StatusSwitchingProtocols, addr+" over UDP")
 }
