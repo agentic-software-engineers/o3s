@@ -11,12 +11,12 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/Code-Hex/vz/v4 v4.0.0
 	github.com/Microsoft/go-winio v0.6.4
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/charmbracelet/x/exp/golden v0.1.0
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/containerd/nri v0.12.5
 	github.com/creack/pty v1.1.24
-	github.com/diskfs/go-diskfs v1.9.5
+	github.com/diskfs/go-diskfs v1.9.6
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/google/go-cmp v0.7.0
 	github.com/google/go-containerregistry v0.22.1
