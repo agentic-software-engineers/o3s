@@ -27,12 +27,18 @@ type Streams struct {
 
 // Run executes a command line and returns 0, 2 for a usage error, the exit code of a command run in the VM, or 1 for any other failure.
 func Run(ctx context.Context, args []string, s Streams) int {
+	code, _ := run(ctx, args, s)
+	return code
+}
+
+// run executes a command line and hands back its exit code with the failure it printed, where it failed.
+func run(ctx context.Context, args []string, s Streams) (int, error) {
 	home.Version = version()
 	home.Digests = Digests
 	home.Executable, _ = executable()
 	// Lead a user at a terminal through the menu when the command is left out
 	if len(args) == 0 && isInteractive(s.In, s.Out) {
-		return runMenu(ctx, s)
+		return runMenu(ctx, s), nil
 	}
 	root := newRoot(s)
 	invocation = withoutHome(args)
@@ -40,11 +46,11 @@ func Run(ctx context.Context, args []string, s Streams) int {
 	cmd, err := root.ExecuteContextC(ctx)
 	// Report success
 	if err == nil {
-		return 0
+		return 0, nil
 	}
 	// Pass on the exit code of a command that ran in the VM and failed, which printed its own failure
 	if exit, ok := errors.AsType[errExit](err); ok {
-		return exit.code
+		return exit.code, nil
 	}
 	err = inItsVM(ctx, err)
 	say(s.Err, fmt.Sprintf("error: %v", err))
@@ -55,9 +61,9 @@ func Run(ctx context.Context, args []string, s Streams) int {
 	// Point a usage error at the help of the command it hit
 	if isUsage(err) {
 		fmt.Fprintf(s.Err, "Run '%s --help' for usage.\n", cmd.CommandPath())
-		return 2
+		return 2, err
 	}
-	return 1
+	return 1, err
 }
 
 // inItsVM names the way into the home's VM where a command meets a folder whose home lives in that VM: in through the
