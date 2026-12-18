@@ -41,6 +41,9 @@ type Options struct {
 	DNS Dial
 	// Origin reads where a captured connection was headed.
 	Origin func(net.Conn) (netip.AddrPort, error)
+	// Flow opens the socket of one UDP flow, which sends from the flow's destination to its source and takes the
+	// datagrams the source sends after the first.
+	Flow func(to, from netip.AddrPort) (net.Conn, error)
 	// Log takes the capture's diagnostics.
 	Log *slog.Logger
 }
@@ -49,6 +52,8 @@ type Options struct {
 type Capture struct {
 	o       Options
 	answers *gatedns.Answers
+	// idle is how long a UDP flow stays open while no datagram passes either way.
+	idle time.Duration
 }
 
 // New makes a capture with the options.
@@ -57,7 +62,7 @@ func New(o Options) *Capture {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	c := &Capture{o: o}
+	c := &Capture{o: o, idle: flowIdle}
 	c.answers = gatedns.New(o.Store, c.exchange)
 	return c
 }
