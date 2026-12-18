@@ -70,7 +70,7 @@ while read -r ref; do docker tag "${ref}" "${ref%@*}"; done < /usr/lib/o3s/image
 sed 's/@.*//' /usr/lib/o3s/images.ref | xargs docker save -o /usr/lib/o3s/images.tar
 
 # Install o3s for the VM's user from the release files, the way a bare machine installs it
-sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}/release/install.sh" --no-lima
+sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}/release/install.sh"
 
 # Let the boot reach its targets at once in a VM whose links never reach a network
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service

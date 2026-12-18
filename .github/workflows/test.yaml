@@ -455,21 +455,11 @@ jobs:
           go-version-file: go.mod
 
       # hand the runner user the hardware virtualization
-      - name: Set up QEMU and KVM
+      - name: Set up KVM
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends ovmf qemu-system-x86 qemu-utils
           sudo modprobe kvm
           sudo chown "${USER}" /dev/kvm
-
-      # restore the VM image from an earlier run, kept per system until the template pins another
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/lima/download
-            ~/Library/Caches/lima/download
-          key: lima-download-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/vm/o3s.yaml', 'internal/vm/versions.env') }}
 
       # run the suite that boots the home's VM through the o3s CLI
       - name: Run the VM tests
@@ -519,28 +509,6 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-
-      # install the VM manager at the release install.sh pins, checked against that release's published sum
-      - name: Install Lima
-        env:
-          LIMA_VERSION: 2.3.0
-          SHA256: fbd49036909ba3833ea8618743bd3a051eb21049c80c0772452f79ed45af99dc
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $archive = "lima-$env:LIMA_VERSION-Windows-AMD64.zip"
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          Invoke-WebRequest -Uri "https://github.com/lima-vm/lima/releases/download/v$env:LIMA_VERSION/$archive" -OutFile $zip
-          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
-          # stop on an archive that differs from the published one
-          if ($hash -ne $env:SHA256) { throw "checksum mismatch: $hash" }
-          Expand-Archive -Path $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'lima')
-          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:RUNNER_TEMP 'lima\bin')
-
-      # restore the VM image from an earlier run, kept per system until the template pins another
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/AppData/Local/lima/download
-          key: lima-download-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/vm/o3s.yaml', 'internal/vm/versions.env') }}
 
       # run the suite that boots the home's VM through the o3s CLI
       - name: Run the VM tests

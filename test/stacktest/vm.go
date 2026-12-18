@@ -15,10 +15,11 @@ import (
 )
 
 // AVMHost makes a bare host for a home's VM and installs o3s on it the way a user does, with install.sh from release files
-// built from this branch, and hands back the home's empty folder. The installer brings Lima along. Windows takes o3s built from
-// this branch and the Lima on PATH until its installer joins.
+// built from this branch, and hands back the home's empty folder. Windows takes o3s built from this branch until its installer
+// joins.
 //
-// The folders sit below a short temporary folder, since the VM manager keeps sockets there and socket paths are capped in length.
+// The folders sit below a short temporary folder, since the VM's engine keeps sockets there and socket paths are capped in
+// length.
 func AVMHost(tb testing.TB) string {
 	tb.Helper()
 	root := sockettest.Dir(tb)
@@ -109,7 +110,7 @@ func fileURL(dir string) string {
 }
 
 // O3sIn runs the o3s on PATH in a home's folder, and hands back what it printed on stdout, with stderr in its failure. Its stderr
-// lands in the test's log either way, so a run that passes still shows what the VM manager did and when.
+// lands in the test's log either way, so a run that passes still shows what the VM's engine did and when.
 func O3sIn(tb testing.TB, dir string, args ...string) (string, error) {
 	tb.Helper()
 	return o3sIn(tb.Context(), tb, dir, args...)
