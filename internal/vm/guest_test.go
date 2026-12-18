@@ -61,3 +61,14 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 		}
 	}
 }
+
+// The VM's image puts the o3s the host runs inside the VM on every command's path, so the cage's hooks and every
+// command the host runs there find it.
+func TestTheImagePutsTheGuestsO3sOnThePath(t *testing.T) {
+	got, err := os.Readlink(filepath.Join("..", "..", "images", "vm", "rootfs", "usr", "local", "bin", "o3s"))
+
+	// Require a link to the guest's o3s
+	if err != nil || got != vm.GuestO3S {
+		t.Errorf("/usr/local/bin/o3s links to %q, %v, want %s", got, err, vm.GuestO3S)
+	}
+}
