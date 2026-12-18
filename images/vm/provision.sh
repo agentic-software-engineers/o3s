@@ -20,7 +20,7 @@ set -eu
 payload="$(cd "$(dirname "$0")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 
-# The pinned releases, shared with the VM manager's template
+# The pinned releases the image builds from
 . "${payload}/versions.env"
 
 # Lay the image's own files over the system, owned by root

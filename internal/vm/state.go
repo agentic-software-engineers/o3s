@@ -40,7 +40,7 @@ func ReadState(ctx context.Context, engine Inspector, name, home string) (vmstat
 	if err != nil {
 		return "", err
 	}
-	// Read the state the manager names, a VM o3s init has yet to finish read as unfinished whatever it does
+	// Read the state the engine names, a VM o3s init has yet to finish read as unfinished whatever it does
 	switch {
 	case status == "Absent":
 		return vmstate.Absent, nil

@@ -38,7 +38,7 @@ func TestBuildFailureNamesAPlainFailure(t *testing.T) {
 	}
 }
 
-// A step of the VM that fails names the manager's words, the host this machine failed to reach, and that init goes on
+// A step of the VM that fails names the engine's words, the host this machine failed to reach, and that init goes on
 // where it stopped.
 func TestVMFailureNamesTheCauseAndTheRetry(t *testing.T) {
 	cause := errors.New(`failed to download the image: Get "https://` + fixture.Host + `/image": dial tcp: lookup ` + fixture.Host + ` on 127.0.0.11:53: server misbehaving`)
