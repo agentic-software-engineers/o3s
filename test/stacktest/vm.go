@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	records "github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
@@ -23,8 +24,10 @@ import (
 func AVMHost(tb testing.TB) string {
 	tb.Helper()
 	root := sockettest.Dir(tb)
-	// Give every XDG folder a place of its own
-	for _, kind := range []string{"CONFIG", "STATE", "DATA"} {
+	// Keep the user's own configuration folder, where the user's service manager reads the home's host service from
+	tb.Setenv("XDG_CONFIG_HOME", userConfig(tb))
+	// Give every other XDG folder a place of its own
+	for _, kind := range []string{"STATE", "DATA"} {
 		tb.Setenv("XDG_"+kind+"_HOME", filepath.Join(root, kind))
 	}
 	release := aRelease(tb)
@@ -44,6 +47,13 @@ func AVMHost(tb testing.TB) string {
 		bin = filepath.Dir(o3sBinary(tb))
 	}
 	tb.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	o3s := filepath.Join(bin, "o3s")
+	tb.Cleanup(func() {
+		// Stop the home's host process and remove its service, which outlive the test otherwise
+		for _, step := range []string{"stop", "uninstall"} {
+			_ = exec.CommandContext(context.WithoutCancel(tb.Context()), o3s, "--home", records.Default, "host", step).Run()
+		}
+	})
 	dir := filepath.Join(root, "home")
 	// Stop when the home's folder fails to appear
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -67,7 +77,7 @@ func aRelease(tb testing.TB) string {
 		goos := strings.Split(asset, "-")[1]
 		build := exec.CommandContext(tb.Context(), "go", "build", "-buildvcs=false", "-o", filepath.Join(dir, asset), "./cmd/o3s")
 		build.Dir = Repo(tb)
-		build.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+runtime.GOARCH, "CGO_ENABLED=0")
+		build.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+runtime.GOARCH, "CGO_ENABLED="+cgo(goos))
 		// Stop when a build fails
 		if out, err := build.CombinedOutput(); err != nil {
 			tb.Fatalf("Setup: build %s: %v\n%s", asset, err, out)
@@ -149,4 +159,14 @@ func o3sIn(ctx context.Context, tb testing.TB, dir string, args ...string) (stri
 func RemoveVMAtEnd(tb testing.TB, dir string) {
 	tb.Helper()
 	tb.Cleanup(func() { _, _ = o3sIn(context.WithoutCancel(tb.Context()), tb, dir, "cage", "rm", "--yes") })
+}
+
+// cgo is the CGO_ENABLED a release build for a system takes: on for macOS, whose VM runs in Apple's Virtualization
+// framework through cgo, and off for every other system.
+func cgo(goos string) string {
+	// Build macOS with cgo
+	if goos == "darwin" {
+		return "1"
+	}
+	return "0"
 }
