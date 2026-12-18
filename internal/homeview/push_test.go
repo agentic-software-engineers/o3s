@@ -168,6 +168,25 @@ func TestWatchPushesWhenAsked(t *testing.T) {
 	}
 }
 
+// A push asked for once the watch has ended says so at once.
+func TestWatchRefusesAPushOnceItEnds(t *testing.T) {
+	w, err := homeview.NewWatch(t.TempDir())
+	// Stop when the watch fails to start
+	if err != nil {
+		t.Fatalf("Setup: NewWatch() = %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_ = w.Run(ctx, timing, func(context.Context) error { return nil }, nil)
+
+	err = w.Push(t.Context())
+
+	// Require the end named
+	if !errors.Is(err, homeview.ErrWatchEnded) {
+		t.Errorf("Push() after the end = %v, want %v", err, homeview.ErrWatchEnded)
+	}
+}
+
 // A change to the home's files, in a folder that stood or in one that appeared since, pushes the view once the changes
 // settle.
 func TestWatchPushesOnceTheFilesChange(t *testing.T) {

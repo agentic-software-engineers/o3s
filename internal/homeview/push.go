@@ -48,7 +48,12 @@ type Watch struct {
 	w    *fsnotify.Watcher
 	// asks carries the pushes asked for, each waiting for how it went.
 	asks chan chan error
+	// ended closes once Run has ended, so a push asked for after it learns so.
+	ended chan struct{}
 }
+
+// ErrWatchEnded reports a push asked for once the watch has ended.
+var ErrWatchEnded = errors.New("the watch of the home's files has ended")
 
 // Timing is how a watch paces its pushes.
 type Timing struct {
@@ -70,7 +75,7 @@ func NewWatch(home string) (*Watch, error) {
 	if err := watchFolders(w, home); err != nil {
 		return nil, errors.Join(err, w.Close())
 	}
-	return &Watch{home: home, w: w, asks: make(chan chan error)}, nil
+	return &Watch{home: home, w: w, asks: make(chan chan error), ended: make(chan struct{})}, nil
 }
 
 // watchFolders watches a folder and every folder below it, passing over links. Adding a folder under watch already
@@ -90,6 +95,8 @@ func (w *Watch) Push(ctx context.Context) error {
 	done := make(chan error, 1)
 	select {
 	case w.asks <- done:
+	case <-w.ended:
+		return ErrWatchEnded
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -107,6 +114,7 @@ func (w *Watch) Push(ctx context.Context) error {
 // events. A push that fails is tried again after a wait that grows with each failure, so a VM that was down gets the
 // files once it is up, and the log names each failure.
 func (w *Watch) Run(ctx context.Context, t Timing, push func(context.Context) error, log *slog.Logger) error {
+	defer close(w.ended)
 	defer w.w.Close()
 	// Discard the log lines while the caller leaves the log empty
 	if log == nil {
