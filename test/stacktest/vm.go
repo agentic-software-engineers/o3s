@@ -72,6 +72,15 @@ func aRelease(tb testing.TB) string {
 		if out, err := build.CombinedOutput(); err != nil {
 			tb.Fatalf("Setup: build %s: %v\n%s", asset, err, out)
 		}
+		// Sign a macOS build with the entitlements of a release, the virtualization entitlement among them
+		if goos == "darwin" {
+			entitlements := filepath.Join(Repo(tb), "vz.entitlements")
+			sign := exec.CommandContext(tb.Context(), "codesign", "--force", "--entitlements", entitlements, "--sign", "-", filepath.Join(dir, asset))
+			// Stop when the build fails to sign
+			if out, err := sign.CombinedOutput(); err != nil {
+				tb.Fatalf("Setup: codesign %s: %v\n%s", asset, err, out)
+			}
+		}
 	}
 	installer, err := os.ReadFile(filepath.Join(Repo(tb), "install.sh"))
 	// Stop when the installer fails to read
