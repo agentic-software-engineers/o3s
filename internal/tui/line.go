@@ -134,9 +134,15 @@ func (l *line) key(k tea.KeyPressMsg) {
 	}
 }
 
-// insert puts text in at the cursor and moves the cursor past it.
+// insert puts text in at the cursor, without the control characters it carries, and moves the cursor past it.
 func (l *line) insert(s string) {
-	r := []rune(s)
+	r := []rune(strings.Map(func(c rune) rune {
+		// Leave out a control character, which the line would draw as an escape
+		if unicode.IsControl(c) {
+			return -1
+		}
+		return c
+	}, s))
 	l.value = append(l.value[:l.pos], append(r, l.value[l.pos:]...)...)
 	l.pos += len(r)
 	l.pick = 0

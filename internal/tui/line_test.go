@@ -44,6 +44,7 @@ func TestALineEditsAtItsCursor(t *testing.T) {
 		{"to the end", keys("one two", left, left, left, toEnd), "one "},
 		{"pasted on one line", []tea.Msg{tea.PasteMsg{Content: "one\ntwo"}}, "one two"},
 		{"pasted at the cursor", keys("ac", left, tea.PasteMsg{Content: "b"}), "abc"},
+		{"pasted without control characters", []tea.Msg{tea.PasteMsg{Content: "a\x1b[31mb\x07c"}}, "a[31mbc"},
 	}
 	// Check every edit on a line of its own
 	for _, c := range cases {
