@@ -18,7 +18,8 @@ import (
 // scriptVM is a driver that keeps each VM as a file in the script's work folder, so a script sees each VM o3s makes,
 // starts, runs commands in, stops and deletes. It lists the commands it runs in $WORK/vm.log, hands the commands for
 // the guest's o3s their answers, runs every other command on this machine, and fails as the files a script leaves in
-// $WORK ask: no-engine for the check, vm-fails for a start, with the message the file holds.
+// $WORK ask: no-engine for the check, vm-fails for a start, guest-fails for the guest's init, with the message the
+// file holds.
 type scriptVM struct {
 	vm.Native
 }
@@ -160,8 +161,28 @@ func (s scriptVM) Exec(ctx context.Context, name string, in io.Reader, out, errO
 		return errors.Join(err, f.Close())
 	case command == "cage logs -":
 		return guestLogs(filepath.Join(s.work(), "guest-logs"), out)
+	case command == "init":
+		return s.guestInit(ctx, errOut)
 	}
 	return nil
+}
+
+// guestFails is the command that ends a guest's init the script fails, with the exit code it hands on.
+const guestFails = "exit 3"
+
+// guestInit readies the stack in the guest, and fails through guestFails with the message $WORK/guest-fails holds.
+func (s scriptVM) guestInit(ctx context.Context, errOut io.Writer) error {
+	b, err := os.ReadFile(filepath.Join(s.work(), "guest-fails"))
+	// Ready the stack where the script lets it
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	// Hand back a failure that stays unread
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(errOut, strings.TrimSpace(string(b)))
+	return exec.CommandContext(ctx, "sh", "-c", guestFails).Run()
 }
 
 // guestLogs writes the files a folder holds as a tar archive, an empty one where the folder is absent.

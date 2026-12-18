@@ -192,6 +192,10 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 	if err := own(cmd, r); err != nil {
 		return err
 	}
+	// Hand back a VM whose finish stays recorded, so a VM made again reads as unfinished until its guest init ends
+	if err := vm.MarkUnfinished(r.Name); err != nil {
+		return err
+	}
 	ctx, out := cmd.Context(), cmd.OutOrStdout()
 	fmt.Fprintf(out, "Making the VM %s, its first start downloads its image and takes a few minutes\n", m.name)
 	// Hand back a VM that fails to appear
