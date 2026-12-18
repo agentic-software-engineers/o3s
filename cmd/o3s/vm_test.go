@@ -11,8 +11,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
+	"github.com/agentic-software-engineers/o3s/internal/vm/vmtest"
 )
 
 // scriptVM is a driver that keeps each VM as a file in the script's work folder, so a script sees each VM o3s makes,
@@ -22,6 +25,13 @@ import (
 // file holds.
 type scriptVM struct {
 	vm.Native
+}
+
+// The scripted driver takes a VM through its life the way the real drivers do, so the scripts assert what holds for
+// them.
+func TestTheScriptedDriverKeepsTheDriverContract(t *testing.T) {
+	t.Setenv("WORK", t.TempDir())
+	vmtest.DriverContract(t, scriptVM{}, vm.Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk})
 }
 
 // work is the script's work folder.
