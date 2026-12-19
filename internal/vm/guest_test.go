@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/capture"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -59,5 +60,56 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 		if got := systemd(t, "network", name); !strings.Contains(got, want) {
 			t.Errorf("%s lacks %q:\n%s", name, want, got)
 		}
+	}
+}
+
+// The VM's image puts the o3s the host runs inside the VM on every command's path, so the cage's hooks and every
+// command the host runs there find it.
+func TestTheImagePutsTheGuestsO3sOnThePath(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+
+	want := "ln -sf " + vm.GuestO3S + " /usr/local/bin/o3s\n"
+	// Require the provisioning to link the guest's o3s onto the path
+	if err != nil || !strings.Contains(string(b), "\n"+want) {
+		t.Errorf("provision.sh = %v, lacks %q", err, want)
+	}
+}
+
+// The VM's image keeps the proxy's CA where the guest's o3s receives it with the home.
+func TestTheImageNamesTheFolderTheGuestReceivesTheCAIn(t *testing.T) {
+	t.Setenv("HOME", vm.GuestHome)
+	t.Setenv("XDG_STATE_HOME", "")
+
+	// Require the guest's folder of the proxy's CA where its o3s keeps it
+	if got := paths.Proxy(); got != vm.GuestProxy {
+		t.Errorf("the guest's o3s keeps the proxy's CA in %s, want %s", got, vm.GuestProxy)
+	}
+}
+
+// The VM's image installs the proxy's CA the guest's o3s receives into the system's trust store, through the unit the
+// receive starts.
+func TestTheImageInstallsTheProxysCAIntoTheTrustStore(t *testing.T) {
+	got := unit(t, vm.TrustUnit)
+
+	// Require the unit to take the received certificate into the store and rebuild the store's bundle
+	for _, want := range []string{"ConditionPathExists=" + host.CertFile(vm.GuestProxy) + "\n", host.CertFile(vm.GuestProxy) + " /usr/local/share/ca-certificates/", "update-ca-certificates"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", vm.TrustUnit, want, got)
+		}
+	}
+}
+
+// The VM's image gives every command the host runs in the VM the variables the cage's tools read the trust store by,
+// from the one list the cage keeps.
+func TestTheImageGivesEveryCommandTheCagesTrustVariables(t *testing.T) {
+	provision, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+	build, buildErr := os.ReadFile(filepath.Join("..", "..", "images", "vm", "build.sh"))
+
+	// Require the build to carry the cage's list and the provisioning to hand it to every login
+	if want := "internal/home/stack/trust.env"; buildErr != nil || !strings.Contains(string(build), want) {
+		t.Errorf("build.sh = %v, lacks %q", buildErr, want)
+	}
+	if want := `"${payload}/trust.env" >> /etc/environment`; err != nil || !strings.Contains(string(provision), want) {
+		t.Errorf("provision.sh = %v, lacks %q", err, want)
 	}
 }

@@ -49,3 +49,19 @@ func TestStateReadsAnyEnginesStatus(t *testing.T) {
 		}
 	}
 }
+
+// A finished VM marked unfinished reads as unfinished, and marking it again leaves it so.
+func TestAnUnfinishedMarkOutlastsTheFinish(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	_ = os.MkdirAll(paths.Home(fixture.HomeName), 0o700)
+	_ = vm.MarkReady(fixture.HomeName)
+
+	first := vm.MarkUnfinished(fixture.HomeName)
+	again := vm.MarkUnfinished(fixture.HomeName)
+	got, err := vm.ReadState(t.Context(), status("Running"), fixture.VMName, fixture.HomeName)
+
+	// Report a mark that fails or a VM that still reads as finished
+	if first != nil || again != nil || err != nil || got != vmstate.Unfinished {
+		t.Errorf("MarkUnfinished() = %v, then %v, ReadState() = %q, %v, want unfinished", first, again, got, err)
+	}
+}

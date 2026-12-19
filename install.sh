@@ -1,10 +1,10 @@
 #!/bin/sh
 # NAME
-#        install.sh — installs the o3s binary, the devcontainer CLI it rebuilds the cage with, and Lima, which runs the home's VM
+#        install.sh — installs the o3s binary and the devcontainer CLI it rebuilds the cage with
 #
 # SYNOPSIS
 #        curl -fsSL https://github.com/agentic-software-engineers/o3s/releases/latest/download/install.sh | sh
-#        sh install.sh [--rc | --version <X.Y.Z[-rc.N]>] [--no-devcontainer] [--no-lima]
+#        sh install.sh [--rc | --version <X.Y.Z[-rc.N]>] [--no-devcontainer]
 #
 # DESCRIPTION
 #        Downloads the o3s binary of a release for this host, checks it against the release's
@@ -13,17 +13,13 @@
 #        o3s-latest, which o3s links to. --rc takes the newest release, release candidates
 #        included, as o3s-rc, and --version a given release as o3s-<version>. Each updates
 #        within its channel. Then installs the devcontainer CLI o3s rebuilds the cage with, with
-#        its own Node, into ~/.local/share/o3s/devcontainers. Then installs Lima, which runs the
-#        home's VM, checked against the checksum this script pins for its archive, into
-#        ~/.local/share/o3s/lima, a step --no-lima skips. On Linux, Lima runs VMs with QEMU,
-#        which the system's package manager installs.
+#        its own Node, into ~/.local/share/o3s/devcontainers.
 #
 # ENVIRONMENT
 #        O3S_INSTALL_DIR             where the binary goes (default: ~/.local/bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
 #        O3S_RELEASES_FEED           the releases feed --rc reads (default: GitHub's releases.atom)
-#        O3S_LIMA_URL                where Lima's archive comes from, still checked against its pin (default: GitHub releases)
-#        XDG_DATA_HOME               the data folder o3s keeps its devcontainer CLI and Lima in (default: ~/.local/share)
+#        XDG_DATA_HOME               the data folder o3s keeps its devcontainer CLI in (default: ~/.local/share)
 #
 # SEE ALSO
 #        o3s init, .github/workflows/publish.yaml
@@ -35,13 +31,6 @@ signer="${repo}/.github/workflows/publish.yaml"
 # The devcontainer CLI's installer at a pinned tag, and the checksum it has there.
 devcontainers_version="0.90.0"
 devcontainers_installer_sha256="137e273aea49666a6ed9b5b0796153efc5873d8778f69ce552beb6ff3fab2d69"
-
-# Lima at a pinned release, and the checksum of its archive for each system and architecture, from the release's SHA256SUMS.
-lima_version="2.3.0"
-lima_sha256_linux_amd64="cc8ba97f1c801b899f7c9eda9919dfc4ce4fa2c140c53e5add15aa2d0a1936f9"
-lima_sha256_linux_arm64="7e295d243d9b9439fa05628500daff4371a6861cc7e995ac4af4a0781f736cc6"
-lima_sha256_darwin_amd64="d58bc7d6b8158d638720d8c8fdb17eb58527dfead6a29a5b60f48a35ee4a65a6"
-lima_sha256_darwin_arm64="b7af444bd8f91d3c307477e562f2cf3bd7595d62b9429185e4fa841563578cfc"
 
 # say prints a line for the user.
 say() {
@@ -74,7 +63,6 @@ check_sums() {
 version=""
 channel="latest"
 devcontainer="yes"
-lima="yes"
 # Read every option
 while [ $# -gt 0 ]; do
 	# Take each option the script knows, and name any other
@@ -93,16 +81,12 @@ while [ $# -gt 0 ]; do
 		devcontainer="no"
 		shift
 		;;
-	--no-lima)
-		lima="no"
-		shift
-		;;
 	--preview)
 		# Take the flag of the VM's preview as it stands, the VM being the default now
 		shift
 		;;
 	-h | --help)
-		say "Usage: sh install.sh [--rc | --version <X.Y.Z[-rc.N]>] [--no-devcontainer] [--no-lima]"
+		say "Usage: sh install.sh [--rc | --version <X.Y.Z[-rc.N]>] [--no-devcontainer]"
 		exit 0
 		;;
 	*)
@@ -126,13 +110,6 @@ aarch64 | arm64) arch="arm64" ;;
 esac
 os=$(printf '%s' "${kernel}" | tr '[:upper:]' '[:lower:]')
 asset="o3s-${os}-${arch}"
-# Name Lima's archive and its pinned checksum for this host, by the names Lima's release gives them
-case "${os}-${arch}" in
-linux-amd64) lima_platform="Linux-x86_64" lima_sha256="${lima_sha256_linux_amd64}" ;;
-linux-arm64) lima_platform="Linux-aarch64" lima_sha256="${lima_sha256_linux_arm64}" ;;
-darwin-amd64) lima_platform="Darwin-x86_64" lima_sha256="${lima_sha256_darwin_amd64}" ;;
-darwin-arm64) lima_platform="Darwin-arm64" lima_sha256="${lima_sha256_darwin_arm64}" ;;
-esac
 
 data="${HOME}/.local/share"
 # Follow the data folder the environment names, where it is absolute as the XDG spec asks
@@ -140,11 +117,6 @@ case "${XDG_DATA_HOME:-}" in
 /*) data="${XDG_DATA_HOME}" ;;
 esac
 prefix="${data}/o3s/devcontainers"
-lima_prefix="${data}/o3s/lima"
-# Name the tool Lima's archive unpacks with, before anything installs
-if [ "${lima}" = "yes" ] && [ ! -x "${lima_prefix}/bin/limactl" ]; then
-	command -v tar >/dev/null 2>&1 || die "Lima's archive unpacks with tar, so install it, or run install.sh with --no-lima"
-fi
 # Name the tools the devcontainer CLI's installer unpacks Node with, before anything installs
 if [ "${devcontainer}" = "yes" ] && [ ! -x "${prefix}/bin/devcontainer" ]; then
 	# Check each tool in turn
@@ -221,46 +193,6 @@ if [ "${devcontainer}" = "yes" ]; then
 		# Make the folder above the CLI's, which its installer asks to be writable
 		mkdir -p "$(dirname "${prefix}")" || die "failed to create $(dirname "${prefix}")"
 		sh "${tmp}/devcontainers.sh" --prefix "${prefix}" --version "${devcontainers_version}"
-	fi
-fi
-
-# Install Lima, which runs the home's VM
-if [ "${lima}" = "yes" ]; then
-	# Keep a Lima the host holds already
-	if [ -x "${lima_prefix}/bin/limactl" ]; then
-		say "Found Lima in ${lima_prefix}"
-	else
-		proto="--proto =https --tlsv1.2"
-		lima_base="https://github.com/lima-vm/lima/releases/download/v${lima_version}"
-		# Take the archive from where the environment points, a mirror or a test, over any protocol, still held to its pin
-		if [ -n "${O3S_LIMA_URL:-}" ]; then
-			lima_base="${O3S_LIMA_URL}"
-			proto=""
-		fi
-		archive="lima-${lima_version}-${lima_platform}.tar.gz"
-		fetch "${lima_base}/${archive}" "${tmp}/${archive}" || die "failed to download ${archive} from ${lima_base}"
-		printf '%s  %s\n' "${lima_sha256}" "${archive}" >"${tmp}/lima.sha256"
-		check_sums "${tmp}" "lima.sha256" || die "Lima's archive ${archive} differs from its pinned checksum, so it stays unpacked"
-		mkdir -p "${lima_prefix}" || die "failed to create ${lima_prefix}"
-		tar -C "${lima_prefix}" -xzf "${tmp}/${archive}" || die "failed to unpack ${archive} into ${lima_prefix}"
-		say "Installed Lima ${lima_version} to ${lima_prefix}"
-	fi
-	# Point a Linux host that lacks QEMU, which Lima runs VMs with there, at the packages it needs
-	if [ "${os}" = "linux" ]; then
-		qemu_arch="x86_64"
-		# Name QEMU's binary for this architecture
-		if [ "${arch}" = "arm64" ]; then
-			qemu_arch="aarch64"
-		fi
-		# Name the packages where either QEMU tool is missing
-		if ! command -v "qemu-system-${qemu_arch}" >/dev/null 2>&1 || ! command -v qemu-img >/dev/null 2>&1; then
-			# Give the command known for amd64, and the tools to look for otherwise
-			if [ "${arch}" = "amd64" ]; then
-				say "Install QEMU, which Lima runs VMs with on Linux, as in: sudo apt-get install qemu-system-x86 qemu-utils ovmf"
-			else
-				say "Install QEMU, which Lima runs VMs with on Linux, so that qemu-system-${qemu_arch} and qemu-img are on PATH"
-			fi
-		fi
 	fi
 fi
 

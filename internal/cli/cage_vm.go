@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os/exec"
 
+	"github.com/spf13/cobra"
+
 	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
-
-	"github.com/spf13/cobra"
 )
 
 // show writes where the machine's VM stands.
@@ -22,7 +22,8 @@ func (m machine) show(cmd *cobra.Command) error {
 	return nil
 }
 
-// start starts a finished VM, and points one o3s init has yet to finish at init.
+// start boots a finished VM where it stays down, brings up the home's host process, hands the VM the home's files, and
+// has the o3s in the VM start the cage. A VM o3s init has yet to finish points at init.
 func (m machine) start(cmd *cobra.Command) error {
 	state, err := m.state(cmd.Context())
 	// Hand back a VM whose state stays unknown
@@ -31,31 +32,43 @@ func (m machine) start(cmd *cobra.Command) error {
 	}
 	// Point an unfinished or absent VM at init, which makes and finishes it
 	if state == vmstate.Unfinished || state == vmstate.Absent {
-		return fmt.Errorf("the VM %s is %s, run o3s init to make it", m.name, state)
+		return notRunning(m.name, state)
 	}
-	// Hand back a VM that fails to start, in the manager's words
-	if err := m.lima.Start(cmd.Context(), m.name, m.resources(), cmd.ErrOrStderr()); err != nil {
-		return vmFailure("start the VM "+m.name, err, vmLogPath(m.home))
+	// Hand back a VM that stays down
+	if err := m.boot(cmd); err != nil {
+		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "The VM %s runs\n", m.name)
+	// Hand back a host process that stays silent
+	if err := hostUp(cmd, m.r); err != nil {
+		return err
+	}
+	// Hand back files that fail to reach the VM
+	if err := m.push(cmd.Context()); err != nil {
+		return err
+	}
+	// Hand back a cage that fails to come up in the VM, with the exit code of the o3s there
+	if err := m.run(cmd, m.guest("cage", "start")...); err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "The cage runs in the VM %s\n", m.name)
 	return nil
 }
 
 // stop stops the machine's VM.
 func (m machine) stop(cmd *cobra.Command) error {
-	// Hand back a VM that keeps running, in the manager's words
-	if err := m.lima.Stop(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
-		return vmFailure("stop the VM "+m.name, err, vmLogPath(m.home))
+	// Hand back a VM that keeps running, in the driver's words
+	if err := m.d.Stop(cmd.Context(), m.name); err != nil {
+		return m.failure("stop the VM", err)
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Stopped the VM %s\n", m.name)
 	return nil
 }
 
-// remove deletes the machine's VM and its disk.
+// remove deletes the machine's VM with its disks, and the SSH entry o3s wrote for it.
 func (m machine) remove(cmd *cobra.Command) error {
-	// Hand back a VM that stays, in the manager's words
-	if err := m.lima.Delete(cmd.Context(), m.name, cmd.ErrOrStderr()); err != nil {
-		return vmFailure("delete the VM "+m.name, err, vmLogPath(m.home))
+	// Hand back a VM that stays, in the driver's words
+	if err := m.d.Delete(cmd.Context(), m.name); err != nil {
+		return m.failure("delete the VM", err)
 	}
 	// Hand back an SSH entry that outlives its VM
 	if err := sshconfig.RemoveHost(sshEntry(m.name)); err != nil {
@@ -67,7 +80,7 @@ func (m machine) remove(cmd *cobra.Command) error {
 
 // shell opens a shell in the machine's running VM, or runs a command there, failing with the command's own exit code,
 // and points a VM that stays down at the command that starts it.
-func (m machine) shell(cmd *cobra.Command, args []string) error {
+func (m machine) shell(cmd *cobra.Command, args ...string) error {
 	state, err := m.state(cmd.Context())
 	// Hand back a VM whose state stays unknown
 	if err != nil {
@@ -77,7 +90,12 @@ func (m machine) shell(cmd *cobra.Command, args []string) error {
 	if state != vmstate.Running {
 		return notRunning(m.name, state)
 	}
-	err = m.lima.Exec(cmd.Context(), m.name, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args...)
+	return m.run(cmd, args...)
+}
+
+// run runs a command in the machine's VM with the command's streams, failing with the command's own exit code.
+func (m machine) run(cmd *cobra.Command, args ...string) error {
+	err := m.d.Exec(cmd.Context(), m.name, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args...)
 	// Fail with the exit code of a command that ran and failed
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return errExit{code: exit.ExitCode()}

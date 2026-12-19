@@ -1,0 +1,29 @@
+# A guest init that fails passes on its exit code, leaves the VM unfinished, and the next init finishes it
+# The host process runs under the systemctl fake, as the user's manager runs it, and pushes the home's files into the VM
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
+[!exec:sh] skip 'the scripted guest fails through sh'
+env STATE=$WORK/.local/state/o3s/homes/o3s
+exec o3s init
+exists $STATE/vm-ready
+
+# A VM that vanished under a finished home, whose guest init then fails, reads as unfinished and points at init
+rm $WORK/vms/o3s
+exec sh -c 'echo "$MESSAGE" > $WORK/guest-fails'
+! exec o3s init
+stderr $MESSAGE
+! stderr 'error:'
+! exists $STATE/vm-ready
+exec o3s cage
+stdout '^vm +unfinished$'
+! exec o3s cage start
+stderr 'the VM o3s is unfinished, run o3s init to make it'
+
+# The next init finishes the VM
+rm $WORK/guest-fails
+exec o3s init
+exists $STATE/vm-ready
+exec o3s cage
+stdout '^vm +running$'
+
+-- run-units --

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
-	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/size"
@@ -65,6 +63,10 @@ func newInit() *cobra.Command {
 			if isNew && skipVM {
 				r.Engine = homes.Process
 			}
+			// Give a new home its VM, the default, run by this system's own engine
+			if isNew && !guest && !skipVM {
+				r = homes.VMHome(r.Name, vm.Native{}.Engine())
+			}
 			// Ready the stack of a home its host pushed into this VM, the host keeping what it owns
 			if r.Guest {
 				return stage(cmd, r)
@@ -72,10 +74,6 @@ func newInit() *cobra.Command {
 			// Make the home whose VM a driver runs, its files kept on this machine
 			if r.Driven() {
 				return initDriven(cmd, r)
-			}
-			// Make the home inside its VM, the default, or go on where making it stopped
-			if r.InVM() {
-				return initVM(cmd, r)
 			}
 			return initHere(cmd, r, isNew && skipVM, skipAppArmor)
 		},
@@ -163,10 +161,20 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 	return nil
 }
 
-// initDriven makes a home whose VM a driver runs, where its folder on this machine lacks it, and readies what this
-// machine owns for it: the secrets file, the proxy's CA and the marker. The values its stack reads come from the VM the
-// stack runs in.
+// initDriven makes a home whose VM a driver runs, its files kept on this machine, step by step: it checks that this
+// machine runs the VM, writes the home's files and what this machine owns for it, makes and starts the VM, brings up
+// the host process, hands the VM the home's files, has the o3s there ready the stack, and marks the VM finished. A
+// step that fails names its cause, and running init again goes on where it stopped.
 func initDriven(cmd *cobra.Command, r homes.Record) error {
+	m, err := managed(r)
+	// Hand back an engine whose driver this system lacks
+	if err != nil {
+		return err
+	}
+	// Hand back a machine that lacks what runs the VM, before anything is written or downloads
+	if err := m.d.Check(); err != nil {
+		return err
+	}
 	// Hand back a folder that fails to appear, open to its owner alone, since the VM gets its own copy
 	if err := os.MkdirAll(r.Path, 0o700); err != nil {
 		return err
@@ -184,8 +192,39 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 	if err := own(cmd, r); err != nil {
 		return err
 	}
+	// Hand back a VM whose finish stays recorded, so a VM made again reads as unfinished until its guest init ends
+	if err := vm.MarkUnfinished(r.Name); err != nil {
+		return err
+	}
+	ctx, out := cmd.Context(), cmd.OutOrStdout()
+	fmt.Fprintf(out, "Making the VM %s, its first start downloads its image and takes a few minutes\n", m.name)
+	// Hand back a VM that fails to appear
+	if err := m.make(ctx); err != nil {
+		return err
+	}
+	// Hand back a VM that stays down
+	if err := m.boot(cmd); err != nil {
+		return err
+	}
+	// Hand back a host process that stays silent
+	if err := hostUp(cmd, r); err != nil {
+		return err
+	}
+	// Hand back files that fail to reach the VM
+	if err := m.push(ctx); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "Readying the stack in the VM")
+	// Hand back a stack that fails to ready in the VM, with the exit code of the o3s there
+	if err := m.run(cmd, m.guest("init")...); err != nil {
+		return err
+	}
+	// Hand back a home whose finish stays unrecorded
+	if err := vm.MarkReady(r.Name); err != nil {
+		return err
+	}
 	waiting(cmd.ErrOrStderr(), r.Path)
-	pointOn(cmd.OutOrStdout(), r, fresh)
+	pointOn(out, r, fresh)
 	return nil
 }
 
@@ -230,66 +269,6 @@ func pointOn(out io.Writer, r homes.Record, fresh bool) {
 	}
 }
 
-// initVM makes the home inside its VM, step by step, each named as it starts: it records the home, checks that this
-// machine runs the VM, starts the VM, puts this o3s into it where it runs another, makes the home there, and marks it
-// finished. A step that fails names its cause, and running init again goes on where it stopped.
-func initVM(cmd *cobra.Command, r homes.Record) error {
-	current := version()
-	folder, err := release.Folder(current)
-	// Hand back a build that lacks release files to install from
-	if err != nil {
-		return err
-	}
-	lima, err := vm.Manager()
-	// Hand back a host that lacks the VM manager
-	if err != nil {
-		return err
-	}
-	// Hand back a machine that lacks what runs the VM, before anything is written or downloads
-	if err := lima.Check(); err != nil {
-		return err
-	}
-	// Hand back a home that stays unrecorded
-	if err := homes.Save(r); err != nil {
-		return err
-	}
-	m, err := managed(r)
-	// Hand back a host that lacks the VM manager
-	if err != nil {
-		return err
-	}
-	name := m.name
-	ctx, out, errOut := cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr()
-	// Warn that the VM runs slowly while the machine's own acceleration is missing
-	if !m.lima.Accelerated() {
-		warn(errOut, "this machine offers no KVM, so the home's VM runs slowly")
-	}
-	fmt.Fprintf(out, "Starting the VM %s, its first start downloads Ubuntu and takes a few minutes\n", name)
-	// Hand back a VM that fails to come up, in the manager's words
-	if err := m.lima.Start(ctx, name, m.resources(), errOut); err != nil {
-		return vmFailure("start the VM "+name, err, vmLogPath(r.Name))
-	}
-	// Put this o3s into the VM where it runs another, and a dev build every time
-	if !release.IsRelease(current) || !m.lima.Installed(ctx, name, current) {
-		fmt.Fprintf(out, "Installing o3s %s in the VM\n", current)
-		// Hand back o3s that fails to reach the VM
-		if err := installInVM(ctx, m.lima, r.Name, name, folder, errOut); err != nil {
-			return err
-		}
-	}
-	fmt.Fprintln(out, "Making the home in the VM")
-	// Hand back a home that fails to appear in the VM
-	if err := m.lima.Init(ctx, name, cmd.InOrStdin(), out, errOut); err != nil {
-		return vmFailure("make the home in the VM "+name, err, vmLogPath(r.Name))
-	}
-	// Hand back a home whose finish stays unrecorded
-	if err := vm.MarkReady(r.Name); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "The home runs in its VM %s, step in with: %s\n", name, homeCommand(r, "cage shell"))
-	return nil
-}
-
 // homeCommand is the command line that runs an o3s command on a home from any folder, which names a home other than
 // the default with --home.
 func homeCommand(r homes.Record, command string) string {
@@ -298,31 +277,6 @@ func homeCommand(r homes.Record, command string) string {
 		return "o3s " + command
 	}
 	return "o3s --home " + r.Name + " " + command
-}
-
-// installInVM checks the release files of a folder on this host and installs o3s from them in a home's VM, by the
-// home's name and the VM's.
-func installInVM(ctx context.Context, lima vm.Lima, home, name, folder string, out io.Writer) error {
-	staging, err := os.MkdirTemp("", "o3s")
-	// Hand back a host that lacks room for the release files
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(staging)
-	bundle := filepath.Join(staging, "o3s-release")
-	// Hand back a folder for the release files that fails to appear
-	if err := os.Mkdir(bundle, 0o755); err != nil { //nolint:gosec // the folder goes into the VM, which reads it as its user
-		return err
-	}
-	// Hand back release files that fail to download or differ from their checksums
-	if err := release.Bundle(ctx, folder, bundle); err != nil {
-		return err
-	}
-	// Hand back an install that fails in the VM, in the manager's words
-	if err := lima.Install(ctx, name, bundle, out); err != nil {
-		return vmFailure("install o3s in the VM "+name, err, vmLogPath(home))
-	}
-	return nil
 }
 
 // recordProcess records in a home's settings that its stack runs on this machine's kernel, and free of AppArmor where
@@ -380,15 +334,25 @@ func prepare(cmd *cobra.Command, r homes.Record) error {
 		return err
 	}
 	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
-	if os.Getenv(hostSetting) != hostSkip {
-		info, err := ensureHost(cmd, r)
-		// Hand back a host process that stays silent
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(cmd.OutOrStdout(), "The host process runs, pid %d\n", info.PID)
+	if err := hostUp(cmd, r); err != nil {
+		return err
 	}
 	waiting(cmd.ErrOrStderr(), r.Path)
+	return nil
+}
+
+// hostUp brings up the home's host process and names its pid, where the user leaves it to o3s.
+func hostUp(cmd *cobra.Command, r homes.Record) error {
+	// Leave the host process to a user who runs it apart
+	if os.Getenv(hostSetting) == hostSkip {
+		return nil
+	}
+	info, err := ensureHost(cmd, r)
+	// Hand back a host process that stays silent
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "The host process runs, pid %d\n", info.PID)
 	return nil
 }
 
@@ -436,7 +400,7 @@ func stage(cmd *cobra.Command, r homes.Record) error {
 	// Name every other home on this machine, since this release runs one home per machine
 	for _, other := range homes.List() {
 		// Name a home apart from this one whose stack runs on this machine
-		if other.Name != r.Name && !other.InVM() && !other.Driven() {
+		if other.Name != r.Name && !other.Driven() {
 			warn(cmd.ErrOrStderr(), "the home %s in %s runs on this machine too, and o3s runs one home per machine for now", other.Name, other.Path)
 		}
 	}

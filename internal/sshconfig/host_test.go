@@ -14,10 +14,10 @@ import (
 // aHost is the entry the tests write for a VM.
 var aHost = sshconfig.Host{
 	Alias:      "o3s",
-	KeyAlias:   "lima-o3s",
+	KeyAlias:   "o3s",
 	User:       fixture.GuestUser,
-	Key:        filepath.Join("/data", "vm", "_config", "user"),
-	KnownHosts: filepath.Join("/data", "vm", "o3s", "ssh.known_hosts"),
+	Key:        filepath.Join("/data", "vm", "o3s", "ssh", "key"),
+	KnownHosts: filepath.Join("/data", "vm", "o3s", "ssh", "known_hosts"),
 	Proxy:      []string{filepath.Join("/opt", "o3s app", "o3s"), "ssh-proxy", "o3s"},
 }
 
@@ -34,11 +34,11 @@ func TestWriteHostPinsTheKeyAndReachesTheVMThroughTheProxy(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	want := `Host o3s
   User ` + fixture.GuestUser + `
-  IdentityFile "/data/vm/_config/user"
+  IdentityFile "/data/vm/o3s/ssh/key"
   IdentitiesOnly yes
   StrictHostKeyChecking yes
-  UserKnownHostsFile "/data/vm/o3s/ssh.known_hosts"
-  HostKeyAlias lima-o3s
+  UserKnownHostsFile "/data/vm/o3s/ssh/known_hosts"
+  HostKeyAlias o3s
   ControlMaster no
   ControlPath none
   ProxyCommand "/opt/o3s app/o3s" ssh-proxy o3s

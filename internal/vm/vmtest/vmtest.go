@@ -1,5 +1,5 @@
 // Package vmtest holds a fake of a driver's shell, which runs each command on this machine in place of a VM, and the
-// contract that holds it to the drivers.
+// contracts that hold fakes to the drivers.
 package vmtest
 
 import (
@@ -9,6 +9,7 @@ import (
 	"io"
 	"os/exec"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/vm"
@@ -50,4 +51,60 @@ func ExecContract(t *testing.T, s vm.Shell, name string) {
 	if !ok || exit.ExitCode() != failCode {
 		t.Errorf("Exec(exit %d) = %v, want an exit error with its code", failCode, failed)
 	}
+}
+
+// DriverContract checks that a driver takes a VM through its life the way every driver does: an absent VM refuses a
+// start and takes a delete, Create leaves it stopped, a stopped VM refuses commands, Start runs it and its commands,
+// Stop stops it, and Delete leaves it absent.
+func DriverContract(t *testing.T, d vm.Driver, m vm.Machine) {
+	t.Helper()
+	ctx := t.Context()
+	// state requires the VM to stand where the step leaves it
+	state := func(step, want string) {
+		t.Helper()
+		got, err := d.Status(ctx, m.Name)
+		// Name the state that differs
+		if err != nil || !strings.EqualFold(got, want) {
+			t.Fatalf("Status() after %s = %q, %v, want %s", step, got, err, want)
+		}
+	}
+	run := func() error { return d.Exec(ctx, m.Name, nil, io.Discard, io.Discard, "true") }
+
+	state("nothing", "Absent")
+	// Require an absent VM to refuse a start
+	if err := d.Start(ctx, m.Name); !errors.Is(err, vm.ErrAbsent) {
+		t.Fatalf("Start() on an absent VM = %v, want ErrAbsent", err)
+	}
+	// Require an absent VM to take a delete
+	if err := d.Delete(ctx, m.Name); err != nil {
+		t.Fatalf("Delete() on an absent VM = %v, want nil", err)
+	}
+	// Require a made VM
+	if err := d.Create(ctx, m); err != nil {
+		t.Fatalf("Create() = %v", err)
+	}
+	state("Create", "Stopped")
+	// Require a stopped VM to refuse commands
+	if err := run(); err == nil {
+		t.Errorf("Exec() on a stopped VM = nil, want a failure")
+	}
+	// Require a running VM
+	if err := d.Start(ctx, m.Name); err != nil {
+		t.Fatalf("Start() = %v", err)
+	}
+	state("Start", "Running")
+	// Require a running VM to run commands
+	if err := run(); err != nil {
+		t.Errorf("Exec() on a running VM = %v, want nil", err)
+	}
+	// Require a stopped VM
+	if err := d.Stop(ctx, m.Name); err != nil {
+		t.Fatalf("Stop() = %v", err)
+	}
+	state("Stop", "Stopped")
+	// Require the VM gone
+	if err := d.Delete(ctx, m.Name); err != nil {
+		t.Fatalf("Delete() = %v", err)
+	}
+	state("Delete", "Absent")
 }
