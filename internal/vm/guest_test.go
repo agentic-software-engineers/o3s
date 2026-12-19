@@ -67,8 +67,8 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 func TestTheImagePutsTheGuestsO3sOnThePath(t *testing.T) {
 	got, err := os.Readlink(filepath.Join("..", "..", "images", "vm", "rootfs", "usr", "local", "bin", "o3s"))
 
-	// Require a link to the guest's o3s
-	if err != nil || got != vm.GuestO3S {
+	// Require a link to the guest's o3s, read with forward slashes on every system the repository is checked out on
+	if err != nil || filepath.ToSlash(got) != vm.GuestO3S {
 		t.Errorf("/usr/local/bin/o3s links to %q, %v, want %s", got, err, vm.GuestO3S)
 	}
 }
