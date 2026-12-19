@@ -31,7 +31,7 @@ import (
 // newCage builds the commands that show the home's cage, start, stop and remove it, step into it, and collect its logs.
 func newCage() *cobra.Command {
 	c := group("cage", "Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs", showCage)
-	c.AddCommand(newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
+	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
 	return c
 }
 
