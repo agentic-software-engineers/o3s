@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/capture"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -71,5 +72,44 @@ func TestTheImagePutsTheGuestsO3sOnThePath(t *testing.T) {
 	// Require the provisioning to link the guest's o3s onto the path
 	if err != nil || !strings.Contains(string(b), "\n"+want) {
 		t.Errorf("provision.sh = %v, lacks %q", err, want)
+	}
+}
+
+// The VM's image keeps the proxy's CA where the guest's o3s receives it with the home.
+func TestTheImageNamesTheFolderTheGuestReceivesTheCAIn(t *testing.T) {
+	t.Setenv("HOME", vm.GuestHome)
+	t.Setenv("XDG_STATE_HOME", "")
+
+	// Require the guest's folder of the proxy's CA where its o3s keeps it
+	if got := paths.Proxy(); got != vm.GuestProxy {
+		t.Errorf("the guest's o3s keeps the proxy's CA in %s, want %s", got, vm.GuestProxy)
+	}
+}
+
+// The VM's image has every command the host runs in the VM trust the proxy's CA, so its tools reach a host whose
+// traffic the proxy opens.
+func TestTheImageTrustsTheProxysCAForEveryCommand(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+
+	// Require each variable that adds the proxy's CA to a client's trust
+	for _, want := range []string{
+		"NODE_EXTRA_CA_CERTS=" + host.CertFile(vm.GuestProxy) + "\n",
+		"SSL_CERT_DIR=/etc/ssl/certs:" + vm.GuestProxy + "\n",
+	} {
+		if err != nil || !strings.Contains(string(b), "\n"+want) {
+			t.Errorf("provision.sh = %v, lacks %q", err, want)
+		}
+	}
+}
+
+// The VM's image has its container engine trust the proxy's CA, so its pulls reach a host whose traffic the proxy
+// opens.
+func TestTheImageTrustsTheProxysCAForTheEngine(t *testing.T) {
+	got := systemd(t, "system/docker.service.d", "override.conf")
+
+	want := "Environment=SSL_CERT_DIR=/etc/ssl/certs:" + vm.GuestProxy + "\n"
+	// Require the engine's trust to take the proxy's CA
+	if !strings.Contains(got, "\n"+want) {
+		t.Errorf("docker.service.d/override.conf lacks %q:\n%s", want, got)
 	}
 }

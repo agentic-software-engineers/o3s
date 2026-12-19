@@ -30,6 +30,13 @@ systemctl daemon-reload
 # Put the guest's o3s on every command's path, so the cage's hooks and every command the host runs in the VM find it
 ln -sf /home/ubuntu/.local/bin/o3s /usr/local/bin/o3s
 
+# Have every command the host runs in the VM trust the proxy's CA the guest's o3s receives with the home, so the tools
+# reach a host whose traffic the proxy opens to swap in its secret
+cat >> /etc/environment <<'ENVIRONMENT'
+NODE_EXTRA_CA_CERTS=/home/ubuntu/.local/state/o3s/proxy/ca.crt
+SSL_CERT_DIR=/etc/ssl/certs:/home/ubuntu/.local/state/o3s/proxy
+ENVIRONMENT
+
 # Install the pinned container engine through its pinned installer, checked against its checksum
 curl -fsSLo /tmp/install-docker.sh "${DOCKER_INSTALL_URL}"
 echo "${DOCKER_INSTALL_SHA256}  /tmp/install-docker.sh" | sha256sum -c
