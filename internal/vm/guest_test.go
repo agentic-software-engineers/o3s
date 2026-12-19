@@ -65,10 +65,11 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 // The VM's image puts the o3s the host runs inside the VM on every command's path, so the cage's hooks and every
 // command the host runs there find it.
 func TestTheImagePutsTheGuestsO3sOnThePath(t *testing.T) {
-	got, err := os.Readlink(filepath.Join("..", "..", "images", "vm", "rootfs", "usr", "local", "bin", "o3s"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
 
-	// Require a link to the guest's o3s, read with forward slashes on every system the repository is checked out on
-	if err != nil || filepath.ToSlash(got) != vm.GuestO3S {
-		t.Errorf("/usr/local/bin/o3s links to %q, %v, want %s", got, err, vm.GuestO3S)
+	want := "ln -sf " + vm.GuestO3S + " /usr/local/bin/o3s\n"
+	// Require the provisioning to link the guest's o3s onto the path
+	if err != nil || !strings.Contains(string(b), "\n"+want) {
+		t.Errorf("provision.sh = %v, lacks %q", err, want)
 	}
 }
