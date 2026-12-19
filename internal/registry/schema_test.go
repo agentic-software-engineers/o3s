@@ -70,7 +70,7 @@ func TestTheFeatureSchemaCompiles(t *testing.T) {
 // Every feature's metadata the registry tests publish passes the schema.
 func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 	schema := theFeatureSchema(t)
-	features := map[string]string{"a tool": aTool, "legacy": legacy}
+	features := map[string]string{"a tool": aTool}
 	// Check the o3s metadata of every feature
 	for name, feature := range features {
 		t.Run(name, func(t *testing.T) {
@@ -98,14 +98,12 @@ func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 	schema := theFeatureSchema(t)
 	metadata := map[string]map[string]any{
-		"build alone":       {"build": []any{aHost()}},
-		"every list":        {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
-		"files alone":       {"files": []any{aFile()}},
-		"hosts alone":       {"hosts": []any{aHost()}},
-		"hosts next to run": {"hosts": []any{aHost()}, "run": []any{aHost()}},
-		"nothing":           {},
-		"run alone":         {"run": []any{aHost()}},
-		"variables alone":   {"env": []any{aVariable()}},
+		"build alone":     {"build": []any{aHost()}},
+		"every list":      {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
+		"files alone":     {"files": []any{aFile()}},
+		"nothing":         {},
+		"run alone":       {"run": []any{aHost()}},
+		"variables alone": {"env": []any{aVariable()}},
 	}
 	// Hand every metadata to the registry and to the schema
 	for name, o3s := range metadata {

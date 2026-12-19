@@ -150,8 +150,6 @@ func features(l v1.Layer) ([]Feature, error) {
 				O3S struct {
 					Build []Host `json:"build"`
 					Env   []Env  `json:"env"`
-					// Hosts is the name the run list carried before it took its phase's name.
-					Hosts []Host `json:"hosts"`
 					Run   []Host `json:"run"`
 				} `json:"o3s"`
 			} `json:"customizations"`
@@ -165,11 +163,7 @@ func features(l v1.Layer) ([]Feature, error) {
 	// Take what every feature tells
 	for i, f := range c.Features {
 		o := f.Customizations.O3S
-		// Turn away a feature that names its run hosts twice
-		if o.Hosts != nil && o.Run != nil {
-			return nil, fmt.Errorf("read the feature %s: it names both run and hosts, keep run alone", f.ID)
-		}
-		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: append(o.Run, o.Hosts...), Env: o.Env}
+		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env}
 		// Take the hosts the feature needs while it builds, marked for the build
 		for _, h := range o.Build {
 			h.Build = true
