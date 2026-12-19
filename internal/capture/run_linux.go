@@ -13,7 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fakeip"
 )
 
-// Run loads the capture's rules into the namespace and serves its listener and DNS server until the context ends.
+// Run loads the capture's rules into the namespace and serves its listeners and DNS server until the context ends.
 // The DNS server binds the gate's address ahead of the link that carries it, so the order of the boot leaves it be.
 func (c *Capture) Run(ctx context.Context) error {
 	// Hand back rules nft turns away
@@ -48,8 +48,17 @@ func (c *Capture) Run(ctx context.Context) error {
 		_ = dnsStreams.Close()
 		return err
 	}
+	flows, err := listenFlows(ctx)
+	// Hand back a UDP listener that fails to open
+	if err != nil {
+		_ = streams.Close()
+		_ = dnsStreams.Close()
+		_ = datagrams.Close()
+		return err
+	}
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return c.Streams(ctx, streams) })
+	g.Go(func() error { return c.Flows(ctx, flows) })
 	g.Go(func() error { return c.DNSStreams(ctx, dnsStreams) })
 	g.Go(func() error { return c.Datagrams(ctx, datagrams) })
 	return g.Wait()

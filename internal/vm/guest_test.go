@@ -3,6 +3,7 @@ package vm_test
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -58,6 +59,21 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 	for _, name := range []string{"10-o3s-capture.netdev", "10-o3s-capture.network"} {
 		if got := systemd(t, "network", name); !strings.Contains(got, want) {
 			t.Errorf("%s lacks %q:\n%s", name, want, got)
+		}
+	}
+}
+
+// The image turns the datagrams the capture marks back in through loopback, under the capture's mark and table.
+func TestTheImageRoutesTheCapturesMarkLocally(t *testing.T) {
+	got := systemd(t, "network", "10-o3s-capture.network")
+	want := []string{
+		"[RoutingPolicyRule]\nFirewallMark=" + strconv.Itoa(capture.Mark) + "\nTable=" + strconv.Itoa(capture.Table) + "\n",
+		"[Route]\nType=local\nDestination=0.0.0.0/0\nTable=" + strconv.Itoa(capture.Table) + "\n",
+	}
+	// Require the rule and the local route under the capture's mark and table
+	for _, w := range want {
+		if !strings.Contains(got, w) {
+			t.Errorf("10-o3s-capture.network lacks %q:\n%s", w, got)
 		}
 	}
 }
