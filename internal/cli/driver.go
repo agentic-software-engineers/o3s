@@ -29,7 +29,8 @@ func driverOf(r homes.Record) (vm.Driver, error) {
 	return d, nil
 }
 
-// pushInto hands back what pushes a home's files into its VM through the VM's driver, the o3s inside receiving them.
+// pushInto hands back what pushes a home's files into its VM through the VM's driver, the o3s inside receiving them,
+// which the home's host process runs as the one that pushes.
 func pushInto(r homes.Record) (func(context.Context) error, error) {
 	d, err := driverOf(r)
 	// Hand back an engine whose driver this system lacks

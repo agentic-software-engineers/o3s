@@ -1,4 +1,7 @@
 # A finished home whose VM this system's own engine runs, stopped
+# The host process runs under the systemctl fake, as the user's manager runs it, and pushes the home's files into the VM
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
 home --engine $ENGINE o3s
 env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
 exec o3s init
@@ -111,3 +114,4 @@ stderr 'no o3s home yet, make one with o3s init'
 -- host.service --
 [Service]
 ExecStart=o3s --home o3s host serve
+-- run-units --
