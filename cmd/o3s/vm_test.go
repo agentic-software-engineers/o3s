@@ -74,6 +74,9 @@ func (s scriptVM) log(words ...string) error {
 	return errors.Join(err, f.Close())
 }
 
+// errHostServes marks a VM deleted while the home's host process still serves sockets in its folder.
+var errHostServes = errors.New("the VM's folder is not empty, the home's host process still serves it")
+
 // errNoEngine marks a machine the script takes the VM's engine away from.
 var errNoEngine = errors.New("this machine lacks what runs the home's VM")
 
@@ -123,8 +126,12 @@ func (s scriptVM) Stop(_ context.Context, name string) error {
 	return errors.Join(s.log("stop", name), s.set(name, "Stopped"))
 }
 
-// Delete forgets the VM.
+// Delete forgets the VM, and fails while the home's host process the systemctl fake runs still serves it.
 func (s scriptVM) Delete(_ context.Context, name string) error {
+	// Fail as a real VM's folder does while the home's host process still serves sockets in it
+	if _, err := os.Stat(filepath.Join(s.work(), "o3s-host-"+name+".service.pid")); err == nil {
+		return errors.Join(s.log("delete", name), errHostServes)
+	}
 	err := os.Remove(s.state(name))
 	// Leave a VM the script lacks as it is
 	if errors.Is(err, fs.ErrNotExist) {
