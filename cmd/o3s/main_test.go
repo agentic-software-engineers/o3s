@@ -148,6 +148,11 @@ const fakeCmd = `#!/bin/sh
 echo 'C:\Users\ubuntu\AppData\Roaming'
 `
 
+// fakeSudo stands in for sudo, so a script sees each command o3s runs as root.
+const fakeSudo = `#!/bin/sh
+echo "$*" >> "$WORK/sudo.log"
+`
+
 // fakeAaEnabled answers as a host whose kernel lacks AppArmor, so every script runs free of sudo.
 const fakeAaEnabled = `#!/bin/sh
 exit 1
@@ -277,7 +282,7 @@ func TestScripts(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "devcontainer"), []byte(fakeDevcontainer), 0o755); err != nil { //nolint:gosec // the scripts run the fake CLI
 				return err
 			}
-			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
+			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
 			// Write every other fake the scripts call
 			for name, script := range fakes {
 				// Hand back a fake that stays unwritten

@@ -88,6 +88,8 @@ mkdir -p "${work}/payload/release"
 cp -R "${here}/rootfs" "${here}/o3s-seal.service" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
 # Lay the guest files every VM carries over the image's own
 cp -R "${here}/../../internal/vm/rootfs/." "${work}/payload/rootfs/"
+# Carry the variables the cage's tools read the trust store by, for every command in the VM
+cp "${here}/../../internal/home/stack/trust.env" "${work}/payload/"
 cp "${release}/o3s-linux-${arch}" "${release}/checksums.txt" "${release}/install.sh" "${work}/payload/release/"
 # Carry each image's archive, or the reference the VM pulls
 mkdir -p "${work}/payload/images"

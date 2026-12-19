@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"text/tabwriter"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // newHome builds the commands that show the homes this machine keeps.
@@ -46,6 +48,10 @@ func newHomeReceive() *cobra.Command {
 			// Hand back a view that fails to land
 			if err := homeview.Receive(cmd.InOrStdin(), homeview.Place{Home: r.Path, Proxy: paths.Proxy()}); err != nil {
 				return err
+			}
+			// Have the system trust the proxy's CA the view carried, before any tool reaches out through the proxy
+			if out, err := exec.CommandContext(cmd.Context(), "sudo", "-n", "systemctl", "start", vm.TrustUnit).CombinedOutput(); err != nil {
+				return fmt.Errorf("trust the proxy's CA: %w\n%s", err, out)
 			}
 			return homes.Save(r)
 		},
