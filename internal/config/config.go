@@ -156,7 +156,7 @@ type Change struct {
 }
 
 // New hands back the settings of a new home, with both feature stores and the registry their builds fetch features and
-// images from, which o3s needs while the cage's image builds.
+// images from, which o3s needs while the cage's image builds. docs/stores.json names the same stores for the docs site.
 func New() Config {
 	own := NeededBy{Build: []string{o3s}}
 	return Config{
