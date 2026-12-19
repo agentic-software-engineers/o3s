@@ -86,30 +86,30 @@ func TestTheImageNamesTheFolderTheGuestReceivesTheCAIn(t *testing.T) {
 	}
 }
 
-// The VM's image has every command the host runs in the VM trust the proxy's CA, so its tools reach a host whose
-// traffic the proxy opens.
-func TestTheImageTrustsTheProxysCAForEveryCommand(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+// The VM's image installs the proxy's CA the guest's o3s receives into the system's trust store, through the unit the
+// receive starts.
+func TestTheImageInstallsTheProxysCAIntoTheTrustStore(t *testing.T) {
+	got := unit(t, vm.TrustUnit)
 
-	// Require each variable that adds the proxy's CA to a client's trust
-	for _, want := range []string{
-		"NODE_EXTRA_CA_CERTS=" + host.CertFile(vm.GuestProxy) + "\n",
-		"SSL_CERT_DIR=/etc/ssl/certs:" + vm.GuestProxy + "\n",
-	} {
-		if err != nil || !strings.Contains(string(b), "\n"+want) {
-			t.Errorf("provision.sh = %v, lacks %q", err, want)
+	// Require the unit to take the received certificate into the store and rebuild the store's bundle
+	for _, want := range []string{"ConditionPathExists=" + host.CertFile(vm.GuestProxy) + "\n", host.CertFile(vm.GuestProxy) + " /usr/local/share/ca-certificates/", "update-ca-certificates"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", vm.TrustUnit, want, got)
 		}
 	}
 }
 
-// The VM's image has its container engine trust the proxy's CA, so its pulls reach a host whose traffic the proxy
-// opens.
-func TestTheImageTrustsTheProxysCAForTheEngine(t *testing.T) {
-	got := systemd(t, "system/docker.service.d", "override.conf")
+// The VM's image gives every command the host runs in the VM the variables the cage's tools read the trust store by,
+// from the one list the cage keeps.
+func TestTheImageGivesEveryCommandTheCagesTrustVariables(t *testing.T) {
+	provision, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+	build, buildErr := os.ReadFile(filepath.Join("..", "..", "images", "vm", "build.sh"))
 
-	want := "Environment=SSL_CERT_DIR=/etc/ssl/certs:" + vm.GuestProxy + "\n"
-	// Require the engine's trust to take the proxy's CA
-	if !strings.Contains(got, "\n"+want) {
-		t.Errorf("docker.service.d/override.conf lacks %q:\n%s", want, got)
+	// Require the build to carry the cage's list and the provisioning to hand it to every login
+	if want := "internal/home/stack/trust.env"; buildErr != nil || !strings.Contains(string(build), want) {
+		t.Errorf("build.sh = %v, lacks %q", buildErr, want)
+	}
+	if want := `"${payload}/trust.env" >> /etc/environment`; err != nil || !strings.Contains(string(provision), want) {
+		t.Errorf("provision.sh = %v, lacks %q", err, want)
 	}
 }

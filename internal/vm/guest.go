@@ -8,4 +8,6 @@ const (
 	GuestO3S = GuestHome + "/.local/bin/o3s"
 	// GuestProxy is the folder the guest's o3s receives the proxy's CA certificate in, with the home.
 	GuestProxy = GuestHome + "/.local/state/o3s/proxy"
+	// TrustUnit is the image's unit that installs the received CA certificate into the system's trust store.
+	TrustUnit = "o3s-trust.service"
 )
