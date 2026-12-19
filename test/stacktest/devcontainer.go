@@ -10,9 +10,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	records "github.com/agentic-software-engineers/o3s/internal/homes"
-	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // Raised is what the devcontainer CLI reports about the stack it raised.
@@ -119,8 +116,11 @@ func ContainerExecAs(tb testing.TB, id, user string, command ...string) (string,
 // featuresLine is the empty feature list a fresh home's config holds.
 const featuresLine = `"features": {}`
 
-// nestedEngine is the feature that gives the cage an engine of its own, rootless or rootful as the runtime allows.
-const nestedEngine = `"features": {"ghcr.io/agentic-software-engineers/devcontainer-features/dind:7": {}}`
+// nestedEngineRef is the feature that gives the cage an engine of its own, rootless or rootful as the runtime allows.
+const nestedEngineRef = "ghcr.io/agentic-software-engineers/devcontainer-features/dind:7"
+
+// nestedEngine is the feature list that holds the nested engine alone.
+const nestedEngine = `"features": {"` + nestedEngineRef + `": {}}`
 
 // ANestedEngine gives the test's home the dind feature, so its cage runs an engine of its own.
 func ANestedEngine(tb testing.TB) {
@@ -128,14 +128,17 @@ func ANestedEngine(tb testing.TB) {
 	nestedEngineAt(tb, aHome(tb))
 }
 
-// ANestedEngineIn gives the default home, whose files this machine keeps for its VM, the dind feature, so its cage runs
-// an engine of its own, and hands the home's files to the VM with o3s init run in the folder.
+// ANestedEngineIn gives the default home, whose files this machine keeps for its VM, the dind feature the way a user adds
+// it, with the hosts it names, so its cage runs an engine of its own, and hands the home's files to the VM with o3s init
+// run in the folder.
 func ANestedEngineIn(tb testing.TB, dir string) {
 	tb.Helper()
-	nestedEngineAt(tb, paths.HomeFiles(records.Default))
-	// Stop when the home's files fail to reach the VM
-	if out, err := O3sIn(tb, dir, "init"); err != nil {
-		tb.Fatalf("Setup: hand the home's files to the VM = %v\n%s", err, out)
+	// Stop at the first step that fails
+	for _, args := range [][]string{{"feature", "add", nestedEngineRef, "--no-preview"}, {"init"}} {
+		// Stop when the step fails
+		if out, err := O3sIn(tb, dir, args...); err != nil {
+			tb.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
+		}
 	}
 }
 
