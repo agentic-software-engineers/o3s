@@ -1,4 +1,7 @@
-# A finished home whose VM this system's own engine runs
+# A finished home whose VM this system's own engine runs, its host process run under the systemctl fake as the user's
+# manager runs it
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
 home --engine $ENGINE o3s
 env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
 exec o3s init
@@ -9,7 +12,9 @@ exec o3s firewall add github.com --port 22 --port 443
 rm $WORK/vm.log
 exec o3s project add torvalds/linux
 stdout '^Added torvalds/linux$'
-cmp $WORK/vm.log $WORK/want-add.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- ssh-add -l$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- git clone git@github\.com:torvalds/linux\.git /home/ubuntu/projects/github\.com/torvalds/linux$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
 grep '"path": "/home/ubuntu/projects/github.com/torvalds/linux"' $FILES/o3s.code-workspace
 
 # The project shows in the list
@@ -20,14 +25,17 @@ stdout '^torvalds/linux +/home/ubuntu/projects/github.com/torvalds/linux$'
 rm $WORK/vm.log
 exec o3s project create example/scratch
 stdout '^Created example/scratch$'
-cmp $WORK/vm.log $WORK/want-create.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- ls -A /home/ubuntu/projects/github\.com/example/scratch$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- git init --quiet /home/ubuntu/projects/github\.com/example/scratch$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
 grep '"path": "/home/ubuntu/projects/github.com/example/scratch"' $FILES/o3s.code-workspace
 
 # rm deletes the folder in the cage through the o3s the VM runs and takes it off the workspace
 rm $WORK/vm.log
 exec o3s project rm example/scratch --yes
 stdout '^Removed example/scratch$'
-cmp $WORK/vm.log $WORK/want-rm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- rm -rf /home/ubuntu/projects/github\.com/example/scratch$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
 ! grep 'scratch' $FILES/o3s.code-workspace
 
 # A stopped VM points at what starts it and leaves the workspace as it was
@@ -37,14 +45,4 @@ cp $FILES/o3s.code-workspace $WORK/before
 stderr 'the VM o3s is stopped, start it with o3s cage start'
 cmp $FILES/o3s.code-workspace $WORK/before
 
--- want-add.log --
-exec o3s /home/ubuntu/.local/bin/o3s --home o3s cage exec -- ssh-add -l
-exec o3s /home/ubuntu/.local/bin/o3s --home o3s cage exec -- git clone git@github.com:torvalds/linux.git /home/ubuntu/projects/github.com/torvalds/linux
-exec o3s /home/ubuntu/.local/bin/o3s home receive o3s
--- want-create.log --
-exec o3s /home/ubuntu/.local/bin/o3s --home o3s cage exec -- ls -A /home/ubuntu/projects/github.com/example/scratch
-exec o3s /home/ubuntu/.local/bin/o3s --home o3s cage exec -- git init --quiet /home/ubuntu/projects/github.com/example/scratch
-exec o3s /home/ubuntu/.local/bin/o3s home receive o3s
--- want-rm.log --
-exec o3s /home/ubuntu/.local/bin/o3s --home o3s cage exec -- rm -rf /home/ubuntu/projects/github.com/example/scratch
-exec o3s /home/ubuntu/.local/bin/o3s home receive o3s
+-- run-units --
