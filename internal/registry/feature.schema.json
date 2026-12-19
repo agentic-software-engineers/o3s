@@ -72,18 +72,12 @@
         }
       }
     },
-    "hosts": {
-      "description": "The run list's earlier name, read as run. Use run in its place.",
-      "type": "array",
-      "items": { "$ref": "#/$defs/host" }
-    },
     "run": {
       "description": "The hosts the feature needs while the cage runs.",
       "type": "array",
       "items": { "$ref": "#/$defs/host" }
     }
   },
-  "not": { "required": ["hosts", "run"] },
   "$defs": {
     "host": {
       "description": "A host the feature needs, with the fields of a host on the o3s allowlist and what the feature reaches it for.",
