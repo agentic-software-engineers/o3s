@@ -724,6 +724,19 @@ func TestDNSFailsWithinTheClientsWait(t *testing.T) {
 	}
 }
 
+// A nameserver that fails to answer is named in the log with its cause, so a host whose lookups fail shows why.
+func TestDNSLogsANameserverThatFails(t *testing.T) {
+	dead := deadAddr(t)
+	h := serving(t, &servers{list: []string{dead}}, options{policy: listing(), attempt: 300 * time.Millisecond})
+
+	h.ask(t, query(t, fixture.Host, dnsmessage.TypeA))
+
+	// Require the nameserver named in the log
+	if got := h.log.String(); !strings.Contains(got, `"nameserver":"`+dead+`"`) {
+		t.Errorf("log = %s, want the failing nameserver %s", got, dead)
+	}
+}
+
 // With an empty nameserver list the cage hears a failure, and the server stays with the host's own resolvers.
 func TestDNSFailsWithoutANameserver(t *testing.T) {
 	h := serving(t, &servers{}, options{policy: listing()})

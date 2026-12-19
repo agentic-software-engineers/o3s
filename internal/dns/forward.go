@@ -19,7 +19,12 @@ func (s *Server) forward(ctx context.Context, q query, question *dnsmessage.Ques
 	var list []string
 	// Read the nameservers afresh for every query, so a network change applies at once
 	if s.o.Upstream != nil {
-		list, _ = s.o.Upstream.Nameservers()
+		var err error
+		list, err = s.o.Upstream.Nameservers()
+		// Log a nameserver list that fails to read
+		if err != nil {
+			s.o.Log.Warn("nameservers unread", "err", err)
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.o.Budget)
 	defer cancel()
@@ -31,8 +36,9 @@ func (s *Server) forward(ctx context.Context, q query, question *dnsmessage.Ques
 			break
 		}
 		answer, err := s.exchange(ctx, addr, raw, q.header.ID, *question)
-		// Move on from a nameserver that stays silent
+		// Log a nameserver that stays silent and move on
 		if err != nil {
+			s.o.Log.Warn("nameserver failed", "nameserver", addr, "name", question.Name.String(), "err", err)
 			continue
 		}
 		// Keep a failing answer and move on, so a later nameserver may settle the query
