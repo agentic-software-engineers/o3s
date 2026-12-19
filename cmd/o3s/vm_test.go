@@ -75,7 +75,7 @@ func (s scriptVM) log(words ...string) error {
 }
 
 // errHostServes marks a VM deleted while the home's host process still serves sockets in its folder.
-var errHostServes = errors.New("the VM's folder is not empty, the home's host process still serves it")
+var errHostServes = errors.New("the home's host process still serves sockets in the VM's folder")
 
 // errNoEngine marks a machine the script takes the VM's engine away from.
 var errNoEngine = errors.New("this machine lacks what runs the home's VM")

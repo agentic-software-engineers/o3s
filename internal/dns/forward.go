@@ -36,10 +36,17 @@ func (s *Server) forward(ctx context.Context, q query, question *dnsmessage.Ques
 			break
 		}
 		answer, err := s.exchange(ctx, addr, raw, q.header.ID, *question)
-		// Log a nameserver that stays silent and move on
+		// Move on from a nameserver that stays silent
 		if err != nil {
-			s.o.Log.Warn("nameserver failed", "nameserver", addr, "name", question.Name.String(), "err", err)
+			// Log the nameserver as it starts to stay silent
+			if _, known := s.failing.LoadOrStore(addr, true); !known {
+				s.o.Log.Warn("nameserver failed", "nameserver", addr, "name", question.Name.String(), "err", err)
+			}
 			continue
+		}
+		// Log a nameserver that answers again after it stayed silent
+		if _, known := s.failing.LoadAndDelete(addr); known {
+			s.o.Log.Info("nameserver answers again", "nameserver", addr)
 		}
 		// Keep a failing answer and move on, so a later nameserver may settle the query
 		if failing(answer) {
