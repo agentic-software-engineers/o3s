@@ -1,6 +1,5 @@
 // Package homeview carries the files of a home in its VM from the host, which owns them, into the VM: the view the VM
-// receives, written as a tar archive the way Podman pushes its certificates into its machine on every start, and the
-// watch that pushes it again whenever the home's files change, the way Kata's shim copies the files it watches.
+// receives, written as a tar archive, and the watch that pushes it again whenever the home's files change.
 package homeview
 
 import (
