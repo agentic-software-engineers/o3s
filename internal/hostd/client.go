@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -63,4 +65,35 @@ func Shutdown(ctx context.Context, path string) error {
 		return fmt.Errorf("control answered %s", resp.Status)
 	}
 	return nil
+}
+
+// pushTimeout bounds a push asked for through the control socket, which carries the home's files into the VM.
+const pushTimeout = 2 * time.Minute
+
+// Push asks the process on the control socket to push the home's files into its VM at once, and hands back how the
+// push went.
+func Push(ctx context.Context, path string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://o3s/v1/push", nil)
+	// Hand back a request that fails to build
+	if err != nil {
+		return err
+	}
+	c := client(path)
+	c.Timeout = pushTimeout
+	resp, err := c.Do(req)
+	// Hand back a process that stays silent
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	reason := strings.TrimSpace(string(body))
+	switch resp.StatusCode {
+	case http.StatusNoContent:
+		return nil
+	case http.StatusNotFound:
+		return ErrNoPush
+	default:
+		return fmt.Errorf("push the home's files: %s", reason)
+	}
 }

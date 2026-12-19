@@ -31,14 +31,14 @@ type ServeOptions struct {
 	// OOM watches the out-of-memory kills of the system the process runs in, each one a warning in the log, where the
 	// options name it.
 	OOM func(ctx context.Context, report func(oom.Kill)) error
-	// Push fills the home's VM from the home's files, which the process does once they change, where the options name
-	// it.
+	// Push fills the home's VM from the home's files, which the process does once they change and when asked, where the
+	// options name it.
 	Push func(ctx context.Context) error
 }
 
-// pushSettle is how long the home's files stay unchanged before the process pushes them, so a burst of writes makes one
-// push.
-const pushSettle = 200 * time.Millisecond
+// pushTiming paces the process's pushes: the home's files stay unchanged for a moment before a push, so a burst of
+// writes makes one push, and a push that fails, as into a VM that is down, is tried again within half a minute.
+var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Second, MaxRetry: 30 * time.Second}
 
 // Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, serves the cage's
 // connections from the home's files, pushes those files into the home's VM on every change where the options ask for
@@ -69,14 +69,16 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer wg.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	// Push the home's files into its VM on every change, where the options ask for it
+	controls := Controls{Stop: stop}
+	// Push the home's files into its VM on every change and when asked, where the options ask for it
 	if o.Push != nil {
 		watch, err := homeview.NewWatch(p.Home)
 		// Hand back a home whose files fail to come under watch
 		if err != nil {
 			return err
 		}
-		wg.Go(func() { _ = watch.Run(ctx, pushSettle, o.Push, o.Log) })
+		wg.Go(func() { _ = watch.Run(ctx, pushTiming, o.Push, o.Log) })
+		controls.Push = watch.Push
 	}
 	listening := make(chan struct{})
 	served := make(chan error, 1)
@@ -107,7 +109,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	}
 	defer os.Remove(p.Control())
 	info := Info{Version: o.Version, PID: os.Getpid(), Home: p.Home}
-	wg.Go(func() { _ = ServeControl(ctx, l, info, stop, o.Log) })
+	wg.Go(func() { _ = ServeControl(ctx, l, info, controls, o.Log) })
 	// Log the system's out-of-memory kills while the process runs, where the options ask for it
 	if o.OOM != nil {
 		wg.Go(func() { watchOOM(ctx, o.OOM, o.Log) })

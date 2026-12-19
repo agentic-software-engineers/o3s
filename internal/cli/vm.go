@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
@@ -94,14 +95,15 @@ func (m machine) boot(cmd *cobra.Command) error {
 	return nil
 }
 
-// push hands the home's files to the o3s in the machine's VM, straight through the VM's driver.
+// push has the home's host process hand the home's files to the o3s in the machine's VM, so the host process stays the
+// one that pushes into the VM.
 func (m machine) push(ctx context.Context) error {
-	push, err := pushInto(m.r)
-	// Hand back an engine whose driver this system lacks
+	p, err := placeOf(m.r)
+	// Hand back a host process whose place stays unknown
 	if err != nil {
 		return err
 	}
-	return push(ctx)
+	return hostd.Push(ctx, p.Control())
 }
 
 // guest is the command line that runs the o3s in the machine's VM on the home it holds.

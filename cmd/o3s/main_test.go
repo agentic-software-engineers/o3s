@@ -8,6 +8,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
@@ -62,10 +64,49 @@ esac
 exit 0
 `
 
-// fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it.
+// fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it. Where a script
+// lets o3s run the host process, a start runs the unit's command with the unit's variables, its pid in
+// $WORK/<unit>.pid, and a stop ends it.
 const fakeSystemctl = `#!/bin/sh
 echo "$*" >> "$WORK/systemctl.log"
+[ -f "$WORK/run-units" ] || exit 0
+for unit; do :; done
+units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+case "$*" in
+  *" start "*)
+    [ -f "$units/$unit" ] || exit 5
+    (
+      while IFS= read -r line; do
+        case "$line" in Environment=*) eval "export ${line#Environment=}" ;; esac
+      done < "$units/$unit"
+      eval "set -- $(sed -n 's/^ExecStart=//p' "$units/$unit")"
+      exec "$@" > /dev/null 2>&1
+    ) &
+    echo $! > "$WORK/$unit.pid" ;;
+  *" stop "*|*"disable --now "*)
+    [ -f "$WORK/$unit.pid" ] && kill "$(cat "$WORK/$unit.pid")" 2> /dev/null
+    rm -f "$WORK/$unit.pid" ;;
+esac
+exit 0
 `
+
+// endUnits ends every unit the systemctl fake runs in a script's work folder, so no host process outlives its script.
+func endUnits(work string) {
+	pids, _ := filepath.Glob(filepath.Join(work, "*.service.pid"))
+	// End each unit by the pid the fake recorded
+	for _, path := range pids {
+		b, err := os.ReadFile(path)
+		pid, convErr := strconv.Atoi(strings.TrimSpace(string(b)))
+		// Skip a record that fails to read
+		if err != nil || convErr != nil {
+			continue
+		}
+		// End the process where it still runs
+		if p, err := os.FindProcess(pid); err == nil {
+			_ = p.Kill()
+		}
+	}
+}
 
 // homeState is the folder o3s keeps for a home on a script's machine, whose home folder is its work folder.
 func homeState(work, name string) string {
@@ -254,6 +295,8 @@ func TestScripts(t *testing.T) {
 			}
 			env.Setenv("PATH", bin+string(os.PathListSeparator)+env.Getenv("PATH"))
 			ptySetup(env)
+			work := env.WorkDir
+			env.Defer(func() { endUnits(work) })
 			return nil
 		},
 		Cmds: scriptCmds(),
