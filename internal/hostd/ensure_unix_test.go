@@ -15,7 +15,7 @@ import (
 // ends.
 func stubborn(t *testing.T, p hostd.Place, info hostd.Info, ends <-chan struct{}) {
 	t.Helper()
-	serveControl(t, p, info, false, ends)
+	serveControl(t, p, info, false, ends, nil)
 }
 
 // sleeper starts a process that idles until the test ends, and hands back its pid and a channel that closes once it
