@@ -20,7 +20,7 @@ jobs:
   # build the image on a native runner per platform, push it with a signed provenance and bill of materials, and tag it
   # with the moment of its commit, which Renovate then pins in internal/release/cage.env
   build:
-    uses: docker/github-builder/.github/workflows/build.yml@484676bccc2a2e573625b1b506d935e1224ee334 # v1.21.0
+    uses: docker/github-builder/.github/workflows/build.yml@d05aa2abdc70e01efba93e917b2f135d31e5151e # v1.22.0
     permissions:
       contents: read # read the image's definition
       id-token: write # sign the attestations with the workflow's identity
