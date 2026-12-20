@@ -3,7 +3,6 @@ package registry_test
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -103,56 +102,6 @@ var aTool = fmt.Sprintf(`{
     }
   }
 }`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret)
-
-// A feature's hosts list reads as the hosts it needs while it runs.
-func TestCollectionReadsHostsAsTheRunList(t *testing.T) {
-	r := aRegistry(t)
-	// Stop when the store fails to publish
-	if err := r.PushFeatures("features", legacy); err != nil {
-		t.Fatalf("Setup: PushFeatures(features) = %v", err)
-	}
-
-	got, err := registry.Collection(t.Context(), r.Host+"/features")
-
-	// Stop when the collection fails to read
-	if err != nil {
-		t.Fatalf("Collection(features) = %v", err)
-	}
-	want := []registry.Feature{{
-		ID:    fixture.Feature,
-		Hosts: []registry.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}}},
-	}}
-	// Report hosts that differ from the run list
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("Collection(features) mismatch (-want +got):\n%s", diff)
-	}
-}
-
-// legacy is the metadata of a feature that names its run hosts in the run list's earlier name.
-var legacy = fmt.Sprintf(`{
-  "id": %q,
-  "customizations": {"o3s": {"hosts": [{"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "description": "API"}]}}
-}`, fixture.Feature, fixture.Host, fixture.Port, fixture.Secret)
-
-// A feature that names its run hosts in both the run and the hosts list is turned away by its id.
-func TestCollectionTurnsAwayRunAndHostsTogether(t *testing.T) {
-	r := aRegistry(t)
-	both := fmt.Sprintf(`{
-  "id": %q,
-  "customizations": {"o3s": {"hosts": [{"name": %q, "ports": [%d]}], "run": [{"name": %q, "ports": [%d]}]}}
-}`, fixture.Feature, fixture.Host, fixture.Port, fixture.OtherHost, fixture.Port)
-	// Stop when the store fails to publish
-	if err := r.PushFeatures("features", both); err != nil {
-		t.Fatalf("Setup: PushFeatures(features) = %v", err)
-	}
-
-	_, err := registry.Collection(t.Context(), r.Host+"/features")
-
-	// Require an error that names the feature
-	if err == nil || !strings.Contains(err.Error(), fixture.Feature) {
-		t.Errorf("Collection(features) = %v, want an error naming %s", err, fixture.Feature)
-	}
-}
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.

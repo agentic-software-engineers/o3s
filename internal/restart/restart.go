@@ -147,9 +147,45 @@ func Stop(ctx context.Context, home string) (int, error) {
 	return each(ctx, home, "stop")
 }
 
-// Remove removes every container of the home's stack, its files and volumes kept, and reports how many it removed.
+// ToolLabel marks the stack's volumes that hold the tools its services hand the cage, which go with its containers.
+const ToolLabel = "io.o3s.tool"
+
+// Remove removes every container of the home's stack with the volumes of the tools they were handed, keeps its files
+// and its other volumes, and reports how many containers it removed.
 func Remove(ctx context.Context, home string) (int, error) {
-	return each(ctx, home, "rm", "--force")
+	ids, err := All(ctx, home)
+	// Hand back an engine that fails to answer
+	if err != nil {
+		return 0, err
+	}
+	// Leave a home free of containers as it is
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	out, err := docker(ctx, append([]string{"inspect", "--format", `{{index .Config.Labels "com.docker.compose.project"}}`}, ids...)...)
+	// Hand back containers whose stack stays unknown
+	if err != nil {
+		return 0, err
+	}
+	// Hand back containers that stay
+	if _, err := docker(ctx, append([]string{"rm", "--force"}, ids...)...); err != nil {
+		return 0, err
+	}
+	var tools []string
+	// Gather the tool volumes of each stack the containers belonged to
+	for _, project := range slices.Compact(slices.Sorted(slices.Values(strings.Fields(out)))) {
+		listed, err := docker(ctx, "volume", "ls", "-q", "--filter", "label="+ToolLabel, "--filter", "label=com.docker.compose.project="+project)
+		// Hand back an engine that fails to list the volumes
+		if err != nil {
+			return len(ids), err
+		}
+		tools = append(tools, strings.Fields(listed)...)
+	}
+	// Remove the tool volumes, where the stack holds any
+	if len(tools) > 0 {
+		_, err = docker(ctx, append([]string{"volume", "rm"}, tools...)...)
+	}
+	return len(ids), err
 }
 
 // each runs one engine command on every container of the home's stack, running or stopped, and reports how many it

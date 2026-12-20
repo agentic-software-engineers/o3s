@@ -169,7 +169,7 @@ const tool = `{
     "version": {"type": "string", "proposals": ["latest", "lts"], "default": "latest"}
   },
   "customizations": {"o3s": {
-    "hosts": [{"name": "example.com", "ports": [443], "secret": "EXAMPLE_TOKEN", "description": "API"}],
+    "run": [{"name": "example.com", "ports": [443], "secret": "EXAMPLE_TOKEN", "description": "API"}],
     "env": [
       {"name": "EXAMPLE_MODE", "value": "strict", "description": "Mode"},
       {"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Data"}

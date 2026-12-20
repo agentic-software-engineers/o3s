@@ -507,8 +507,8 @@ func first(view string) string {
 
 // ink is the color a text field draws its prompt and its cursor in.
 func ink(f field) []color.Color {
-	st := f.(text).input.Styles()
-	return []color.Color{st.Focused.Prompt.GetForeground(), st.Cursor.Color}
+	st := f.(text).input.styles
+	return []color.Color{st.Prompt.GetForeground(), st.Cursor.GetForeground()}
 }
 
 // A text field draws its prompt and its cursor to stand out on the background it is drawn on, and follows the

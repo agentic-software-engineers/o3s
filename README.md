@@ -15,6 +15,11 @@
   <b>Open the projects. Run the agents. Stay locked down.</b>
 </p>
 
+<p align="center">
+  <a href="https://github.com/agentic-software-engineers/o3s/actions/workflows/test.yaml"><img src="https://img.shields.io/github/actions/workflow/status/agentic-software-engineers/o3s/test.yaml?branch=main&event=push&label=ci" alt="ci"></a>
+  <a href="https://github.com/agentic-software-engineers/o3s/blob/main/LICENSE"><img src="https://img.shields.io/github/license/agentic-software-engineers/o3s" alt="license"></a>
+</p>
+
 ## Commands
 
 Run `o3s` alone for a menu that leads through each of them.

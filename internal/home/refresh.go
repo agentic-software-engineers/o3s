@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/tailscale/hujson"
+
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // FileChange is a file of the stack the binary ships in another shape than the home holds it.
@@ -157,7 +159,8 @@ type ImageChange struct {
 	Name, Old, New string
 }
 
-// Images compares the tags of the o3s images in the home's compose with the ones this binary writes.
+// Images compares the tag of the cage image in the home's compose with the one this binary writes. The tools reach the
+// cage from their own images on every start, so the cage is the one image whose tag an update names.
 func Images(dir string) ([]ImageChange, error) {
 	have, err := os.ReadFile(filepath.Join(dir, stackDir, "compose.yaml"))
 	// Name an empty list for a home that lacks a compose file, which a refresh writes in full
@@ -175,8 +178,8 @@ func Images(dir string) ([]ImageChange, error) {
 	}
 	want = pinned(want)
 	var changes []ImageChange
-	// Compare every o3s image's tag
-	for _, image := range images {
+	// Compare the cage image's tag
+	for _, image := range []string{release.CageImage} {
 		old, next := tagOf(have, image), tagOf(want, image)
 		// Name an image whose tag moves
 		if old != next {

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/containerd/nri/pkg/api"
@@ -51,4 +53,28 @@ func TestTrustTakesOverAVariableOnTheSystemBundle(t *testing.T) {
 		}
 	}
 	t.Errorf("SSL_CERT_FILE kept on the system bundle, want %s", containerBundle)
+}
+
+// The plugin copies itself into the folder the copy names, as the stack's tool service hands it to the cage.
+func TestCopyPutsThePluginIntoTheFolder(t *testing.T) {
+	dir := t.TempDir()
+	exe, _ := os.Executable()
+
+	copied, err := copyCommand([]string{"copy", dir})
+
+	_, statErr := os.Stat(filepath.Join(dir, filepath.Base(exe)))
+	// Require the plugin in the folder
+	if !copied || err != nil || statErr != nil {
+		t.Errorf("copyCommand = %v, %v, copy = %v, want the plugin in %s", copied, err, statErr, dir)
+	}
+}
+
+// Any other command line leaves the plugin to the engine, which starts it with none.
+func TestCopyLeavesThePluginToTheEngineOtherwise(t *testing.T) {
+	copied, err := copyCommand(nil)
+
+	// Require the plugin left to run
+	if copied || err != nil {
+		t.Errorf("copyCommand(nil) = %v, %v, want the plugin left to run", copied, err)
+	}
 }

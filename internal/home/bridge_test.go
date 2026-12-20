@@ -10,6 +10,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/restart"
 )
 
 // stackFile hands back a file of the stack the binary holds.
@@ -43,20 +44,65 @@ func shippedBridge(t *testing.T) string {
 	return shipped
 }
 
-// mountOf hands back where the compose file mounts an image into the cage, the target that follows its source.
-func mountOf(compose, image string) string {
-	_, rest, _ := strings.Cut(compose, "source: "+image+":latest\n")
-	_, target, _ := strings.Cut(rest, "target: ")
-	mount, _, _ := strings.Cut(target, "\n")
-	return mount
+// mountOf hands back where the cage mounts a volume, the target that follows the volume's name in its read-only entry.
+func mountOf(compose, volume string) string {
+	_, rest, _ := strings.Cut(compose, "      - "+volume+":")
+	target, _, _ := strings.Cut(rest, ":ro\n")
+	return target
+}
+
+// copyOf hands back the program a tool's service runs and the folder it copies that program into.
+func copyOf(compose, service string) (string, string) {
+	_, rest, _ := strings.Cut(compose, "\n  "+service+":\n")
+	_, line, _ := strings.Cut(rest, "command: ")
+	line, _, _ = strings.Cut(line, "\n")
+	var command []string
+	// Read the command as the list it is written as
+	for field := range strings.SplitSeq(strings.Trim(line, "[]"), ",") {
+		command = append(command, strings.Trim(strings.TrimSpace(field), `"`))
+	}
+	// Hand back nothing for a command other than a copy
+	if len(command) != 3 || command[1] != "copy" {
+		return "", ""
+	}
+	return command[0], command[2]
+}
+
+// Each tool's service copies the program its image ships into the folder of the volume the cage mounts, read-only.
+func TestEachToolsServiceHandsItsProgramToTheCage(t *testing.T) {
+	compose := stackFile(t, "compose.yaml")
+	for _, service := range []string{"bridge", "nri"} {
+		program, folder := copyOf(compose, service)
+
+		// Require a copy of a program into the folder its volume fills, and the cage mounting that volume read-only
+		if program == "" || !strings.Contains(compose, "      - "+service+":"+folder+"\n") || mountOf(compose, service) == "" {
+			t.Errorf("%s copies %q into %q, cage mount %q, want its program copied into its volume and that volume mounted read-only", service, program, folder, mountOf(compose, service))
+		}
+	}
+}
+
+// The volumes of the tools carry the label that lets them go with the stack's containers.
+func TestTheToolVolumesGoWithTheStack(t *testing.T) {
+	compose := stackFile(t, "compose.yaml")
+	_, volumes, _ := strings.Cut(compose, "\nvolumes:\n")
+	for _, volume := range []string{"bridge", "nri"} {
+		want := "  " + volume + ":\n    labels:\n      " + restart.ToolLabel + ": \"true\"\n"
+
+		// Require the label on the volume
+		if !strings.Contains(volumes, want) {
+			t.Errorf("the volumes lack %q:\n%s", want, volumes)
+		}
+	}
 }
 
 // The cage runs the bridge under the name of the image it ships in, from where the stack mounts that image, both as
 // its command and as the proxy command git over ssh runs.
 func TestTheCageRunsTheBridgeByTheNameOfItsImage(t *testing.T) {
-	bridge := path.Join(mountOf(stackFile(t, "compose.yaml"), release.BridgeImage), path.Base(release.BridgeImage))
+	compose := stackFile(t, "compose.yaml")
+	bridge := path.Join(mountOf(compose, "bridge"), path.Base(release.BridgeImage))
+	program, _ := copyOf(compose, "bridge")
 
-	got := map[string]string{"image": shippedBridge(t)}
+	got := map[string]string{"image": shippedBridge(t), "service": program}
 	// Take the program the cage's command runs at its end
 	for line := range strings.Lines(stackFile(t, "cage/start.sh")) {
 		// Take the line that hands the cage over to the bridge
@@ -68,7 +114,7 @@ func TestTheCageRunsTheBridgeByTheNameOfItsImage(t *testing.T) {
 	got["proxy.env"], _, _ = strings.Cut(command, " ")
 
 	// Require every use on the bridge by its image's name
-	want := map[string]string{"image": "/" + path.Base(release.BridgeImage), "start.sh": bridge, "proxy.env": bridge}
+	want := map[string]string{"image": "/" + path.Base(release.BridgeImage), "service": "/" + path.Base(release.BridgeImage), "start.sh": bridge, "proxy.env": bridge}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("the bridge's paths (-want +got):\n%s", diff)
 	}

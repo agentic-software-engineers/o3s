@@ -21,6 +21,7 @@ import (
 	"syscall"
 
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
+	"github.com/agentic-software-engineers/o3s/internal/selfcopy"
 )
 
 // Where the bridge listens and finds the host's sockets by default.
@@ -39,7 +40,7 @@ const (
 const proxyName = "proxy.o3s.internal"
 
 // errUsage reports a command line outside the bridge's commands.
-var errUsage = errors.New("usage: o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] | o3s-bridge connect HOST PORT [-sockets DIR]")
+var errUsage = errors.New("usage: o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] | o3s-bridge connect HOST PORT [-sockets DIR] | o3s-bridge copy DIR")
 
 func main() {
 	os.Exit(realMain())
@@ -79,6 +80,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return serve(ctx, *sockets, strings.Split(*proxyAddrs, ","), strings.Split(*dnsAddrs, ","), *transparentAddr, errOut)
 	case args[0] == "connect" && fs.NArg() == 2:
 		return cagebridge.Connect(ctx, filepath.Join(*sockets, "proxy.sock"), fs.Arg(0), fs.Arg(1), in, out)
+	case args[0] == "copy" && fs.NArg() == 1:
+		return selfcopy.Into(fs.Arg(0))
 	}
 	return errUsage
 }

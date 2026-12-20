@@ -1,0 +1,6 @@
+{
+  "stores": [
+    "ghcr.io/agentic-software-engineers/devcontainer-features",
+    "ghcr.io/devcontainers/features"
+  ]
+}

@@ -160,7 +160,7 @@ func TestInitTagsTheToolsWithTheRelease(t *testing.T) {
 		// Require every tool image at the tag
 		for _, image := range []string{release.BridgeImage, release.NRIImage} {
 			// Report a tool the compose file names at another tag
-			if want := "source: " + image + ":" + tt.tag + "\n"; !bytes.Contains(data, []byte(want)) {
+			if want := "image: " + image + ":" + tt.tag + "\n"; !bytes.Contains(data, []byte(want)) {
 				t.Errorf("version %s: compose lacks %s:%s", tt.version, image, tt.tag)
 			}
 		}
@@ -191,9 +191,9 @@ func TestInitPullsEachImageOnlyWhenMissing(t *testing.T) {
 			t.Errorf("compose pulls with %q, want missing", strings.TrimSpace(policy))
 		}
 	}
-	// Require a policy on the stack's one image
-	if policies != 1 {
-		t.Errorf("compose names %d pull policies, want 1", policies)
+	// Require a policy on each of the stack's images, the cage's and each tool's
+	if policies != 3 {
+		t.Errorf("compose names %d pull policies, want 3", policies)
 	}
 }
 
