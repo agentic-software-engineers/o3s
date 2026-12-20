@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/key"
-	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
@@ -14,30 +13,16 @@ import (
 // user types where the question checks it.
 type text struct {
 	q     menu.Question
-	input textinput.Model
+	input line
 }
 
 // newText starts a text field drawn for a dark background or a light one, holding the default of a shown question.
 func newText(q menu.Question, dark bool) text {
-	in := textinput.New()
-	in.SetStyles(textStyles(dark))
-	in.Prompt = "❯ "
-	// Hide what the user types for a secret
-	if q.Kind == menu.Hidden {
-		in.EchoMode = textinput.EchoPassword
-		in.EchoCharacter = '•'
-	}
-	// Complete the line to the values the question suggests
-	if len(q.Suggestions) > 0 {
-		in.ShowSuggestions = true
-		in.SetSuggestions(q.Suggestions)
-	}
+	in := line{prompt: "❯ ", styles: textStyles(dark), hidden: q.Kind == menu.Hidden, suggestions: q.Suggestions}
 	// Start from the default of a shown question, so Enter keeps it
 	if q.Kind == menu.Input && len(q.Default) > 0 {
 		in.SetValue(q.Default[0])
-		in.CursorEnd()
 	}
-	in.Focus()
 	return text{q: q, input: in}
 }
 
@@ -70,12 +55,11 @@ func (t text) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	}
 	// Draw for the background the terminal names
 	if bg, isBackground := msg.(tea.BackgroundColorMsg); isBackground {
-		t.input.SetStyles(textStyles(bg.IsDark()))
+		t.input.styles = textStyles(bg.IsDark())
 		return t, result{}, nil
 	}
-	var cmd tea.Cmd
-	t.input, cmd = t.input.Update(msg)
-	return t, result{}, cmd
+	t.input = t.input.Update(msg)
+	return t, result{}, nil
 }
 
 // View draws the title, what the line is about, an example of its form, the line, and how the question reads it.

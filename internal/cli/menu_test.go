@@ -85,7 +85,7 @@ func aStoreWithTheTool(t *testing.T) string {
 	}
 	t.Cleanup(r.Close)
 	tool := fmt.Sprintf(`{"id": %q, "version": %q, "customizations": {"o3s": {
-  "hosts": [{"name": %q, "ports": [%d], "secret": %q}],
+  "run": [{"name": %q, "ports": [%d], "secret": %q}],
   "env": [{"name": "EXAMPLE_MODE", "value": "strict"}]
 }}}`, fixture.Feature, fixture.Version, fixture.Host, fixture.Port, fixture.Secret)
 	// Stop when the store fails to publish
