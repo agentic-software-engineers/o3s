@@ -118,7 +118,7 @@ var typedFor = map[string]string{"<value>": fixture.SecretValue}
 // home they show, as the terminal shows it.
 func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
+	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "typed": "<name>"} {
 		lines, _ := menutest.Typed(key)
 		typedFor[word] = lines[0]
 	}

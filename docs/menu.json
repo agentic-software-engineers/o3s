@@ -3031,10 +3031,10 @@
         "title": "Confirmation",
         "options": [
           {
-            "label": "repo",
+            "label": "name",
             "keys": [
               "CTRL+U",
-              "\u003crepo\u003e",
+              "\u003cname\u003e",
               "ENTER"
             ],
             "next": "project/Projects/\u003crepo\u003e/remove/done"
@@ -5314,10 +5314,10 @@
         "title": "Confirmation",
         "options": [
           {
-            "label": "repo",
+            "label": "name",
             "keys": [
               "CTRL+U",
-              "\u003crepo\u003e",
+              "\u003cname\u003e",
               "ENTER"
             ],
             "next": "project/Projects/\u003crepo\u003e/remove/done"

@@ -372,7 +372,7 @@ func placeholders(h menu.Home) []placeholder {
 		}
 	}
 	// Take every typed line by what it holds
-	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "typed": "repo"} {
+	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "typed": "name"} {
 		lines, _ := Typed(key)
 		add(word, lines...)
 	}

@@ -62,7 +62,7 @@ func full() menu.Home {
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack("running"),
-		Projects:  []string{"github.com/" + fixture.Repo},
+		Projects:  []string{fixture.HostedRepo},
 		Lookup:    Lookup{},
 	}
 }
