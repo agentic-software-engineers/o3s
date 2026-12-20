@@ -49,7 +49,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Start:  menu.Open(path...),
 		Resume: menu.Open(resume...),
 		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
-			return exec.CommandContext(ctx, self, onTheHome(args)...)
+			return exec.CommandContext(ctx, self, onTheHome(args)...) //nolint:gosec // the menu runs its own binary with the arguments its dialogs plan
 		}},
 	})
 	// End where the user left the menu
