@@ -63,21 +63,20 @@ func TestAProgramCopiesItselfOverAnEarlierCopy(t *testing.T) {
 	}
 }
 
-// The folder holds the program alone once it copies itself, so a tool an earlier image named otherwise stays out of the
-// container that mounts the folder.
-func TestAProgramLeavesTheFolderToItselfAlone(t *testing.T) {
+// A program copies itself and leaves every other entry of the folder as it is.
+func TestAProgramLeavesTheFoldersOtherEntriesAsTheyAre(t *testing.T) {
 	dir := t.TempDir()
-	name, _ := running(t)
-	// Leave a tool of an earlier image in place
-	if err := os.WriteFile(filepath.Join(dir, "earlier-tool"), []byte("earlier"), 0o600); err != nil {
-		t.Fatalf("Setup: write the earlier tool = %v", err)
+	other := filepath.Join(dir, "other")
+	// Hold another entry in the folder
+	if err := os.WriteFile(other, []byte("other"), 0o600); err != nil {
+		t.Fatalf("Setup: write the other entry = %v", err)
 	}
 
 	err := selfcopy.Into(dir)
 
-	entries, readErr := os.ReadDir(dir)
-	// Require the program alone in the folder
-	if err != nil || readErr != nil || len(entries) != 1 || entries[0].Name() != name {
-		t.Errorf("Into = %v, folder = %v, %v, want %s alone", err, entries, readErr, name)
+	got, readErr := os.ReadFile(other)
+	// Require the other entry untouched
+	if err != nil || readErr != nil || string(got) != "other" {
+		t.Errorf("Into = %v, other entry = %q, %v, want it untouched", err, got, readErr)
 	}
 }

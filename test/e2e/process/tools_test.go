@@ -62,21 +62,19 @@ func TestTheCageHoldsItsToolsReadOnly(t *testing.T) {
 	}
 }
 
-// A start leaves each tool volume holding its tool alone, so a rebuild hands the cage the tools of the images it names.
-func TestAStartLeavesEachToolVolumeToItsToolAlone(t *testing.T) {
+// A start hands the cage each tool as its image ships it, over whatever the volume held, so a rebuild runs the tools of
+// the images the stack names.
+func TestAStartHandsTheCageEachToolAsItsImageShipsIt(t *testing.T) {
 	raised, err := stacktest.DevcontainerUp(t)
 	// Stop when the stack fails to come up
 	if err != nil {
 		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
 	}
 	project := projectOf(t, raised.ContainerID)
-	// Leave a stray tool in each volume, as an earlier image might
-	for service := range toolFolders {
-		volume := project + "_" + service
-		// Stop when the stray tool stays out of the volume
-		if out, err := exec.CommandContext(t.Context(), "docker", "run", "--rm", "-v", volume+":/tools", "--entrypoint", "/bin/sh", release.CageImage+":latest", "-c", "touch /tools/stray").CombinedOutput(); err != nil {
-			t.Fatalf("Setup: leave a stray tool in %s = %v\n%s", volume, err, out)
-		}
+	bridge := path.Base(release.BridgeImage)
+	// Put another file in the bridge's place in its volume
+	if out, err := exec.CommandContext(t.Context(), "docker", "run", "--rm", "-v", project+"_bridge:/tools", "--entrypoint", "/bin/sh", release.CageImage+":latest", "-c", "rm -f /tools/"+bridge+" && echo other > /tools/"+bridge).CombinedOutput(); err != nil {
+		t.Fatalf("Setup: replace the bridge in its volume = %v\n%s", err, out)
 	}
 	// Stop when the cage keeps running
 	if _, err := stacktest.O3s(t, "cage", "stop"); err != nil {
@@ -89,12 +87,9 @@ func TestAStartLeavesEachToolVolumeToItsToolAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DevcontainerUp() again = %v", err)
 	}
-	// Require every tool folder free of the stray tool
-	for service, folder := range toolFolders {
-		// Report a folder that keeps the stray tool
-		if _, err := stacktest.ContainerExec(t, again.ContainerID, "test", "-e", path.Join(folder, "stray")); err == nil {
-			t.Errorf("the %s folder %s keeps a stray tool, want its tool alone", service, folder)
-		}
+	// Require the bridge its image ships, which answers its usage
+	if _, err := stacktest.ContainerExec(t, again.ContainerID, path.Join(toolFolders["bridge"], bridge), "copy"); err == nil || !strings.Contains(err.Error(), "usage: o3s-bridge") {
+		t.Errorf("the bridge after a start = %v, want the bridge its image ships, answering with its usage", err)
 	}
 }
 
