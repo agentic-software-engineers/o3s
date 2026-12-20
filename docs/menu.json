@@ -628,7 +628,7 @@
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s firewall add github.com --port 22 --yes",
+          "o3s firewall add \u003chost\u003e --port 22 --yes",
           "o3s project add \u003crepo\u003e"
         ],
         "options": [
@@ -2902,7 +2902,7 @@
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s firewall add github.com --port 22 --yes",
+          "o3s firewall add \u003chost\u003e --port 22 --yes",
           "o3s project add \u003crepo\u003e"
         ],
         "options": [
@@ -5185,7 +5185,7 @@
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s firewall add github.com --port 22 --yes",
+          "o3s firewall add \u003chost\u003e --port 22 --yes",
           "o3s project add \u003crepo\u003e"
         ],
         "options": [

@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/project"
 )
 
 // Node is one screen of the menu's map: how it takes its answer, the role it plays, the commands a finished dialog
@@ -374,6 +375,17 @@ func placeholders(h menu.Home) []placeholder {
 	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "typed": "repo"} {
 		lines, _ := Typed(key)
 		add(word, lines...)
+	}
+	// Take the host every typed repository clones from, which the firewall's line names
+	for _, key := range []string{"repos", "typed"} {
+		lines, _ := Typed(key)
+		// Look at every typed line
+		for _, line := range lines {
+			// Take the host of a line that reads as a repository
+			if r, err := project.Parse(line); err == nil {
+				add("host", r.Host)
+			}
+		}
 	}
 	add("value", fixture.Proposal, fixture.SecretValue)
 	add("host", strings.Fields(fixture.NewHost+" "+fixture.OtherWildcard)...)
