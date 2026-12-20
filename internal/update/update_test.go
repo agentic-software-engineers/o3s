@@ -24,7 +24,7 @@ var toolV2 = fmt.Sprintf(`{
   "options": {"stateDir": {"type": "string", "default": ""}},
   "customizations": {"o3s": {
     "build": [{"name": %q, "ports": [%d]}],
-    "hosts": [{"name": %q, "ports": [%d], "secret": %q}],
+    "run": [{"name": %q, "ports": [%d], "secret": %q}],
     "env": [
       {"name": "EXAMPLE_MODE", "value": "strict"},
       {"name": "EXAMPLE_HOME", "value": "${stateDir}"}

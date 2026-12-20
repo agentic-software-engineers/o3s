@@ -41,10 +41,10 @@ const vscodeServerURL = vscodeHost + "commit:%s/server-linux-%s/stable"
 // remoteUser is the user VS Code connects to the cage as, as the stack's devcontainer.json names it.
 const remoteUser = "ubuntu"
 
-// o3s init makes the home inside its VM, which boots the pinned Ubuntu, keeps to its own filesystems, runs the cage under
-// Sysbox within the process limit, leads the way out of the containers inside the cage through the host's proxy, opens
-// in VS Code over an SSH entry that reaches the VM after a restart too, runs VS Code's server copied in from the user's
-// machine in the VM and in the cage, stops, and goes away with o3s cage rm --yes.
+// o3s init makes the home's VM on this system's own engine, which boots the pinned Ubuntu, keeps to its own
+// filesystems, runs the cage under Sysbox within the process limit, leads the way out of the containers inside the cage
+// through the host's proxy, opens in VS Code over an SSH entry that reaches the VM after a restart too, runs VS Code's
+// server copied in from the user's machine in the VM and in the cage, stops, and goes away with o3s cage rm --yes.
 //
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
@@ -54,7 +54,7 @@ func TestTheHomesVM(t *testing.T) {
 	// Stop when the home fails to come up in its VM, with the logs of its start kept
 	if err != nil {
 		keepLogs(t, dir, "init")
-		t.Fatalf("o3s init = %v, want the home made inside its VM\n%s", err, out)
+		t.Fatalf("o3s init = %v, want the home made with its VM\n%s", err, out)
 	}
 	stacktest.ACageIn(t, dir)
 	editor := anEditor(t)
@@ -62,7 +62,7 @@ func TestTheHomesVM(t *testing.T) {
 
 	t.Run("leaves the folder it ran in as it was", func(t *testing.T) {
 		entries, err := os.ReadDir(dir)
-		// Require the folder empty, since the home lives in its VM alone
+		// Require the folder empty, since o3s keeps the home's files in a folder of its own
 		if err != nil || len(entries) != 0 {
 			t.Errorf("host folder = %v, %v, want it empty", entries, err)
 		}
@@ -169,10 +169,12 @@ func TestTheHomesVM(t *testing.T) {
 	})
 
 	t.Run("carries the way out to the containers the cage's Docker runs", func(t *testing.T) {
+		// Let the registry the probe asks through, the one every home takes its cage and features from
+		if out, err := stacktest.O3sIn(t, dir, "firewall", "add", "ghcr.io", "--port", "443"); err != nil {
+			t.Fatalf("Setup: o3s firewall add ghcr.io = %v\n%s", err, out)
+		}
 		stacktest.ANestedEngineIn(t, dir)
 		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
-			// Let the registry the probe asks through, the one every home takes its cage and features from
-			`o3s firewall add ghcr.io --port 443 && `+
 			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container --log-format json`)
 		// Stop when the stack fails to come up again with its nested engine
 		if err != nil {
@@ -234,11 +236,17 @@ func TestTheHomesVM(t *testing.T) {
 		if err != nil || !strings.Contains(out, "401") {
 			t.Errorf("a Compose service on its own network = %v, %q, want the registry's 401", err, out)
 		}
-		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
-			`echo `+fixture.TokenValue+` | o3s secret add `+probeSecret+` && o3s firewall add ghcr.io --port 443 --secret `+probeSecret)
-		// Stop when the registry keeps its tunnel sealed
+		out, err = withSecret(t, dir, fixture.TokenValue, "secret", "add", probeSecret)
+		// Stop when the secret stays unstored on this machine
 		if err != nil {
-			t.Fatalf("Setup: bind a secret to ghcr.io in the VM = %v\n%s", err, out)
+			t.Fatalf("Setup: store the probe's secret = %v\n%s", err, out)
+		}
+		// Stop when the registry keeps its tunnel sealed, or the home's files fail to reach the VM
+		for _, args := range [][]string{{"firewall", "add", "ghcr.io", "--port", "443", "--secret", probeSecret}, {"init"}} {
+			// Stop at the first step that fails
+			if out, err := stacktest.O3sIn(t, dir, args...); err != nil {
+				t.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
+			}
 		}
 		out, err = inCage(`docker run --rm o3s-probe sh -c "curl -sS -v -o /dev/null https://ghcr.io/v2/ 2>&1 | grep -i 'issuer:'"`)
 		// Require a nested container to trust the proxy that opens the traffic of a host with a secret
@@ -397,6 +405,16 @@ func TestTheHomesVM(t *testing.T) {
 	})
 }
 
+// withSecret runs o3s in the folder with the value on its input, as a user pipes a secret's value in.
+func withSecret(t *testing.T, dir, value string, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "o3s", args...)
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(value + "\n")
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
 // editor is a user's machine with a stand-in for the VS Code CLI, which keeps the link it opens, and a home folder of its
 // own that holds the user's SSH config.
 type editor struct {
@@ -521,7 +539,7 @@ func serveScript(t *testing.T) io.Reader {
 }
 
 // keepLogs collects the home's logs with o3s cage logs into a folder named for the moment within the one the run names,
-// o3s's and the VM manager's logs on this host and o3s's logs with the engine's view of the cage in the VM, whatever
+// o3s's and the VM's engine's logs on this host and o3s's logs with the engine's view of the cage in the VM, whatever
 // state the VM stands in, along with the log of the engine inside the cage.
 func keepLogs(t *testing.T, dir, moment string) {
 	t.Helper()

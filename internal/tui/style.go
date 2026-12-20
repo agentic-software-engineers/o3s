@@ -2,7 +2,6 @@
 package tui
 
 import (
-	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
 )
 
@@ -36,15 +35,15 @@ const (
 )
 
 // textStyles are a text field's styles on a dark background or a light one: a steady cursor, with the prompt and the
-// cursor in ink that stands out on the background.
-func textStyles(dark bool) textinput.Styles {
+// cursor in ink that stands out on the background, and a suggestion's rest dimmed.
+func textStyles(dark bool) lineStyles {
 	ink := lipgloss.LightDark(dark)(lipgloss.Color("0"), lipgloss.Color("7"))
-	st := textinput.DefaultStyles(dark)
-	st.Focused.Prompt = st.Focused.Prompt.Foreground(ink)
-	st.Blurred.Prompt = st.Blurred.Prompt.Foreground(ink)
-	st.Cursor.Color = ink
-	st.Cursor.Blink = false
-	return st
+	return lineStyles{
+		Prompt:     lipgloss.NewStyle().Foreground(ink),
+		Text:       lipgloss.NewStyle(),
+		Suggestion: lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+		Cursor:     lipgloss.NewStyle().Foreground(ink).Reverse(true),
+	}
 }
 
 // Sizes the screen holds to, whatever the terminal reports.

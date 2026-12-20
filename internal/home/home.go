@@ -46,10 +46,7 @@ func embeddedCage() release.Pin {
 	return p
 }
 
-// images are the o3s images a home's compose file names.
-var images = []string{release.BridgeImage, release.CageImage, release.NRIImage}
-
-// tools are the images the cage mounts its own tools from, which take each release's tag.
+// tools are the images the stack's services hand the cage its own tools from, which take each release's tag.
 var tools = []string{release.BridgeImage, release.NRIImage}
 
 // Init writes a new home into a folder and hands back the paths it wrote.

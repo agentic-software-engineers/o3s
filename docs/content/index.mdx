@@ -12,7 +12,7 @@ The installer and `o3s init` check what they need, and name anything your machin
 <Platform only="linux">
 - Linux on amd64 or arm64.
 - curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
-- QEMU with its UEFI firmware to run the home's VM, and KVM so it runs at full speed.
+- KVM to run the home's VM.
 - For a home without its VM, Docker Engine with Compose instead.
 </Platform>
 
@@ -34,7 +34,7 @@ On other editions, such as Home, install Debian in WSL and follow the Linux tab 
 wsl --install -d Debian
 ```
 
-There, the home's VM runs at full speed where WSL offers KVM, and slower without it. A home without its VM runs on Docker Engine inside WSL either way.
+There, the home's VM runs where WSL offers KVM. A home without its VM runs on Docker Engine inside WSL either way.
 </Platform>
 
 <div className="fd-steps">
@@ -43,18 +43,10 @@ There, the home's VM runs at full speed where WSL offers KVM, and slower without
 ## Prepare your system
 
 <Platform only="linux">
-Your package manager brings curl, xz and QEMU with its UEFI firmware, for example on Debian and Ubuntu:
-
-On amd64:
+Your package manager brings curl and xz, for example on Debian and Ubuntu:
 
 ```sh
-sudo apt-get install curl xz-utils qemu-system-x86 qemu-utils ovmf
-```
-
-On arm64:
-
-```sh
-sudo apt-get install curl xz-utils qemu-system-arm qemu-utils qemu-efi-aarch64
+sudo apt-get install curl xz-utils
 ```
 </Platform>
 

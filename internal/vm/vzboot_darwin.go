@@ -186,7 +186,7 @@ func machineIdentifier(path string) (*vz.GenericMachineIdentifier, error) {
 	return id, os.WriteFile(path, id.DataRepresentation(), 0o600)
 }
 
-// vzDisks lays each disk out as a virtio block device, its cache kept on the host as Lima keeps it.
+// vzDisks lays each disk out as a virtio block device, its cache kept on the host.
 func vzDisks(disks []vzDisk) ([]vz.StorageDeviceConfiguration, error) {
 	var devices []vz.StorageDeviceConfiguration
 	// Lay out each disk in turn
@@ -268,7 +268,7 @@ func (m *vzMachine) Connect(ctx context.Context, port uint32) (net.Conn, error) 
 
 // RequestStop asks the guest to power off, as the power button does.
 func (m *vzMachine) RequestStop() error {
-	// Name a guest that is yet to take requests, checked first as Lima checks it
+	// Name a guest that is yet to take requests
 	if !m.machine.CanRequestStop() {
 		return errNotAsked
 	}
