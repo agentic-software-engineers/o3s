@@ -21,6 +21,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dns"
+	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
@@ -132,6 +133,7 @@ func nameserver(t *testing.T, answer func(q dnsmessage.Question, raw []byte) []b
 	}
 	u := &upstream{addr: l.Addr().String(), answer: answer}
 	t.Cleanup(func() { _ = l.Close() })
+	u.serveUDP(t)
 	go func() {
 		// Serve every connection until the listener closes
 		for {
@@ -144,6 +146,47 @@ func nameserver(t *testing.T, answer func(q dnsmessage.Question, raw []byte) []b
 		}
 	}()
 	return u
+}
+
+// udpNameserver starts a nameserver that answers over UDP alone, as a host's resolver that keeps TCP closed.
+func udpNameserver(t *testing.T, answer func(q dnsmessage.Question, raw []byte) []byte) *upstream {
+	t.Helper()
+	u := &upstream{addr: "127.0.0.1:0", answer: answer}
+	u.serveUDP(t)
+	return u
+}
+
+// serveUDP answers every datagram on the nameserver's port, each answer cut short with truncation set where it
+// passes the size the query takes over UDP.
+func (u *upstream) serveUDP(t *testing.T) {
+	t.Helper()
+	var lc net.ListenConfig
+	pc, err := lc.ListenPacket(t.Context(), "udp", u.addr)
+	// Stop when the nameserver fails to listen
+	if err != nil {
+		t.Fatalf("Setup: ListenPacket = %v", err)
+	}
+	u.addr = pc.LocalAddr().String()
+	t.Cleanup(func() { _ = pc.Close() })
+	go func() {
+		buf := make([]byte, 65535)
+		// Answer every datagram until the socket closes
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			// Stop once the socket closes
+			if err != nil {
+				return
+			}
+			raw := append([]byte(nil), buf[:n]...)
+			u.mu.Lock()
+			u.got = append(u.got, raw)
+			u.mu.Unlock()
+			var p dnsmessage.Parser
+			_, _ = p.Start(raw)
+			q, _ := p.Question()
+			_, _ = pc.WriteTo(dnswire.Fit(raw, u.answer(q, raw)), from)
+		}
+	}()
 }
 
 // serve answers every query on one connection.
@@ -661,8 +704,8 @@ func TestDNSAnswersPipelinedQueries(t *testing.T) {
 
 // An answer larger than a UDP datagram's classic limit reaches the cage whole.
 func TestDNSCarriesALargeAnswerWhole(t *testing.T) {
-	addrs := netip.MustParseAddr(fixture.AddressV6)
 	ns := nameserver(t, recordAnswer(func(b *dnsmessage.Builder, h dnsmessage.ResourceHeader) error {
+		addrs := netip.MustParseAddr(fixture.AddressV6)
 		// Add enough addresses to pass 512 bytes
 		for range 40 {
 			addrs = addrs.Next()
@@ -681,6 +724,19 @@ func TestDNSCarriesALargeAnswerWhole(t *testing.T) {
 	// Require every record of the large answer
 	if err := m.Unpack(raw); err != nil || len(raw) <= 512 || len(m.Answers) != 40 {
 		t.Errorf("answer of %d bytes with %d records, %v, want over 512 bytes and 40 records", len(raw), len(m.Answers), err)
+	}
+}
+
+// A nameserver that answers over UDP alone settles the query, as the host's own resolver would ask it.
+func TestDNSAsksANameserverOverUDP(t *testing.T) {
+	ns := udpNameserver(t, addressAnswer())
+	h := serving(t, &servers{list: []string{ns.addr}}, options{policy: listing()})
+
+	got := h.ask(t, query(t, fixture.Host, dnsmessage.TypeA))
+
+	// Require the nameserver's answer
+	if got.RCode != dnsmessage.RCodeSuccess || len(got.Answers) != 1 {
+		t.Errorf("answer = %v with %d records, want success with one", got.RCode, len(got.Answers))
 	}
 }
 
