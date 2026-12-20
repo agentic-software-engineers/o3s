@@ -55,6 +55,7 @@ func TestInProcessCapturesAFailure(t *testing.T) {
 // A command that needs the terminal runs on the streams the program hands over, keeps its output on screen until
 // the user presses enter, and calls back with its end and the reason it gave.
 func TestInProcessHandsTheTerminalToACommand(t *testing.T) {
+	// Hand the terminal to a command that succeeds and to one that fails
 	for _, tc := range []struct {
 		name   string
 		args   []string
@@ -77,10 +78,11 @@ func TestInProcessHandsTheTerminalToACommand(t *testing.T) {
 			msg := r.Terminal(tc.args, func(err error, reason string) tea.Msg { return endMsg{err: err, reason: reason} })()
 			ended, _ = msg.(endMsg)
 
-			// Require the end and reason the command gave, and the prompt back to the menu after its output
+			// Require the end and reason the command gave
 			if !errors.Is(ended.err, tc.err) || ended.reason != tc.reason {
 				t.Errorf("ended = %v, %q, want %v, %q", ended.err, ended.reason, tc.err, tc.reason)
 			}
+			// Require the prompt back to the menu after the command's output
 			if !strings.HasSuffix(out.String(), backPrompt) {
 				t.Errorf("terminal shows %q, want it to end in %q", out.String(), backPrompt)
 			}

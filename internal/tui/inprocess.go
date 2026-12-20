@@ -11,6 +11,9 @@ import (
 // backPrompt asks the user to go back to the menu once a command on the terminal ends.
 const backPrompt = "\npress enter to go back to the menu "
 
+// InProcess is a runner.
+var _ Runner = InProcess{}
+
 // InProcess runs each command inside this process, for a build that starts no processes of its own.
 type InProcess struct {
 	// Run runs a command line on the streams given and hands back how it ended, with the reason it gives for failing

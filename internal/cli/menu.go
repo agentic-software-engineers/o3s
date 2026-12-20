@@ -49,11 +49,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Start:  menu.Open(path...),
 		Resume: menu.Open(resume...),
 		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
-			// Run every command on the home --home names, which the working folder leaves open
-			if homeName != "" {
-				args = append([]string{"--home", homeName}, args...)
-			}
-			return exec.CommandContext(ctx, self, args...)
+			return exec.CommandContext(ctx, self, onTheHome(args)...)
 		}},
 	})
 	// End where the user left the menu
@@ -65,6 +61,15 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		return err
 	}
 	return restartAs(self, []string{self})
+}
+
+// onTheHome runs a command on the home --home names, which the working folder leaves open.
+func onTheHome(args []string) []string {
+	// Name the home where --home names one
+	if homeName != "" {
+		return append([]string{"--home", homeName}, args...)
+	}
+	return args
 }
 
 // menuAtEnv names the group whose view a new binary's menu opens at, which the old one leaves for it when it replaced

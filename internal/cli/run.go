@@ -38,11 +38,7 @@ func Run(ctx context.Context, args []string, s Streams) int {
 // processes of its own.
 func InProcess(ctx context.Context) tui.InProcess {
 	return tui.InProcess{Run: func(args []string, in io.Reader, out, errOut io.Writer) (string, error) {
-		// Run every command on the home --home names, which the working folder leaves open
-		if homeName != "" {
-			args = append([]string{"--home", homeName}, args...)
-		}
-		code, err := execute(ctx, args, Streams{In: in, Out: out, Err: errOut})
+		code, err := execute(ctx, onTheHome(args), Streams{In: in, Out: out, Err: errOut})
 		// Hand back a failure in its own words
 		if err != nil {
 			return "error: " + err.Error(), err
