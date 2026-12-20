@@ -1,0 +1,3717 @@
+{
+  "states": {
+    "empty": {
+      "cage": {
+        "kind": "select",
+        "title": "Cage",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "Open in VS Code",
+            "next": "cage/ide/done"
+          },
+          {
+            "label": "Open a shell",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "Start",
+            "next": "cage/start/done"
+          },
+          {
+            "label": "Remove",
+            "next": "cage/remove/apply"
+          }
+        ]
+      },
+      "cage/ide/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage ide"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "cage/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "cage",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage rm --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/start/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage start"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature": {
+        "kind": "view",
+        "title": "Feature",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "+ Add a store…",
+            "next": "feature/Stores/+add/store"
+          }
+        ]
+      },
+      "feature/Stores/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature store add \u003cstore\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/+add/store": {
+        "kind": "input",
+        "title": "New store",
+        "options": [
+          {
+            "label": "store",
+            "next": "feature/Stores/+add/done"
+          }
+        ]
+      },
+      "firewall": {
+        "kind": "view",
+        "title": "Firewall",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Allow a host…",
+            "next": "firewall/Allowed/+add/hosts"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
+          "o3s secret add \u003csecret\u003e --no-bind-hint",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+add/for": {
+        "kind": "select",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "For good",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "1 hour",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "8 hours",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "1 day",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "Type a duration…",
+            "next": "firewall/Allowed/+add/forTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/forTyped": {
+        "kind": "input",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "duration",
+            "next": "firewall/Allowed/+add/secret"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/hosts": {
+        "kind": "input",
+        "title": "New host",
+        "options": [
+          {
+            "label": "host",
+            "next": "firewall/Allowed/+add/ports"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "query",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "body",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/ports": {
+        "kind": "select",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "443",
+            "next": "firewall/Allowed/+add/for"
+          },
+          {
+            "label": "22, 443",
+            "next": "firewall/Allowed/+add/for"
+          },
+          {
+            "label": "Type ports…",
+            "next": "firewall/Allowed/+add/portsTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/portsTyped": {
+        "kind": "input",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "port",
+            "next": "firewall/Allowed/+add/for"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/secret": {
+        "kind": "select",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "None",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "New secret…",
+            "next": "firewall/Allowed/+add/secretName"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/secretName": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/+add/value:\u003csecret\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/value:\u003csecret\u003e": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "firewall/Allowed/+add/inject"
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "cage",
+            "next": "cage"
+          },
+          {
+            "label": "feature",
+            "next": "feature"
+          },
+          {
+            "label": "firewall",
+            "next": "firewall"
+          },
+          {
+            "label": "project",
+            "next": "project"
+          },
+          {
+            "label": "secret",
+            "next": "secret"
+          },
+          {
+            "label": "update",
+            "next": "update"
+          }
+        ]
+      },
+      "project": {
+        "kind": "view",
+        "title": "Project",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a project…",
+            "next": "project/Projects/+add/repos"
+          },
+          {
+            "label": "+ Create a project…",
+            "next": "project/Projects/+create/repos"
+          }
+        ]
+      },
+      "project/Projects/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "project/Projects/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add github.com --port 22 --yes",
+          "o3s project add \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/repos": {
+        "kind": "input",
+        "title": "New project",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/+add/apply"
+          }
+        ]
+      },
+      "project/Projects/+create/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project create \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+create/repos": {
+        "kind": "input",
+        "title": "New repository",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/+create/done"
+          }
+        ]
+      },
+      "secret": {
+        "kind": "view",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a secret…",
+            "next": "secret/Secrets/+add/name"
+          }
+        ]
+      },
+      "secret/Secrets/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/+add/name": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "secret/Secrets/+add/value"
+          }
+        ]
+      },
+      "secret/Secrets/+add/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/+add/done"
+          }
+        ]
+      },
+      "update": {
+        "kind": "view",
+        "title": "Update",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "update/Update/marks/apply"
+          },
+          {
+            "label": "marks",
+            "next": "update/Update/marks/done"
+          }
+        ]
+      },
+      "update/Update/marks/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "no",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "yes",
+            "next": "update/Update/marks/done"
+          }
+        ]
+      },
+      "update/Update/marks/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s update stack \u003cfeature\u003e --yes",
+          "(Everything is up to date.)"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      }
+    },
+    "outside": {
+      "init/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "yes",
+            "next": "init/done"
+          },
+          {
+            "label": "no",
+            "next": "init/apply",
+            "back": true
+          }
+        ]
+      },
+      "init/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s init --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "init/apply",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "init",
+            "next": "init/apply"
+          },
+          {
+            "label": "secret",
+            "next": "secret"
+          }
+        ]
+      },
+      "secret": {
+        "kind": "view",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a secret…",
+            "next": "secret/Secrets/+add/name"
+          },
+          {
+            "label": "secret",
+            "next": "secret/Secrets/\u003csecret\u003e"
+          }
+        ]
+      },
+      "secret/Secrets/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/+add/name": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "secret/Secrets/+add/value"
+          }
+        ]
+      },
+      "secret/Secrets/+add/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/+add/done"
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Set a value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/value"
+          },
+          {
+            "label": "Back",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "Replace the value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/value"
+          },
+          {
+            "label": "Remove",
+            "next": "secret/Secrets/\u003csecret\u003e/remove/apply"
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/\u003csecret\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "secret",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret rm \u003csecret\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/\u003csecret\u003e/set/done"
+          },
+          {
+            "label": "no",
+            "next": "secret",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/done"
+          },
+          {
+            "label": "value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/apply"
+          }
+        ]
+      }
+    },
+    "running": {
+      "cage": {
+        "kind": "select",
+        "title": "Cage",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "Open in VS Code",
+            "next": "cage/ide/done"
+          },
+          {
+            "label": "Open a shell",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "Stop",
+            "next": "cage/stop/done"
+          },
+          {
+            "label": "Remove",
+            "next": "cage/remove/apply"
+          }
+        ]
+      },
+      "cage/ide/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage ide"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "cage/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "cage",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage rm --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/stop/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage stop"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature": {
+        "kind": "view",
+        "title": "Feature",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "feature",
+            "next": "feature/Installed/\u003cfeature\u003e"
+          },
+          {
+            "label": "order",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "feature/Discover/marks/apply"
+          },
+          {
+            "label": "+ Add a store…",
+            "next": "feature/Stores/+add/store"
+          },
+          {
+            "label": "store",
+            "next": "feature/Stores/\u003cstore\u003e"
+          }
+        ]
+      },
+      "feature/Discover/marks/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "feature/Discover/marks/done"
+          },
+          {
+            "label": "no",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Discover/marks/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature rm \u003cfeature\u003e --no-preview --yes",
+          "o3s feature rm \u003cfeature\u003e \u003cfeature\u003e --no-preview --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Configure options",
+            "next": "feature/Installed/\u003cfeature\u003e/configure"
+          },
+          {
+            "label": "Remove",
+            "next": "feature/Installed/\u003cfeature\u003e/remove/apply"
+          },
+          {
+            "label": "Back",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure": {
+        "kind": "view",
+        "title": "Options",
+        "options": [
+          {
+            "label": "flag",
+            "next": "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cflag\u003e/option:\u003cflag\u003e"
+          },
+          {
+            "label": "choice",
+            "next": "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cchoice\u003e/option:\u003cchoice\u003e"
+          },
+          {
+            "label": "text",
+            "next": "feature/Installed/\u003cfeature\u003e/configure/Options/\u003ctext\u003e/option:\u003ctext\u003e"
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cchoice\u003e/option:\u003cchoice\u003e": {
+        "kind": "select",
+        "title": "Option",
+        "options": [
+          {
+            "label": "value",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cflag\u003e/option:\u003cflag\u003e": {
+        "kind": "select",
+        "title": "Option",
+        "options": [
+          {
+            "label": "true",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          },
+          {
+            "label": "false",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure/Options/\u003ctext\u003e/option:\u003ctext\u003e": {
+        "kind": "input",
+        "title": "Option",
+        "options": [
+          {
+            "label": "value",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "feature/Installed/\u003cfeature\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature rm \u003cfeature\u003e --no-preview --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature store add \u003cstore\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/+add/store": {
+        "kind": "input",
+        "title": "New store",
+        "options": [
+          {
+            "label": "store",
+            "next": "feature/Stores/+add/done"
+          }
+        ]
+      },
+      "feature/Stores/\u003cstore\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "next": "feature/Stores/\u003cstore\u003e/remove/apply"
+          },
+          {
+            "label": "Back",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/\u003cstore\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "feature/Stores/\u003cstore\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/\u003cstore\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature store rm \u003cstore\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall": {
+        "kind": "view",
+        "title": "Firewall",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "p prune expired",
+            "next": "firewall/Allowed/+prune/apply"
+          },
+          {
+            "label": "+ Allow a host…",
+            "next": "firewall/Allowed/+add/hosts"
+          },
+          {
+            "label": "host",
+            "next": "firewall/Allowed/\u003chost\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s secret add \u003csecret\u003e --no-bind-hint",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+add/for": {
+        "kind": "select",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "For good",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "1 hour",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "8 hours",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "1 day",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "Type a duration…",
+            "next": "firewall/Allowed/+add/forTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/forTyped": {
+        "kind": "input",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "duration",
+            "next": "firewall/Allowed/+add/secret"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/hosts": {
+        "kind": "input",
+        "title": "New host",
+        "options": [
+          {
+            "label": "host",
+            "next": "firewall/Allowed/+add/ports"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "query",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "body",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/ports": {
+        "kind": "select",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "443",
+            "next": "firewall/Allowed/+add/for"
+          },
+          {
+            "label": "22, 443",
+            "next": "firewall/Allowed/+add/for"
+          },
+          {
+            "label": "Type ports…",
+            "next": "firewall/Allowed/+add/portsTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/portsTyped": {
+        "kind": "input",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "port",
+            "next": "firewall/Allowed/+add/for"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/secret": {
+        "kind": "select",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "None",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "New secret…",
+            "next": "firewall/Allowed/+add/secretName"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/secretName": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/+add/value:\u003csecret\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/value:\u003csecret\u003e": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "firewall/Allowed/+add/inject"
+          }
+        ]
+      },
+      "firewall/Allowed/+prune/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/+prune/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+prune/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall prune --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Change ports",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/ports"
+          },
+          {
+            "label": "Set an end time",
+            "next": "firewall/Allowed/\u003chost\u003e/end/for"
+          },
+          {
+            "label": "Change secret",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/secret"
+          },
+          {
+            "label": "Remove",
+            "next": "firewall/Allowed/\u003chost\u003e/remove/apply"
+          },
+          {
+            "label": "Back",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/end/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --for good --yes",
+          "o3s firewall add \u003chost\u003e --for \u003cduration\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/for": {
+        "kind": "select",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "For good",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "1 hour",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "8 hours",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "1 day",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "Type a duration…",
+            "next": "firewall/Allowed/\u003chost\u003e/end/forTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/forTyped": {
+        "kind": "input",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "duration",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --port \u003cport\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/ports": {
+        "kind": "select",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "443",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/apply"
+          },
+          {
+            "label": "22, 443",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/apply"
+          },
+          {
+            "label": "Type ports…",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/portsTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/portsTyped": {
+        "kind": "input",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "port",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall rm \u003chost\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --secret none --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "query",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "body",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/secret": {
+        "kind": "select",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "None",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "New secret…",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/secretName"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/secretName": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/value:\u003csecret\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/value:\u003csecret\u003e": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "cage",
+            "next": "cage"
+          },
+          {
+            "label": "feature",
+            "next": "feature"
+          },
+          {
+            "label": "firewall",
+            "next": "firewall"
+          },
+          {
+            "label": "project",
+            "next": "project"
+          },
+          {
+            "label": "secret",
+            "next": "secret"
+          },
+          {
+            "label": "update",
+            "next": "update"
+          }
+        ]
+      },
+      "project": {
+        "kind": "view",
+        "title": "Project",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a project…",
+            "next": "project/Projects/+add/repos"
+          },
+          {
+            "label": "+ Create a project…",
+            "next": "project/Projects/+create/repos"
+          },
+          {
+            "label": "repo",
+            "next": "project/Projects/\u003crepo\u003e"
+          }
+        ]
+      },
+      "project/Projects/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "project/Projects/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add github.com --port 22 --yes",
+          "o3s project add \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/repos": {
+        "kind": "input",
+        "title": "New project",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/+add/apply"
+          }
+        ]
+      },
+      "project/Projects/+create/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project create \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+create/repos": {
+        "kind": "input",
+        "title": "New repository",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/+create/done"
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "next": "project/Projects/\u003crepo\u003e/remove/typed"
+          },
+          {
+            "label": "Back",
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project rm \u003crepo\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/typed": {
+        "kind": "input",
+        "title": "Confirmation",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/\u003crepo\u003e/remove/done"
+          }
+        ]
+      },
+      "secret": {
+        "kind": "view",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a secret…",
+            "next": "secret/Secrets/+add/name"
+          },
+          {
+            "label": "secret",
+            "next": "secret/Secrets/\u003csecret\u003e"
+          }
+        ]
+      },
+      "secret/Secrets/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "secret/Secrets/+add/done"
+          }
+        ]
+      },
+      "secret/Secrets/+add/bind": {
+        "kind": "select",
+        "title": "Binding",
+        "options": [
+          {
+            "label": "Yes, choose a host…",
+            "next": "secret/Secrets/+add/host"
+          },
+          {
+            "label": "Not now",
+            "next": "secret/Secrets/+add/done"
+          }
+        ]
+      },
+      "secret/Secrets/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/+add/host": {
+        "kind": "select",
+        "title": "Host",
+        "options": [
+          {
+            "label": "host",
+            "next": "secret/Secrets/+add/inject"
+          }
+        ]
+      },
+      "secret/Secrets/+add/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "query",
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "body",
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "secret/Secrets/+add/apply"
+          }
+        ]
+      },
+      "secret/Secrets/+add/name": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "secret/Secrets/+add/value"
+          }
+        ]
+      },
+      "secret/Secrets/+add/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/+add/bind"
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Set a value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/value"
+          },
+          {
+            "label": "Back",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "Replace the value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/value"
+          },
+          {
+            "label": "Remove",
+            "next": "secret/Secrets/\u003csecret\u003e/remove/apply"
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/\u003csecret\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "secret",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret rm \u003csecret\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/\u003csecret\u003e/set/done"
+          },
+          {
+            "label": "no",
+            "next": "secret",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/done"
+          },
+          {
+            "label": "value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/apply"
+          }
+        ]
+      },
+      "update": {
+        "kind": "view",
+        "title": "Update",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "update/Update/marks/apply"
+          },
+          {
+            "label": "marks",
+            "next": "update/Update/marks/done"
+          }
+        ]
+      },
+      "update/Update/marks/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "no",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "yes",
+            "next": "update/Update/marks/done"
+          }
+        ]
+      },
+      "update/Update/marks/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s update stack \u003cfeature\u003e --yes",
+          "(Everything is up to date.)"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      }
+    },
+    "stopped": {
+      "cage": {
+        "kind": "select",
+        "title": "Cage",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "Open in VS Code",
+            "next": "cage/ide/done"
+          },
+          {
+            "label": "Open a shell",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "Start",
+            "next": "cage/start/done"
+          },
+          {
+            "label": "Remove",
+            "next": "cage/remove/apply"
+          }
+        ]
+      },
+      "cage/ide/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage ide"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "cage/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "cage",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage rm --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/start/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage start"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature": {
+        "kind": "view",
+        "title": "Feature",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "feature",
+            "next": "feature/Installed/\u003cfeature\u003e"
+          },
+          {
+            "label": "order",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "feature/Discover/marks/apply"
+          },
+          {
+            "label": "+ Add a store…",
+            "next": "feature/Stores/+add/store"
+          },
+          {
+            "label": "store",
+            "next": "feature/Stores/\u003cstore\u003e"
+          }
+        ]
+      },
+      "feature/Discover/marks/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "feature/Discover/marks/done"
+          },
+          {
+            "label": "no",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Discover/marks/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature rm \u003cfeature\u003e --no-preview --yes",
+          "o3s feature rm \u003cfeature\u003e \u003cfeature\u003e --no-preview --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Configure options",
+            "next": "feature/Installed/\u003cfeature\u003e/configure"
+          },
+          {
+            "label": "Remove",
+            "next": "feature/Installed/\u003cfeature\u003e/remove/apply"
+          },
+          {
+            "label": "Back",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure": {
+        "kind": "view",
+        "title": "Options",
+        "options": [
+          {
+            "label": "flag",
+            "next": "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cflag\u003e/option:\u003cflag\u003e"
+          },
+          {
+            "label": "choice",
+            "next": "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cchoice\u003e/option:\u003cchoice\u003e"
+          },
+          {
+            "label": "text",
+            "next": "feature/Installed/\u003cfeature\u003e/configure/Options/\u003ctext\u003e/option:\u003ctext\u003e"
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cchoice\u003e/option:\u003cchoice\u003e": {
+        "kind": "select",
+        "title": "Option",
+        "options": [
+          {
+            "label": "value",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cflag\u003e/option:\u003cflag\u003e": {
+        "kind": "select",
+        "title": "Option",
+        "options": [
+          {
+            "label": "true",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          },
+          {
+            "label": "false",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/configure/Options/\u003ctext\u003e/option:\u003ctext\u003e": {
+        "kind": "input",
+        "title": "Option",
+        "options": [
+          {
+            "label": "value",
+            "next": "feature/Installed/\u003cfeature\u003e/configure",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "feature/Installed/\u003cfeature\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Installed/\u003cfeature\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature rm \u003cfeature\u003e --no-preview --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature store add \u003cstore\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/+add/store": {
+        "kind": "input",
+        "title": "New store",
+        "options": [
+          {
+            "label": "store",
+            "next": "feature/Stores/+add/done"
+          }
+        ]
+      },
+      "feature/Stores/\u003cstore\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "next": "feature/Stores/\u003cstore\u003e/remove/apply"
+          },
+          {
+            "label": "Back",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/\u003cstore\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "feature/Stores/\u003cstore\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "feature",
+            "back": true
+          }
+        ]
+      },
+      "feature/Stores/\u003cstore\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s feature store rm \u003cstore\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "feature",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall": {
+        "kind": "view",
+        "title": "Firewall",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "p prune expired",
+            "next": "firewall/Allowed/+prune/apply"
+          },
+          {
+            "label": "+ Allow a host…",
+            "next": "firewall/Allowed/+add/hosts"
+          },
+          {
+            "label": "host",
+            "next": "firewall/Allowed/\u003chost\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s secret add \u003csecret\u003e --no-bind-hint",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+add/for": {
+        "kind": "select",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "For good",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "1 hour",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "8 hours",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "1 day",
+            "next": "firewall/Allowed/+add/secret"
+          },
+          {
+            "label": "Type a duration…",
+            "next": "firewall/Allowed/+add/forTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/forTyped": {
+        "kind": "input",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "duration",
+            "next": "firewall/Allowed/+add/secret"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/hosts": {
+        "kind": "input",
+        "title": "New host",
+        "options": [
+          {
+            "label": "host",
+            "next": "firewall/Allowed/+add/ports"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "query",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "body",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/ports": {
+        "kind": "select",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "443",
+            "next": "firewall/Allowed/+add/for"
+          },
+          {
+            "label": "22, 443",
+            "next": "firewall/Allowed/+add/for"
+          },
+          {
+            "label": "Type ports…",
+            "next": "firewall/Allowed/+add/portsTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/portsTyped": {
+        "kind": "input",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "port",
+            "next": "firewall/Allowed/+add/for"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/secret": {
+        "kind": "select",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "None",
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "New secret…",
+            "next": "firewall/Allowed/+add/secretName"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/secretName": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/+add/value:\u003csecret\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/+add/value:\u003csecret\u003e": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "firewall/Allowed/+add/inject"
+          }
+        ]
+      },
+      "firewall/Allowed/+prune/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/+prune/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/+prune/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall prune --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Change ports",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/ports"
+          },
+          {
+            "label": "Set an end time",
+            "next": "firewall/Allowed/\u003chost\u003e/end/for"
+          },
+          {
+            "label": "Change secret",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/secret"
+          },
+          {
+            "label": "Remove",
+            "next": "firewall/Allowed/\u003chost\u003e/remove/apply"
+          },
+          {
+            "label": "Back",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/end/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --for good --yes",
+          "o3s firewall add \u003chost\u003e --for \u003cduration\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/for": {
+        "kind": "select",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "For good",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "1 hour",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "8 hours",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "1 day",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          },
+          {
+            "label": "Type a duration…",
+            "next": "firewall/Allowed/\u003chost\u003e/end/forTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/end/forTyped": {
+        "kind": "input",
+        "title": "Duration",
+        "options": [
+          {
+            "label": "duration",
+            "next": "firewall/Allowed/\u003chost\u003e/end/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --port \u003cport\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/ports": {
+        "kind": "select",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "443",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/apply"
+          },
+          {
+            "label": "22, 443",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/apply"
+          },
+          {
+            "label": "Type ports…",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/portsTyped"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/ports/portsTyped": {
+        "kind": "input",
+        "title": "Ports",
+        "options": [
+          {
+            "label": "port",
+            "next": "firewall/Allowed/\u003chost\u003e/ports/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall rm \u003chost\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/done"
+          },
+          {
+            "label": "no",
+            "next": "firewall",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --secret none --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "firewall",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "query",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "body",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/secret": {
+        "kind": "select",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "None",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "New secret…",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/secretName"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/secretName": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/value:\u003csecret\u003e"
+          }
+        ]
+      },
+      "firewall/Allowed/\u003chost\u003e/secret/value:\u003csecret\u003e": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "cage",
+            "next": "cage"
+          },
+          {
+            "label": "feature",
+            "next": "feature"
+          },
+          {
+            "label": "firewall",
+            "next": "firewall"
+          },
+          {
+            "label": "project",
+            "next": "project"
+          },
+          {
+            "label": "secret",
+            "next": "secret"
+          },
+          {
+            "label": "update",
+            "next": "update"
+          }
+        ]
+      },
+      "project": {
+        "kind": "view",
+        "title": "Project",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a project…",
+            "next": "project/Projects/+add/repos"
+          },
+          {
+            "label": "+ Create a project…",
+            "next": "project/Projects/+create/repos"
+          },
+          {
+            "label": "repo",
+            "next": "project/Projects/\u003crepo\u003e"
+          }
+        ]
+      },
+      "project/Projects/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "project/Projects/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add github.com --port 22 --yes",
+          "o3s project add \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/repos": {
+        "kind": "input",
+        "title": "New project",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/+add/apply"
+          }
+        ]
+      },
+      "project/Projects/+create/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project create \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+create/repos": {
+        "kind": "input",
+        "title": "New repository",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/+create/done"
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "next": "project/Projects/\u003crepo\u003e/remove/typed"
+          },
+          {
+            "label": "Back",
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project rm \u003crepo\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/typed": {
+        "kind": "input",
+        "title": "Confirmation",
+        "options": [
+          {
+            "label": "repo",
+            "next": "project/Projects/\u003crepo\u003e/remove/done"
+          }
+        ]
+      },
+      "secret": {
+        "kind": "view",
+        "title": "Secret",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a secret…",
+            "next": "secret/Secrets/+add/name"
+          },
+          {
+            "label": "secret",
+            "next": "secret/Secrets/\u003csecret\u003e"
+          }
+        ]
+      },
+      "secret/Secrets/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/+add/done"
+          },
+          {
+            "label": "no",
+            "next": "secret/Secrets/+add/done"
+          }
+        ]
+      },
+      "secret/Secrets/+add/bind": {
+        "kind": "select",
+        "title": "Binding",
+        "options": [
+          {
+            "label": "Yes, choose a host…",
+            "next": "secret/Secrets/+add/host"
+          },
+          {
+            "label": "Not now",
+            "next": "secret/Secrets/+add/done"
+          }
+        ]
+      },
+      "secret/Secrets/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/+add/host": {
+        "kind": "select",
+        "title": "Host",
+        "options": [
+          {
+            "label": "host",
+            "next": "secret/Secrets/+add/inject"
+          }
+        ]
+      },
+      "secret/Secrets/+add/inject": {
+        "kind": "multi",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "header",
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "query",
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "body",
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body",
+            "next": "secret/Secrets/+add/apply"
+          }
+        ]
+      },
+      "secret/Secrets/+add/name": {
+        "kind": "input",
+        "title": "New secret",
+        "options": [
+          {
+            "label": "secret",
+            "next": "secret/Secrets/+add/value"
+          }
+        ]
+      },
+      "secret/Secrets/+add/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/+add/bind"
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Set a value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/value"
+          },
+          {
+            "label": "Back",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "Replace the value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/value"
+          },
+          {
+            "label": "Remove",
+            "next": "secret/Secrets/\u003csecret\u003e/remove/apply"
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/\u003csecret\u003e/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "secret",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret rm \u003csecret\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "secret/Secrets/\u003csecret\u003e/set/done"
+          },
+          {
+            "label": "no",
+            "next": "secret",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s secret add \u003csecret\u003e --no-bind-hint"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "secret",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "secret/Secrets/\u003csecret\u003e/set/value": {
+        "kind": "hidden",
+        "title": "Value",
+        "options": [
+          {
+            "label": "value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/done"
+          },
+          {
+            "label": "value",
+            "next": "secret/Secrets/\u003csecret\u003e/set/apply"
+          }
+        ]
+      },
+      "update": {
+        "kind": "view",
+        "title": "Update",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "marks",
+            "next": "update/Update/marks/apply"
+          },
+          {
+            "label": "marks",
+            "next": "update/Update/marks/done"
+          }
+        ]
+      },
+      "update/Update/marks/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "no",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "yes",
+            "next": "update/Update/marks/done"
+          }
+        ]
+      },
+      "update/Update/marks/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s update stack \u003cfeature\u003e --yes",
+          "(Everything is up to date.)"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      }
+    },
+    "vm-running": {
+      "cage": {
+        "kind": "select",
+        "title": "Cage",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "Open a shell",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "Stop",
+            "next": "cage/stop/done"
+          },
+          {
+            "label": "Remove",
+            "next": "cage/remove/apply"
+          }
+        ]
+      },
+      "cage/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "cage/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "cage",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage rm --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/stop/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage stop"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "cage",
+            "next": "cage"
+          }
+        ]
+      }
+    },
+    "vm-stopped": {
+      "cage": {
+        "kind": "select",
+        "title": "Cage",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "Start",
+            "next": "cage/start/done"
+          },
+          {
+            "label": "Remove",
+            "next": "cage/remove/apply"
+          }
+        ]
+      },
+      "cage/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "cage/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "cage",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage rm --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/start/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage start"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "cage",
+            "next": "cage"
+          }
+        ]
+      }
+    },
+    "vm-unfinished": {
+      "cage": {
+        "kind": "select",
+        "title": "Cage",
+        "options": [
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "Finish making the VM",
+            "next": "cage/finish/done"
+          },
+          {
+            "label": "Remove",
+            "next": "cage/remove/apply"
+          }
+        ]
+      },
+      "cage/finish/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s init --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "next": "cage/remove/done"
+          },
+          {
+            "label": "no",
+            "next": "cage",
+            "back": true
+          }
+        ]
+      },
+      "cage/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s cage rm --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "next": "cage",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "main": {
+        "kind": "select",
+        "title": "Opener",
+        "options": [
+          {
+            "label": "cage",
+            "next": "cage"
+          }
+        ]
+      }
+    }
+  }
+}
