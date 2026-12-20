@@ -77,9 +77,9 @@ func (z VZ) Start(ctx context.Context, name string) error {
 	}
 	// Leave a running VM as it is, and turn away one yet to be created
 	switch status {
-	case "Running":
+	case StatusRunning:
 		return nil
-	case "Absent":
+	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
 	o3s, err := self(z.O3s)
@@ -114,7 +114,7 @@ func (VZ) Status(_ context.Context, name string) (string, error) {
 	_, err := os.Stat(filepath.Join(dir, diskFile))
 	// Name a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
-		return "Absent", nil
+		return StatusAbsent, nil
 	}
 	// Hand back a disk whose presence stays unknown
 	if err != nil {
@@ -127,9 +127,9 @@ func (VZ) Status(_ context.Context, name string) (string, error) {
 	}
 	// Name a VM whose process is gone
 	if pid == 0 {
-		return "Stopped", nil
+		return StatusStopped, nil
 	}
-	return "Running", nil
+	return StatusRunning, nil
 }
 
 // running reports whether a process is the one that runs the VM in a folder, known by the command and folder its

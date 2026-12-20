@@ -2,24 +2,43 @@ package vm
 
 import (
 	"errors"
+	"io"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// A home kept in the browser names the VM it leaves to a machine at every step that needs it, and reads its VM as
-// absent.
-func TestTheBrowserLeavesTheVMToAMachine(t *testing.T) {
+// A home kept in the browser names the machine at every step that needs its VM.
+func TestTheBrowserLeavesEveryVMStepToAMachine(t *testing.T) {
 	b := Native{}
-
-	status, err := b.Status(t.Context(), fixture.VMName)
-
-	// Require the check and the start to name the machine
-	if !errors.Is(b.Check(), ErrBrowser) || !errors.Is(b.Start(t.Context(), fixture.VMName), ErrBrowser) {
-		t.Errorf("Check() = %v, Start() = %v, want %v", b.Check(), b.Start(t.Context(), fixture.VMName), ErrBrowser)
+	ctx := t.Context()
+	// Take every step that needs the VM
+	for _, tc := range []struct {
+		step string
+		run  func() error
+	}{
+		{"Check", b.Check},
+		{"Create", func() error { return b.Create(ctx, Machine{Name: fixture.VMName}) }},
+		{"Start", func() error { return b.Start(ctx, fixture.VMName) }},
+		{"Exec", func() error { return b.Exec(ctx, fixture.VMName, nil, io.Discard, io.Discard, "true") }},
+		{"Stop", func() error { return b.Stop(ctx, fixture.VMName) }},
+		{"Delete", func() error { return b.Delete(ctx, fixture.VMName) }},
+	} {
+		t.Run(tc.step, func(t *testing.T) {
+			// Require the step to name the machine
+			if err := tc.run(); !errors.Is(err, ErrBrowser) {
+				t.Errorf("%s() = %v, want %v", tc.step, err, ErrBrowser)
+			}
+		})
 	}
+}
+
+// A home kept in the browser reads its VM as absent.
+func TestTheBrowserReadsItsVMAsAbsent(t *testing.T) {
+	status, err := Native{}.Status(t.Context(), fixture.VMName)
+
 	// Require the VM read as absent
-	if err != nil || status != "Absent" {
-		t.Errorf("Status() = %q, %v, want Absent", status, err)
+	if err != nil || status != StatusAbsent {
+		t.Errorf("Status() = %q, %v, want %s", status, err, StatusAbsent)
 	}
 }

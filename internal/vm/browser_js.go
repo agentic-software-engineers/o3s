@@ -45,7 +45,7 @@ func (Browser) Stop(context.Context, string) error { return ErrBrowser }
 func (Browser) Delete(context.Context, string) error { return ErrBrowser }
 
 // Status reads a VM the browser never runs as absent.
-func (Browser) Status(context.Context, string) (string, error) { return "Absent", nil }
+func (Browser) Status(context.Context, string) (string, error) { return StatusAbsent, nil }
 
 // Vsock is the vsock of a VM the browser never runs.
 func (Browser) Vsock(string) relay.VsockHost { return relay.VsockHost{} }
