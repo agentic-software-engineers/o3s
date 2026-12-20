@@ -124,8 +124,8 @@ func TestInitPinsTheMountedImages(t *testing.T) {
 
 	// Require each mount's source pinned to its release and digest
 	for _, want := range []string{
-		"source: ghcr.io/agentic-software-engineers/o3s-bridge:" + fixture.Version + "@" + bridgeDigest + "\n",
-		"source: ghcr.io/agentic-software-engineers/o3s-nri:" + fixture.Version + "@" + nriDigest + "\n",
+		"image: ghcr.io/agentic-software-engineers/o3s-bridge:" + fixture.Version + "@" + bridgeDigest + "\n",
+		"image: ghcr.io/agentic-software-engineers/o3s-nri:" + fixture.Version + "@" + nriDigest + "\n",
 	} {
 		// Report a mount the compose file lacks
 		if !strings.Contains(compose, want) {
