@@ -283,3 +283,32 @@ func TestVZDisksFreePassesOverAReadOnlyDisk(t *testing.T) {
 		t.Errorf("disksFree() = %v, want nil", err)
 	}
 }
+
+// A disk yet to be made counts as free, so a VM that never ran stops at once.
+func TestVZDisksFreeCountsAMissingDiskAsFree(t *testing.T) {
+	err := disksFree(t.Context(), []vzDisk{{Path: filepath.Join(t.TempDir(), diskFile)}}, pollInterval)
+
+	// Require the missing disk counted as free
+	if err != nil {
+		t.Errorf("disksFree() = %v, want nil", err)
+	}
+}
+
+// A stop returns once the framework lets go of the VM's disks, so whatever comes next finds them free.
+func TestVZStopWaitsForTheFrameworkToLetGoOfTheDisks(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	dir := vmDir(fixture.VMName)
+	// Stop when the VM's folder fails to appear
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	letGo := held(t, filepath.Join(dir, dataFile))
+	time.AfterFunc(3*pollInterval, letGo)
+
+	err := VZ{release: time.Minute}.Stop(t.Context(), fixture.VMName)
+
+	// Require the stop to end with the disk free
+	if free, freeErr := diskFree(filepath.Join(dir, dataFile)); err != nil || freeErr != nil || !free {
+		t.Errorf("Stop() = %v, disk free = %v, %v, want nil, true", err, free, freeErr)
+	}
+}
