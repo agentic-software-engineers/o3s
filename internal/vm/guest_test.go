@@ -78,10 +78,11 @@ func TestTheImagePutsTheGuestsO3sOnThePath(t *testing.T) {
 // The VM's image keeps the proxy's CA where the guest's o3s receives it with the home.
 func TestTheImageNamesTheFolderTheGuestReceivesTheCAIn(t *testing.T) {
 	t.Setenv("HOME", vm.GuestHome)
+	t.Setenv("USERPROFILE", vm.GuestHome)
 	t.Setenv("XDG_STATE_HOME", "")
 
 	// Require the guest's folder of the proxy's CA where its o3s keeps it
-	if got := paths.Proxy(); got != vm.GuestProxy {
+	if got := filepath.ToSlash(paths.Proxy()); got != vm.GuestProxy {
 		t.Errorf("the guest's o3s keeps the proxy's CA in %s, want %s", got, vm.GuestProxy)
 	}
 }
@@ -90,9 +91,10 @@ func TestTheImageNamesTheFolderTheGuestReceivesTheCAIn(t *testing.T) {
 // receive starts.
 func TestTheImageInstallsTheProxysCAIntoTheTrustStore(t *testing.T) {
 	got := unit(t, vm.TrustUnit)
+	cert := filepath.ToSlash(host.CertFile(vm.GuestProxy))
 
 	// Require the unit to take the received certificate into the store and rebuild the store's bundle
-	for _, want := range []string{"ConditionPathExists=" + host.CertFile(vm.GuestProxy) + "\n", host.CertFile(vm.GuestProxy) + " /usr/local/share/ca-certificates/", "update-ca-certificates"} {
+	for _, want := range []string{"ConditionPathExists=" + cert + "\n", cert + " /usr/local/share/ca-certificates/", "update-ca-certificates"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s lacks %q:\n%s", vm.TrustUnit, want, got)
 		}
