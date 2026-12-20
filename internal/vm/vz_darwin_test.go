@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/exp/golden"
+	"golang.org/x/sys/unix"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
@@ -224,5 +225,61 @@ func TestRunVZStopsAGuestThatRefusesTheRequest(t *testing.T) {
 	// Require a clean end through a forced stop, with the refusal in the log
 	if err != nil || len(f.forced) != 1 || !strings.Contains(log.String(), errRefused.Error()) {
 		t.Errorf("runVZ() = %v, forced %d, log %q, want a clean end through one forced stop and the refusal logged", err, len(f.forced), log.String())
+	}
+}
+
+// held locks a disk the way the framework does while a VM runs from it, until the test lets go.
+func held(t *testing.T, path string) func() {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	// Stop when the disk fails to open
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the disk fails to lock
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return func() { _ = f.Close() }
+}
+
+// A start waits for the framework to let go of the VM's writable disks, and goes on once they are free.
+func TestVZDisksFreeWaitsForTheFrameworkToLetGo(t *testing.T) {
+	disk := filepath.Join(t.TempDir(), diskFile)
+	letGo := held(t, disk)
+	time.AfterFunc(3*pollInterval, letGo)
+
+	err := disksFree(t.Context(), []vzDisk{{Path: disk}}, time.Minute)
+
+	// Require the wait to end with the disk free
+	if err != nil {
+		t.Errorf("disksFree() = %v, want nil", err)
+	}
+}
+
+// A start turns away a writable disk the framework keeps holding past the wait.
+func TestVZDisksFreeNamesADiskHeldPastTheWait(t *testing.T) {
+	disk := filepath.Join(t.TempDir(), diskFile)
+	held(t, disk)
+
+	err := disksFree(t.Context(), []vzDisk{{Path: disk}}, pollInterval)
+
+	// Require the held disk named
+	if !errors.Is(err, ErrDiskHeld) || !strings.Contains(err.Error(), disk) {
+		t.Errorf("disksFree() = %v, want %v naming %s", err, ErrDiskHeld, disk)
+	}
+}
+
+// A start leaves a disk the guest only reads to the framework, which shares it.
+func TestVZDisksFreePassesOverAReadOnlyDisk(t *testing.T) {
+	seed := filepath.Join(t.TempDir(), seedFile)
+	held(t, seed)
+
+	err := disksFree(t.Context(), []vzDisk{{Path: seed, ReadOnly: true}}, pollInterval)
+
+	// Require the read-only disk passed over
+	if err != nil {
+		t.Errorf("disksFree() = %v, want nil", err)
 	}
 }
