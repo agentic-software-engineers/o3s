@@ -12,6 +12,7 @@ import (
 	"github.com/containerd/nri/pkg/stub"
 
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/selfcopy"
 )
 
 // Where the bundle lives in the cage and where every container finds it.
@@ -35,6 +36,16 @@ var systemBundles = map[string]bool{
 var trustVariables = home.TrustVariables()
 
 func main() {
+	copied, err := copyCommand(os.Args[1:])
+	// Report a copy that fails
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "o3s-nri:", err)
+		os.Exit(1)
+	}
+	// End once the plugin has copied itself
+	if copied {
+		return
+	}
 	s, err := stub.New(plugin{})
 	// Report a plugin that fails to set up
 	if err != nil {
@@ -46,6 +57,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "o3s-nri:", err)
 		os.Exit(1)
 	}
+}
+
+// copyCommand copies the plugin into the folder a command line of copy and that folder names, as the stack's tool
+// service hands it to the cage, and reports whether the command line asked for the copy.
+func copyCommand(args []string) (bool, error) {
+	// Leave the plugin to the engine, which starts it with no command line of this form
+	if len(args) != 2 || args[0] != "copy" {
+		return false, nil
+	}
+	return true, selfcopy.Into(args[1])
 }
 
 // plugin answers the engine's creation of a container.
