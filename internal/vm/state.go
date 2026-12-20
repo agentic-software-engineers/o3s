@@ -21,6 +21,17 @@ func MarkReady(home string) error {
 	return os.WriteFile(filepath.Join(paths.Home(home), readyFile), nil, 0o600)
 }
 
+// MarkUnfinished records that the VM of a home, by the home's name, has yet to hold the finished home, so a VM made
+// again reads as unfinished until its init ends.
+func MarkUnfinished(home string) error {
+	err := os.Remove(filepath.Join(paths.Home(home), readyFile))
+	// Take a VM unmarked already as unfinished
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // ready reports whether the VM of a home, by the home's name, holds the finished home.
 func ready(home string) bool {
 	_, err := os.Stat(filepath.Join(paths.Home(home), readyFile))
@@ -40,7 +51,7 @@ func ReadState(ctx context.Context, engine Inspector, name, home string) (vmstat
 	if err != nil {
 		return "", err
 	}
-	// Read the state the manager names, a VM o3s init has yet to finish read as unfinished whatever it does
+	// Read the state the engine names, a VM o3s init has yet to finish read as unfinished whatever it does
 	switch {
 	case status == "Absent":
 		return vmstate.Absent, nil

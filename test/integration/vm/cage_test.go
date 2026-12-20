@@ -49,8 +49,8 @@ type nameservers []string
 // Nameservers hands back the list.
 func (n nameservers) Nameservers() ([]string, error) { return n, nil }
 
-// aNameserver serves DNS over TCP for the test's lifetime, answering every address query with the fixture's address,
-// and hands back its address.
+// aNameserver serves DNS over UDP and TCP on one port for the test's lifetime, as a host's nameserver does, answering
+// every address query with the fixture's address, and hands back its address.
 func aNameserver(t *testing.T) string {
 	t.Helper()
 	var lc net.ListenConfig
@@ -60,6 +60,12 @@ func aNameserver(t *testing.T) string {
 		t.Fatalf("Setup: %v", err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
+	pc, err := lc.ListenPacket(t.Context(), "udp", l.Addr().String())
+	// Stop when the nameserver's port fails to open for UDP as well
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { _ = pc.Close() })
 	go func() {
 		// Answer every connection until the listener closes
 		for {
@@ -71,22 +77,45 @@ func aNameserver(t *testing.T) string {
 			go func() {
 				defer c.Close()
 				q, err := dnswire.ReadFrame(c)
-				var m dnsmessage.Message
-				// Leave a query that fails to arrive or to parse
-				if err != nil || m.Unpack(q) != nil || len(m.Questions) != 1 {
-					return
+				// Answer a query that arrives and parses
+				if a, ok := addressAnswer(q); err == nil && ok {
+					_ = dnswire.WriteFrame(c, a)
 				}
-				m.Response = true
-				m.Answers = []dnsmessage.Resource{{
-					Header: dnsmessage.ResourceHeader{Name: m.Questions[0].Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 60},
-					Body:   &dnsmessage.AResource{A: netip.MustParseAddr(fixture.Address).As4()},
-				}}
-				a, _ := m.Pack()
-				_ = dnswire.WriteFrame(c, a)
 			}()
 		}
 	}()
+	go func() {
+		buf := make([]byte, 65535)
+		// Answer every datagram until the socket closes
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			// Stop once the socket closes
+			if err != nil {
+				return
+			}
+			// Answer a query that parses
+			if a, ok := addressAnswer(buf[:n]); ok {
+				_, _ = pc.WriteTo(a, from)
+			}
+		}
+	}()
 	return l.Addr().String()
+}
+
+// addressAnswer answers a query for one name with the fixture's address, and reports whether the query parsed.
+func addressAnswer(q []byte) ([]byte, bool) {
+	var m dnsmessage.Message
+	// Leave a query that fails to parse
+	if m.Unpack(q) != nil || len(m.Questions) != 1 {
+		return nil, false
+	}
+	m.Response = true
+	m.Answers = []dnsmessage.Resource{{
+		Header: dnsmessage.ResourceHeader{Name: m.Questions[0].Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 60},
+		Body:   &dnsmessage.AResource{A: netip.MustParseAddr(fixture.Address).As4()},
+	}}
+	a, err := m.Pack()
+	return a, err == nil
 }
 
 // servingTheCage serves the VM's cage and its builds from the host over its vsock, allowing the fixture's host to the

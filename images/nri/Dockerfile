@@ -6,9 +6,9 @@
 # DESCRIPTION
 #        The static NRI plugin that hands every container of the engine inside the cage the
 #        cage's CA bundle and trust variables, alone at the image's root under the name the
-#        engine starts it by. The cage mounts the whole image where that engine looks for
-#        plugins, so a new plugin leaves the cage image and the layers a home builds on it as
-#        they are.
+#        engine starts it by. The stack's nri service runs it to copy itself into the volume
+#        the cage mounts where that engine looks for plugins, so a new plugin leaves the cage
+#        image and the layers a home builds on it as they are.
 #
 # USAGE
 #        Built from the repository's root, which the plugin's Go source needs:

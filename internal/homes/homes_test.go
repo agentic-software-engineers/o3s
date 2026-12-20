@@ -189,29 +189,28 @@ func TestVMHomeKeepsItsFilesInItsStateFolder(t *testing.T) {
 	}
 }
 
-// A record tells where the home's files live and whether a VM driver runs its stack: a driver for a home whose engine is
-// a VM's, and the home's folder alone for one whose record names no VM engine.
+// A record tells whether a VM driver runs its stack: a driver for a home whose engine is a VM's, and the home's folder
+// alone for one whose record names no VM engine.
 func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
 	tests := []struct {
-		name         string
-		r            homes.Record
-		inVM, driven bool
+		name   string
+		r      homes.Record
+		driven bool
 	}{
-		{"a home whose VM keeps its files", homes.Record{Name: fixture.HomeName}, true, false},
-		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false, false},
-		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false, false},
-		{"a home whose VM Cloud Hypervisor runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), false, true},
-		{"a home whose VM HCS runs", homes.VMHome(fixture.HomeName, homes.HCS), false, true},
-		{"a home whose VM Virtualization.framework runs", homes.VMHome(fixture.HomeName, homes.VZ), false, true},
-		{"a home its host pushed into this VM", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}, false, false},
+		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false},
+		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false},
+		{"a home whose VM Cloud Hypervisor runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), true},
+		{"a home whose VM HCS runs", homes.VMHome(fixture.HomeName, homes.HCS), true},
+		{"a home whose VM Virtualization.framework runs", homes.VMHome(fixture.HomeName, homes.VZ), true},
+		{"a home its host pushed into this VM", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}, false},
 	}
 	// Read every record
 	for _, tt := range tests {
-		inVM, driven := tt.r.InVM(), tt.r.Driven()
+		driven := tt.r.Driven()
 
 		// Report a reading that differs
-		if inVM != tt.inVM || driven != tt.driven {
-			t.Errorf("%s: InVM() = %v, Driven() = %v, want %v, %v", tt.name, inVM, driven, tt.inVM, tt.driven)
+		if driven != tt.driven {
+			t.Errorf("%s: Driven() = %v, want %v", tt.name, driven, tt.driven)
 		}
 	}
 }

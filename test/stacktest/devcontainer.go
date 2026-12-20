@@ -116,13 +116,36 @@ func ContainerExecAs(tb testing.TB, id, user string, command ...string) (string,
 // featuresLine is the empty feature list a fresh home's config holds.
 const featuresLine = `"features": {}`
 
-// nestedEngine is the feature that gives the cage an engine of its own, rootless or rootful as the runtime allows.
-const nestedEngine = `"features": {"ghcr.io/agentic-software-engineers/devcontainer-features/dind:7": {}}`
+// nestedEngineRef is the feature that gives the cage an engine of its own, rootless or rootful as the runtime allows.
+const nestedEngineRef = "ghcr.io/agentic-software-engineers/devcontainer-features/dind:7"
+
+// nestedEngine is the feature list that holds the nested engine alone.
+const nestedEngine = `"features": {"` + nestedEngineRef + `": {}}`
 
 // ANestedEngine gives the test's home the dind feature, so its cage runs an engine of its own.
 func ANestedEngine(tb testing.TB) {
 	tb.Helper()
-	path := filepath.Join(aHome(tb), ".devcontainer", "devcontainer.json")
+	nestedEngineAt(tb, aHome(tb))
+}
+
+// ANestedEngineIn gives the default home, whose files this machine keeps for its VM, the dind feature the way a user adds
+// it, with the hosts it names, so its cage runs an engine of its own, and hands the home's files to the VM with o3s init
+// run in the folder.
+func ANestedEngineIn(tb testing.TB, dir string) {
+	tb.Helper()
+	// Stop at the first step that fails
+	for _, args := range [][]string{{"feature", "add", nestedEngineRef, "--no-preview"}, {"init"}} {
+		// Stop when the step fails
+		if out, err := O3sIn(tb, dir, args...); err != nil {
+			tb.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+}
+
+// nestedEngineAt gives the home in the folder the dind feature in place of its empty feature list.
+func nestedEngineAt(tb testing.TB, home string) {
+	tb.Helper()
+	path := filepath.Join(home, ".devcontainer", "devcontainer.json")
 	config, err := os.ReadFile(path)
 	// Stop when the home's config stays unread
 	if err != nil {
@@ -135,16 +158,5 @@ func ANestedEngine(tb testing.TB) {
 	// Stop when the config stays unwritten
 	if err := os.WriteFile(path, []byte(strings.Replace(string(config), featuresLine, nestedEngine, 1)), 0o644); err != nil {
 		tb.Fatalf("Setup: write the home's config: %v", err)
-	}
-}
-
-// ANestedEngineIn gives the home inside the VM of the host folder the dind feature, so its cage runs an engine
-// of its own.
-func ANestedEngineIn(tb testing.TB, dir string) {
-	tb.Helper()
-	script := `f="$HOME/o3s/.devcontainer/devcontainer.json" && sed -i 's#` + featuresLine + `#` + nestedEngine + `#' "$f" && grep -qF '` + nestedEngine + `' "$f"`
-	// Stop when the home's config inside the VM stays unwritten
-	if out, err := O3sIn(tb, dir, "cage", "shell", "--vm", "--", "sh", "-c", script); err != nil {
-		tb.Fatalf("Setup: give the home in the VM a nested engine = %v\n%s", err, out)
 	}
 }

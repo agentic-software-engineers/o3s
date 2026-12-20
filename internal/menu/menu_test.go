@@ -510,9 +510,9 @@ func TestSecretStateReadsSetOrEmpty(t *testing.T) {
 	}
 }
 
-// aVMHome is a folder whose home lives in its VM, the VM in the state given.
+// aVMHome is a home whose stack runs in its VM, the VM in the state given, its files kept on this machine.
 func aVMHome(state vmstate.State) Home {
-	return Home{Dir: aHome.Dir, VM: state, Stack: []Fact{{Label: "VM", Value: string(state)}}, Lookup: fakeLookup{}}
+	return Home{Dir: aHome.Dir, Exists: true, VM: state, Stack: []Fact{{Label: "VM", Value: string(state)}}, Lookup: fakeLookup{}}
 }
 
 // Every cage dialog ends in its command: the start, the stop, and the removal once confirmed, a shell in a running VM
@@ -563,21 +563,32 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 	}
 }
 
-// Beside a home in its VM, the main menu offers the cage alone, noting the VM's state, since the home's secrets live
-// in the VM, and the removal names the VM's disk.
-func TestAHomeInItsVMOffersItsCage(t *testing.T) {
+// Beside a home in its VM, the main menu offers the cage with the VM's state, the groups that work on the home's files
+// and secrets on this machine, and leaves the projects, which live in the VM, to the VM. The removal names the VM's
+// disks and the home's files.
+func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	h := aVMHome(vmstate.Running)
 
 	q, _ := Next(h, nil)
 	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{"no"})
 
-	// Require the cage alone, with the VM's state
-	if len(q.Options) != 1 || q.Options[0].Value != "cage" || q.Options[0].Note != "VM, stack and cage · running" {
-		t.Errorf("main menu = %+v", q.Options)
+	var got []string
+	// Take every group offered
+	for _, o := range q.Options {
+		got = append(got, o.Value)
 	}
-	// Require the removal to name the VM's disk
-	if want := "- the VM and its disk, with the home and the projects inside"; asked[2].Preview[0] != want {
-		t.Errorf("removal = %v, want %q", asked[2].Preview, want)
+	// Require every group but init and the projects
+	if want := []string{"cage", "feature", "firewall", "secret", "update"}; !cmp.Equal(want, got) {
+		t.Errorf("main menu = %v, want %v", got, want)
+	}
+	// Require the cage's note to carry the VM's state
+	if q.Options[0].Note != "VM, stack and cage · running" {
+		t.Errorf("cage note = %q", q.Options[0].Note)
+	}
+	// Require the removal to name the VM's disks and the home's files
+	want := []string{"- the VM and its disks, with the projects inside", "- the home's files"}
+	if diff := cmp.Diff(want, asked[2].Preview[:2]); diff != "" {
+		t.Errorf("removal (-want +got):\n%s", diff)
 	}
 }
 

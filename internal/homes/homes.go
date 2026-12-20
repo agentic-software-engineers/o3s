@@ -53,7 +53,7 @@ type Record struct {
 	Name string `json:"name"`
 	// Engine names the engine that runs the home's stack, and is empty for a home its folder alone describes.
 	Engine string `json:"engine,omitempty"`
-	// Path is the folder that holds the home's files on this machine, and empty for a home that lives in its VM.
+	// Path is the folder that holds the home's files on this machine.
 	Path string `json:"path,omitempty"`
 	// Guest marks a home inside the VM its host runs it in, whose files are the view the host pushes, the host owning
 	// them.
@@ -64,11 +64,6 @@ type Record struct {
 // the home, from which the host serves the cage and fills the VM.
 func VMHome(name, engine string) Record {
 	return Record{Name: name, Engine: engine, Path: paths.HomeFiles(name)}
-}
-
-// InVM reports whether the home lives in its VM, its files kept there.
-func (r Record) InVM() bool {
-	return r.Path == ""
 }
 
 // Driven reports whether a driver runs the home's VM, the home's files kept on this machine.
@@ -155,8 +150,8 @@ func Holding(dir string) (Record, bool) {
 	// Look at every home that keeps its files on this machine
 	for _, r := range List() {
 		rel, err := filepath.Rel(throughLinks(r.Path), dir)
-		// Pass over a home in its VM, and one whose folder lies apart from this one
-		if r.InVM() || err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		// Pass over a home whose folder lies apart from this one
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			continue
 		}
 		// Keep the innermost home, whose folder lies deepest

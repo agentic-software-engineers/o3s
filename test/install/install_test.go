@@ -99,10 +99,10 @@ func aHost(t *testing.T, kernel, arch string, fakes map[string]string) host {
 	return h
 }
 
-// install runs install.sh on the host against a release, skipping the devcontainer CLI and Lima.
+// install runs install.sh on the host against a release, skipping the devcontainer CLI.
 func (h host) install(t *testing.T, release string) (string, error) {
 	t.Helper()
-	return h.run(t, release, "--no-devcontainer", "--no-lima")
+	return h.run(t, release, "--no-devcontainer")
 }
 
 // run runs install.sh on the host against a release with the options given.
@@ -210,7 +210,7 @@ func TestInstallLeavesTheAttestationToTheUser(t *testing.T) {
 func TestInstallNamesTheMissingXz(t *testing.T) {
 	h := aHost(t, "Linux", "x86_64", map[string]string{})
 
-	out, err := h.run(t, aRelease(t, false), "--no-lima")
+	out, err := h.run(t, aRelease(t, false))
 
 	// Require a stop that names xz and the way around it
 	if err == nil || !strings.Contains(out, "xz") || !strings.Contains(out, "--no-devcontainer") {
@@ -256,7 +256,7 @@ func TestInstallKeepsTheDevcontainerCLIItInstalled(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	out, err := h.run(t, aRelease(t, false), "--no-lima")
+	out, err := h.run(t, aRelease(t, false))
 
 	// Require the install to keep the CLI, though the host lacks what a fresh install of it needs
 	if err != nil || !strings.Contains(out, "Found the devcontainer CLI in "+filepath.Dir(bin)) {
@@ -278,7 +278,7 @@ func TestInstallNamesTheChannelsBinary(t *testing.T) {
 	for _, tt := range tests {
 		h := aHost(t, "Linux", "x86_64", map[string]string{})
 
-		out, err := h.run(t, aRelease(t, false), append(tt.args, "--no-devcontainer", "--no-lima")...)
+		out, err := h.run(t, aRelease(t, false), append(tt.args, "--no-devcontainer")...)
 
 		// Require the channel's binary in place, the stable one left alone
 		if err != nil || !h.holds(tt.binary) || h.holds("o3s-latest") {
@@ -303,90 +303,14 @@ func TestInstallPutsTheMacBinaryInPlace(t *testing.T) {
 	}
 }
 
-// aLima puts a Lima on the host where o3s installs its own, so the install finds it in place.
-func aLima(t *testing.T, h host) string {
-	t.Helper()
-	bin := filepath.Join(h.home, ".local", "share", "o3s", "lima", "bin")
-	// Stop when the folder of the Lima in place fails to appear
-	if err := os.MkdirAll(bin, 0o750); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	// Stop when the Lima in place stays unwritten
-	if err := os.WriteFile(filepath.Join(bin, "limactl"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	return filepath.Dir(bin)
-}
-
-// A Lima o3s installed before is kept, so a second install skips its download.
-func TestInstallKeepsTheLimaItInstalled(t *testing.T) {
-	h := aHost(t, "Darwin", "arm64", map[string]string{})
-	prefix := aLima(t, h)
-
-	out, err := h.run(t, aRelease(t, false), "--no-devcontainer")
-
-	// Require the install to keep Lima
-	if err != nil || !strings.Contains(out, "Found Lima in "+prefix) {
-		t.Errorf("install.sh with Lima in place = %v, want it kept\n%s", err, out)
-	}
-}
-
-// A Lima archive that differs from its pinned checksum stays unpacked.
-func TestInstallStopsOnATamperedLima(t *testing.T) {
-	h := aHost(t, "Darwin", "arm64", map[string]string{})
-	mirror := t.TempDir()
-	// Stop when the tampered archive stays unwritten
-	if err := os.WriteFile(filepath.Join(mirror, "lima-2.3.0-Darwin-arm64.tar.gz"), []byte("tampered"), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	s := httptest.NewServer(http.FileServer(http.Dir(mirror)))
-	t.Cleanup(s.Close)
-	h.env = append(h.env, "O3S_LIMA_URL="+s.URL)
-
-	out, err := h.run(t, aRelease(t, false), "--no-devcontainer")
-
-	_, unpacked := os.Stat(filepath.Join(h.home, ".local", "share", "o3s", "lima", "bin", "limactl"))
-	// Require a stop that names the checksum, with Lima left out
-	if err == nil || !strings.Contains(out, "Lima") || !strings.Contains(out, "pinned checksum") || unpacked == nil {
-		t.Errorf("install.sh with a tampered Lima = %v, unpacked %v, want a stop\n%s", err, unpacked == nil, out)
-	}
-}
-
-// A Linux host that lacks QEMU, which Lima runs VMs with there, is told how to add it.
-func TestInstallNamesTheMissingQEMU(t *testing.T) {
-	h := aHost(t, "Linux", "x86_64", map[string]string{})
-	aLima(t, h)
-
-	out, err := h.run(t, aRelease(t, false), "--no-devcontainer")
-
-	// Require the install to finish and name QEMU's packages
-	if err != nil || !strings.Contains(out, "QEMU") || !strings.Contains(out, "qemu-system-x86") {
-		t.Errorf("install.sh without QEMU = %v, want a hint naming QEMU\n%s", err, out)
-	}
-}
-
-// With --no-lima, the install leaves Lima and QEMU alone.
-func TestInstallLeavesLimaOutOnRequest(t *testing.T) {
-	h := aHost(t, "Linux", "x86_64", map[string]string{})
-
-	out, err := h.run(t, aRelease(t, false), "--no-devcontainer", "--no-lima")
-
-	_, unpacked := os.Stat(filepath.Join(h.home, ".local", "share", "o3s", "lima"))
-	// Require o3s in place, with Lima left out and the output silent on Lima and QEMU
-	if err != nil || !h.installed() || unpacked == nil || strings.Contains(out, "Installed Lima") || strings.Contains(out, "Found Lima") || strings.Contains(out, "Install QEMU") {
-		t.Errorf("install.sh --no-lima = %v, Lima unpacked %v, want o3s alone\n%s", err, unpacked == nil, out)
-	}
-}
-
-// The flag of the VM's preview reads as it stands, so a script written for it installs Lima, the default.
+// The flag of the VM's preview reads as it stands, so a script written for it installs o3s.
 func TestInstallTakesThePreviewFlagAsItStands(t *testing.T) {
 	h := aHost(t, "Linux", "x86_64", map[string]string{})
-	aLima(t, h)
 
 	out, err := h.run(t, aRelease(t, false), "--no-devcontainer", "--preview")
 
-	// Require the install to take the Lima step
-	if err != nil || !strings.Contains(out, "Found Lima in") {
-		t.Errorf("install.sh --preview = %v, want the Lima step\n%s", err, out)
+	// Require o3s in place
+	if err != nil || !h.installed() {
+		t.Errorf("install.sh --preview = %v, installed %v, want o3s-latest\n%s", err, h.installed(), out)
 	}
 }

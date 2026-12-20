@@ -64,6 +64,8 @@ type Options struct {
 // Server answers the cage's queries, one stream at a time as the relay hands them over.
 type Server struct {
 	o Options
+	// failing holds each nameserver whose last answer failed, so the log names it once until it answers again.
+	failing sync.Map
 }
 
 // New makes a server with the options, filling the timings and limits left at zero.
