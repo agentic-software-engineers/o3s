@@ -62,19 +62,16 @@ func (s *Server) forward(ctx context.Context, q query, question *dnsmessage.Ques
 	return q.reply(dnsmessage.RCodeServerFailure, question, nil)
 }
 
-// exchange sends the query to one nameserver over TCP and hands back its answer, once the answer matches the query.
+// exchange asks one nameserver over UDP, as resolvers do, and asks it again over TCP where the answer comes back
+// truncated, handing back the answer once it matches the query.
 func (s *Server) exchange(ctx context.Context, addr string, raw []byte, id uint16, question dnsmessage.Question) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.o.Attempt)
 	defer cancel()
-	c, err := s.o.Dial(ctx, "tcp", addr)
-	// Hand back a nameserver out of reach
-	if err != nil {
-		return nil, err
+	answer, err := s.ask(ctx, "udp", addr, raw)
+	// Ask over TCP for the whole of an answer that came back truncated
+	if err == nil && truncated(answer) {
+		answer, err = s.ask(ctx, "tcp", addr, raw)
 	}
-	defer c.Close()
-	deadline, _ := ctx.Deadline()
-	_ = c.SetDeadline(deadline)
-	answer, err := dnswire.Exchange(c, raw)
 	// Hand back a query that fails to go out, or an answer that fails to arrive
 	if err != nil {
 		return nil, err
@@ -84,6 +81,44 @@ func (s *Server) exchange(ctx context.Context, addr string, raw []byte, id uint1
 		return nil, errMismatch
 	}
 	return answer, nil
+}
+
+// ask sends the query to one nameserver over the network named, a datagram over UDP and a framed message over TCP,
+// and hands back the message that comes back.
+func (s *Server) ask(ctx context.Context, network, addr string, raw []byte) ([]byte, error) {
+	c, err := s.o.Dial(ctx, network, addr)
+	// Hand back a nameserver out of reach
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	deadline, _ := ctx.Deadline()
+	_ = c.SetDeadline(deadline)
+	// Frame the query on a stream
+	if network == "tcp" {
+		return dnswire.Exchange(c, raw)
+	}
+	// Hand back a datagram that fails to go out
+	if _, err := c.Write(raw); err != nil {
+		return nil, err
+	}
+	buf := make([]byte, maxUDPAnswer)
+	n, err := c.Read(buf)
+	// Hand back an answer that fails to arrive
+	if err != nil {
+		return nil, err
+	}
+	return buf[:n], nil
+}
+
+// maxUDPAnswer is the largest datagram a nameserver's answer can fill.
+const maxUDPAnswer = 65535
+
+// truncated reports whether an answer carries the truncation bit.
+func truncated(answer []byte) bool {
+	var p dnsmessage.Parser
+	h, err := p.Start(answer)
+	return err == nil && h.Truncated
 }
 
 // matches reports whether an answer carries the query's ID and its question.
