@@ -66,7 +66,7 @@ exit 0
 
 // fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it. Where a script
 // lets o3s run the host process, a start runs the unit's command with the unit's variables, its pid in
-// $WORK/<unit>.pid, and a stop ends it.
+// $WORK/<unit>.pid, and a stop ends it and returns once it has ended.
 const fakeSystemctl = `#!/bin/sh
 echo "$*" >> "$WORK/systemctl.log"
 [ -f "$WORK/run-units" ] || exit 0
@@ -84,7 +84,12 @@ case "$*" in
     ) &
     echo $! > "$WORK/$unit.pid" ;;
   *" stop "*|*"disable --now "*)
-    [ -f "$WORK/$unit.pid" ] && kill "$(cat "$WORK/$unit.pid")" 2> /dev/null
+    if [ -f "$WORK/$unit.pid" ]; then
+      pid="$(cat "$WORK/$unit.pid")"
+      kill "$pid" 2> /dev/null
+      # Return once the unit has ended, as the manager's stop does
+      for _ in $(seq 100); do kill -0 "$pid" 2> /dev/null || break; sleep 0.05; done
+    fi
     rm -f "$WORK/$unit.pid" ;;
 esac
 exit 0
