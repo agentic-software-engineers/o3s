@@ -7336,8 +7336,19 @@
             "next": "firewall"
           },
           {
+            "label": "project",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project"
+          },
+          {
             "label": "secret",
             "keys": [
+              "DOWN",
               "DOWN",
               "DOWN",
               "DOWN",
@@ -7352,9 +7363,212 @@
               "DOWN",
               "DOWN",
               "DOWN",
+              "DOWN",
               "ENTER"
             ],
             "next": "update"
+          }
+        ]
+      },
+      "project": {
+        "kind": "view",
+        "title": "Project",
+        "options": [
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a project…",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project/Projects/+add/repos"
+          },
+          {
+            "label": "+ Create a project…",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project/Projects/+create/repos"
+          },
+          {
+            "label": "repo",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e"
+          }
+        ]
+      },
+      "project/Projects/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "keys": [
+              "y"
+            ],
+            "next": "project/Projects/+add/done"
+          },
+          {
+            "label": "no",
+            "keys": [
+              "n"
+            ],
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --port 22 --yes",
+          "o3s project add \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/repos": {
+        "kind": "input",
+        "title": "New project",
+        "options": [
+          {
+            "label": "repo",
+            "keys": [
+              "CTRL+U",
+              "\u003crepo\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/+add/apply"
+          }
+        ]
+      },
+      "project/Projects/+create/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project create \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+create/repos": {
+        "kind": "input",
+        "title": "New repository",
+        "options": [
+          {
+            "label": "repo",
+            "keys": [
+              "CTRL+U",
+              "\u003crepo\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/+create/done"
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e/remove/typed"
+          },
+          {
+            "label": "Back",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project rm \u003crepo\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/typed": {
+        "kind": "input",
+        "title": "Confirmation",
+        "options": [
+          {
+            "label": "name",
+            "keys": [
+              "CTRL+U",
+              "\u003cname\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e/remove/done"
           }
         ]
       },
@@ -9360,8 +9574,19 @@
             "next": "firewall"
           },
           {
+            "label": "project",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project"
+          },
+          {
             "label": "secret",
             "keys": [
+              "DOWN",
               "DOWN",
               "DOWN",
               "DOWN",
@@ -9376,9 +9601,212 @@
               "DOWN",
               "DOWN",
               "DOWN",
+              "DOWN",
               "ENTER"
             ],
             "next": "update"
+          }
+        ]
+      },
+      "project": {
+        "kind": "view",
+        "title": "Project",
+        "options": [
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a project…",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project/Projects/+add/repos"
+          },
+          {
+            "label": "+ Create a project…",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project/Projects/+create/repos"
+          },
+          {
+            "label": "repo",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e"
+          }
+        ]
+      },
+      "project/Projects/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "keys": [
+              "y"
+            ],
+            "next": "project/Projects/+add/done"
+          },
+          {
+            "label": "no",
+            "keys": [
+              "n"
+            ],
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --port 22 --yes",
+          "o3s project add \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/repos": {
+        "kind": "input",
+        "title": "New project",
+        "options": [
+          {
+            "label": "repo",
+            "keys": [
+              "CTRL+U",
+              "\u003crepo\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/+add/apply"
+          }
+        ]
+      },
+      "project/Projects/+create/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project create \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+create/repos": {
+        "kind": "input",
+        "title": "New repository",
+        "options": [
+          {
+            "label": "repo",
+            "keys": [
+              "CTRL+U",
+              "\u003crepo\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/+create/done"
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e/remove/typed"
+          },
+          {
+            "label": "Back",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project rm \u003crepo\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/typed": {
+        "kind": "input",
+        "title": "Confirmation",
+        "options": [
+          {
+            "label": "name",
+            "keys": [
+              "CTRL+U",
+              "\u003cname\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e/remove/done"
           }
         ]
       },
@@ -11384,8 +11812,19 @@
             "next": "firewall"
           },
           {
+            "label": "project",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project"
+          },
+          {
             "label": "secret",
             "keys": [
+              "DOWN",
               "DOWN",
               "DOWN",
               "DOWN",
@@ -11400,9 +11839,212 @@
               "DOWN",
               "DOWN",
               "DOWN",
+              "DOWN",
               "ENTER"
             ],
             "next": "update"
+          }
+        ]
+      },
+      "project": {
+        "kind": "view",
+        "title": "Project",
+        "options": [
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "+ Add a project…",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project/Projects/+add/repos"
+          },
+          {
+            "label": "+ Create a project…",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project/Projects/+create/repos"
+          },
+          {
+            "label": "repo",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e"
+          }
+        ]
+      },
+      "project/Projects/+add/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "keys": [
+              "y"
+            ],
+            "next": "project/Projects/+add/done"
+          },
+          {
+            "label": "no",
+            "keys": [
+              "n"
+            ],
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s firewall add \u003chost\u003e --port 22 --yes",
+          "o3s project add \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+add/repos": {
+        "kind": "input",
+        "title": "New project",
+        "options": [
+          {
+            "label": "repo",
+            "keys": [
+              "CTRL+U",
+              "\u003crepo\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/+add/apply"
+          }
+        ]
+      },
+      "project/Projects/+create/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project create \u003crepo\u003e"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/+create/repos": {
+        "kind": "input",
+        "title": "New repository",
+        "options": [
+          {
+            "label": "repo",
+            "keys": [
+              "CTRL+U",
+              "\u003crepo\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/+create/done"
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e": {
+        "kind": "select",
+        "title": "Entry",
+        "options": [
+          {
+            "label": "Remove",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e/remove/typed"
+          },
+          {
+            "label": "Back",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/done": {
+        "kind": "command",
+        "title": "Done",
+        "commands": [
+          "o3s project rm \u003crepo\u003e --yes"
+        ],
+        "options": [
+          {
+            "label": "enter",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "project",
+            "back": true
+          },
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          }
+        ]
+      },
+      "project/Projects/\u003crepo\u003e/remove/typed": {
+        "kind": "input",
+        "title": "Confirmation",
+        "options": [
+          {
+            "label": "name",
+            "keys": [
+              "CTRL+U",
+              "\u003cname\u003e",
+              "ENTER"
+            ],
+            "next": "project/Projects/\u003crepo\u003e/remove/done"
           }
         ]
       },

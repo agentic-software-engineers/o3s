@@ -479,10 +479,10 @@ firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, 
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
-project / Projects + Add a project… / example/app / yes → o3s firewall add github.com --port 22 --yes; o3s project add example/app
-project / Projects + Add a project… / example/app / no → back
-project / Projects + Create a project… / example/app → o3s project create example/app
-project / Projects example/app / Remove / example/app → o3s project rm github.com/example/app --yes
+project / Projects + Add a project… / git.example/example/app / yes → o3s firewall add git.example --port 22 --yes; o3s project add git.example/example/app
+project / Projects + Add a project… / git.example/example/app / no → back
+project / Projects + Create a project… / git.example/example/app → o3s project create git.example/example/app
+project / Projects example/app / Remove / example/app → o3s project rm git.example/example/app --yes
 project / Projects example/app / Back → back
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
@@ -633,10 +633,10 @@ firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, 
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
-project / Projects + Add a project… / example/app / yes → o3s firewall add github.com --port 22 --yes; o3s project add example/app
-project / Projects + Add a project… / example/app / no → back
-project / Projects + Create a project… / example/app → o3s project create example/app
-project / Projects example/app / Remove / example/app → o3s project rm github.com/example/app --yes
+project / Projects + Add a project… / git.example/example/app / yes → o3s firewall add git.example --port 22 --yes; o3s project add git.example/example/app
+project / Projects + Add a project… / git.example/example/app / no → back
+project / Projects + Create a project… / git.example/example/app → o3s project create git.example/example/app
+project / Projects example/app / Remove / example/app → o3s project rm git.example/example/app --yes
 project / Projects example/app / Back → back
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
@@ -788,10 +788,10 @@ firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, 
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
-project / Projects + Add a project… / example/app / yes → o3s firewall add github.com --port 22 --yes; o3s project add example/app
-project / Projects + Add a project… / example/app / no → back
-project / Projects + Create a project… / example/app → o3s project create example/app
-project / Projects example/app / Remove / example/app → o3s project rm github.com/example/app --yes
+project / Projects + Add a project… / git.example/example/app / yes → o3s firewall add git.example --port 22 --yes; o3s project add git.example/example/app
+project / Projects + Add a project… / git.example/example/app / no → back
+project / Projects + Create a project… / git.example/example/app → o3s project create git.example/example/app
+project / Projects example/app / Remove / example/app → o3s project rm git.example/example/app --yes
 project / Projects example/app / Back → back
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
