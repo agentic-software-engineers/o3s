@@ -103,7 +103,8 @@ start=${SECONDS}
 "${work}/cloud-hypervisor" --cpus boot=2 --memory size=4G --firmware "${work}/firmware.fd" \
 	--disk path="${work}/disk.raw",image_type=raw path="${work}/data.raw",image_type=raw,sparse=on,serial=o3s-data \
 	path="${work}/seed.img",image_type=raw,readonly=on \
-	--vsock cid=3,socket="${sock}" --serial file="${work}/console.log" --console off > "${work}/ch.log" 2>&1 &
+	--vsock cid=3,socket="${sock}" --serial file="${work}/console.log" \
+	--console file="${work}/hvc0.log" > "${work}/ch.log" 2>&1 &
 ch_pid=$!
 
 # Wait for the ready line, or the time to run out
@@ -116,6 +117,16 @@ ready() {
 }
 check "the ready line reaches the host over vsock" ready
 echo "boot to ready: $((SECONDS - start))s"
+
+check "the kernel writes its console to the virtio console" grep -q 'Linux version' "${work}/hvc0.log"
+# Succeed where the serial port stays the system's console, the last one the guest lists
+serial_is_the_console() {
+	local consoles
+	consoles="$(guest cat /sys/class/tty/console/active)"
+	echo "${consoles}"
+	[ "${consoles##* }" = ttyS0 ]
+}
+check "the serial port stays the system's console" serial_is_the_console
 
 # Succeed where sshd answers the hypervisor's CONNECT handshake on port 22 with its banner
 sshd_answers() {

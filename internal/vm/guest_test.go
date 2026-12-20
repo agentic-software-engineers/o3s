@@ -115,3 +115,18 @@ func TestTheImageGivesEveryCommandTheCagesTrustVariables(t *testing.T) {
 		t.Errorf("provision.sh = %v, lacks %q", err, want)
 	}
 }
+
+// The VM's image writes the kernel's console to the virtio console the Virtualization framework logs, ahead of the
+// serial port the other hypervisors log, so every driver's console log shows the boot.
+func TestTheImageWritesTheKernelsConsoleToTheVirtioConsole(t *testing.T) {
+	grub, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "rootfs", "etc", "default", "grub.d", "90-o3s.cfg"))
+	provision, provisionErr := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+
+	// Require the virtio console first on the kernel's command line and the provisioning to write it into the boot
+	if want := `GRUB_CMDLINE_LINUX="console=hvc0 ${GRUB_CMDLINE_LINUX}"`; err != nil || !strings.Contains(string(grub), want) {
+		t.Errorf("90-o3s.cfg = %v, lacks %q", err, want)
+	}
+	if want := "\nupdate-grub\n"; provisionErr != nil || !strings.Contains(string(provision), want) {
+		t.Errorf("provision.sh = %v, lacks %q", provisionErr, want)
+	}
+}

@@ -26,6 +26,8 @@ export DEBIAN_FRONTEND=noninteractive
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
 systemctl daemon-reload
+# Boot with the kernel's command line the image's files add to
+update-grub
 
 # Put the guest's o3s on every command's path, so the cage's hooks and every command the host runs in the VM find it
 ln -sf /home/ubuntu/.local/bin/o3s /usr/local/bin/o3s
