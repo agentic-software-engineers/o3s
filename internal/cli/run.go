@@ -13,7 +13,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
-	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
 // ErrUsage marks a command line with missing or malformed arguments.
@@ -35,7 +34,6 @@ func Run(ctx context.Context, args []string, s Streams) int {
 		return runMenu(ctx, s)
 	}
 	root := newRoot(s)
-	invocation = withoutHome(args)
 	root.SetArgs(append([]string{}, args...))
 	cmd, err := root.ExecuteContextC(ctx)
 	// Report success
@@ -46,7 +44,6 @@ func Run(ctx context.Context, args []string, s Streams) int {
 	if exit, ok := errors.AsType[errExit](err); ok {
 		return exit.code
 	}
-	err = inItsVM(ctx, err)
 	say(s.Err, fmt.Sprintf("error: %v", err))
 	// Leave the error where the menu asks for it, which outlasts the terminal it printed on
 	if file := os.Getenv(tui.ErrorFileEnv); file != "" {
@@ -58,30 +55,6 @@ func Run(ctx context.Context, args []string, s Streams) int {
 		return 2
 	}
 	return 1
-}
-
-// inItsVM names the way into the home's VM where a command meets a folder whose home lives in that VM: in through the
-// VM's shell where it runs, and what starts or finishes it otherwise.
-func inItsVM(ctx context.Context, err error) error {
-	// Keep the error of a folder that lacks a home of any kind
-	if !errors.Is(err, config.ErrNoHome) {
-		return err
-	}
-	m, inVM, merr := homeMachine()
-	// Keep the error of a folder whose home lacks a VM
-	if !inVM {
-		return err
-	}
-	// Point at the VM's shell where the VM's state stays unknown
-	if merr != nil {
-		return errors.New("this home lives in its VM, run its commands there: o3s cage shell --vm")
-	}
-	state, serr := m.state(ctx)
-	// Point a stopped VM at what starts or finishes it
-	if serr == nil && state != vmstate.Running {
-		return fmt.Errorf("this home lives in its VM: %w", notRunning(m.name, state))
-	}
-	return errors.New("this home lives in its VM, run its commands there: o3s cage shell --vm")
 }
 
 // isUsage reports whether an error comes from the command line.

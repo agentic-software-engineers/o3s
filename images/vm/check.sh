@@ -175,6 +175,9 @@ for ref in "$@"; do
 	check "${ref} is present" guest docker image inspect --format '{{.Id}}' "${ref}"
 done
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
+check "o3s is on every command's path" guest o3s --version
+check "every command reads the system's trust store" guest 'test "${NODE_EXTRA_CA_CERTS}" = /etc/ssl/certs/ca-certificates.crt'
+check "the image installs the proxy's CA into the trust store" guest systemctl cat o3s-trust.service
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
 check "the capture runs" guest systemctl is-active o3s-capture.service
 check "the capture's rules are loaded" guest sudo nft list table ip o3s_capture

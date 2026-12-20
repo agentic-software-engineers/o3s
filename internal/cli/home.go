@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"text/tabwriter"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // newHome builds the commands that show the homes this machine keeps.
@@ -47,6 +49,10 @@ func newHomeReceive() *cobra.Command {
 			if err := homeview.Receive(cmd.InOrStdin(), homeview.Place{Home: r.Path, Proxy: paths.Proxy()}); err != nil {
 				return err
 			}
+			// Have the system trust the proxy's CA the view carried, before any tool reaches out through the proxy
+			if out, err := exec.CommandContext(cmd.Context(), "sudo", "-n", "systemctl", "start", vm.TrustUnit).CombinedOutput(); err != nil {
+				return fmt.Errorf("trust the proxy's CA: %w\n%s", err, out)
+			}
 			return homes.Save(r)
 		},
 	}
@@ -63,13 +69,13 @@ func newHomeLs() *cobra.Command {
 			fmt.Fprintln(w, "NAME\tISOLATION\tFOLDER\tSTATE")
 			// Write every home on a line of its own
 			for _, r := range homes.List() {
-				isolation, folder, state := "process", r.Path, stopped
-				// Name a home in its VM by the VM, and read the VM's state where its manager answers
-				if r.InVM() {
-					isolation, folder, state = "vm", "-", unknown
-					// Read the VM's state where its manager answers
+				isolation, state := "process", stopped
+				// Name a home in its VM by the VM, and read the VM's state where its driver answers
+				if r.Driven() {
+					isolation, state = "vm", unknown
+					// Read the VM's state where its driver answers
 					if m, err := managed(r); err == nil {
-						// Take the state the manager names
+						// Take the state the driver names
 						if s, err := m.state(cmd.Context()); err == nil {
 							state = string(s)
 						}
@@ -77,7 +83,7 @@ func newHomeLs() *cobra.Command {
 				} else if homeStack(cmd.Context(), r).caged() {
 					state = running
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, isolation, folder, state)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, isolation, r.Path, state)
 			}
 			return w.Flush()
 		},

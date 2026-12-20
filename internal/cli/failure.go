@@ -74,7 +74,7 @@ func buildFailure(output, logPath string, err error) error {
 	return f
 }
 
-// vmFailure names why a step of the home's VM failed, in the VM manager's words: the hosts this machine failed to
+// vmFailure names why a step of the home's VM failed, in the engine's words: the hosts this machine failed to
 // reach, and that o3s init goes on where it stopped.
 func vmFailure(step string, err error, logPath string) error {
 	f := failure{step: step, cause: err.Error(), log: logPath}

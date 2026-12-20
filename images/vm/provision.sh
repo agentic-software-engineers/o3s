@@ -20,12 +20,18 @@ set -eu
 payload="$(cd "$(dirname "$0")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 
-# The pinned releases, shared with the VM manager's template
+# The pinned releases the image builds from
 . "${payload}/versions.env"
 
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
 systemctl daemon-reload
+
+# Put the guest's o3s on every command's path, so the cage's hooks and every command the host runs in the VM find it
+ln -sf /home/ubuntu/.local/bin/o3s /usr/local/bin/o3s
+
+# Give every command the host runs in the VM the variables the cage's tools read the system's trust store by
+grep -v '^#' "${payload}/trust.env" >> /etc/environment
 
 # Install the pinned container engine through its pinned installer, checked against its checksum
 curl -fsSLo /tmp/install-docker.sh "${DOCKER_INSTALL_URL}"
@@ -70,7 +76,7 @@ while read -r ref; do docker tag "${ref}" "${ref%@*}"; done < /usr/lib/o3s/image
 sed 's/@.*//' /usr/lib/o3s/images.ref | xargs docker save -o /usr/lib/o3s/images.tar
 
 # Install o3s for the VM's user from the release files, the way a bare machine installs it
-sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}/release/install.sh" --no-lima
+sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}/release/install.sh"
 
 # Let the boot reach its targets at once in a VM whose links never reach a network
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service

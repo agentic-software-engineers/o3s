@@ -1,14 +1,18 @@
 ──── do
-o3s  o3s
+o3s  ~/o3s
 
 
 What do you want to do?
-❯ cage   VM, stack and cage · running
+❯ cage       VM, stack and cage · running
+  feature    tools in the cage · 2 installed
+  firewall   hosts the cage reaches · 4 allowed
+  secret     values the proxy injects · 1 set · 1 waiting
+  update     the cli, the stack and the features
 
 ↑/↓ navigate · type to search · enter select · esc quit
 
 ──── action
-o3s  o3s
+o3s  ~/o3s
 cage
 
 Cage

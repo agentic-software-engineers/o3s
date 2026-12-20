@@ -77,9 +77,11 @@ func stack(state string) []menu.Fact {
 	return []menu.Fact{{Label: "Cage", Value: state}, {Label: "Host", Value: state}}
 }
 
-// inVM is a home that lives in its VM, in the state given.
+// inVM is the full home with its stack in its VM, in the state given, its files kept on this machine.
 func inVM(state vmstate.State) menu.Home {
-	return menu.Home{Name: homes.Default, Now: fixture.Now, VM: state, Stack: []menu.Fact{{Label: "VM", Value: string(state)}}, Lookup: Lookup{}}
+	h := full()
+	h.VM, h.Stack = state, []menu.Fact{{Label: "VM", Value: string(state)}}
+	return h
 }
 
 // Lookup is a store that offers the tool and another feature, the tool with an option of every kind and both waiting

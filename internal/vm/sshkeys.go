@@ -91,15 +91,26 @@ func writeSSHKeys(dir, name string, k sshKeys) error {
 // writeSSHConfig writes the VM's SSH entry, which reaches the guest's user through the given o3s with the VM's own
 // key, and takes the guest's pinned host key alone.
 func writeSSHConfig(dir, name, proxy string) error {
+	return sshconfig.WriteHost(filepath.Join(dir, sshFolder, sshConfigFile), sshHost(dir, name, proxy))
+}
+
+// SSHHost is the SSH entry of a VM, which reaches the guest's user through the given o3s with the VM's own key, and
+// takes the guest's pinned host key alone.
+func SSHHost(name, proxy string) sshconfig.Host {
+	return sshHost(vmDir(name), name, proxy)
+}
+
+// sshHost is the SSH entry of the VM whose folder is dir.
+func sshHost(dir, name, proxy string) sshconfig.Host {
 	folder := filepath.Join(dir, sshFolder)
-	return sshconfig.WriteHost(filepath.Join(folder, sshConfigFile), sshconfig.Host{
+	return sshconfig.Host{
 		Alias:      name,
 		KeyAlias:   name,
 		User:       guestUser,
 		Key:        filepath.Join(folder, userKeyFile),
 		KnownHosts: filepath.Join(folder, knownHostsFile),
 		Proxy:      []string{proxy, "ssh-proxy", name},
-	})
+	}
 }
 
 // sshArgs is the SSH command line that runs a command in the VM through its own entry, with a terminal where the

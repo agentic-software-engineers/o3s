@@ -1,0 +1,11 @@
+# Install the proxy's CA the guest's o3s receives with the home into the system's trust store, once its certificate
+# differs from the one the store holds
+[Unit]
+Description=Trust the proxy's CA
+ConditionPathExists=/home/ubuntu/.local/state/o3s/proxy/ca.crt
+
+[Service]
+Type=oneshot
+ExecCondition=/bin/sh -c '! cmp -s /home/ubuntu/.local/state/o3s/proxy/ca.crt /usr/local/share/ca-certificates/o3s-proxy-ca.crt'
+ExecStart=/usr/bin/install -m 0644 /home/ubuntu/.local/state/o3s/proxy/ca.crt /usr/local/share/ca-certificates/o3s-proxy-ca.crt
+ExecStart=/usr/sbin/update-ca-certificates

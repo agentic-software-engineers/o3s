@@ -40,7 +40,7 @@ release="$(realpath "$1")"
 out="$(realpath "$2")"
 shift 2
 here="$(cd "$(dirname "$0")" && pwd)"
-# The pinned releases, which the VM manager's template reads as well
+# The pinned releases the image builds from
 versions="${here}/../../internal/vm/versions.env"
 # shellcheck source=../../internal/vm/versions.env
 . "${versions}"
@@ -86,8 +86,10 @@ qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 # Gather what the build VM installs on a payload disk
 mkdir -p "${work}/payload/release"
 cp -R "${here}/rootfs" "${here}/o3s-seal.service" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
-# Lay the guest files every VM carries, which the VM manager's template reads as well, over the image's own
+# Lay the guest files every VM carries over the image's own
 cp -R "${here}/../../internal/vm/rootfs/." "${work}/payload/rootfs/"
+# Carry the variables the cage's tools read the trust store by, for every command in the VM
+cp "${here}/../../internal/home/stack/trust.env" "${work}/payload/"
 cp "${release}/o3s-linux-${arch}" "${release}/checksums.txt" "${release}/install.sh" "${work}/payload/release/"
 # Carry each image's archive, or the reference the VM pulls
 mkdir -p "${work}/payload/images"
