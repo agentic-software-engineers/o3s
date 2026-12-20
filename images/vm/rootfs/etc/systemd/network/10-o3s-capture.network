@@ -12,3 +12,14 @@ IPv6AcceptRA=no
 
 [Route]
 Destination=0.0.0.0/0
+
+# The datagrams the capture's rules mark on their way out turn back in through loopback, where the capture's UDP
+# listener takes them
+[RoutingPolicyRule]
+FirewallMark=28467
+Table=28467
+
+[Route]
+Type=local
+Destination=0.0.0.0/0
+Table=28467

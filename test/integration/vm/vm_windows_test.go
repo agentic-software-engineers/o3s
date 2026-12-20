@@ -60,6 +60,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	refused, _ := throughTheProxy(t, d, name, fixture.OtherHost)
 	built, builtErr := captured(t, d, name, "https://"+fixture.OtherHost+"/")
 	beside, besideErr := betweenContainers(t, d, name)
+	echoed, echoErr := datagrams(t, d, name)
 	missing, dnsErr := resolving(t, d, name, fixture.OtherHost)
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
@@ -124,6 +125,10 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	// Require the builds' way out through the host
 	if builtErr != nil || built != fixture.Reply {
 		t.Errorf("captured to the builds' host = %q, %v, want %q", built, builtErr, fixture.Reply)
+	}
+	// Require the datagrams of the VM and of a container carried to the builds' host and back, twice each
+	if want := strings.Repeat(fixture.Message+"\n", 4); echoErr != nil || echoed != want {
+		t.Errorf("datagrams = %v\n%q\nwant %q", echoErr, echoed, want)
 	}
 	// Require the host's dns to answer the cage, an unlisted name as missing
 	if dnsErr != nil || missing != dnsmessage.RCodeNameError {
