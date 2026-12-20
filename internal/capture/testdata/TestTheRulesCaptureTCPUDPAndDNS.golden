@@ -13,4 +13,17 @@ table ip o3s_capture {
 		meta l4proto { tcp, udp } th dport 53 dnat to 198.18.0.1:53
 		meta l4proto tcp redirect to :15001
 	}
+	chain steer {
+		type route hook output priority mangle; policy accept;
+		oifname != "o3s0" return
+		udp dport 53 return
+		meta l4proto udp meta mark set 0x6f33
+	}
+	chain divert {
+		type filter hook prerouting priority mangle; policy accept;
+		udp dport 53 return
+		meta mark 0x6f33 meta l4proto udp tproxy to :15002
+		fib daddr oifname != "o3s0" return
+		meta l4proto udp meta mark set 0x6f33 tproxy to :15002
+	}
 }

@@ -284,7 +284,7 @@ func Open(path ...string) Answers {
 }
 
 // mainMenu offers the groups that work where the menu runs, each noting what it holds: inside a home every group but
-// init, and the projects beside a home in its VM, outside one init and the secrets.
+// init, outside one init and the secrets.
 func mainMenu(h Home) Question {
 	entries := []Option{
 		{Value: "init", Note: "make this folder a home"},
@@ -307,8 +307,7 @@ func mainMenu(h Home) Question {
 }
 
 // works reports whether a group works where the menu runs: init outside a home, the cage beside any home, the secrets
-// on this machine always, the projects inside a home whose cage runs on this machine, since a home in its VM keeps
-// them there, and every other group inside a home.
+// on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
 	inVM := h.VM != ""
 	// Judge each group by where it acts
@@ -317,8 +316,6 @@ func works(h Home, group string) bool {
 		return !h.Exists && !inVM
 	case "cage":
 		return h.Exists || inVM
-	case "project":
-		return h.Exists && !inVM
 	case "secret":
 		return true
 	}
