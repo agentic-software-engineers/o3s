@@ -18,6 +18,12 @@ import (
 // docsMenu is the file that draws the menu for the docs site, one map of screens per home.
 var docsMenu = filepath.Join("..", "..", "docs", "menu.json")
 
+// docsScreens is the file that holds every screen of the map on the home the docs show, as the terminal shows it.
+var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
+
+// shownHome is the home whose screens the docs show.
+const shownHome = "running"
+
 // pressed collects the keys the driver presses while a test records them.
 var pressed *[]tea.Msg
 
@@ -79,21 +85,28 @@ func menuMap(t *testing.T) map[string]map[string]menutest.Node {
 // The docs draw every screen of the menu on every home with the keys that lead on, so the site's map of screens
 // follows the menu as it is. Run the tests with -update to write the file afresh.
 func TestTheDocsDrawTheMenu(t *testing.T) {
-	b, _ := json.MarshalIndent(map[string]any{"states": menuMap(t)}, "", "  ")
+	requireDocs(t, docsMenu, map[string]any{"states": menuMap(t)})
+}
+
+// requireDocs requires a file of the docs to hold the value as JSON, and writes it afresh where the run asks for it
+// with -update.
+func requireDocs(t *testing.T, file string, v any) {
+	t.Helper()
+	b, _ := json.MarshalIndent(v, "", "  ")
 	want := string(b) + "\n"
 
 	// Write the file afresh where the run asks for it
 	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
 		// Stop where the file fails to write
-		if err := os.WriteFile(docsMenu, []byte(want), 0o600); err != nil {
+		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := os.ReadFile(docsMenu)
+	got, err := os.ReadFile(file)
 
-	// Require the file to draw the menu as it is
+	// Require the file to hold the value
 	if err != nil || string(got) != want {
-		t.Errorf("%s differs from the menu, run go test ./internal/tui -run %s -update: %v", docsMenu, t.Name(), err)
+		t.Errorf("%s differs from the menu, run go test ./internal/tui -run %s -update: %v", file, t.Name(), err)
 	}
 }
 
@@ -101,7 +114,8 @@ func TestTheDocsDrawTheMenu(t *testing.T) {
 var typedFor = map[string]string{"<value>": fixture.SecretValue}
 
 // Every screen of the map shows where its keys lead: the keys of the shortest way from the main menu, typed lines
-// filled in, bring the app to a screen of the node's kind and role.
+// filled in, bring the app to a screen of the node's kind and role. The docs hold every screen the keys reach on the
+// home they show, as the terminal shows it.
 func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 	// Take a typed line for every placeholder
 	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
@@ -109,6 +123,7 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 		typedFor[word] = lines[0]
 	}
 	states := menuMap(t)
+	screens := map[string]string{}
 	// Replay every screen of every home
 	for _, h := range menutest.Homes() {
 		nodes := states[h.Name]
@@ -118,6 +133,10 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 				m, _ := onHome(t, h.Home, usualWidth, usualHeight)
 				m, _ = drive(m, replayed(keys)...)
 				n := nodes[id]
+				// Keep the screen of the home the docs show
+				if h.Name == shownHome {
+					screens[id] = m.View().Content
+				}
 
 				// Require a screen of the node's kind and role
 				switch {
@@ -129,6 +148,7 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 			})
 		}
 	}
+	requireDocs(t, docsScreens, screens)
 }
 
 // shortest is the keys of the shortest way from the main menu to every screen, going only forward.
