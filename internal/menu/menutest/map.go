@@ -23,18 +23,24 @@ type Node struct {
 // goes back to a screen shown before.
 type Edge struct {
 	Label string `json:"label"`
-	Next  string `json:"next"`
-	Back  bool   `json:"back,omitempty"`
+	// Keys are the keys that give the answer on the screen, a typed line as its placeholder.
+	Keys []string `json:"keys,omitempty"`
+	Next string   `json:"next"`
+	Back bool     `json:"back,omitempty"`
 }
+
+// Keys hands back the keys a user presses to give an answer on the screen the answers before it lead to.
+type Keys func(a menu.Answers, values []string) ([]string, error)
 
 // Main names the main menu in the map.
 const Main = "main"
 
 // Map follows every answer of every screen on a home and draws the screens as nodes, each named by the answers that
 // pick its dialog and by its question. Values that come from the home or the user's typing stand as placeholders, so
-// screens that differ only by such a value share a node.
-func Map(h menu.Home) (map[string]Node, error) {
-	m := mapper{nodes: map[string]Node{}, words: placeholders(h)}
+// screens that differ only by such a value share a node. Every way on carries the keys that take it, where keys
+// names them.
+func Map(h menu.Home, keys Keys) (map[string]Node, error) {
+	m := mapper{nodes: map[string]Node{}, words: placeholders(h), keys: keys}
 	return m.nodes, m.walk(h, nil, nil, 0)
 }
 
@@ -42,6 +48,7 @@ func Map(h menu.Home) (map[string]Node, error) {
 type mapper struct {
 	nodes map[string]Node
 	words []placeholder
+	keys  Keys
 }
 
 // placeholder is a value from the home or the user's typing and the word that stands for it.
@@ -70,7 +77,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	n := m.node(at, q)
 	// Let Esc take a group's first screen back to the main menu
 	if len(a) == 1 {
-		n.add(Edge{Label: "esc", Next: Main, Back: true})
+		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: Main, Back: true})
 	}
 	// Follow every answer the screen takes
 	for _, values := range answers {
@@ -82,6 +89,15 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 			edge = m.end(h, next, asked, edge)
 		} else {
 			edge.Next = m.id(next, asked, after)
+		}
+		// Record the keys of a way on the screen lacks so far
+		if m.keys != nil && !n.has(edge) {
+			pressed, err := m.keys(a, values)
+			// Hand back an answer the keys fail to give
+			if err != nil {
+				return fmt.Errorf("keys for %s on %s: %w", edge.Label, at, err)
+			}
+			edge.Keys = m.abstract(menu.Question{}, pressed)
 		}
 		n.add(edge)
 		m.nodes[at] = n
@@ -128,8 +144,8 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 			n.Commands = append(n.Commands, line)
 		}
 	}
-	n.add(Edge{Label: "enter", Next: back, Back: true})
-	n.add(Edge{Label: "esc", Next: Main, Back: true})
+	n.add(Edge{Label: "enter", Keys: []string{"ENTER"}, Next: back, Back: true})
+	n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: Main, Back: true})
 	m.nodes[edge.Next] = n
 	return edge
 }
@@ -160,9 +176,14 @@ func leavesOutput(plan []menu.Command) bool {
 // add adds an edge the node lacks.
 func (n *Node) add(e Edge) {
 	// Keep an edge once
-	if !slices.Contains(n.Options, e) {
+	if !n.has(e) {
 		n.Options = append(n.Options, e)
 	}
+}
+
+// has reports whether the node leads on by the edge's label to the edge's screen already.
+func (n *Node) has(e Edge) bool {
+	return slices.ContainsFunc(n.Options, func(o Edge) bool { return o.Label == e.Label && o.Next == e.Next && o.Back == e.Back })
 }
 
 // kinds name every kind of question in the map.
@@ -224,7 +245,7 @@ func (m mapper) segment(q menu.Question, values []string) string {
 		// Name marks, a new order and a pick of a row or a key
 		switch {
 		case t.Multi:
-			return t.Name + "/marks"
+			return t.Name + "/" + cmp.Or(strings.Join(abstract[1:], ","), "none")
 		case len(values) > 1 && values[1] == menu.Order:
 			return t.Name + "/" + menu.Order
 		case len(values) < 2:
@@ -254,7 +275,7 @@ func (m mapper) label(q menu.Question, values []string) string {
 		case len(values) > 1 && values[1] == menu.Order:
 			return "order"
 		case t.Multi:
-			return "marks"
+			return "marks: " + cmp.Or(strings.Join(m.shown(t.Options, values[1:], abstract[1:]), ", "), "none")
 		case len(values) < 2:
 			return t.Name
 		}
@@ -365,9 +386,9 @@ func placeholders(h menu.Home) []placeholder {
 	for _, host := range h.Hosts {
 		add("host", host.Name)
 	}
-	// Take every secret the home knows
+	// Take every secret the home knows, one that holds a value apart, as its detail offers other actions
 	for _, s := range h.Secrets {
-		add("secret", s.Name)
+		add(map[bool]string{false: "secret", true: "held-secret"}[s.Set], s.Name)
 	}
 	// Take every feature installed
 	for _, f := range h.Installed {

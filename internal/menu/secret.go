@@ -10,8 +10,9 @@ import (
 
 // Values a secret's detail and its binding answer with.
 const (
-	setValue = "set"
-	notNow   = "+later"
+	setValue     = "set"
+	replaceValue = "replace"
+	notNow       = "+later"
 )
 
 // secretView shows the secrets the proxy injects, each with whether it holds a value and the hosts that carry it.
@@ -53,20 +54,20 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 		actions := []Option{{Value: setValue, Label: "Set a value"}}
 		// Offer to replace and to remove a value the secret holds
 		if holdsValue(h, name) {
-			actions = []Option{{Value: setValue, Label: "Replace the value"}, {Value: remove, Label: "Remove"}}
+			actions = []Option{{Value: replaceValue, Label: "Replace the value"}, {Value: remove, Label: "Remove"}}
 		}
 		facts := []Fact{{Label: "Value", Value: SecretState(!waits(h, name))}, {Label: "Hosts", Value: words.Or(strings.Join(carrying(h, name), ", "), "none")}}
 		return detail(name, facts, actions...), false
 	}
 	// Follow what the user chose
 	switch a.get("action") {
-	case setValue:
+	case setValue, replaceValue:
 		// Ask the new value first
 		if !a.has("value") {
 			return Question{Key: "value", Kind: Hidden, Title: "Value for " + name, Role: "Value"}, false
 		}
 		// Confirm a value that replaces the one the secret holds
-		if holdsValue(h, name) {
+		if a.get("action") == replaceValue {
 			return ask(a, apply([]string{"~ " + name + ": value replaced"}, "Replaces the value of "+name, false))
 		}
 		return Question{}, true
@@ -138,7 +139,7 @@ func secretPlan(a Answers) []Command {
 		return cmds
 	}
 	// Store the value the user typed, where it is new or the user agreed to the replacement
-	if a.get("action") == setValue && (!a.has("apply") || confirmed(a)) {
+	if slices.Contains([]string{setValue, replaceValue}, a.get("action")) && (!a.has("apply") || confirmed(a)) {
 		return []Command{{Args: []string{"secret", "add", picked[0], "--no-bind-hint"}, Stdin: &value}}
 	}
 	// Leave the value as it was where the user declines

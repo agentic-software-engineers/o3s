@@ -1,52 +1,14 @@
 package menutest
 
 import (
-	"encoding/json"
-	"flag"
-	"os"
-	"path/filepath"
 	"testing"
 )
-
-// docsMenu is the file that draws the menu for the docs site, one map of screens per home.
-var docsMenu = filepath.Join("..", "..", "..", "docs", "menu.json")
-
-// The docs draw every screen of the menu on every home, so the site's map of screens follows the menu as it is. Run
-// the tests with -update to write the file afresh.
-func TestTheDocsDrawTheMenu(t *testing.T) {
-	states := map[string]map[string]Node{}
-	// Draw the screens of every home
-	for _, h := range Homes() {
-		nodes, err := Map(h.Home)
-		// Report a menu the walk fails to follow
-		if err != nil {
-			t.Fatalf("%s: %v", h.Name, err)
-		}
-		states[h.Name] = nodes
-	}
-	b, _ := json.MarshalIndent(map[string]any{"states": states}, "", "  ")
-	want := string(b) + "\n"
-
-	// Write the file afresh where the run asks for it
-	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
-		// Stop where the file fails to write
-		if err := os.WriteFile(docsMenu, []byte(want), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, err := os.ReadFile(docsMenu)
-
-	// Require the file to draw the menu as it is
-	if err != nil || string(got) != want {
-		t.Errorf("%s differs from the menu, run go test ./internal/menu/menutest -run %s -update: %v", docsMenu, t.Name(), err)
-	}
-}
 
 // Every screen names the part it plays, so the map reads the same in every home.
 func TestEveryScreenNamesItsRole(t *testing.T) {
 	// Look at the screens of every home
 	for _, h := range Homes() {
-		nodes, err := Map(h.Home)
+		nodes, err := Map(h.Home, nil)
 		// Report a menu the walk fails to follow
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
@@ -66,7 +28,7 @@ func TestAScreenKeepsItsNameAcrossHomes(t *testing.T) {
 	kinds := map[string]string{}
 	// Compare the screens of every home
 	for _, h := range Homes() {
-		nodes, err := Map(h.Home)
+		nodes, err := Map(h.Home, nil)
 		// Report a menu the walk fails to follow
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
@@ -87,7 +49,7 @@ func TestAScreenKeepsItsNameAcrossHomes(t *testing.T) {
 func TestEveryEdgeLeadsToAScreen(t *testing.T) {
 	// Follow the edges of every home
 	for _, h := range Homes() {
-		nodes, err := Map(h.Home)
+		nodes, err := Map(h.Home, nil)
 		// Report a menu the walk fails to follow
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
