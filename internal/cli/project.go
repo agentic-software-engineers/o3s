@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -65,8 +66,8 @@ func newProjectAdd() *cobra.Command {
 					return fmt.Errorf("%s is %w", repo.Path(), workspace.ErrListed)
 				}
 			}
-			cg, err := raise(cmd, r)
-			// Hand back a cage that fails to come up
+			cg, err := cageOf(cmd, r)
+			// Hand back a cage out of reach
 			if err != nil {
 				return err
 			}
@@ -83,8 +84,8 @@ func newProjectAdd() *cobra.Command {
 }
 
 // cloneInto clones a repository in the cage where it can sign, leaves the clone to the user otherwise, and lists it
-// in the workspace.
-func cloneInto(cmd *cobra.Command, cg cage, dir string, ws *workspace.Workspace, repo project.Repository) error {
+// in the workspace where the cage reads it.
+func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository) error {
 	cloned := true
 	// Look for the SSH agent a clone over SSH signs with
 	if repo.SSH {
@@ -110,7 +111,7 @@ func cloneInto(cmd *cobra.Command, cg cage, dir string, ws *workspace.Workspace,
 		warn(cmd.ErrOrStderr(), "no SSH agent in the cage, clone %s yourself:\n  o3s cage shell\n  git clone %s %s", repo.FullName(), repo.URL, repo.Path())
 	}
 	// Hand back a workspace that stays unwritten
-	if err := addFolder(dir, ws, repo); err != nil {
+	if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {
 		return err
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Added %s\n", repo.FullName())
@@ -160,8 +161,8 @@ func newProjectCreate() *cobra.Command {
 			if listed(ws, path) {
 				return fmt.Errorf("%s is %w", path, workspace.ErrListed)
 			}
-			cg, err := raise(cmd, r)
-			// Hand back a cage that fails to come up
+			cg, err := cageOf(cmd, r)
+			// Hand back a cage out of reach
 			if err != nil {
 				return err
 			}
@@ -184,7 +185,7 @@ func newProjectCreate() *cobra.Command {
 				return fmt.Errorf("git init %s exited with %d", path, code)
 			}
 			// Hand back a workspace that stays unwritten
-			if err := addFolder(dir, ws, repo); err != nil {
+			if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", repo.FullName())
@@ -229,8 +230,8 @@ func newProjectRm() *cobra.Command {
 			if !yes && !isTerminal(cmd.InOrStdin()) {
 				return fmt.Errorf("%w: pass --yes to delete without a terminal", ErrUsage)
 			}
-			cg, err := raise(cmd, r)
-			// Hand back a cage that fails to come up
+			cg, err := cageOf(cmd, r)
+			// Hand back a cage out of reach
 			if err != nil {
 				return err
 			}
@@ -254,7 +255,7 @@ func newProjectRm() *cobra.Command {
 				}
 				ws.Remove(repo.Path())
 				// Hand back a workspace that stays unwritten
-				if err := ws.Save(home.Workspace(dir)); err != nil {
+				if err := saveWorkspace(cmd.Context(), cg, dir, ws); err != nil {
 					return err
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "Removed %s\n", repo.FullName())
@@ -306,13 +307,22 @@ func listed(ws *workspace.Workspace, path string) bool {
 	return slices.ContainsFunc(ws.Folders(), func(f workspace.Folder) bool { return f.Path == path })
 }
 
-// addFolder lists a project's folder in the workspace under its owner/name and saves it.
-func addFolder(dir string, ws *workspace.Workspace, repo project.Repository) error {
+// addFolder lists a project's folder in the workspace under its owner/name and saves it where the cage reads it.
+func addFolder(ctx context.Context, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository) error {
 	// Hand back a folder the workspace turns away
 	if err := ws.Add(workspace.Folder{Name: repo.FullName(), Path: repo.Path()}); err != nil {
 		return err
 	}
-	return ws.Save(home.Workspace(dir))
+	return saveWorkspace(ctx, cg, dir, ws)
+}
+
+// saveWorkspace saves the workspace in the home's files and hands them to where the cage runs.
+func saveWorkspace(ctx context.Context, cg inCage, dir string, ws *workspace.Workspace) error {
+	// Hand back a workspace that stays unwritten
+	if err := ws.Save(home.Workspace(dir)); err != nil {
+		return err
+	}
+	return cg.land(ctx)
 }
 
 // errNotConfirmed marks a deletion the user declined to confirm.

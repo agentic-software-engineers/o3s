@@ -4,6 +4,15 @@ cd $WORK/o3s
 exec o3s cage shell
 cmpenv $WORK/devcontainer.log $WORK/want.log
 
+# The o3s in a home's VM runs a command in the cage for the host, failing with the command's own exit code
+rm $WORK/devcontainer.log
+exec o3s cage exec -- ls -A projects
+grep '^exec --workspace-folder '$WORK'/o3s --container-id cage-id ls -A projects$' $WORK/devcontainer.log
+cp $WORK/empty $WORK/no-agent
+! exec o3s cage exec -- ssh-add -l
+! stderr 'error'
+rm $WORK/no-agent
+
 # Without the devcontainer CLI the shell points at the installer that brings it
 env PATH=$O3S_DIR
 ! exec o3s cage shell
@@ -17,3 +26,4 @@ stderr 'no home named nowhere, list them with o3s home ls'
 -- want.log --
 up --workspace-folder $WORK/o3s --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id bash
+-- empty --
