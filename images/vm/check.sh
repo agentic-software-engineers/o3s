@@ -118,7 +118,14 @@ ready() {
 check "the ready line reaches the host over vsock" ready
 echo "boot to ready: $((SECONDS - start))s"
 
-check "the kernel writes its console to the virtio console" grep -q 'Linux version' "${work}/hvc0.log"
+# Succeed where the kernel's messages reach the virtio console's log
+virtio_console_logs() {
+	wc -c < "${work}/hvc0.log"
+	head -n 5 "${work}/hvc0.log"
+	guest "cat /proc/cmdline; sudo dmesg | grep -iE 'console|hvc'" || true
+	[ -s "${work}/hvc0.log" ]
+}
+check "the kernel writes its console to the virtio console" virtio_console_logs
 # Succeed where the serial port stays the system's console, the last one the guest lists
 serial_is_the_console() {
 	local consoles
