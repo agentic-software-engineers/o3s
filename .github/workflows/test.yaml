@@ -430,7 +430,7 @@ jobs:
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:vm')
-    uses: $/.github/workflows/vm-image-build.yaml
+    uses: ./.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
       kvm: true

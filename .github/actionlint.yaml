@@ -1,0 +1,13 @@
+# NAME
+#        actionlint.yaml — the settings actionlint checks the workflows with
+#
+# DESCRIPTION
+#        Names the GitHub-hosted runner labels newer than the list actionlint ships, so a job on
+#        them reads as a known runner.
+#
+# SEE ALSO
+#        .github/workflows/zizmor.yaml
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm
