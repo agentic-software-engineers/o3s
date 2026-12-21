@@ -2,9 +2,12 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
@@ -23,9 +26,38 @@ var (
 		}
 		return filepath.EvalSymlinks(path)
 	}
-	// restartAs turns the running process into another binary, which carries the update on.
-	restartAs = replaceProcess
+	// restartAs hands the running process on to another binary, which carries the update on.
+	restartAs = func(path string, args []string) error {
+		return restarter(platform)(path, args)
+	}
 )
+
+// restarter is how a platform hands the running process on to another binary: Windows, which lacks exec, runs it as a
+// child, and every other system turns the process into it.
+func restarter(p release.Platform) func(path string, args []string) error {
+	// Run the binary as a child where the system lacks exec
+	if p.Windows() {
+		return runAsChild
+	}
+	return replaceProcess
+}
+
+// runAsChild runs another binary on the process's own streams until it ends and hands back its exit code. The child
+// alone answers a terminal's interrupt, which reaches both processes on the same console.
+func runAsChild(path string, args []string) error {
+	cmd := exec.CommandContext(context.Background(), path)
+	cmd.Args = args
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	defer signal.Stop(interrupts)
+	err := cmd.Run()
+	// Hand back the code of a child that ran and ended with a failure, which printed its own
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return errExit{code: exit.ExitCode()}
+	}
+	return err
+}
 
 // selfUpdate brings the binary to the newest release of its channel and hands the parts of the update left to it, and
 // reports whether it did. It ends with the binary where the rest is empty.
@@ -80,7 +112,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
 	// Hand back a binary that stays in place
-	if err := release.Replace(dest, bin); err != nil {
+	if err := release.Replace(platform, dest, bin); err != nil {
 		return false, err
 	}
 	// Turn the plain o3s into a link to o3s-latest, so homes that name it keep working
