@@ -30,6 +30,12 @@ var published = manifest{APIVersion: 1, Homes: []string{homes.Browser}}
 // errNoTerminal names a start without the terminal the menu draws on.
 var errNoTerminal = errors.New("start needs the terminal's cols and rows, and a write function that takes the bytes the menu draws")
 
+// errNoText names an input without the text the user typed.
+var errNoText = errors.New("input needs the text the user typed")
+
+// errNoSize names a resize without the terminal's new cols and rows.
+var errNoSize = errors.New("resize needs the terminal's cols and rows, each a whole number above zero")
+
 // api is the object a page calls: the API version, the homes, and start, which runs the menu on the page's terminal.
 func api() js.Value {
 	kinds := make([]any, 0, len(published.Homes))
@@ -63,14 +69,8 @@ func start(_ js.Value, args []js.Value) any {
 		tea.WithWindowSize(options.Get("cols").Int(), options.Get("rows").Int()),
 	}
 	return js.ValueOf(map[string]any{
-		"input": js.FuncOf(func(_ js.Value, args []js.Value) any {
-			k.add(args[0].String())
-			return nil
-		}),
-		"resize": js.FuncOf(func(_ js.Value, args []js.Value) any {
-			k.resize(args[0].Int(), args[1].Int())
-			return nil
-		}),
+		"input":  js.FuncOf(typed(k)),
+		"resize": js.FuncOf(resized(k)),
 		"done": promise(func() error {
 			defer k.Close()
 			return cli.Menu(context.Background(), program...)
@@ -78,10 +78,41 @@ func start(_ js.Value, args []js.Value) any {
 	})
 }
 
+// typed hands what the user typed on the page's terminal to the menu's input, and hands back the reason a call without
+// the text stays unread.
+func typed(k *keys) func(js.Value, []js.Value) any {
+	return func(_ js.Value, args []js.Value) any {
+		// Refuse a call without the text
+		if len(args) < 1 || args[0].Type() != js.TypeString {
+			return jsError(errNoText)
+		}
+		k.add(args[0].String())
+		return nil
+	}
+}
+
+// resized tells the menu the terminal's new size, and hands back the reason a call without a size the terminal takes
+// stays unread.
+func resized(k *keys) func(js.Value, []js.Value) any {
+	return func(_ js.Value, args []js.Value) any {
+		// Refuse a call without the cols and the rows
+		if len(args) < 2 || !isCount(args[0]) || !isCount(args[1]) {
+			return jsError(errNoSize)
+		}
+		k.resize(args[0].Int(), args[1].Int())
+		return nil
+	}
+}
+
 // isTerminal reports whether the options name a terminal by its size and the function that writes to it.
 func isTerminal(options js.Value) bool {
-	return options.Type() == js.TypeObject && options.Get("cols").Type() == js.TypeNumber &&
-		options.Get("rows").Type() == js.TypeNumber && options.Get("write").Type() == js.TypeFunction
+	return options.Type() == js.TypeObject && isCount(options.Get("cols")) && isCount(options.Get("rows")) &&
+		options.Get("write").Type() == js.TypeFunction
+}
+
+// isCount reports whether a value is a whole number above zero, as a terminal counts its cols and rows.
+func isCount(v js.Value) bool {
+	return v.Type() == js.TypeNumber && js.Global().Get("Number").Call("isInteger", v).Bool() && v.Int() > 0
 }
 
 // screen writes what the menu draws to the page's terminal, as bytes, which keep a character split between two writes
@@ -107,7 +138,7 @@ func promise(step func() error) js.Value {
 			err := step()
 			// Reject with the error the step fails with
 			if err != nil {
-				reject.Invoke(js.Global().Get("Error").New(err.Error()))
+				reject.Invoke(jsError(err))
 				return
 			}
 			resolve.Invoke()
@@ -120,5 +151,10 @@ func promise(step func() error) js.Value {
 
 // rejected is a promise that rejects with the error given.
 func rejected(err error) js.Value {
-	return js.Global().Get("Promise").Call("reject", js.Global().Get("Error").New(err.Error()))
+	return js.Global().Get("Promise").Call("reject", jsError(err))
+}
+
+// jsError is the error given as the page reads an error.
+func jsError(err error) js.Value {
+	return js.Global().Get("Error").New(err.Error())
 }
