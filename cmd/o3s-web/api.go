@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
@@ -47,7 +48,9 @@ var errNoText = errors.New("input needs the text the user typed")
 // errNoSize names a resize without the terminal's new cols and rows.
 var errNoSize = errors.New("resize needs the terminal's cols and rows, each a whole number above zero")
 
-// api is the object a page calls: the API version, the homes, and start, which runs the menu on the page's terminal.
+// api is the object a page calls: the API version, the build's version, the homes, start, which runs the menu on the
+// page's terminal, and the calls that keep the page's editor of o3s.json and the menu in step, with the schema the
+// editor checks against.
 func api() js.Value {
 	kinds := make([]any, 0, len(published.Homes))
 	// Offer every kind of home the build starts in
@@ -56,8 +59,14 @@ func api() js.Value {
 	}
 	return js.ValueOf(map[string]any{
 		"apiVersion": published.APIVersion,
+		"version":    cli.BuildVersion(),
 		"homes":      kinds,
 		"start":      js.FuncOf(start),
+		"get":        js.FuncOf(page.get),
+		"set":        js.FuncOf(page.set),
+		"validate":   js.FuncOf(page.validate),
+		"onChange":   js.FuncOf(page.onChange),
+		"schema":     js.Global().Get("JSON").Call("parse", string(home.Schema())),
 	})
 }
 
@@ -95,7 +104,9 @@ func start(_ js.Value, args []js.Value) any {
 		"resize": js.FuncOf(resized(k)),
 		"done": promise(func() error {
 			defer k.Close()
-			return cli.Menu(context.Background(), name, program...)
+			reread, stop := page.running()
+			defer stop()
+			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program})
 		}),
 	})
 }
@@ -154,16 +165,22 @@ func (s screen) Write(p []byte) (int, error) {
 // promise runs a step beside the page and hands back a promise that resolves once it succeeds and rejects with the
 // error it fails with.
 func promise(step func() error) js.Value {
+	return promised(func() (any, error) { return nil, step() })
+}
+
+// promised runs a step beside the page and hands back a promise that resolves with the value the step hands back and
+// rejects with the error it fails with.
+func promised(step func() (any, error)) js.Value {
 	executor := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		resolve, reject := args[0], args[1]
 		go func() {
-			err := step()
+			v, err := step()
 			// Reject with the error the step fails with
 			if err != nil {
 				reject.Invoke(jsError(err))
 				return
 			}
-			resolve.Invoke()
+			resolve.Invoke(v)
 		}()
 		return nil
 	})

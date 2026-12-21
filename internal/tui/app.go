@@ -43,6 +43,8 @@ type Config struct {
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
 	// replaced itself was at.
 	Resume menu.Answers
+	// Reread tells the app the home changed beside it, which it reads anew at the view the user is on.
+	Reread <-chan struct{}
 	// Background is the shade the app draws for, asked of the terminal where the caller leaves it open.
 	Background Background
 	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
@@ -52,8 +54,10 @@ type Config struct {
 
 // Messages the app's own commands send.
 type (
-	homeMsg  menu.Home
-	askedMsg struct {
+	homeMsg menu.Home
+	// rereadMsg tells the app the home changed beside it.
+	rereadMsg struct{}
+	askedMsg  struct {
 		q    menu.Question
 		done bool
 	}
@@ -107,9 +111,34 @@ func Run(ctx context.Context, cfg Config) ([]string, error) {
 func (m model) Init() tea.Cmd {
 	// Ask the terminal for the background the caller leaves open
 	if m.cfg.Background == TerminalBackground {
-		return tea.Batch(m.reload(), tea.RequestBackgroundColor)
+		return tea.Batch(m.reload(), tea.RequestBackgroundColor, m.awaitReread())
 	}
-	return m.reload()
+	return tea.Batch(m.reload(), m.awaitReread())
+}
+
+// awaitReread waits for the caller to tell the app the home changed beside it, and waits on nothing where the caller
+// tells it nothing.
+func (m model) awaitReread() tea.Cmd {
+	reread := m.cfg.Reread
+	// Wait on nothing where the caller tells nothing
+	if reread == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		<-reread
+		return rereadMsg{}
+	}
+}
+
+// reread reads the home anew where the user looks at the main menu or a group's view, and leaves a dialog under way
+// and a run to the next reading of the home, so a change beside the menu never takes the user's answers away.
+func (m model) reread() (tea.Model, tea.Cmd) {
+	// Leave a run, a reading and a dialog under way to the next reading of the home
+	if m.state != asking || len(m.answers) > len(m.group()) {
+		return m, m.awaitReread()
+	}
+	m.resume, m.carry = m.group(), m.place()
+	return m, tea.Batch(m.reload(), m.awaitReread())
 }
 
 // reload reads the home anew.
@@ -194,6 +223,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.ask()
 	case askedMsg:
 		return m.asked(msg)
+	case rereadMsg:
+		return m.reread()
 	case refreshMsg:
 		return m.refreshed()
 	case plannedMsg:

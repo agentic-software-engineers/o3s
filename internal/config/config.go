@@ -176,6 +176,29 @@ func Load(home string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	// Turn away settings with an entry no rule opens
+	if err := c.allOpen(); err != nil {
+		return Config{}, err
+	}
+	return c, nil
+}
+
+// Parse reads settings as a home's file holds them, by the rules Load holds the file to.
+func Parse(data []byte) (Config, error) {
+	c, err := parse(data)
+	// Hand back settings that break a rule of the file
+	if err != nil {
+		return Config{}, err
+	}
+	// Turn away settings with an entry no rule opens
+	if err := c.allOpen(); err != nil {
+		return Config{}, err
+	}
+	return c, nil
+}
+
+// allOpen turns away settings with an entry no rule opens, naming the command that removes it.
+func (c Config) allOpen() error {
 	var names []string
 	var first error
 	// Name every entry that reaches a range no rule opens, the first with the range it reaches
@@ -193,9 +216,9 @@ func Load(home string) (Config, error) {
 		if len(names) > 1 {
 			them = "them"
 		}
-		return Config{}, fmt.Errorf("%s %w, %w, remove %s with o3s firewall rm %s", File, ErrMalformed, first, them, strings.Join(names, " "))
+		return fmt.Errorf("%s %w, %w, remove %s with o3s firewall rm %s", File, ErrMalformed, first, them, strings.Join(names, " "))
 	}
-	return c, nil
+	return nil
 }
 
 // LoadToRemove reads the settings of the o3s home in a folder for a command that removes entries, keeping the entries
@@ -210,6 +233,11 @@ func LoadToRemove(home string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	return parse(data)
+}
+
+// parse reads the settings a file holds, and turns away a file whose entries break the rules o3s writes them by.
+func parse(data []byte) (Config, error) {
 	c, err := decode(data)
 	// Turn away a file that holds anything but the settings o3s writes
 	if err != nil {
