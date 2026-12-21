@@ -117,6 +117,7 @@ func reachesTheHostOver(t *testing.T, in intercept, source string, wrap func(net
 // A source whose client turns the proxy's certificate down reaches the host itself on its next tunnel, untouched.
 func TestProxyTunnelsASourceThatTurnedItsCertificateDown(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+
 	rejecting(t, in, aSource)
 
 	// Require the host's own certificate on a later tunnel from the source
@@ -144,6 +145,7 @@ func TestProxyTunnelsASourceThatTurnedItsCertificateDownInTheClear(t *testing.T)
 // certificate after the handshake does, reaches the host itself on its next tunnel.
 func TestProxyTunnelsASourceThatHungUpRightAfterTheHandshake(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+
 	hangingUp(t, in, aSource)
 
 	// Require the host's own certificate on a later tunnel from the source, from a client that hangs up the same way

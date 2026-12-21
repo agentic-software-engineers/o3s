@@ -11,7 +11,7 @@ import (
 
 // taskTemplate is the Task Scheduler task of a home's host process: it runs the launcher at the user's logon, with the
 // user's own rights, at the priority of the user's own programs and for as long as the launcher lasts. A run asked
-// while an instance still ends takes its place, so a start never waits on the earlier launcher.
+// while an instance still ends takes its place, so a start goes ahead at once.
 var taskTemplate = template.Must(template.New("task").Funcs(template.FuncMap{"arg": cmdlineArg, "xml": escapeXML}).Parse(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>

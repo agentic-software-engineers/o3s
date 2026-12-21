@@ -176,11 +176,12 @@ func TestServeSwapsTheSecretForTheCagesRequest(t *testing.T) {
 
 	resp, err := (&http.Client{Transport: tr, Timeout: 5 * time.Second}).Do(req)
 
-	// Require the host to read its own secret
+	// Require an answer
 	if err != nil {
 		t.Fatalf("GET https://%s = %v, want an answer", fixture.Host, err)
 	}
 	_ = resp.Body.Close()
+	// Require the host to read its own secret
 	if a := <-got; a != "Bearer "+fixture.TokenValue {
 		t.Errorf("host read Authorization %q, want %q", a, "Bearer "+fixture.TokenValue)
 	}

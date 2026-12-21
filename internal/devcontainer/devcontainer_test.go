@@ -110,6 +110,7 @@ func TestSetFeatureReplacesTheSamePackageInPlace(t *testing.T) {
     }
 }
 `, toolOnMajor, otherOnNewer)
+
 	got := edited(t, text, func(c *devcontainer.Config) {
 		c.SetFeature(tool, toolOnNewer, nil)
 	})
@@ -136,6 +137,7 @@ func TestSetFeatureKeepsTheOptionsItHeld(t *testing.T) {
     }
 }
 `, toolOnMajor, fixture.FloatingTag)
+
 	got := edited(t, text, func(c *devcontainer.Config) {
 		c.SetFeature(tool, toolOnNewer, map[string]any{"version": "lts", "debug": true})
 	})
@@ -165,6 +167,7 @@ func TestRemoveFeatureDropsThePackage(t *testing.T) {
     }
 }
 `, toolOnMajor, toolsOnNewer)
+
 	var removed, again bool
 	got := edited(t, text, func(c *devcontainer.Config) {
 		removed = c.RemoveFeature(tool)
@@ -224,6 +227,7 @@ func TestRemoveEnvDropsTheVariable(t *testing.T) {
     }
 }
 `
+
 	got := edited(t, text, func(c *devcontainer.Config) { c.RemoveEnv("EXAMPLE_MODE") })
 
 	want := `{
@@ -277,6 +281,7 @@ func TestRetagFeatureKeepsTheOptions(t *testing.T) {
     }
 }
 `, toolOnMajor)
+
 	var moved bool
 	got := edited(t, text, func(c *devcontainer.Config) {
 		moved = c.RetagFeature(tool, toolOnNewer)

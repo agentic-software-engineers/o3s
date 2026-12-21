@@ -30,27 +30,27 @@ func connectTo(t *testing.T, p *proxy.Proxy, host string) int {
 func TestProxyRefusesANameThatResolvesInward(t *testing.T) {
 	inward := map[string]string{
 		"private ten":           fixture.PrivateAddress,
-		"private 172":           "172.16.0.1",
-		"private 192":           "192.168.1.1",
-		"shared carrier":        "100.64.0.1",
+		"private 172":           fixture.OtherPrivateAddress,
+		"private 192":           fixture.ThirdPrivateAddress,
+		"shared carrier":        fixture.SharedAddress,
 		"loopback":              fixture.LoopbackAddress,
 		"metadata":              fixture.MetadataAddress,
-		"unspecified":           "0.0.0.0",
-		"protocol assignments":  "192.0.0.8",
+		"unspecified":           fixture.UnspecifiedAddress,
+		"protocol assignments":  fixture.ProtocolAddress,
 		"benchmarking":          fixture.StandInAddress,
-		"broadcast":             "255.255.255.255",
-		"multicast":             "224.0.0.1",
-		"loopback v6":           "::1",
-		"link-local v6":         "fe80::1",
-		"unique local v6":       "fd00::1",
+		"broadcast":             fixture.BroadcastAddress,
+		"multicast":             fixture.MulticastAddress,
+		"loopback v6":           fixture.LoopbackAddressV6,
+		"link-local v6":         fixture.LinkLocalAddressV6,
+		"unique local v6":       fixture.UniqueLocalAddressV6,
 		"mapped loopback":       "::ffff:" + fixture.LoopbackAddress,
 		"mapped private":        "::ffff:" + fixture.PrivateAddress,
-		"aws metadata v6":       "fd00:ec2::254",
-		"gce metadata v6":       "fd20:ce::254",
-		"unspecified v6":        "::",
-		"multicast v6":          "ff02::1",
+		"aws metadata v6":       fixture.MetadataAddressV6,
+		"gce metadata v6":       fixture.OtherMetadataAddressV6,
+		"unspecified v6":        fixture.UnspecifiedAddressV6,
+		"multicast v6":          fixture.MulticastAddressV6,
 		"mapped metadata":       "::ffff:" + fixture.MetadataAddress,
-		"mapped unspecified v4": "::ffff:0.0.0.0",
+		"mapped unspecified v4": "::ffff:" + fixture.UnspecifiedAddress,
 	}
 	// Try each range on its own
 	for name, addr := range inward {
@@ -89,8 +89,8 @@ func TestProxySkipsTheInwardAddressesOfAName(t *testing.T) {
 
 	status := connectTo(t, p, fixture.Host)
 
-	// Require the tunnel to open on the outward address alone
 	want := []string{net.JoinHostPort(fixture.Address, strconv.Itoa(fixture.Port))}
+	// Require the tunnel to open on the outward address alone
 	if status != http.StatusOK || !cmp.Equal(u.dials(), want) {
 		t.Errorf("CONNECT %s = %d with dials %v, want %d and %v", fixture.Host, status, u.dials(), http.StatusOK, want)
 	}
@@ -112,7 +112,7 @@ func TestProxyReachesAPrivateAddressTheAllowlistNames(t *testing.T) {
 // same.
 func TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames(t *testing.T) {
 	// Try each always-blocked address on its own
-	for _, addr := range []string{fixture.LoopbackAddress, fixture.MetadataAddress, "::1", "fd00:ec2::254"} {
+	for _, addr := range []string{fixture.LoopbackAddress, fixture.MetadataAddress, fixture.LoopbackAddressV6, fixture.MetadataAddressV6} {
 		t.Run(addr, func(t *testing.T) {
 			p, u, _ := proxying(t, config.Host{Name: addr, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
@@ -197,7 +197,7 @@ func TestProxyRefusesBlockedAddressesARangeCovers(t *testing.T) {
 		"loopback inside its own range":       {fixture.LoopbackRange, fixture.LoopbackAddress},
 		"metadata inside a link-local range":  {fixture.LinkLocalRange, fixture.MetadataAddress},
 		"private network a wider range spans": {fixture.WiderThanPrivate, fixture.PrivateAddress},
-		"shared network a wider range spans":  {"100.0.0.0/8", "100.64.0.1"},
+		"shared network a wider range spans":  {fixture.WiderThanShared, fixture.SharedAddress},
 	}
 	// Try each rule on its own
 	for name, tt := range tests {

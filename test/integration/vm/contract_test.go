@@ -19,10 +19,12 @@ func TestTheDriverKeepsTheDriverContract(t *testing.T) {
 	if os.Getenv("O3S_VM_IMAGE") == "" {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
+
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	d := aDriver(t)
 	name := fixture.VMName
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
 	keepingTheVMsLogs(t, name)
+
 	vmtest.DriverContract(t, d, vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData})
 }

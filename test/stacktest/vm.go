@@ -132,14 +132,22 @@ func fileURL(dir string) string {
 // lands in the test's log either way, so a run that passes still shows what the VM's engine did and when.
 func O3sIn(tb testing.TB, dir string, args ...string) (string, error) {
 	tb.Helper()
-	return o3sIn(tb.Context(), tb, dir, args...)
+	return o3sIn(tb.Context(), tb, dir, "", args...)
 }
 
-// o3sIn runs the o3s on PATH in a home's folder for as long as ctx lasts, as O3sIn does.
-func o3sIn(ctx context.Context, tb testing.TB, dir string, args ...string) (string, error) {
+// O3sInReading runs the o3s on PATH in a home's folder as O3sIn does, with the input on its stdin, as a user pipes a
+// secret's value in.
+func O3sInReading(tb testing.TB, dir, in string, args ...string) (string, error) {
+	tb.Helper()
+	return o3sIn(tb.Context(), tb, dir, in, args...)
+}
+
+// o3sIn runs the o3s on PATH in a home's folder for as long as ctx lasts, with the input on its stdin, as O3sIn does.
+func o3sIn(ctx context.Context, tb testing.TB, dir, in string, args ...string) (string, error) {
 	tb.Helper()
 	cmd := exec.CommandContext(ctx, "o3s", args...)
 	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(in)
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
@@ -158,7 +166,7 @@ func o3sIn(ctx context.Context, tb testing.TB, dir string, args ...string) (stri
 // since the test's context ends before its cleanups run.
 func RemoveVMAtEnd(tb testing.TB, dir string) {
 	tb.Helper()
-	tb.Cleanup(func() { _, _ = o3sIn(context.WithoutCancel(tb.Context()), tb, dir, "cage", "rm", "--yes") })
+	tb.Cleanup(func() { _, _ = o3sIn(context.WithoutCancel(tb.Context()), tb, dir, "", "cage", "rm", "--yes") })
 }
 
 // cgo is the CGO_ENABLED a release build for a system takes: on for macOS, whose VM runs in Apple's Virtualization

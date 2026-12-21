@@ -26,6 +26,7 @@ func (c *Capture) Datagrams(ctx context.Context, pc net.PacketConn) error {
 		n, addr, err := pc.ReadFrom(buf)
 		// Report a clean stop once the context ends, and any other failure as it is
 		if err != nil {
+			// Stop cleanly once the context ends
 			if ctx.Err() != nil {
 				return nil
 			}
