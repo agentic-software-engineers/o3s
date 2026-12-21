@@ -3,7 +3,6 @@ package tui
 import (
 	"encoding/json"
 	"flag"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,8 +10,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
@@ -29,8 +26,8 @@ var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
 // docsPaths is the index of the ways that open the menu at each screen, which the program embeds.
 var docsPaths = filepath.Join("..", "..", "docs", "paths.json")
 
-// shownHome is the home whose screens the docs show.
-const shownHome = "running"
+// shownHome is the home whose screens the native build records.
+const shownHome = screentest.NativeHome
 
 // pressed collects the keys the driver presses while a test records them.
 var pressed *[]tea.Msg
@@ -159,39 +156,17 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 			})
 		}
 	}
-	shown := states[shownHome]
-	requireCards(t, screens, func(id string) bool { return screentest.Owner(shown[id].Opens) == screentest.Native })
-}
-
-// requireCards requires the cards file to hold the cards a runner records beside every other runner's, and a card
-// for every screen of the home the docs show, and writes the runner's cards afresh where the run asks for it with
-// -update.
-func requireCards(t *testing.T, owned map[string]string, owns func(id string) bool) {
-	t.Helper()
-	held, _ := os.ReadFile(docsScreens)
-	want, err := screentest.Merge(held, owned, owns)
-	// Stop on a cards file that fails to read
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Write the runner's cards afresh where the run asks for it
-	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
-		// Stop where the file fails to write
-		if err := os.WriteFile(docsScreens, want, 0o600); err != nil { //nolint:gosec // the test writes the docs file it owns, under a fixed path
-			t.Fatal(err)
+	opens := map[string]map[string]string{}
+	// Note how every screen of every home opens
+	for name, nodes := range states {
+		opens[name] = map[string]string{}
+		// Note how each screen opens
+		for id, n := range nodes {
+			opens[name][id] = n.Opens
 		}
-		held = want
 	}
-	// Require the runner's cards as the file holds them
-	if string(held) != string(want) {
-		t.Errorf("%s differs from the cards the native build records, run go test ./internal/tui -run %s -update", docsScreens, t.Name())
-	}
-	var cards map[string]string
-	_ = json.Unmarshal(held, &cards)
-	// Require a card for every screen of the home the docs show
-	if diff := cmp.Diff(slices.Sorted(maps.Keys(menuMap(t)[shownHome])), slices.Sorted(maps.Keys(cards))); diff != "" {
-		t.Errorf("%s holds other screens than the map (-map +cards):\n%s", docsScreens, diff)
-	}
+	shown := opens[shownHome]
+	screentest.RequireCards(t, docsScreens, screens, func(id string) bool { return screentest.Owner(shown[id]) == screentest.Native }, screentest.Shown(opens))
 }
 
 // shortest is the keys of the shortest way from the main menu to every screen, going only forward.
