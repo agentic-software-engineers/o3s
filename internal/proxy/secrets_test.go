@@ -157,8 +157,8 @@ func TestProxySwapsTheMarkerInsideABasicCredential(t *testing.T) {
 
 	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/"), http.Header{"Authorization": {basic}}, "")
 
-	// Require the host to decode its secret where the marker was
 	want := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.TokenValue))
+	// Require the host to decode its secret where the marker was
 	if got := first(t, in.got).Header.Get("Authorization"); got != want {
 		t.Errorf("host read Authorization %q, want %q", got, want)
 	}
@@ -235,7 +235,7 @@ func TestProxyKeepsTheSecretValueOutOfItsRecords(t *testing.T) {
 // A tunnel to a host with a secret whose address leads inward is recorded once, refused, before the proxy intercepts it.
 func TestProxyRefusesAnInwardHostWithASecretOnce(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
-	in.up.resolve("10.0.0.1")
+	in.up.resolve(fixture.PrivateAddress)
 
 	status := connectTo(t, in.proxy, fixture.Host)
 
@@ -275,9 +275,9 @@ func TestProxyLeavesTheMarkerOutsideTheHostsSites(t *testing.T) {
 
 	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.Marker), nil, fixture.Marker)
 
-	// Require query and body to keep the marker
 	got := first(t, in.got)
 	want := received{Header: got.Header, Query: "key=" + fixture.Marker, Body: fixture.Marker}
+	// Require query and body to keep the marker
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("host read (-want +got):\n%s", diff)
 	}
@@ -316,11 +316,12 @@ func TestProxyRefusesAnotherHostInsideATunnel(t *testing.T) {
 	_, _ = io.WriteString(tlsConn, "GET / HTTP/1.1\r\nHost: "+fixture.OtherHost+"\r\nAuthorization: Bearer "+fixture.Marker+"\r\n\r\n")
 	resp, err := http.ReadResponse(bufio.NewReader(tlsConn), nil)
 
-	// Require the request to be called misdirected, and the host's record to stay empty
+	// Require an answer from the proxy
 	if err != nil {
 		t.Fatalf("read the proxy's answer = %v", err)
 	}
 	_ = resp.Body.Close()
+	// Require the request to be called misdirected, and the host's record to stay empty
 	if resp.StatusCode != http.StatusMisdirectedRequest || len(in.got) != 0 {
 		t.Errorf("request for %s inside %s's tunnel = %d with %d reaching the host, want %d and none",
 			fixture.OtherHost, fixture.Host, resp.StatusCode, len(in.got), http.StatusMisdirectedRequest)
@@ -354,9 +355,9 @@ func TestProxyMasksTheSecretInAResponse(t *testing.T) {
 
 	_, header, body := send(t, in.client, http.MethodGet, hostURL("/"), nil, "")
 
-	// Require the secret nowhere, and the filler of its length in its place
 	stars := strings.Repeat("*", len(fixture.TokenValue))
 	got := []string{header.Get("X-Echo"), body}
+	// Require the secret nowhere, and the filler of its length in its place
 	if diff := cmp.Diff([]string{stars, "token " + stars}, got); diff != "" {
 		t.Errorf("cage read (-want +got):\n%s", diff)
 	}
@@ -371,8 +372,8 @@ func TestProxyMasksTheSecretInsideBase64(t *testing.T) {
 
 	_, _, body := send(t, in.client, http.MethodGet, hostURL("/"), nil, "")
 
-	// Require the decoded body to hold filler where the secret was
 	decoded, _ := base64.StdEncoding.DecodeString(body)
+	// Require the decoded body to hold filler where the secret was
 	if len(body) != len(encoded) || bytes.Contains(decoded, []byte(fixture.TokenValue)) {
 		t.Errorf("cage read %q, decoding to %q, want the secret masked at the same length", body, decoded)
 	}
@@ -433,11 +434,12 @@ func TestProxySpeaksHTTP2InsideItsTunnel(t *testing.T) {
 
 	resp, err := in.client.Do(req)
 
-	// Require the answer to come over HTTP/2
+	// Require an answer
 	if err != nil {
 		t.Fatalf("GET %s = %v, want an answer", hostURL("/"), err)
 	}
 	_ = resp.Body.Close()
+	// Require the answer to come over HTTP/2
 	if resp.ProtoMajor != 2 {
 		t.Errorf("GET %s came over %s, want HTTP/2", hostURL("/"), resp.Proto)
 	}

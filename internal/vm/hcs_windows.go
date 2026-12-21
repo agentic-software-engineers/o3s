@@ -260,6 +260,7 @@ func watchStop(ctx context.Context, system hcsSystem) *stopWatch {
 		defer close(w.watching)
 		tick := time.NewTicker(pollInterval)
 		defer tick.Stop()
+		// Look at every tick until the VM stops or the watch ends
 		for {
 			// Wait for the next look, and end with the watch
 			select {
@@ -301,6 +302,7 @@ func serveSerial(id, user, log string) (io.Closer, error) {
 	// Copy each connection of the console into the log until the pipe closes
 	go func() {
 		defer f.Close()
+		// Take every connection until the pipe closes
 		for {
 			c, err := l.Accept()
 			// End once the pipe closes

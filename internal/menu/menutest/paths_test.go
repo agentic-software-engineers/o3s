@@ -10,7 +10,7 @@ import (
 
 // Every path of the menu on every home reads as one line from the main menu to the commands it ends in, so a path
 // that comes, goes or changes shows in review.
-func TestPaths(t *testing.T) {
+func TestEveryPathReadsAsOneLine(t *testing.T) {
 	var b strings.Builder
 
 	// Write the paths of every home

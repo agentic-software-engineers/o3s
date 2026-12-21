@@ -17,6 +17,7 @@ import (
 // An option's edit saves at once and lands back on the options view at the option's row.
 func TestFlowFeatureOptionEditLandsOnItsRow(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
+
 	m, _ = drive(m, keys("feat", enter, enter, enter, down, enter, "1")...)
 
 	// Require the options view again, on the mode
@@ -111,6 +112,7 @@ func TestScreenDiscoverScrolls(t *testing.T) {
 		}
 		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(screen(m), "\n"), "\n"))
 	}
+
 	keep("top")
 	// Move down through the store's features
 	for i := range 15 {

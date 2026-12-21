@@ -353,6 +353,7 @@ func TestWaitForReturnsOnceTheSocketsAppear(t *testing.T) {
 
 	go func() { done <- cagebridge.WaitFor(t.Context(), sock) }()
 	time.Sleep(100 * time.Millisecond)
+	// Require the wait to hold while the socket is missing
 	select {
 	case err := <-done:
 		t.Fatalf("WaitFor = %v while the socket was still missing, want it waiting", err)

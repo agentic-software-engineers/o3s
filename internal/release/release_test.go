@@ -176,7 +176,7 @@ func TestFetchTurnsAwayATamperedBinary(t *testing.T) {
 func TestVerifyHintNamesThePublishWorkflow(t *testing.T) {
 	got := release.VerifyHint("/tmp/o3s")
 
-	want := "gh attestation verify /tmp/o3s --repo agentic-software-engineers/o3s --signer-workflow agentic-software-engineers/o3s/.github/workflows/publish.yaml"
+	want := "gh attestation verify /tmp/o3s --repo " + release.Repo + " --signer-workflow " + release.Repo + "/.github/workflows/publish.yaml"
 	// Report a command that checks against something else
 	if got != want {
 		t.Errorf("VerifyHint() = %q, want %q", got, want)
@@ -265,14 +265,14 @@ func TestIsReleaseKnowsReleaseCandidates(t *testing.T) {
 // A dev build takes its release files from the folder O3S_RELEASE_URL names, and asks for one where it is unset.
 func TestFolderOfADevBuild(t *testing.T) {
 	t.Setenv("O3S_RELEASE_URL", "")
-	// Require a dev build turned away for lacking a folder
-	if _, err := release.Folder("dev"); !errors.Is(err, release.ErrNoFolder) {
-		t.Errorf("Folder(dev) = %v, want ErrNoFolder", err)
-	}
+
+	_, unset := release.Folder("dev")
 	t.Setenv("O3S_RELEASE_URL", "file:///tmp/release/")
-	// Require the named folder taken as it is
-	if got, err := release.Folder("dev"); err != nil || got != "file:///tmp/release" {
-		t.Errorf("Folder(dev) = %q, %v, want file:///tmp/release", got, err)
+	got, set := release.Folder("dev")
+
+	// Require a dev build turned away for lacking a folder, and the named folder taken as it is once set
+	if !errors.Is(unset, release.ErrNoFolder) || set != nil || got != "file:///tmp/release" {
+		t.Errorf("Folder(dev) = %v unset, %q, %v once set, want ErrNoFolder and then file:///tmp/release", unset, got, set)
 	}
 }
 
