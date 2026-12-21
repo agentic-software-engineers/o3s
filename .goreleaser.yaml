@@ -4,9 +4,10 @@
 #
 # DESCRIPTION
 #        Builds the CLI for Linux and macOS on amd64 and arm64 as plain binaries, and the menu for
-#        the browser as o3s-web.wasm with the toolchain's wasm_exec.js and its o3s-web.json manifest,
-#        lists them all in checksums.txt, and attaches them to the release that release-please
-#        creates with its notes. Runs on macOS, which builds and signs the macOS binaries.
+#        the browser as o3s-web.wasm with the toolchain's wasm_exec.js, the o3s-web.js module that
+#        starts it on the page's files, and its o3s-web.json manifest, lists them all in
+#        checksums.txt, and attaches them to the release that release-please creates with its notes.
+#        Runs on macOS, which builds and signs the macOS binaries.
 #
 # SEE ALSO
 #        .github/workflows/publish.yaml, .github/release-please/config.json
@@ -86,9 +87,10 @@ archives:
 
 checksum:
   # One file of checksums the installer and a page's build check a download against, the installer's own, the menu's
-  # manifest and the wasm_exec.js the menu was built with included
+  # module and manifest, and the wasm_exec.js the menu was built with included
   name_template: checksums.txt
   extra_files:
+    - glob: ./cmd/o3s-web/o3s-web.js
     - glob: ./cmd/o3s-web/o3s-web.json
     - glob: ./install.sh
     - glob: "{{ .Env.O3S_WASM_EXEC }}"
@@ -109,9 +111,10 @@ release:
   # every file of the release is in place
   draft: true
   use_existing_draft: true
-  # Attach the installer, the menu's manifest, and the wasm_exec.js of the toolchain that built the menu, which the
-  # publish workflow names
+  # Attach the installer, the menu's module and manifest, and the wasm_exec.js of the toolchain that built the menu,
+  # which the publish workflow names
   extra_files:
+    - glob: ./cmd/o3s-web/o3s-web.js
     - glob: ./cmd/o3s-web/o3s-web.json
     - glob: ./install.sh
     - glob: "{{ .Env.O3S_WASM_EXEC }}"
