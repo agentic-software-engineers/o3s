@@ -60,6 +60,24 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 	}
 }
 
+// A home whose VM a driver runs goes by its name alone, the folder o3s keeps its files in staying out of view.
+func TestMenuHomeNamesAVMHomeByItsName(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
+	// Stop when the home stays unrecorded
+	if err := homes.Save(homes.VMHome(homes.Default, homes.CloudHypervisor)); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
+
+	got := menuHome(t.Context(), newCatalogs(t.Context()))
+
+	// Require the home's name and no folder
+	if got.Name != homes.Default || got.Dir != "" {
+		t.Errorf("menuHome() name, dir = %q, %q, want %q and no folder", got.Name, got.Dir, homes.Default)
+	}
+}
+
 // On a machine without a home the menu still starts, offering a new home under the default name.
 func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 	t.Chdir(t.TempDir())

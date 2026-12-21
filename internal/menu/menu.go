@@ -14,7 +14,7 @@ import (
 type Home struct {
 	// Name is the home's name, or the name a new home takes.
 	Name string
-	// Dir is the folder that holds the home's files on this machine.
+	// Dir is the user's folder the home stands in, and empty for a home whose VM a driver runs, which goes by its name.
 	Dir string
 	// Exists marks a folder that holds a home already.
 	Exists bool
