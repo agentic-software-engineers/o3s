@@ -51,14 +51,28 @@ func base() string {
 	return "https://github.com/" + Repo + "/releases"
 }
 
-// goos and goarch are the system and architecture this binary runs on, which a test sets to play another host.
-var goos, goarch = runtime.GOOS, runtime.GOARCH
+// Platform is a system and architecture a binary runs on, named as Go names them.
+type Platform struct {
+	// OS is the system, such as linux or windows.
+	OS string
+	// Arch is the architecture, such as amd64 or arm64.
+	Arch string
+}
+
+// Host is the platform this binary runs on, which a test sets to play another host.
+var Host = Platform{OS: runtime.GOOS, Arch: runtime.GOARCH}
+
+// Windows reports whether the platform is Windows, whose running programs keep their files and whose programs end in
+// .exe.
+func (p Platform) Windows() bool {
+	return p.OS == "windows"
+}
 
 // HostAsset is the name a release gives the binary for this host's own system and architecture.
 func HostAsset() string {
-	name := "o3s-" + goos + "-" + goarch
+	name := "o3s-" + Host.OS + "-" + Host.Arch
 	// Name a Windows binary the way Windows finds a program, as the release names it
-	if goos == "windows" {
+	if Host.Windows() {
 		name += ".exe"
 	}
 	return name
@@ -66,7 +80,7 @@ func HostAsset() string {
 
 // GuestAsset is the name a release gives the binary for a Linux guest of this host's architecture, the one its VM runs.
 func GuestAsset() string {
-	return "o3s-linux-" + goarch
+	return "o3s-linux-" + Host.Arch
 }
 
 // Latest reads the newest release's version from where the releases page redirects.

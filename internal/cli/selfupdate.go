@@ -45,7 +45,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	channel, pinned := release.ChannelOf(path)
 	// Keep a pinned binary at its version, naming how to install another
 	if channel == release.Pinned {
-		fmt.Fprintf(out, "o3s-%s stays at %s, install another with install.sh --version <X.Y.Z>\n", pinned, pinned)
+		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(release.Host))
 		return false, nil
 	}
 	target, err := newestOf(ctx, channel)
@@ -104,6 +104,16 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		args = append(args, "--yes")
 	}
 	return true, restartAs(dest, args)
+}
+
+// installAnother names the installer's way to another release on a platform: install.ps1 on Windows and install.sh
+// elsewhere.
+func installAnother(p release.Platform) string {
+	// Name the installer Windows runs
+	if p.Windows() {
+		return "install.ps1 -Version <X.Y.Z>"
+	}
+	return "install.sh --version <X.Y.Z>"
 }
 
 // newerRelease reads the release the binary's channel would update to and the binary's own, and whether that release

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -134,11 +135,30 @@ func holding(t *testing.T) map[string][]byte {
 	return map[string][]byte{"o3s-windows-" + runtime.GOARCH + ".exe": data, "o3sw-windows-" + runtime.GOARCH + ".exe": data}
 }
 
-// install runs install.ps1 against a release into a folder, on a machine of an architecture where Windows names none,
-// leaving the user's PATH as it is.
-func install(t *testing.T, ps, url, dir, arch string) (string, error) {
+// aFeed serves a releases feed that lists releases newest first, as GitHub's releases.atom does, and points the
+// installer at it.
+func aFeed(t *testing.T, versions ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-NoPathUpdate")
+	var feed strings.Builder
+	feed.WriteString("<feed>\n")
+	// List every release under its tag
+	for _, v := range versions {
+		feed.WriteString(`<link href="https://github.com/` + release.Repo + `/releases/tag/v` + v + `"/>` + "\n")
+	}
+	feed.WriteString("</feed>\n")
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(feed.String()))
+	}))
+	t.Cleanup(s.Close)
+	t.Setenv("O3S_RELEASES_FEED", s.URL+"/releases.atom")
+}
+
+// install runs install.ps1 with its options against a release into a folder, on a machine of an architecture where
+// Windows names none, leaving the user's PATH as it is.
+func install(t *testing.T, ps, url, dir, arch string, options ...string) (string, error) {
+	t.Helper()
+	args := append([]string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-NoPathUpdate"}, options...)
+	cmd := exec.CommandContext(t.Context(), ps, args...)
 	cmd.Env = append(os.Environ(), "O3S_RELEASE_URL="+url, "O3S_INSTALL_DIR="+dir, "PROCESSOR_ARCHITECTURE="+arch)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -216,6 +236,87 @@ func TestInstallReplacesAProgramThatRuns(t *testing.T) {
 	// Require the hint that the running program keeps the release before
 	if want := filepath.Join(dir, "o3s.exe") + " keeps running the release before"; !strings.Contains(out, want) {
 		t.Errorf("install.ps1 output lacks %q:\n%s", want, out)
+	}
+}
+
+// -Rc takes the newest release in the feed as o3s-rc.exe, beside the launcher every channel shares, and names the
+// command that calls it.
+func TestInstallTakesTheNewestReleaseAsTheCandidatesChannel(t *testing.T) {
+	onWindows(t)
+	ps := powerShell(t)
+	aFeed(t, fixture.NextCandidate, fixture.Candidate, fixture.Version)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, err := install(t, ps, aRelease(t, built(t), false), dir, "", "-Rc")
+
+	// Stop when the install fails
+	if err != nil {
+		t.Fatalf("install.ps1 -Rc = %v\n%s", err, out)
+	}
+	entries, _ := os.ReadDir(dir)
+	var names []string
+	// Name every file the install left
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	// Require the candidates' binary beside the launcher alone
+	if !slices.Equal(names, []string{"o3s-rc.exe", "o3sw.exe"}) {
+		t.Errorf("install.ps1 -Rc left %q, want o3s-rc.exe and o3sw.exe", names)
+	}
+	// Require every line that names the release and the command
+	for _, want := range []string{"Taking the newest release, " + fixture.NextCandidate, "Next: o3s-rc init"} {
+		// Report a line the output lacks
+		if !strings.Contains(out, want) {
+			t.Errorf("install.ps1 -Rc output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+// -Version installs a given release as o3s-<version>.exe, which stays at it.
+func TestInstallPinsAGivenRelease(t *testing.T) {
+	onWindows(t)
+	ps := powerShell(t)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, err := install(t, ps, aRelease(t, built(t), false), dir, "", "-Version", fixture.Version)
+
+	_, statErr := os.Stat(filepath.Join(dir, "o3s-"+fixture.Version+".exe"))
+	// Require the pinned binary under its release's name
+	if err != nil || statErr != nil {
+		t.Errorf("install.ps1 -Version = %v, binary %v\n%s", err, statErr, out)
+	}
+	// Require the command that calls it
+	if !strings.Contains(out, "Next: o3s-"+fixture.Version+" init") {
+		t.Errorf("install.ps1 -Version output lacks the pinned command:\n%s", out)
+	}
+}
+
+// -Rc beside -Version is turned away, before anything downloads.
+func TestInstallTurnsAwayTheCandidatesChannelBesideAGivenRelease(t *testing.T) {
+	ps := powerShell(t)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, err := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc", "-Version", fixture.Version)
+
+	_, statErr := os.Stat(dir)
+	// Require a stop that names both options, with the folder left unmade
+	if err == nil || statErr == nil || !strings.Contains(out, "-Rc") || !strings.Contains(out, "-Version") {
+		t.Errorf("install.ps1 -Rc -Version = %v, folder %v, want a stop naming both\n%s", err, statErr, out)
+	}
+}
+
+// -Rc on a feed that names no release stops and names the feed.
+func TestInstallStopsOnAFeedWithoutARelease(t *testing.T) {
+	ps := powerShell(t)
+	aFeed(t)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, err := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
+
+	_, statErr := os.Stat(dir)
+	// Require a stop that names the feed, with the folder left unmade
+	if err == nil || statErr == nil || !strings.Contains(out, "names no release") {
+		t.Errorf("install.ps1 -Rc on an empty feed = %v, folder %v, want a stop naming the feed\n%s", err, statErr, out)
 	}
 }
 
