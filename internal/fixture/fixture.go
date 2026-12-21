@@ -201,6 +201,8 @@ const (
 	Store = "registry.example.com/features"
 	// AbsentStore is a store out of reach.
 	AbsentStore = "registry.example.org/features"
+	// NestedStore is a store on its registry's host, with a group above it.
+	NestedStore = "registry.example.com/group/features"
 	// Feature is a feature that needs hosts, a secret and options.
 	Feature = "tool"
 	// OtherFeature is a plain second feature.
@@ -430,6 +432,7 @@ func Env() map[string]string {
 		"MARKER":              Marker,
 		"STORE":               Store,
 		"ABSENT_STORE":        AbsentStore,
+		"NESTED_STORE":        NestedStore,
 		"FEATURE":             Feature,
 		"OTHER_FEATURE":       OtherFeature,
 		"THIRD_FEATURE":       ThirdFeature,
