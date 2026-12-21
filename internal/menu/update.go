@@ -25,7 +25,7 @@ func updateDialog(h Home, a Answers) (Question, bool) {
 			t.Options = append(t.Options, Option{Value: u.Target, Label: u.Name, Columns: []string{u.Change}})
 			t.Marked = append(t.Marked, u.Target)
 		}
-		return Question{Key: "view", Kind: View, Title: "Update", Tabs: []Tab{t}}, false
+		return Question{Key: "view", Kind: View, Title: "Update", Role: "Update", Tabs: []Tab{t}}, false
 	}
 	_, marked := view(a)
 	// End where the marks are empty

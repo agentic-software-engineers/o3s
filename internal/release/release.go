@@ -56,12 +56,22 @@ var goos, goarch = runtime.GOOS, runtime.GOARCH
 
 // HostAsset is the name a release gives the binary for this host's own system and architecture.
 func HostAsset() string {
-	return "o3s-" + goos + "-" + goarch
+	name := "o3s-" + goos + "-" + goarch
+	// Name a Windows binary the way Windows finds a program, as the release names it
+	if goos == "windows" {
+		name += ".exe"
+	}
+	return name
 }
 
 // GuestAsset is the name a release gives the binary for a Linux guest of this host's architecture, the one its VM runs.
 func GuestAsset() string {
 	return "o3s-linux-" + goarch
+}
+
+// ImageAsset is the name a release gives the packed base image a VM of this host's architecture boots from.
+func ImageAsset() string {
+	return "o3s-vm-" + goarch + ".raw.zst"
 }
 
 // Latest reads the newest release's version from where the releases page redirects.

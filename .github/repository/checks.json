@@ -4,5 +4,6 @@
   {"context": "golangci-lint (ubuntu-latest)"},
   {"context": "golangci-lint (windows-2025)"},
   {"context": "goreleaser-check"},
+  {"context": "goreleaser-sign"},
   {"context": "merge-checks"}
 ]
