@@ -319,6 +319,25 @@ func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
 	}
 }
 
+// beside is a releases feed that lists a release candidate before the release it leads to.
+const beside = `<feed>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.NextCandidate + `"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.NewerVersion + `"/>
+</feed>
+`
+
+// --rc takes a release over its own candidate, which ranks below it by semver.
+func TestInstallTakesTheReleaseOverItsCandidate(t *testing.T) {
+	h := aHost(t, "Linux", "x86_64", map[string]string{})
+
+	out, err := h.run(t, aReleaseListedIn(t, false, beside), "--rc", "--no-devcontainer")
+
+	// Require the release taken
+	if err != nil || !strings.Contains(out, "Taking the newest release, "+fixture.NewerVersion+"\n") {
+		t.Errorf("install.sh --rc = %v, want %s taken\n%s", err, fixture.NewerVersion, out)
+	}
+}
+
 // A Mac gets the binary built for it, under the same names as on Linux.
 func TestInstallPutsTheMacBinaryInPlace(t *testing.T) {
 	h := aHost(t, "Darwin", "arm64", map[string]string{})
