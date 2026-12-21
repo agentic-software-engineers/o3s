@@ -64,6 +64,11 @@ func GuestAsset() string {
 	return "o3s-linux-" + goarch
 }
 
+// ImageAsset is the name a release gives the packed base image a VM of this host's architecture boots from.
+func ImageAsset() string {
+	return "o3s-vm-" + goarch + ".raw.zst"
+}
+
 // Latest reads the newest release's version from where the releases page redirects.
 func Latest(ctx context.Context) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base()+"/latest", nil)

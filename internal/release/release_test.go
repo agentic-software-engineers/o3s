@@ -103,6 +103,18 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	}
 }
 
+// A Windows host on arm64 boots the base image the release builds for arm64.
+func TestImageAssetIsTheBaseImageOfTheHostsArchitecture(t *testing.T) {
+	release.AHost(t, "windows", "arm64")
+
+	got := release.ImageAsset()
+
+	// Require the arm64 image under the name the release publishes it by
+	if got != "o3s-vm-arm64.raw.zst" {
+		t.Errorf("ImageAsset() = %q, want %q", got, "o3s-vm-arm64.raw.zst")
+	}
+}
+
 // A macOS host updates to the release's macOS binary, the one its own system runs.
 func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
 	release.AHost(t, "darwin", "arm64")
