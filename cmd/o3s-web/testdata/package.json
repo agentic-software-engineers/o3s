@@ -1,0 +1,10 @@
+{
+  "name": "o3s-web-tests",
+  "private": true,
+  "description": "The Node packages the browser build's tests run on, an IndexedDB-backed fs as a page keeps one, installed from the lockfile beside this file.",
+  "devDependencies": {
+    "@zenfs/core": "3.0.0",
+    "@zenfs/dom": "1.4.0",
+    "fake-indexeddb": "6.2.9"
+  }
+}

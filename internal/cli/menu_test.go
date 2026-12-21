@@ -17,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // The menu knows every secret the home names or stores, whether it holds a value, and the home's stores, the clock,
@@ -34,8 +35,13 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "o3s.json"), []byte(settings), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	// Stop when the secrets stay unwritten
-	if err := os.WriteFile(filepath.Join(secretsDir, "secrets.env"), []byte(fixture.OtherSecret+"="+fixture.SecretValue+"\n"), 0o600); err != nil {
+	var store secrets.Store
+	// Stop when the value is turned away
+	if _, err := store.Set(fixture.OtherSecret, fixture.SecretValue); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the secrets stay unkept
+	if err := store.Save(filepath.Join(secretsDir, secrets.File)); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 

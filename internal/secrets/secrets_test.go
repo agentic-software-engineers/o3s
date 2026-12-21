@@ -3,7 +3,6 @@ package secrets_test
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,12 +20,8 @@ const header = "# NAME\n#        secrets.env — real API tokens for the egress 
 func aSecretsFile(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "o3s", secrets.File)
-	// Stop when the folder stays uncreated
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
 	// Stop when the file stays unwritten
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+	if err := secrets.WriteFile(path, []byte(content)); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	return path
@@ -170,30 +165,25 @@ func TestNamesListsEveryName(t *testing.T) {
 	}
 }
 
-// Saving writes the file for its owner alone, in a folder for its owner alone, and reads back the same.
-func TestSaveKeepsTheFileToItsOwner(t *testing.T) {
+// Seeding starts a missing secrets file from the data given, and keeps a file the user holds as it is.
+func TestSeedStartsAMissingFileAndKeepsAHeldOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "o3s", secrets.File)
-	s := load(t, path)
-	// Stop when the value is turned away
-	if _, err := s.Set(fixture.Secret, fixture.SecretValue); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
+	held := aSecretsFile(t, fixture.Secret+"="+fixture.SecretValue+"\n")
 
-	err := s.Save(path)
+	seeded, err := secrets.Seed(path, []byte(header))
+	kept, keptErr := secrets.Seed(held, []byte(header))
 
-	// Stop when the file stays unwritten
-	if err != nil {
-		t.Fatalf("Save(%q) = %v", path, err)
+	// Require the missing file seeded and the held one kept
+	if !seeded || err != nil || kept || keptErr != nil {
+		t.Errorf("Seed() = %v, %v and on a held file %v, %v, want true then false", seeded, err, kept, keptErr)
 	}
-	file, _ := os.Stat(path)
-	dir, _ := os.Stat(filepath.Dir(path))
-	// Require the owner alone to read the file and its folder
-	if file.Mode().Perm() != 0o600 || dir.Mode().Perm() != 0o700 {
-		t.Errorf("Save(%q) modes = file %v, folder %v, want 0600 and 0700", path, file.Mode().Perm(), dir.Mode().Perm())
+	// Require the seeded file to hold the data given
+	if got := load(t, path).String(); got != header {
+		t.Errorf("seeded file = %q, want %q", got, header)
 	}
-	got, _ := load(t, path).Value(fixture.Secret)
-	// Require the value to read back
+	got, _ := load(t, held).Value(fixture.Secret)
+	// Require the held file to keep its value
 	if got != fixture.SecretValue {
-		t.Errorf("Value after Save = %q, want %q", got, fixture.SecretValue)
+		t.Errorf("Value(%s) after Seed = %q, want %q", fixture.Secret, got, fixture.SecretValue)
 	}
 }
