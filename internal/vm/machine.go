@@ -192,7 +192,7 @@ func imageURL(version string) (string, error) {
 		return fetch.FileURL(abs), err
 	}
 	folder, err := release.Folder(version)
-	return folder + "/" + release.ImageAsset(), err
+	return folder + "/" + release.Current().ImageAsset(), err
 }
 
 // replace writes a file beside its place with the function given and moves it into place once the function succeeds.

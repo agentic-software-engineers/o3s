@@ -9,7 +9,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
-// Each binary's name is its channel: o3s-rc follows release candidates, o3s-<version> stays, and o3s-latest or a plain o3s follows stable releases.
+// Each binary's name is its channel, with or without the .exe of a Windows program: o3s-rc follows release candidates,
+// o3s-<version> stays, and o3s-latest or a plain o3s follows stable releases.
 func TestChannelOfReadsTheBinarysName(t *testing.T) {
 	tests := []struct {
 		path    string
@@ -21,6 +22,9 @@ func TestChannelOfReadsTheBinarysName(t *testing.T) {
 		{"/home/ubuntu/.local/bin/o3s-rc", release.Candidates, ""},
 		{"/home/ubuntu/.local/bin/o3s-" + fixture.Version, release.Pinned, fixture.Version},
 		{"/home/ubuntu/.local/bin/o3s-" + fixture.NextCandidate, release.Pinned, fixture.NextCandidate},
+		{"/home/ubuntu/AppData/Local/o3s/bin/o3s.exe", release.Stable, ""},
+		{"/home/ubuntu/AppData/Local/o3s/bin/o3s-rc.exe", release.Candidates, ""},
+		{"/home/ubuntu/AppData/Local/o3s/bin/o3s-" + fixture.Candidate + ".exe", release.Pinned, fixture.Candidate},
 	}
 	// Read every name
 	for _, tt := range tests {
