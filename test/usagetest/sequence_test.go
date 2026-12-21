@@ -30,7 +30,7 @@ func TestOrdersCoverEveryTriple(t *testing.T) {
 }
 
 // The same count of events gives the same orders on every run.
-func TestOrdersRepeat(t *testing.T) {
+func TestTheSameCountGivesTheSameOrders(t *testing.T) {
 	first, again := Orders(10), Orders(10)
 
 	// Report orders that differ between runs
@@ -40,7 +40,7 @@ func TestOrdersRepeat(t *testing.T) {
 }
 
 // An order holds every three of its events in the order they happen in it.
-func TestCoveredTriples(t *testing.T) {
+func TestAnOrderHoldsEveryThreeOfItsEvents(t *testing.T) {
 	got := covered([]int{2, 0, 1, 3})
 
 	// Report other triples than the order's

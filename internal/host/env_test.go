@@ -122,6 +122,7 @@ func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 		data, _ := os.ReadFile(filepath.Join(home, ".devcontainer", ".env"))
 		// Require every value the cage asks for
 		for _, want := range tt.want {
+			// Report a value the file lacks
 			if err != nil || !strings.Contains(string(data), want) {
 				t.Errorf("%s: Env() = %v, lacks %q:\n%s", tt.name, err, want, data)
 			}
@@ -191,6 +192,7 @@ func TestEnvNamesTheStackDigest(t *testing.T) {
 // The values compose reads carry the cage's limits, each one written, zero where the cage runs free of it.
 func TestEnvNamesTheCageLimits(t *testing.T) {
 	memory, _ := size.ParseMemory(fixture.CageMemory)
+	// Write the values for every set of limits
 	for _, tc := range []struct {
 		limits size.Limits
 		want   string

@@ -366,7 +366,7 @@ func (f found) note(t *testing.T, where, shown string, breaks ...string) {
 
 // Using o3s on every setup keeps every output and every screen to the rules and leaves the home the way each command
 // says, outside the known breaks.
-func TestUsage(t *testing.T) {
+func TestUsingO3sOnEverySetupKeepsTheRules(t *testing.T) {
 	setups, err := usagetest.Setups()
 	// Stop where the table stays unread
 	if err != nil {
@@ -382,6 +382,7 @@ func TestUsage(t *testing.T) {
 		}
 		t.Fatalf("O3S_SETUP=%s names no setup, want one of %s", name, strings.Join(names, ", "))
 	}
+
 	// Use o3s on every setup, or on the one the job names
 	for _, s := range setups {
 		// Leave the setups another job runs

@@ -29,6 +29,7 @@ func EnsureInclude(path, pattern string) error {
 	}
 	// Keep a config that already includes the pattern
 	for _, l := range lines {
+		// Stop at the first line that includes the pattern
 		if includes(l, pattern) {
 			return nil
 		}
@@ -36,6 +37,7 @@ func EnsureInclude(path, pattern string) error {
 	at := len(lines)
 	// Find the first host block, which the include goes ahead of
 	for i, l := range lines {
+		// Mark the line that opens a host block
 		if f := strings.Fields(l); len(f) > 0 && (strings.EqualFold(f[0], "Host") || strings.EqualFold(f[0], "Match")) {
 			at = i
 			break
@@ -73,6 +75,7 @@ func includes(line, pattern string) bool {
 	}
 	// Look for the pattern among the files the line names
 	for _, token := range f[1:] {
+		// Take a file that matches the pattern
 		if strings.Trim(token, `"`) == pattern {
 			return true
 		}

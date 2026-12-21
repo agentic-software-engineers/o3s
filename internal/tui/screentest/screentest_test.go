@@ -14,7 +14,7 @@ import (
 const footer = "↑/↓ navigate · esc back"
 
 // A screen breaks exactly the rules its text breaks, each named once per line that breaks it.
-func TestBreaks(t *testing.T) {
+func TestAScreenBreaksTheRulesItsTextBreaks(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []string
@@ -44,7 +44,7 @@ func TestBreaks(t *testing.T) {
 }
 
 // A command's output breaks exactly the rules its text breaks, a failure's next step included.
-func TestOutputBreaks(t *testing.T) {
+func TestOutputBreaksTheRulesItsTextBreaks(t *testing.T) {
 	tests := []struct {
 		name   string
 		out    string

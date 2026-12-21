@@ -132,6 +132,7 @@ func collect(t *testing.T, kills <-chan oom.Kill, n int) []oom.Kill {
 	}
 	// Take any further kill that arrives while the hierarchy stays quiet
 	for {
+		// Take a further kill, or hand back the kills once the hierarchy stays quiet
 		select {
 		case k := <-kills:
 			got = append(got, k)
@@ -205,6 +206,7 @@ var sortedKills = cmp.Transformer("sorted", func(in []oom.Kill) []oom.Kill {
 	out := append([]oom.Kill(nil), in...)
 	// Order the kills by their cgroups
 	for i := range out {
+		// Compare the kill with every one after it
 		for j := i + 1; j < len(out); j++ {
 			// Move the earlier cgroup forward
 			if out[j].Cgroup < out[i].Cgroup {

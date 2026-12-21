@@ -56,6 +56,7 @@ func (l line) matches() []string {
 	typed := strings.ToLower(string(l.value))
 	// Take every suggestion that goes on from what the line holds
 	for _, s := range l.suggestions {
+		// Keep a suggestion that goes on past what the line holds
 		if strings.HasPrefix(strings.ToLower(s), typed) && len([]rune(s)) > len(l.value) {
 			out = append(out, s)
 		}
@@ -75,6 +76,7 @@ func (l line) suggestion() string {
 
 // Update follows a key or a paste, editing the line or moving its cursor.
 func (l line) Update(msg tea.Msg) line {
+	// Follow a paste or a key press
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
 		l.insert(strings.Map(func(r rune) rune {
@@ -92,6 +94,7 @@ func (l line) Update(msg tea.Msg) line {
 
 // key follows one key press.
 func (l *line) key(k tea.KeyPressMsg) {
+	// Edit or move by the key's name
 	switch k.String() {
 	case "left", "ctrl+b":
 		l.pos = max(l.pos-1, 0)
@@ -222,6 +225,7 @@ func (l line) View() string {
 	}
 	used := cells(offset, l.pos) + 1
 	rest := []rune(l.suggestion())
+	// Draw the cursor over a rune, over the suggestion, or past the end
 	switch {
 	case l.pos < end:
 		b.WriteString(l.styles.Cursor.Render(l.shown(l.value[l.pos])))

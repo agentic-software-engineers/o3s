@@ -58,6 +58,8 @@ const (
 	SSHHost = "remote.example"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
+	// CageUser is the user the cage's tools run as, as the stack names it.
+	CageUser = "ubuntu"
 )
 
 // A home's VM and what it is made with.
@@ -142,6 +144,36 @@ const (
 	PrivateNetwork = "10.0.0.0/8"
 	// WiderThanPrivate is a range that holds PrivateNetwork.
 	WiderThanPrivate = "8.0.0.0/5"
+	// OtherPrivateAddress and ThirdPrivateAddress sit on the other two private networks.
+	OtherPrivateAddress = "172.16.0.1"
+	ThirdPrivateAddress = "192.168.1.1"
+	// SharedAddress sits on the network carriers share between their customers.
+	SharedAddress = "100.64.0.1"
+	// WiderThanShared is a range that holds SharedAddress.
+	WiderThanShared = "100.0.0.0/8"
+	// UnspecifiedAddress stands for no address at all.
+	UnspecifiedAddress = "0.0.0.0"
+	// ProtocolAddress sits in the range kept for protocol assignments.
+	ProtocolAddress = "192.0.0.8"
+	// BroadcastAddress reaches every machine on the local network.
+	BroadcastAddress = "255.255.255.255"
+	// MulticastAddress reaches a group of machines.
+	MulticastAddress = "224.0.0.1"
+	// LoopbackAddressV6 is a machine's own IPv6 address.
+	LoopbackAddressV6 = "::1"
+	// LinkLocalAddressV6 sits on the IPv6 link alone.
+	LinkLocalAddressV6 = "fe80::1"
+	// UniqueLocalAddressV6 sits on a private IPv6 network.
+	UniqueLocalAddressV6 = "fd00::1"
+	// MetadataAddressV6 and OtherMetadataAddressV6 are the IPv6 addresses of two clouds' metadata servers.
+	MetadataAddressV6      = "fd00:ec2::254"
+	OtherMetadataAddressV6 = "fd20:ce::254"
+	// MappedMetadataAddressV6 is MetadataAddress written as an IPv4-mapped IPv6 address.
+	MappedMetadataAddressV6 = "::ffff:169.254.169.254"
+	// UnspecifiedAddressV6 stands for no IPv6 address at all.
+	UnspecifiedAddressV6 = "::"
+	// MulticastAddressV6 reaches a group of IPv6 machines.
+	MulticastAddressV6 = "ff02::1"
 )
 
 // Addresses on a network inside the cage.
@@ -223,6 +255,18 @@ const (
 	EscapingContent = "../o3s/settings.json"
 	// StateDirTarget is an absolute target that names the state dir, which moves with the home.
 	StateDirTarget = "/srv/${stateDir}/settings.json"
+)
+
+// Real endpoints the end-to-end tests reach on the internet, as a home does.
+const (
+	// GitHost is the host a project's repositories are cloned from, over HTTPS and SSH.
+	GitHost = "github.com"
+	// ImageRegistry is the container registry the stack's images come from.
+	ImageRegistry = "ghcr.io"
+	// LayerHost is the host the registry hands image layers out from.
+	LayerHost = "pkg-containers.githubusercontent.com"
+	// PublicAddress is an address on the internet that answers HTTPS.
+	PublicAddress = "1.1.1.1"
 )
 
 // Repositories a project clones.
@@ -362,127 +406,148 @@ func at(text string) time.Time {
 // Env hands every value to a test script by a name of its own, the way the script reads it.
 func Env() map[string]string {
 	return map[string]string{
-		"HOST":                Host,
-		"SUBDOMAIN":           Subdomain,
-		"OTHER_HOST":          OtherHost,
-		"OTHER_WILDCARD":      OtherWildcard,
-		"THIRD_HOST":          ThirdHost,
-		"REFUSED_NAME":        RefusedName,
-		"ABSENT_NAME":         AbsentName,
-		"NEW_HOST":            NewHost,
-		"NEXT_HOST":           NextHost,
-		"MESSAGE":             Message,
-		"REPLY":               Reply,
-		"SOCKET_DIR":          SocketDir,
-		"VSOCK_SOCKET":        VsockSocket,
-		"DURATION":            Duration,
-		"LOG_FILE":            LogFile,
-		"SSH_HOST":            SSHHost,
-		"GUEST_USER":          GuestUser,
-		"VM_NAME":             VMName,
-		"VM_CPUS":             strconv.Itoa(VMCPUs),
-		"VM_MEMORY":           strconv.Itoa(VMMemory),
-		"VM_DISK":             strconv.Itoa(VMDisk),
-		"VM_DATA":             strconv.Itoa(VMData),
-		"VM_FOLDER":           VMFolder,
-		"OTHER_VM_NAME":       OtherVMName,
-		"OTHER_VM_FOLDER":     OtherVMFolder,
-		"USER_SID":            UserSID,
-		"LAUNCHER":            Launcher,
-		"WINDOWS_BINARY":      WindowsBinary,
-		"WINDOWS_STATE_DIR":   WindowsStateDir,
-		"CAGE_CPUS":           strconv.Itoa(CageCPUs),
-		"CAGE_MEMORY":         CageMemory,
-		"PUBLIC_KEY":          PublicKey,
-		"ADDRESS":             Address,
-		"ADDRESS_V6":          AddressV6,
-		"RANGE":               Range,
-		"INNER_RANGE":         InnerRange,
-		"RANGE_ADDRESS":       RangeAddress,
-		"HELD_NAME":           HeldName,
-		"LOOPBACK_ADDRESS":    LoopbackAddress,
-		"LOOPBACK_RANGE":      LoopbackRange,
-		"METADATA_ADDRESS":    MetadataAddress,
-		"LINK_LOCAL_RANGE":    LinkLocalRange,
-		"STAND_IN_ADDRESS":    StandInAddress,
-		"STAND_IN_RANGE":      StandInRange,
-		"WIDER_THAN_STAND_IN": WiderThanStandIn,
-		"WIDER_THAN_LOOPBACK": WiderThanLoopback,
-		"EVERY_ADDRESS":       EveryAddress,
-		"THIS_NETWORK":        ThisNetwork,
-		"PRIVATE_ADDRESS":     PrivateAddress,
-		"PRIVATE_RANGE":       PrivateRange,
-		"PRIVATE_NETWORK":     PrivateNetwork,
-		"WIDER_THAN_PRIVATE":  WiderThanPrivate,
-		"GATEWAY":             Gateway,
-		"SOURCE":              Source,
-		"OTHER_SOURCE":        OtherSource,
-		"SERVER_ADDRESS":      ServerAddress,
-		"ECHO_HOST":           EchoHost,
-		"MIRROR_HOST":         MirrorHost,
-		"SERVER_PORT":         strconv.Itoa(ServerPort),
-		"PORT":                strconv.Itoa(Port),
-		"OTHER_PORT":          strconv.Itoa(OtherPort),
-		"BAD_PORT":            strconv.Itoa(BadPort),
-		"SECRET":              Secret,
-		"OTHER_SECRET":        OtherSecret,
-		"NEW_SECRET":          NewSecret,
-		"SECRET_VALUE":        SecretValue,
-		"TOKEN_VALUE":         TokenValue,
-		"MARKER":              Marker,
-		"STORE":               Store,
-		"ABSENT_STORE":        AbsentStore,
-		"FEATURE":             Feature,
-		"OTHER_FEATURE":       OtherFeature,
-		"THIRD_FEATURE":       ThirdFeature,
-		"VARIABLE":            Variable,
-		"MANAGED_FILE":        ManagedFile,
-		"MANAGED_TARGET":      ManagedTarget,
-		"MANAGED_CONTENT":     ManagedContent,
-		"ESCAPING_CONTENT":    EscapingContent,
-		"STATE_DIR_TARGET":    StateDirTarget,
-		"REPO":                Repo,
-		"OTHER_REPO":          OtherRepo,
-		"NESTED_REPO":         NestedRepo,
-		"HOSTED_REPO":         HostedRepo,
-		"VERSION":             Version,
-		"NEWER_VERSION":       NewerVersion,
-		"CANDIDATE":           Candidate,
-		"NEXT_CANDIDATE":      NextCandidate,
-		"FURTHER_CANDIDATE":   FurtherCandidate,
-		"DEV_BUILD":           DevBuild,
-		"COMMIT":              Commit,
-		"CAGE_DIGEST":         CageDigest,
-		"CAGE_VERSION":        CageVersion,
-		"NEWER_CAGE_DIGEST":   NewerCageDigest,
-		"NEWER_CAGE_VERSION":  NewerCageVersion,
-		"STACK_DIGEST":        StackDigest,
-		"MAJOR":               Major,
-		"TOGGLE":              Toggle,
-		"CHOICE":              Choice,
-		"CHOICE_VALUE":        ChoiceValue,
-		"OTHER_CHOICE_VALUE":  OtherChoiceValue,
-		"FREE":                Free,
-		"PROPOSAL":            Proposal,
-		"FEATURE_TITLE":       FeatureTitle,
-		"FEATURE_ABOUT":       FeatureAbout,
-		"OTHER_FEATURE_ABOUT": OtherFeatureAbout,
-		"TOGGLE_ABOUT":        ToggleAbout,
-		"CHOICE_ABOUT":        ChoiceAbout,
-		"FREE_ABOUT":          FreeAbout,
-		"STACK_CHANGE":        StackChange,
-		"BINARY":              Binary,
-		"HOME_DIR":            HomeDir,
-		"HOME_NAME":           HomeName,
-		"STATE_DIR":           StateDir,
-		"USER_HOME":           UserHome,
-		"NEWER_MAJOR":         NewerMajor,
-		"MINOR_TAG":           MinorTag,
-		"FLOATING_TAG":        FloatingTag,
-		"NOW":                 NowText,
-		"IN_AN_HOUR":          InAnHourText,
-		"IN_TWO_HOURS":        InTwoHoursText,
-		"LONG_AGO":            LongAgoText,
-		"FAR_AHEAD":           FarAheadText,
+		"HOST":                       Host,
+		"SUBDOMAIN":                  Subdomain,
+		"OTHER_HOST":                 OtherHost,
+		"OTHER_WILDCARD":             OtherWildcard,
+		"THIRD_HOST":                 ThirdHost,
+		"REFUSED_NAME":               RefusedName,
+		"ABSENT_NAME":                AbsentName,
+		"NEW_HOST":                   NewHost,
+		"NEXT_HOST":                  NextHost,
+		"MESSAGE":                    Message,
+		"REPLY":                      Reply,
+		"SOCKET_DIR":                 SocketDir,
+		"VSOCK_SOCKET":               VsockSocket,
+		"DURATION":                   Duration,
+		"LOG_FILE":                   LogFile,
+		"SSH_HOST":                   SSHHost,
+		"GUEST_USER":                 GuestUser,
+		"CAGE_USER":                  CageUser,
+		"VM_NAME":                    VMName,
+		"VM_CPUS":                    strconv.Itoa(VMCPUs),
+		"VM_MEMORY":                  strconv.Itoa(VMMemory),
+		"VM_DISK":                    strconv.Itoa(VMDisk),
+		"VM_DATA":                    strconv.Itoa(VMData),
+		"VM_FOLDER":                  VMFolder,
+		"OTHER_VM_NAME":              OtherVMName,
+		"OTHER_VM_FOLDER":            OtherVMFolder,
+		"USER_SID":                   UserSID,
+		"LAUNCHER":                   Launcher,
+		"WINDOWS_BINARY":             WindowsBinary,
+		"WINDOWS_STATE_DIR":          WindowsStateDir,
+		"CAGE_CPUS":                  strconv.Itoa(CageCPUs),
+		"CAGE_MEMORY":                CageMemory,
+		"PUBLIC_KEY":                 PublicKey,
+		"ADDRESS":                    Address,
+		"ADDRESS_V6":                 AddressV6,
+		"RANGE":                      Range,
+		"INNER_RANGE":                InnerRange,
+		"RANGE_ADDRESS":              RangeAddress,
+		"HELD_NAME":                  HeldName,
+		"LOOPBACK_ADDRESS":           LoopbackAddress,
+		"LOOPBACK_RANGE":             LoopbackRange,
+		"METADATA_ADDRESS":           MetadataAddress,
+		"LINK_LOCAL_RANGE":           LinkLocalRange,
+		"STAND_IN_ADDRESS":           StandInAddress,
+		"STAND_IN_RANGE":             StandInRange,
+		"WIDER_THAN_STAND_IN":        WiderThanStandIn,
+		"WIDER_THAN_LOOPBACK":        WiderThanLoopback,
+		"EVERY_ADDRESS":              EveryAddress,
+		"THIS_NETWORK":               ThisNetwork,
+		"PRIVATE_ADDRESS":            PrivateAddress,
+		"PRIVATE_RANGE":              PrivateRange,
+		"PRIVATE_NETWORK":            PrivateNetwork,
+		"WIDER_THAN_PRIVATE":         WiderThanPrivate,
+		"OTHER_PRIVATE_ADDRESS":      OtherPrivateAddress,
+		"THIRD_PRIVATE_ADDRESS":      ThirdPrivateAddress,
+		"SHARED_ADDRESS":             SharedAddress,
+		"WIDER_THAN_SHARED":          WiderThanShared,
+		"UNSPECIFIED_ADDRESS":        UnspecifiedAddress,
+		"PROTOCOL_ADDRESS":           ProtocolAddress,
+		"BROADCAST_ADDRESS":          BroadcastAddress,
+		"MULTICAST_ADDRESS":          MulticastAddress,
+		"LOOPBACK_ADDRESS_V6":        LoopbackAddressV6,
+		"LINK_LOCAL_ADDRESS_V6":      LinkLocalAddressV6,
+		"UNIQUE_LOCAL_ADDRESS_V6":    UniqueLocalAddressV6,
+		"METADATA_ADDRESS_V6":        MetadataAddressV6,
+		"OTHER_METADATA_ADDRESS_V6":  OtherMetadataAddressV6,
+		"MAPPED_METADATA_ADDRESS_V6": MappedMetadataAddressV6,
+		"UNSPECIFIED_ADDRESS_V6":     UnspecifiedAddressV6,
+		"MULTICAST_ADDRESS_V6":       MulticastAddressV6,
+		"GATEWAY":                    Gateway,
+		"SOURCE":                     Source,
+		"OTHER_SOURCE":               OtherSource,
+		"SERVER_ADDRESS":             ServerAddress,
+		"ECHO_HOST":                  EchoHost,
+		"MIRROR_HOST":                MirrorHost,
+		"SERVER_PORT":                strconv.Itoa(ServerPort),
+		"PORT":                       strconv.Itoa(Port),
+		"OTHER_PORT":                 strconv.Itoa(OtherPort),
+		"BAD_PORT":                   strconv.Itoa(BadPort),
+		"SECRET":                     Secret,
+		"OTHER_SECRET":               OtherSecret,
+		"NEW_SECRET":                 NewSecret,
+		"SECRET_VALUE":               SecretValue,
+		"TOKEN_VALUE":                TokenValue,
+		"MARKER":                     Marker,
+		"STORE":                      Store,
+		"ABSENT_STORE":               AbsentStore,
+		"FEATURE":                    Feature,
+		"OTHER_FEATURE":              OtherFeature,
+		"THIRD_FEATURE":              ThirdFeature,
+		"VARIABLE":                   Variable,
+		"MANAGED_FILE":               ManagedFile,
+		"MANAGED_TARGET":             ManagedTarget,
+		"MANAGED_CONTENT":            ManagedContent,
+		"ESCAPING_CONTENT":           EscapingContent,
+		"STATE_DIR_TARGET":           StateDirTarget,
+		"GIT_HOST":                   GitHost,
+		"IMAGE_REGISTRY":             ImageRegistry,
+		"LAYER_HOST":                 LayerHost,
+		"PUBLIC_ADDRESS":             PublicAddress,
+		"REPO":                       Repo,
+		"OTHER_REPO":                 OtherRepo,
+		"NESTED_REPO":                NestedRepo,
+		"VERSION":                    Version,
+		"NEWER_VERSION":              NewerVersion,
+		"CANDIDATE":                  Candidate,
+		"NEXT_CANDIDATE":             NextCandidate,
+		"FURTHER_CANDIDATE":          FurtherCandidate,
+		"DEV_BUILD":                  DevBuild,
+		"COMMIT":                     Commit,
+		"CAGE_DIGEST":                CageDigest,
+		"CAGE_VERSION":               CageVersion,
+		"NEWER_CAGE_DIGEST":          NewerCageDigest,
+		"NEWER_CAGE_VERSION":         NewerCageVersion,
+		"STACK_DIGEST":               StackDigest,
+		"MAJOR":                      Major,
+		"TOGGLE":                     Toggle,
+		"CHOICE":                     Choice,
+		"CHOICE_VALUE":               ChoiceValue,
+		"OTHER_CHOICE_VALUE":         OtherChoiceValue,
+		"FREE":                       Free,
+		"PROPOSAL":                   Proposal,
+		"FEATURE_TITLE":              FeatureTitle,
+		"FEATURE_ABOUT":              FeatureAbout,
+		"OTHER_FEATURE_ABOUT":        OtherFeatureAbout,
+		"TOGGLE_ABOUT":               ToggleAbout,
+		"CHOICE_ABOUT":               ChoiceAbout,
+		"FREE_ABOUT":                 FreeAbout,
+		"STACK_CHANGE":               StackChange,
+		"BINARY":                     Binary,
+		"HOME_DIR":                   HomeDir,
+		"HOME_NAME":                  HomeName,
+		"STATE_DIR":                  StateDir,
+		"USER_HOME":                  UserHome,
+		"NEWER_MAJOR":                NewerMajor,
+		"MINOR_TAG":                  MinorTag,
+		"FLOATING_TAG":               FloatingTag,
+		"NOW":                        NowText,
+		"IN_AN_HOUR":                 InAnHourText,
+		"IN_TWO_HOURS":               InTwoHoursText,
+		"LONG_AGO":                   LongAgoText,
+		"FAR_AHEAD":                  FarAheadText,
+		"HOSTED_REPO":                HostedRepo,
 	}
 }

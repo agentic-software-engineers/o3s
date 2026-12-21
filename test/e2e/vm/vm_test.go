@@ -18,16 +18,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // probeSecret is the name of the secret the suite binds to the registry the probe reaches.
 const probeSecret = "PROBE_TOKEN"
-
-// proxyIssuer is the name of the CA behind every certificate the proxy shows for a host with a secret.
-const proxyIssuer = "Egress Proxy CA"
 
 // vscodeCommit is the VS Code release whose server the editor copies in, 1.150.0.
 const vscodeCommit = "c1c08d4bc39acf595a956a93846b9cd257d466af"
@@ -168,9 +167,13 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
+	t.Run("keeps the cage's way out as every home does", func(t *testing.T) {
+		stacktest.TheNetworkCases(t, vmHome{dir: dir})
+	})
+
 	t.Run("carries the way out to the containers the cage's Docker runs", func(t *testing.T) {
 		// Let the registry the probe asks through, the one every home takes its cage and features from
-		if out, err := stacktest.O3sIn(t, dir, "firewall", "add", "ghcr.io", "--port", "443"); err != nil {
+		if out, err := stacktest.O3sIn(t, dir, "firewall", "add", fixture.ImageRegistry, "--port", "443"); err != nil {
 			t.Fatalf("Setup: o3s firewall add ghcr.io = %v\n%s", err, out)
 		}
 		stacktest.ANestedEngineIn(t, dir)
@@ -236,13 +239,13 @@ func TestTheHomesVM(t *testing.T) {
 		if err != nil || !strings.Contains(out, "401") {
 			t.Errorf("a Compose service on its own network = %v, %q, want the registry's 401", err, out)
 		}
-		out, err = withSecret(t, dir, fixture.TokenValue, "secret", "add", probeSecret)
+		out, err = stacktest.O3sInReading(t, dir, fixture.TokenValue+"\n", "secret", "add", probeSecret)
 		// Stop when the secret stays unstored on this machine
 		if err != nil {
 			t.Fatalf("Setup: store the probe's secret = %v\n%s", err, out)
 		}
 		// Stop when the registry keeps its tunnel sealed, or the home's files fail to reach the VM
-		for _, args := range [][]string{{"firewall", "add", "ghcr.io", "--port", "443", "--secret", probeSecret}, {"init"}} {
+		for _, args := range [][]string{{"firewall", "add", fixture.ImageRegistry, "--port", "443", "--secret", probeSecret}, {"init"}} {
 			// Stop at the first step that fails
 			if out, err := stacktest.O3sIn(t, dir, args...); err != nil {
 				t.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
@@ -250,19 +253,19 @@ func TestTheHomesVM(t *testing.T) {
 		}
 		out, err = inCage(`docker run --rm o3s-probe sh -c "curl -sS -v -o /dev/null https://ghcr.io/v2/ 2>&1 | grep -i 'issuer:'"`)
 		// Require a nested container to trust the proxy that opens the traffic of a host with a secret
-		if err != nil || !strings.Contains(out, proxyIssuer) {
-			t.Errorf("a nested container's TLS to a host with a secret = %v\n%s\nwant it through the proxy, issued by %s", err, out, proxyIssuer)
+		if err != nil || !strings.Contains(out, stacktest.ProxyIssuer) {
+			t.Errorf("a nested container's TLS to a host with a secret = %v\n%s\nwant it through the proxy, issued by %s", err, out, stacktest.ProxyIssuer)
 		}
 		own := `curl -sS -v -o /dev/null --cacert /etc/ssl/certs/ca-certificates.crt https://ghcr.io/v2/ 2>&1 | grep -i 'issuer:'`
 		// Let a client that keeps its own trust store meet the proxy once
 		_, _ = inCage(`docker run --rm o3s-probe sh -c "` + own + `"`)
 		out, err = inCage(`docker run --rm o3s-probe sh -c "` + own + `"`)
 		// Require a client that keeps its own trust store to reach the host itself on its second try
-		if err != nil || strings.Contains(out, proxyIssuer) || !strings.Contains(strings.ToLower(out), "issuer:") {
+		if err != nil || strings.Contains(out, stacktest.ProxyIssuer) || !strings.Contains(strings.ToLower(out), "issuer:") {
 			t.Errorf("a nested client with its own trust store, on its second try = %v\n%s\nwant the host's own certificate", err, out)
 			script, _ := os.ReadFile("testdata/probe/trust.sh")
 			trust, err := inCage(`docker run --rm o3s-probe sh -c "echo ` + base64.StdEncoding.EncodeToString(script) +
-				` | base64 -d > /tmp/trust.sh && sh /tmp/trust.sh '` + proxyIssuer + `' https://ghcr.io/v2/"`)
+				` | base64 -d > /tmp/trust.sh && sh /tmp/trust.sh '` + stacktest.ProxyIssuer + `' https://ghcr.io/v2/"`)
 			t.Logf("what the nested client trusts (%v):\n%s", err, trust)
 		}
 	})
@@ -405,14 +408,58 @@ func TestTheHomesVM(t *testing.T) {
 	})
 }
 
-// withSecret runs o3s in the folder with the value on its input, as a user pipes a secret's value in.
-func withSecret(t *testing.T, dir, value string, args ...string) (string, error) {
+// vmHome is the suite's home as the network cases reach it, its cage inside the VM.
+type vmHome struct {
+	dir string
+}
+
+// Kind names the home the VM holds.
+func (vmHome) Kind() stacktest.Homes {
+	return stacktest.VMHome
+}
+
+// Settings is the allowlist's file in the folder this machine keeps the VM home's files in, which the host process
+// reads.
+func (vmHome) Settings(t *testing.T) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "o3s", args...)
-	cmd.Dir = dir
-	cmd.Stdin = strings.NewReader(value + "\n")
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	r, err := homes.Load(homes.Default)
+	// Stop when the machine keeps no record of the home
+	if err != nil {
+		t.Fatalf("Setup: read the home's record = %v", err)
+	}
+	return filepath.Join(r.Path, config.File)
+}
+
+// O3s runs o3s in the home's folder, with the input on its stdin.
+func (h vmHome) O3s(t *testing.T, in string, args ...string) (string, error) {
+	t.Helper()
+	return stacktest.O3sInReading(t, h.dir, in, args...)
+}
+
+// InCage runs the script in the VM's running cage as the user VS Code connects as.
+func (h vmHome) InCage(t *testing.T, script string) (string, error) {
+	t.Helper()
+	id, err := stacktest.O3sIn(t, h.dir, "cage", "shell", "--vm", "--", "docker", "ps", "-q", "--filter", "label=com.docker.compose.service=cage")
+	id = strings.TrimSpace(id)
+	// Stop when the VM runs no cage
+	if err != nil || id == "" {
+		t.Fatalf("Setup: find the cage = %v, %q", err, id)
+	}
+	return stacktest.O3sIn(t, h.dir, "cage", "shell", "--vm", "--", "docker", "exec", "-u", remoteUser, id,
+		"sh", "-c", decoded(script))
+}
+
+// InBuild runs the script in a container of the cage's image on the VM's own engine, the one the home's builds run
+// on, with no proxy named.
+func (h vmHome) InBuild(t *testing.T, script string) (string, error) {
+	t.Helper()
+	return stacktest.O3sIn(t, h.dir, "cage", "shell", "--vm", "--", "docker", "run", "--rm", stacktest.CageImage, "sh", "-c", decoded(script))
+}
+
+// decoded is a command that runs the script carried in base64, so it reaches the shell as written through every shell
+// on the way.
+func decoded(script string) string {
+	return "echo " + base64.StdEncoding.EncodeToString([]byte(script)) + " | base64 -d | sh"
 }
 
 // editor is a user's machine with a stand-in for the VS Code CLI, which keeps the link it opens, and a home folder of its
