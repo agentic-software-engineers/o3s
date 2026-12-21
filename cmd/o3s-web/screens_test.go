@@ -185,51 +185,52 @@ func (term *terminal) card() string {
 	return screentest.Card(fixture.TerminalColumns, fixture.TerminalRows, term.drawn)
 }
 
-// still is how long a screen stays the same before the recording takes it as settled.
-const still = 300 * time.Millisecond
-
-// settle waits until the screen stays the same for a while with no work under way, and hands back the screen and
-// whether it settled in time.
-func (term *terminal) settle() (string, bool) {
-	const patience, every = 10 * time.Second, 50 * time.Millisecond
-	last, since := "", time.Now()
-	// Look at the screen until it stays the same with no work under way
+// reached waits for the screen that shows the trail given once the screen before it changed, with no work under way,
+// and hands back the screen and whether it came in time.
+func (term *terminal) reached(before, trail string) (string, bool) {
+	const patience, every = 10 * time.Second, 20 * time.Millisecond
+	now := ""
+	// Look at the screen until it shows the trail
 	for start := time.Now(); time.Since(start) < patience; time.Sleep(every) {
-		now := term.card()
-		// Start the wait anew on a screen that changed
-		if now != last {
-			last, since = now, time.Now()
-			continue
-		}
-		// Hand back a screen that stayed the same with no work under way
-		if time.Since(since) >= still && !strings.Contains(now, "Working…") {
+		now = term.card()
+		lines := strings.Split(ansi.Strip(now), "\n")
+		// Hand back a new screen that shows the trail with no work under way
+		if now != before && len(lines) > 1 && lines[1] == trail && !strings.Contains(now, "Working…") {
 			return now, true
 		}
 	}
-	return last, false
+	return now, false
 }
 
-// shown is the card of a screen the browser build shows: opened through at where the screen opens at itself, and
-// reached by the map's keys from the main menu otherwise.
-func shown(t *testing.T, id, opens string, keys []string) (string, bool) {
+// shown opens a screen of the browser build and hands back the screen where it showed its trail, and whether it did:
+// opened through at where the screen opens at itself, and reached by the map's ways from the main menu otherwise, each
+// screen on the way showing its own trail before the next keys go in.
+func shown(t *testing.T, id, opens string, way []hop, trails map[string]string) (string, bool) {
 	t.Helper()
 	term := &terminal{}
 	write := js.FuncOf(term.write)
 	defer write.Release()
 	options := map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write}
+	first := menu.MainScreen
 	// Open at the screen itself where it opens there
 	if opens == "" {
-		options["at"], keys = id, nil
+		options["at"], first, way = id, id, nil
 	}
 	session := api().Call("start", js.ValueOf(options))
 	ended := watched(session.Get("done"))
-	term.settle()
-	// Press every key of the way to the screen
-	for _, k := range keys {
-		session.Call("input", pressed(k))
-		term.settle()
+	card, ok := term.reached("", trails[first])
+	// Take every way on to the screen, each once the screen before it shows
+	for _, h := range way {
+		// Stop at a screen that never showed
+		if !ok {
+			break
+		}
+		// Press every key of the way
+		for _, k := range h.keys {
+			session.Call("input", pressed(k))
+		}
+		card, ok = term.reached(card, trails[h.next])
 	}
-	card, ok := term.settle()
 	session.Call("input", "\x03")
 	// Report a menu that fails to open or to leave
 	if err := <-ended; err != nil {
@@ -291,9 +292,15 @@ type mapped struct {
 	} `json:"options"`
 }
 
-// shortest is the keys of the shortest way from the main menu to every screen, going only forward.
-func shortest(nodes map[string]mapped) map[string][]string {
-	out := map[string][]string{menu.MainScreen: nil}
+// hop is one way from a screen to the next: the keys it takes and the screen it leads to.
+type hop struct {
+	keys []string
+	next string
+}
+
+// shortest is the hops of the shortest way from the main menu to every screen, going only forward.
+func shortest(nodes map[string]mapped) map[string][]hop {
+	out := map[string][]hop{menu.MainScreen: nil}
 	queue := []string{menu.MainScreen}
 	// Visit the screens nearest first
 	for len(queue) > 0 {
@@ -305,7 +312,7 @@ func shortest(nodes map[string]mapped) map[string][]string {
 			if _, seen := out[e.Next]; e.Back || seen {
 				continue
 			}
-			out[e.Next] = append(slices.Clone(out[at]), e.Keys...)
+			out[e.Next] = append(slices.Clone(out[at]), hop{keys: e.Keys, next: e.Next})
 			queue = append(queue, e.Next)
 		}
 	}
@@ -313,7 +320,7 @@ func shortest(nodes map[string]mapped) map[string][]string {
 }
 
 // The browser build opens every screen of the home it keeps beside a machine home, each through at or by the map's
-// keys on a home seeded from the fixtures, and shows the menu there until the user leaves.
+// keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	// Take a typed line for every placeholder
 	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "typed": "<name>"} {
@@ -332,8 +339,22 @@ func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+	data, err = os.ReadFile(filepath.Join("testdata", "trails.json"))
+	// Stop on trails that fail to read
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	var trails map[string]string
+	// Stop on trails that fail to decode
+	if err := json.Unmarshal(data, &trails); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
 	served(t)
 	nodes := m.States[browserHome]
+	// Require the trail of every screen
+	if got, want := slices.Sorted(maps.Keys(trails)), slices.Sorted(maps.Keys(nodes)); !slices.Equal(got, want) {
+		t.Fatalf("Setup: trails of %v, want the screens %v", got, want)
+	}
 	ways := shortest(nodes)
 	fresh := true
 	// Open every screen of the home in the order of the names
@@ -343,11 +364,11 @@ func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 			seeded(t)
 		}
 		n := nodes[id]
-		card, ok := shown(t, id, n.Opens, ways[id])
+		card, ok := shown(t, id, n.Opens, ways[id], trails)
 
-		// Require a screen that settles under the menu's header
-		if !ok || !strings.HasPrefix(ansi.Strip(card), "o3s") {
-			t.Errorf("%s: want a settled screen of the menu, got:\n%s", id, card)
+		// Require the screen under its own trail
+		if !ok {
+			t.Errorf("%s: want the screen under the trail %q, got:\n%s", id, trails[id], card)
 		}
 		fresh = n.Opens == menu.Runs
 	}

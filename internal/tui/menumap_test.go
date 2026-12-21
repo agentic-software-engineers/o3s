@@ -23,6 +23,13 @@ var docsMenu = filepath.Join("..", "..", "docs", "menu.json")
 // docsScreens is the file that holds every screen of the map on the home the docs show, as the terminal shows it.
 var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
 
+// browserTrails is the trail every screen of the browser's home shows, which the browser build's check requires of
+// the screens it opens.
+var browserTrails = filepath.Join("..", "..", "cmd", "o3s-web", "testdata", "trails.json")
+
+// browserHome is the home of the map that stands for the browser's home beside a machine home.
+const browserHome = "on-machine"
+
 // docsPaths is the index of the ways that open the menu at each screen, which the program embeds.
 var docsPaths = filepath.Join("..", "..", "docs", "paths.json")
 
@@ -131,7 +138,7 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 		typedFor[word] = lines[0]
 	}
 	states := menuMap(t)
-	screens := map[string]string{}
+	screens, trails := map[string]string{}, map[string]string{}
 	// Replay every screen of every home
 	for _, h := range menutest.Homes() {
 		nodes := states[h.Name]
@@ -146,6 +153,11 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 					screens[id] = screentest.Card(usualWidth, usualHeight, screentest.Frame(m.View().Content))
 				}
 
+				// Keep the trail of the browser's home
+				if h.Name == browserHome {
+					trails[id] = stripped(m.trail())
+				}
+
 				// Require a screen of the node's kind and role
 				switch {
 				case n.Kind == "command" && m.state != done:
@@ -157,6 +169,7 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 		}
 	}
 	requireDocs(t, docsScreens, screens)
+	requireDocs(t, browserTrails, trails)
 }
 
 // shortest is the keys of the shortest way from the main menu to every screen, going only forward.
