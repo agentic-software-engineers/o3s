@@ -21,14 +21,13 @@ var ErrNoSnapshot = errors.New("stays outside the page's snapshot of the stores"
 const snapshotFile = "devcontainer-collection.json"
 
 // snapshot reads a store's collection from the snapshot at an address, which holds each store's collection as the
-// store publishes it, and hands back its features in id order.
+// store publishes it, below the store's name as the home writes it, and hands back its features in id order.
 func snapshot(ctx context.Context, base, store string) ([]Feature, error) {
-	repo, err := name.NewRepository(store)
-	// Hand back a store name that fails to parse, which keeps the store's path below the snapshot
-	if err != nil {
+	// Hand back a store that names no valid reference, whose path parts then hold no step up
+	if _, err := name.NewRepository(store); err != nil {
 		return nil, err
 	}
-	at, err := url.JoinPath(base, repo.Name(), snapshotFile) //nolint:gosec // a parsed store name holds no step up
+	at, err := url.JoinPath(base, store, snapshotFile) //nolint:gosec // a valid reference holds no step up
 	// Hand back a snapshot address that fails to parse
 	if err != nil {
 		return nil, err

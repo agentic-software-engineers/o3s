@@ -58,3 +58,29 @@ func TestCollectionNamesAStoreTheSnapshotLacks(t *testing.T) {
 		t.Errorf("Collection(%s) = %v, want %v", fixture.AbsentStore, err, registry.ErrNoSnapshot)
 	}
 }
+
+// A store named without its registry's host reads from the snapshot under its name as written, as the site keeps it.
+func TestCollectionReadsAShortStoreUnderItsNameAsWritten(t *testing.T) {
+	collection := fmt.Sprintf(`{"features": [{"id": %q}]}`, fixture.Feature)
+	t.Setenv(registry.SnapshotEnv, aSnapshot(t, fixture.ShortStore, collection))
+
+	got, err := registry.Collection(t.Context(), fixture.ShortStore)
+
+	// Require the store's features from the path that keeps its name
+	if diff := cmp.Diff([]registry.Feature{{ID: fixture.Feature}}, got); err != nil || diff != "" {
+		t.Errorf("Collection(%s) = %v, mismatch (-want +got):\n%s", fixture.ShortStore, err, diff)
+	}
+}
+
+// A store whose name steps up out of its path stays out of the snapshot, so a read keeps below the snapshot's address.
+func TestCollectionTurnsAwayAStoreThatStepsUp(t *testing.T) {
+	t.Setenv(registry.SnapshotEnv, aSnapshot(t, fixture.Store, `{"features": []}`))
+	store := fixture.Store + "/../" + fixture.Feature
+
+	_, err := registry.Collection(t.Context(), store)
+
+	// Require the store turned away
+	if err == nil {
+		t.Errorf("Collection(%s) = nil, want the name turned away", store)
+	}
+}
