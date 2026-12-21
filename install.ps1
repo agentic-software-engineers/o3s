@@ -3,29 +3,34 @@
 #
 # SYNOPSIS
 #        irm https://github.com/agentic-software-engineers/o3s/releases/latest/download/install.ps1 | iex
-#        & ([scriptblock]::Create((irm <release>/install.ps1))) [-Version <X.Y.Z[-rc.N]>] [-NoPathUpdate]
+#        & ([scriptblock]::Create((irm <release>/install.ps1))) [-Rc | -Version <X.Y.Z[-rc.N]>] [-NoPathUpdate]
 #
 # DESCRIPTION
 #        Downloads the o3s binary of a release for this machine's architecture and o3sw, the windowless
 #        launcher Task Scheduler starts the home's host process through, checks both against the
-#        release's checksums, installs them side by side to %LOCALAPPDATA%\o3s\bin, puts that folder on
-#        the user's PATH, and names the command that verifies their build attestation by hand. Takes the
-#        latest stable release, and -Version a given release. A program that runs during the install, such
-#        as a home's host process, moves aside and keeps its release until it restarts. Every home runs
-#        in its VM on Windows' own Hyper-V, whose guest brings the devcontainer CLI, so the binaries are
-#        all this machine needs.
+#        release's checksums, installs them side by side to %LOCALAPPDATA%\o3s\bin under the binary's
+#        channel name, puts that folder on the user's PATH, and names the command that verifies their
+#        build attestation by hand. The latest stable release goes to o3s.exe. -Rc takes the newest
+#        release, release candidates included, as o3s-rc.exe, and -Version a given release as
+#        o3s-<version>.exe. Each updates within its channel, and every channel shares the launcher. A
+#        program that runs during the install, such as a home's host process, moves aside and keeps its
+#        release until it restarts. Every home runs in its VM on Windows' own Hyper-V, whose guest brings
+#        the devcontainer CLI, so the binaries are all this machine needs.
 #
 # ENVIRONMENT
 #        O3S_INSTALL_DIR             where the binaries go (default: %LOCALAPPDATA%\o3s\bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
+#        O3S_RELEASES_FEED           the releases feed -Rc reads (default: GitHub's releases.atom)
 #
 # SEE ALSO
 #        install.sh, o3s init, .github/workflows/publish.yaml
 param(
-	# The release to install, the latest stable release where it stays empty
-	[string]$Version = '',
 	# Leave the user's PATH as it is
-	[switch]$NoPathUpdate
+	[switch]$NoPathUpdate,
+	# Take the newest release, release candidates included, as o3s-rc.exe
+	[switch]$Rc,
+	# The release to install as o3s-<version>.exe, the latest stable release as o3s.exe where it stays empty
+	[string]$Version = ''
 )
 
 # Get-UserPath reads the user's PATH from the registry with its variables unexpanded, as the user holds it.
@@ -114,10 +119,47 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
 	[O3s.Environment]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) | Out-Null
 }
 
+# Select-HighestRelease picks the highest release among versions, as o3s update does: a release names three numbers and
+# a release candidate's -rc.N where it is one, ranks by semver, and stands above its candidates.
+function Select-HighestRelease {
+	param([string[]]$Versions)
+	$best = ''
+	$top = $null
+	# Rank every version that names a release
+	foreach ($candidate in $Versions) {
+		# Pass over a version outside the releases
+		if ($candidate -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$') {
+			continue
+		}
+		$rc = [decimal]0
+		# Read the candidate's number where the version is one
+		if ($Matches[5]) {
+			$rc = [decimal]$Matches[5]
+		}
+		$key = @([decimal]$Matches[1], [decimal]$Matches[2], [decimal]$Matches[3], [decimal](-not $Matches[4]), $rc)
+		$i = 0
+		# Find the first number that differs from the highest so far
+		while ($null -ne $top -and $i -lt 5 -and $key[$i] -eq $top[$i]) {
+			$i++
+		}
+		# Take the version as the highest where it is the first or ranks above
+		if ($null -eq $top -or ($i -lt 5 -and $key[$i] -gt $top[$i])) {
+			$best = $candidate
+			$top = $key
+		}
+	}
+	return $best
+}
+
 # Install-Release installs the binaries of a release, apart from the session that runs the script.
 function Install-Release {
-	param([string]$Version, [switch]$NoPathUpdate)
+	param([switch]$NoPathUpdate, [switch]$Rc, [string]$Version)
 	$ErrorActionPreference = 'Stop'
+
+	# Turn away a call that names both the candidates' channel and a given release
+	if ($Rc -and $Version) {
+		throw 'install.ps1: -Rc takes the newest release and -Version a given one, so name one of them'
+	}
 
 	$repo = 'agentic-software-engineers/o3s'
 	$signer = "$repo/.github/workflows/publish.yaml"
@@ -135,18 +177,46 @@ function Install-Release {
 	}
 	$assets = @("o3s-windows-$arch.exe", "o3sw-windows-$arch.exe")
 
-	$base = "https://github.com/$repo/releases/latest/download"
-	# Take the release the user named
+	# Offer TLS 1.2 where the runtime picks from a list of its own, as Windows PowerShell does, over the system's choice
+	if ([Net.ServicePointManager]::SecurityProtocol -ne [Net.SecurityProtocolType]::SystemDefault) {
+		[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+	}
+	$Version = $Version.TrimStart('v')
+	$binary = 'o3s.exe'
+	# Name a pinned binary after the release it keeps
 	if ($Version) {
-		$base = "https://github.com/$repo/releases/download/v$($Version.TrimStart('v'))"
+		$binary = "o3s-$Version.exe"
+	}
+	# Take the newest release from the releases feed for the candidates' channel
+	if ($Rc) {
+		$feed = "https://github.com/$repo/releases.atom"
+		# Read the feed from where the environment points, a mirror or a test
+		if ($env:O3S_RELEASES_FEED) {
+			$feed = $env:O3S_RELEASES_FEED
+		}
+		# Name the feed that failed to load
+		try {
+			$atom = (New-Object Net.WebClient).DownloadString($feed)
+		} catch {
+			throw "install.ps1: failed to read the releases feed $feed"
+		}
+		$Version = Select-HighestRelease ([regex]::Matches($atom, 'releases/tag/v([^"]+)') | ForEach-Object { $_.Groups[1].Value })
+		# Stop where the feed names no release
+		if (-not $Version) {
+			throw "install.ps1: the releases feed $feed names no release"
+		}
+		$binary = 'o3s-rc.exe'
+		Write-Output "Taking the newest release, $Version"
+	}
+
+	$base = "https://github.com/$repo/releases/latest/download"
+	# Take the release the user named or the feed led to
+	if ($Version) {
+		$base = "https://github.com/$repo/releases/download/v$Version"
 	}
 	# Take the files from where the environment points, a mirror or a test
 	if ($env:O3S_RELEASE_URL) {
 		$base = $env:O3S_RELEASE_URL.TrimEnd('/')
-	}
-	# Offer TLS 1.2 where the runtime picks from a list of its own, as Windows PowerShell does, over the system's choice
-	if ([Net.ServicePointManager]::SecurityProtocol -ne [Net.SecurityProtocolType]::SystemDefault) {
-		[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 	}
 
 	$tmp = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
@@ -191,7 +261,7 @@ function Install-Release {
 			$dir = Join-Path $env:LOCALAPPDATA 'o3s\bin'
 		}
 		New-Item -ItemType Directory -Force -Path $dir | Out-Null
-		$o3s = Join-Path $dir 'o3s.exe'
+		$o3s = Join-Path $dir $binary
 		$o3sw = Join-Path $dir 'o3sw.exe'
 		$held = @(Install-Program (Join-Path $tmp $assets[0]) $o3s) + @(Install-Program (Join-Path $tmp $assets[1]) $o3sw) | Where-Object { $_ }
 	} finally {
@@ -224,7 +294,7 @@ function Install-Release {
 	}
 
 	Write-Output ''
-	Write-Output 'Next: o3s init'
+	Write-Output "Next: $([IO.Path]::GetFileNameWithoutExtension($binary)) init"
 }
 
-Install-Release -Version $Version -NoPathUpdate:$NoPathUpdate
+Install-Release -NoPathUpdate:$NoPathUpdate -Rc:$Rc -Version $Version

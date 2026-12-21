@@ -25,7 +25,7 @@ const script = "../../install.sh"
 const stub = "#!/bin/sh\necho o3s version " + fixture.Version + "\n"
 
 // tools are the commands install.sh may use beyond the ones a test fakes.
-var tools = []string{"sh", "curl", "sha256sum", "mktemp", "install", "rm", "mkdir", "grep", "cat", "ln", "head", "sed", "tar", "tr", "dirname"}
+var tools = []string{"awk", "cat", "curl", "dirname", "grep", "head", "install", "ln", "mkdir", "mktemp", "rm", "sed", "sh", "sha256sum", "tar", "tr"}
 
 // feed is a releases feed whose newest entry is a release candidate.
 const feed = `<feed>
@@ -37,6 +37,12 @@ const feed = `<feed>
 // aRelease serves a release holding the stub for Linux and macOS on amd64 and arm64, and checksums that match it until
 // tampered with.
 func aRelease(t *testing.T, tampered bool) string {
+	t.Helper()
+	return aReleaseListedIn(t, tampered, feed)
+}
+
+// aReleaseListedIn serves a release as aRelease does, beside a releases feed of the test's own.
+func aReleaseListedIn(t *testing.T, tampered bool, feed string) string {
 	t.Helper()
 	dir := t.TempDir()
 	sum := sha256.Sum256([]byte(stub))
@@ -288,6 +294,47 @@ func TestInstallNamesTheChannelsBinary(t *testing.T) {
 		if !strings.Contains(out, tt.mentioning) {
 			t.Errorf("install.sh %v output lacks %q:\n%s", tt.args, tt.mentioning, out)
 		}
+	}
+}
+
+// unordered is a releases feed whose first entry falls below a release after it, as a patch published after a release
+// candidate leaves it, with a stray tag among them.
+const unordered = `<feed>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.Version + `"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/nightly"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.NextCandidate + `"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.Candidate + `"/>
+</feed>
+`
+
+// --rc takes the highest release in the feed by semver, whatever the feed's order, as o3s update does.
+func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
+	h := aHost(t, "Linux", "x86_64", map[string]string{})
+
+	out, err := h.run(t, aReleaseListedIn(t, false, unordered), "--rc", "--no-devcontainer")
+
+	// Require the highest release taken
+	if err != nil || !strings.Contains(out, "Taking the newest release, "+fixture.NextCandidate+"\n") {
+		t.Errorf("install.sh --rc = %v, want %s taken\n%s", err, fixture.NextCandidate, out)
+	}
+}
+
+// beside is a releases feed that lists a release candidate before the release it leads to.
+const beside = `<feed>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.NextCandidate + `"/>
+<link href="https://github.com/agentic-software-engineers/o3s/releases/tag/v` + fixture.NewerVersion + `"/>
+</feed>
+`
+
+// --rc takes a release over its own candidate, which ranks below it by semver.
+func TestInstallTakesTheReleaseOverItsCandidate(t *testing.T) {
+	h := aHost(t, "Linux", "x86_64", map[string]string{})
+
+	out, err := h.run(t, aReleaseListedIn(t, false, beside), "--rc", "--no-devcontainer")
+
+	// Require the release taken
+	if err != nil || !strings.Contains(out, "Taking the newest release, "+fixture.NewerVersion+"\n") {
+		t.Errorf("install.sh --rc = %v, want %s taken\n%s", err, fixture.NewerVersion, out)
 	}
 }
 
