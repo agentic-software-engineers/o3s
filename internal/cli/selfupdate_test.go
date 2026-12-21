@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // binaryAt stands in for the o3s binary of a release.
@@ -74,6 +75,14 @@ func aRunningBinary(t *testing.T, at, name string) (string, *[]string) {
 	return path, &restarted
 }
 
+// aWindowsHost plays a Windows host on amd64 until the test ends.
+func aWindowsHost(t *testing.T) {
+	t.Helper()
+	old := platform
+	t.Cleanup(func() { platform = old })
+	platform = release.Platform{OS: "windows", Arch: "amd64"}
+}
+
 // contents reads a file, or names that it is missing.
 func contents(path string) string {
 	data, err := os.ReadFile(path)
@@ -93,6 +102,7 @@ func TestSelfUpdateFollowsTheChannel(t *testing.T) {
 		{"latest moves to the newest stable", "o3s-latest", fixture.Version, fixture.NewerVersion, fixture.NewerVersion, []string{fixture.FurtherCandidate}},
 		{"rc moves to the next rc", "o3s-rc", fixture.Candidate, fixture.Version, fixture.NextCandidate, []string{fixture.NextCandidate}},
 		{"rc moves to the stable it leads to", "o3s-rc", fixture.NextCandidate, fixture.NewerVersion, fixture.NewerVersion, []string{fixture.NextCandidate}},
+		{"rc.exe moves to the next rc", "o3s-rc.exe", fixture.Candidate, fixture.Version, fixture.NextCandidate, []string{fixture.NextCandidate}},
 	}
 	// Update every channel
 	for _, tt := range tests {
@@ -195,5 +205,25 @@ func TestSelfUpdateGoesOnToTheHome(t *testing.T) {
 		if strings.TrimSpace(out.String()) != tt.note {
 			t.Errorf("%s: selfUpdate() output = %q, want %q", tt.name, out.String(), tt.note)
 		}
+	}
+}
+
+// A pinned Windows binary stays at its version and names the Windows installer's way to another release.
+func TestSelfUpdateNamesTheWindowsInstallerForAPinnedBinary(t *testing.T) {
+	aWindowsHost(t)
+	aReleasePage(t, fixture.NewerVersion)
+	path, restarted := aRunningBinary(t, fixture.Version, "o3s-"+fixture.Version+".exe")
+	var out strings.Builder
+
+	done, err := selfUpdate(t.Context(), strings.NewReader(""), &out, &out, true, []string{})
+
+	// Require the binary left as it was
+	if err != nil || done || *restarted != nil || contents(path) != "old" {
+		t.Errorf("selfUpdate() = %v, %v, restarted %q, want to go on", done, err, *restarted)
+	}
+	want := fmt.Sprintf("o3s-%s stays at %s, install another with install.ps1 -Version <X.Y.Z>", fixture.Version, fixture.Version)
+	// Require the Windows installer's note
+	if strings.TrimSpace(out.String()) != want {
+		t.Errorf("selfUpdate() output = %q, want %q", out.String(), want)
 	}
 }
