@@ -223,9 +223,13 @@ func TestReplaceSwapsTheBinary(t *testing.T) {
 	}
 	data, _ := os.ReadFile(old)
 	info, _ := os.Stat(old)
-	// Require the new binary in place, executable
-	if string(data) != binary || info.Mode().Perm() != 0o755 {
-		t.Errorf("Replace() left %q with mode %v, want the new binary with 0755", data, info.Mode().Perm())
+	// Require the new binary in place
+	if string(data) != binary {
+		t.Errorf("Replace() left %q, want the new binary", data)
+	}
+	// Require it executable where the system keeps a mode for it
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
+		t.Errorf("Replace() left mode %v, want 0755", info.Mode().Perm())
 	}
 }
 

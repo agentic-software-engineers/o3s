@@ -109,7 +109,7 @@ jobs:
 
   install-windows:
     # install o3s with install.ps1 on Windows from a release the test serves, through the Windows PowerShell a fresh
-    # Windows runs it with
+    # Windows runs it with, and swap a running binary as an update does
     runs-on: windows-2025
     steps:
       # keep LF endings, so the checkout matches the other runners
@@ -131,6 +131,10 @@ jobs:
       # run the installer's tests, which build o3s and its launcher and install them the way a user does
       - name: Run the installer's tests
         run: go test -count=1 -v ./test/installps1/...
+
+      # run the release's tests, which swap a binary while it runs, as an update on Windows does
+      - name: Run the release's tests
+        run: go test -count=1 -v ./internal/release/...
 
   goreleaser-sign:
     # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the

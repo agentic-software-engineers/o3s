@@ -3,12 +3,14 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +27,7 @@ func binaryAt(version string) string {
 // aReleasePage serves releases: the stable one /latest names, and every version the feed lists, each with its binary and checksums.
 func aReleasePage(t *testing.T, stable string, versions ...string) {
 	t.Helper()
-	asset := "o3s-" + runtime.GOOS + "-" + runtime.GOARCH
+	asset := release.HostAsset()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /o3s/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/o3s/releases/tag/v"+stable, http.StatusFound)
@@ -225,5 +227,60 @@ func TestSelfUpdateNamesTheWindowsInstallerForAPinnedBinary(t *testing.T) {
 	// Require the Windows installer's note
 	if strings.TrimSpace(out.String()) != want {
 		t.Errorf("selfUpdate() output = %q, want %q", out.String(), want)
+	}
+}
+
+// A Windows host on o3s-rc.exe takes the next release candidate and swaps its running binary, leaving the folder with
+// the binary alone, and hands the rest of the update to the new binary.
+func TestSelfUpdateOnWindowsTakesTheNextCandidate(t *testing.T) {
+	aWindowsHost(t)
+	aReleasePage(t, fixture.Version, fixture.NextCandidate)
+	path, restarted := aRunningBinary(t, fixture.Candidate, "o3s-rc.exe")
+	var out strings.Builder
+
+	done, err := selfUpdate(t.Context(), strings.NewReader(""), &out, &out, true, []string{"stack"})
+
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	// Require the next candidate in place, alone in its folder
+	if err != nil || !done || contents(path) != binaryAt(fixture.NextCandidate) || len(entries) != 1 {
+		t.Errorf("selfUpdate() = %v, %v, binary %q, %d files, want %s alone\n%s", done, err, contents(path), len(entries), fixture.NextCandidate, out.String())
+	}
+	// Require the new binary to take over the rest of the update
+	if want := []string{path, "update", "stack", "--yes"}; !slices.Equal(*restarted, want) {
+		t.Errorf("restarted as %q, want %q", *restarted, want)
+	}
+}
+
+// Windows, which lacks exec, runs the new binary as a child and ends with the child's exit code.
+func TestRestartOnWindowsHandsBackTheChildsExitCode(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	// Leave the check to a machine with a shell to play the child
+	if err != nil {
+		t.Skip("the child plays its exit code through sh")
+	}
+
+	err = restarter(release.Platform{OS: "windows", Arch: "amd64"})(sh, []string{sh, "-c", "exit 3"})
+
+	// Require the child's exit code as the process's own
+	if exit, ok := errors.AsType[errExit](err); !ok || exit.code != 3 {
+		t.Errorf("restart = %v, want exit code 3", err)
+	}
+}
+
+// Each run on Windows removes the binary an earlier update moved aside, which the process that ran it no longer holds.
+func TestRunRemovesTheBinaryAnEarlierUpdateMovedAside(t *testing.T) {
+	aWindowsHost(t)
+	path, _ := aRunningBinary(t, fixture.Version, "o3s.exe")
+	old := filepath.Join(filepath.Dir(path), ".o3s.exe.old")
+	// Stop when the old binary stays unwritten
+	if err := os.WriteFile(old, []byte("old"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	status := Run(t.Context(), []string{"--version"}, Streams{In: strings.NewReader(""), Out: io.Discard, Err: io.Discard})
+
+	// Require the run to succeed with the old binary gone
+	if _, err := os.Lstat(old); status != 0 || err == nil {
+		t.Errorf("Run(--version) = %d, old binary %v, want it removed", status, err)
 	}
 }

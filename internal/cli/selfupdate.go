@@ -2,9 +2,12 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"syscall"
 
@@ -22,11 +25,40 @@ var (
 		}
 		return filepath.EvalSymlinks(path)
 	}
-	// restartAs turns the running process into another binary, which carries the update on.
+	// restartAs hands the running process on to another binary, which carries the update on.
 	restartAs = func(path string, args []string) error {
-		return syscall.Exec(path, args, os.Environ())
+		return restarter(release.Host)(path, args)
 	}
 )
+
+// restarter is how a platform hands the running process on to another binary: Windows, which lacks exec, runs it as a
+// child, and every other system turns the process into it.
+func restarter(p release.Platform) func(path string, args []string) error {
+	// Run the binary as a child where the system lacks exec
+	if p.Windows() {
+		return runAsChild
+	}
+	return func(path string, args []string) error {
+		return syscall.Exec(path, args, os.Environ())
+	}
+}
+
+// runAsChild runs another binary on the process's own streams until it ends and hands back its exit code. The child
+// alone answers a terminal's interrupt, as go run leaves it to the program it runs.
+func runAsChild(path string, args []string) error {
+	cmd := exec.CommandContext(context.Background(), path)
+	cmd.Args = args
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	defer signal.Stop(interrupts)
+	err := cmd.Run()
+	// Hand back the code of a child that ran and ended with a failure, which printed its own
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return errExit{code: exit.ExitCode()}
+	}
+	return err
+}
 
 // selfUpdate brings the binary to the newest release of its channel and hands the parts of the update left to it, and
 // reports whether it did. It ends with the binary where the rest is empty.
