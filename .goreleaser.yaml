@@ -3,11 +3,12 @@
 #        .goreleaser.yaml — the o3s binaries every release publishes
 #
 # DESCRIPTION
-#        Builds the CLI for Linux and macOS on amd64 and arm64 as plain binaries, and the menu for
-#        the browser as o3s-web.wasm with the toolchain's wasm_exec.js, the o3s-web.js module that
-#        starts it on the page's files, and its o3s-web.json manifest, lists them all in
-#        checksums.txt, and attaches them to the release that release-please creates with its notes.
-#        Runs on macOS, which builds and signs the macOS binaries.
+#        Builds the CLI for Linux, macOS and Windows on amd64 and arm64, and the windowless launcher
+#        Windows starts the home's host process through, as plain binaries, and the menu for the
+#        browser as o3s-web.wasm with the toolchain's wasm_exec.js, the o3s-web.js module that starts
+#        it on the page's files, and its o3s-web.json manifest, lists them all in checksums.txt, and
+#        attaches them to the release that release-please creates with its notes. Runs on macOS,
+#        which builds and signs the macOS binaries.
 #
 # SEE ALSO
 #        .github/workflows/publish.yaml, .github/release-please/config.json
@@ -57,6 +58,41 @@ builds:
       post:
         - codesign --force --entitlements vz.entitlements --sign - "{{ .Path }}"
 
+  # The CLI for Windows, whose HCS runs a home's VM natively, built like the Linux one
+  - id: o3s-windows
+    main: ./cmd/o3s
+    binary: o3s
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+      - -X main.bridgeDigest={{ envOrDefault "O3S_BRIDGE_DIGEST" "" }}
+      - -X main.nriDigest={{ envOrDefault "O3S_NRI_DIGEST" "" }}
+
+  # The launcher Task Scheduler starts the home's host process through on Windows, a GUI program so no console window
+  # opens at logon, which the installer lays beside the CLI
+  - id: o3sw
+    main: ./cmd/o3sw
+    binary: o3sw
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -H=windowsgui
+
   # The menu for the browser, which a page starts through the API its manifest names, naming the version it was
   # released at
   - id: o3s-web
@@ -74,10 +110,11 @@ builds:
       - -s -w -X main.version={{ .Version }}
 
 archives:
-  # Each binary of the CLI as it is, named after the platform it runs on
-  - ids: [o3s, o3s-darwin]
+  # Each binary of the CLI and the launcher as it is, named after the program and the platform it runs on, with .exe on
+  # Windows
+  - ids: [o3s, o3s-darwin, o3s-windows, o3sw]
     formats: [binary]
-    name_template: "o3s-{{ .Os }}-{{ .Arch }}"
+    name_template: "{{ .Binary }}-{{ .Os }}-{{ .Arch }}"
 
   # The menu for the browser as it is, under the one name a page loads it by, o3s-web.wasm
   - id: o3s-web
