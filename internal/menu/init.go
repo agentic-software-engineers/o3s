@@ -8,7 +8,7 @@ func initDialog(h Home, a Answers) (Question, bool) {
 	if h.OnMachine {
 		where = ", its files kept here and its VM left to a machine home"
 	}
-	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Summary: "Creates the o3s home " + h.Name + where, Default: []string{yes}})
+	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Summary: "Creates the o3s home " + h.Name + where, Default: []string{yes}})
 }
 
 // initPlan makes the home inside its VM once the user confirms, handing the answer on so init is done asking.

@@ -113,6 +113,8 @@ type Question struct {
 	Key   string
 	Kind  Kind
 	Title string
+	// Role names in a short noun the part the screen plays, the same in every home.
+	Role string
 	// About says in one line what the question is about.
 	About   string
 	Options []Option
@@ -296,7 +298,7 @@ func mainMenu(h Home) Question {
 		{Value: "secret", Note: "values the proxy injects · " + secretCounts(h.Secrets)},
 		{Value: "update", Note: "the cli, the stack and the features"},
 	}
-	q := Question{Key: "do", Kind: Select, Title: "What do you want to do?"}
+	q := Question{Key: "do", Kind: Select, Title: "What do you want to do?", Role: "Opener"}
 	// Offer every group that works here
 	for _, e := range entries {
 		// Take a group that works where the menu runs
@@ -407,7 +409,7 @@ func confirmed(a Answers) bool {
 // apply asks to apply a change, showing it above the question and summing it up beside it. A change that takes
 // something away starts on the refusal.
 func apply(lines []string, summary string, removes bool) Question {
-	q := Question{Key: "apply", Kind: Confirm, Title: "Apply?", Preview: lines, Summary: summary, Default: []string{yes}}
+	q := Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Preview: lines, Summary: summary, Default: []string{yes}}
 	// Start a removal on the refusal, so Enter alone keeps everything
 	if removes {
 		q.Default = []string{"no"}
@@ -417,7 +419,7 @@ func apply(lines []string, summary string, removes bool) Question {
 
 // detail asks what to do with one row of a view, showing its facts above its actions.
 func detail(title string, facts []Fact, actions ...Option) Question {
-	return Question{Key: "action", Kind: Select, Title: title, Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
+	return Question{Key: "action", Kind: Select, Title: title, Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
 }
 
 // ask hands back a question until it is answered, and then ends the dialog.
