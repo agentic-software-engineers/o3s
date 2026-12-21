@@ -21,6 +21,9 @@ var docsMenu = filepath.Join("..", "..", "docs", "menu.json")
 // docsScreens is the file that holds every screen of the map on the home the docs show, as the terminal shows it.
 var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
 
+// docsPaths is the index of the ways that open the menu at each screen, which the program embeds.
+var docsPaths = filepath.Join("..", "..", "docs", "paths.json")
+
 // shownHome is the home whose screens the docs show.
 const shownHome = "running"
 
@@ -86,7 +89,9 @@ func menuMap(t *testing.T) map[string]map[string]menutest.Node {
 // The docs draw every screen of the menu on every home with the keys that lead on, so the site's map of screens
 // follows the menu as it is. Run the tests with -update to write the file afresh.
 func TestTheDocsDrawTheMenu(t *testing.T) {
-	requireDocs(t, docsMenu, map[string]any{"states": menuMap(t)})
+	states := menuMap(t)
+	requireDocs(t, docsMenu, map[string]any{"states": states})
+	requireDocs(t, docsPaths, menutest.Index(states))
 }
 
 // requireDocs requires a file of the docs to hold the value as JSON, and writes it afresh where the run asks for it

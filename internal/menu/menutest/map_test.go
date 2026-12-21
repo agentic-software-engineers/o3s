@@ -71,8 +71,8 @@ func TestEveryEdgeLeadsToAScreen(t *testing.T) {
 	}
 }
 
-// Every screen of the map opens from its path on its home: a screen at itself, and a done screen at the dialog's last
-// question, which the path's last answer fills in.
+// Every screen of the map opens from its path on its home: a screen at itself, and a done screen and one past typing
+// at a question before them, which leaves the home as it is.
 func TestEveryScreenOpensFromItsPath(t *testing.T) {
 	// Open every home at each of its screens
 	for _, h := range Homes() {
@@ -89,19 +89,16 @@ func TestEveryScreenOpensFromItsPath(t *testing.T) {
 				t.Errorf("%s: open at %s: %v", h.Name, id, err)
 				continue
 			}
-			_, done := menu.Next(h.Home, a)
-			// Require a done screen's path to finish its dialog, and one before its last answer to ask on
-			if n.Opens == menu.Runs {
-				_, doneBefore := menu.Next(h.Home, a[:len(a)-1])
-				// Name a done screen whose path ends elsewhere
-				if !done || doneBefore {
-					t.Errorf("%s: the path of %s finishes %v, and %v before its last answer", h.Name, id, done, doneBefore)
-				}
-				continue
-			}
-			// Require the screen the path leads to
-			if got := shownAt(h.Home, a); done || got != id {
-				t.Errorf("%s: open at %s shows %s, done %v", h.Name, id, got, done)
+			q, done := menu.Next(h.Home, a)
+			got := ShownAt(h.Home, a)
+			// Require the screen itself, or a question before it that asks on
+			switch {
+			case done:
+				t.Errorf("%s: the path of %s ends its dialog", h.Name, id)
+			case n.Opens == "" && got != id:
+				t.Errorf("%s: open at %s shows %s", h.Name, id, got)
+			case n.Opens == menu.Typing && !typing(q):
+				t.Errorf("%s: open at %s shows %s, want a question that takes typing", h.Name, id, got)
 			}
 		}
 	}
@@ -119,15 +116,4 @@ func TestAPathNamesTheRowTheHomeLacks(t *testing.T) {
 	if !errors.Is(err, menu.ErrNoRow) || !strings.Contains(err.Error(), "<secret>") {
 		t.Errorf("Replay(a secret's detail without secrets) = %v, want %v naming <secret>", err, menu.ErrNoRow)
 	}
-}
-
-// shownAt names the screen the menu shows after the answers, as the map names it.
-func shownAt(h menu.Home, a menu.Answers) string {
-	asked := make([]menu.Question, len(a))
-	// Ask every question the answers give
-	for i := range a {
-		asked[i], _ = menu.Next(h, a[:i])
-	}
-	q, _ := menu.Next(h, a)
-	return placeholders(h).Screen(a, asked, q)
 }

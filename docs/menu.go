@@ -3,7 +3,7 @@ package docs
 
 import _ "embed"
 
-// Menu is the map of every screen of the menu on every home, with the path that opens the menu at each.
+// Paths lists for every screen of the menu's map the ways that open the menu there, generated with docs/menu.json.
 //
-//go:embed menu.json
-var Menu []byte
+//go:embed paths.json
+var Paths []byte

@@ -1,11 +1,10 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 
 	"github.com/agentic-software-engineers/o3s/docs"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
@@ -15,40 +14,43 @@ import (
 // ErrNoScreen names a screen the menu's map lacks.
 var ErrNoScreen = errors.New("no screen of this name in the menu's map")
 
-// mapped is a screen of the menu's map as the program opens it: the path that leads there and how it opens.
-type mapped struct {
+// way is one way to open the menu at a screen of the map: the path of answers and how the screen opens from it.
+type way struct {
 	Path  menu.Answers `json:"path"`
 	Opens string       `json:"opens"`
 }
 
-// screenAt hands back the answers that open the menu at a screen of the map on the home, and the answer the screen
-// shows filled in. A done screen opens at its dialog's last question, so opening a screen leaves the home as it is.
-func screenAt(h menu.Home, name string) (menu.Answers, []string, error) {
-	var m struct {
-		States map[string]map[string]mapped `json:"states"`
+// screenAt hands back the answers that open the menu at a screen of the map on the home, taking the first way the
+// home's rows let the menu follow. A done screen and one past typing open at the question before them, so opening a
+// screen leaves the home as it is.
+func screenAt(h menu.Home, name string) (menu.Answers, error) {
+	var index map[string][]way
+	// Hand back an index that fails to read
+	if err := json.Unmarshal(docs.Paths, &index); err != nil {
+		return nil, err
 	}
-	// Hand back a map that fails to read
-	if err := json.Unmarshal(docs.Menu, &m); err != nil {
-		return nil, nil, err
+	ways := index[name]
+	// Name a screen the map lacks
+	if len(ways) == 0 {
+		return nil, fmt.Errorf("%w: %s", ErrNoScreen, name)
 	}
-	// Look for the screen in every state, in the order of their names
-	for _, state := range slices.Sorted(maps.Keys(m.States)) {
-		s, ok := m.States[state][name]
-		// Go on to the next state where this one lacks the screen
-		if !ok {
-			continue
-		}
-		// Leave a screen of a machine home to a machine home
-		if s.Opens == menu.Machine && h.OnMachine {
-			return nil, nil, fmt.Errorf("%s: %w", name, vm.ErrOnMachine)
-		}
-		path, fill := s.Path, []string(nil)
-		// Open a done screen at its dialog's last question with its answer filled in
-		if s.Opens == menu.Runs {
-			path, fill = path[:len(path)-1], path[len(path)-1].Values
-		}
-		a, err := menu.Replay(h, path)
-		return a, fill, err
+	// Leave a screen of a machine home to a machine home
+	if ways[0].Opens == menu.Machine && h.OnMachine {
+		return nil, fmt.Errorf("%s: %w", name, vm.ErrOnMachine)
 	}
-	return nil, nil, fmt.Errorf("%w: %s", ErrNoScreen, name)
+	var first error
+	// Take the first way the home lets the menu follow
+	for _, w := range ways {
+		a, err := menu.Replay(h, w.Path)
+		// Hand back a way the menu follows to a question
+		if err == nil {
+			// Take a way that ends at a question
+			if _, done := menu.Next(h, a); !done {
+				return a, nil
+			}
+			err = fmt.Errorf("%w: %s ends its dialog", menu.ErrOffPath, name)
+		}
+		first = cmp.Or(first, err)
+	}
+	return nil, first
 }

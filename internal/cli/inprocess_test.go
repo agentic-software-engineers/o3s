@@ -88,13 +88,13 @@ func TestMenuOpensAtTheScreenTheCallerNames(t *testing.T) {
 	}
 }
 
-// The menu opens at a done screen's last question with its answer filled in, and leaves the home as it is until the
-// user gives it.
+// The menu opens at a done screen's first question that takes typing, so the home stays as it is until the user types
+// a value of their own.
 func TestMenuOpensBeforeTheRunOfADoneScreen(t *testing.T) {
 	aHome(t)
 	before, _ := os.ReadFile(config.File)
 	in, typed := io.Pipe()
-	out := &shows{text: "Apply?", shown: make(chan struct{})}
+	out := &shows{text: "A name, a wildcard", shown: make(chan struct{})}
 	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 	go func() {
 		// Leave once the question shows, or once the menu had time enough to draw it
@@ -108,9 +108,9 @@ func TestMenuOpensBeforeTheRunOfADoneScreen(t *testing.T) {
 	err := cli.Menu(t.Context(), "firewall/Allowed/+add/done", options...)
 	after, _ := os.ReadFile(config.File)
 
-	// Require a clean leave from the question that applies the change, the home as it was
+	// Require a clean leave from the hosts to type, the home as it was
 	if err != nil || !out.has() || string(after) != string(before) {
-		t.Errorf("Menu(at the added host) = %v, home %s, output:\n%q\nwant a clean leave from Apply? and the home as it was", err, after, out.String())
+		t.Errorf("Menu(at the added host) = %v, home %s, output:\n%q\nwant a clean leave from the hosts to type and the home as it was", err, after, out.String())
 	}
 }
 

@@ -157,9 +157,12 @@ func (w Words) segment(q Question, values []string) string {
 
 // Ways a screen of the map opens from its path, beside opening at the screen itself.
 const (
-	// Runs marks a screen that shows once a dialog's commands ran, which opens at the dialog's last question with its
-	// answer filled in, so opening a screen leaves the home as it is.
+	// Runs marks a screen that shows once a dialog's commands ran, which opens at the dialog's first question that
+	// takes typing, or at its last question, so opening a screen leaves the home as it is.
 	Runs = "runs"
+	// Typing marks a screen past a question that takes typing, which opens at that question, so every value the
+	// dialog takes is the user's own.
+	Typing = "typing"
 	// Machine marks a screen that opens on a machine home alone.
 	Machine = "machine"
 )

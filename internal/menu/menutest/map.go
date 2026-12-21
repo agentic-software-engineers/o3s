@@ -18,11 +18,11 @@ type Node struct {
 	Title    string   `json:"title"`
 	Commands []string `json:"commands,omitempty"`
 	Options  []Edge   `json:"options"`
-	// Path are the answers that lead from the main menu to the screen, a row of the home as its placeholder and a
-	// typed line as typed.
-	Path menu.Answers `json:"path"`
-	// Opens names how the screen opens from its path where it opens elsewhere than at itself: menu.Runs and
-	// menu.Machine.
+	// Path are the answers that open the menu at the screen, or at the question before it that takes typing, each row
+	// of the home as its placeholder. The index of paths holds them apart from the map.
+	Path menu.Answers `json:"-"`
+	// Opens names how the screen opens from its path where it opens elsewhere than at itself: menu.Runs,
+	// menu.Typing and menu.Machine.
 	Opens string `json:"opens,omitempty"`
 }
 
@@ -75,7 +75,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	}
 	at := m.words.Screen(a, asked, q)
 	asked = append(slices.Clone(asked), q)
-	n := m.node(at, q, m.path(a, asked))
+	n := m.node(at, q, a, asked)
 	// Let Esc take a group's first screen back to the main menu
 	if len(a) == 1 {
 		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: menu.MainScreen, Back: true})
@@ -113,19 +113,30 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 }
 
 // node is the node drawn for a screen so far, or a fresh one for the question.
-func (m mapper) node(at string, q menu.Question, path menu.Answers) Node {
+func (m mapper) node(at string, q menu.Question, a menu.Answers, asked []menu.Question) Node {
 	// Go on with a node drawn before
 	if n, ok := m.nodes[at]; ok {
 		return n
 	}
-	return Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}, Path: path}
+	n := Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}}
+	n.Path, n.Opens = m.path(a, asked, len(a)), ""
+	// Open a screen past typing at the question that takes it
+	if len(n.Path) < len(a) {
+		n.Opens = menu.Typing
+	}
+	return n
 }
 
-// path are the answers with every row of the home a choice picks as its placeholder, and every other value as given.
-func (m mapper) path(a menu.Answers, asked []menu.Question) menu.Answers {
-	out := make(menu.Answers, len(a))
+// path are the first answers up to the end given, cut before the first question that takes typing, with every row of
+// the home a choice picks as its placeholder.
+func (m mapper) path(a menu.Answers, asked []menu.Question, end int) menu.Answers {
+	// Cut the path before the first question that takes typing
+	if i := slices.IndexFunc(asked[:end], typing); i >= 0 {
+		end = i
+	}
+	out := make(menu.Answers, end)
 	// Name every answer
-	for i, x := range a {
+	for i, x := range a[:end] {
 		out[i] = menu.Answer{Key: x.Key, Values: slices.Clone(x.Values)}
 		// Keep the values of a question without choices
 		if !menu.Choices(asked[i]) {
@@ -153,7 +164,7 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 	n, ok := m.nodes[edge.Next]
 	// Start the done screen, which opens at the dialog's last question
 	if !ok {
-		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: m.path(a, asked), Opens: menu.Runs}
+		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: m.path(a, asked, len(a)-1), Opens: menu.Runs}
 	}
 	// Name every command the run takes, each once
 	for _, c := range plan {
@@ -353,4 +364,66 @@ func MarkMachine(states map[string]map[string]Node) {
 			}
 		}
 	}
+}
+
+// typing reports whether a question takes a line the user types.
+func typing(q menu.Question) bool {
+	return q.Kind == menu.Input || q.Kind == menu.Hidden
+}
+
+// Entry is a way to open the menu at a screen: the path of answers and how the screen opens from it.
+type Entry struct {
+	Path  menu.Answers `json:"path"`
+	Opens string       `json:"opens,omitempty"`
+}
+
+// Index lists for every screen of the map each way that opens the menu there, those that pick more of the home's
+// rows first, so the home's own rows go before the dialogs that make new ones.
+func Index(states map[string]map[string]Node) map[string][]Entry {
+	out := map[string][]Entry{}
+	// Take the screens of every home
+	for _, nodes := range states {
+		// Take every screen's way in
+		for id, n := range nodes {
+			e := Entry{Path: n.Path, Opens: n.Opens}
+			// Keep every way once
+			if !slices.ContainsFunc(out[id], func(x Entry) bool { return fmt.Sprint(x) == fmt.Sprint(e) }) {
+				out[id] = append(out[id], e)
+			}
+		}
+	}
+	// Order every screen's ways
+	for _, entries := range out {
+		slices.SortFunc(entries, func(a, b Entry) int {
+			return cmp.Or(cmp.Compare(rows(b.Path), rows(a.Path)), cmp.Compare(fmt.Sprint(a), fmt.Sprint(b)))
+		})
+	}
+	return out
+}
+
+// rows counts the rows of the home a path picks by placeholder.
+func rows(path menu.Answers) int {
+	n := 0
+	// Count the placeholders of every answer
+	for _, x := range path {
+		// Count a value that stands as a placeholder
+		for _, v := range x.Values {
+			// Count a placeholder
+			if strings.HasPrefix(v, "<") && strings.HasSuffix(v, ">") {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// ShownAt names the screen the menu shows after the answers on the home, as the map names it.
+func ShownAt(h menu.Home, a menu.Answers) string {
+	asked := make([]menu.Question, len(a))
+	// Ask every question the answers give
+	for i := range a {
+		asked[i], _ = menu.Next(h, a[:i])
+	}
+	q, _ := menu.Next(h, a)
+	return placeholders(h).Screen(a, asked, q)
 }
