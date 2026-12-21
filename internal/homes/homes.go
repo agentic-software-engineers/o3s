@@ -34,6 +34,8 @@ var ErrUnknown = errors.New("no home named")
 
 // The engines that run a home's stack, by the names a record carries.
 const (
+	// Browser keeps the home's files in the browser and leaves its stack to a machine.
+	Browser = "browser"
 	// CloudHypervisor runs the home's stack in its VM on Linux.
 	CloudHypervisor = "cloud-hypervisor"
 	// HCS runs the home's stack in its VM on Windows, through the Host Compute Service.
