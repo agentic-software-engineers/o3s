@@ -26,8 +26,8 @@ var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
 // docsPaths is the index of the ways that open the menu at each screen, which the program embeds.
 var docsPaths = filepath.Join("..", "..", "docs", "paths.json")
 
-// shownHome is the home whose screens the native build records.
-const shownHome = screentest.NativeHome
+// shownHome is the home whose screens the docs show.
+const shownHome = "running"
 
 // pressed collects the keys the driver presses while a test records them.
 var pressed *[]tea.Msg
@@ -141,8 +141,8 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 				m, _ := onHome(t, h.Home, usualWidth, usualHeight)
 				m, _ = drive(m, replayed(keys)...)
 				n := nodes[id]
-				// Keep the card of the home the docs show where the native build records it
-				if h.Name == shownHome && screentest.Owner(n.Opens) == screentest.Native {
+				// Keep the card of the home the docs show
+				if h.Name == shownHome {
 					screens[id] = screentest.Card(usualWidth, usualHeight, screentest.Frame(m.View().Content))
 				}
 
@@ -156,17 +156,7 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 			})
 		}
 	}
-	opens := map[string]map[string]string{}
-	// Note how every screen of every home opens
-	for name, nodes := range states {
-		opens[name] = map[string]string{}
-		// Note how each screen opens
-		for id, n := range nodes {
-			opens[name][id] = n.Opens
-		}
-	}
-	shown := opens[shownHome]
-	screentest.RequireCards(t, docsScreens, screens, func(id string) bool { return screentest.Owner(shown[id]) == screentest.Native }, screentest.Shown(opens))
+	requireDocs(t, docsScreens, screens)
 }
 
 // shortest is the keys of the shortest way from the main menu to every screen, going only forward.
