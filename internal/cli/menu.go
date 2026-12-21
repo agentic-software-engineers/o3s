@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
@@ -61,6 +63,18 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		return err
 	}
 	return restartAs(self, []string{self})
+}
+
+// Menu shows the menu on the program the caller hands it, such as the input, the output and the size of a page that
+// embeds it, running each dialog's commands inside this process, until the user leaves.
+func Menu(ctx context.Context, options ...tea.ProgramOption) error {
+	cats := newCatalogs(ctx)
+	_, err := tui.Run(ctx, tui.Config{
+		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Runner:  InProcess(ctx),
+		Options: options,
+	})
+	return err
 }
 
 // onTheHome runs a command on the home --home names, which the working folder leaves open.
