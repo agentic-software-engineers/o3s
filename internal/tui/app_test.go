@@ -145,7 +145,7 @@ func TestAppStepsBackWithTheAnswer(t *testing.T) {
 }
 
 // Esc on the main menu and Ctrl+C anywhere leave.
-func TestAppLeaves(t *testing.T) {
+func TestEscAndCtrlCLeaveTheApp(t *testing.T) {
 	m, _ := anApp(t, nil)
 
 	_, escQuit := drive(m, esc)

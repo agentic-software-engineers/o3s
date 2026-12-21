@@ -12,14 +12,14 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
-// cageImage is the name a home's stack runs its cage under, outside a release.
-const cageImage = release.CageImage + ":latest"
+// CageImage is the name a home's stack runs its cage under, outside a release.
+const CageImage = release.CageImage + ":latest"
 
 // stackImages are the images a home's stack runs, outside a release, each built from its own Dockerfile: the cage and
 // the images it mounts its own tools from, in the order of their names.
 var stackImages = []struct{ name, dockerfile string }{
 	{release.BridgeImage + ":latest", "images/bridge/Dockerfile"},
-	{cageImage, "images/cage/Dockerfile"},
+	{CageImage, "images/cage/Dockerfile"},
 	{release.NRIImage + ":latest", "images/nri/Dockerfile"},
 }
 
@@ -140,7 +140,7 @@ func ACageIn(tb testing.TB, dir string) {
 func ACageImageInside(tb testing.TB, dir, cage string) {
 	tb.Helper()
 	script := `for _ in $(seq 60); do docker exec ` + cage + ` docker info >/dev/null 2>&1 && break; sleep 1; done; ` +
-		`docker save ` + cageImage + ` | docker exec -i ` + cage + ` docker load -q`
+		`docker save ` + CageImage + ` | docker exec -i ` + cage + ` docker load -q`
 	// Stop when the engine inside the cage fails to take the image
 	if out, err := O3sIn(tb, dir, "cage", "shell", "--vm", "--", "sh", "-c", script); err != nil {
 		tb.Fatalf("Setup: hand the cage image to the engine inside the cage: %v\n%s", err, out)

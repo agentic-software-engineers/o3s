@@ -24,6 +24,7 @@ func TestTrustGivesTheBundleAndEveryVariable(t *testing.T) {
 	}
 	// Require every trust variable on the bundle
 	for _, name := range trustVariables {
+		// Report a variable off the bundle
 		if got[name] != containerBundle {
 			t.Errorf("%s = %q, want %s", name, got[name], containerBundle)
 		}
@@ -36,6 +37,7 @@ func TestTrustKeepsAContainersOwnVariable(t *testing.T) {
 
 	// Require the adjustment to leave the variable alone
 	for _, kv := range adj.Env {
+		// Report an adjustment that sets the container's variable
 		if kv.Key == "SSL_CERT_FILE" {
 			t.Errorf("SSL_CERT_FILE set to %q, want the container's own kept", kv.Value)
 		}
@@ -48,6 +50,7 @@ func TestTrustTakesOverAVariableOnTheSystemBundle(t *testing.T) {
 
 	// Require the variable on the cage's bundle
 	for _, kv := range adj.Env {
+		// Pass once the adjustment points the variable at the bundle
 		if kv.Key == "SSL_CERT_FILE" && kv.Value == containerBundle {
 			return
 		}

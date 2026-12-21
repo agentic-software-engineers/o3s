@@ -142,9 +142,9 @@ func (h HCS) Start(ctx context.Context, name string) error {
 	}
 	// Leave a running VM as it is, and turn away one yet to be created
 	switch status {
-	case "Running":
+	case StatusRunning:
 		return nil
-	case "Absent":
+	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
 	dir := vmDir(name)
@@ -260,6 +260,7 @@ func watchStop(ctx context.Context, system hcsSystem) *stopWatch {
 		defer close(w.watching)
 		tick := time.NewTicker(pollInterval)
 		defer tick.Stop()
+		// Look at every tick until the VM stops or the watch ends
 		for {
 			// Wait for the next look, and end with the watch
 			select {
@@ -301,6 +302,7 @@ func serveSerial(id, user, log string) (io.Closer, error) {
 	// Copy each connection of the console into the log until the pipe closes
 	go func() {
 		defer f.Close()
+		// Take every connection until the pipe closes
 		for {
 			c, err := l.Accept()
 			// End once the pipe closes
@@ -337,7 +339,7 @@ func (HCS) Status(ctx context.Context, name string) (string, error) {
 	_, err := os.Stat(filepath.Join(dir, rootDisk))
 	// Name a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
-		return "Absent", nil
+		return StatusAbsent, nil
 	}
 	// Hand back a disk whose presence stays unknown
 	if err != nil {
@@ -346,7 +348,7 @@ func (HCS) Status(ctx context.Context, name string) (string, error) {
 	system, err := openSystem(systemID(name, dir))
 	// Name a VM whose compute system is gone
 	if isNotFound(err) {
-		return "Stopped", nil
+		return StatusStopped, nil
 	}
 	// Hand back a service that fails to answer
 	if err != nil {
@@ -356,9 +358,9 @@ func (HCS) Status(ctx context.Context, name string) (string, error) {
 	running, err := system.running(ctx)
 	// Name the VM running where the service says so
 	if err == nil && running {
-		return "Running", nil
+		return StatusRunning, nil
 	}
-	return "Stopped", err
+	return StatusStopped, err
 }
 
 // Stop asks the guest to power off through its shutdown service and waits for the VM to stop, up to the grace, then

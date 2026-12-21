@@ -71,12 +71,19 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # build the menu and its screen for the browser, so a page that embeds them keeps building
-      - name: Build the menu and its screen for js and wasm
+      # build the menu, its screen and the CLI for the browser, so a page that embeds them keeps building
+      - name: Build the menu, its screen and the CLI for js and wasm
         env:
           GOOS: js
           GOARCH: wasm
-        run: go build ./internal/menu/... ./internal/tui ./internal/vmstate
+        run: go build ./internal/menu/... ./internal/tui ./internal/vmstate ./internal/cli
+
+      # run the VM driver's tests in the browser's build, through the runner the toolchain ships for Node
+      - name: Test the VM driver for js and wasm
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: PATH="${PATH}:$(go env GOROOT)/lib/wasm" go test ./internal/vm
 
   goreleaser-check:
     runs-on: ubuntu-latest
@@ -96,9 +103,50 @@ jobs:
       - name: Check the installer
         run: shellcheck install.sh
 
+      # check the Windows installer with the PSScriptAnalyzer the runner image ships, for the Windows PowerShell that
+      # runs it on a fresh Windows as well as for PowerShell
+      - name: Check the Windows installer
+        shell: pwsh
+        run: |
+          $settings = @{
+            IncludeDefaultRules = $true
+            Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('5.1', '7.4') } }
+          }
+          Invoke-ScriptAnalyzer -Path install.ps1 -Settings $settings -EnableExit
+
+  install-windows:
+    # install o3s with install.ps1 on Windows from a release the test serves, through the Windows PowerShell a fresh
+    # Windows runs it with, and swap a running binary as an update does
+    runs-on: windows-2025
+    steps:
+      # keep LF endings, so the checkout matches the other runners
+      - name: Set gitconfig
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      # check out the installer and the code its test builds
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # run the installer's tests, which build o3s and its launcher and install them the way a user does
+      - name: Run the installer's tests
+        run: go test -count=1 -v ./test/installps1/...
+
+      # run the release's tests, which swap a binary while it runs, as an update on Windows does
+      - name: Run the release's tests
+        run: go test -count=1 -v ./internal/release/...
+
   goreleaser-sign:
-    # build the macOS binaries as a release builds them, and check each carries the virtualization entitlement and runs
-    # from the oldest macOS the release names, on the Intel runners the release builds on
+    # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the
+    # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
+    # release names
     runs-on: macos-26-intel
     steps:
       # check out the release config, the code and the entitlements it signs with
@@ -113,11 +161,32 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # build and sign the macOS binaries the way a release does
+      # build every binary, sign the macOS ones and list the checksums the way a release does
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.6
-          args: build --snapshot --clean --id o3s-darwin
+          args: release --snapshot --clean
+
+      # require the files the installers download, the Windows launcher beside each Windows CLI, and the launcher a
+      # program without a console window
+      - name: Check the release's files
+        run: |
+          cat > expected.txt <<'EOF'
+          install.ps1
+          install.sh
+          o3s-darwin-amd64
+          o3s-darwin-arm64
+          o3s-linux-amd64
+          o3s-linux-arm64
+          o3s-windows-amd64.exe
+          o3s-windows-arm64.exe
+          o3sw-windows-amd64.exe
+          o3sw-windows-arm64.exe
+          EOF
+          awk '{ print $2 }' dist/checksums.txt | LC_ALL=C sort | diff expected.txt -
+          for launcher in dist/o3sw_windows_*/o3sw.exe; do
+            file "${launcher}" | grep -q '(GUI)'
+          done
 
       # require a valid signature, the virtualization entitlement and the oldest macOS on each binary
       - name: Check the signatures
@@ -314,7 +383,8 @@ jobs:
           npm ci --prefix .github/tools --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/.github/tools/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # run the tests that raise the whole stack on this host, the way the editor raises it
+      # run the tests that raise the whole stack on this host, the way the editor raises it, with the network suite's
+      # cases for this home among them
       - name: Run the e2e tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
@@ -322,7 +392,7 @@ jobs:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
-        run: go test -tags e2e -count=1 -v ./test/e2e/process/...
+        run: go test -tags e2e -count=1 -timeout 30m -v ./test/e2e/process/...
 
       # keep the logs of every failing test's home, which the suite gathers before it removes the stack
       - if: failure()
@@ -412,7 +482,7 @@ jobs:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_SCREENS: ${{ runner.temp }}/screens
           O3S_SETUP: ${{ matrix.setup }}
-        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsage ./test/e2e/usage/...
+        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsingO3sOnEverySetupKeepsTheRules ./test/e2e/usage/...
 
       # keep the screens the suite walked, as the user's terminal showed them
       - if: always()

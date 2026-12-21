@@ -54,6 +54,7 @@ func TestAddAndRemoveKeepTheLayout(t *testing.T) {
 			t.Fatalf("Add = %v", err)
 		}
 	})
+
 	want := `{
 	"folders": [
 		{
@@ -71,12 +72,14 @@ func TestAddAndRemoveKeepTheLayout(t *testing.T) {
 	if diff := cmp.Diff(want, added); diff != "" {
 		t.Errorf("Add mismatch (-want +got):\n%s", diff)
 	}
+
 	removed := roundTrip(t, added, func(w *Workspace) {
 		// Report a folder the workspace failed to list
 		if !w.Remove("/home/ubuntu/projects/app") {
 			t.Errorf("Remove = false, want true")
 		}
 	})
+
 	// Report a workspace the removal left changed
 	if diff := cmp.Diff(template, removed); diff != "" {
 		t.Errorf("Remove mismatch (-want +got):\n%s", diff)
@@ -92,12 +95,14 @@ func TestAddKeepsCommentsAndTrailingCommas(t *testing.T) {
   ],
 }
 `
+
 	got := roundTrip(t, in, func(w *Workspace) {
 		// Stop when the folder is turned away
 		if err := w.Add(Folder{Name: "app", Path: "/home/ubuntu/projects/app"}); err != nil {
 			t.Fatalf("Add = %v", err)
 		}
 	})
+
 	want := `{
   // my repos
   "folders": [
@@ -131,6 +136,7 @@ func TestAddStartsTheListAndTurnsAwayADuplicate(t *testing.T) {
 			t.Errorf("Folders mismatch (-want +got):\n%s", diff)
 		}
 	})
+
 	want := "{\n\t\"folders\": [\n\t\t{\n\t\t\t\"path\": \"/home/ubuntu/projects/app\"\n\t\t}\n\t]\n}\n"
 	// Report a list laid out wrong
 	if diff := cmp.Diff(want, got); diff != "" {

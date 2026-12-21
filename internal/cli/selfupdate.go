@@ -2,17 +2,21 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
-	"syscall"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 var (
+	// platform is the platform this binary runs on, which a test sets to play another host.
+	platform = release.Current()
 	// executable finds the running binary's own file, which an update replaces.
 	executable = func() (string, error) {
 		path, err := os.Executable()
@@ -22,11 +26,38 @@ var (
 		}
 		return filepath.EvalSymlinks(path)
 	}
-	// restartAs turns the running process into another binary, which carries the update on.
+	// restartAs hands the running process on to another binary, which carries the update on.
 	restartAs = func(path string, args []string) error {
-		return syscall.Exec(path, args, os.Environ())
+		return restarter(platform)(path, args)
 	}
 )
+
+// restarter is how a platform hands the running process on to another binary: Windows, which lacks exec, runs it as a
+// child, and every other system turns the process into it.
+func restarter(p release.Platform) func(path string, args []string) error {
+	// Run the binary as a child where the system lacks exec
+	if p.Windows() {
+		return runAsChild
+	}
+	return replaceProcess
+}
+
+// runAsChild runs another binary on the process's own streams until it ends and hands back its exit code. The child
+// alone answers a terminal's interrupt, which reaches both processes on the same console.
+func runAsChild(path string, args []string) error {
+	cmd := exec.CommandContext(context.Background(), path)
+	cmd.Args = args
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	defer signal.Stop(interrupts)
+	err := cmd.Run()
+	// Hand back the code of a child that ran and ended with a failure, which printed its own
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return errExit{code: exit.ExitCode()}
+	}
+	return err
+}
 
 // selfUpdate brings the binary to the newest release of its channel and hands the parts of the update left to it, and
 // reports whether it did. It ends with the binary where the rest is empty.
@@ -45,7 +76,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	channel, pinned := release.ChannelOf(path)
 	// Keep a pinned binary at its version, naming how to install another
 	if channel == release.Pinned {
-		fmt.Fprintf(out, "o3s-%s stays at %s, install another with install.sh --version <X.Y.Z>\n", pinned, pinned)
+		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(platform))
 		return false, nil
 	}
 	target, err := newestOf(ctx, channel)
@@ -70,7 +101,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	bin, err := release.Fetch(ctx, target, dir)
+	bin, err := release.Fetch(ctx, platform, target, dir)
 	// Hand back a release that fails to download or to match its checksum
 	if err != nil {
 		return false, err
@@ -81,7 +112,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
 	// Hand back a binary that stays in place
-	if err := release.Replace(dest, bin); err != nil {
+	if err := release.Replace(platform, dest, bin); err != nil {
 		return false, err
 	}
 	// Turn the plain o3s into a link to o3s-latest, so homes that name it keep working
@@ -104,6 +135,16 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		args = append(args, "--yes")
 	}
 	return true, restartAs(dest, args)
+}
+
+// installAnother names the installer's way to another release on a platform: install.ps1 on Windows and install.sh
+// elsewhere.
+func installAnother(p release.Platform) string {
+	// Name the installer Windows runs
+	if p.Windows() {
+		return "install.ps1 -Version <X.Y.Z>"
+	}
+	return "install.sh --version <X.Y.Z>"
 }
 
 // newerRelease reads the release the binary's channel would update to and the binary's own, and whether that release

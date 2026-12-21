@@ -82,6 +82,7 @@ func pushes(t *testing.T, home string) <-chan string {
 
 // next waits for the next push and hands back what it found, and reports whether one came in time.
 func next(pushed <-chan string) (string, bool) {
+	// Take the next push, or give up once the wait runs out
 	select {
 	case got := <-pushed:
 		return got, true
@@ -123,6 +124,7 @@ func TestWatchTriesAFailedPushAgain(t *testing.T) {
 	var got []error
 	// Take the pushes until one lands or the wait runs out
 	for len(got) == 0 || got[len(got)-1] != nil {
+		// Take the next push, or stop once the wait runs out
 		select {
 		case err := <-tries:
 			got = append(got, err)
@@ -152,6 +154,7 @@ func TestWatchPushesWhenAsked(t *testing.T) {
 		return nil
 	})
 	started := false
+	// Take the push the watch makes as it starts, or move on once the wait runs out
 	select {
 	case <-pushed:
 		started = true
