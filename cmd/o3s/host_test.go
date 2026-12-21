@@ -11,11 +11,15 @@ var hostCmds = map[string]func(ts *testscript.TestScript, neg bool, args []strin
 	"hostanswers": cmdHostAnswers,
 }
 
-// cmdHostAnswers waits for the home's host process to answer on its control socket.
-func cmdHostAnswers(ts *testscript.TestScript, _ bool, _ []string) {
-	deadline := time.Now().Add(10 * time.Second)
+// answerTime is how long a host process may take to answer, the proxy's CA it makes on a first start among it.
+const answerTime = time.Minute
+
+// cmdHostAnswers waits for the host process of the home --home names, or of the working folder's home, to answer on
+// its control socket: hostanswers [--home NAME].
+func cmdHostAnswers(ts *testscript.TestScript, _ bool, args []string) {
+	deadline := time.Now().Add(answerTime)
 	// Ask again until the process answers or the time runs out
-	for ts.Exec("o3s", "host", "status") != nil {
+	for ts.Exec("o3s", append(args, "host", "status")...) != nil {
 		// Stop once the process has had time enough to answer
 		if time.Now().After(deadline) {
 			ts.Fatalf("the host process stays silent")

@@ -1,5 +1,8 @@
 # A host's home, whose view the host pushes into the home's VM
 exec o3s init --dangerously-skip-vm --name host
+exec o3s --home host host serve &
+hostanswers --home host
+exec o3s --home host host stop
 viewof $WORK/o3s-host $WORK/.local/state/o3s/proxy/ca.crt $WORK/view.tar
 cp $WORK/.local/state/o3s/proxy/ca.crt $WORK/host.crt
 

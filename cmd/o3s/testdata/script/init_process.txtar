@@ -1,0 +1,15 @@
+# A home on this machine has init start its host process, which makes the proxy's CA as it starts, so the CA stands
+# before the cage's stack mounts it on the cage's start
+# The host process runs under the systemctl fake, as the user's manager runs it
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
+! exists $WORK/.local/state/o3s/proxy/ca.crt
+exec o3s init --dangerously-skip-vm --dangerously-skip-apparmor
+stdout '^Wrote '$WORK'/o3s/o3s.json$'
+stdout '^The host process runs, pid [0-9]+$'
+! stdout 'CA'
+exists $WORK/.local/state/o3s/proxy/ca.crt
+exists $WORK/.local/state/o3s/proxy/ca.pem
+exec o3s host stop
+
+-- run-units --

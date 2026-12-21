@@ -15,8 +15,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// init on a new home in the browser writes the home's files and leaves the proxy's CA, its VM, its host process and its
-// stack to a machine, as the menu's init runs it.
+// init on a new home in the browser writes the home's files and leaves its VM, its host process, which makes the
+// proxy's CA, and its stack to a machine, as the menu's init runs it.
 func TestInitMakesABrowserHome(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
@@ -41,12 +41,9 @@ func TestInitMakesABrowserHome(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.Path, config.File)); err != nil {
 		t.Errorf("home's settings: %v, output:\n%s", err, out.String())
 	}
-	// Require a line for the proxy's CA and the VM the home's machine makes
-	for _, step := range []string{"make the proxy's CA", "make the VM"} {
-		// Name a step left out of the output
-		if !strings.Contains(out.String(), onMachine+step) {
-			t.Errorf("output lacks %q:\n%s", onMachine+step, out.String())
-		}
+	// Require a line for the VM the home's machine makes
+	if !strings.Contains(out.String(), onMachine+"make the VM") {
+		t.Errorf("output lacks %q:\n%s", onMachine+"make the VM", out.String())
 	}
 	// Require the page's files to hold no proxy's CA
 	if _, err := os.Stat(paths.Proxy()); !errors.Is(err, fs.ErrNotExist) {

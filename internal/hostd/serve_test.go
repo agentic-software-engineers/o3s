@@ -278,3 +278,40 @@ func TestServeMakesTheProxysCAWhereTheMachineLacksIt(t *testing.T) {
 		t.Errorf("CA = %v, log = %s, want a CA the proxy loaded", err, log.String())
 	}
 }
+
+// The host process of a home in its VM pushes the proxy's certificate it made, where the machine lacked a CA, from its
+// first push on, as every push hands the VM the certificate.
+func TestServePushesOnlyOnceTheProxysCAStands(t *testing.T) {
+	p, _ := aVMPlace(t)
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	// Stop when the machine keeps its CA
+	if err := os.RemoveAll(paths.Proxy()); err != nil {
+		t.Fatalf("Setup: RemoveAll = %v", err)
+	}
+	certs := make(chan error, 8)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() {
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{
+			Version: fixture.Version, Log: slog.New(slog.DiscardHandler),
+			Push: func(context.Context) error {
+				_, err := os.Stat(host.CertFile(paths.Proxy()))
+				certs <- err
+				return nil
+			},
+		})
+	}()
+
+	_ = answeringWithin(t, p, keyTime)
+
+	// Require the certificate in place at the first push
+	select {
+	case err := <-certs:
+		// Name a push that came before the certificate
+		if err != nil {
+			t.Errorf("first push found the certificate %v, want it in place", err)
+		}
+	case <-time.After(keyTime):
+		t.Error("no push came")
+	}
+}

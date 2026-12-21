@@ -172,8 +172,9 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 // files alone.
 const onMachine = "Left to a machine home: "
 
-// machineSteps name the steps of init that need the machine the home's VM runs on, in the order init takes them.
-var machineSteps = []string{"make the proxy's CA", "make the VM", "start the host process", "ready the stack"}
+// machineSteps name the steps of init that need the machine the home's VM runs on, in the order init takes them. The
+// host process makes the proxy's CA as it starts.
+var machineSteps = []string{"make the VM", "start the host process", "ready the stack"}
 
 // initDriven makes a home whose VM a driver answers for, its files kept on this machine, step by step: it checks that
 // this machine runs the VM, writes the home's files and what this machine owns for it, and runs the steps of the VM,
@@ -217,10 +218,6 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 		waiting(cmd.ErrOrStderr(), r.Path)
 		pointOn(out, r, fresh)
 		return nil
-	}
-	// Hand back a proxy's CA that fails to appear on this machine, which runs the home's proxy
-	if err := proxyCA(out); err != nil {
-		return err
 	}
 	return runVM(cmd, m, r, fresh)
 }
@@ -346,33 +343,12 @@ func own(r homes.Record) error {
 	return host.Mark(r.Path)
 }
 
-// proxyCA makes the proxy's CA on the machine that runs a home's proxy, where it lacks one, and names it. The host
-// process makes it too as it starts, for a home that reaches a machine without init.
-func proxyCA(out io.Writer) error {
-	caDir := paths.Proxy()
-	made, err := host.CA(caDir)
-	// Hand back a CA that fails to make
-	if err != nil {
-		return err
-	}
-	// Say whether the CA is new
-	if made {
-		fmt.Fprintf(out, "Made the proxy's CA in %s\n", caDir)
-	} else {
-		fmt.Fprintf(out, "The proxy's CA is ready in %s\n", caDir)
-	}
-	return nil
-}
-
-// prepare readies the host for a home whose stack runs on this machine: what the home's files need, the proxy's CA, the
-// machine the stack runs on, and the host process the cage reaches the internet through.
+// prepare readies the host for a home whose stack runs on this machine: what the home's files need, the machine the
+// stack runs on, and the host process the cage reaches the internet through, which makes the proxy's CA the cage's
+// stack mounts.
 func prepare(cmd *cobra.Command, r homes.Record) error {
 	// Hand back what the home's files need, where it fails to appear
 	if err := own(r); err != nil {
-		return err
-	}
-	// Hand back a proxy's CA that fails to appear
-	if err := proxyCA(cmd.OutOrStdout()); err != nil {
 		return err
 	}
 	// Hand back a machine that fails to ready itself for the stack
