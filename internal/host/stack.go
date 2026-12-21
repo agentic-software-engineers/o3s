@@ -30,6 +30,7 @@ func StackOwner(ctx context.Context, name string) (string, error) {
 	}
 	// Find the stack of that name, whose first compose file sits in its home's .devcontainer folder
 	for _, s := range stacks {
+		// Take the stack of that name
 		if s.Name == name {
 			first, _, _ := strings.Cut(s.ConfigFiles, ",")
 			return filepath.Dir(filepath.Dir(first)), nil

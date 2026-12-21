@@ -12,11 +12,11 @@ import (
 type Channel int
 
 const (
-	// Stable follows the latest stable release, the channel of o3s-latest and of a plain o3s.
+	// Stable follows the latest stable release, the channel of o3s-latest and of a plain o3s or o3s.exe.
 	Stable Channel = iota
-	// Candidates follows the newest release, a release candidate or the stable release it leads to, the channel of o3s-rc.
+	// Candidates follows the newest release, a release candidate or the stable release it leads to, the channel of o3s-rc and o3s-rc.exe.
 	Candidates
-	// Pinned keeps its version, the channel of o3s-<version>.
+	// Pinned keeps its version, the channel of o3s-<version> and o3s-<version>.exe.
 	Pinned
 )
 
@@ -33,9 +33,10 @@ func (c Channel) String() string {
 	return "latest"
 }
 
-// ChannelOf reads a binary's channel from its file's name, and the version a pinned binary keeps.
+// ChannelOf reads a binary's channel from its file's name, apart from the .exe a Windows program ends in, and the
+// version a pinned binary keeps.
 func ChannelOf(path string) (Channel, string) {
-	name := filepath.Base(path)
+	name := strings.TrimSuffix(filepath.Base(path), ".exe")
 	// Read the channel the name ends in
 	switch suffix := strings.TrimPrefix(name, "o3s-"); {
 	case name == "o3s-rc":

@@ -93,6 +93,7 @@ func watchFolders(w *fsnotify.Watcher, dir string) error {
 // Push asks the running watch to push the view at once, and hands back how the push went.
 func (w *Watch) Push(ctx context.Context) error {
 	done := make(chan error, 1)
+	// Hand the ask to the watch, or stop where the watch has ended or the context ends
 	select {
 	case w.asks <- done:
 	case <-w.ended:
@@ -100,6 +101,7 @@ func (w *Watch) Push(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+	// Wait for the push's outcome, or stop where the context ends
 	select {
 	case err := <-done:
 		return err
@@ -147,6 +149,7 @@ func (w *Watch) Run(ctx context.Context, t Timing, push func(context.Context) er
 	}
 	// Push once now, again once changes settle or a failed push waits its turn, and when asked, until the context ends
 	for {
+		// Take whichever comes first, the context's end, a change, a watch error, an ask or the timer
 		select {
 		case <-ctx.Done():
 			return nil

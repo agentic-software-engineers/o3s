@@ -77,7 +77,7 @@ func (u *upstreams) resolve(addrs ...string) {
 	}
 }
 
-// LookupNetIP answers with the addresses the host resolves to, and fails for a name it does not know.
+// LookupNetIP answers with the addresses the host resolves to, and fails for an unknown name.
 func (u *upstreams) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -89,7 +89,7 @@ func (u *upstreams) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr
 	return addrs, nil
 }
 
-// dial reaches the test server the address leads to, and fails for an address it does not know.
+// dial reaches the test server the address leads to, and fails for an unknown address.
 func (u *upstreams) dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	u.mu.Lock()
 	u.dialed = append(u.dialed, addr)
@@ -204,7 +204,7 @@ func listed(ports ...int) config.Host {
 func get(t *testing.T, c *http.Client, addr string) (int, string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, addr, nil)
-	// Stop when the request cannot be built
+	// Stop when the request fails to build
 	if err != nil {
 		t.Fatalf("Setup: NewRequest(%s) = %v", addr, err)
 	}
@@ -262,7 +262,7 @@ func TestProxyRefusesATunnelToAnUnlistedHost(t *testing.T) {
 	}
 }
 
-// A listed host is refused on a port the allowlist does not open for it.
+// A listed host is refused on a port the allowlist keeps closed for it.
 func TestProxyRefusesAListedHostOnAnotherPort(t *testing.T) {
 	p, u, _ := proxying(t, listed(fixture.Port))
 	addr := net.JoinHostPort(fixture.Host, strconv.Itoa(fixture.OtherPort))
@@ -284,8 +284,8 @@ func TestProxyMatchesANameInAnySpelling(t *testing.T) {
 
 	status, _, _ := rawRequest(t, p, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
 
-	// Require the tunnel to open to the name the allowlist knows
 	want := []string{net.JoinHostPort(fixture.Address, strconv.Itoa(fixture.Port))}
+	// Require the tunnel to open to the name the allowlist knows
 	if status != http.StatusOK || !cmp.Equal(u.dials(), want) {
 		t.Errorf("CONNECT %s = %d with dials %v, want %d and %v", addr, status, u.dials(), http.StatusOK, want)
 	}
@@ -303,7 +303,7 @@ func TestProxyRefusesATunnelWithoutAPort(t *testing.T) {
 	}
 }
 
-// A listed host that cannot be reached is reported as 502 Bad Gateway.
+// A listed host out of reach is reported as 502 Bad Gateway.
 func TestProxyReportsAnUnreachableHost(t *testing.T) {
 	p, _, _ := proxying(t, listed(fixture.Port))
 	addr := net.JoinHostPort(fixture.Host, strconv.Itoa(fixture.Port))
@@ -325,11 +325,12 @@ func TestProxyCarriesHTTP2ThroughTheTunnel(t *testing.T) {
 
 	resp, err := client(t, p, s).Do(req)
 
-	// Require the answer to come over HTTP/2
+	// Require an answer
 	if err != nil {
 		t.Fatalf("GET https://%s = %v, want an answer", fixture.Host, err)
 	}
 	_ = resp.Body.Close()
+	// Require the answer to come over HTTP/2
 	if resp.ProtoMajor != 2 {
 		t.Errorf("GET https://%s came over %s, want HTTP/2", fixture.Host, resp.Proto)
 	}
@@ -402,12 +403,13 @@ func TestProxyCarriesAnUploadThatWaitsToContinue(t *testing.T) {
 
 	resp, err := c.Do(req)
 
-	// Require the host to count every byte sent
+	// Require an answer
 	if err != nil {
 		t.Fatalf("POST http://%s = %v, want an answer", fixture.Host, err)
 	}
 	defer resp.Body.Close()
 	got, _ := io.ReadAll(resp.Body)
+	// Require the host to count every byte sent
 	if want := strconv.Itoa(len(body)); string(got) != want {
 		t.Errorf("host counted %s bytes, want %s", got, want)
 	}
@@ -563,7 +565,7 @@ func TestProxyLogsEveryDecisionOnce(t *testing.T) {
 		"inward tunnel": {
 			ask: func(t *testing.T, p *proxy.Proxy, u *upstreams) {
 				t.Helper()
-				u.resolve("10.0.0.1")
+				u.resolve(fixture.PrivateAddress)
 				_ = connectTo(t, p, fixture.Host)
 			},
 			want: []string{"NET:REFUSE DENIED " + fixture.Host + ":443 [rule:inward phase:run]"},
@@ -571,7 +573,7 @@ func TestProxyLogsEveryDecisionOnce(t *testing.T) {
 		"inward plain request": {
 			ask: func(t *testing.T, p *proxy.Proxy, u *upstreams) {
 				t.Helper()
-				u.resolve("10.0.0.1")
+				u.resolve(fixture.PrivateAddress)
 				_, _ = get(t, client(t, p), "http://"+fixture.Host+"/")
 			},
 			want: []string{"HTTP:GET DENIED GET http://" + fixture.Host + "/ [rule:inward phase:run]"},

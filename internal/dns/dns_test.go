@@ -452,8 +452,8 @@ func TestDNSKeepsNoDataApartFromAMissingName(t *testing.T) {
 
 	got := summarize(h.ask(t, query(t, fixture.Host, dnsmessage.TypeMX)))
 
-	// Require success with an empty answer
 	want := summary{ID: queryID, RCode: dnsmessage.RCodeSuccess, Question: fixture.Host + ". TypeMX"}
+	// Require success with an empty answer
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("answer (-want +got):\n%s", diff)
 	}
@@ -590,8 +590,8 @@ func TestDNSDropsAnAnswerSentAsAQuery(t *testing.T) {
 	_ = h.cage.SetReadDeadline(time.Now().Add(5 * time.Second))
 	raw, err := readFrame(h.cage)
 
-	// Require the first reply to answer the second message
 	var m dnsmessage.Message
+	// Require the first reply to answer the second message
 	if err != nil || m.Unpack(raw) != nil || m.Questions[0].Name.String() != fixture.RefusedName+"." {
 		t.Errorf("first reply = %x, %v, want the answer to %s", raw, err, fixture.RefusedName)
 	}
@@ -695,8 +695,8 @@ func TestDNSAnswersPipelinedQueries(t *testing.T) {
 		got[m.ID] = m.RCode
 	}
 
-	// Require each query its own answer
 	want := map[uint16]dnsmessage.RCode{1: dnsmessage.RCodeSuccess, 2: dnsmessage.RCodeNameError}
+	// Require each query its own answer
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("answers by ID (-want +got):\n%s", diff)
 	}

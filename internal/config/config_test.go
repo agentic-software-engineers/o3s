@@ -228,8 +228,8 @@ func TestLoadNamesTheCommandThatRemovesClosedEntries(t *testing.T) {
 
 			_, err := config.Load(home)
 
-			// Require a broken file that names the first closed entry and the whole command
 			var got *config.ClosedError
+			// Require a broken file that names the first closed entry and the whole command
 			if !errors.Is(err, config.ErrMalformed) || !errors.As(err, &got) || *got != *first || err.Error() != tt.want {
 				t.Errorf("Load() = %v, want %q", err, tt.want)
 			}
@@ -257,8 +257,8 @@ func TestLoadToRemoveReadsAFileWhoseOnlyBreakIsAClosedEntry(t *testing.T) {
 	}
 	loaded, err := config.Load(home)
 
-	// Require the file to load with the other entry alone
 	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	// Require the file to load with the other entry alone
 	if diff := cmp.Diff(want, loaded.Hosts); err != nil || diff != "" {
 		t.Errorf("Load() = %v, hosts (-want +got):\n%s", err, diff)
 	}

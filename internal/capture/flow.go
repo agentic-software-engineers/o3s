@@ -49,6 +49,7 @@ type flow struct {
 
 // pass queues a datagram for the flow's tunnel, and drops it where the queue is full or the flow has ended.
 func (f *flow) pass(d []byte) {
+	// Queue the datagram while the flow takes it, and drop it otherwise
 	select {
 	case f.queue <- d:
 	case <-f.done:
@@ -71,6 +72,7 @@ func (c *Capture) Flows(ctx context.Context, src FlowSource) error {
 		d, err := src.Next(b)
 		// Report a clean stop once the context ends, and any other failure as it is
 		if err != nil {
+			// Stop cleanly once the context ends
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -167,6 +169,7 @@ func (c *Capture) carryFlow(ctx context.Context, key flowKey, f *flow) {
 	})
 	// Send every queued datagram through the tunnel, until the flow ends
 	for {
+		// Send the next queued datagram, or stop once the tunnel ends
 		select {
 		case d := <-f.queue:
 			idle.Reset(c.idle)
@@ -186,6 +189,7 @@ func (c *Capture) drain(ctx context.Context, f *flow) {
 	defer idle.Stop()
 	// Drop every datagram until the flow stays quiet or the context ends
 	for {
+		// Restart the idle time on each datagram, and stop once it runs out or the context ends
 		select {
 		case <-f.queue:
 			idle.Reset(c.idle)

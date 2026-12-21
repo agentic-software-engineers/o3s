@@ -60,6 +60,41 @@ check_sums() {
 	fi
 }
 
+# highest_release picks the highest release among the versions it reads, one per line, as o3s update does: a release
+# names three numbers and a release candidate's -rc.N where it is one, ranks by semver, and stands above its
+# candidates.
+highest_release() {
+	awk '
+		# Rank every version that names a release, as major, minor, patch, release over candidate, and candidate
+		/^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-rc[.](0|[1-9][0-9]*))?$/ {
+			n = split($0, part, /[.-]/)
+			key[1] = part[1] + 0
+			key[2] = part[2] + 0
+			key[3] = part[3] + 0
+			key[4] = (n == 3)
+			key[5] = (n == 5) ? part[5] + 0 : 0
+			# Compare the version with the highest so far, number by number
+			for (i = 1; i <= 5; i++) {
+				# Stop at the first number that differs, or at once for the first version
+				if (best == "" || key[i] != top[i]) {
+					break
+				}
+			}
+			# Take the version as the highest where it ranks above
+			if (best == "" || (i <= 5 && key[i] > top[i])) {
+				best = $0
+				# Keep every number of the new highest
+				for (j = 1; j <= 5; j++) {
+					top[j] = key[j]
+				}
+			}
+		}
+		END {
+			print best
+		}
+	'
+}
+
 version=""
 channel="latest"
 devcontainer="yes"
@@ -138,7 +173,7 @@ if [ "${channel}" = "rc" ]; then
 		proto=""
 	fi
 	fetch "${feed}" "${tmp}/releases.atom" || die "failed to read the releases feed ${feed}"
-	version=$(grep -o 'releases/tag/v[^"]*' "${tmp}/releases.atom" | head -n 1 | sed 's|.*/tag/v||')
+	version=$(grep -o 'releases/tag/v[^"]*' "${tmp}/releases.atom" | sed 's|.*/tag/v||' | highest_release)
 	[ -n "${version}" ] || die "the releases feed ${feed} names no release"
 	say "Taking the newest release, ${version}"
 	proto="--proto =https --tlsv1.2"
