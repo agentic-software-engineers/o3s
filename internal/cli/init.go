@@ -173,7 +173,7 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 const onMachine = "Left to a machine home: "
 
 // machineSteps name the steps of init that need the machine the home's VM runs on, in the order init takes them.
-var machineSteps = []string{"make the VM", "start the host process", "ready the stack"}
+var machineSteps = []string{"make the proxy's CA", "make the VM", "start the host process", "ready the stack"}
 
 // initDriven makes a home whose VM a driver answers for, its files kept on this machine, step by step: it checks that
 // this machine runs the VM, writes the home's files and what this machine owns for it, and runs the steps of the VM,
@@ -203,8 +203,8 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 	if err := homes.Save(r); err != nil {
 		return err
 	}
-	// Hand back what this machine owns for the home, where it fails to appear
-	if err := own(cmd, r); err != nil {
+	// Hand back what the home's files need, where it fails to appear
+	if err := own(r); err != nil {
 		return err
 	}
 	out := cmd.OutOrStdout()
@@ -217,6 +217,10 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 		waiting(cmd.ErrOrStderr(), r.Path)
 		pointOn(out, r, fresh)
 		return nil
+	}
+	// Hand back a proxy's CA that fails to appear on this machine, which runs the home's proxy
+	if err := proxyCA(out); err != nil {
+		return err
 	}
 	return runVM(cmd, m, r, fresh)
 }
@@ -327,9 +331,9 @@ func recordProcess(dir string, skipAppArmor bool) error {
 	return c.Save(dir)
 }
 
-// own readies what this machine keeps for a home whose files it owns: the secrets file, the proxy's CA, and the marker
-// the cage sends in place of every secret.
-func own(cmd *cobra.Command, r homes.Record) error {
+// own readies what a home's files need from where they live: the secrets file and the marker the cage sends in place
+// of every secret.
+func own(r homes.Record) error {
 	path, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
 	if err != nil {
@@ -339,6 +343,12 @@ func own(cmd *cobra.Command, r homes.Record) error {
 	if _, err := home.SeedSecrets(path); err != nil {
 		return err
 	}
+	return host.Mark(r.Path)
+}
+
+// proxyCA makes the proxy's CA on the machine that runs a home's proxy, where it lacks one, and names it. The host
+// process makes it too as it starts, for a home that reaches a machine without init.
+func proxyCA(out io.Writer) error {
 	caDir := paths.Proxy()
 	made, err := host.CA(caDir)
 	// Hand back a CA that fails to make
@@ -347,18 +357,22 @@ func own(cmd *cobra.Command, r homes.Record) error {
 	}
 	// Say whether the CA is new
 	if made {
-		fmt.Fprintf(cmd.OutOrStdout(), "Made the proxy's CA in %s\n", caDir)
+		fmt.Fprintf(out, "Made the proxy's CA in %s\n", caDir)
 	} else {
-		fmt.Fprintf(cmd.OutOrStdout(), "The proxy's CA is ready in %s\n", caDir)
+		fmt.Fprintf(out, "The proxy's CA is ready in %s\n", caDir)
 	}
-	return host.Mark(r.Path)
+	return nil
 }
 
-// prepare readies the host for a home whose stack runs on this machine: what this machine owns for the home, the
+// prepare readies the host for a home whose stack runs on this machine: what the home's files need, the proxy's CA, the
 // machine the stack runs on, and the host process the cage reaches the internet through.
 func prepare(cmd *cobra.Command, r homes.Record) error {
-	// Hand back what this machine owns for the home, where it fails to appear
-	if err := own(cmd, r); err != nil {
+	// Hand back what the home's files need, where it fails to appear
+	if err := own(r); err != nil {
+		return err
+	}
+	// Hand back a proxy's CA that fails to appear
+	if err := proxyCA(cmd.OutOrStdout()); err != nil {
 		return err
 	}
 	// Hand back a machine that fails to ready itself for the stack

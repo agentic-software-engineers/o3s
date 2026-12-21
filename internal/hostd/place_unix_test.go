@@ -21,6 +21,7 @@ func aVMPlace(t *testing.T) (hostd.Place, relay.VsockHost) {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
 	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+	aMachineCA(t)
 	v := relay.VsockHost{Socket: filepath.Join(sockettest.Dir(t), filepath.Base(fixture.VsockSocket))}
 	p, err := hostd.PlaceInVM(fixture.HomeName, v)
 	// Stop when the place fails to settle
@@ -50,6 +51,7 @@ func TestPlaceInVMServesTheHomeFromTheHost(t *testing.T) {
 func TestPlaceInVMRefusesALongVsockPath(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
 	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+	aMachineCA(t)
 	v := relay.VsockHost{Socket: filepath.Join(sockettest.Dir(t), strings.Repeat("v", 100))}
 
 	_, err := hostd.PlaceInVM(fixture.HomeName, v)

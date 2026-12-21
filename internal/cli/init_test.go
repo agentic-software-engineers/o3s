@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,7 +51,8 @@ func filesAloneFor(t *testing.T, engine string) {
 	})
 }
 
-// A home whose driver leaves its VM to a machine gets its files, and init names every step that machine runs.
+// A home whose driver leaves its VM to a machine gets its files, and init names every step that machine runs, the
+// proxy's CA among them.
 func TestInitWritesTheFilesOfAHomeWhoseVMRunsOnAMachine(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
@@ -74,12 +76,12 @@ func TestInitWritesTheFilesOfAHomeWhoseVMRunsOnAMachine(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.Path, config.File)); err != nil {
 		t.Errorf("home's settings: %v, output:\n%s", err, out.String())
 	}
-	// Require the proxy's CA beside the home
-	if _, err := os.Stat(filepath.Join(paths.Proxy(), "ca.pem")); err != nil {
-		t.Errorf("proxy's CA: %v, output:\n%s", err, out.String())
+	// Require no proxy's CA, which the home's machine makes
+	if _, err := os.Stat(paths.Proxy()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("proxy's CA folder: %v, want none, output:\n%s", err, out.String())
 	}
 	// Require a line for every step the home's machine runs
-	for _, step := range []string{"make the VM", "start the host process", "ready the stack"} {
+	for _, step := range []string{"make the proxy's CA", "make the VM", "start the host process", "ready the stack"} {
 		// Name a step left out of the output
 		if !strings.Contains(out.String(), onMachine+step) {
 			t.Errorf("output lacks %q:\n%s", onMachine+step, out.String())

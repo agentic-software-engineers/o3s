@@ -40,7 +40,8 @@ type ServeOptions struct {
 // writes makes one push, and a push that fails, as into a VM that is down, is tried again within half a minute.
 var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Second, MaxRetry: 30 * time.Second}
 
-// Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, serves the cage's
+// Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, makes the proxy's
+// CA where the machine lacks one, as on the first start of a home moved from the browser, serves the cage's
 // connections from the home's files, pushes those files into the home's VM on every change where the options ask for
 // it, and answers on the control socket once every socket of the cage and the builds listens.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
@@ -50,6 +51,15 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	made, err := host.CA(paths.Proxy())
+	// Hand back a CA that fails to appear, which the proxy and the cage need before the first connection
+	if err != nil {
+		return err
+	}
+	// Name a CA the process made, for a home whose machine lacked one
+	if made {
+		o.Log.Info("made the proxy's CA", "dir", paths.Proxy())
+	}
 	t, err := cageTransport(p)
 	// Hand back a system the cage's transport awaits
 	if err != nil {

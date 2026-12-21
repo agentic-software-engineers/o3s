@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,8 +19,10 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
@@ -37,10 +40,19 @@ func running(t *testing.T, p hostd.Place) <-chan error {
 	return done
 }
 
+// keyTime is how long a host process may take to make the proxy's CA key before it answers.
+const keyTime = time.Minute
+
 // answering waits for the control socket at the place to answer.
 func answering(t *testing.T, p hostd.Place) hostd.Info {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	return answeringWithin(t, p, 5*time.Second)
+}
+
+// answeringWithin waits up to the time given for the control socket at the place to answer.
+func answeringWithin(t *testing.T, p hostd.Place, wait time.Duration) hostd.Info {
+	t.Helper()
+	deadline := time.Now().Add(wait)
 	// Ask again until the process answers or the time runs out
 	for {
 		info, err := hostd.GetInfo(t.Context(), p.Control())
@@ -234,5 +246,35 @@ func pushedIn(pushes <-chan struct{}) bool {
 		return true
 	case <-time.After(5 * time.Second):
 		return false
+	}
+}
+
+// A home whose machine lacks the proxy's CA gets one as its host process starts, which the proxy loads before it
+// answers, as a home moved from the browser arrives without one.
+func TestServeMakesTheProxysCAWhereTheMachineLacksIt(t *testing.T) {
+	p := aPlace(t)
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	// Stop when the machine keeps its CA
+	if err := os.RemoveAll(paths.Proxy()); err != nil {
+		t.Fatalf("Setup: RemoveAll = %v", err)
+	}
+	var log lockedBuffer
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	go func() {
+		defer close(done)
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{Version: fixture.Version, Log: slog.New(slog.NewJSONHandler(&log, nil))})
+	}()
+	_ = answeringWithin(t, p, keyTime)
+
+	_, err := tls.LoadX509KeyPair(host.CAFile(paths.Proxy()), host.CAFile(paths.Proxy()))
+	// Require a CA the proxy reads, and a proxy that loaded it
+	if err != nil || strings.Contains(log.String(), "CA unreadable") {
+		t.Errorf("CA = %v, log = %s, want a CA the proxy loaded", err, log.String())
 	}
 }
