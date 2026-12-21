@@ -115,6 +115,25 @@ func built(t *testing.T) map[string][]byte {
 	return files
 }
 
+// holding builds the holder under both names a release gives its Windows programs, for a release whose o3s runs
+// until the test lets it go.
+func holding(t *testing.T) map[string][]byte {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "holder.exe")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-o", path, "./test/installps1/testdata/holder")
+	cmd.Dir = repo
+	// Stop when the holder fails to build
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("Setup: build the holder: %v\n%s", err, out)
+	}
+	data, err := os.ReadFile(path)
+	// Stop when the built holder fails to read
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return map[string][]byte{"o3s-windows-" + runtime.GOARCH + ".exe": data, "o3sw-windows-" + runtime.GOARCH + ".exe": data}
+}
+
 // install runs install.ps1 against a release into a folder, on a machine of an architecture where Windows names none,
 // leaving the user's PATH as it is.
 func install(t *testing.T, ps, url, dir, arch string) (string, error) {
@@ -153,6 +172,50 @@ func TestInstallPutsTheBinaryAndItsLauncherInPlace(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("install.ps1 output lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+// A second install puts its programs in place while the o3s of the first one runs, as a home's host process holds it,
+// and names the program that keeps running the release before.
+func TestInstallReplacesAProgramThatRuns(t *testing.T) {
+	onWindows(t)
+	ps := powerShell(t)
+	files := built(t)
+	dir := filepath.Join(t.TempDir(), "bin")
+	first, err := install(t, ps, aRelease(t, holding(t), false), dir, "")
+	// Stop when the first install fails
+	if err != nil {
+		t.Fatalf("Setup: install.ps1 = %v\n%s", err, first)
+	}
+	running := exec.CommandContext(t.Context(), filepath.Join(dir, "o3s.exe"))
+	input, err := running.StdinPipe()
+	// Stop when the installed program's input stays unmade
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the installed program fails to start
+	if err := running.Start(); err != nil {
+		t.Fatalf("Setup: start the installed o3s: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = input.Close()
+		_ = running.Wait()
+	})
+
+	out, err := install(t, ps, aRelease(t, files, false), dir, "")
+
+	// Stop when the second install fails
+	if err != nil {
+		t.Fatalf("install.ps1 over a running o3s = %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "o3s.exe"))
+	// Require the release's o3s in place of the running one
+	if err != nil || string(got) != string(files["o3s-windows-"+runtime.GOARCH+".exe"]) {
+		t.Errorf("install.ps1 over a running o3s left o3s.exe as %d bytes, %v, want the release's", len(got), err)
+	}
+	// Require the hint that the running program keeps the release before
+	if want := filepath.Join(dir, "o3s.exe") + " keeps running the release before"; !strings.Contains(out, want) {
+		t.Errorf("install.ps1 output lacks %q:\n%s", want, out)
 	}
 }
 

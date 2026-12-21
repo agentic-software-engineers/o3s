@@ -10,8 +10,10 @@
 #        launcher Task Scheduler starts the home's host process through, checks both against the
 #        release's checksums, installs them side by side to %LOCALAPPDATA%\o3s\bin, puts that folder on
 #        the user's PATH, and names the command that verifies their build attestation by hand. Takes the
-#        latest stable release, and -Version a given release. Every home runs in its VM on Windows' own
-#        Hyper-V, whose guest brings the devcontainer CLI, so the binaries are all this machine needs.
+#        latest stable release, and -Version a given release. A program that runs during the install, such
+#        as a home's host process, moves aside and keeps its release until it restarts. Every home runs
+#        in its VM on Windows' own Hyper-V, whose guest brings the devcontainer CLI, so the binaries are
+#        all this machine needs.
 #
 # ENVIRONMENT
 #        O3S_INSTALL_DIR             where the binaries go (default: %LOCALAPPDATA%\o3s\bin)
@@ -25,6 +27,68 @@ param(
 	# Leave the user's PATH as it is
 	[switch]$NoPathUpdate
 )
+
+# Get-UserPath reads the user's PATH from the registry with its variables unexpanded, as the user holds it.
+function Get-UserPath {
+	$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+	# Read an empty PATH where the user holds none
+	if ($null -eq $key) {
+		return ''
+	}
+	$path = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+	$key.Close()
+	return $path
+}
+
+# Get-Sha256 reads a file's SHA-256 checksum in hex through .NET, which every PowerShell holds whatever modules it
+# loads.
+function Get-Sha256 {
+	param([string]$Path)
+	$stream = [IO.File]::OpenRead($Path)
+	# Close the file however the hashing ends
+	try {
+		$sha = [Security.Cryptography.SHA256]::Create()
+		# Release the hasher however the hashing ends
+		try {
+			return ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+		} finally {
+			$sha.Dispose()
+		}
+	} finally {
+		$stream.Dispose()
+	}
+}
+
+# Install-Program puts a program in place over the one installed before, which Windows lets a running program's file be
+# renamed for but not replaced. The program before moves aside to a hidden .<name>.old beside it, which goes once
+# nothing runs it. Hands back the program's path where the one before was running.
+function Install-Program {
+	param([string]$Source, [string]$Target)
+	$old = Join-Path (Split-Path -Parent $Target) ('.' + (Split-Path -Leaf $Target) + '.old')
+	# Clear the program an earlier install moved aside, which goes once nothing runs it
+	if (Test-Path -LiteralPath $old) {
+		Remove-Item -Force -LiteralPath $old -ErrorAction SilentlyContinue
+	}
+	# Stop where a program from an earlier install still runs from its old name
+	if (Test-Path -LiteralPath $old) {
+		throw "install.ps1: $old still runs from an earlier install, so close it and install again"
+	}
+	# Move the program before aside, which works while it runs
+	if (Test-Path -LiteralPath $Target) {
+		Move-Item -LiteralPath $Target -Destination $old
+		$file = Get-Item -Force -LiteralPath $old
+		$file.Attributes = $file.Attributes -bor [IO.FileAttributes]::Hidden
+	}
+	Move-Item -LiteralPath $Source -Destination $Target
+	# Remove the program before where nothing runs it, and name the program where it runs
+	if (Test-Path -LiteralPath $old) {
+		Remove-Item -Force -LiteralPath $old -ErrorAction SilentlyContinue
+		# Name the program whose file a running process still holds
+		if (Test-Path -LiteralPath $old) {
+			return $Target
+		}
+	}
+}
 
 # Add-UserPath appends a folder to the user's PATH in the registry, keeping the variables the PATH names unexpanded, and
 # tells running programs the environment changed, so a new terminal finds the folder.
@@ -116,7 +180,7 @@ function Install-Release {
 				throw "install.ps1: checksums.txt names no $name"
 			}
 			# Stop where the download differs, before anything installs
-			if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $tmp $name)).Hash -ne $want) {
+			if ((Get-Sha256 (Join-Path $tmp $name)) -ne $want) {
 				throw "install.ps1: $name differs from its line in checksums.txt, so the download stays uninstalled"
 			}
 		}
@@ -129,8 +193,7 @@ function Install-Release {
 		New-Item -ItemType Directory -Force -Path $dir | Out-Null
 		$o3s = Join-Path $dir 'o3s.exe'
 		$o3sw = Join-Path $dir 'o3sw.exe'
-		Move-Item -Force -LiteralPath (Join-Path $tmp $assets[0]) -Destination $o3s
-		Move-Item -Force -LiteralPath (Join-Path $tmp $assets[1]) -Destination $o3sw
+		$held = @(Install-Program (Join-Path $tmp $assets[0]) $o3s) + @(Install-Program (Join-Path $tmp $assets[1]) $o3sw) | Where-Object { $_ }
 	} finally {
 		Remove-Item -Recurse -Force -LiteralPath $tmp
 	}
@@ -143,8 +206,12 @@ function Install-Release {
 	Write-Output "Installed $installed to $o3s"
 	Write-Output "Verify its build attestation with: gh attestation verify $o3s --repo $repo --signer-workflow $signer"
 	Write-Output "Verify the launcher's with: gh attestation verify $o3sw --repo $repo --signer-workflow $signer"
+	# Name each program that ran during the install, which keeps the release before until it restarts
+	foreach ($program in $held) {
+		Write-Output "$program keeps running the release before until it restarts"
+	}
 
-	$onPath = ($env:Path -split ';') -contains $dir
+	$onPath = ((Get-UserPath) -split ';') -contains $dir
 	# Put the folder on the user's PATH, unless it is there or the user keeps PATH by hand
 	if (-not $onPath -and -not $NoPathUpdate) {
 		Add-UserPath $dir
