@@ -17,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // ErrExists marks a folder that already holds a home.
@@ -225,22 +226,14 @@ func withoutFeatures(data []byte) ([]byte, error) {
 	return v.Pack(), nil
 }
 
-// SeedSecrets starts the secrets file from its template where the user lacks one, in a folder for the user alone.
+// SeedSecrets starts the secrets file from its template where the user lacks one, kept where the secrets stay.
 func SeedSecrets(path string) (bool, error) {
-	// Keep a secrets file the user holds
-	if _, err := os.Stat(path); err == nil {
-		return false, nil
-	}
 	data, err := files.ReadFile("templates/secrets.env")
 	// Hand back a template the binary fails to hand over
 	if err != nil {
 		return false, err
 	}
-	// Hand back a folder that stays uncreated
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return false, err
-	}
-	return true, atomicfile.Write(path, data, 0o600)
+	return secrets.Seed(path, data)
 }
 
 // Holds reports the first of the host's folders a home would hold, which the cage would then see.

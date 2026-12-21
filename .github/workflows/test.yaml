@@ -79,13 +79,38 @@ jobs:
           GOARCH: wasm
         run: go build ./cmd/o3s-web ./internal/menu/... ./internal/tui ./internal/vmstate ./internal/cli
 
-      # run the page's entry and the VM driver's tests in the browser's build, through the runner the toolchain ships
-      # for Node
-      - name: Test the page's entry and the VM driver for js and wasm
+      # install the Node the tests run the browser's build in, which offers the Web Locks the home's hold takes
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      # run the browser's build of the page's entry, the home's files, its hold, its secrets and the VM driver, on
+      # Node's files mounted the way the page mounts its own, which hold the mount to Node's own behavior
+      - name: Test the page's entry, the home, its hold, its secrets and the VM driver for js and wasm on Node's files
         env:
           GOOS: js
           GOARCH: wasm
-        run: PATH="${PATH}:$(go env GOROOT)/lib/wasm" go test ./cmd/o3s-web ./internal/vm
+        run: |
+          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/secrets ./internal/vm
+          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" -run TryLock ./internal/hostd
+
+      # install the IndexedDB-backed files a page keeps its home in, at the versions the lockfile pins
+      - name: Install the page's files
+        run: npm ci --prefix cmd/o3s-web/testdata --ignore-scripts --no-audit --no-fund
+
+      # check the page's module on those files, loaded cold as a page loads them again
+      - name: Test the page's module on IndexedDB
+        working-directory: cmd/o3s-web/testdata
+        run: node --test o3s-web.test.mjs
+
+      # run the same tests on those files, the store loaded cold before the build starts
+      - name: Test the page's entry, the home, its hold, its secrets and the VM driver for js and wasm on IndexedDB
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: |
+          go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/secrets ./internal/vm
+          go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" -run TryLock ./internal/hostd
 
   goreleaser-check:
     runs-on: ubuntu-latest
@@ -146,6 +171,7 @@ jobs:
           o3s-darwin-arm64
           o3s-linux-amd64
           o3s-linux-arm64
+          o3s-web.js
           o3s-web.json
           o3s-web.wasm
           o3s-windows-amd64.exe

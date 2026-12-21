@@ -150,7 +150,7 @@ jobs:
         run: echo "exec=$(go env GOROOT)/lib/wasm/wasm_exec.js" >> "${GITHUB_OUTPUT}"
 
       # build the binaries, the menu for the browser and their checksums, each binary carrying the tool images'
-      # digests, and attach them with the loader and the menu's manifest to the release
+      # digests, and attach them with the loader and the menu's module and manifest to the release
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.6

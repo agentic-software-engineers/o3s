@@ -16,16 +16,24 @@ import (
 // manifestFile is the manifest each release publishes beside the build, which a page reads before it loads the build.
 const manifestFile = "o3s-web.json"
 
-// manifest names what a page may rely on in a build: the version of its API and the homes it starts the menu in.
+// manifest names what a page may rely on in a build: the version of its API, the homes it starts the menu in, and
+// the files the page loads to start it.
 type manifest struct {
 	// APIVersion changes with every change to the API a page calls.
 	APIVersion int `json:"apiVersion"`
 	// Homes are the kinds of home the menu starts in.
 	Homes []string `json:"homes"`
+	// Load names the files of the release the page loads, in the order it loads them: the loader of the toolchain,
+	// the module that mounts the page's files and starts the build, and the build.
+	Load []string `json:"load"`
 }
 
 // published is what this build offers a page, which the manifest names.
-var published = manifest{APIVersion: 1, Homes: []string{homes.Browser}}
+var published = manifest{
+	APIVersion: 1,
+	Homes:      []string{homes.Browser},
+	Load:       []string{"wasm_exec.js", "o3s-web.js", "o3s-web.wasm"},
+}
 
 // errNoTerminal names a start without the terminal the menu draws on.
 var errNoTerminal = errors.New("start needs the terminal's cols and rows, and a write function that takes the bytes the menu draws")
