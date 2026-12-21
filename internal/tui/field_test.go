@@ -325,9 +325,10 @@ func TestViewShowsTheTabsAndTheRows(t *testing.T) {
 	f := newView(aView)
 	empty := aView
 	empty.Tabs = []menu.Tab{aView.Tabs[0], {Name: "Discover", Empty: "No store offers a feature."}}
-	e, _ := press(newView(empty), right)
 
+	e, _ := press(newView(empty), right)
 	view := stripped(f.View(usualWidth, usualHeight))
+
 	// Require the tab bar, the about line, the search box and the rows lined up
 	for _, want := range []string{"Firewall", "Allowed", "Discover", "The cage reaches only these hosts.", "⌕ Search…", "❯ + Allow a host…"} {
 		// Report a part the view lacks

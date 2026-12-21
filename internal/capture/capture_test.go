@@ -271,6 +271,7 @@ func TestStreamsCarryAFlowOnAfterTheFarSideEnds(t *testing.T) {
 	// Require the far side's message first and the flow's message at the far side after it ended
 	select {
 	case heard := <-p.heard:
+		// Report a message that changed on the way
 		if string(greeting) != fixture.Message || heard != fixture.Message {
 			t.Errorf("flow read %q, far side heard %q, want %q both ways", greeting, heard, fixture.Message)
 		}

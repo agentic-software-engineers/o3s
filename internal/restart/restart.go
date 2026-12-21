@@ -104,11 +104,11 @@ func (s State) Reason() string {
 }
 
 // Ended names why the last container of one service of the home's stack ended, empty where it ended in the ordinary
-// way or the service has never ended.
+// way or the service has yet to end.
 func Ended(ctx context.Context, home, service string) (string, error) {
 	out, err := docker(ctx, "ps", "-aq", "--latest", "--filter", Stack(home), "--filter", "label=com.docker.compose.service="+service, "--filter", "status=exited")
 	id := strings.TrimSpace(out)
-	// Hand back an engine that fails to answer, or a service that has never ended
+	// Hand back an engine that fails to answer, or a service that has yet to end
 	if err != nil || id == "" {
 		return "", err
 	}

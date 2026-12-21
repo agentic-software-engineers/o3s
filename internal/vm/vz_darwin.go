@@ -331,6 +331,7 @@ func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log
 	var forced <-chan time.Time
 	// Serve the VM until it stops, asking the guest to power off once the context ends and stopping it at the grace's end
 	for {
+		// Wait for the ask, the grace's end, the stop or the serve
 		select {
 		case <-asked:
 			asked = nil

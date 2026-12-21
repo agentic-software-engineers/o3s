@@ -14,12 +14,13 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
-// errExit carries the exit code of a command that ran in the VM and failed, so o3s fails with it too.
+// errExit carries the exit code of a command o3s handed on to, in the VM or as a new binary, that failed, so o3s fails
+// with it too.
 type errExit struct{ code int }
 
-// Error names the exit code the command in the VM failed with.
+// Error names the exit code the command failed with.
 func (e errExit) Error() string {
-	return fmt.Sprintf("the command in the VM exited with %d", e.code)
+	return fmt.Sprintf("the command exited with %d", e.code)
 }
 
 // machine is the VM of a home: the driver that runs it, the home's record, and the VM's name.

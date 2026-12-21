@@ -99,7 +99,7 @@ func TestLatestReadsTheRedirect(t *testing.T) {
 func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	aRelease(t, false)
 
-	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+	path, err := release.Fetch(t.Context(), release.Current(), latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -114,9 +114,7 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 
 // A Windows host on arm64 boots the base image the release builds for arm64.
 func TestImageAssetIsTheBaseImageOfTheHostsArchitecture(t *testing.T) {
-	release.AHost(t, "windows", "arm64")
-
-	got := release.ImageAsset()
+	got := release.Platform{OS: "windows", Arch: "arm64"}.ImageAsset()
 
 	// Require the arm64 image under the name the release publishes it by
 	if got != "o3s-vm-arm64.raw.zst" {
@@ -126,10 +124,9 @@ func TestImageAssetIsTheBaseImageOfTheHostsArchitecture(t *testing.T) {
 
 // A macOS host updates to the release's macOS binary, the one its own system runs.
 func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
-	release.AHost(t, "darwin", "arm64")
 	aRelease(t, false)
 
-	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+	path, err := release.Fetch(t.Context(), release.Platform{OS: "darwin", Arch: "arm64"}, latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -146,10 +143,9 @@ func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
 
 // A Windows host updates to the release's Windows binary, named as Windows names a program.
 func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	aRelease(t, false)
 
-	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+	path, err := release.Fetch(t.Context(), release.Platform{OS: "windows", Arch: "amd64"}, latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -168,7 +164,7 @@ func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
 func TestFetchTurnsAwayATamperedBinary(t *testing.T) {
 	aRelease(t, true)
 
-	_, err := release.Fetch(t.Context(), latest, t.TempDir())
+	_, err := release.Fetch(t.Context(), release.Current(), latest, t.TempDir())
 
 	// Require the error that names a checksum mismatch
 	if !errors.Is(err, release.ErrChecksum) {
@@ -180,7 +176,7 @@ func TestFetchTurnsAwayATamperedBinary(t *testing.T) {
 func TestVerifyHintNamesThePublishWorkflow(t *testing.T) {
 	got := release.VerifyHint("/tmp/o3s")
 
-	want := "gh attestation verify /tmp/o3s --repo agentic-software-engineers/o3s --signer-workflow agentic-software-engineers/o3s/.github/workflows/publish.yaml"
+	want := "gh attestation verify /tmp/o3s --repo " + release.Repo + " --signer-workflow " + release.Repo + "/.github/workflows/publish.yaml"
 	// Report a command that checks against something else
 	if got != want {
 		t.Errorf("VerifyHint() = %q, want %q", got, want)
@@ -227,7 +223,7 @@ func TestReplaceSwapsTheBinary(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	err := release.Replace(old, src)
+	err := release.Replace(release.Current(), old, src)
 
 	// Stop when the swap fails
 	if err != nil {
@@ -235,9 +231,13 @@ func TestReplaceSwapsTheBinary(t *testing.T) {
 	}
 	data, _ := os.ReadFile(old)
 	info, _ := os.Stat(old)
-	// Require the new binary in place, executable
-	if string(data) != binary || info.Mode().Perm() != 0o755 {
-		t.Errorf("Replace() left %q with mode %v, want the new binary with 0755", data, info.Mode().Perm())
+	// Require the new binary in place
+	if string(data) != binary {
+		t.Errorf("Replace() left %q, want the new binary", data)
+	}
+	// Require it executable where the system keeps a mode for it
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
+		t.Errorf("Replace() left mode %v, want 0755", info.Mode().Perm())
 	}
 }
 
@@ -265,14 +265,14 @@ func TestIsReleaseKnowsReleaseCandidates(t *testing.T) {
 // A dev build takes its release files from the folder O3S_RELEASE_URL names, and asks for one where it is unset.
 func TestFolderOfADevBuild(t *testing.T) {
 	t.Setenv("O3S_RELEASE_URL", "")
-	// Require a dev build turned away for lacking a folder
-	if _, err := release.Folder("dev"); !errors.Is(err, release.ErrNoFolder) {
-		t.Errorf("Folder(dev) = %v, want ErrNoFolder", err)
-	}
+
+	_, unset := release.Folder("dev")
 	t.Setenv("O3S_RELEASE_URL", "file:///tmp/release/")
-	// Require the named folder taken as it is
-	if got, err := release.Folder("dev"); err != nil || got != "file:///tmp/release" {
-		t.Errorf("Folder(dev) = %q, %v, want file:///tmp/release", got, err)
+	got, set := release.Folder("dev")
+
+	// Require a dev build turned away for lacking a folder, and the named folder taken as it is once set
+	if !errors.Is(unset, release.ErrNoFolder) || set != nil || got != "file:///tmp/release" {
+		t.Errorf("Folder(dev) = %v unset, %q, %v once set, want ErrNoFolder and then file:///tmp/release", unset, got, set)
 	}
 }
 

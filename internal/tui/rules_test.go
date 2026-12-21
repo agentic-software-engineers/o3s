@@ -123,7 +123,7 @@ func planBreaks(p menutest.Path) []string {
 // The menu keeps its rules on every screen and in every plan of every path, at every size it runs at: crumbs show
 // labels, lines fit the screen, a choice offers something, and a change waits for the user's Yes, except the known
 // breaks a fix still has to remove.
-func TestRules(t *testing.T) {
+func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
 	found := breaks(t)
 
 	// Require exactly the known breaks
