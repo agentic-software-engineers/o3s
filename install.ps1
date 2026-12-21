@@ -119,6 +119,38 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
 	[O3s.Environment]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) | Out-Null
 }
 
+# Select-HighestRelease picks the highest release among versions, as o3s update does: a release names three numbers and
+# a release candidate's -rc.N where it is one, ranks by semver, and stands above its candidates.
+function Select-HighestRelease {
+	param([string[]]$Versions)
+	$best = ''
+	$top = $null
+	# Rank every version that names a release
+	foreach ($candidate in $Versions) {
+		# Pass over a version outside the releases
+		if ($candidate -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$') {
+			continue
+		}
+		$rc = [decimal]0
+		# Read the candidate's number where the version is one
+		if ($Matches[5]) {
+			$rc = [decimal]$Matches[5]
+		}
+		$key = @([decimal]$Matches[1], [decimal]$Matches[2], [decimal]$Matches[3], [decimal](-not $Matches[4]), $rc)
+		$i = 0
+		# Find the first number that differs from the highest so far
+		while ($null -ne $top -and $i -lt 5 -and $key[$i] -eq $top[$i]) {
+			$i++
+		}
+		# Take the version as the highest where it is the first or ranks above
+		if ($null -eq $top -or ($i -lt 5 -and $key[$i] -gt $top[$i])) {
+			$best = $candidate
+			$top = $key
+		}
+	}
+	return $best
+}
+
 # Install-Release installs the binaries of a release, apart from the session that runs the script.
 function Install-Release {
 	param([switch]$NoPathUpdate, [switch]$Rc, [string]$Version)
@@ -168,12 +200,11 @@ function Install-Release {
 		} catch {
 			throw "install.ps1: failed to read the releases feed $feed"
 		}
-		$newest = [regex]::Match($atom, 'releases/tag/v([^"]+)')
+		$Version = Select-HighestRelease ([regex]::Matches($atom, 'releases/tag/v([^"]+)') | ForEach-Object { $_.Groups[1].Value })
 		# Stop where the feed names no release
-		if (-not $newest.Success) {
+		if (-not $Version) {
 			throw "install.ps1: the releases feed $feed names no release"
 		}
-		$Version = $newest.Groups[1].Value
 		$binary = 'o3s-rc.exe'
 		Write-Output "Taking the newest release, $Version"
 	}

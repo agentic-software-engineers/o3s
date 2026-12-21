@@ -305,6 +305,21 @@ func TestInstallTurnsAwayTheCandidatesChannelBesideAGivenRelease(t *testing.T) {
 	}
 }
 
+// -Rc takes the highest release in the feed by semver, whatever the feed's order, as o3s update does, and names it
+// before anything installs.
+func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
+	ps := powerShell(t)
+	aFeed(t, fixture.Version, "nightly", fixture.NextCandidate, fixture.Candidate)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, _ := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
+
+	// Require the highest release taken
+	if !strings.Contains(out, "Taking the newest release, "+fixture.NextCandidate) {
+		t.Errorf("install.ps1 -Rc output lacks %s taken:\n%s", fixture.NextCandidate, out)
+	}
+}
+
 // -Rc on a feed that names no release stops and names the feed.
 func TestInstallStopsOnAFeedWithoutARelease(t *testing.T) {
 	ps := powerShell(t)
