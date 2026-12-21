@@ -383,7 +383,8 @@ jobs:
           npm ci --prefix .github/tools --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/.github/tools/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # run the tests that raise the whole stack on this host, the way the editor raises it
+      # run the tests that raise the whole stack on this host, the way the editor raises it, with the network suite's
+      # cases for this home among them
       - name: Run the e2e tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
@@ -391,7 +392,7 @@ jobs:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
-        run: go test -tags e2e -count=1 -v ./test/e2e/process/...
+        run: go test -tags e2e -count=1 -timeout 30m -v ./test/e2e/process/...
 
       # keep the logs of every failing test's home, which the suite gathers before it removes the stack
       - if: failure()
