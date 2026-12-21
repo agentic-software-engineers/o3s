@@ -1944,7 +1944,7 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
   NAME                  HOST
 ❯ + Add a project…
   + Create a project…
-  example/app           github.com
+  example/app           git.example
 
 ↑/↓ navigate · / search · enter select · esc back
 
@@ -1954,18 +1954,18 @@ project / Add a project
 
 Repositories
 owner/repo, host/owner/repo or a git URL. Several, separated by spaces.
-e.g. agentic-software-engineers/o3s  gitlab.com/group/app
+e.g. example/app  git.example/example/app
 ❯
 
 enter continue · esc cancel
 
 ──── apply
 o3s  ~/o3s
-project / Add a project / example/app
+project / Add a project / git.example/example/app
 
-+ github.com:22
++ git.example:22
 
-Opens github.com so the clone reaches it
+Opens git.example so the clone reaches it
 Apply?
 ❯ 1. Yes
   2. No
@@ -1978,7 +1978,7 @@ project / Create a project
 
 Repository
 owner/repo or host/owner/repo for the new, empty repository.
-e.g. example/scratch
+e.g. example/app
 ❯
 
 enter continue · esc cancel
@@ -1987,9 +1987,9 @@ enter continue · esc cancel
 o3s  ~/o3s
 project / example/app
 
-github.com/example/app
+git.example/example/app
 
-  Path   /home/ubuntu/projects/github.com/example/app
+  Path   /home/ubuntu/projects/git.example/example/app
 
 ❯ Remove
   Back
@@ -2001,7 +2001,7 @@ o3s  ~/o3s
 project / example/app / Remove
 
 Type example/app to confirm
-Deletes projects/github.com/example/app with every uncommitted change, and
+Deletes projects/git.example/example/app with every uncommitted change, and
 removes it from the workspace.
 ❯
 

@@ -71,6 +71,8 @@ func copyOf(compose, service string) (string, string) {
 // Each tool's service copies the program its image ships into the folder of the volume the cage mounts, read-only.
 func TestEachToolsServiceHandsItsProgramToTheCage(t *testing.T) {
 	compose := stackFile(t, "compose.yaml")
+
+	// Check the service of every tool
 	for _, service := range []string{"bridge", "nri"} {
 		program, folder := copyOf(compose, service)
 
@@ -85,6 +87,8 @@ func TestEachToolsServiceHandsItsProgramToTheCage(t *testing.T) {
 func TestTheToolVolumesGoWithTheStack(t *testing.T) {
 	compose := stackFile(t, "compose.yaml")
 	_, volumes, _ := strings.Cut(compose, "\nvolumes:\n")
+
+	// Check the volume of every tool
 	for _, volume := range []string{"bridge", "nri"} {
 		want := "  " + volume + ":\n    labels:\n      " + restart.ToolLabel + ": \"true\"\n"
 
@@ -113,8 +117,8 @@ func TestTheCageRunsTheBridgeByTheNameOfItsImage(t *testing.T) {
 	_, command, _ := strings.Cut(assignments(t, "proxy.env")["GIT_SSH_COMMAND"], `ProxyCommand="`)
 	got["proxy.env"], _, _ = strings.Cut(command, " ")
 
-	// Require every use on the bridge by its image's name
 	want := map[string]string{"image": "/" + path.Base(release.BridgeImage), "service": "/" + path.Base(release.BridgeImage), "start.sh": bridge, "proxy.env": bridge}
+	// Require every use on the bridge by its image's name
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("the bridge's paths (-want +got):\n%s", diff)
 	}

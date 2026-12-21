@@ -300,6 +300,7 @@ func TestRemovingAHostO3sSharesNamesTheFeature(t *testing.T) {
 // Every secret, project, cage, update and init dialog ends in the command lines the CLI runs for it.
 func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	value := fixture.SecretValue
+
 	dialogs{
 		{
 			"a new secret bound to a host, into the sites chosen",
@@ -321,13 +322,13 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"a value replacing the one a secret holds, confirmed",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {setValue}, {value}, {yes}},
+			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", "apply"},
 			[]Command{{Args: []string{"secret", "add", fixture.OtherSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"a value replacing the one a secret holds, declined",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {setValue}, {value}, {"no"}},
+			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {"no"}},
 			[]string{"do", "view", "action", "value", "apply"},
 			nil,
 		},
@@ -398,6 +399,8 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Note: "Everything is up to date."}},
 		},
 	}.check(t, aHome)
+
+	// Check the dialogs outside a home
 	dialogs{
 		{
 			"a new home inside its VM, after its confirmation",
@@ -523,10 +526,14 @@ func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 		{"removing", [][]string{{"cage"}, {remove}, {yes}}, []string{"do", "action", "apply"}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
 		{"declining the removal", [][]string{{"cage"}, {remove}, {"no"}}, []string{"do", "action", "apply"}, nil},
 	}.check(t, aHome)
+
+	// Check the dialogs of a home whose VM runs
 	dialogs{
 		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {shell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
 		{"stopping the VM", [][]string{{"cage"}, {stop}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "stop"}}}},
 	}.check(t, aVMHome(vmstate.Running))
+
+	// Check the dialogs of a home whose VM is yet to finish
 	dialogs{
 		{"finishing the VM", [][]string{{"cage"}, {finish}}, []string{"do", "action"}, []Command{{Args: []string{"init", "--yes"}}}},
 	}.check(t, aVMHome(vmstate.Unfinished))
@@ -584,8 +591,8 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	if q.Options[0].Note != "VM, stack and cage · running" {
 		t.Errorf("cage note = %q", q.Options[0].Note)
 	}
-	// Require the removal to name the VM's disks and the home's files
 	want := []string{"- the VM and its disks, with the projects inside", "- the home's files"}
+	// Require the removal to name the VM's disks and the home's files
 	if diff := cmp.Diff(want, asked[2].Preview[:2]); diff != "" {
 		t.Errorf("removal (-want +got):\n%s", diff)
 	}

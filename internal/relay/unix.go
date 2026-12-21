@@ -1,4 +1,4 @@
-//go:build unix
+//go:build unix || js
 
 package relay
 
@@ -230,6 +230,7 @@ func (w *watched) watch(poll time.Duration) {
 	defer t.Stop()
 	// Check at every tick until the listener closes
 	for {
+		// Wait for the listener to close or for the next tick
 		select {
 		case <-w.done:
 			return

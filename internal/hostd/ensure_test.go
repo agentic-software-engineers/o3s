@@ -84,12 +84,13 @@ func TestEnsureReplacesAnotherVersion(t *testing.T) {
 
 	info, err := hostd.Ensure(t.Context(), p, ensuring(s))
 
-	// Require the old process gone and this version answering
+	// Require the old process gone
 	select {
 	case <-old:
 	default:
 		t.Error("the process of the other version keeps running")
 	}
+	// Require this version answering after one start
 	if err != nil || info.Version != fixture.Version || s.calls.Load() != 1 {
 		t.Errorf("Ensure = %+v, %v after %d starts, want version %s after 1", info, err, s.calls.Load(), fixture.Version)
 	}

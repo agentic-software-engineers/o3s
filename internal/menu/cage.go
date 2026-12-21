@@ -16,7 +16,7 @@ const (
 func cageDialog(h Home, a Answers) (Question, bool) {
 	// Ask what to do with the cage first
 	if !a.has("action") {
-		return Question{Key: "action", Kind: Select, Title: "Cage", Facts: h.Stack, Options: cageActions(h)}, false
+		return Question{Key: "action", Kind: Select, Title: "Cage", Role: "Cage", Facts: h.Stack, Options: cageActions(h)}, false
 	}
 	// Confirm a removal, naming what goes
 	if a.get("action") == remove {

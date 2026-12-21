@@ -14,14 +14,34 @@ import (
 // third is a third feature the order tests place.
 var third = fixture.Store + "/" + fixture.ThirdFeature
 
-// The order joins the config in its layout, takes the place of the order it held, and leaves with the last feature.
+// The order joins the config in its layout and takes the place of the order it held.
 func TestSetInstallOrderKeepsTheLayout(t *testing.T) {
 	got := edited(t, aConfig, func(c *devcontainer.Config) {
 		c.SetInstallOrder([]string{other})
 		c.SetInstallOrder([]string{tool, other})
 	})
 
-	want := fmt.Sprintf(`// The cage
+	// Report a layout that differs
+	if diff := cmp.Diff(ordered(tool, other), got); diff != "" {
+		t.Errorf("config (-want +got):\n%s", diff)
+	}
+}
+
+// The order leaves the config with the last feature.
+func TestSetInstallOrderLeavesWithTheLastFeature(t *testing.T) {
+	config := ordered(tool, other)
+
+	got := edited(t, config, func(c *devcontainer.Config) { c.SetInstallOrder(nil) })
+
+	// Report an order that stays once the features are all gone
+	if got != aConfig {
+		t.Errorf("config after SetInstallOrder(nil) = %s, want the config without an order", got)
+	}
+}
+
+// ordered is the config holding an install order of two features.
+func ordered(first, second string) string {
+	return fmt.Sprintf(`// The cage
 {
     // Name for the dev container
     "name": "o3s",
@@ -34,15 +54,7 @@ func TestSetInstallOrderKeepsTheLayout(t *testing.T) {
         %q
     ]
 }
-`, tool, other)
-	// Report a layout that differs
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("config (-want +got):\n%s", diff)
-	}
-	// Report an order that stays once the features are all gone
-	if got := edited(t, want, func(c *devcontainer.Config) { c.SetInstallOrder(nil) }); got != aConfig {
-		t.Errorf("config after SetInstallOrder(nil) = %s, want the config without an order", got)
-	}
+`, first, second)
 }
 
 // The order reads back as the config holds it, and as empty where the config lacks one.
@@ -90,15 +102,20 @@ func TestOrderedMovesAFeatureBehindWhatItFollows(t *testing.T) {
 	}
 }
 
-// A feature named before one it installs after, or one left uninstalled, is turned away with both named.
-func TestOrderedTurnsAwayAnOrderThatBreaksAFeature(t *testing.T) {
+// A feature named before one it installs after is turned away with both named.
+func TestOrderedTurnsAwayAFeatureNamedBeforeWhatItFollows(t *testing.T) {
 	_, err := devcontainer.Ordered([]string{tool, other}, map[string][]string{tool: {other}}, []string{tool})
 
 	// Report an order the features break, let through or left unnamed
 	if !errors.Is(err, devcontainer.ErrOrder) || err.Error() != fmt.Sprintf("invalid install order: %s installs after %s, so %s comes first", tool, other, other) {
 		t.Errorf("Ordered() = %v, want %s named before %s", err, other, tool)
 	}
-	_, err = devcontainer.Ordered([]string{tool}, nil, []string{other})
+}
+
+// An order that names a feature the home lacks is turned away.
+func TestOrderedTurnsAwayAFeatureLeftUninstalled(t *testing.T) {
+	_, err := devcontainer.Ordered([]string{tool}, nil, []string{other})
+
 	// Report a feature the home lacks that the order takes
 	if !errors.Is(err, devcontainer.ErrOrder) {
 		t.Errorf("Ordered() = %v, want %v", err, devcontainer.ErrOrder)

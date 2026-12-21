@@ -38,6 +38,16 @@ func ready(home string) bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
+// The states an engine names a VM in.
+const (
+	// StatusAbsent is a VM the engine lacks, gone or yet to be made.
+	StatusAbsent = "Absent"
+	// StatusRunning is a VM the engine runs.
+	StatusRunning = "Running"
+	// StatusStopped is a VM the engine keeps at rest.
+	StatusStopped = "Stopped"
+)
+
 // Inspector reads the state of a home's VM as its engine names it, such as Running or Stopped, and Absent where the
 // home lacks one.
 type Inspector interface {
@@ -53,11 +63,11 @@ func ReadState(ctx context.Context, engine Inspector, name, home string) (vmstat
 	}
 	// Read the state the engine names, a VM o3s init has yet to finish read as unfinished whatever it does
 	switch {
-	case status == "Absent":
+	case status == StatusAbsent:
 		return vmstate.Absent, nil
 	case !ready(home):
 		return vmstate.Unfinished, nil
-	case strings.EqualFold(status, "Running"):
+	case strings.EqualFold(status, StatusRunning):
 		return vmstate.Running, nil
 	}
 	return vmstate.Stopped, nil

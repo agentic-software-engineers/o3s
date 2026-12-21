@@ -105,9 +105,9 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	}
 	// Leave a running VM as it is, and turn away one yet to be created
 	switch status {
-	case "Running":
+	case StatusRunning:
 		return nil
-	case "Absent":
+	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
 	binary, firmware, err := hypervisor(ctx)
@@ -198,7 +198,7 @@ func (CloudHypervisor) Status(ctx context.Context, name string) (string, error) 
 	_, err := os.Stat(filepath.Join(dir, diskFile))
 	// Name a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
-		return "Absent", nil
+		return StatusAbsent, nil
 	}
 	// Hand back a disk whose presence stays unknown
 	if err != nil {
@@ -211,7 +211,7 @@ func (CloudHypervisor) Status(ctx context.Context, name string) (string, error) 
 	}
 	// Name a VM whose hypervisor is gone
 	if pid == 0 {
-		return "Stopped", nil
+		return StatusStopped, nil
 	}
 	state, err := newAPI(filepath.Join(dir, apiSocket)).state(ctx)
 	// Hand back a hypervisor that runs and fails to answer
@@ -220,9 +220,9 @@ func (CloudHypervisor) Status(ctx context.Context, name string) (string, error) 
 	}
 	// Name the VM running where its hypervisor says so
 	if state == "Running" {
-		return "Running", nil
+		return StatusRunning, nil
 	}
-	return "Stopped", nil
+	return StatusStopped, nil
 }
 
 // running reports whether a process is the hypervisor of the VM in a folder, known by the API socket its command line

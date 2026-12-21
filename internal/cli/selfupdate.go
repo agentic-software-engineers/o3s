@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"syscall"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -41,9 +40,7 @@ func restarter(p release.Platform) func(path string, args []string) error {
 	if p.Windows() {
 		return runAsChild
 	}
-	return func(path string, args []string) error {
-		return syscall.Exec(path, args, os.Environ())
-	}
+	return replaceProcess
 }
 
 // runAsChild runs another binary on the process's own streams until it ends and hands back its exit code. The child

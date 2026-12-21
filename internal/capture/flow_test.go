@@ -21,6 +21,7 @@ type source struct {
 
 // Next hands over the next datagram the test sends, until the source closes.
 func (s *source) Next(b []byte) (capture.Datagram, error) {
+	// Hand over the next datagram, or report the source closed
 	select {
 	case d := <-s.in:
 		d.Payload = b[:copy(b, d.Payload)]

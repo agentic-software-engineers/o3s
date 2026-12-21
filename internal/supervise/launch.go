@@ -74,6 +74,7 @@ func ParseLaunch(args []string) (Launch, error) {
 		if i+1 >= len(args) {
 			return Launch{}, ErrLaunchArgs
 		}
+		// Take the flag's value or turn away an unknown flag
 		switch flag, value := args[i], args[i+1]; flag {
 		case "--output":
 			l.Output = value

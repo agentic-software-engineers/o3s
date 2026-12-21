@@ -82,6 +82,10 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 // drive presses keys on the app, settling after each, and reports whether it quit.
 func drive(m model, msgs ...tea.Msg) (model, bool) {
 	quit := false
+	// Note the keys where a test records them
+	if pressed != nil {
+		*pressed = append(*pressed, msgs...)
+	}
 	// Press every key and settle
 	for _, msg := range msgs {
 		next, cmd := m.Update(msg)
@@ -140,7 +144,7 @@ func TestAppStepsBackWithTheAnswer(t *testing.T) {
 }
 
 // Esc on the main menu and Ctrl+C anywhere leave.
-func TestAppLeaves(t *testing.T) {
+func TestEscAndCtrlCLeaveTheApp(t *testing.T) {
 	m, _ := anApp(t, nil)
 
 	_, escQuit := drive(m, esc)

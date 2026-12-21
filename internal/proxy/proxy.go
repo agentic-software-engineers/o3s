@@ -33,7 +33,7 @@ const (
 	idleTimeout   = 90 * time.Second
 )
 
-// errBadTarget reports an address the proxy cannot read a host and port from.
+// errBadTarget reports an address the proxy fails to read a host and port from.
 var errBadTarget = errors.New("no host and port")
 
 // Policy decides which hosts the cage may reach, and on which ports.
@@ -193,7 +193,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	source := r.Header.Get(relay.SourceHeader)
 	rule, ok := p.rule("tcp", host, port)
-	// Turn away a host the policy does not let through
+	// Turn away a host outside the policy
 	if !ok {
 		p.audit.Connect(source, "tcp", host, port, "", audit.Listed(rule, ok))
 		refuse(w, host, port)
@@ -213,7 +213,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port), rule)
-	// Report a listed host whose addresses lead inward or that cannot be reached
+	// Report a listed host whose addresses lead inward or lie out of reach
 	if err != nil {
 		p.audit.Connect(source, "tcp", host, port, "", failed(rule, err))
 		p.unreachable(w, r, err)
@@ -222,7 +222,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	p.audit.Connect(source, "tcp", host, port, addr.String(), audit.Listed(rule, true))
 	defer up.Close()
 	c, rw, err := http.NewResponseController(w).Hijack()
-	// Give up on a connection the server will not hand over
+	// Give up on a connection the server keeps to itself
 	if err != nil {
 		return
 	}
@@ -249,7 +249,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rule, ok := p.rule("tcp", host, port)
-	// Turn away a host the policy does not let through
+	// Turn away a host outside the policy
 	if !ok {
 		p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, ok), nil)
 		refuse(w, host, port)
@@ -305,7 +305,7 @@ func urlOf(r *http.Request, host string, port int) audit.URL {
 	return audit.URL{Hostname: host, Path: path, Port: port, Scheme: scheme}
 }
 
-// unreachable reports a listed host the proxy cannot reach.
+// unreachable reports a listed host out of the proxy's reach.
 func (p *Proxy) unreachable(w http.ResponseWriter, r *http.Request, err error) {
 	// Refuse a host whose address leads inward, as the policy would
 	if errors.Is(err, errInward) {
@@ -336,7 +336,7 @@ func target(addr string, fallback int) (string, int, error) {
 	}
 	port, err := strconv.Atoi(portText)
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	// Turn away a port that does not exist, or an empty host
+	// Turn away a port outside the valid range, or an empty host
 	if err != nil || port < 1 || port > 65535 || host == "" {
 		return "", 0, fmt.Errorf("%w in %q", errBadTarget, addr)
 	}
@@ -348,8 +348,8 @@ type closeWriter interface {
 	CloseWrite() error
 }
 
-// carry copies one direction to its end, then ends the writing side, or the whole connection where it cannot end one
-// side alone.
+// carry copies one direction to its end, then ends the writing side alone where the connection allows it, and the
+// whole connection otherwise.
 func carry(dst net.Conn, src io.Reader) {
 	_, _ = io.Copy(dst, src)
 	// Pass the end on as a half-close where the connection allows it
