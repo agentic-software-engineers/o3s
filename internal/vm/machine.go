@@ -1,4 +1,4 @@
-//go:build linux || darwin || windows
+//go:build linux || darwin || windows || js
 
 package vm
 
@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -192,12 +191,7 @@ func imageURL(version string) (string, error) {
 		return fetch.FileURL(abs), err
 	}
 	folder, err := release.Folder(version)
-	return folder + "/" + imageName(runtime.GOARCH), err
-}
-
-// imageName names the packed base image a release publishes for an architecture.
-func imageName(arch string) string {
-	return "o3s-vm-" + arch + ".raw.zst"
+	return folder + "/" + release.Current().ImageAsset(), err
 }
 
 // replace writes a file beside its place with the function given and moves it into place once the function succeeds.

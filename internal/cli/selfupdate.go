@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -25,9 +24,7 @@ var (
 		return filepath.EvalSymlinks(path)
 	}
 	// restartAs turns the running process into another binary, which carries the update on.
-	restartAs = func(path string, args []string) error {
-		return syscall.Exec(path, args, os.Environ())
-	}
+	restartAs = replaceProcess
 )
 
 // selfUpdate brings the binary to the newest release of its channel and hands the parts of the update left to it, and

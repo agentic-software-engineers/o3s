@@ -25,7 +25,7 @@ func projectView(h Home) Question {
 		}
 		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []string{r.Host}})
 	}
-	return Question{Key: "view", Kind: View, Title: "Project", Tabs: []Tab{t}}
+	return Question{Key: "view", Kind: View, Title: "Project", Role: "Project", Tabs: []Tab{t}}
 }
 
 // projectDialog asks what cloning, creating or removing projects needs, starting at the project view.
@@ -40,11 +40,11 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case len(picked) == 0:
 		return Question{}, true
 	case picked[0] == add && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repositories", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "agentic-software-engineers/o3s  gitlab.com/group/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "Repositories", Role: "New project", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "agentic-software-engineers/o3s  gitlab.com/group/app", Check: checkRepos}, false
 	case picked[0] == add:
 		return openFirst(h, a)
 	case picked[0] == create:
-		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "example/scratch", Check: checkRepos})
+		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "example/scratch", Check: checkRepos})
 	}
 	// Ask what to do with the project
 	if !a.has("action") {
@@ -53,7 +53,7 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	// Ask for the name typed back before anything is deleted
 	if a.get("action") == remove {
 		name := fullName(picked[0])
-		return ask(a, Question{Key: "typed", Kind: Input, Title: "Type " + name + " to confirm", About: "Deletes projects/" + picked[0] + " with every uncommitted change, and removes it from the workspace.", Check: checkName(name)})
+		return ask(a, Question{Key: "typed", Kind: Input, Title: "Type " + name + " to confirm", Role: "Confirmation", About: "Deletes projects/" + picked[0] + " with every uncommitted change, and removes it from the workspace.", Check: checkName(name)})
 	}
 	return Question{}, true
 }
