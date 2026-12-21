@@ -100,7 +100,7 @@ func TestLatestReadsTheRedirect(t *testing.T) {
 func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	aRelease(t, false)
 
-	dl, err := release.Fetch(t.Context(), latest, t.TempDir())
+	dl, err := release.Fetch(t.Context(), release.Current(), latest, t.TempDir())
 	path := dl.Binary
 
 	// Stop when the download fails
@@ -116,10 +116,9 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 
 // A macOS host updates to the release's macOS binary, the one its own system runs.
 func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
-	release.AHost(t, "darwin", "arm64")
 	aRelease(t, false)
 
-	dl, err := release.Fetch(t.Context(), latest, t.TempDir())
+	dl, err := release.Fetch(t.Context(), release.Platform{OS: "darwin", Arch: "arm64"}, latest, t.TempDir())
 	path := dl.Binary
 
 	// Stop when the download fails
@@ -137,10 +136,9 @@ func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
 
 // A Windows host updates to the release's Windows binary, named as Windows names a program.
 func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	aRelease(t, false)
 
-	dl, err := release.Fetch(t.Context(), latest, t.TempDir())
+	dl, err := release.Fetch(t.Context(), release.Platform{OS: "windows", Arch: "amd64"}, latest, t.TempDir())
 	path := dl.Binary
 
 	// Stop when the download fails
@@ -158,10 +156,9 @@ func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
 
 // A Windows host takes the release's launcher along with its binary, from the same release and checksums.
 func TestFetchTakesTheLauncherAlongOnWindows(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	aRelease(t, false)
 
-	dl, err := release.Fetch(t.Context(), latest, t.TempDir())
+	dl, err := release.Fetch(t.Context(), release.Platform{OS: "windows", Arch: "amd64"}, latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -178,10 +175,9 @@ func TestFetchTakesTheLauncherAlongOnWindows(t *testing.T) {
 
 // A host other than Windows takes its binary alone, since its service manager runs o3s itself.
 func TestFetchLeavesTheLauncherOffWindows(t *testing.T) {
-	release.AHost(t, "darwin", "arm64")
 	aRelease(t, false)
 
-	dl, err := release.Fetch(t.Context(), latest, t.TempDir())
+	dl, err := release.Fetch(t.Context(), release.Platform{OS: "darwin", Arch: "arm64"}, latest, t.TempDir())
 
 	// Require the binary alone
 	if err != nil || dl.Binary == "" || dl.Launcher != "" {
@@ -193,7 +189,7 @@ func TestFetchLeavesTheLauncherOffWindows(t *testing.T) {
 func TestFetchTurnsAwayATamperedBinary(t *testing.T) {
 	aRelease(t, true)
 
-	_, err := release.Fetch(t.Context(), latest, t.TempDir())
+	_, err := release.Fetch(t.Context(), release.Current(), latest, t.TempDir())
 
 	// Require the error that names a checksum mismatch
 	if !errors.Is(err, release.ErrChecksum) {
@@ -252,7 +248,7 @@ func TestReplaceSwapsTheBinary(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	err := release.Replace(old, src)
+	err := release.Replace(release.Current(), old, src)
 
 	// Stop when the swap fails
 	if err != nil {

@@ -17,6 +17,8 @@ import (
 )
 
 var (
+	// platform is the platform this binary runs on, which a test sets to play another host.
+	platform = release.Current()
 	// executable finds the running binary's own file, which an update replaces.
 	executable = func() (string, error) {
 		path, err := os.Executable()
@@ -28,7 +30,7 @@ var (
 	}
 	// restartAs hands the running process on to another binary, which carries the update on.
 	restartAs = func(path string, args []string) error {
-		return restarter(release.Host)(path, args)
+		return restarter(platform)(path, args)
 	}
 )
 
@@ -45,7 +47,7 @@ func restarter(p release.Platform) func(path string, args []string) error {
 }
 
 // runAsChild runs another binary on the process's own streams until it ends and hands back its exit code. The child
-// alone answers a terminal's interrupt, as go run leaves it to the program it runs.
+// alone answers a terminal's interrupt, which reaches both processes on the same console.
 func runAsChild(path string, args []string) error {
 	cmd := exec.CommandContext(context.Background(), path)
 	cmd.Args = args
@@ -78,7 +80,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	channel, pinned := release.ChannelOf(path)
 	// Keep a pinned binary at its version, naming how to install another
 	if channel == release.Pinned {
-		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(release.Host))
+		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(platform))
 		return false, nil
 	}
 	target, err := newestOf(ctx, channel)
@@ -103,7 +105,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	dl, err := release.Fetch(ctx, target, dir)
+	dl, err := release.Fetch(ctx, platform, target, dir)
 	// Hand back a release that fails to download or to match its checksums
 	if err != nil {
 		return false, err
@@ -114,13 +116,13 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
 	// Hand back a binary that stays in place
-	if err := release.Replace(dest, dl.Binary); err != nil {
+	if err := release.Replace(platform, dest, dl.Binary); err != nil {
 		return false, err
 	}
 	// Swap the launcher beside the binary where the release ships one for this system
 	if dl.Launcher != "" {
 		// Hand back a launcher that stays in place
-		if err := release.Replace(supervise.LauncherBeside(dest), dl.Launcher); err != nil {
+		if err := release.Replace(platform, supervise.LauncherBeside(dest), dl.Launcher); err != nil {
 			return false, err
 		}
 	}

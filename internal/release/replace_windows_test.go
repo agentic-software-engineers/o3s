@@ -72,7 +72,7 @@ func TestReplaceMovesARunningBinaryAside(t *testing.T) {
 	aRunningCopy(t, path)
 	src := aBinaryAt(t, t.TempDir(), "new", binary)
 
-	err := release.Replace(path, src)
+	err := release.Replace(release.Current(), path, src)
 
 	data, _ := os.ReadFile(path)
 	// Stop when the new binary stays out of place
@@ -94,12 +94,12 @@ func TestCleanRemovesARunningBinaryOnceItEnds(t *testing.T) {
 	end := aRunningCopy(t, path)
 	src := aBinaryAt(t, t.TempDir(), "new", binary)
 	// Stop when the update fails
-	if err := release.Replace(path, src); err != nil {
+	if err := release.Replace(release.Current(), path, src); err != nil {
 		t.Fatalf("Setup: Replace() = %v", err)
 	}
 	end()
 
-	release.Clean(path)
+	release.Clean(release.Current(), path)
 
 	// Require the old binary gone
 	if got := names(t, dir); len(got) != 1 || got[0] != "o3s.exe" {

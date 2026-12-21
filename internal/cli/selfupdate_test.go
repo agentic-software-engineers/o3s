@@ -33,7 +33,7 @@ func launcherAt(version string) string {
 // the launcher on a Windows host, and checksums.
 func aReleasePage(t *testing.T, stable string, versions ...string) {
 	t.Helper()
-	asset, launcher := release.HostAsset(), release.LauncherAsset()
+	asset, launcher := platform.Asset(), platform.LauncherAsset()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /o3s/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/o3s/releases/tag/v"+stable, http.StatusFound)
@@ -46,7 +46,7 @@ func aReleasePage(t *testing.T, stable string, versions ...string) {
 	for _, v := range slices.Compact(all) {
 		files := map[string]string{asset: binaryAt(v)}
 		// Ship the launcher beside the binary where the host is Windows
-		if release.Host.Windows() {
+		if platform.Windows() {
 			files[launcher] = launcherAt(v)
 		}
 		var sums strings.Builder
@@ -95,9 +95,9 @@ func aRunningBinary(t *testing.T, at, name string) (string, *[]string) {
 // aWindowsHost plays a Windows host on amd64 until the test ends.
 func aWindowsHost(t *testing.T) {
 	t.Helper()
-	old := release.Host
-	t.Cleanup(func() { release.Host = old })
-	release.Host = release.Platform{OS: "windows", Arch: "amd64"}
+	old := platform
+	t.Cleanup(func() { platform = old })
+	platform = release.Platform{OS: "windows", Arch: "amd64"}
 }
 
 // contents reads a file, or names that it is missing.
