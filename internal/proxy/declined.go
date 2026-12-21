@@ -79,6 +79,7 @@ func turnedDown(err error) bool {
 	var op *net.OpError
 	// Read the failure as the handshake names it
 	if errors.As(err, &op) && op.Err != nil {
+		// Take the alert the client sent or the record the proxy failed to open
 		switch op.Op {
 		case "remote error":
 			return turnedDownAlerts[op.Err.Error()]

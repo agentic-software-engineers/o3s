@@ -63,12 +63,13 @@ func TestEnsureEndsAProcessThatStaysAfterItsShutdown(t *testing.T) {
 
 	info, err := hostd.Ensure(t.Context(), p, o)
 
-	// Require the process behind the old pid ended, and this version answering
+	// Require the process behind the old pid ended
 	select {
 	case <-ended:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the process that stayed after its shutdown keeps running")
 	}
+	// Require this version answering
 	if err != nil || info.Version != fixture.Version {
 		t.Errorf("Ensure = %+v, %v, want version %s", info, err, fixture.Version)
 	}

@@ -159,11 +159,11 @@ func TestTheCageIsRefusedADirectConnection(t *testing.T) {
 		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
 	}
 
-	_, err = stacktest.ContainerExec(t, raised.ContainerID, "curl", "--noproxy", "*", "--connect-timeout", "3", "-s", "-o", "/dev/null", "https://1.1.1.1")
+	_, err = stacktest.ContainerExec(t, raised.ContainerID, "curl", "--noproxy", "*", "--connect-timeout", "3", "-s", "-o", "/dev/null", "https://"+fixture.PublicAddress)
 
 	// Require the connection refused
 	if err == nil {
-		t.Error("a direct connection from the cage to 1.1.1.1 went through, want it refused")
+		t.Errorf("a direct connection from the cage to %s went through, want it refused", fixture.PublicAddress)
 	}
 }
 
@@ -244,7 +244,7 @@ func TestAProcOnAnotherProcFolderKeepsTheMaskedFilesDenied(t *testing.T) {
 func TestTheNestedEnginePullsThroughTheProxy(t *testing.T) {
 	stacktest.ANestedEngine(t)
 	// Let the registry and the store it hands layers out from through, as a home that pulls images does
-	for _, host := range []string{"ghcr.io", "pkg-containers.githubusercontent.com"} {
+	for _, host := range []string{fixture.ImageRegistry, fixture.LayerHost} {
 		// Stop when the firewall keeps a host closed
 		if _, err := stacktest.O3s(t, "firewall", "add", host, "--port", "443"); err != nil {
 			t.Fatalf("Setup: o3s firewall add %s = %v", host, err)

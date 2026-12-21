@@ -170,7 +170,7 @@ func TestTheHomesVM(t *testing.T) {
 
 	t.Run("carries the way out to the containers the cage's Docker runs", func(t *testing.T) {
 		// Let the registry the probe asks through, the one every home takes its cage and features from
-		if out, err := stacktest.O3sIn(t, dir, "firewall", "add", "ghcr.io", "--port", "443"); err != nil {
+		if out, err := stacktest.O3sIn(t, dir, "firewall", "add", fixture.ImageRegistry, "--port", "443"); err != nil {
 			t.Fatalf("Setup: o3s firewall add ghcr.io = %v\n%s", err, out)
 		}
 		stacktest.ANestedEngineIn(t, dir)
@@ -242,7 +242,7 @@ func TestTheHomesVM(t *testing.T) {
 			t.Fatalf("Setup: store the probe's secret = %v\n%s", err, out)
 		}
 		// Stop when the registry keeps its tunnel sealed, or the home's files fail to reach the VM
-		for _, args := range [][]string{{"firewall", "add", "ghcr.io", "--port", "443", "--secret", probeSecret}, {"init"}} {
+		for _, args := range [][]string{{"firewall", "add", fixture.ImageRegistry, "--port", "443", "--secret", probeSecret}, {"init"}} {
 			// Stop at the first step that fails
 			if out, err := stacktest.O3sIn(t, dir, args...); err != nil {
 				t.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)

@@ -79,6 +79,7 @@ func TestHoldingFindsTheHomeAroundAFolder(t *testing.T) {
 	if err := homes.Save(homes.Record{Name: fixture.HomeName, Path: dir}); err != nil {
 		t.Fatalf("Setup: Save() = %v", err)
 	}
+
 	tests := map[string]bool{dir: true, filepath.Join(dir, ".devcontainer"): true, filepath.Dir(dir): false, dir + "-other": false}
 	// Look from every folder
 	for folder, want := range tests {
@@ -140,7 +141,7 @@ func TestStackNamesTheVMAndTheStack(t *testing.T) {
 }
 
 // A home's name follows the rules compose takes for a project's name, short enough for the sockets named after it.
-func TestValidName(t *testing.T) {
+func TestAHomesNameFollowsTheComposeRules(t *testing.T) {
 	tests := map[string]bool{
 		homes.Default: true, "dev-2": true, "a_b": true, "": false, "Dev": false, "-dev": false, "dev.1": false,
 		"a23456789012345678901234567890ab": true, "a23456789012345678901234567890abc": false,

@@ -107,6 +107,7 @@ func ReadFrame(r io.Reader) (byte, []byte, error) {
 	masked := head[1]&0x80 != 0
 	// Read the key of a masked frame
 	if masked {
+		// Hand back a key that fails to arrive
 		if _, err := io.ReadFull(r, mask[:]); err != nil {
 			return 0, nil, err
 		}
@@ -118,6 +119,7 @@ func ReadFrame(r io.Reader) (byte, []byte, error) {
 	}
 	// Unmask the payload of a client's frame
 	if masked {
+		// Unmask every byte with its key byte
 		for i := range data {
 			data[i] ^= mask[i%4]
 		}
