@@ -271,6 +271,8 @@ const (
 	OtherRepo = "example/other"
 	// NestedRepo is a repository on its own host, with groups above it.
 	NestedRepo = "example.com/group/sub/app"
+	// HostedRepo is a repository named with its host, one the allowlist leaves out.
+	HostedRepo = "git.example/example/app"
 )
 
 // Versions of o3s and of features.
@@ -537,5 +539,6 @@ func Env() map[string]string {
 		"IN_TWO_HOURS":              InTwoHoursText,
 		"LONG_AGO":                  LongAgoText,
 		"FAR_AHEAD":                 FarAheadText,
+		"HOSTED_REPO":               HostedRepo,
 	}
 }
