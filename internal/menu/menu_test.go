@@ -602,3 +602,39 @@ func TestAllowLinesLineUp(t *testing.T) {
 		t.Errorf("allowLines =\n%s", strings.Join(lines, "\n"))
 	}
 }
+
+// A new home whose VM a machine runs is named as one whose files the menu keeps, with its VM left to that machine.
+func TestInitNamesWhereAHomeOnAMachineRuns(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"a home in its VM", Home{Name: fixture.HomeName}, "Creates the o3s home " + fixture.HomeName + ", inside its own VM"},
+		{"a home whose VM a machine runs", Home{Name: fixture.HomeName, OnMachine: true}, "Creates the o3s home " + fixture.HomeName + ", its files kept here and its VM left to a machine home"},
+	}
+	// Check every kind of home
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"init"}))
+
+		// Report a summary that differs
+		if q.Summary != tt.want {
+			t.Errorf("%s: summary = %q, want %q", tt.name, q.Summary, tt.want)
+		}
+	}
+}
+
+// A home whose VM a machine runs offers no cage, which that machine runs, so no step of the VM shows.
+func TestAHomeOnAMachineOffersNoCage(t *testing.T) {
+	h := Home{Name: fixture.HomeName, Dir: aHome.Dir, Exists: true, OnMachine: true, Lookup: fakeLookup{}}
+
+	q, _ := Next(h, nil)
+
+	// Report a cage among the groups
+	for _, o := range q.Options {
+		// Name the cage where it shows
+		if o.Value == "cage" {
+			t.Errorf("main menu = %v, want no cage", q.Options)
+		}
+	}
+}

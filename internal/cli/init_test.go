@@ -107,3 +107,26 @@ func TestInitTurnsAwayAHomeOutsideItsVMWhereAMachineRunsTheStack(t *testing.T) {
 		t.Errorf("List() = %+v, want no home", all)
 	}
 }
+
+// The menu reads a home as one whose VM a machine runs where its driver leaves the VM to one, before the home stands
+// by this system's own driver, and after by the driver of the engine its record names.
+func TestMenuHomeReadsAHomeWhoseVMRunsOnAMachine(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
+	t.Chdir(t.TempDir())
+	filesAloneFor(t, vm.Native{}.Engine())
+	filesAloneFor(t, homes.Browser)
+	before := cli.MenuHome(t.Context())
+	// Stop when the home stays unrecorded
+	if err := homes.Save(homes.VMHome(homes.Default, homes.Browser)); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
+
+	after := cli.MenuHome(t.Context())
+
+	// Require both readings to leave the VM to a machine, with no VM state of their own
+	if !before.OnMachine || !after.OnMachine || after.VM != "" {
+		t.Errorf("MenuHome() = %+v before the home, %+v after, want both on a machine without a VM state", before, after)
+	}
+}

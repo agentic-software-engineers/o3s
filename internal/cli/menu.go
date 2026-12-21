@@ -22,6 +22,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 	"github.com/agentic-software-engineers/o3s/internal/update"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
@@ -218,11 +219,11 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	lookup := menuLookup{ctx: ctx, r: &registry.Resolver{}, cats: cats}
 	now := time.Now()
 	r, err := currentHome()
-	// Offer a new home under the name --home gives, or the default, where none stands
+	// Offer a new home under the name --home gives, or the default, where none stands, made by this system's own driver
 	if err != nil {
-		return menu.Home{Name: cmp.Or(homeName, homes.Default), Lookup: lookup, Now: now}
+		return menu.Home{Name: cmp.Or(homeName, homes.Default), Lookup: lookup, Now: now, OnMachine: leftToMachine(vm.Native{}.Engine()) != nil}
 	}
-	h := menu.Home{Name: r.Name, Dir: r.Path, Lookup: lookup, Now: now}
+	h := menu.Home{Name: r.Name, Dir: r.Path, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil}
 	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
@@ -238,10 +239,13 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	if err == nil {
 		h.Installed = installed(dc)
 	}
-	// Show where the VM of a home in one stands, in place of the stack it runs inside
-	if r.Driven() {
+	// Show where the VM of a home in one stands, in place of the stack it runs inside, and neither for a home whose VM
+	// and stack a machine home runs
+	switch {
+	case h.OnMachine:
+	case r.Driven():
 		h.VM, h.Stack = vmFacts(ctx, r)
-	} else {
+	default:
 		h.Stack = stackFacts(ctx, r, h.Exists)
 	}
 	ws, err := workspace.Load(home.Workspace(r.Path))

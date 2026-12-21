@@ -29,10 +29,13 @@ type Home struct {
 }
 
 // Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running or stopped,
-// an empty one, and a home in its VM in every state.
+// an empty one, a home in its VM in every state, and a home whose files alone live where the menu runs, before and
+// after it stands.
 func Homes() []Home {
 	stopped := full()
 	stopped.Stack = stack("stopped")
+	onMachine := full()
+	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
 		{Name: "outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets()}},
 		{Name: "running", Home: full()},
@@ -41,6 +44,8 @@ func Homes() []Home {
 		{Name: "vm-unfinished", Home: inVM(vmstate.Unfinished)},
 		{Name: "vm-stopped", Home: inVM(vmstate.Stopped)},
 		{Name: "vm-running", Home: inVM(vmstate.Running)},
+		{Name: "on-machine", Home: onMachine},
+		{Name: "on-machine-outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets(), OnMachine: true}},
 	}
 }
 
