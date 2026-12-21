@@ -198,6 +198,7 @@ func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
 		driven bool
 	}{
 		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false},
+		{"a home the browser keeps the files of", homes.VMHome(fixture.HomeName, homes.Browser), true},
 		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false},
 		{"a home whose VM Cloud Hypervisor runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), true},
 		{"a home whose VM HCS runs", homes.VMHome(fixture.HomeName, homes.HCS), true},

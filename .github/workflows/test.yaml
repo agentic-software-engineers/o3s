@@ -84,14 +84,15 @@ jobs:
         with:
           node-version: 26.15.1
 
-      # run the browser's build of the page's entry, the home's files, its hold, its secrets and the VM driver, on
-      # Node's files mounted the way the page mounts its own
-      - name: Test the page's entry, the home, its hold, its secrets and the VM driver for js and wasm
+      # run the browser's build of the page's entry, the home's files, its folders, its hold, its secrets, the VM
+      # driver and init, on Node's files mounted the way the page mounts its own
+      - name: Test the page's entry, the home, its hold, its secrets, the VM driver and init for js and wasm
         env:
           GOOS: js
           GOARCH: wasm
         run: |
-          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/secrets ./internal/vm
+          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/paths ./internal/secrets ./internal/vm
+          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" -run TestInit ./internal/cli
           go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" -run TryLock ./internal/hostd
 
   goreleaser-check:

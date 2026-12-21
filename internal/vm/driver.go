@@ -2,17 +2,23 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
+
+// ErrOnMachine marks a step of a home's VM that the home's own machine runs, which a driver that keeps the home's files
+// alone leaves to it.
+var ErrOnMachine = errors.New("its VM runs with the o3s CLI on a machine")
 
 // Driver runs a home's VM through its life, each VM known by its name, on one engine.
 type Driver interface {
 	Inspector
 	// Engine names the engine the driver runs, the name a home's record carries.
 	Engine() string
-	// Check names what this machine lacks to run the engine, before anything is written or downloads.
+	// Check names what this machine lacks to run the engine, before anything is written or downloads, and answers
+	// ErrOnMachine where the home's own machine runs the VM.
 	Check() error
 	// Create makes the VM's disk and seed, and gives a VM that already exists the machine's processors and memory for its
 	// next start.

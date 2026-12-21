@@ -161,19 +161,27 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 	return nil
 }
 
-// initDriven makes a home whose VM a driver runs, its files kept on this machine, step by step: it checks that this
-// machine runs the VM, writes the home's files and what this machine owns for it, makes and starts the VM, brings up
-// the host process, hands the VM the home's files, has the o3s there ready the stack, and marks the VM finished. A
-// step that fails names its cause, and running init again goes on where it stopped.
+// onMachine leads the line init prints for each step the home's own machine runs, where the driver keeps the home's
+// files alone.
+const onMachine = "Left to a machine home: "
+
+// machineSteps name the steps of init that need the machine the home's VM runs on, in the order init takes them.
+var machineSteps = []string{"make the VM", "start the host process", "ready the stack"}
+
+// initDriven makes a home whose VM a driver answers for, its files kept on this machine, step by step: it checks that
+// this machine runs the VM, writes the home's files and what this machine owns for it, and runs the steps of the VM,
+// or names each of them where the driver leaves the VM to the home's own machine. A step that fails names its cause,
+// and running init again goes on where it stopped.
 func initDriven(cmd *cobra.Command, r homes.Record) error {
 	m, err := managed(r)
 	// Hand back an engine whose driver this system lacks
 	if err != nil {
 		return err
 	}
+	checked := m.d.Check()
 	// Hand back a machine that lacks what runs the VM, before anything is written or downloads
-	if err := m.d.Check(); err != nil {
-		return err
+	if checked != nil && !errors.Is(checked, vm.ErrOnMachine) {
+		return checked
 	}
 	// Hand back a folder that fails to appear, open to its owner alone, since the VM gets its own copy
 	if err := os.MkdirAll(r.Path, 0o700); err != nil {
@@ -192,6 +200,23 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 	if err := own(cmd, r); err != nil {
 		return err
 	}
+	out := cmd.OutOrStdout()
+	// Name every step the home's own machine runs, where the driver keeps the home's files alone
+	if checked != nil {
+		// Name each step on a line of its own
+		for _, step := range machineSteps {
+			fmt.Fprintln(out, onMachine+step)
+		}
+		waiting(cmd.ErrOrStderr(), r.Path)
+		pointOn(out, r, fresh)
+		return nil
+	}
+	return runVM(cmd, m, r, fresh)
+}
+
+// runVM runs the steps of init that need the machine the home's VM runs on: it makes and starts the VM, brings up the
+// host process, hands the VM the home's files, has the o3s there ready the stack, and marks the VM finished.
+func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool) error {
 	// Hand back a VM whose finish stays recorded, so a VM made again reads as unfinished until its guest init ends
 	if err := vm.MarkUnfinished(r.Name); err != nil {
 		return err

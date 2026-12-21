@@ -5,7 +5,6 @@ package paths
 import (
 	"fmt"
 	"os"
-	"syscall"
 )
 
 // Private makes a folder open to its owner alone, also where an earlier run or another program left it open to others,
@@ -20,9 +19,8 @@ func Private(dir string) error {
 	if err != nil {
 		return err
 	}
-	st, ok := info.Sys().(*syscall.Stat_t)
 	// Keep to a real folder of the user o3s runs as
-	if !info.IsDir() || !ok || int(st.Uid) != os.Getuid() {
+	if !info.IsDir() || !ownedByUser(info) {
 		return fmt.Errorf("%w: %s", ErrNotPrivate, dir)
 	}
 	// Leave a folder that is already private as it is
