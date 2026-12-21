@@ -412,7 +412,7 @@ jobs:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_SCREENS: ${{ runner.temp }}/screens
           O3S_SETUP: ${{ matrix.setup }}
-        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsage ./test/e2e/usage/...
+        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsingO3sOnEverySetupKeepsTheRules ./test/e2e/usage/...
 
       # keep the screens the suite walked, as the user's terminal showed them
       - if: always()

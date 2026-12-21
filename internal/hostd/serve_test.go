@@ -229,6 +229,7 @@ func TestServePushesTheHomesFilesAtTheStartAndOnAChange(t *testing.T) {
 
 // pushedIn waits for a push and reports whether one came in time.
 func pushedIn(pushes <-chan struct{}) bool {
+	// Take the next push, or give up once the wait runs out
 	select {
 	case <-pushes:
 		return true

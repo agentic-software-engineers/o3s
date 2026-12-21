@@ -58,6 +58,7 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 	want := "\nName=" + capture.Link + "\n"
 	// Require the link made and configured under the capture's name
 	for _, name := range []string{"10-o3s-capture.netdev", "10-o3s-capture.network"} {
+		// Report a file that lacks the capture's name
 		if got := systemd(t, "network", name); !strings.Contains(got, want) {
 			t.Errorf("%s lacks %q:\n%s", name, want, got)
 		}
@@ -67,12 +68,14 @@ func TestTheImageMakesTheCapturesLink(t *testing.T) {
 // The image turns the datagrams the capture marks back in through loopback, under the capture's mark and table.
 func TestTheImageRoutesTheCapturesMarkLocally(t *testing.T) {
 	got := systemd(t, "network", "10-o3s-capture.network")
+
 	want := []string{
 		"[RoutingPolicyRule]\nFirewallMark=" + strconv.Itoa(capture.Mark) + "\nTable=" + strconv.Itoa(capture.Table) + "\n",
 		"[Route]\nType=local\nDestination=0.0.0.0/0\nTable=" + strconv.Itoa(capture.Table) + "\n",
 	}
 	// Require the rule and the local route under the capture's mark and table
 	for _, w := range want {
+		// Report a line the file lacks
 		if !strings.Contains(got, w) {
 			t.Errorf("10-o3s-capture.network lacks %q:\n%s", w, got)
 		}
@@ -111,6 +114,7 @@ func TestTheImageInstallsTheProxysCAIntoTheTrustStore(t *testing.T) {
 
 	// Require the unit to take the received certificate into the store and rebuild the store's bundle
 	for _, want := range []string{"ConditionPathExists=" + cert + "\n", cert + " /usr/local/share/ca-certificates/", "update-ca-certificates"} {
+		// Report a line the unit lacks
 		if !strings.Contains(got, want) {
 			t.Errorf("%s lacks %q:\n%s", vm.TrustUnit, want, got)
 		}
@@ -127,6 +131,7 @@ func TestTheImageGivesEveryCommandTheCagesTrustVariables(t *testing.T) {
 	if want := "internal/home/stack/trust.env"; buildErr != nil || !strings.Contains(string(build), want) {
 		t.Errorf("build.sh = %v, lacks %q", buildErr, want)
 	}
+	// Require the provisioning to append the list to every login's environment
 	if want := `"${payload}/trust.env" >> /etc/environment`; err != nil || !strings.Contains(string(provision), want) {
 		t.Errorf("provision.sh = %v, lacks %q", err, want)
 	}

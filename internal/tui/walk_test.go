@@ -115,7 +115,7 @@ func randomWalk(t *testing.T, h menu.Home, p menutest.Path, seed int, check func
 
 // Seeded random keys keep the menu to its rules after every key, the way crush's oracle test walks its model, each
 // walk starting at a screen of a path of the menu, so the walks reach every part of it, the same keys on every run.
-func TestRandomWalks(t *testing.T) {
+func TestRandomKeysKeepTheMenuToItsRules(t *testing.T) {
 	// Walk from the paths of every home
 	for _, h := range menutest.Homes() {
 		paths, err := menutest.Walk(h.Home)

@@ -98,7 +98,9 @@ func TestOrderedTurnsAwayAnOrderThatBreaksAFeature(t *testing.T) {
 	if !errors.Is(err, devcontainer.ErrOrder) || err.Error() != fmt.Sprintf("invalid install order: %s installs after %s, so %s comes first", tool, other, other) {
 		t.Errorf("Ordered() = %v, want %s named before %s", err, other, tool)
 	}
+
 	_, err = devcontainer.Ordered([]string{tool}, nil, []string{other})
+
 	// Report a feature the home lacks that the order takes
 	if !errors.Is(err, devcontainer.ErrOrder) {
 		t.Errorf("Ordered() = %v, want %v", err, devcontainer.ErrOrder)

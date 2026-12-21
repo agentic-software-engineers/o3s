@@ -139,6 +139,7 @@ func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, reas
 	ready := make(chan struct{})
 	// Read each connection's line until the ready line arrives or the listener closes
 	go func() {
+		// Take every connection until the ready line arrives
 		for {
 			c, err := l.Accept()
 			// End once the listener closes

@@ -136,6 +136,7 @@ func TestTransparentClosesAConnectionThatNamesNoHost(t *testing.T) {
 	case got := <-target:
 		t.Errorf("the proxy heard %q, want the connection closed first", got)
 	default:
+		// Require the read to end on the closed connection
 		if n != 0 || err == nil {
 			t.Errorf("Read = %d, %v, want the connection closed", n, err)
 		}

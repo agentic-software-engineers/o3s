@@ -279,6 +279,7 @@ func TestNameRuleReadsNamesAndWildcardsOnAnyPort(t *testing.T) {
 	// Check every name
 	for _, tt := range tests {
 		got, ok := c.NameRule(config.Run, tt.name)
+
 		// Report a name read otherwise
 		if got != tt.want || ok != (tt.want != "") {
 			t.Errorf("NameRule(%s) = %q, %v, want %q", tt.name, got, ok, tt.want)
@@ -304,6 +305,7 @@ func TestRuleLetsDatagramsThroughWhereTheEntryOpensUDP(t *testing.T) {
 	// Check every network, host and port
 	for _, tt := range tests {
 		got, ok := c.Rule(config.Run, tt.network, tt.host, tt.port)
+
 		// Report an entry other than the one that opens the network
 		if got != tt.want || ok != (tt.want != "") {
 			t.Errorf("Rule(%s, %s, %d) = %q, %v, want %q", tt.network, tt.host, tt.port, got, ok, tt.want)
@@ -326,6 +328,7 @@ func TestRuleNamesTheEntryThatLetsAHostThrough(t *testing.T) {
 	// Check every host and port
 	for _, tt := range tests {
 		got, ok := c.Rule(config.Run, "tcp", tt.host, tt.port)
+
 		// Report an entry other than the one that covers the host
 		if got != tt.want || ok != (tt.want != "") {
 			t.Errorf("Rule(%s, %d) = %q, %v, want %q", tt.host, tt.port, got, ok, tt.want)
@@ -457,9 +460,9 @@ func TestAllowNamesTheBlockedRangeAnEntryReaches(t *testing.T) {
 
 			_, err := c.Allow(config.Change{Name: tt.name})
 
-			// Require the rejection to name the entry and the blocked range
 			var got *config.ClosedError
 			want := &config.ClosedError{Host: tt.name, Range: netip.MustParsePrefix(tt.blocked)}
+			// Require the rejection to name the entry and the blocked range
 			if !errors.Is(err, config.ErrInvalid) || !errors.As(err, &got) || *got != *want {
 				t.Errorf("Allow(%s) = %v, want ErrInvalid as %+v", tt.name, err, want)
 			}
@@ -476,8 +479,8 @@ func TestRemoveDropsAClosedEntryFeaturesBrought(t *testing.T) {
 
 	kept, err := c.Remove(fixture.LoopbackAddress)
 
-	// Require the entry gone and every other one kept
 	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	// Require the entry gone and every other one kept
 	if err != nil || kept != nil || !cmp.Equal(want, c.Hosts) {
 		t.Errorf("Remove(%s) = %v, %v with hosts %v, want nil, nil with %v", fixture.LoopbackAddress, kept, err, c.Hosts, want)
 	}

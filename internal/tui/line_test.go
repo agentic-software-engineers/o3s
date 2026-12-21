@@ -29,6 +29,7 @@ func TestALineEditsAtItsCursor(t *testing.T) {
 	wordBack := tea.KeyPressMsg{Code: 'w', Mod: tea.ModCtrl}
 	toStart := tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 	toEnd := tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl}
+
 	cases := []struct {
 		name string
 		msgs []tea.Msg
@@ -46,8 +47,10 @@ func TestALineEditsAtItsCursor(t *testing.T) {
 		{"pasted at the cursor", keys("ac", left, tea.PasteMsg{Content: "b"}), "abc"},
 		{"pasted without control characters", []tea.Msg{tea.PasteMsg{Content: "a\x1b[31mb\x07c"}}, "a[31mbc"},
 	}
+
 	// Check every edit on a line of its own
 	for _, c := range cases {
+		// Report an edit that leaves another value
 		if got := edited(line{}, c.msgs...).Value(); got != c.want {
 			t.Errorf("%s = %q, want %q", c.name, got, c.want)
 		}

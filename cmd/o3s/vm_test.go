@@ -163,6 +163,7 @@ func (s scriptVM) Exec(ctx context.Context, name string, in io.Reader, out, errO
 		words = words[2:]
 	}
 	command := strings.Join(words, " ")
+	// Run a host command itself and stand in for the guest's o3s on the rest
 	switch {
 	case args[0] != vm.GuestO3S:
 		c := exec.CommandContext(ctx, args[0], args[1:]...) //nolint:gosec // the scripts name the commands they run
