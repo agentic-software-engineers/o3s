@@ -320,6 +320,20 @@ func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
 	}
 }
 
+// -Rc takes a release over its own candidate, which ranks below it by semver.
+func TestInstallTakesTheReleaseOverItsCandidate(t *testing.T) {
+	ps := powerShell(t)
+	aFeed(t, fixture.NextCandidate, fixture.NewerVersion)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, _ := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
+
+	// Require the release taken
+	if !strings.Contains(out, "Taking the newest release, "+fixture.NewerVersion) {
+		t.Errorf("install.ps1 -Rc output lacks %s taken:\n%s", fixture.NewerVersion, out)
+	}
+}
+
 // -Rc on a feed that names no release stops and names the feed.
 func TestInstallStopsOnAFeedWithoutARelease(t *testing.T) {
 	ps := powerShell(t)
