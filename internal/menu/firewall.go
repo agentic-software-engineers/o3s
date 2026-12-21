@@ -33,7 +33,7 @@ func firewallView(h Home) Question {
 	if expired {
 		allowed.Keys = []Key{{Key: "p", Help: "prune expired", Value: prune}}
 	}
-	return Question{Key: "view", Kind: View, Title: "Firewall", Tabs: []Tab{allowed}}
+	return Question{Key: "view", Kind: View, Title: "Firewall", Role: "Firewall", Tabs: []Tab{allowed}}
 }
 
 // firewallDialog asks what allowing, changing, removing or pruning hosts needs, starting at the firewall's view.
@@ -50,7 +50,7 @@ func firewallDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add:
 		// Ask for the hosts first
 		if !a.has("hosts") {
-			return Question{Key: "hosts", Kind: Input, Title: "Hosts", About: "A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by spaces.", Example: "example.com  *.example.com  192.0.2.1  198.51.100.0/24", Check: checkHosts}, false
+			return Question{Key: "hosts", Kind: Input, Title: "Hosts", Role: "New host", About: "A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by spaces.", Example: "example.com  *.example.com  192.0.2.1  198.51.100.0/24", Check: checkHosts}, false
 		}
 		return allowDialog(h, a, strings.Fields(a.get("hosts")))
 	case picked[0] == prune:
@@ -111,7 +111,7 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 func portsQuestion(_ Home, a Answers) (Question, bool) {
 	// Ask the ports first
 	if !a.has("ports") {
-		return Question{Key: "ports", Kind: Select, Title: "Ports", Numbered: true, Options: []Option{
+		return Question{Key: "ports", Kind: Select, Title: "Ports", Role: "Ports", Numbered: true, Options: []Option{
 			{Value: strconv.Itoa(443), Label: "443", Note: "HTTPS (recommended)"},
 			{Value: "22,443", Label: "22, 443", Note: "SSH and HTTPS"},
 			{Value: typed, Label: "Type ports…"},
@@ -119,7 +119,7 @@ func portsQuestion(_ Home, a Answers) (Question, bool) {
 	}
 	// Ask for the ports the user types
 	if a.get("ports") == typed && !a.has("portsTyped") {
-		return Question{Key: "portsTyped", Completes: "ports", Kind: Input, Title: "Ports", About: "Ports from 1 to 65535, separated by commas.", Example: "22, 443, 8443", Check: checkPorts}, true
+		return Question{Key: "portsTyped", Completes: "ports", Kind: Input, Title: "Ports", Role: "Ports", About: "Ports from 1 to 65535, separated by commas.", Example: "22, 443, 8443", Check: checkPorts}, true
 	}
 	return Question{}, false
 }
@@ -130,7 +130,7 @@ func forQuestion(forGood bool) func(Home, Answers) (Question, bool) {
 	return func(_ Home, a Answers) (Question, bool) {
 		// Ask how long first
 		if !a.has("for") {
-			q := Question{Key: "for", Kind: Select, Title: "For how long", Numbered: true}
+			q := Question{Key: "for", Kind: Select, Title: "For how long", Role: "Duration", Numbered: true}
 			// Offer to keep the hosts open for good where they may
 			if forGood {
 				q.Options = append(q.Options, Option{Value: always, Label: "For good"})
@@ -140,7 +140,7 @@ func forQuestion(forGood bool) func(Home, Answers) (Question, bool) {
 		}
 		// Ask for the time the user types
 		if a.get("for") == typed && !a.has("forTyped") {
-			return Question{Key: "forTyped", Completes: "for", Kind: Input, Title: "For how long", About: "Seconds alone, or a duration.", Example: "90s  20m  1h  1h30m", Check: checkFor}, true
+			return Question{Key: "forTyped", Completes: "for", Kind: Input, Title: "For how long", Role: "Duration", About: "Seconds alone, or a duration.", Example: "90s  20m  1h  1h30m", Check: checkFor}, true
 		}
 		return Question{}, false
 	}
@@ -152,7 +152,7 @@ func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
 	return func(h Home, a Answers) (Question, bool) {
 		// Ask the secret first
 		if !a.has("secret") {
-			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Numbered: true}
+			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Role: "Secret", Numbered: true}
 			// Offer the empty choice where hosts may go bare
 			if withNone {
 				q.Options = append(q.Options, Option{Value: none, Label: "None"})
@@ -166,7 +166,7 @@ func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
 		}
 		// Ask for the name of a new secret
 		if a.get("secret") == fresh && !a.has("secretName") {
-			return Question{Key: "secretName", Completes: "secret", Kind: Input, Title: "Secret name", About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, true
+			return Question{Key: "secretName", Completes: "secret", Kind: Input, Title: "Secret name", Role: "New secret", About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, true
 		}
 		// Ask the value of a new secret, so the hosts carry it from the start
 		if name := chosenSecret(a); a.get("secret") == fresh && !a.has(valueKey(name)) {
@@ -454,5 +454,5 @@ func waits(h Home, secret string) bool {
 
 // injectQuestion asks where the proxy puts a secret in a host's requests, the header from the start.
 func injectQuestion() Question {
-	return Question{Key: "inject", Kind: Multi, Title: "Where the secret goes", Options: []Option{{Value: "header"}, {Value: "query"}, {Value: "body"}}, Default: []string{"header"}}
+	return Question{Key: "inject", Kind: Multi, Title: "Where the secret goes", Role: "Injection", Options: []Option{{Value: "header"}, {Value: "query"}, {Value: "body"}}, Default: []string{"header"}}
 }
