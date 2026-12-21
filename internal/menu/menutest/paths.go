@@ -31,7 +31,7 @@ var typed = map[string][]string{
 	"secretName": {fixture.NewSecret},
 	"name":       {fixture.NewSecret},
 	"store":      {fixture.AbsentStore},
-	"repos":      {fixture.Repo},
+	"repos":      {fixture.HostedRepo},
 	"typed":      {fixture.Repo},
 }
 
