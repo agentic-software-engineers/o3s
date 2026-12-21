@@ -115,16 +115,9 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	if filepath.Base(path) == "o3s" {
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
-	// Hand back a binary that stays in place
-	if err := release.Replace(platform, dest, dl.Binary); err != nil {
+	// Hand back a release that stays out of place, the binary as it was where its launcher fails to follow
+	if err := dl.Install(platform, dest, supervise.LauncherBeside(dest)); err != nil {
 		return false, err
-	}
-	// Swap the launcher beside the binary where the release ships one for this system
-	if dl.Launcher != "" {
-		// Hand back a launcher that stays in place
-		if err := release.Replace(platform, supervise.LauncherBeside(dest), dl.Launcher); err != nil {
-			return false, err
-		}
 	}
 	// Turn the plain o3s into a link to o3s-latest, so homes that name it keep working
 	if dest != path {

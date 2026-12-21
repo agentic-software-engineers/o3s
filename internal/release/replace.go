@@ -30,6 +30,44 @@ func Replace(p Platform, path, src string) error {
 	return moveAside(path, data)
 }
 
+// Install puts a downloaded release in place, the binary at its path and the launcher at its own where the download
+// holds one, and puts the binary back as it was where the launcher fails to follow, so the two always come from one
+// release.
+func (d Download) Install(p Platform, binary, launcher string) error {
+	// Take the binary alone where the release ships no launcher for the platform
+	if d.Launcher == "" {
+		return Replace(p, binary, d.Binary)
+	}
+	data, err := os.ReadFile(binary)
+	had := err == nil
+	// Hand back a binary that fails to read, apart from one the folder lacks
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	previous := filepath.Join(filepath.Dir(d.Binary), "previous-"+filepath.Base(binary))
+	// Keep the binary as it was beside the download, for the step that puts it back
+	if had {
+		// Hand back a copy that fails to land
+		if err := atomicfile.Write(previous, data, 0o755); err != nil {
+			return err
+		}
+	}
+	// Hand back a binary that stays in place
+	if err := Replace(p, binary, d.Binary); err != nil {
+		return err
+	}
+	err = Replace(p, launcher, d.Launcher)
+	// End where the launcher followed the binary
+	if err == nil {
+		return nil
+	}
+	// Put the binary back as it was where the folder held one
+	if had {
+		return errors.Join(err, Replace(p, binary, previous))
+	}
+	return errors.Join(err, os.Remove(binary))
+}
+
 // Clean removes the old binaries earlier updates moved aside beside a Windows binary, keeping those a process still
 // runs for a later run.
 func Clean(p Platform, path string) {
