@@ -761,7 +761,7 @@ func (m model) working() string {
 
 // View draws the whole screen from the state: header, trail, body, footer.
 func (m model) View() tea.View {
-	top := header.Render("o3s") + "  " + dim.Render(cmp.Or(paths.Short(m.home.Dir), m.home.Name)) + "\n" + m.trail() + "\n\n"
+	top := header.Render("o3s") + "  " + dim.Render(cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name)) + "\n" + m.trail() + "\n\n"
 	var body string
 	// Draw the body of the state
 	switch m.state {
