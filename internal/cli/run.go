@@ -30,7 +30,7 @@ func Run(ctx context.Context, args []string, s Streams) int {
 	home.Version = version()
 	home.Digests = Digests
 	home.Executable, _ = executable()
-	release.Clean(home.Executable)
+	release.Clean(platform, home.Executable)
 	// Lead a user at a terminal through the menu when the command is left out
 	if len(args) == 0 && isInteractive(s.In, s.Out) {
 		return runMenu(ctx, s)

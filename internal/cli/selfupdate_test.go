@@ -27,7 +27,7 @@ func binaryAt(version string) string {
 // aReleasePage serves releases: the stable one /latest names, and every version the feed lists, each with its binary and checksums.
 func aReleasePage(t *testing.T, stable string, versions ...string) {
 	t.Helper()
-	asset := release.HostAsset()
+	asset := platform.Asset()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /o3s/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/o3s/releases/tag/v"+stable, http.StatusFound)
@@ -80,9 +80,9 @@ func aRunningBinary(t *testing.T, at, name string) (string, *[]string) {
 // aWindowsHost plays a Windows host on amd64 until the test ends.
 func aWindowsHost(t *testing.T) {
 	t.Helper()
-	old := release.Host
-	t.Cleanup(func() { release.Host = old })
-	release.Host = release.Platform{OS: "windows", Arch: "amd64"}
+	old := platform
+	t.Cleanup(func() { platform = old })
+	platform = release.Platform{OS: "windows", Arch: "amd64"}
 }
 
 // contents reads a file, or names that it is missing.

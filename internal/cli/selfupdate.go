@@ -16,6 +16,8 @@ import (
 )
 
 var (
+	// platform is the platform this binary runs on, which a test sets to play another host.
+	platform = release.Current()
 	// executable finds the running binary's own file, which an update replaces.
 	executable = func() (string, error) {
 		path, err := os.Executable()
@@ -27,7 +29,7 @@ var (
 	}
 	// restartAs hands the running process on to another binary, which carries the update on.
 	restartAs = func(path string, args []string) error {
-		return restarter(release.Host)(path, args)
+		return restarter(platform)(path, args)
 	}
 )
 
@@ -77,7 +79,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	channel, pinned := release.ChannelOf(path)
 	// Keep a pinned binary at its version, naming how to install another
 	if channel == release.Pinned {
-		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(release.Host))
+		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(platform))
 		return false, nil
 	}
 	target, err := newestOf(ctx, channel)
@@ -102,7 +104,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	bin, err := release.Fetch(ctx, target, dir)
+	bin, err := release.Fetch(ctx, platform, target, dir)
 	// Hand back a release that fails to download or to match its checksum
 	if err != nil {
 		return false, err
@@ -113,7 +115,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
 	// Hand back a binary that stays in place
-	if err := release.Replace(dest, bin); err != nil {
+	if err := release.Replace(platform, dest, bin); err != nil {
 		return false, err
 	}
 	// Turn the plain o3s into a link to o3s-latest, so homes that name it keep working

@@ -9,6 +9,9 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
+// windowsHost is a Windows host on amd64, whose running programs keep their files.
+var windowsHost = release.Platform{OS: "windows", Arch: "amd64"}
+
 // aBinaryAt writes a file that plays a binary, in a folder the test owns, and hands back its path.
 func aBinaryAt(t *testing.T, dir, name, data string) string {
 	t.Helper()
@@ -49,12 +52,11 @@ func names(t *testing.T, dir string) []string {
 // A Windows binary moves aside to its old name, the new one takes its place, and the old one goes where no process
 // holds it, leaving the folder as it was.
 func TestReplaceMovesAWindowsBinaryAside(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	dir := t.TempDir()
 	path := aBinaryAt(t, dir, "o3s-rc.exe", "old")
 	src := aBinaryAt(t, t.TempDir(), "new", binary)
 
-	err := release.Replace(path, src)
+	err := release.Replace(windowsHost, path, src)
 
 	data, _ := os.ReadFile(path)
 	// Require the new binary in place
@@ -69,13 +71,12 @@ func TestReplaceMovesAWindowsBinaryAside(t *testing.T) {
 
 // A Windows binary whose earlier old name a running process still holds moves aside to the next free old name.
 func TestReplaceTakesTheNextOldNameWhileTheFirstIsHeld(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	dir := t.TempDir()
 	path := aBinaryAt(t, dir, "o3s.exe", "old")
 	aHeldBinaryAt(t, filepath.Join(dir, ".o3s.exe.old"))
 	src := aBinaryAt(t, t.TempDir(), "new", binary)
 
-	err := release.Replace(path, src)
+	err := release.Replace(windowsHost, path, src)
 
 	data, _ := os.ReadFile(path)
 	// Require the new binary in place
@@ -90,11 +91,10 @@ func TestReplaceTakesTheNextOldNameWhileTheFirstIsHeld(t *testing.T) {
 
 // A Windows binary whose folder lacks it lands in place, as a launcher first shipped beside an older binary does.
 func TestReplacePutsAMissingWindowsBinaryInPlace(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	dir := t.TempDir()
 	src := aBinaryAt(t, t.TempDir(), "new", binary)
 
-	err := release.Replace(filepath.Join(dir, "o3sw.exe"), src)
+	err := release.Replace(windowsHost, filepath.Join(dir, "o3sw.exe"), src)
 
 	// Require the new binary alone in the folder
 	if got := names(t, dir); err != nil || !slices.Equal(got, []string{"o3sw.exe"}) {
@@ -105,7 +105,6 @@ func TestReplacePutsAMissingWindowsBinaryInPlace(t *testing.T) {
 // Cleaning on Windows removes every old binary an earlier update moved aside beside the binary, and keeps the ones a
 // process still holds and those of another binary.
 func TestCleanRemovesTheOldBinariesBesideAWindowsBinary(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	dir := t.TempDir()
 	path := aBinaryAt(t, dir, "o3s.exe", binary)
 	aBinaryAt(t, dir, ".o3s.exe.old", "old")
@@ -113,7 +112,7 @@ func TestCleanRemovesTheOldBinariesBesideAWindowsBinary(t *testing.T) {
 	aBinaryAt(t, dir, ".o3s-rc.exe.old", "another")
 	aHeldBinaryAt(t, filepath.Join(dir, ".o3s.exe.1.old"))
 
-	release.Clean(path)
+	release.Clean(windowsHost, path)
 
 	// Require the held binary and the other binary's old one kept beside the binary
 	if got := names(t, dir); !slices.Equal(got, []string{".o3s-rc.exe.old", ".o3s.exe.1.old", "o3s.exe"}) {
