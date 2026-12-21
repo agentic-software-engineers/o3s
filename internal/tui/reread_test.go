@@ -51,3 +51,19 @@ func TestADialogUnderWayKeepsItsAnswers(t *testing.T) {
 		t.Errorf("answers after the change = %v, want %v", m.answers, before)
 	}
 }
+
+// A change beside the menu during a dialog shows once the user steps back to the view.
+func TestAChangeDuringADialogShowsBackAtTheView(t *testing.T) {
+	m, h := changing(t)
+	m = answer(t, m, []string{"firewall"})
+	m = answer(t, m, []string{"Allowed", "+add"})
+	h.Hosts = h.Hosts[:1]
+	m, _ = drive(m, rereadMsg{})
+
+	m, _ = drive(m, esc)
+
+	// Require the one host the changed home holds on the view
+	if got := len(m.home.Hosts); got != 1 {
+		t.Errorf("view after stepping back shows a home of %d hosts, want 1:\n%s", got, strings.Join(screen(m), "\n"))
+	}
+}

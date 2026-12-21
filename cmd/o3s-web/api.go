@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync"
 	"syscall/js"
 
 	tea "charm.land/bubbletea/v2"
@@ -48,9 +49,16 @@ var errNoText = errors.New("input needs the text the user typed")
 // errNoSize names a resize without the terminal's new cols and rows.
 var errNoSize = errors.New("resize needs the terminal's cols and rows, each a whole number above zero")
 
+// schema is the schema of o3s.json as the page reads it, parsed once for the page.
+var schema = sync.OnceValue(func() js.Value {
+	return js.Global().Get("JSON").Call("parse", string(home.Schema()))
+})
+
 // api is the object a page calls: the API version, the build's version, the homes, start, which runs the menu on the
 // page's terminal, and the calls that keep the page's editor of o3s.json and the menu in step, with the schema the
-// editor checks against.
+// editor checks against. A call that works beside the page hands back a promise that rejects with the reason it fails,
+// and a call that answers at once, such as input, resize and onChange, hands back an Error for arguments it refuses,
+// as a throw from a Go callback would end the build.
 func api() js.Value {
 	kinds := make([]any, 0, len(published.Homes))
 	// Offer every kind of home the build starts in
@@ -66,7 +74,7 @@ func api() js.Value {
 		"set":        js.FuncOf(page.set),
 		"validate":   js.FuncOf(page.validate),
 		"onChange":   js.FuncOf(page.onChange),
-		"schema":     js.Global().Get("JSON").Call("parse", string(home.Schema())),
+		"schema":     schema(),
 	})
 }
 

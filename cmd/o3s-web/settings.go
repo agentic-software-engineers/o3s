@@ -87,15 +87,16 @@ func (s *settings) onChange(_ js.Value, args []js.Value) any {
 	s.next++
 	s.listeners[id] = args[0]
 	s.mu.Unlock()
-	var stop js.Func
-	stop = js.FuncOf(func(js.Value, []js.Value) any {
-		s.mu.Lock()
-		delete(s.listeners, id)
-		s.mu.Unlock()
-		stop.Release()
+	var once sync.Once
+	// The stop function stays callable for as long as the page lives, so a second call finds it and does nothing
+	return js.FuncOf(func(js.Value, []js.Value) any {
+		once.Do(func() {
+			s.mu.Lock()
+			delete(s.listeners, id)
+			s.mu.Unlock()
+		})
 		return nil
 	})
-	return stop
 }
 
 // ran reads the settings anew once the menu ran a command, and tells every listener where the command changed them.

@@ -134,7 +134,7 @@ func TestThePageValidatesSettings(t *testing.T) {
 	}
 }
 
-// A listener the page stopped hears nothing more.
+// A listener the page stopped, once or twice, hears nothing more.
 func TestAStoppedListenerHearsNothing(t *testing.T) {
 	aHome(t)
 	o3s := api()
@@ -144,7 +144,9 @@ func TestAStoppedListenerHearsNothing(t *testing.T) {
 		return nil
 	})
 	defer listener.Release()
-	o3s.Call("onChange", listener).Invoke()
+	stop := o3s.Call("onChange", listener)
+	stop.Invoke()
+	stop.Invoke()
 
 	_, err := resolved(t, o3s.Call("set", hostSettings()))
 
