@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
@@ -41,7 +40,7 @@ func Path() (string, error) {
 
 // Load reads a secrets file, and hands back an empty store for a file that is yet to exist.
 func Load(path string) (Store, error) {
-	data, err := os.ReadFile(path)
+	data, err := read(path)
 	// Start empty where the file is yet to exist
 	if errors.Is(err, fs.ErrNotExist) {
 		return Store{}, nil
@@ -142,13 +141,24 @@ func (s Store) String() string {
 	return strings.Join(s.lines, "\n") + "\n"
 }
 
-// Save writes the file for its owner alone and replaces it in a single step.
+// Save keeps the file where the secrets stay, for its owner alone and replaced in a single step on a machine, and in
+// the page's memory in the browser.
 func (s Store) Save(path string) error {
-	// Hand back a folder that stays uncreated
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+	return write(path, []byte(s.String()))
+}
+
+// Seed starts a secrets file with the data given where none exists yet, and reports whether it wrote one.
+func Seed(path string, data []byte) (bool, error) {
+	_, err := read(path)
+	// Keep a secrets file the user holds
+	if err == nil {
+		return false, nil
 	}
-	return atomicfile.Write(path, []byte(s.String()), 0o600)
+	// Hand back any failure other than a file yet to exist
+	if !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	return true, write(path, data)
 }
 
 // parse reads one line the way the proxy does.
