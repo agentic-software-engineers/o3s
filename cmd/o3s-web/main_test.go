@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"syscall/js"
@@ -120,7 +121,7 @@ func TestThePageReportsANewSizeOnTheInput(t *testing.T) {
 	n, err := k.Read(got)
 
 	// Require the report of the rows and the columns
-	if want := "\x1b[48;24;80;0;0t"; err != nil || string(got[:n]) != want {
+	if want := sizeReport(); err != nil || string(got[:n]) != want {
 		t.Errorf("Read() = %q, %v, want %q", got[:n], err, want)
 	}
 }
@@ -171,7 +172,7 @@ func TestThePageTypesAndResizes(t *testing.T) {
 	resizedBack := resized(k)(js.Undefined(), []js.Value{js.ValueOf(fixture.TerminalColumns), js.ValueOf(fixture.TerminalRows)})
 
 	// Require both calls taken and both held for the menu
-	if want := "q\x1b[48;24;80;0;0t"; typedBack != nil || resizedBack != nil || k.buf.String() != want {
+	if want := "q" + sizeReport(); typedBack != nil || resizedBack != nil || k.buf.String() != want {
 		t.Errorf("input = %v, resize = %v, input holds %q, want nothing back and %q", typedBack, resizedBack, k.buf.String(), want)
 	}
 }
@@ -184,4 +185,9 @@ func failure(got any) string {
 		return ""
 	}
 	return v.Get("message").String()
+}
+
+// sizeReport is the in-band size report a terminal of the fixture's size writes, rows before columns.
+func sizeReport() string {
+	return fmt.Sprintf("\x1b[48;%d;%d;0;0t", fixture.TerminalRows, fixture.TerminalColumns)
 }
