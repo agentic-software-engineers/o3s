@@ -19,7 +19,7 @@ const manifestFile = "o3s-web.json"
 // manifest names what a page may rely on in a build: the version of its API, the homes it starts the menu in, and
 // the files the page loads to start it.
 type manifest struct {
-	// APIVersion changes with every change to the API a page calls.
+	// APIVersion goes up with each release that changes the API a page calls.
 	APIVersion int `json:"apiVersion"`
 	// Homes are the kinds of home the menu starts in.
 	Homes []string `json:"homes"`
@@ -75,8 +75,8 @@ func start(_ js.Value, args []js.Value) any {
 		return js.ValueOf(map[string]any{"done": rejected(errNoTerminal)})
 	}
 	at := options.Get("at")
-	// Refuse a screen given by anything but its name
-	if at.Type() != js.TypeUndefined && at.Type() != js.TypeString {
+	// Refuse a screen given by anything but its name, null and undefined naming none
+	if at.Type() != js.TypeUndefined && at.Type() != js.TypeNull && at.Type() != js.TypeString {
 		return js.ValueOf(map[string]any{"done": rejected(errNoScreenName)})
 	}
 	name := ""

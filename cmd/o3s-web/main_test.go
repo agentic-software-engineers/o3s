@@ -144,15 +144,41 @@ func TestThePageStartsTheMenuAtAScreen(t *testing.T) {
 	}
 }
 
+// notAName is a value a page may pass as at that names no screen.
+const notAName = 7
+
 // secretsScreen is a line only the secrets' screen shows.
 const secretsScreen = "Add a secret"
+
+// A page that passes null as at finds the menu opened at the main menu, as one that leaves at out.
+func TestThePageStartsTheMenuAtNull(t *testing.T) {
+	aMachine(t)
+	var drawn strings.Builder
+	write := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		data := make([]byte, args[0].Length())
+		js.CopyBytesToGo(data, args[0])
+		drawn.Write(data)
+		return nil
+	})
+	defer write.Release()
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write, "at": js.Null()})
+
+	session := api().Call("start", options)
+	session.Call("input", "\x03")
+	err := settled(t, session.Get("done"))
+
+	// Require a clean leave
+	if err != nil {
+		t.Errorf("start(at null): done = %v, want a clean leave", err)
+	}
+}
 
 // A page that names a screen out of reach, or names one by anything but its name, learns why.
 func TestThePageLearnsTheScreenIsOutOfReach(t *testing.T) {
 	aMachine(t)
 	write := js.FuncOf(func(js.Value, []js.Value) any { return nil })
 	defer write.Release()
-	calls := map[any]string{fixture.AbsentName: menu.ErrNoScreen.Error(), fixture.TerminalRows: errNoScreenName.Error()}
+	calls := map[any]string{fixture.AbsentName: menu.ErrNoScreen.Error(), notAName: errNoScreenName.Error()}
 
 	// Start at every screen out of reach
 	for at, want := range calls {
