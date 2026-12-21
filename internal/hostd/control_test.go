@@ -119,10 +119,11 @@ func TestControlShutdownEndsTheProcess(t *testing.T) {
 
 	err := hostd.Shutdown(t.Context(), p.Control())
 
-	// Require the shutdown answered and the server gone soon after
+	// Require the shutdown answered
 	if err != nil {
 		t.Fatalf("Shutdown = %v, want nil", err)
 	}
+	// Require the server gone soon after
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
@@ -142,10 +143,11 @@ func TestControlPushesTheHomesFiles(t *testing.T) {
 		pushes++
 		return err
 	})
-	landed := hostd.Push(t.Context(), pushing.Control())
-	refused := hostd.Push(t.Context(), pushing.Control())
 	idle := aPlace(t)
 	controlled(t, idle, hostd.Info{Version: fixture.Version})
+
+	landed := hostd.Push(t.Context(), pushing.Control())
+	refused := hostd.Push(t.Context(), pushing.Control())
 	none := hostd.Push(t.Context(), idle.Control())
 
 	// Require the push that landed, the failure named, and a process without pushes saying so

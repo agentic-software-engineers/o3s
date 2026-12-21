@@ -17,6 +17,7 @@ func WaitFor(ctx context.Context, paths ...string) error {
 	for _, path := range paths {
 		// Look again on every tick until the path is a socket
 		for !isSocket(path) {
+			// Hold until the next tick, or end with the context
 			select {
 			case <-ctx.Done():
 				return ctx.Err()

@@ -23,6 +23,7 @@ func (c *Capture) Run(ctx context.Context) error {
 	freebind := net.ListenConfig{Control: func(_, _ string, rc syscall.RawConn) error {
 		var serr error
 		err := rc.Control(func(fd uintptr) { serr = unix.SetsockoptInt(int(fd), unix.SOL_IP, unix.IP_FREEBIND, 1) })
+		// Hand back a control call that fails
 		if err != nil {
 			return err
 		}

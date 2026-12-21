@@ -56,6 +56,7 @@ func Proxied(ctx context.Context, l net.Listener, sock string, from func(net.Con
 		c, err := l.Accept()
 		// Report a clean stop once the context ends, and any other failure as it is
 		if err != nil {
+			// Stop cleanly once the context ends
 			if ctx.Err() != nil {
 				return nil
 			}

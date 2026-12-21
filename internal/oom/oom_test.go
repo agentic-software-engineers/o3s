@@ -130,6 +130,7 @@ func TestTrackerStartsFromItsFirstSnapshot(t *testing.T) {
 // each.
 func TestTrackerTellsTheCauseOfEachKill(t *testing.T) {
 	start := cageAt(oom.Counters{OOM: 1, Kills: 1}, oom.Counters{}, oom.Counters{}, oom.Counters{})
+	// Read the kills after every change of the counts
 	for _, tc := range []struct {
 		name string
 		next oom.Snapshot

@@ -91,6 +91,7 @@ func TestAtReadsAFolderBack(t *testing.T) {
 	if !ok || r.Short() != fixture.NestedRepo || r.FullName() != nestedPath {
 		t.Errorf("At = %+v, %v, want %s", r, ok, fixture.NestedRepo)
 	}
+
 	// Report a folder outside the volume read as a project
 	if _, ok := At("/home/ubuntu/o3s"); ok {
 		t.Errorf("At(/home/ubuntu/o3s) = true, want false")
