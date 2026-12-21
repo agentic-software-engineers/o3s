@@ -20,6 +20,13 @@
   ],
   "packageRules": [
     {
+      "description": "The packages the browser build's tests run on, which no user runs, so a bump releases nothing.",
+      "matchFileNames": [
+        "cmd/o3s-web/testdata/**"
+      ],
+      "semanticCommitType": "test"
+    },
+    {
       "description": "Indirect Go modules get updates too, and go mod tidy keeps go.sum in step.",
       "matchManagers": [
         "gomod"
