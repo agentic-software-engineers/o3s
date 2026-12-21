@@ -26,15 +26,24 @@ const latest = fixture.NewerVersion
 const binary = "#!/bin/sh\necho o3s version " + latest + "\n"
 
 // asset is the name the release gives this host's binary.
-var asset = "o3s-" + runtime.GOOS + "-" + runtime.GOARCH
+var asset = func() string {
+	name := "o3s-" + runtime.GOOS + "-" + runtime.GOARCH
+	// Name a Windows binary the way Windows finds a program
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return name
+}()
 
 // guest is the name the release gives the binary of a Linux VM on this host.
 var guest = "o3s-linux-" + runtime.GOARCH
 
-// macOS and macOSGuest are the binaries of an Apple silicon host and of the Linux VM it runs.
+// macOS and macOSGuest are the binaries of an Apple silicon host and of the Linux VM it runs, and windows the binary
+// of a Windows host on amd64.
 const (
 	macOS      = "o3s-darwin-arm64"
 	macOSGuest = "o3s-linux-arm64"
+	windows    = "o3s-windows-amd64.exe"
 )
 
 // binaryOf stands in for the latest release's binary under an asset's name, each one telling its system apart.
@@ -42,8 +51,8 @@ func binaryOf(name string) string {
 	return binary + "# " + name + "\n"
 }
 
-// aRelease serves a releases page whose newest is the latest release, with the binaries of this host and of an Apple
-// silicon host and its VM, and checksums that match them until tampered with.
+// aRelease serves a releases page whose newest is the latest release, with the binaries of this host, of an Apple
+// silicon host and its VM and of a Windows host, and checksums that match them until tampered with.
 func aRelease(t *testing.T, tampered bool) {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -52,7 +61,7 @@ func aRelease(t *testing.T, tampered bool) {
 	})
 	var sums strings.Builder
 	// Serve every binary once with its line in the checksums
-	for _, name := range slices.Compact(slices.Sorted(slices.Values([]string{asset, guest, macOS, macOSGuest}))) {
+	for _, name := range slices.Compact(slices.Sorted(slices.Values([]string{asset, guest, macOS, macOSGuest, windows}))) {
 		data := binaryOf(name)
 		sum := sha256.Sum256([]byte(data))
 		digest := hex.EncodeToString(sum[:])
@@ -103,6 +112,18 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	}
 }
 
+// A Windows host on arm64 boots the base image the release builds for arm64.
+func TestImageAssetIsTheBaseImageOfTheHostsArchitecture(t *testing.T) {
+	release.AHost(t, "windows", "arm64")
+
+	got := release.ImageAsset()
+
+	// Require the arm64 image under the name the release publishes it by
+	if got != "o3s-vm-arm64.raw.zst" {
+		t.Errorf("ImageAsset() = %q, want %q", got, "o3s-vm-arm64.raw.zst")
+	}
+}
+
 // A macOS host updates to the release's macOS binary, the one its own system runs.
 func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
 	release.AHost(t, "darwin", "arm64")
@@ -118,6 +139,26 @@ func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
 	got := []string{filepath.Base(path), string(data)}
 	want := []string{macOS, binaryOf(macOS)}
 	// Require the macOS binary under its own name
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("Fetch() = %v (-want +got):\n%s", err, diff)
+	}
+}
+
+// A Windows host updates to the release's Windows binary, named as Windows names a program.
+func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
+	release.AHost(t, "windows", "amd64")
+	aRelease(t, false)
+
+	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+
+	// Stop when the download fails
+	if err != nil {
+		t.Fatalf("Fetch() = %v", err)
+	}
+	data, err := os.ReadFile(path)
+	got := []string{filepath.Base(path), string(data)}
+	want := []string{windows, binaryOf(windows)}
+	// Require the Windows binary under its own name
 	if diff := cmp.Diff(want, got); err != nil || diff != "" {
 		t.Errorf("Fetch() = %v (-want +got):\n%s", err, diff)
 	}
