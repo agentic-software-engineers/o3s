@@ -94,6 +94,7 @@ func cageConn(t *testing.T, dir string, s relay.Service) net.Conn {
 // A connection on each of the cage's sockets reaches the same service on the host, its end passes on, and the host's
 // answer comes back.
 func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
+	// Check each of the cage's sockets on its own
 	for _, s := range []relay.Service{relay.DNS, relay.Proxy} {
 		t.Run(string(s), func(t *testing.T) {
 			path, got := farEnd(t)

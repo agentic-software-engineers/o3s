@@ -32,6 +32,7 @@ func cmdlineArg(a string) string {
 	slashes := 0
 	// Copy each byte, doubling the backslashes before a quote and escaping the quote
 	for i := range len(a) {
+		// Count backslashes, escape a quote and its backslashes, and reset the count after any other byte
 		switch a[i] {
 		case '\\':
 			slashes++

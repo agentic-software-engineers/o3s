@@ -239,7 +239,7 @@ func TestMain(m *testing.M) {
 }
 
 // Every scenario in the scripts holds for the o3s binary.
-func TestScripts(t *testing.T) {
+func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 	reg, err := registrytest.New()
 	// Stop when the registry fails to come up
 	if err != nil {
@@ -252,6 +252,7 @@ func TestScripts(t *testing.T) {
 	if err := reg.PushFeatures("features", `{"id": "node"}`, goAfterNode, tool); err != nil {
 		t.Fatalf("Setup: PushFeatures(features) = %v", err)
 	}
+
 	testscript.Run(t, testscript.Params{
 		Dir:                 "testdata/script",
 		RequireExplicitExec: true,

@@ -1,0 +1,19 @@
+# NAME
+#        actionlint.yaml — the settings actionlint checks the workflows with
+#
+# DESCRIPTION
+#        Names the GitHub-hosted runner labels newer than the list actionlint ships, so a job on
+#        them reads as a known runner. Lets the workflows call one of their own through the $/ form,
+#        the repository at the running commit, which actionlint learns with rhysd/actionlint#711
+#        and #780, so this entry goes once actionlint reads the form itself.
+#
+# SEE ALSO
+#        .github/workflows/zizmor.yaml
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm
+paths:
+  .github/workflows/**/*.yaml:
+    ignore:
+      - 'reusable workflow call "\$/'

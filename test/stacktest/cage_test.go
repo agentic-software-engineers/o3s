@@ -29,6 +29,7 @@ func TestSameRevisionHoldsTheImageToTheCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+
 	readFailed := errors.New("no such image")
 	tests := []struct {
 		name  string
@@ -41,6 +42,7 @@ func TestSameRevisionHoldsTheImageToTheCheckout(t *testing.T) {
 		{"no label", "", nil, false},
 		{"an image that fails to read", "", readFailed, false},
 	}
+
 	// Check every image
 	for _, tt := range tests {
 		err := sameRevision(tt.label, tt.read, repo)

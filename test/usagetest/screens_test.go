@@ -74,6 +74,7 @@ func TestSaveRecordsEveryPathWithItsScreens(t *testing.T) {
 	w := NewWalk(root, s)
 	one := w.Path(steps(), "ends")
 	two := w.Path(steps()[:1], "asks")
+	// Keep the screen of every step
 	for _, keep := range []struct{ path, step int }{{one, 0}, {one, 1}, {two, 0}} {
 		// Stop where a screen stays unkept
 		if err := w.Keep(keep.path, keep.step, screen); err != nil {
@@ -97,7 +98,7 @@ func TestSaveRecordsEveryPathWithItsScreens(t *testing.T) {
 	}
 }
 
-// A step the walk never reached keeps its answer and names no screen.
+// A step the walk leaves unreached keeps its answer and names no screen.
 func TestSaveLeavesOutTheScreenOfAStepNeverReached(t *testing.T) {
 	root, s := t.TempDir(), first(t)
 	w := NewWalk(root, s)

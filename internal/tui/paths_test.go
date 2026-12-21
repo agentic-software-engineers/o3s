@@ -36,7 +36,7 @@ func walked(t *testing.T, h menu.Home, p menutest.Path, width, height int, check
 
 // Every path of the menu runs on the screen the way the model walks it: the screen asks the path's questions in
 // turn, takes its answers by the keys a user presses, and runs the commands its plan names.
-func TestEveryPath(t *testing.T) {
+func TestEveryPathRunsOnTheScreen(t *testing.T) {
 	// Walk every home
 	for _, h := range menutest.Homes() {
 		paths, err := menutest.Walk(h.Home)
@@ -73,9 +73,10 @@ func commands(plan []menu.Command) [][]string {
 
 // Every screen that asks a question shows the same as before, once per home it first shows in, so a change of
 // wording, order or layout shows in review.
-func TestScreens(t *testing.T) {
+func TestEveryScreenShowsTheSameAsBefore(t *testing.T) {
 	t.Setenv("HOME", fixture.UserHome)
 	seen := map[string]bool{}
+
 	// Write the screens every home first shows
 	for _, h := range menutest.Homes() {
 		paths, err := menutest.Walk(h.Home)
@@ -95,6 +96,7 @@ func TestScreens(t *testing.T) {
 				}
 			})
 		}
+
 		t.Run(h.Name, func(t *testing.T) {
 			golden.RequireEqual(t, b.String())
 		})

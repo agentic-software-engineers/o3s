@@ -45,6 +45,7 @@ func TestSetupsCoverEveryPair(t *testing.T) {
 		t.Fatalf("Setups() = %v", err)
 	}
 	params := parameters(t)
+
 	seen := map[string]bool{}
 	// Note every pair of values a setup holds
 	for _, s := range setups {
