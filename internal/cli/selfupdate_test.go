@@ -78,9 +78,9 @@ func aRunningBinary(t *testing.T, at, name string) (string, *[]string) {
 // aWindowsHost plays a Windows host on amd64 until the test ends.
 func aWindowsHost(t *testing.T) {
 	t.Helper()
-	old := release.Host
-	t.Cleanup(func() { release.Host = old })
-	release.Host = release.Platform{OS: "windows", Arch: "amd64"}
+	old := platform
+	t.Cleanup(func() { platform = old })
+	platform = release.Platform{OS: "windows", Arch: "amd64"}
 }
 
 // contents reads a file, or names that it is missing.

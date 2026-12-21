@@ -13,6 +13,8 @@ import (
 )
 
 var (
+	// platform is the platform this binary runs on, which a test sets to play another host.
+	platform = release.Current()
 	// executable finds the running binary's own file, which an update replaces.
 	executable = func() (string, error) {
 		path, err := os.Executable()
@@ -45,7 +47,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	channel, pinned := release.ChannelOf(path)
 	// Keep a pinned binary at its version, naming how to install another
 	if channel == release.Pinned {
-		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(release.Host))
+		fmt.Fprintf(out, "o3s-%s stays at %s, install another with %s\n", pinned, pinned, installAnother(platform))
 		return false, nil
 	}
 	target, err := newestOf(ctx, channel)
@@ -70,7 +72,7 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	bin, err := release.Fetch(ctx, target, dir)
+	bin, err := release.Fetch(ctx, platform, target, dir)
 	// Hand back a release that fails to download or to match its checksum
 	if err != nil {
 		return false, err

@@ -99,7 +99,7 @@ func TestLatestReadsTheRedirect(t *testing.T) {
 func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	aRelease(t, false)
 
-	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+	path, err := release.Fetch(t.Context(), release.Current(), latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -114,10 +114,9 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 
 // A macOS host updates to the release's macOS binary, the one its own system runs.
 func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
-	release.AHost(t, "darwin", "arm64")
 	aRelease(t, false)
 
-	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+	path, err := release.Fetch(t.Context(), release.Platform{OS: "darwin", Arch: "arm64"}, latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -134,10 +133,9 @@ func TestFetchTakesTheBinaryOfItsOwnSystem(t *testing.T) {
 
 // A Windows host updates to the release's Windows binary, named as Windows names a program.
 func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
-	release.AHost(t, "windows", "amd64")
 	aRelease(t, false)
 
-	path, err := release.Fetch(t.Context(), latest, t.TempDir())
+	path, err := release.Fetch(t.Context(), release.Platform{OS: "windows", Arch: "amd64"}, latest, t.TempDir())
 
 	// Stop when the download fails
 	if err != nil {
@@ -156,7 +154,7 @@ func TestFetchTakesTheWindowsBinaryByItsProgramName(t *testing.T) {
 func TestFetchTurnsAwayATamperedBinary(t *testing.T) {
 	aRelease(t, true)
 
-	_, err := release.Fetch(t.Context(), latest, t.TempDir())
+	_, err := release.Fetch(t.Context(), release.Current(), latest, t.TempDir())
 
 	// Require the error that names a checksum mismatch
 	if !errors.Is(err, release.ErrChecksum) {

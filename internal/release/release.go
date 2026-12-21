@@ -59,8 +59,10 @@ type Platform struct {
 	Arch string
 }
 
-// Host is the platform this binary runs on, which a test sets to play another host.
-var Host = Platform{OS: runtime.GOOS, Arch: runtime.GOARCH}
+// Current is the platform this binary runs on.
+func Current() Platform {
+	return Platform{OS: runtime.GOOS, Arch: runtime.GOARCH}
+}
 
 // Windows reports whether the platform is Windows, whose running programs keep their files and whose programs end in
 // .exe.
@@ -68,19 +70,20 @@ func (p Platform) Windows() bool {
 	return p.OS == "windows"
 }
 
-// HostAsset is the name a release gives the binary for this host's own system and architecture.
-func HostAsset() string {
-	name := "o3s-" + Host.OS + "-" + Host.Arch
+// Asset is the name a release gives the binary for the platform's own system and architecture.
+func (p Platform) Asset() string {
+	name := "o3s-" + p.OS + "-" + p.Arch
 	// Name a Windows binary the way Windows finds a program, as the release names it
-	if Host.Windows() {
+	if p.Windows() {
 		name += ".exe"
 	}
 	return name
 }
 
-// GuestAsset is the name a release gives the binary for a Linux guest of this host's architecture, the one its VM runs.
-func GuestAsset() string {
-	return "o3s-linux-" + Host.Arch
+// GuestAsset is the name a release gives the binary for a Linux guest of the platform's architecture, the one its VM
+// runs.
+func (p Platform) GuestAsset() string {
+	return "o3s-linux-" + p.Arch
 }
 
 // Latest reads the newest release's version from where the releases page redirects.
@@ -105,9 +108,9 @@ func Latest(ctx context.Context) (string, error) {
 	return strings.TrimPrefix(tag, "v"), nil
 }
 
-// Fetch downloads a release's binary for this host's own system into a folder and checks it against the release's checksums.
-func Fetch(ctx context.Context, version, dir string) (string, error) {
-	asset := HostAsset()
+// Fetch downloads a release's binary for a platform into a folder and checks it against the release's checksums.
+func Fetch(ctx context.Context, p Platform, version, dir string) (string, error) {
+	asset := p.Asset()
 	url := base() + "/download/v" + version + "/"
 	data, err := get(ctx, url+asset)
 	// Hand back a binary that fails to download
