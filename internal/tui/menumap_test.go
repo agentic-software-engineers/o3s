@@ -79,6 +79,7 @@ func menuMap(t *testing.T) map[string]map[string]menutest.Node {
 		}
 		states[h.Name] = nodes
 	}
+	menutest.MarkMachine(states)
 	return states
 }
 

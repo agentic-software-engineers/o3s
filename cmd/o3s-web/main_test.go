@@ -15,9 +15,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
-	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // aMachine keeps the test's home and the homes it records in folders of its own.
@@ -144,6 +145,9 @@ func TestThePageStartsTheMenuAtAScreen(t *testing.T) {
 	}
 }
 
+// cageScreen is a screen of a machine home alone.
+const cageScreen = "cage"
+
 // notAName is a value a page may pass as at that names no screen.
 const notAName = 7
 
@@ -173,12 +177,12 @@ func TestThePageStartsTheMenuAtNull(t *testing.T) {
 	}
 }
 
-// A page that names a screen out of reach, or names one by anything but its name, learns why.
+// A page that names a screen the map lacks, one of a machine home, or one by anything but its name learns why.
 func TestThePageLearnsTheScreenIsOutOfReach(t *testing.T) {
 	aMachine(t)
 	write := js.FuncOf(func(js.Value, []js.Value) any { return nil })
 	defer write.Release()
-	calls := map[any]string{fixture.AbsentName: menu.ErrNoScreen.Error(), notAName: errNoScreenName.Error()}
+	calls := map[any]string{fixture.AbsentName: cli.ErrNoScreen.Error(), notAName: errNoScreenName.Error(), cageScreen: vm.ErrOnMachine.Error()}
 
 	// Start at every screen out of reach
 	for at, want := range calls {

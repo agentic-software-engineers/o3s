@@ -68,15 +68,16 @@ func openMenu(ctx context.Context, resume, path []string) error {
 
 // Menu shows the menu on the program the caller hands it, such as the input, the output and the size of a page that
 // embeds it, running each dialog's commands inside this process, until the user leaves. The menu opens at the screen
-// the map names by at, with the main menu behind it, and at the main menu where at is empty.
+// of docs/menu.json that at names, with the main menu behind it, and at the main menu where at is empty.
 func Menu(ctx context.Context, at string, options ...tea.ProgramOption) error {
 	cats := newCatalogs(ctx)
 	var resume menu.Answers
-	// Pick the way to the screen the caller names
+	var fill []string
+	// Follow the map's path to the screen the caller names
 	if at != "" {
 		var err error
-		resume, err = menu.At(menuHome(ctx, cats), at)
-		// Hand back a screen the picks fail to reach
+		resume, fill, err = screenAt(menuHome(ctx, cats), at)
+		// Hand back a screen the path fails to reach
 		if err != nil {
 			return err
 		}
@@ -84,6 +85,7 @@ func Menu(ctx context.Context, at string, options ...tea.ProgramOption) error {
 	_, err := tui.Run(ctx, tui.Config{
 		Home:    func() menu.Home { return menuHome(ctx, cats) },
 		Resume:  resume,
+		Fill:    fill,
 		Runner:  InProcess(ctx),
 		Options: options,
 	})

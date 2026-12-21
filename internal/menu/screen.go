@@ -155,114 +155,75 @@ func (w Words) segment(q Question, values []string) string {
 	return strings.Join(abstract, ",")
 }
 
-// ErrNoScreen names a screen the menu reaches by no picks on the home.
-var ErrNoScreen = errors.New("no screen of this name opens on the home by picks alone")
+// Ways a screen of the map opens from its path, beside opening at the screen itself.
+const (
+	// Runs marks a screen that shows once a dialog's commands ran, which opens at the dialog's last question with its
+	// answer filled in, so opening a screen leaves the home as it is.
+	Runs = "runs"
+	// Machine marks a screen that opens on a machine home alone.
+	Machine = "machine"
+)
 
-// maxPicks bounds the picks that lead to a screen, so a name the menu never reaches ends the search.
-const maxPicks = 10
+// ErrNoRow names a path that picks a row the home lacks.
+var ErrNoRow = errors.New("the home holds no row the screen needs")
 
-// At hands back the answers that open the menu at the screen a name gives, picking the group, the tab, the row and the
-// action that lead there on the home, and the first row that stands as a placeholder where the name holds one. A
-// screen past a question that waits for the user's answer stays out of reach.
-func At(h Home, screen string) (Answers, error) {
+// ErrOffPath names a path the menu asks other questions on.
+var ErrOffPath = errors.New("the menu asks another question than the path answers")
+
+// Choices reports whether a question offers choices, which may be rows of the home.
+func Choices(q Question) bool {
+	return q.Kind == Select || q.Kind == Multi || q.Kind == View
+}
+
+// Replay gives the answers of a path on the home, each placeholder of a choice as the first row of the home that
+// stands as it, and hands back the answers the menu opens at.
+func Replay(h Home, path Answers) (Answers, error) {
 	w := HomeWords(h)
-	var find func(a Answers, asked []Question) (Answers, bool)
-	find = func(a Answers, asked []Question) (Answers, bool) {
+	var a Answers
+	// Give every answer of the path
+	for _, step := range path {
 		q, done := Next(h, a)
-		// End at a finished dialog and at a search that keeps picking
-		if done || len(a) > maxPicks {
-			return nil, false
+		// Turn away a path the menu asks along differently
+		if done || q.Key != step.Key {
+			return nil, fmt.Errorf("%w: %s after %d answers", ErrOffPath, step.Key, len(a))
 		}
-		// Hand back the answers that show the screen
-		if w.Screen(a, asked, q) == screen {
-			return a, true
-		}
-		// End at a question whose answer the user gives
-		if !Picks(q) {
-			return nil, false
-		}
-		asked = append(slices.Clone(asked), q)
-		// Follow every pick whose dialog the name holds
-		for _, values := range picksOn(q, w, screen) {
-			next := a.With(q.Key, values)
-			dialog := w.Dialog(next, asked)
-			// Skip a pick that leads away from the screen
-			if dialog != screen && !strings.HasPrefix(screen, dialog+"/") {
+		values := slices.Clone(step.Values)
+		// Take the home's row for every placeholder of a choice
+		for i, v := range values {
+			// Keep a value that stands for itself
+			if !Choices(q) || !isPlaceholder(v) {
 				continue
 			}
-			// Hand back the answers once the pick leads to the screen
-			if found, ok := find(next, asked); ok {
-				return found, true
+			row, ok := rowFor(q, w, v)
+			// Name the row the home lacks
+			if !ok {
+				return nil, fmt.Errorf("%w: %s for %s", ErrNoRow, v, q.Key)
 			}
+			values[i] = row
 		}
-		return nil, false
+		a = a.With(step.Key, values)
 	}
-	// Hand back the answers of a screen the picks reach
-	if a, ok := find(nil, nil); ok {
-		return a, nil
-	}
-	return nil, fmt.Errorf("%w: %s", ErrNoScreen, screen)
+	return a, nil
 }
 
-// picksOn are the picks a picking question takes toward a screen: every option of a choice, and on every tab of a
-// view the tab alone, each key, each row, a new order, and the marks the screen's name holds.
-func picksOn(q Question, w Words, screen string) [][]string {
-	var out [][]string
-	// Answer a choice by its options
-	if q.Kind != View {
-		// Pick every option
-		for _, o := range q.Options {
-			out = append(out, []string{o.Value})
-		}
-		return out
-	}
-	// Pick on every tab
+// isPlaceholder reports whether a value is a placeholder's word in angle brackets.
+func isPlaceholder(v string) bool {
+	return len(v) > 2 && strings.HasPrefix(v, "<") && strings.HasSuffix(v, ">")
+}
+
+// rowFor is the first choice of the question that stands as the placeholder on the home.
+func rowFor(q Question, w Words, placeholder string) (string, bool) {
+	options := slices.Clone(q.Options)
+	// Take the rows of every tab
 	for _, t := range q.Tabs {
-		out = append(out, []string{t.Name})
-		// Act on every key of the tab
-		for _, k := range t.Keys {
-			out = append(out, []string{t.Name, k.Value})
-		}
-		// Mark the rows the name holds on a tab that takes marks
-		if t.Multi {
-			out = append(out, append([]string{t.Name}, marked(t, w, screen)...))
-			continue
-		}
-		// Pick every row
-		for _, o := range t.Options {
-			out = append(out, []string{t.Name, o.Value})
-		}
-		// Keep the order of the rows on a tab that lets rows move
-		if t.Reorder && len(t.Options) > 0 {
-			order := []string{t.Name, Order, t.Options[0].Value}
-			// Take every row's value in the order it stands
-			for _, o := range t.Options {
-				order = append(order, o.Value)
-			}
-			out = append(out, order)
+		options = append(options, t.Options...)
+	}
+	// Take the first row that stands as the placeholder
+	for _, o := range options {
+		// Take a row whose value stands as the placeholder
+		if w.Stand(o.Value) == placeholder {
+			return o.Value, true
 		}
 	}
-	return out
-}
-
-// marked are the rows of a tab the screen's name marks, each named by its value or its placeholder in the part of
-// the name that follows the tab.
-func marked(t Tab, w Words, screen string) []string {
-	var named []string
-	parts := strings.Split(screen, "/")
-	// Take the marks that follow the tab's name
-	if i := slices.Index(parts, t.Name); i >= 0 && i+1 < len(parts) && parts[i+1] != "none" {
-		named = strings.Split(parts[i+1], ",")
-	}
-	var out []string
-	// Mark the first row that answers each name
-	for _, name := range named {
-		// Take a row the name gives by value or by placeholder
-		if j := slices.IndexFunc(t.Options, func(o Option) bool {
-			return !slices.Contains(out, o.Value) && w.Stand(o.Value) == name
-		}); j >= 0 {
-			out = append(out, t.Options[j].Value)
-		}
-	}
-	return out
+	return "", false
 }

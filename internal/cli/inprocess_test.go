@@ -17,7 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
-	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // A command the menu runs inside the process changes the home it runs in, as the binary's process does.
@@ -89,6 +88,32 @@ func TestMenuOpensAtTheScreenTheCallerNames(t *testing.T) {
 	}
 }
 
+// The menu opens at a done screen's last question with its answer filled in, and leaves the home as it is until the
+// user gives it.
+func TestMenuOpensBeforeTheRunOfADoneScreen(t *testing.T) {
+	aHome(t)
+	before, _ := os.ReadFile(config.File)
+	in, typed := io.Pipe()
+	out := &shows{text: "Apply?", shown: make(chan struct{})}
+	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
+	go func() {
+		// Leave once the question shows, or once the menu had time enough to draw it
+		select {
+		case <-out.shown:
+		case <-time.After(5 * time.Second):
+		}
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+
+	err := cli.Menu(t.Context(), "firewall/Allowed/+add/done", options...)
+	after, _ := os.ReadFile(config.File)
+
+	// Require a clean leave from the question that applies the change, the home as it was
+	if err != nil || !out.has() || string(after) != string(before) {
+		t.Errorf("Menu(at the added host) = %v, home %s, output:\n%q\nwant a clean leave from Apply? and the home as it was", err, after, out.String())
+	}
+}
+
 // shows collects what the menu draws and closes shown once the text shows on it.
 type shows struct {
 	mu    sync.Mutex
@@ -127,7 +152,7 @@ func (s *shows) String() string {
 	return s.drawn.String()
 }
 
-// The menu turns away a name the map gives no screen the picks reach, and names it.
+// The menu turns away a name the map lacks, and names it.
 func TestMenuNamesAScreenOutOfReach(t *testing.T) {
 	aHome(t)
 	var out strings.Builder
@@ -136,7 +161,7 @@ func TestMenuNamesAScreenOutOfReach(t *testing.T) {
 	err := cli.Menu(t.Context(), fixture.AbsentName, options...)
 
 	// Require the failure that names the screen
-	if !errors.Is(err, menu.ErrNoScreen) || !strings.Contains(err.Error(), fixture.AbsentName) {
-		t.Errorf("Menu(at %s) = %v, want %v naming it", fixture.AbsentName, err, menu.ErrNoScreen)
+	if !errors.Is(err, cli.ErrNoScreen) || !strings.Contains(err.Error(), fixture.AbsentName) {
+		t.Errorf("Menu(at %s) = %v, want %v naming it", fixture.AbsentName, err, cli.ErrNoScreen)
 	}
 }

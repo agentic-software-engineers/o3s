@@ -12,12 +12,18 @@ import (
 )
 
 // Node is one screen of the menu's map: how it takes its answer, the role it plays, the commands a finished dialog
-// runs, and the options that lead on.
+// runs, the options that lead on, and the path of answers from the main menu that opens the menu there.
 type Node struct {
 	Kind     string   `json:"kind"`
 	Title    string   `json:"title"`
 	Commands []string `json:"commands,omitempty"`
 	Options  []Edge   `json:"options"`
+	// Path are the answers that lead from the main menu to the screen, a row of the home as its placeholder and a
+	// typed line as typed.
+	Path menu.Answers `json:"path"`
+	// Opens names how the screen opens from its path where it opens elsewhere than at itself: menu.Runs and
+	// menu.Machine.
+	Opens string `json:"opens,omitempty"`
 }
 
 // Edge is one way on from a screen: the answer by its abstract label and the screen it leads to, marked where it
@@ -38,7 +44,7 @@ type Keys func(a menu.Answers, values []string) ([]string, error)
 // screens that differ only by such a value share a node. Every way on carries the keys that take it, where keys
 // names them.
 func Map(h menu.Home, keys Keys) (map[string]Node, error) {
-	m := mapper{nodes: map[string]Node{}, words: placeholders(h), keys: keys}
+	m := mapper{nodes: map[string]Node{}, words: placeholders(h), rows: menu.HomeWords(h), keys: keys}
 	return m.nodes, m.walk(h, nil, nil, 0)
 }
 
@@ -46,7 +52,9 @@ func Map(h menu.Home, keys Keys) (map[string]Node, error) {
 type mapper struct {
 	nodes map[string]Node
 	words menu.Words
-	keys  Keys
+	// rows are the home's own values, which a path names by placeholder.
+	rows menu.Words
+	keys Keys
 }
 
 // walk draws the screen the answers lead to and follows each of its answers.
@@ -67,7 +75,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	}
 	at := m.words.Screen(a, asked, q)
 	asked = append(slices.Clone(asked), q)
-	n := m.node(at, q)
+	n := m.node(at, q, m.path(a, asked))
 	// Let Esc take a group's first screen back to the main menu
 	if len(a) == 1 {
 		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: menu.MainScreen, Back: true})
@@ -105,12 +113,30 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 }
 
 // node is the node drawn for a screen so far, or a fresh one for the question.
-func (m mapper) node(at string, q menu.Question) Node {
+func (m mapper) node(at string, q menu.Question, path menu.Answers) Node {
 	// Go on with a node drawn before
 	if n, ok := m.nodes[at]; ok {
 		return n
 	}
-	return Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}}
+	return Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}, Path: path}
+}
+
+// path are the answers with every row of the home a choice picks as its placeholder, and every other value as given.
+func (m mapper) path(a menu.Answers, asked []menu.Question) menu.Answers {
+	out := make(menu.Answers, len(a))
+	// Name every answer
+	for i, x := range a {
+		out[i] = menu.Answer{Key: x.Key, Values: slices.Clone(x.Values)}
+		// Keep the values of a question without choices
+		if !menu.Choices(asked[i]) {
+			continue
+		}
+		// Name every row by its placeholder
+		for j, v := range x.Values {
+			out[i].Values[j] = m.rows.Stand(v)
+		}
+	}
+	return out
 }
 
 // end draws where a finished dialog goes: a run that leaves output to read shows the done screen, which Enter leaves
@@ -125,9 +151,9 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 	}
 	edge.Next = m.words.Dialog(a, asked) + "/done"
 	n, ok := m.nodes[edge.Next]
-	// Start the done screen
+	// Start the done screen, which opens at the dialog's last question
 	if !ok {
-		n = Node{Kind: "command", Title: "Done", Options: []Edge{}}
+		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: m.path(a, asked), Opens: menu.Runs}
 	}
 	// Name every command the run takes, each once
 	for _, c := range plan {
@@ -299,4 +325,32 @@ func placeholders(h menu.Home) menu.Words {
 		out = out.With(x.Word, x.Value)
 	}
 	return out
+}
+
+// MarkMachine marks every screen that shows on no home beside a machine home, such as the browser's, as one that
+// opens on a machine home alone.
+func MarkMachine(states map[string]map[string]Node) {
+	beside := map[string]bool{}
+	// Take the screens of every home beside a machine home
+	for _, h := range Homes() {
+		// Take a home whose machine steps a machine home takes
+		if !h.Home.OnMachine {
+			continue
+		}
+		// Take every screen of the home
+		for id := range states[h.Name] {
+			beside[id] = true
+		}
+	}
+	// Mark every screen the homes beside a machine home lack
+	for _, nodes := range states {
+		// Look at every screen of the state
+		for id, n := range nodes {
+			// Mark a screen of a machine home alone
+			if !beside[id] {
+				n.Opens = menu.Machine
+				nodes[id] = n
+			}
+		}
+	}
 }

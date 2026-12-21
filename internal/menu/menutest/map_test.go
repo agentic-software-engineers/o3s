@@ -2,6 +2,7 @@ package menutest
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
@@ -70,9 +71,9 @@ func TestEveryEdgeLeadsToAScreen(t *testing.T) {
 	}
 }
 
-// Every screen of the map that picks alone reach opens at its name, and the menu opens there on the screen the name
-// gives.
-func TestTheMenuOpensAtAScreenByItsName(t *testing.T) {
+// Every screen of the map opens from its path on its home: a screen at itself, and a done screen at the dialog's last
+// question, which the path's last answer fills in.
+func TestEveryScreenOpensFromItsPath(t *testing.T) {
 	// Open every home at each of its screens
 	for _, h := range Homes() {
 		nodes, err := Map(h.Home, nil)
@@ -80,51 +81,43 @@ func TestTheMenuOpensAtAScreenByItsName(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
 		}
-		reached := map[string]bool{}
 		// Open at every screen the map draws
-		for id := range nodes {
-			a, err := menu.At(h.Home, id)
-			// Leave a screen past a question the user answers to the screens out of reach
-			if errors.Is(err, menu.ErrNoScreen) {
+		for id, n := range nodes {
+			a, err := menu.Replay(h.Home, n.Path)
+			// Report a path the menu fails to follow
+			if err != nil {
+				t.Errorf("%s: open at %s: %v", h.Name, id, err)
 				continue
 			}
-			// Report a name the menu fails to resolve
-			if err != nil {
-				t.Fatalf("%s: open at %s: %v", h.Name, id, err)
+			_, done := menu.Next(h.Home, a)
+			// Require a done screen's path to finish its dialog, and one before its last answer to ask on
+			if n.Opens == menu.Runs {
+				_, doneBefore := menu.Next(h.Home, a[:len(a)-1])
+				// Name a done screen whose path ends elsewhere
+				if !done || doneBefore {
+					t.Errorf("%s: the path of %s finishes %v, and %v before its last answer", h.Name, id, done, doneBefore)
+				}
+				continue
 			}
-			// Require the screen the name gives
-			if got := shownAt(h.Home, a); got != id {
-				t.Errorf("%s: open at %s shows %s", h.Name, id, got)
-			}
-			reached[id] = true
-		}
-		// Require every group and the first screen of every adding dialog the home offers
-		for _, id := range reachable[h.Name] {
-			// Name a screen that stays out of reach
-			if !reached[id] {
-				t.Errorf("%s: the menu fails to open at %s", h.Name, id)
+			// Require the screen the path leads to
+			if got := shownAt(h.Home, a); done || got != id {
+				t.Errorf("%s: open at %s shows %s, done %v", h.Name, id, got, done)
 			}
 		}
 	}
 }
 
-// reachable are screens every home opens at, the groups and the first screen of the adding dialogs it offers.
-var reachable = map[string][]string{
-	"running": {
-		menu.MainScreen, "cage", "feature", "firewall", "project", "secret", "update",
-		"firewall/Allowed/+add/hosts", "secret/Secrets/+add/name", "project/Projects/+add/repos",
-		"feature/Stores/+add/store", "firewall/Allowed/<host>", "update/Update/cli,stack/apply",
-	},
-	"outside": {menu.MainScreen},
-}
-
-// A screen past a question the user answers stays out of reach, as the menu holds no answer to give it.
-func TestTheMenuLeavesAScreenPastTypingOutOfReach(t *testing.T) {
+// A path that picks a row the home lacks names the row.
+func TestAPathNamesTheRowTheHomeLacks(t *testing.T) {
+	path := menu.Answers{{Key: "do", Values: []string{"secret"}}, {Key: "view", Values: []string{"Secrets", "<secret>"}}}
 	h := full()
-	_, err := menu.At(h, "firewall/Allowed/+add/apply")
-	// Require the screen out of reach
-	if !errors.Is(err, menu.ErrNoScreen) {
-		t.Fatalf("open past the hosts typed: got %v, want %v", err, menu.ErrNoScreen)
+	h.Secrets = nil
+
+	_, err := menu.Replay(h, path)
+
+	// Require the row named
+	if !errors.Is(err, menu.ErrNoRow) || !strings.Contains(err.Error(), "<secret>") {
+		t.Errorf("Replay(a secret's detail without secrets) = %v, want %v naming <secret>", err, menu.ErrNoRow)
 	}
 }
 

@@ -43,6 +43,8 @@ type Config struct {
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
 	// replaced itself was at.
 	Resume menu.Answers
+	// Fill is the answer the first question shows filled in, such as a dialog's last answer the user gives with Enter.
+	Fill []string
 	// Background is the shade the app draws for, asked of the terminal where the caller leaves it open.
 	Background Background
 	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
@@ -751,7 +753,7 @@ func (m model) keys() []key.Binding {
 
 // newModel is the app before it reads the home, opening where the configuration says.
 func newModel(cfg Config) model {
-	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
+	return model{cfg: cfg, resume: cfg.Resume, carry: cfg.Fill, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
 // working says that the app works, beside the spinner that turns while it does.
