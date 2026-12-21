@@ -46,15 +46,12 @@ func TestInProcessNamesAFailureInItsOwnWords(t *testing.T) {
 	}
 }
 
-// usualWidth and usualHeight are the size of a usual terminal.
-const usualWidth, usualHeight = 80, 24
-
 // The menu runs inside this process on the input, the output and the size the caller hands it, as a page that embeds
 // it does.
 func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	aHome(t)
 	var out strings.Builder
-	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(usualWidth, usualHeight)}
+	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 
 	err := cli.Menu(t.Context(), options...)
 
