@@ -40,11 +40,11 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case len(picked) == 0:
 		return Question{}, true
 	case picked[0] == add && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repositories", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "agentic-software-engineers/o3s  gitlab.com/group/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "Repositories", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "owner/repo  host/owner/repo", Check: checkRepos}, false
 	case picked[0] == add:
 		return openFirst(h, a)
 	case picked[0] == create:
-		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "example/scratch", Check: checkRepos})
+		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "owner/repo", Check: checkRepos})
 	}
 	// Ask what to do with the project
 	if !a.has("action") {

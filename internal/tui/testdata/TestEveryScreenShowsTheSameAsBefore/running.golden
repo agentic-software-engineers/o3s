@@ -1954,7 +1954,7 @@ project / Add a project
 
 Repositories
 owner/repo, host/owner/repo or a git URL. Several, separated by spaces.
-e.g. agentic-software-engineers/o3s  gitlab.com/group/app
+e.g. owner/repo  host/owner/repo
 ❯
 
 enter continue · esc cancel
@@ -1978,7 +1978,7 @@ project / Create a project
 
 Repository
 owner/repo or host/owner/repo for the new, empty repository.
-e.g. example/scratch
+e.g. owner/repo
 ❯
 
 enter continue · esc cancel

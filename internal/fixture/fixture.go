@@ -253,6 +253,16 @@ const (
 	StateDirTarget = "/srv/${stateDir}/settings.json"
 )
 
+// Real endpoints the end-to-end tests reach on the internet, as a home does.
+const (
+	// ImageRegistry is the container registry the stack's images come from.
+	ImageRegistry = "ghcr.io"
+	// LayerHost is the host the registry hands image layers out from.
+	LayerHost = "pkg-containers.githubusercontent.com"
+	// PublicAddress is an address on the internet that answers HTTPS.
+	PublicAddress = "1.1.1.1"
+)
+
 // Repositories a project clones.
 const (
 	// Repo is a repository named by its owner, on the default host.
@@ -482,6 +492,9 @@ func Env() map[string]string {
 		"MANAGED_CONTENT":           ManagedContent,
 		"ESCAPING_CONTENT":          EscapingContent,
 		"STATE_DIR_TARGET":          StateDirTarget,
+		"IMAGE_REGISTRY":            ImageRegistry,
+		"LAYER_HOST":                LayerHost,
+		"PUBLIC_ADDRESS":            PublicAddress,
 		"REPO":                      Repo,
 		"OTHER_REPO":                OtherRepo,
 		"NESTED_REPO":               NestedRepo,
