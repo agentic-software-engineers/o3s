@@ -41,6 +41,9 @@ type Options struct {
 	DNS Dial
 	// Origin reads where a captured connection was headed.
 	Origin func(net.Conn) (netip.AddrPort, error)
+	// Flow opens the socket of one UDP flow, which sends from the flow's destination to its source and takes the
+	// datagrams the source sends after the first.
+	Flow func(to, from netip.AddrPort) (net.Conn, error)
 	// Log takes the capture's diagnostics.
 	Log *slog.Logger
 }
@@ -49,6 +52,8 @@ type Options struct {
 type Capture struct {
 	o       Options
 	answers *gatedns.Answers
+	// idle is how long a UDP flow stays open while no datagram passes either way.
+	idle time.Duration
 }
 
 // New makes a capture with the options.
@@ -57,7 +62,7 @@ func New(o Options) *Capture {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	c := &Capture{o: o}
+	c := &Capture{o: o, idle: flowIdle}
 	c.answers = gatedns.New(o.Store, c.exchange)
 	return c
 }
@@ -155,28 +160,38 @@ func (c *Capture) target(addr netip.Addr) (string, func(), error) {
 // tunnel asks the proxy for a tunnel to the address and hands back the open connection with the reader that holds
 // whatever the far side sent past the proxy's answer.
 func (c *Capture) tunnel(ctx context.Context, addr string) (net.Conn, *bufio.Reader, error) {
+	return c.ask(ctx, fmt.Sprintf("CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", addr, addr), http.MethodConnect, http.StatusOK, addr)
+}
+
+// ask sends the proxy a request for a tunnel to the address and hands back the open connection with the reader that
+// holds what follows the proxy's answer, where the proxy answers with the status the request expects.
+func (c *Capture) ask(ctx context.Context, request, method string, want int, addr string) (net.Conn, *bufio.Reader, error) {
 	up, err := c.o.Proxy(ctx)
 	// Hand back a proxy out of reach
 	if err != nil {
 		return nil, nil, err
 	}
 	// Hand back a request that fails to go out
-	if _, err := fmt.Fprintf(up, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", addr, addr); err != nil {
+	if _, err := io.WriteString(up, request); err != nil {
 		_ = up.Close()
 		return nil, nil, err
 	}
 	r := bufio.NewReader(up)
-	resp, err := http.ReadResponse(r, &http.Request{Method: http.MethodConnect})
+	resp, err := http.ReadResponse(r, &http.Request{Method: method})
 	// Hand back an answer that fails to arrive
 	if err != nil {
 		_ = up.Close()
 		return nil, nil, err
 	}
-	_ = resp.Body.Close()
 	// Turn away a tunnel the proxy refuses
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != want {
+		_ = resp.Body.Close()
 		_ = up.Close()
 		return nil, nil, fmt.Errorf("%w: %s to %s", ErrRefused, resp.Status, addr)
+	}
+	// Close the body of a CONNECT answer, which holds nothing, and leave an upgrade's stream to the reader
+	if method == http.MethodConnect {
+		_ = resp.Body.Close()
 	}
 	return up, r, nil
 }

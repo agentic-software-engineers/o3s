@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/agentic-software-engineers/o3s/internal/capsule"
 	"github.com/agentic-software-engineers/o3s/internal/capture"
 	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 	"github.com/agentic-software-engineers/o3s/internal/fakeip"
@@ -62,13 +64,18 @@ func (p *proxy) dial(ctx context.Context) (net.Conn, error) {
 	return d.DialContext(ctx, "tcp", p.addr)
 }
 
-// serve answers one tunnel request and echoes the tunnel's bytes.
+// serve answers one tunnel request and echoes the tunnel's bytes, or each datagram of a UDP tunnel.
 func (p *proxy) serve(c net.Conn) {
 	defer c.Close()
 	r := bufio.NewReader(c)
 	req, err := http.ReadRequest(r)
 	// Leave a request that fails to arrive
 	if err != nil {
+		return
+	}
+	// Serve a request for UDP as a tunnel of datagrams
+	if req.Header.Get("Upgrade") == "connect-udp" {
+		p.serveDatagrams(c, r, req)
 		return
 	}
 	p.mu.Lock()
@@ -91,6 +98,34 @@ func (p *proxy) serve(c net.Conn) {
 	}
 	_, _ = io.Copy(c, r)
 	_ = c.(*net.TCPConn).CloseWrite()
+}
+
+// serveDatagrams answers a request for UDP to the host and port its path names, and echoes each datagram in a capsule.
+func (p *proxy) serveDatagrams(c net.Conn, r *bufio.Reader, req *http.Request) {
+	segments := strings.Split(strings.Trim(strings.TrimPrefix(req.URL.Path, "/.well-known/masque/udp/"), "/"), "/")
+	target := net.JoinHostPort(segments[0], segments[len(segments)-1])
+	p.mu.Lock()
+	p.asked = append(p.asked, "UDP "+target)
+	refused := p.refused[target]
+	p.mu.Unlock()
+	// Refuse a target the test names
+	if refused {
+		_, _ = io.WriteString(c, "HTTP/1.1 403 Forbidden\r\n\r\n")
+		return
+	}
+	_, _ = io.WriteString(c, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n")
+	// Echo every datagram until the capture ends the tunnel
+	for {
+		d, err := capsule.ReadDatagram(r)
+		// Stop once the tunnel ends
+		if err != nil {
+			return
+		}
+		// Stop once the echo fails to go out
+		if err := capsule.WriteDatagram(c, d); err != nil {
+			return
+		}
+	}
 }
 
 // targets are the tunnels the stand-in proxy was asked for.

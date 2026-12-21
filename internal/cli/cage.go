@@ -11,7 +11,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -31,7 +30,7 @@ import (
 // newCage builds the commands that show the home's cage, start, stop and remove it, step into it, and collect its logs.
 func newCage() *cobra.Command {
 	c := group("cage", "Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs", showCage)
-	c.AddCommand(newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
+	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
 	return c
 }
 
@@ -344,7 +343,7 @@ func newCageShell() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return syscall.Exec(c.cli, c.exec("bash"), os.Environ()) //nolint:gosec // o3s hands the terminal to the devcontainer CLI it found, with the command line it builds itself
+			return replaceProcess(c.cli, c.exec("bash"))
 		},
 	}
 	cmd.Flags().BoolVar(&inVM, "vm", false, "open the shell in the home's VM, or run the command that follows there")

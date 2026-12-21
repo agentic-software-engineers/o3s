@@ -321,13 +321,13 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"a value replacing the one a secret holds, confirmed",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {setValue}, {value}, {yes}},
+			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", "apply"},
 			[]Command{{Args: []string{"secret", "add", fixture.OtherSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"a value replacing the one a secret holds, declined",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {setValue}, {value}, {"no"}},
+			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {"no"}},
 			[]string{"do", "view", "action", "value", "apply"},
 			nil,
 		},
@@ -563,9 +563,8 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 	}
 }
 
-// Beside a home in its VM, the main menu offers the cage with the VM's state, the groups that work on the home's files
-// and secrets on this machine, and leaves the projects, which live in the VM, to the VM. The removal names the VM's
-// disks and the home's files.
+// Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,
+// the projects among them. The removal names the VM's disks and the home's files.
 func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	h := aVMHome(vmstate.Running)
 
@@ -577,8 +576,8 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	for _, o := range q.Options {
 		got = append(got, o.Value)
 	}
-	// Require every group but init and the projects
-	if want := []string{"cage", "feature", "firewall", "secret", "update"}; !cmp.Equal(want, got) {
+	// Require every group but init
+	if want := []string{"cage", "feature", "firewall", "project", "secret", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
 	}
 	// Require the cage's note to carry the VM's state

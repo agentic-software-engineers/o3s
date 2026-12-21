@@ -206,6 +206,14 @@ default_route_on_the_capture() {
 	[ "$(printf '%s\n' "${routes}" | grep -c .)" -eq 1 ] && printf '%s\n' "${routes}" | grep -q '^default dev o3s0 '
 }
 check "the default route leads to the capture's link alone" default_route_on_the_capture
+# Succeed where the datagrams the capture marks turn back in through loopback
+marked_datagrams_route_locally() {
+	rules="$(guest ip rule show fwmark 0x6f33)"
+	routes="$(guest ip route show table 28467)"
+	printf '%s\n%s\n' "${rules}" "${routes}"
+	printf '%s\n' "${rules}" | grep -q 'lookup 28467' && printf '%s\n' "${routes}" | grep -q '^local default '
+}
+check "the datagrams the capture marks route locally" marked_datagrams_route_locally
 
 # Succeed where the runtime comes up although the first start of its filesystem service outlasts the start timeout
 sysbox_outlasts_a_failed_start() {

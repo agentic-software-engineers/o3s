@@ -30,6 +30,7 @@ func captureHere(ctx context.Context, logs io.Writer) error {
 		Proxy:  to(relay.BuildProxy),
 		DNS:    to(relay.BuildDNS),
 		Origin: capture.Original,
+		Flow:   capture.FlowSocket,
 		Log:    log,
 	}).Run(ctx)
 }
