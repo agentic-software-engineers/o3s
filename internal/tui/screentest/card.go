@@ -57,31 +57,31 @@ func Shown(states map[string]map[string]string) []string {
 
 // RequireCards requires the cards file to hold the cards a runner records beside every other runner's, and a card
 // for every screen the cards show, and writes the runner's cards afresh where the run asks for it with -update.
-func RequireCards(t testing.TB, file string, owned map[string]string, owns func(id string) bool, shown []string) {
-	t.Helper()
+func RequireCards(tb testing.TB, file string, owned map[string]string, owns func(id string) bool, shown []string) {
+	tb.Helper()
 	held, _ := os.ReadFile(file)
 	want, err := Merge(held, owned, owns)
 	// Stop on a cards file that fails to read
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	// Write the runner's cards afresh where the run asks for it
 	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
 		// Stop where the file fails to write
-		if err := os.WriteFile(file, want, 0o600); err != nil {
-			t.Fatal(err)
+		if err := os.WriteFile(file, want, 0o600); err != nil { //nolint:gosec // the test writes the docs file its caller names
+			tb.Fatal(err)
 		}
 		held = want
 	}
 	// Require the runner's cards as the file holds them
 	if string(held) != string(want) {
-		t.Errorf("%s differs from the cards the run records, run %s again with -update", file, t.Name())
+		tb.Errorf("%s differs from the cards the run records, run %s again with -update", file, tb.Name())
 	}
 	var cards map[string]string
 	_ = json.Unmarshal(held, &cards)
 	// Require a card for every screen the cards show
 	if got := slices.Sorted(maps.Keys(cards)); !slices.Equal(got, shown) {
-		t.Errorf("%s holds the screens %v, want %v", file, got, shown)
+		tb.Errorf("%s holds the screens %v, want %v", file, got, shown)
 	}
 }
 
