@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
 var (
@@ -102,8 +103,8 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	bin, err := release.Fetch(ctx, target, dir)
-	// Hand back a release that fails to download or to match its checksum
+	dl, err := release.Fetch(ctx, target, dir)
+	// Hand back a release that fails to download or to match its checksums
 	if err != nil {
 		return false, err
 	}
@@ -113,8 +114,15 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
 	// Hand back a binary that stays in place
-	if err := release.Replace(dest, bin); err != nil {
+	if err := release.Replace(dest, dl.Binary); err != nil {
 		return false, err
+	}
+	// Swap the launcher beside the binary where the release ships one for this system
+	if dl.Launcher != "" {
+		// Hand back a launcher that stays in place
+		if err := release.Replace(supervise.LauncherBeside(dest), dl.Launcher); err != nil {
+			return false, err
+		}
 	}
 	// Turn the plain o3s into a link to o3s-latest, so homes that name it keep working
 	if dest != path {

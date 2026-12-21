@@ -33,8 +33,8 @@ func Replace(path, src string) error {
 // Clean removes the old binaries earlier updates moved aside beside a Windows binary, keeping those a process still
 // runs for a later run.
 func Clean(path string) {
-	// Leave other systems, whose updates move nothing aside, and a binary whose path stays unknown
-	if !Host.Windows() || path == "" {
+	// Leave other systems, whose updates move nothing aside
+	if !Host.Windows() {
 		return
 	}
 	old, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".*old"))

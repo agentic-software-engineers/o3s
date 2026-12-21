@@ -78,6 +78,12 @@ func HostAsset() string {
 	return name
 }
 
+// LauncherAsset is the name a Windows release gives the windowless launcher for this host's architecture, which Task
+// Scheduler starts the home's host process through.
+func LauncherAsset() string {
+	return "o3sw-" + Host.OS + "-" + Host.Arch + ".exe"
+}
+
 // GuestAsset is the name a release gives the binary for a Linux guest of this host's architecture, the one its VM runs.
 func GuestAsset() string {
 	return "o3s-linux-" + Host.Arch
@@ -105,27 +111,47 @@ func Latest(ctx context.Context) (string, error) {
 	return strings.TrimPrefix(tag, "v"), nil
 }
 
-// Fetch downloads a release's binary for this host's own system into a folder and checks it against the release's checksums.
-func Fetch(ctx context.Context, version, dir string) (string, error) {
-	asset := HostAsset()
+// Download is a release's files for this host's own system, each checked against the release's checksums.
+type Download struct {
+	// Binary is the o3s binary.
+	Binary string
+	// Launcher is the windowless launcher on Windows, and empty elsewhere.
+	Launcher string
+}
+
+// Fetch downloads a release's files for this host's own system into a folder, the binary and on Windows its launcher,
+// and checks each against the release's checksums.
+func Fetch(ctx context.Context, version, dir string) (Download, error) {
 	url := base() + "/download/v" + version + "/"
-	data, err := get(ctx, url+asset)
-	// Hand back a binary that fails to download
-	if err != nil {
-		return "", err
-	}
 	sums, err := get(ctx, url+"checksums.txt")
 	// Hand back checksums that fail to download
+	if err != nil {
+		return Download{}, err
+	}
+	var d Download
+	d.Binary, err = fetchChecked(ctx, url, version, HostAsset(), sums, dir)
+	// Hand back a binary that fails to download or to match its checksum, or a Windows host's binary alone
+	if err != nil || !Host.Windows() {
+		return d, err
+	}
+	d.Launcher, err = fetchChecked(ctx, url, version, LauncherAsset(), sums, dir)
+	return d, err
+}
+
+// fetchChecked downloads a release's file into a folder and checks it against its line in the release's checksums.
+func fetchChecked(ctx context.Context, url, version, asset string, sums []byte, dir string) (string, error) {
+	data, err := get(ctx, url+asset)
+	// Hand back a file that fails to download
 	if err != nil {
 		return "", err
 	}
 	want, ok := checksum(sums, asset)
-	// Turn away a release whose checksums lack the binary
+	// Turn away a release whose checksums lack the file
 	if !ok {
 		return "", fmt.Errorf("checksums.txt of %s names no %s", version, asset)
 	}
 	sum := sha256.Sum256(data)
-	// Turn away a binary whose checksum differs
+	// Turn away a file whose checksum differs
 	if hex.EncodeToString(sum[:]) != want {
 		return "", fmt.Errorf("%s of %s %w", asset, version, ErrChecksum)
 	}
