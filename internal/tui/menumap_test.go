@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -214,4 +215,25 @@ func named(k string) []tea.Msg {
 		return []tea.Msg{clearAll}
 	}
 	return typed(k)
+}
+
+// A path names every row of a home by placeholder, so a replay picks the rows of the home it runs on.
+func TestAPathNamesRowsByPlaceholder(t *testing.T) {
+	rows := menutest.Rows()
+	// Look at every way into every screen
+	for id, ways := range menutest.Index(menuMap(t)) {
+		// Look at every answer of every way
+		for _, w := range ways {
+			// Look at every value of every answer
+			for _, x := range w.Path {
+				// Name a value that is a home's row
+				for _, v := range x.Values {
+					// Require a row named by its placeholder
+					if slices.Contains(rows, v) {
+						t.Errorf("%s: the path answers %s with the row %s, want its placeholder", id, x.Key, v)
+					}
+				}
+			}
+		}
+	}
 }

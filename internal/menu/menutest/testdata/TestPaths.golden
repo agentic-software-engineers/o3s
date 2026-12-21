@@ -322,7 +322,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# empty, 30 paths
+# empty, 29 paths
 cage / Open in VS Code → o3s cage ide
 cage / Open a shell → o3s cage shell [terminal]
 cage / Start → o3s cage start
@@ -346,12 +346,11 @@ project / Projects + Add a project… / git.example/example/app / yes → o3s fi
 project / Projects + Add a project… / git.example/example/app / no → back
 project / Projects + Create a project… / git.example/example/app → o3s project create git.example/example/app
 secret / Secrets + Add a secret… / NEW_TOKEN / *** → o3s secret add NEW_TOKEN --no-bind-hint
-update / Update [cli, stack, tool] / yes → o3s update cli stack registry.example.com/features/tool --yes [restart]
-update / Update [cli, stack, tool] / no → back
-update / Update [stack, tool] / yes → o3s update stack registry.example.com/features/tool --yes
-update / Update [stack, tool] / no → back
-update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
+update / Update [cli, stack] / no → back
+update / Update [stack] / yes → o3s update stack --yes
+update / Update [stack] / no → back
+update / Update [cli] / yes → o3s update cli --yes [restart]
 update / Update [] → (Everything is up to date.)
 
 # vm-unfinished, 152 paths

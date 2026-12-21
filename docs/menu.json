@@ -815,38 +815,28 @@
             "back": true
           },
           {
-            "label": "marks: cli, stack, feature",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update/Update/cli,stack,\u003cfeature\u003e/apply"
-          },
-          {
-            "label": "marks: stack, feature",
-            "keys": [
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "update/Update/stack,\u003cfeature\u003e/apply"
-          },
-          {
-            "label": "marks: cli, feature",
-            "keys": [
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "update/Update/cli,\u003cfeature\u003e/apply"
-          },
-          {
             "label": "marks: cli, stack",
             "keys": [
-              "DOWN",
-              "DOWN",
-              "SPACE",
               "ENTER"
             ],
             "next": "update/Update/cli,stack/apply"
+          },
+          {
+            "label": "marks: stack",
+            "keys": [
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "update/Update/stack/apply"
+          },
+          {
+            "label": "marks: cli",
+            "keys": [
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "update/Update/cli/apply"
           },
           {
             "label": "marks: none",
@@ -854,55 +844,9 @@
               "SPACE",
               "DOWN",
               "SPACE",
-              "DOWN",
-              "SPACE",
               "ENTER"
             ],
             "next": "update/Update/none/done"
-          }
-        ]
-      },
-      "update/Update/cli,\u003cfeature\u003e/apply": {
-        "kind": "confirm",
-        "title": "Approval",
-        "options": [
-          {
-            "label": "yes",
-            "keys": [
-              "y"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "no",
-            "keys": [
-              "n"
-            ],
-            "next": "update",
-            "back": true
-          }
-        ]
-      },
-      "update/Update/cli,stack,\u003cfeature\u003e/apply": {
-        "kind": "confirm",
-        "title": "Approval",
-        "options": [
-          {
-            "label": "yes",
-            "keys": [
-              "y"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "no",
-            "keys": [
-              "n"
-            ],
-            "next": "update",
-            "back": true
           }
         ]
       },
@@ -927,6 +871,29 @@
             "back": true
           }
         ]
+      },
+      "update/Update/cli/apply": {
+        "kind": "confirm",
+        "title": "Approval",
+        "options": [
+          {
+            "label": "yes",
+            "keys": [
+              "y"
+            ],
+            "next": "update",
+            "back": true
+          },
+          {
+            "label": "no",
+            "keys": [
+              "n"
+            ],
+            "next": "update",
+            "back": true
+          }
+        ],
+        "opens": "machine"
       },
       "update/Update/none/done": {
         "kind": "command",
@@ -954,7 +921,7 @@
         ],
         "opens": "runs"
       },
-      "update/Update/stack,\u003cfeature\u003e/apply": {
+      "update/Update/stack/apply": {
         "kind": "confirm",
         "title": "Approval",
         "options": [
@@ -963,7 +930,7 @@
             "keys": [
               "y"
             ],
-            "next": "update/Update/stack,\u003cfeature\u003e/done"
+            "next": "update/Update/stack/done"
           },
           {
             "label": "no",
@@ -973,13 +940,14 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
-      "update/Update/stack,\u003cfeature\u003e/done": {
+      "update/Update/stack/done": {
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s update stack \u003cfeature\u003e --yes"
+          "o3s update stack --yes"
         ],
         "options": [
           {
@@ -999,7 +967,7 @@
             "back": true
           }
         ],
-        "opens": "runs"
+        "opens": "machine"
       }
     },
     "on-machine": {

@@ -32,6 +32,7 @@ var instant = map[string]string{
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
 var knownBreaks = map[string]string{
+	"no footer: update / 2 marked / yes":  "a running command names no key, though ctrl+c leaves",
 	"no footer: update / 3 marked / yes":  "a running command names no key, though ctrl+c leaves",
 	"no footer: update / unmarks 1 / yes": "a running command names no key, though ctrl+c leaves",
 }

@@ -1858,24 +1858,6 @@
           ]
         }
       ]
-    },
-    {
-      "path": [
-        {
-          "key": "do",
-          "values": [
-            "update"
-          ]
-        },
-        {
-          "key": "view",
-          "values": [
-            "Update",
-            "cli",
-            "registry.example.com/features/tool"
-          ]
-        }
-      ]
     }
   ],
   "update/Update/cli,stack,\u003cfeature\u003e/apply": [
@@ -1894,25 +1876,6 @@
             "cli",
             "stack",
             "\u003cfeature\u003e"
-          ]
-        }
-      ]
-    },
-    {
-      "path": [
-        {
-          "key": "do",
-          "values": [
-            "update"
-          ]
-        },
-        {
-          "key": "view",
-          "values": [
-            "Update",
-            "cli",
-            "stack",
-            "registry.example.com/features/tool"
           ]
         }
       ]
@@ -1936,6 +1899,26 @@
           ]
         }
       ]
+    }
+  ],
+  "update/Update/cli/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "cli"
+          ]
+        }
+      ],
+      "opens": "machine"
     }
   ],
   "update/Update/none/done": [
@@ -1969,24 +1952,6 @@
           ]
         }
       ]
-    },
-    {
-      "path": [
-        {
-          "key": "do",
-          "values": [
-            "update"
-          ]
-        },
-        {
-          "key": "view",
-          "values": [
-            "Update",
-            "stack",
-            "registry.example.com/features/tool"
-          ]
-        }
-      ]
     }
   ],
   "update/Update/stack,\u003cfeature\u003e/done": [
@@ -2008,7 +1973,9 @@
         }
       ],
       "opens": "runs"
-    },
+    }
+  ],
+  "update/Update/stack/apply": [
     {
       "path": [
         {
@@ -2021,12 +1988,31 @@
           "key": "view",
           "values": [
             "Update",
-            "stack",
-            "registry.example.com/features/tool"
+            "stack"
           ]
         }
       ],
-      "opens": "runs"
+      "opens": "machine"
+    }
+  ],
+  "update/Update/stack/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "stack"
+          ]
+        }
+      ],
+      "opens": "machine"
     }
   ]
 }

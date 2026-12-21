@@ -44,7 +44,8 @@ type Keys func(a menu.Answers, values []string) ([]string, error)
 // screens that differ only by such a value share a node. Every way on carries the keys that take it, where keys
 // names them.
 func Map(h menu.Home, keys Keys) (map[string]Node, error) {
-	m := mapper{nodes: map[string]Node{}, words: placeholders(h), rows: menu.HomeWords(h), keys: keys}
+	words := placeholders(h)
+	m := mapper{nodes: map[string]Node{}, words: words, rows: rowWords(words), keys: keys}
 	return m.nodes, m.walk(h, nil, nil, 0)
 }
 
@@ -52,7 +53,7 @@ func Map(h menu.Home, keys Keys) (map[string]Node, error) {
 type mapper struct {
 	nodes map[string]Node
 	words menu.Words
-	// rows are the home's own values, which a path names by placeholder.
+	// rows are the values that stand for rows of the home, which a path names by placeholder.
 	rows menu.Words
 	keys Keys
 }
@@ -426,4 +427,33 @@ func ShownAt(h menu.Home, a menu.Answers) string {
 	}
 	q, _ := menu.Next(h, a)
 	return placeholders(h).Screen(a, asked, q)
+}
+
+// rowKinds are the words that stand for rows of a home, the ones a replay finds among the home's own.
+var rowKinds = []string{"feature", "held-secret", "host", "repo", "secret", "store"}
+
+// rowWords are the placeholders that stand for rows of a home.
+func rowWords(words menu.Words) menu.Words {
+	var out menu.Words
+	// Keep every word that stands for a row
+	for _, w := range words {
+		// Keep a row's word
+		if slices.Contains(rowKinds, w.Word) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// Rows are the values of every home's rows, which a path names by placeholder alone.
+func Rows() []string {
+	var out []string
+	// Take the rows of every home
+	for _, h := range Homes() {
+		// Take every value that stands for a row
+		for _, w := range rowWords(placeholders(h.Home)) {
+			out = append(out, w.Value)
+		}
+	}
+	return out
 }
