@@ -10,12 +10,14 @@ import (
 	"strings"
 	"syscall/js"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // aMachine keeps the test's home and the homes it records in folders of its own.
@@ -109,6 +111,59 @@ func TestThePageLearnsTheMenuNeedsATerminal(t *testing.T) {
 	// Require the reason the menu stays closed
 	if err == nil || err.Error() != errNoTerminal.Error() {
 		t.Errorf("done = %v, want %v", err, errNoTerminal)
+	}
+}
+
+// A page that names a screen by the map's name finds the menu opened there.
+func TestThePageStartsTheMenuAtAScreen(t *testing.T) {
+	aMachine(t)
+	var session js.Value
+	var drawn strings.Builder
+	write := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		data := make([]byte, args[0].Length())
+		js.CopyBytesToGo(data, args[0])
+		drawn.Write(data)
+		// Leave once the group's screen shows
+		if strings.Contains(ansi.Strip(drawn.String()), secretsScreen) {
+			session.Call("input", "\x03")
+		}
+		return nil
+	})
+	defer write.Release()
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write, "at": "secret"})
+
+	session = api().Call("start", options)
+	// Leave once the menu had time enough to draw the screen
+	stop := time.AfterFunc(5*time.Second, func() { session.Call("input", "\x03") })
+	defer stop.Stop()
+	err := settled(t, session.Get("done"))
+
+	// Require a clean leave from the secrets' screen
+	if err != nil || !strings.Contains(ansi.Strip(drawn.String()), secretsScreen) {
+		t.Errorf("done = %v, terminal:\n%q\nwant a clean leave from the secrets' screen", err, drawn.String())
+	}
+}
+
+// secretsScreen is a line only the secrets' screen shows.
+const secretsScreen = "Add a secret"
+
+// A page that names a screen out of reach, or names one by anything but its name, learns why.
+func TestThePageLearnsTheScreenIsOutOfReach(t *testing.T) {
+	aMachine(t)
+	write := js.FuncOf(func(js.Value, []js.Value) any { return nil })
+	defer write.Release()
+	calls := map[any]string{fixture.AbsentName: menu.ErrNoScreen.Error(), fixture.TerminalRows: errNoScreenName.Error()}
+
+	// Start at every screen out of reach
+	for at, want := range calls {
+		options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write, "at": at})
+
+		err := settled(t, api().Call("start", options).Get("done"))
+
+		// Require the reason the menu stays closed
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("start(at %v): done = %v, want %q", at, err, want)
+		}
 	}
 }
 

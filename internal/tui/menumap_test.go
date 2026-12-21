@@ -153,8 +153,8 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 
 // shortest is the keys of the shortest way from the main menu to every screen, going only forward.
 func shortest(nodes map[string]menutest.Node) map[string][]string {
-	out := map[string][]string{menutest.Main: nil}
-	queue := []string{menutest.Main}
+	out := map[string][]string{menu.MainScreen: nil}
+	queue := []string{menu.MainScreen}
 	// Visit the screens nearest first
 	for len(queue) > 0 {
 		at := queue[0]

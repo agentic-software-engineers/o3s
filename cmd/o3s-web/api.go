@@ -38,6 +38,9 @@ var published = manifest{
 // errNoTerminal names a start without the terminal the menu draws on.
 var errNoTerminal = errors.New("start needs the terminal's cols and rows, and a write function that takes the bytes the menu draws")
 
+// errNoScreenName names a start at a screen given by anything but its name in the menu's map.
+var errNoScreenName = errors.New("start's at needs the name of a screen in the menu's map, such as secret")
+
 // errNoText names an input without the text the user typed.
 var errNoText = errors.New("input needs the text the user typed")
 
@@ -59,7 +62,8 @@ func api() js.Value {
 }
 
 // start runs the menu on the terminal a page names by its columns, its rows and the function that writes what the menu
-// draws, and hands back the session the page types into and resizes, with a promise that settles once the user leaves.
+// draws, opened at the screen at names in the menu's map, and hands back the session the page types into and
+// resizes, with a promise that settles once the user leaves.
 func start(_ js.Value, args []js.Value) any {
 	var options js.Value
 	// Read the options the page hands over
@@ -69,6 +73,16 @@ func start(_ js.Value, args []js.Value) any {
 	// Refuse a start without a terminal to draw on
 	if !isTerminal(options) {
 		return js.ValueOf(map[string]any{"done": rejected(errNoTerminal)})
+	}
+	at := options.Get("at")
+	// Refuse a screen given by anything but its name
+	if at.Type() != js.TypeUndefined && at.Type() != js.TypeString {
+		return js.ValueOf(map[string]any{"done": rejected(errNoScreenName)})
+	}
+	name := ""
+	// Take the screen the page names
+	if at.Type() == js.TypeString {
+		name = at.String()
 	}
 	k := newKeys()
 	program := []tea.ProgramOption{
@@ -81,7 +95,7 @@ func start(_ js.Value, args []js.Value) any {
 		"resize": js.FuncOf(resized(k)),
 		"done": promise(func() error {
 			defer k.Close()
-			return cli.Menu(context.Background(), program...)
+			return cli.Menu(context.Background(), name, program...)
 		}),
 	})
 }

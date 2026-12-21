@@ -1,11 +1,15 @@
 package cli_test
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -13,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // A command the menu runs inside the process changes the home it runs in, as the binary's process does.
@@ -53,10 +58,85 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	var out strings.Builder
 	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 
-	err := cli.Menu(t.Context(), options...)
+	err := cli.Menu(t.Context(), "", options...)
 
 	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
 	if err != nil || !strings.Contains(ansi.Strip(out.String()), "o3s") {
 		t.Errorf("Menu() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// The menu opens at the screen the caller names by the map's name, with the main menu behind it.
+func TestMenuOpensAtTheScreenTheCallerNames(t *testing.T) {
+	aHome(t)
+	in, typed := io.Pipe()
+	out := &shows{text: "A name, a wildcard", shown: make(chan struct{})}
+	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
+	go func() {
+		// Leave once the question shows, or once the menu had time enough to draw it
+		select {
+		case <-out.shown:
+		case <-time.After(5 * time.Second):
+		}
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+
+	err := cli.Menu(t.Context(), "firewall/Allowed/+add/hosts", options...)
+
+	// Require a clean leave from the question for the hosts
+	if err != nil || !out.has() {
+		t.Errorf("Menu(at the hosts to add) = %v, output:\n%q\nwant a clean leave from the question for the hosts", err, out.String())
+	}
+}
+
+// shows collects what the menu draws and closes shown once the text shows on it.
+type shows struct {
+	mu    sync.Mutex
+	drawn strings.Builder
+	text  string
+	shown chan struct{}
+	once  sync.Once
+}
+
+// Write collects the bytes the menu draws and closes shown once the text shows.
+func (s *shows) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.drawn.Write(p)
+	// Close shown once the text shows
+	if strings.Contains(ansi.Strip(s.drawn.String()), s.text) {
+		s.once.Do(func() { close(s.shown) })
+	}
+	return len(p), nil
+}
+
+// has reports whether the text showed.
+func (s *shows) has() bool {
+	select {
+	case <-s.shown:
+		return true
+	default:
+		return false
+	}
+}
+
+// String is everything the menu drew.
+func (s *shows) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.drawn.String()
+}
+
+// The menu turns away a name the map gives no screen the picks reach, and names it.
+func TestMenuNamesAScreenOutOfReach(t *testing.T) {
+	aHome(t)
+	var out strings.Builder
+	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("")), tea.WithOutput(&out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
+
+	err := cli.Menu(t.Context(), fixture.AbsentName, options...)
+
+	// Require the failure that names the screen
+	if !errors.Is(err, menu.ErrNoScreen) || !strings.Contains(err.Error(), fixture.AbsentName) {
+		t.Errorf("Menu(at %s) = %v, want %v naming it", fixture.AbsentName, err, menu.ErrNoScreen)
 	}
 }
