@@ -98,6 +98,31 @@ func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
 	}
 }
 
+// A page's terminal shows the menu's styles as a terminal at a machine does, its header in bold.
+func TestThePageTerminalShowsTheMenuStyles(t *testing.T) {
+	aMachine(t)
+	var drawn strings.Builder
+	write := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		data := make([]byte, args[0].Length())
+		js.CopyBytesToGo(data, args[0])
+		drawn.Write(data)
+		return nil
+	})
+	defer write.Release()
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write})
+
+	session := api().Call("start", options)
+	session.Call("input", "\x03")
+	err := settled(t, session.Get("done"))
+
+	want := ansi.NewStyle().Bold().String() + "o3s"
+
+	// Require the header drawn in bold
+	if err != nil || !strings.Contains(drawn.String(), want) {
+		t.Errorf("done = %v, terminal:\n%q\nwant %q in it", err, drawn.String(), want)
+	}
+}
+
 // A page that starts the menu without a terminal to write to learns why.
 func TestThePageLearnsTheMenuNeedsATerminal(t *testing.T) {
 	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows})

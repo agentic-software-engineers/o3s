@@ -8,6 +8,7 @@ import (
 	"syscall/js"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -58,6 +59,9 @@ func api() js.Value {
 	})
 }
 
+// pageColors are the colors the page's terminal shows, those of the 256-color terminal the menu's cards come from.
+const pageColors = colorprofile.ANSI256
+
 // start runs the menu on the terminal a page names by its columns, its rows and the function that writes what the menu
 // draws, and hands back the session the page types into and resizes, with a promise that settles once the user leaves.
 func start(_ js.Value, args []js.Value) any {
@@ -75,6 +79,7 @@ func start(_ js.Value, args []js.Value) any {
 		tea.WithInput(k),
 		tea.WithOutput(screen{write: options.Get("write")}),
 		tea.WithWindowSize(options.Get("cols").Int(), options.Get("rows").Int()),
+		tea.WithColorProfile(pageColors),
 	}
 	return js.ValueOf(map[string]any{
 		"input":  js.FuncOf(typed(k)),
