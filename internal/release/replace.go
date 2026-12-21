@@ -15,7 +15,7 @@ import (
 const asideTries = 100
 
 // Replace puts a new binary at a binary's path, so the running process keeps its own. Windows keeps a running
-// program's file in place, so there the binary moves aside to a hidden old name first, as minio/selfupdate does, and
+// program's file in place but lets it be renamed, so there the binary moves aside to a hidden old name first, and
 // Clean removes it on the next run. Every other system takes the new binary in a single step.
 func Replace(p Platform, path, src string) error {
 	data, err := os.ReadFile(src)
@@ -84,15 +84,15 @@ func moveAside(path string, data []byte) error {
 	return nil
 }
 
-// aside finds the old name a binary moves aside to, once the old binaries no process holds are gone: .<name>.old, as
-// minio/selfupdate names it, and .<name>.<n>.old while an earlier one is held.
+// aside finds the old name a binary moves aside to, once the old binaries no process holds are gone: .<name>.old,
+// which install.ps1 moves a running binary to as well, and .<name>.<n>.old while an earlier one is held.
 func aside(path string) (string, error) {
 	clean(path)
 	dir, name := filepath.Split(path)
 	// Try every old name in turn
 	for n := range asideTries {
 		old := filepath.Join(dir, fmt.Sprintf(".%s.%d.old", name, n))
-		// Name the first old binary as minio/selfupdate does
+		// Name the first old binary as install.ps1 names it
 		if n == 0 {
 			old = filepath.Join(dir, "."+name+".old")
 		}

@@ -46,7 +46,7 @@ func restarter(p release.Platform) func(path string, args []string) error {
 }
 
 // runAsChild runs another binary on the process's own streams until it ends and hands back its exit code. The child
-// alone answers a terminal's interrupt, as go run leaves it to the program it runs.
+// alone answers a terminal's interrupt, which reaches both processes on the same console.
 func runAsChild(path string, args []string) error {
 	cmd := exec.CommandContext(context.Background(), path)
 	cmd.Args = args
