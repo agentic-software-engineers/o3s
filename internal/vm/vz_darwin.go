@@ -41,7 +41,16 @@ type VZ struct {
 	grace time.Duration
 	// settle is how long the VM's process has to end after the grace and once killed, the default where empty.
 	settle time.Duration
+	// release is how long a start waits for the framework to let go of the VM's disks, the default where empty.
+	release time.Duration
 }
+
+// ErrDiskHeld names a VM's disk another process keeps locked, as the framework does while a VM runs from it.
+var ErrDiskHeld = errors.New("another process keeps holding the VM's disk")
+
+// defaultRelease is how long a start waits for the framework to let go of the VM's disks, which its own process
+// holds a moment past the end of the VM's process.
+const defaultRelease = 30 * time.Second
 
 // Native is the driver this host system runs a home's VM with.
 type Native = VZ
@@ -94,12 +103,79 @@ func (z VZ) Start(ctx context.Context, name string) error {
 		return err
 	}
 	defer ready.Close()
+	// Hand back a disk a VM's process that ended without a stop left held, which the framework would turn away as an
+	// invalid attachment
+	if err := disksFree(ctx, newVZSpec(dir, Machine{}).Disks, orDefault(z.release, defaultRelease)); err != nil {
+		return err
+	}
 	ended, err := spawn(dir, o3s, []string{runCommand, dir})
 	// Hand back a VM's process that fails to start
 	if err != nil {
 		return err
 	}
 	return awaitReady(ctx, ready, ended, func() error { return endedEarly(dir) }, readyTimeout)
+}
+
+// disksFree waits until no process holds a lock on any of the VM's writable disks, as the framework locks each one
+// while a VM runs from it and its own process lets go a moment after the VM's process ends, and hands back a disk
+// still held at the wait's end.
+func disksFree(ctx context.Context, disks []vzDisk, wait time.Duration) error {
+	deadline := time.Now().Add(wait)
+	// Look at every writable disk in turn
+	for _, d := range disks {
+		// Pass over a disk the guest only reads, which the framework shares
+		if d.ReadOnly {
+			continue
+		}
+		// Look again until the disk is free or the time runs out
+		for {
+			free, err := diskFree(d.Path)
+			// Hand back a disk that fails to open
+			if err != nil {
+				return err
+			}
+			// Go on to the next disk once this one is free
+			if free {
+				break
+			}
+			// Hand back a disk held past the wait
+			if time.Now().After(deadline) {
+				return fmt.Errorf("%w: %s", ErrDiskHeld, d.Path)
+			}
+			// Wait for the next look, and hand back a wait the caller calls off
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(pollInterval):
+			}
+		}
+	}
+	return nil
+}
+
+// diskFree reports whether no process holds a lock on a disk, by taking the lock the framework takes and letting go
+// of it at once.
+func diskFree(path string) (bool, error) {
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	// Count a disk yet to be made as free
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	// Hand back a disk that fails to open
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+	// Read a lock another process holds as a disk in use
+	if errors.Is(err, unix.EWOULDBLOCK) {
+		return false, nil
+	}
+	// Hand back a lock that fails for another reason
+	if err != nil {
+		return false, err
+	}
+	return true, unix.Flock(int(f.Fd()), unix.LOCK_UN)
 }
 
 // Exec runs a command in the VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
@@ -140,7 +216,8 @@ func running(pid int, dir string) bool {
 }
 
 // Stop asks the VM's process to power the guest off, which stops the VM through the framework at the grace's end, and
-// waits for the process to end, then kills a process that outlasts that, and removes its record and sockets. A VM that is stopped already stays as it is.
+// waits for the process to end, then kills a process that outlasts that, removes its record and sockets, and waits for
+// the framework to let go of the VM's disks. A VM that is stopped already stays as it is.
 func (z VZ) Stop(ctx context.Context, name string) error {
 	dir := vmDir(name)
 	pid, err := readPID(dir)
@@ -157,7 +234,8 @@ func (z VZ) Stop(ctx context.Context, name string) error {
 	}
 	_ = os.Remove(filepath.Join(dir, pidFile))
 	_ = os.Remove(filepath.Join(dir, vsockSocket))
-	return nil
+	// Count the VM as stopped once the framework lets go of its disks, so whatever comes next finds them free
+	return disksFree(ctx, newVZSpec(dir, Machine{}).Disks, orDefault(z.release, defaultRelease))
 }
 
 // Delete stops the VM and removes its folder with everything in it.

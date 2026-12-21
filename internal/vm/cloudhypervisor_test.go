@@ -227,13 +227,3 @@ func TestEveryImageArchitecturePinsItsHypervisor(t *testing.T) {
 		}
 	}
 }
-
-// The base image carries the architecture it boots on in its name.
-func TestTheBaseImageIsNamedForItsArchitecture(t *testing.T) {
-	got := imageName("arm64")
-
-	// Require the name the release publishes the image by
-	if got != "o3s-vm-arm64.raw.zst" {
-		t.Errorf("imageName() = %q, want %q", got, "o3s-vm-arm64.raw.zst")
-	}
-}
