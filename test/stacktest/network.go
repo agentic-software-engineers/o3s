@@ -1,12 +1,15 @@
 package stacktest
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 )
@@ -73,6 +77,8 @@ var commitID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 type NetworkHome interface {
 	// Kind names the home, which picks the cases that run on it.
 	Kind() Homes
+	// Settings is the file on this machine that holds the home's allowlist, which o3s firewall edits.
+	Settings(t *testing.T) string
 	// O3s runs o3s for the home with the input given on stdin, and hands back what it printed on stdout.
 	O3s(t *testing.T, in string, args ...string) (string, error)
 	// InCage runs the shell script in the running cage as its user, with the cage's own environment, and hands back
@@ -265,23 +271,32 @@ func (c networkCases) reachesTheSSHHostOfGit(t *testing.T) {
 // on the internet, a metadata server's and one an IPv4 address hides in alike.
 func (c networkCases) refusesIPv6LiteralsAtOnce(t *testing.T) {
 	c.on(t, EveryHome)
-	literals := []string{fixture.AddressV6, fixture.MetadataAddressV6, "::ffff:" + fixture.MetadataAddress}
+	literals := []string{fixture.AddressV6, fixture.MappedMetadataAddressV6, fixture.MetadataAddressV6}
 
-	// Try every literal both ways
+	// Try every literal on each route as a subtest of its own
 	for _, literal := range literals {
-		url := "https://[" + literal + "]/"
-		direct, err := c.h.InCage(t, `curl --noproxy '*' -sS -o /dev/null --connect-timeout 20 -w '%{http_code} %{time_total}' `+url+` 2>/dev/null; true`)
-		code, took := written(direct)
-		// Require the direct connection to fail within moments
-		if err != nil || code != "000" || took > fast {
-			t.Errorf("a direct connection to %s = %v, %q, want it failed within %s", url, err, direct, fast)
-		}
-		proxied, err := c.h.InCage(t, `env -u NO_PROXY -u no_proxy curl -sS -o /dev/null --max-time 20 -w '%{http_connect} %{time_total}' `+url+` 2>/dev/null; true`)
-		code, took = written(proxied)
-		// Require the proxy's refusal within moments
-		if err != nil || code != "403" || took > fast {
-			t.Errorf("a tunnel to %s = %v, %q, want the proxy's 403 within %s", url, err, proxied, fast)
-		}
+		t.Run(literal+" direct", func(t *testing.T) {
+			url := "https://[" + literal + "]/"
+
+			out, err := c.h.InCage(t, `curl --noproxy '*' -sS -o /dev/null --connect-timeout 20 -w '%{http_code} %{time_total}' `+url+` 2>/dev/null; true`)
+
+			code, took := written(out)
+			// Require the direct connection to fail within moments
+			if err != nil || code != "000" || took > fast {
+				t.Errorf("a direct connection to %s = %v, %q, want it failed within %s", url, err, out, fast)
+			}
+		})
+		t.Run(literal+" through the proxy", func(t *testing.T) {
+			url := "https://[" + literal + "]/"
+
+			out, err := c.h.InCage(t, `env -u NO_PROXY -u no_proxy curl -sS -o /dev/null --max-time 20 -w '%{http_connect} %{time_total}' `+url+` 2>/dev/null; true`)
+
+			code, took := written(out)
+			// Require the proxy's refusal within moments
+			if err != nil || code != "403" || took > fast {
+				t.Errorf("a tunnel to %s = %v, %q, want the proxy's 403 within %s", url, err, out, fast)
+			}
+		})
 	}
 }
 
@@ -366,46 +381,105 @@ func (c networkCases) on(t *testing.T, homes Homes) {
 	}
 }
 
-// allow opens the host to the cage with the flags given, once the proxy lets it through, and hands back what takes
-// the cage's need for it off again, once the proxy refuses it.
+// allow opens the host to the cage with the flags given, once the proxy lets it through, and hands back what puts
+// the home's allowlist back as it stood before, every entry with each of its reasons, once the proxy answers the host
+// as it did then.
 func (c networkCases) allow(t *testing.T, host string, flags ...string) func() {
 	t.Helper()
-	port := strconv.Itoa(fixture.Port)
+	port := fixture.Port
 	// Take the port the flags name, where they name one
 	for i, flag := range flags {
 		// Read the value that follows the port's flag
 		if flag == "--port" && i+1 < len(flags) {
-			port = flags[i+1]
+			port, _ = strconv.Atoi(flags[i+1])
 		}
 	}
+	path := c.h.Settings(t)
+	saved, err := os.ReadFile(path)
+	// Stop when the home's settings fail to read
+	if err != nil {
+		t.Fatalf("Setup: read the home's settings = %v", err)
+	}
+	info, err := os.Stat(path)
+	// Stop when the settings' mode stays unknown
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	before := c.allowlist(t)
 	// Stop when the host stays closed
 	if out, err := c.h.O3s(t, "", append([]string{"firewall", "add", host}, flags...)...); err != nil {
 		t.Fatalf("Setup: o3s firewall add %s = %v\n%s", host, err, out)
 	}
-	c.settle(t, host, port, "200")
+	c.settle(t, host, port, true)
 	return func() {
-		// Note a host that stays open past its case
-		if out, err := c.h.O3s(t, "", "firewall", "rm", host, "--yes"); err != nil {
-			t.Errorf("Teardown: o3s firewall rm %s = %v\n%s", host, err, out)
+		// Note settings that fail to come back, which every later case and subtest reads
+		if err := atomicfile.Write(path, saved, info.Mode().Perm()); err != nil {
+			t.Errorf("Teardown: write the home's settings back = %v", err)
+			return
 		}
-		c.settle(t, host, port, "403")
+		// Note an allowlist that reads otherwise than before the case
+		if after := c.allowlist(t); !cmp.Equal(before, after) {
+			t.Errorf("Teardown: the allowlist after the case differs (-before +after):\n%s", cmp.Diff(before, after))
+		}
+		c.settle(t, host, port, before.opens(host, port))
 	}
 }
 
-// settle waits until the proxy answers a tunnel to the host and port with the status, as it does once the host
-// process takes in a change to the allowlist.
-func (c networkCases) settle(t *testing.T, host, port, status string) {
+// allowlist is the home's allowlist as o3s firewall --json writes it.
+type allowlist struct {
+	Allowed []allowed `json:"allowed"`
+}
+
+// allowed is one entry of the allowlist as o3s firewall --json writes it.
+type allowed struct {
+	Host     string `json:"host"`
+	Ports    []int  `json:"ports"`
+	Expires  string `json:"expires,omitempty"`
+	Secret   string `json:"secret,omitempty"`
+	NeededBy struct {
+		Build []string `json:"build,omitempty"`
+		Run   []string `json:"run,omitempty"`
+	} `json:"neededBy"`
+}
+
+// opens reports whether the allowlist opens the host's port to the cage, which takes an entry the run needs.
+func (a allowlist) opens(host string, port int) bool {
+	return slices.ContainsFunc(a.Allowed, func(e allowed) bool {
+		return e.Host == host && slices.Contains(e.Ports, port) && len(e.NeededBy.Run) > 0
+	})
+}
+
+// allowlist reads the home's allowlist through o3s firewall --json.
+func (c networkCases) allowlist(t *testing.T) allowlist {
 	t.Helper()
-	ask := `curl -s -o /dev/null --max-time 10 -w '%{http_connect}' https://` + host + `:` + port + `/`
+	out, err := c.h.O3s(t, "", "firewall", "--json")
+	var a allowlist
+	// Stop when the allowlist fails to read
+	if err != nil || json.Unmarshal([]byte(out), &a) != nil {
+		t.Fatalf("o3s firewall --json = %v\n%s", err, out)
+	}
+	return a
+}
+
+// settle waits until the proxy answers a tunnel to the host and port as the allowlist has it, through where it opens
+// and with its refusal where it stays shut, as it does once the host process takes in a change to the allowlist.
+func (c networkCases) settle(t *testing.T, host string, port int, open bool) {
+	t.Helper()
+	status := "403"
+	// Wait for the tunnel to open where the allowlist opens it
+	if open {
+		status = "200"
+	}
+	ask := `curl -s -o /dev/null --max-time 10 -w '%{http_connect}' https://` + net.JoinHostPort(host, strconv.Itoa(port)) + `/`
 	out, err := c.h.InCage(t, `for _ in $(seq 30); do [ "$(`+ask+`)" = `+status+` ] && exit 0; sleep 1; done; exit 1`)
 	// Stop when the proxy keeps its earlier answer
 	if err != nil {
-		t.Fatalf("Setup: a tunnel to %s:%s = %v, %q, want %s within 30s", host, port, err, out, status)
+		t.Fatalf("Setup: a tunnel to %s:%d = %v, %q, want %s within 30s", host, port, err, out, status)
 	}
 }
 
-// withASecret binds the fixture's secret to a listed host, once the proxy opens its traffic, and hands back what takes
-// the secret off the host and out of the store again.
+// withASecret binds the fixture's secret to a host allow opened, once the proxy opens its traffic, and hands back what
+// takes the secret out of the store again. The host's binding leaves with the allowlist allow puts back.
 func (c networkCases) withASecret(t *testing.T, host string) func() {
 	t.Helper()
 	// Stop when the secret stays unstored
@@ -422,12 +496,9 @@ func (c networkCases) withASecret(t *testing.T, host string) func() {
 		t.Fatalf("Setup: the proxy's certificate for %s = %v, %q, want it within 30s", host, err, out)
 	}
 	return func() {
-		// Take the secret off the host and out of the store, in that order
-		for _, args := range [][]string{{"firewall", "add", host, "--secret", "none"}, {"secret", "rm", fixture.Secret, "--yes"}} {
-			// Note a secret that outlives its case
-			if out, err := c.h.O3s(t, "", args...); err != nil {
-				t.Errorf("Teardown: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
-			}
+		// Note a secret that outlives its case
+		if out, err := c.h.O3s(t, "", "secret", "rm", fixture.Secret, "--yes"); err != nil {
+			t.Errorf("Teardown: o3s secret rm %s = %v\n%s", fixture.Secret, err, out)
 		}
 	}
 }

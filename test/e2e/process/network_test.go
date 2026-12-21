@@ -3,7 +3,11 @@
 package process_test
 
 import (
+	"path/filepath"
 	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
@@ -18,6 +22,12 @@ func (processHome) Kind() stacktest.Homes {
 	return stacktest.ProcessHome
 }
 
+// Settings is the allowlist's file in the home's folder.
+func (h processHome) Settings(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(h.dir, config.File)
+}
+
 // O3s runs o3s in the home's folder, with the input on its stdin.
 func (h processHome) O3s(t *testing.T, in string, args ...string) (string, error) {
 	t.Helper()
@@ -27,7 +37,7 @@ func (h processHome) O3s(t *testing.T, in string, args ...string) (string, error
 // InCage runs the script in the cage as its user.
 func (h processHome) InCage(t *testing.T, script string) (string, error) {
 	t.Helper()
-	return stacktest.ContainerExecAs(t, h.cage, "ubuntu", "sh", "-c", script)
+	return stacktest.ContainerExecAs(t, h.cage, fixture.CageUser, "sh", "-c", script)
 }
 
 // InBuild stops the case, since the host process leaves this home's builds to the machine's own network.

@@ -18,7 +18,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
@@ -414,6 +416,18 @@ type vmHome struct {
 // Kind names the home the VM holds.
 func (vmHome) Kind() stacktest.Homes {
 	return stacktest.VMHome
+}
+
+// Settings is the allowlist's file in the folder this machine keeps the VM home's files in, which the host process
+// reads.
+func (vmHome) Settings(t *testing.T) string {
+	t.Helper()
+	r, err := homes.Load(homes.Default)
+	// Stop when the machine keeps no record of the home
+	if err != nil {
+		t.Fatalf("Setup: read the home's record = %v", err)
+	}
+	return filepath.Join(r.Path, config.File)
 }
 
 // O3s runs o3s in the home's folder, with the input on its stdin.
