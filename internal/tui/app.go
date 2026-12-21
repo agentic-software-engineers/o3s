@@ -154,11 +154,21 @@ func (m model) reload() tea.Cmd {
 
 // ask works out the next question of the dialog, or that it is done asking, away from the screen.
 func (m model) ask() tea.Cmd {
+	h, a := m.home, m.answers
+	return func() tea.Msg {
+		q, done := menu.Next(h, a)
+		return askedMsg{q: q, done: done}
+	}
+}
+
+// askOpened works out the step each answer the menu opened at takes, as a walk to it does, and the question after
+// them, away from the screen.
+func (m model) askOpened() tea.Cmd {
 	h, a, steps := m.home, m.answers, slices.Clone(m.steps)
 	return func() tea.Msg {
-		// Give every answer the menu opened at the step its question takes, as a walk to it does
+		// Ask the question of every answer the menu opened at
 		for i, s := range steps {
-			// Ask the question of an answer the menu opened at
+			// Give the answer the step its question takes
 			if s.opened {
 				q, _ := menu.Next(h, a[:i])
 				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, completes: q.Completes}
@@ -233,7 +243,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.answers, m.steps = m.answers.With(a.Key, a.Values), append(m.steps, s)
 		}
 		m.state = loading
-		return m, m.ask()
+		return m, m.askOpened()
 	case askedMsg:
 		return m.asked(msg)
 	case rereadMsg:
