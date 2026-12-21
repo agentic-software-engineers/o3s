@@ -1954,7 +1954,7 @@ project / Add a project
 
 Repositories
 owner/repo, host/owner/repo or a git URL. Several, separated by spaces.
-e.g. owner/repo  host/owner/repo
+e.g. example/app  git.example/example/app
 ❯
 
 enter continue · esc cancel
@@ -1978,7 +1978,7 @@ project / Create a project
 
 Repository
 owner/repo or host/owner/repo for the new, empty repository.
-e.g. owner/repo
+e.g. example/app
 ❯
 
 enter continue · esc cancel
