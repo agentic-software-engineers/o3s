@@ -52,6 +52,14 @@ const (
 	LogFile = "/var/log/o3s/example.log"
 )
 
+// The terminal a test draws on.
+const (
+	// TerminalColumns is how many columns a usual terminal opens with.
+	TerminalColumns = 80
+	// TerminalRows is how many rows a usual terminal opens with.
+	TerminalRows = 24
+)
+
 // Machines a home runs on.
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
@@ -377,6 +385,8 @@ func Env() map[string]string {
 		"VSOCK_SOCKET":        VsockSocket,
 		"DURATION":            Duration,
 		"LOG_FILE":            LogFile,
+		"TERMINAL_COLUMNS":    strconv.Itoa(TerminalColumns),
+		"TERMINAL_ROWS":       strconv.Itoa(TerminalRows),
 		"SSH_HOST":            SSHHost,
 		"GUEST_USER":          GuestUser,
 		"VM_NAME":             VMName,

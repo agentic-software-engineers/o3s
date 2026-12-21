@@ -29,21 +29,30 @@ func anotherTab(t *testing.T, path string) func() {
 	return func() { release.Invoke() }
 }
 
-// A home another tab of the origin holds is refused at once, and taken once that tab lets go.
+// A home another tab of the origin holds is refused at once.
 func TestTryLockRefusesAHomeAnotherTabHolds(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "host.lock")
+	t.Cleanup(anotherTab(t, path))
+
+	_, err := hostd.TryLock(path)
+
+	// Require the refusal while the other tab holds the home
+	if !errors.Is(err, hostd.ErrHeld) {
+		t.Errorf("TryLock while another tab holds it = %v, want ErrHeld", err)
+	}
+}
+
+// A home another tab of the origin held is taken once that tab lets go.
+func TestTryLockTakesAHomeOnceAnotherTabLetsGo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "host.lock")
 	letGo := anotherTab(t, path)
-
-	_, held := hostd.TryLock(path)
 	letGo()
-	lock, after := hostd.TryLock(path)
 
-	// Require the refusal while the other tab holds the home and the hold once it lets go
-	if !errors.Is(held, hostd.ErrHeld) || after != nil {
-		t.Errorf("TryLock while another tab holds it = %v, after it lets go = %v, want ErrHeld then nil", held, after)
+	lock, err := hostd.TryLock(path)
+
+	// Require the hold once the other tab lets go
+	if err != nil {
+		t.Fatalf("TryLock after another tab lets go = %v, want nil", err)
 	}
-	// Let go of the last hold
-	if lock != nil {
-		_ = lock.Release()
-	}
+	_ = lock.Release()
 }

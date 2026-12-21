@@ -3,6 +3,10 @@
 // Go's js build reads and writes files through a Node-style fs, process and path on globalThis, which it reads once as
 // it starts. mount puts them in place on the fs the page hands over, and run mounts them, starts the build and hands
 // back the API it offers on globalThis.o3s. The page loads wasm_exec.js before it calls run.
+//
+// Go's build changes its working folder through a call that answers at once, so the fs answers statSync for every
+// folder it holds from the moment the page hands it over. An fs over an async store, such as ZenFS's IndexedDB, does
+// so once its configure step resolves, as that step reads the store's folders into memory.
 
 // firstFile is the first descriptor of a file the page's fs opens, as the build keeps 0, 1 and 2 for its streams.
 const firstFile = 3;
@@ -76,24 +80,36 @@ function resolve(cwd, ...segments) {
 	return "/" + parts.join("/");
 }
 
-// consoleStream writes what the build prints on a stream to the page's console, one whole line at a time.
+// consoleStream writes what the build prints on a stream to the page's console, one whole line at a time, and flush
+// prints the last line once the build is done, whole or not.
 function consoleStream(print) {
 	const decoder = new TextDecoder("utf-8");
 	let pending = "";
-	return (bytes) => {
-		pending += decoder.decode(bytes, { stream: true });
-		const end = pending.lastIndexOf("\n");
-		// Print every line that is whole, and keep the rest until it ends
-		if (end !== -1) {
-			print(pending.substring(0, end));
-			pending = pending.substring(end + 1);
-		}
-		return bytes.length;
+	return {
+		write(bytes) {
+			pending += decoder.decode(bytes, { stream: true });
+			const end = pending.lastIndexOf("\n");
+			// Print every line that is whole, and keep the rest until it ends
+			if (end !== -1) {
+				print(pending.substring(0, end));
+				pending = pending.substring(end + 1);
+			}
+			return bytes.length;
+		},
+		flush() {
+			pending += decoder.decode();
+			// Print the line the build left open
+			if (pending !== "") {
+				print(pending);
+				pending = "";
+			}
+		},
 	};
 }
 
 // mount puts the page's fs in place for the build, with the process and the path the build reads beside it, and the
-// folder given as the build's working folder.
+// folder given as the build's working folder. It hands back flush, which prints the last line of each of the build's
+// streams once the build is done.
 export function mount(fs, cwd = "/") {
 	let workingFolder = cwd;
 	const streams = { [stdout]: consoleStream(console.log), [stderr]: consoleStream(console.error) };
@@ -105,12 +121,13 @@ export function mount(fs, cwd = "/") {
 			if (!(fd in streams)) {
 				throw errno("EBADF", "bad file descriptor");
 			}
-			return streams[fd](bytes);
+			return streams[fd].write(bytes);
 		},
 	};
 	// Pass each call on a path to the page's fs, its paths resolved against the working folder
 	for (const [name, places] of Object.entries(pathCalls)) {
 		adapted[name] = (...args) => {
+			// Resolve the arguments that name a path, and pass the others on as they are
 			const resolved = args.map((arg, i) => (places.includes(i) ? resolve(workingFolder, arg) : arg));
 			fs[name](...resolved);
 		};
@@ -124,7 +141,7 @@ export function mount(fs, cwd = "/") {
 			// Print a write to a stream on the console
 			if (name === "write" && fd in streams) {
 				const [bytes, offset, length] = args;
-				callback(null, streams[fd](bytes.subarray(offset, offset + length)));
+				callback(null, streams[fd].write(bytes.subarray(offset, offset + length)));
 				return;
 			}
 			// Answer a call on an open folder through its path, and let go of the folder once it closes
@@ -161,6 +178,7 @@ export function mount(fs, cwd = "/") {
 				callback(null, fd);
 				return;
 			}
+			// Hand back the failure alone, or the file under a descriptor apart from the streams
 			fs.open(path, flags, mode, (err, fd) => callback(err, err ? undefined : fd + firstFile));
 		});
 	};
@@ -186,6 +204,14 @@ export function mount(fs, cwd = "/") {
 			workingFolder = folder;
 		},
 	};
+	return {
+		flush() {
+			// Print the last line of every stream
+			for (const stream of Object.values(streams)) {
+				stream.flush();
+			}
+		},
+	};
 }
 
 // pageStores is the address of the snapshot of the feature stores the page's site serves, below /stores/ on its own
@@ -198,17 +224,19 @@ function pageStores() {
 // reading the feature stores from the snapshot at the address given, and hands back the API it offers once it is
 // ready.
 export async function run(fs, wasm, home = "/home/o3s", stores = pageStores()) {
-	fs.mkdirSync(home, { recursive: true });
-	mount(fs, home);
+	// Make the home folder, and stop on a failure to make it
+	await new Promise((made, failed) => fs.mkdir(home, { recursive: true }, (err) => (err ? failed(err) : made())));
+	const { flush } = mount(fs, home);
 	const go = new globalThis.Go();
 	go.env = { HOME: home };
 	// Point the menu at the snapshot of the feature stores, where there is one
 	if (stores) {
 		go.env.O3S_STORE_SNAPSHOT = String(stores);
 	}
+	// Fetch a build the page names by its URL, and take a response the page fetched itself as it is
 	const source = typeof wasm === "string" || wasm instanceof URL ? fetch(wasm) : wasm;
 	const { instance } = await WebAssembly.instantiateStreaming(source, go.importObject);
-	const exited = go.run(instance);
+	const exited = go.run(instance).finally(flush);
 	// Wait until the build offers its API, or ends without one
 	while (!globalThis.o3s) {
 		const ended = await Promise.race([exited.then(() => true), new Promise((done) => setTimeout(done, 0, false))]);

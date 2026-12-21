@@ -13,11 +13,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
-
-// usualWidth and usualHeight are the size of a usual terminal.
-const usualWidth, usualHeight = 80, 24
 
 // aMachine keeps the test's home and the homes it records in folders of its own.
 func aMachine(t *testing.T) {
@@ -87,7 +85,7 @@ func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
 		return nil
 	})
 	defer write.Release()
-	options := js.ValueOf(map[string]any{"cols": usualWidth, "rows": usualHeight, "write": write})
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write})
 
 	session := api().Call("start", options)
 	session.Call("input", "\x03")
@@ -101,7 +99,7 @@ func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
 
 // A page that starts the menu without a terminal to write to learns why.
 func TestThePageLearnsTheMenuNeedsATerminal(t *testing.T) {
-	options := js.ValueOf(map[string]any{"cols": usualWidth, "rows": usualHeight})
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows})
 
 	session := api().Call("start", options)
 
@@ -118,11 +116,72 @@ func TestThePageReportsANewSizeOnTheInput(t *testing.T) {
 	k := newKeys()
 	got := make([]byte, 64)
 
-	k.resize(usualWidth, usualHeight)
+	k.resize(fixture.TerminalColumns, fixture.TerminalRows)
 	n, err := k.Read(got)
 
 	// Require the report of the rows and the columns
 	if want := "\x1b[48;24;80;0;0t"; err != nil || string(got[:n]) != want {
 		t.Errorf("Read() = %q, %v, want %q", got[:n], err, want)
 	}
+}
+
+// A page that types without text learns why, and the input stays as it was.
+func TestThePageLearnsInputNeedsText(t *testing.T) {
+	k := newKeys()
+	calls := [][]js.Value{nil, {js.ValueOf(fixture.TerminalColumns)}}
+
+	// Hand every call that lacks the text
+	for _, args := range calls {
+		got := typed(k)(js.Undefined(), args)
+
+		// Require the reason as an error the page reads
+		if message := failure(got); message != errNoText.Error() || k.buf.Len() != 0 {
+			t.Errorf("input(%v) = %q, input holds %q, want %q and nothing held", args, message, k.buf.String(), errNoText)
+		}
+	}
+}
+
+// A page that resizes without a size the terminal takes learns why, and the input stays as it was.
+func TestThePageLearnsResizeNeedsASize(t *testing.T) {
+	k := newKeys()
+	calls := [][]js.Value{
+		nil,
+		{js.ValueOf(fixture.TerminalColumns)},
+		{js.ValueOf("wide"), js.ValueOf(fixture.TerminalRows)},
+		{js.ValueOf(fixture.TerminalColumns), js.ValueOf(0)},
+		{js.ValueOf(fixture.TerminalColumns), js.ValueOf(0.5)},
+	}
+
+	// Hand every call that lacks a size the terminal takes
+	for _, args := range calls {
+		got := resized(k)(js.Undefined(), args)
+
+		// Require the reason as an error the page reads
+		if message := failure(got); message != errNoSize.Error() || k.buf.Len() != 0 {
+			t.Errorf("resize(%v) = %q, input holds %q, want %q and nothing held", args, message, k.buf.String(), errNoSize)
+		}
+	}
+}
+
+// A page that types and resizes as the API names it hands both to the menu's input.
+func TestThePageTypesAndResizes(t *testing.T) {
+	k := newKeys()
+
+	typedBack := typed(k)(js.Undefined(), []js.Value{js.ValueOf("q")})
+	resizedBack := resized(k)(js.Undefined(), []js.Value{js.ValueOf(fixture.TerminalColumns), js.ValueOf(fixture.TerminalRows)})
+
+	// Require both calls taken and both held for the menu
+	if want := "q\x1b[48;24;80;0;0t"; typedBack != nil || resizedBack != nil || k.buf.String() != want {
+		t.Errorf("input = %v, resize = %v, input holds %q, want nothing back and %q", typedBack, resizedBack, k.buf.String(), want)
+	}
+}
+
+// failure reads the message of the error a call hands back, and nothing for any other value.
+func failure(got any) string {
+	v, ok := got.(js.Value)
+	// Read the message of an error alone
+	if !ok || !v.InstanceOf(js.Global().Get("Error")) {
+		return ""
+	}
+	return v.Get("message").String()
 }

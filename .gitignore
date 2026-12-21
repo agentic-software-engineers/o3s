@@ -1,3 +1,4 @@
 /.github/tools/node_modules/
+/cmd/o3s-web/testdata/node_modules/
 /dist/
 /docs/content/configuration.mdx
