@@ -71,12 +71,19 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # build the menu and its screen for the browser, so a page that embeds them keeps building
-      - name: Build the menu and its screen for js and wasm
+      # build the menu, its screen and the CLI for the browser, so a page that embeds them keeps building
+      - name: Build the menu, its screen and the CLI for js and wasm
         env:
           GOOS: js
           GOARCH: wasm
-        run: go build ./internal/menu/... ./internal/tui ./internal/vmstate
+        run: go build ./internal/menu/... ./internal/tui ./internal/vmstate ./internal/cli
+
+      # run the VM driver's tests in the browser's build, through the runner the toolchain ships for Node
+      - name: Test the VM driver for js and wasm
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: PATH="${PATH}:$(go env GOROOT)/lib/wasm" go test ./internal/vm
 
   goreleaser-check:
     runs-on: ubuntu-latest

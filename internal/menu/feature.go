@@ -43,7 +43,7 @@ func featureView(h Home, a Answers) Question {
 	for _, s := range h.Stores {
 		stores.Options = append(stores.Options, Option{Value: s})
 	}
-	return Question{Key: "view", Kind: View, Title: "Feature", Tabs: []Tab{installed, discover, stores}, Default: []string{a.get("tab")}}
+	return Question{Key: "view", Kind: View, Title: "Feature", Role: "Feature", Tabs: []Tab{installed, discover, stores}, Default: []string{a.get("tab")}}
 }
 
 // offers lists every feature the stores offer, the installed ones among them, by store/id, and reports whether a store's
@@ -215,7 +215,7 @@ func storeDialog(h Home, a Answers, picked []string) (Question, bool) {
 	}
 	// Ask the store to add
 	if picked[0] == add {
-		return ask(a, Question{Key: "store", Kind: Input, Title: "Store", About: "A registry path that holds dev container features.", Example: "ghcr.io/devcontainers/features", Check: checkStore})
+		return ask(a, Question{Key: "store", Kind: Input, Title: "Store", Role: "New store", About: "A registry path that holds dev container features.", Example: "ghcr.io/devcontainers/features", Check: checkStore})
 	}
 	// Ask what to do with the store
 	if !a.has("action") {
@@ -387,7 +387,7 @@ func optionsView(h Home, pkg string, options []FeatureOption) Question {
 		value, _ := holds(h, pkg, o.Name)
 		tab.Options = append(tab.Options, Option{Value: o.Name, Columns: OptionRow(o, value), Detail: o.Description})
 	}
-	return Question{Key: optionsKey, Kind: View, Title: path.Base(pkg), Tabs: []Tab{tab}}
+	return Question{Key: optionsKey, Kind: View, Title: path.Base(pkg), Role: "Options", Tabs: []Tab{tab}}
 }
 
 // pickedOption hands back the option the user picked in the options view, and whether it names one.
@@ -429,7 +429,7 @@ func optionKey(o FeatureOption) string {
 
 // optionQuestion asks for an option the way it takes its value, starting from the value it holds.
 func optionQuestion(o FeatureOption, value string) Question {
-	q := Question{Key: optionKey(o), Title: o.Name, About: o.Description, Default: []string{value}, Numbered: true}
+	q := Question{Key: optionKey(o), Title: o.Name, Role: "Option", About: o.Description, Default: []string{value}, Numbered: true}
 	// Ask by the kind of value the option takes
 	switch {
 	case o.Type == "boolean":
