@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 
@@ -96,8 +98,13 @@ type Env struct {
 	Value string `json:"value"`
 }
 
-// Collection fetches a store's collection with the user's registry logins and hands back its features in id order.
+// Collection fetches a store's collection with the user's registry logins, or reads it from the page's snapshot of
+// the stores where SnapshotEnv names one, and hands back its features in id order.
 func Collection(ctx context.Context, store string) ([]Feature, error) {
+	// Read the store from the page's snapshot, where the build runs in a page that serves one
+	if base := os.Getenv(SnapshotEnv); base != "" {
+		return snapshot(ctx, base, store)
+	}
 	ref, err := name.ParseReference(store + ":latest")
 	// Hand back a store name that fails to parse
 	if err != nil {
@@ -137,6 +144,11 @@ func features(l v1.Layer) ([]Feature, error) {
 		return nil, err
 	}
 	defer rc.Close()
+	return decode(rc)
+}
+
+// decode reads the features a collection lists, in id order.
+func decode(r io.Reader) ([]Feature, error) {
 	var c struct {
 		Features []struct {
 			ID             string                `json:"id"`
@@ -156,7 +168,7 @@ func features(l v1.Layer) ([]Feature, error) {
 		} `json:"features"`
 	}
 	// Hand back a collection that fails to decode
-	if err := json.NewDecoder(rc).Decode(&c); err != nil {
+	if err := json.NewDecoder(r).Decode(&c); err != nil {
 		return nil, fmt.Errorf("read the collection: %w", err)
 	}
 	fs := make([]Feature, len(c.Features))
