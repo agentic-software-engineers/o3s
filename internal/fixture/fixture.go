@@ -255,6 +255,8 @@ const (
 
 // Real endpoints the end-to-end tests reach on the internet, as a home does.
 const (
+	// GitHost is the host a project's repositories are cloned from, over HTTPS and SSH.
+	GitHost = "github.com"
 	// ImageRegistry is the container registry the stack's images come from.
 	ImageRegistry = "ghcr.io"
 	// LayerHost is the host the registry hands image layers out from.
@@ -492,6 +494,7 @@ func Env() map[string]string {
 		"MANAGED_CONTENT":           ManagedContent,
 		"ESCAPING_CONTENT":          EscapingContent,
 		"STATE_DIR_TARGET":          StateDirTarget,
+		"GIT_HOST":                  GitHost,
 		"IMAGE_REGISTRY":            ImageRegistry,
 		"LAYER_HOST":                LayerHost,
 		"PUBLIC_ADDRESS":            PublicAddress,
