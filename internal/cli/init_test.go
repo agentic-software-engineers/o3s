@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,21 +35,28 @@ func (filesAlone) Exec(context.Context, string, io.Reader, io.Writer, io.Writer,
 	return vm.ErrOnMachine
 }
 
+// filesAloneFor has a driver that keeps the files alone answer for an engine in the test, the driver that stood for it
+// given back once the test ends.
+func filesAloneFor(t *testing.T, engine string) {
+	t.Helper()
+	before, kept := cli.Drivers[engine]
+	cli.Drivers[engine] = filesAlone{}
+	t.Cleanup(func() {
+		delete(cli.Drivers, engine)
+		// Give the driver that stood before back its place
+		if kept {
+			cli.Drivers[engine] = before
+		}
+	})
+}
+
 // A home whose driver leaves its VM to a machine gets its files, and init names every step that machine runs.
 func TestInitWritesTheFilesOfAHomeWhoseVMRunsOnAMachine(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
 	t.Chdir(t.TempDir())
-	native, kept := cli.Drivers[homes.Browser]
-	cli.Drivers[homes.Browser] = filesAlone{}
-	t.Cleanup(func() {
-		delete(cli.Drivers, homes.Browser)
-		// Give the system's own driver back its place
-		if kept {
-			cli.Drivers[homes.Browser] = native
-		}
-	})
+	filesAloneFor(t, homes.Browser)
 	r := homes.VMHome(homes.Default, homes.Browser)
 	// Stop when the home stays unrecorded
 	if err := homes.Save(r); err != nil {
@@ -76,5 +84,26 @@ func TestInitWritesTheFilesOfAHomeWhoseVMRunsOnAMachine(t *testing.T) {
 		if !strings.Contains(out.String(), onMachine+step) {
 			t.Errorf("output lacks %q:\n%s", onMachine+step, out.String())
 		}
+	}
+}
+
+// A home outside its VM turns away where this system's own driver leaves every VM and stack to a machine, naming why,
+// and the machine keeps no home.
+func TestInitTurnsAwayAHomeOutsideItsVMWhereAMachineRunsTheStack(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	filesAloneFor(t, vm.Native{}.Engine())
+	var out strings.Builder
+
+	_, err := cli.InProcess(t.Context()).Run([]string{"init", "--dangerously-skip-vm"}, strings.NewReader(""), &out, &out)
+
+	// Require the usage error that names the machine
+	if !errors.Is(err, cli.ErrUsage) || !errors.Is(err, vm.ErrOnMachine) {
+		t.Errorf("init --dangerously-skip-vm = %v, want %v naming %v", err, cli.ErrUsage, vm.ErrOnMachine)
+	}
+	// Require the machine to keep no home
+	if all := homes.List(); len(all) != 0 {
+		t.Errorf("List() = %+v, want no home", all)
 	}
 }

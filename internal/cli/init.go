@@ -40,6 +40,13 @@ func newInit() *cobra.Command {
 			if name != "" && !homes.ValidName(name) {
 				return fmt.Errorf("%w: name the home with up to 32 lowercase letters, digits, dashes and underscores, led by a letter or digit", ErrUsage)
 			}
+			// Turn away a home outside its VM where this system leaves every stack to a machine home, naming why
+			if skipVM {
+				// Name the machine home that runs the stack
+				if err := leftToMachine(vm.Native{}.Engine()); err != nil {
+					return fmt.Errorf("%w: a home without its VM runs on a machine's own kernel, as %w", ErrUsage, err)
+				}
+			}
 			r, isNew, err := initTarget(name)
 			// Hand back a home that stays unknown
 			if err != nil {

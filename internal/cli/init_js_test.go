@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // init on a new home in the browser writes the home's files and leaves its VM, its host process and its stack to a
@@ -40,5 +42,20 @@ func TestInitMakesABrowserHome(t *testing.T) {
 	// Require a line for the VM the home's machine makes
 	if !strings.Contains(out.String(), onMachine+"make the VM") {
 		t.Errorf("output lacks %q:\n%s", onMachine+"make the VM", out.String())
+	}
+}
+
+// init in the browser turns away a home outside its VM, which runs on a machine's own kernel, and names the machine.
+func TestInitTurnsAwayABrowserHomeOutsideItsVM(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Chdir(t.TempDir())
+	var out strings.Builder
+
+	_, err := cli.InProcess(t.Context()).Run([]string{"init", "--dangerously-skip-vm"}, strings.NewReader(""), &out, &out)
+
+	// Require the usage error that names the machine
+	if !errors.Is(err, cli.ErrUsage) || !errors.Is(err, vm.ErrOnMachine) {
+		t.Errorf("init --dangerously-skip-vm = %v, want %v naming %v", err, cli.ErrUsage, vm.ErrOnMachine)
 	}
 }
