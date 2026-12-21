@@ -88,6 +88,7 @@ func Push(ctx context.Context, path string) error {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	reason := strings.TrimSpace(string(body))
+	// Map the answer to a push that landed, a process that pushes nothing, or the reason a push failed
 	switch resp.StatusCode {
 	case http.StatusNoContent:
 		return nil

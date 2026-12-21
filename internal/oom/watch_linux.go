@@ -165,6 +165,7 @@ func beating(ctx context.Context, interval time.Duration, beat func()) {
 	defer t.Stop()
 	// Beat until the context ends
 	for {
+		// Stop where the context ends, and beat at each tick
 		select {
 		case <-ctx.Done():
 			return

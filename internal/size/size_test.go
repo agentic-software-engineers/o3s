@@ -13,6 +13,7 @@ const gib = 1 << 30
 
 // A home's VM takes the host's processors up to four, the default share.
 func TestVMCPUsTakeTheDefaultShare(t *testing.T) {
+	// Check each host size against its share
 	for _, tc := range []struct{ host, want int }{{1, 1}, {2, 2}, {4, 4}, {8, 4}, {16, 4}} {
 		// Require the default share of the host's processors
 		if got := size.VMCPUs(tc.host); got != tc.want {
@@ -23,6 +24,7 @@ func TestVMCPUsTakeTheDefaultShare(t *testing.T) {
 
 // A home's VM takes half the host's memory up to four gibibytes, the default share.
 func TestVMMemoryTakesTheDefaultShare(t *testing.T) {
+	// Check each host size against its share
 	for _, tc := range []struct{ host, want int64 }{{2 * gib, 1 * gib}, {6 * gib, 3 * gib}, {8 * gib, 4 * gib}, {64 * gib, 4 * gib}} {
 		// Require the default share of the host's memory
 		if got := size.VMMemory(tc.host); got != tc.want {
@@ -60,6 +62,7 @@ func TestCageTakesTheSettings(t *testing.T) {
 // Settings beyond what the machine offers are turned away.
 func TestCageTurnsAwaySettingsBeyondTheMachine(t *testing.T) {
 	machine := size.Machine{CPUs: 4, Memory: 8 * gib}
+	// Size the cage with each setting beyond the machine
 	for name, set := range map[string]size.Settings{"processors": {CPUs: 5}, "memory": {Memory: 9 * gib}} {
 		_, err := size.Cage(machine, set)
 
@@ -111,6 +114,7 @@ func TestVMTakesTheSettings(t *testing.T) {
 // Settings beyond what the host offers are turned away.
 func TestVMTurnsAwaySettingsBeyondTheHost(t *testing.T) {
 	host := size.Machine{CPUs: 4, Memory: 8 * gib}
+	// Size the VM with each setting beyond the host
 	for name, set := range map[string]size.Settings{"processors": {CPUs: 5}, "memory": {Memory: 9 * gib}} {
 		_, err := size.VM(host, set)
 
@@ -136,6 +140,7 @@ func TestVMAsksForMemoryTheHostHides(t *testing.T) {
 
 // Memory reads in whole mebibytes or gibibytes, the way the settings write it.
 func TestParseMemoryReadsTheSettingsUnits(t *testing.T) {
+	// Read each size the settings write
 	for _, tc := range []struct {
 		in   string
 		want int64
@@ -151,6 +156,7 @@ func TestParseMemoryReadsTheSettingsUnits(t *testing.T) {
 
 // Memory in any other shape is turned away.
 func TestParseMemoryTurnsAwayOtherShapes(t *testing.T) {
+	// Read each other shape
 	for _, in := range []string{"", "8", "8G", "8gib", "0GiB", "1.5GiB", "-1GiB"} {
 		_, err := size.ParseMemory(in)
 
@@ -163,6 +169,7 @@ func TestParseMemoryTurnsAwayOtherShapes(t *testing.T) {
 
 // Memory reads back in the largest unit that holds it whole.
 func TestFormatMemoryNamesTheLargestWholeUnit(t *testing.T) {
+	// Format each size
 	for _, tc := range []struct {
 		in   int64
 		want string

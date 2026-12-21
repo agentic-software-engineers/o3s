@@ -123,12 +123,13 @@ archives:
     name_template: o3s-web
 
 checksum:
-  # One file of checksums the installer and a page's build check a download against, the installer's own, the menu's
+  # One file of checksums the installers and a page's build check a download against, the installers' own, the menu's
   # module and manifest, and the wasm_exec.js the menu was built with included
   name_template: checksums.txt
   extra_files:
     - glob: ./cmd/o3s-web/o3s-web.js
     - glob: ./cmd/o3s-web/o3s-web.json
+    - glob: ./install.ps1
     - glob: ./install.sh
     - glob: "{{ .Env.O3S_WASM_EXEC }}"
       name_template: wasm_exec.js
@@ -138,7 +139,7 @@ changelog:
   disable: true
 
 release:
-  # Attach the binaries and the installer to the release release-please created, keeping its notes
+  # Attach the binaries and the installers to the release release-please created, keeping its notes
   mode: keep-existing
   # Keep a release candidate marked as a prerelease, so the latest release stays the last stable one
   prerelease: auto
@@ -148,11 +149,12 @@ release:
   # every file of the release is in place
   draft: true
   use_existing_draft: true
-  # Attach the installer, the menu's module and manifest, and the wasm_exec.js of the toolchain that built the menu,
+  # Attach the installers, the menu's module and manifest, and the wasm_exec.js of the toolchain that built the menu,
   # which the publish workflow names
   extra_files:
     - glob: ./cmd/o3s-web/o3s-web.js
     - glob: ./cmd/o3s-web/o3s-web.json
+    - glob: ./install.ps1
     - glob: ./install.sh
     - glob: "{{ .Env.O3S_WASM_EXEC }}"
       name_template: wasm_exec.js
