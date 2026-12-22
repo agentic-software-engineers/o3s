@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -40,5 +43,20 @@ func TestInProcessNamesAFailureInItsOwnWords(t *testing.T) {
 	// Require the failure, its reason, and its words on the output
 	if err == nil || reason != "error: "+err.Error() || !strings.Contains(out.String(), reason) {
 		t.Errorf("Run(firewall rm %s) = %q, %v, output:\n%s", fixture.AbsentName, reason, err, out.String())
+	}
+}
+
+// The menu runs inside this process on the input, the output and the size the caller hands it, as a page that embeds
+// it does.
+func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
+	aHome(t)
+	var out strings.Builder
+	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
+
+	err := cli.Menu(t.Context(), options...)
+
+	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
+	if err != nil || !strings.Contains(ansi.Strip(out.String()), "o3s") {
+		t.Errorf("Menu() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
 	}
 }

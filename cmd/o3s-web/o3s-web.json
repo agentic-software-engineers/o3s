@@ -1,0 +1,5 @@
+{
+  "apiVersion": 1,
+  "homes": ["browser"],
+  "load": ["wasm_exec.js", "o3s-web.js", "o3s-web.wasm"]
+}

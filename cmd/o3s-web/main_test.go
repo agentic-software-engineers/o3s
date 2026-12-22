@@ -1,0 +1,193 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"syscall/js"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
+)
+
+// aMachine keeps the test's home and the homes it records in folders of its own.
+func aMachine(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+}
+
+// settled waits for a promise and hands back the error it rejects with.
+func settled(t *testing.T, promise js.Value) error {
+	t.Helper()
+	ended := make(chan error, 1)
+	resolved := js.FuncOf(func(js.Value, []js.Value) any {
+		ended <- nil
+		return nil
+	})
+	defer resolved.Release()
+	rejected := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		ended <- errors.New(args[0].Get("message").String())
+		return nil
+	})
+	defer rejected.Release()
+
+	promise.Call("then", resolved, rejected)
+
+	return <-ended
+}
+
+// The manifest the release publishes names the API version and the homes the page's API offers.
+func TestTheManifestNamesTheAPIAndItsHomes(t *testing.T) {
+	data, err := os.ReadFile(manifestFile)
+	// Stop when the manifest stays unread
+	if err != nil {
+		t.Fatalf("ReadFile(%s) = %v", manifestFile, err)
+	}
+	var got manifest
+
+	err = json.Unmarshal(data, &got)
+
+	// Require the manifest to name what the API offers
+	if diff := cmp.Diff(published, got); err != nil || diff != "" {
+		t.Errorf("%s = %v, differs from the API (-want +got):\n%s", manifestFile, err, diff)
+	}
+}
+
+// The page reads the API version and the homes from the API, as the manifest names them.
+func TestThePageReadsTheAPIVersionAndItsHomes(t *testing.T) {
+	o3s := api()
+
+	version, homeKinds := o3s.Get("apiVersion").Int(), o3s.Get("homes")
+
+	// Require the version and the one home kept in the browser
+	if version != published.APIVersion || homeKinds.Length() != 1 || homeKinds.Index(0).String() != homes.Browser {
+		t.Errorf("apiVersion = %d, homes = %v, want %d and [%s]", version, homeKinds, published.APIVersion, homes.Browser)
+	}
+}
+
+// The page starts the menu, sees it drawn on the terminal it writes to, and learns once the user leaves it.
+func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
+	aMachine(t)
+	var drawn strings.Builder
+	write := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		data := make([]byte, args[0].Length())
+		js.CopyBytesToGo(data, args[0])
+		drawn.Write(data)
+		return nil
+	})
+	defer write.Release()
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write})
+
+	session := api().Call("start", options)
+	session.Call("input", "\x03")
+	err := settled(t, session.Get("done"))
+
+	// Require a clean leave on ctrl+c, the menu drawn on the page's terminal
+	if err != nil || !strings.Contains(ansi.Strip(drawn.String()), "o3s") {
+		t.Errorf("done = %v, terminal:\n%q\nwant a clean leave and the menu drawn", err, drawn.String())
+	}
+}
+
+// A page that starts the menu without a terminal to write to learns why.
+func TestThePageLearnsTheMenuNeedsATerminal(t *testing.T) {
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows})
+
+	session := api().Call("start", options)
+
+	err := settled(t, session.Get("done"))
+
+	// Require the reason the menu stays closed
+	if err == nil || err.Error() != errNoTerminal.Error() {
+		t.Errorf("done = %v, want %v", err, errNoTerminal)
+	}
+}
+
+// A page that resizes its terminal tells the menu as a terminal does, through an in-band size report on its input.
+func TestThePageReportsANewSizeOnTheInput(t *testing.T) {
+	k := newKeys()
+	got := make([]byte, 64)
+
+	k.resize(fixture.TerminalColumns, fixture.TerminalRows)
+	n, err := k.Read(got)
+
+	// Require the report of the rows and the columns
+	if want := sizeReport(); err != nil || string(got[:n]) != want {
+		t.Errorf("Read() = %q, %v, want %q", got[:n], err, want)
+	}
+}
+
+// A page that types without text learns why, and the input stays as it was.
+func TestThePageLearnsInputNeedsText(t *testing.T) {
+	k := newKeys()
+	calls := [][]js.Value{nil, {js.ValueOf(fixture.TerminalColumns)}}
+
+	// Hand every call that lacks the text
+	for _, args := range calls {
+		got := typed(k)(js.Undefined(), args)
+
+		// Require the reason as an error the page reads
+		if message := failure(got); message != errNoText.Error() || k.buf.Len() != 0 {
+			t.Errorf("input(%v) = %q, input holds %q, want %q and nothing held", args, message, k.buf.String(), errNoText)
+		}
+	}
+}
+
+// A page that resizes without a size the terminal takes learns why, and the input stays as it was.
+func TestThePageLearnsResizeNeedsASize(t *testing.T) {
+	k := newKeys()
+	calls := [][]js.Value{
+		nil,
+		{js.ValueOf(fixture.TerminalColumns)},
+		{js.ValueOf("wide"), js.ValueOf(fixture.TerminalRows)},
+		{js.ValueOf(fixture.TerminalColumns), js.ValueOf(0)},
+		{js.ValueOf(fixture.TerminalColumns), js.ValueOf(0.5)},
+	}
+
+	// Hand every call that lacks a size the terminal takes
+	for _, args := range calls {
+		got := resized(k)(js.Undefined(), args)
+
+		// Require the reason as an error the page reads
+		if message := failure(got); message != errNoSize.Error() || k.buf.Len() != 0 {
+			t.Errorf("resize(%v) = %q, input holds %q, want %q and nothing held", args, message, k.buf.String(), errNoSize)
+		}
+	}
+}
+
+// A page that types and resizes as the API names it hands both to the menu's input.
+func TestThePageTypesAndResizes(t *testing.T) {
+	k := newKeys()
+
+	typedBack := typed(k)(js.Undefined(), []js.Value{js.ValueOf("q")})
+	resizedBack := resized(k)(js.Undefined(), []js.Value{js.ValueOf(fixture.TerminalColumns), js.ValueOf(fixture.TerminalRows)})
+
+	// Require both calls taken and both held for the menu
+	if want := "q" + sizeReport(); typedBack != nil || resizedBack != nil || k.buf.String() != want {
+		t.Errorf("input = %v, resize = %v, input holds %q, want nothing back and %q", typedBack, resizedBack, k.buf.String(), want)
+	}
+}
+
+// failure reads the message of the error a call hands back, and nothing for any other value.
+func failure(got any) string {
+	v, ok := got.(js.Value)
+	// Read the message of an error alone
+	if !ok || !v.InstanceOf(js.Global().Get("Error")) {
+		return ""
+	}
+	return v.Get("message").String()
+}
+
+// sizeReport is the in-band size report a terminal of the fixture's size writes, rows before columns.
+func sizeReport() string {
+	return fmt.Sprintf("\x1b[48;%d;%d;0;0t", fixture.TerminalRows, fixture.TerminalColumns)
+}

@@ -71,19 +71,46 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # build the menu, its screen and the CLI for the browser, so a page that embeds them keeps building
-      - name: Build the menu, its screen and the CLI for js and wasm
+      # build the menu, its screen, the CLI and the page's entry for the browser, so a page that embeds them keeps
+      # building
+      - name: Build the menu, its screen, the CLI and the page's entry for js and wasm
         env:
           GOOS: js
           GOARCH: wasm
-        run: go build ./internal/menu/... ./internal/tui ./internal/vmstate ./internal/cli
+        run: go build ./cmd/o3s-web ./internal/menu/... ./internal/tui ./internal/vmstate ./internal/cli
 
-      # run the VM driver's tests in the browser's build, through the runner the toolchain ships for Node
-      - name: Test the VM driver for js and wasm
+      # install the Node the tests run the browser's build in, which offers the Web Locks the home's hold takes
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      # run the browser's build of the page's entry, the home's files, its hold, its secrets and the VM driver, on
+      # Node's files mounted the way the page mounts its own, which hold the mount to Node's own behavior
+      - name: Test the page's entry, the home, its hold, its secrets and the VM driver for js and wasm on Node's files
         env:
           GOOS: js
           GOARCH: wasm
-        run: PATH="${PATH}:$(go env GOROOT)/lib/wasm" go test ./internal/vm
+        run: |
+          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/secrets ./internal/vm
+          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" -run TryLock ./internal/hostd
+
+      # install the IndexedDB-backed files a page keeps its home in, at the versions the lockfile pins
+      - name: Install the page's files
+        run: npm ci --prefix cmd/o3s-web/testdata --ignore-scripts --no-audit --no-fund
+
+      # check the page's module on those files, loaded cold as a page loads them again
+      - name: Test the page's module on IndexedDB
+        working-directory: cmd/o3s-web/testdata
+        run: node --test o3s-web.test.mjs
+
+      # run the same tests on those files, the store loaded cold before the build starts
+      - name: Test the page's entry, the home, its hold, its secrets and the VM driver for js and wasm on IndexedDB
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: |
+          go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/secrets ./internal/vm
+          go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" -run TryLock ./internal/hostd
 
   goreleaser-check:
     runs-on: ubuntu-latest
@@ -161,14 +188,21 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      # name the wasm_exec.js of this toolchain, which loads the menu it builds for the browser in a page
+      - name: Locate the browser's loader
+        id: wasm
+        run: echo "exec=$(go env GOROOT)/lib/wasm/wasm_exec.js" >> "${GITHUB_OUTPUT}"
+
       # build every binary, sign the macOS ones and list the checksums the way a release does
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.6
           args: release --snapshot --clean
+        env:
+          O3S_WASM_EXEC: ${{ steps.wasm.outputs.exec }}
 
-      # require the files the installers download, the Windows launcher beside each Windows CLI, and the launcher a
-      # program without a console window
+      # require the files the installers download, the Windows launcher beside each Windows CLI, the menu for the
+      # browser with its manifest and loader, and the launcher a program without a console window
       - name: Check the release's files
         run: |
           cat > expected.txt <<'EOF'
@@ -178,10 +212,14 @@ jobs:
           o3s-darwin-arm64
           o3s-linux-amd64
           o3s-linux-arm64
+          o3s-web.js
+          o3s-web.json
+          o3s-web.wasm
           o3s-windows-amd64.exe
           o3s-windows-arm64.exe
           o3sw-windows-amd64.exe
           o3sw-windows-arm64.exe
+          wasm_exec.js
           EOF
           awk '{ print $2 }' dist/checksums.txt | LC_ALL=C sort | diff expected.txt -
           for launcher in dist/o3sw_windows_*/o3sw.exe; do

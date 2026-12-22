@@ -52,6 +52,14 @@ const (
 	LogFile = "/var/log/o3s/example.log"
 )
 
+// The terminal a test draws on.
+const (
+	// TerminalColumns is how many columns a usual terminal opens with.
+	TerminalColumns = 80
+	// TerminalRows is how many rows a usual terminal opens with.
+	TerminalRows = 24
+)
+
 // Machines a home runs on.
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
@@ -421,9 +429,10 @@ func Env() map[string]string {
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
 		"LOG_FILE":                   LogFile,
+		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
+		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
 		"GUEST_USER":                 GuestUser,
-		"CAGE_USER":                  CageUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),
 		"VM_MEMORY":                  strconv.Itoa(VMMemory),
@@ -459,22 +468,6 @@ func Env() map[string]string {
 		"PRIVATE_RANGE":              PrivateRange,
 		"PRIVATE_NETWORK":            PrivateNetwork,
 		"WIDER_THAN_PRIVATE":         WiderThanPrivate,
-		"OTHER_PRIVATE_ADDRESS":      OtherPrivateAddress,
-		"THIRD_PRIVATE_ADDRESS":      ThirdPrivateAddress,
-		"SHARED_ADDRESS":             SharedAddress,
-		"WIDER_THAN_SHARED":          WiderThanShared,
-		"UNSPECIFIED_ADDRESS":        UnspecifiedAddress,
-		"PROTOCOL_ADDRESS":           ProtocolAddress,
-		"BROADCAST_ADDRESS":          BroadcastAddress,
-		"MULTICAST_ADDRESS":          MulticastAddress,
-		"LOOPBACK_ADDRESS_V6":        LoopbackAddressV6,
-		"LINK_LOCAL_ADDRESS_V6":      LinkLocalAddressV6,
-		"UNIQUE_LOCAL_ADDRESS_V6":    UniqueLocalAddressV6,
-		"METADATA_ADDRESS_V6":        MetadataAddressV6,
-		"OTHER_METADATA_ADDRESS_V6":  OtherMetadataAddressV6,
-		"MAPPED_METADATA_ADDRESS_V6": MappedMetadataAddressV6,
-		"UNSPECIFIED_ADDRESS_V6":     UnspecifiedAddressV6,
-		"MULTICAST_ADDRESS_V6":       MulticastAddressV6,
 		"GATEWAY":                    Gateway,
 		"SOURCE":                     Source,
 		"OTHER_SOURCE":               OtherSource,
@@ -502,13 +495,10 @@ func Env() map[string]string {
 		"MANAGED_CONTENT":            ManagedContent,
 		"ESCAPING_CONTENT":           EscapingContent,
 		"STATE_DIR_TARGET":           StateDirTarget,
-		"GIT_HOST":                   GitHost,
-		"IMAGE_REGISTRY":             ImageRegistry,
-		"LAYER_HOST":                 LayerHost,
-		"PUBLIC_ADDRESS":             PublicAddress,
 		"REPO":                       Repo,
 		"OTHER_REPO":                 OtherRepo,
 		"NESTED_REPO":                NestedRepo,
+		"HOSTED_REPO":                HostedRepo,
 		"VERSION":                    Version,
 		"NEWER_VERSION":              NewerVersion,
 		"CANDIDATE":                  Candidate,
@@ -548,6 +538,26 @@ func Env() map[string]string {
 		"IN_TWO_HOURS":               InTwoHoursText,
 		"LONG_AGO":                   LongAgoText,
 		"FAR_AHEAD":                  FarAheadText,
-		"HOSTED_REPO":                HostedRepo,
+		"CAGE_USER":                  CageUser,
+		"OTHER_PRIVATE_ADDRESS":      OtherPrivateAddress,
+		"THIRD_PRIVATE_ADDRESS":      ThirdPrivateAddress,
+		"SHARED_ADDRESS":             SharedAddress,
+		"WIDER_THAN_SHARED":          WiderThanShared,
+		"UNSPECIFIED_ADDRESS":        UnspecifiedAddress,
+		"PROTOCOL_ADDRESS":           ProtocolAddress,
+		"BROADCAST_ADDRESS":          BroadcastAddress,
+		"MULTICAST_ADDRESS":          MulticastAddress,
+		"LOOPBACK_ADDRESS_V6":        LoopbackAddressV6,
+		"LINK_LOCAL_ADDRESS_V6":      LinkLocalAddressV6,
+		"UNIQUE_LOCAL_ADDRESS_V6":    UniqueLocalAddressV6,
+		"METADATA_ADDRESS_V6":        MetadataAddressV6,
+		"OTHER_METADATA_ADDRESS_V6":  OtherMetadataAddressV6,
+		"MAPPED_METADATA_ADDRESS_V6": MappedMetadataAddressV6,
+		"UNSPECIFIED_ADDRESS_V6":     UnspecifiedAddressV6,
+		"MULTICAST_ADDRESS_V6":       MulticastAddressV6,
+		"GIT_HOST":                   GitHost,
+		"IMAGE_REGISTRY":             ImageRegistry,
+		"LAYER_HOST":                 LayerHost,
+		"PUBLIC_ADDRESS":             PublicAddress,
 	}
 }
