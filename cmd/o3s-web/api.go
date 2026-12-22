@@ -5,12 +5,14 @@ package main
 import (
 	"context"
 	"errors"
+	"sync"
 	"syscall/js"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
 
@@ -20,7 +22,7 @@ const manifestFile = "o3s-web.json"
 // manifest names what a page may rely on in a build: the version of its API, the homes it starts the menu in, and
 // the files the page loads to start it.
 type manifest struct {
-	// APIVersion changes with every change to the API a page calls.
+	// APIVersion goes up with each release that changes the API a page calls.
 	APIVersion int `json:"apiVersion"`
 	// Homes are the kinds of home the menu starts in.
 	Homes []string `json:"homes"`
@@ -39,13 +41,25 @@ var published = manifest{
 // errNoTerminal names a start without the terminal the menu draws on.
 var errNoTerminal = errors.New("start needs the terminal's cols and rows, and a write function that takes the bytes the menu draws")
 
+// errNoScreenName names a start at a screen given by anything but its name in the menu's map.
+var errNoScreenName = errors.New("start's at needs the name of a screen in the menu's map, such as secret")
+
 // errNoText names an input without the text the user typed.
 var errNoText = errors.New("input needs the text the user typed")
 
 // errNoSize names a resize without the terminal's new cols and rows.
 var errNoSize = errors.New("resize needs the terminal's cols and rows, each a whole number above zero")
 
-// api is the object a page calls: the API version, the homes, and start, which runs the menu on the page's terminal.
+// schema is the schema of o3s.json as the page reads it, parsed once for the page.
+var schema = sync.OnceValue(func() js.Value {
+	return js.Global().Get("JSON").Call("parse", string(home.Schema()))
+})
+
+// api is the object a page calls: the API version, the build's version, the homes, start, which runs the menu on the
+// page's terminal, and the calls that keep the page's editor of o3s.json and the menu in step, with the schema the
+// editor checks against. A call that works beside the page hands back a promise that rejects with the reason it fails,
+// and a call that answers at once, such as input, resize and onChange, hands back an Error for arguments it refuses,
+// as a throw from a Go callback would end the build.
 func api() js.Value {
 	kinds := make([]any, 0, len(published.Homes))
 	// Offer every kind of home the build starts in
@@ -54,8 +68,14 @@ func api() js.Value {
 	}
 	return js.ValueOf(map[string]any{
 		"apiVersion": published.APIVersion,
+		"version":    cli.BuildVersion(),
 		"homes":      kinds,
 		"start":      js.FuncOf(start),
+		"get":        js.FuncOf(page.get),
+		"set":        js.FuncOf(page.set),
+		"validate":   js.FuncOf(page.validate),
+		"onChange":   js.FuncOf(page.onChange),
+		"schema":     schema(),
 	})
 }
 
@@ -63,7 +83,8 @@ func api() js.Value {
 const pageColors = colorprofile.ANSI256
 
 // start runs the menu on the terminal a page names by its columns, its rows and the function that writes what the menu
-// draws, and hands back the session the page types into and resizes, with a promise that settles once the user leaves.
+// draws, opened at the screen at names in the menu's map, and hands back the session the page types into and
+// resizes, with a promise that settles once the user leaves.
 func start(_ js.Value, args []js.Value) any {
 	var options js.Value
 	// Read the options the page hands over
@@ -73,6 +94,16 @@ func start(_ js.Value, args []js.Value) any {
 	// Refuse a start without a terminal to draw on
 	if !isTerminal(options) {
 		return js.ValueOf(map[string]any{"done": rejected(errNoTerminal)})
+	}
+	at := options.Get("at")
+	// Refuse a screen given by anything but its name, null and undefined naming none
+	if at.Type() != js.TypeUndefined && at.Type() != js.TypeNull && at.Type() != js.TypeString {
+		return js.ValueOf(map[string]any{"done": rejected(errNoScreenName)})
+	}
+	name := ""
+	// Take the screen the page names
+	if at.Type() == js.TypeString {
+		name = at.String()
 	}
 	k := newKeys()
 	program := []tea.ProgramOption{
@@ -86,7 +117,9 @@ func start(_ js.Value, args []js.Value) any {
 		"resize": js.FuncOf(resized(k)),
 		"done": promise(func() error {
 			defer k.Close()
-			return cli.Menu(context.Background(), program...)
+			reread, stop := page.running()
+			defer stop()
+			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program})
 		}),
 	})
 }
@@ -145,16 +178,22 @@ func (s screen) Write(p []byte) (int, error) {
 // promise runs a step beside the page and hands back a promise that resolves once it succeeds and rejects with the
 // error it fails with.
 func promise(step func() error) js.Value {
+	return promised(func() (any, error) { return nil, step() })
+}
+
+// promised runs a step beside the page and hands back a promise that resolves with the value the step hands back and
+// rejects with the error it fails with.
+func promised(step func() (any, error)) js.Value {
 	executor := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		resolve, reject := args[0], args[1]
 		go func() {
-			err := step()
+			v, err := step()
 			// Reject with the error the step fails with
 			if err != nil {
 				reject.Invoke(jsError(err))
 				return
 			}
-			resolve.Invoke()
+			resolve.Invoke(v)
 		}()
 		return nil
 	})

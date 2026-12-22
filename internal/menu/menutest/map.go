@@ -12,12 +12,18 @@ import (
 )
 
 // Node is one screen of the menu's map: how it takes its answer, the role it plays, the commands a finished dialog
-// runs, and the options that lead on.
+// runs, the options that lead on, and the path of answers from the main menu that opens the menu there.
 type Node struct {
 	Kind     string   `json:"kind"`
 	Title    string   `json:"title"`
 	Commands []string `json:"commands,omitempty"`
 	Options  []Edge   `json:"options"`
+	// Path are the answers that open the menu at the screen, or at the question before it that takes typing, each row
+	// of the home as its placeholder. The index of paths holds them apart from the map.
+	Path menu.Answers `json:"-"`
+	// Opens names how the screen opens from its path where it opens elsewhere than at itself: menu.Runs,
+	// menu.Typing and menu.Machine.
+	Opens string `json:"opens,omitempty"`
 }
 
 // Edge is one way on from a screen: the answer by its abstract label and the screen it leads to, marked where it
@@ -33,28 +39,23 @@ type Edge struct {
 // Keys hands back the keys a user presses to give an answer on the screen the answers before it lead to.
 type Keys func(a menu.Answers, values []string) ([]string, error)
 
-// Main names the main menu in the map.
-const Main = "main"
-
 // Map follows every answer of every screen on a home and draws the screens as nodes, each named by the answers that
 // pick its dialog and by its question. Values that come from the home or the user's typing stand as placeholders, so
 // screens that differ only by such a value share a node. Every way on carries the keys that take it, where keys
 // names them.
 func Map(h menu.Home, keys Keys) (map[string]Node, error) {
-	m := mapper{nodes: map[string]Node{}, words: placeholders(h), keys: keys}
+	words := placeholders(h)
+	m := mapper{nodes: map[string]Node{}, words: words, rows: rowWords(words), keys: keys}
 	return m.nodes, m.walk(h, nil, nil, 0)
 }
 
 // mapper collects the nodes of a home's map and the placeholders that stand for its values.
 type mapper struct {
 	nodes map[string]Node
-	words []placeholder
-	keys  Keys
-}
-
-// placeholder is a value from the home or the user's typing and the word that stands for it.
-type placeholder struct {
-	value, word string
+	words menu.Words
+	// rows are the values that stand for rows of the home, which a path names by placeholder.
+	rows menu.Words
+	keys Keys
 }
 
 // walk draws the screen the answers lead to and follows each of its answers.
@@ -73,12 +74,12 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	if err != nil {
 		return err
 	}
-	at := m.id(a, asked, q)
+	at := m.words.Screen(a, asked, q)
 	asked = append(slices.Clone(asked), q)
-	n := m.node(at, q)
+	n := m.node(at, q, a, asked)
 	// Let Esc take a group's first screen back to the main menu
 	if len(a) == 1 {
-		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: Main, Back: true})
+		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: menu.MainScreen, Back: true})
 	}
 	// Follow every answer the screen takes
 	for _, values := range answers {
@@ -89,7 +90,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 		if finished {
 			edge = m.end(h, next, asked, edge)
 		} else {
-			edge.Next = m.id(next, asked, after)
+			edge.Next = m.words.Screen(next, asked, after)
 		}
 		// Record the keys of a way on the screen lacks so far
 		if m.keys != nil && !n.has(edge) {
@@ -98,7 +99,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 			if err != nil {
 				return fmt.Errorf("keys for %s on %s: %w", edge.Label, at, err)
 			}
-			edge.Keys = m.abstract(menu.Question{}, pressed)
+			edge.Keys = m.words.Abstract(menu.Question{}, pressed)
 		}
 		n.add(edge)
 		m.nodes[at] = n
@@ -113,29 +114,58 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 }
 
 // node is the node drawn for a screen so far, or a fresh one for the question.
-func (m mapper) node(at string, q menu.Question) Node {
+func (m mapper) node(at string, q menu.Question, a menu.Answers, asked []menu.Question) Node {
 	// Go on with a node drawn before
 	if n, ok := m.nodes[at]; ok {
 		return n
 	}
-	return Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}}
+	n := Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}}
+	n.Path, n.Opens = m.path(a, asked, len(a)), ""
+	// Open a screen past typing at the question that takes it
+	if len(n.Path) < len(a) {
+		n.Opens = menu.Typing
+	}
+	return n
+}
+
+// path are the first answers up to the end given, cut before the first question that takes typing, with every row of
+// the home a choice picks as its placeholder.
+func (m mapper) path(a menu.Answers, asked []menu.Question, end int) menu.Answers {
+	// Cut the path before the first question that takes typing
+	if i := slices.IndexFunc(asked[:end], typing); i >= 0 {
+		end = i
+	}
+	out := make(menu.Answers, end)
+	// Name every answer
+	for i, x := range a[:end] {
+		out[i] = menu.Answer{Key: x.Key, Values: slices.Clone(x.Values)}
+		// Keep the values of a question without choices
+		if !menu.Choices(asked[i]) {
+			continue
+		}
+		// Name every row by its placeholder
+		for j, v := range x.Values {
+			out[i].Values[j] = m.rows.Stand(v)
+		}
+	}
+	return out
 }
 
 // end draws where a finished dialog goes: a run that leaves output to read shows the done screen, which Enter leaves
 // for the view the change came from and Esc for the main menu, and any other end goes straight back to that view.
 func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edge) Edge {
 	i := origin(asked)
-	back := m.id(a[:i], asked[:i], asked[i])
+	back := m.words.Screen(a[:i], asked[:i], asked[i])
 	plan := menu.Plan(h, a)
 	// Go straight back where the run leaves nothing to read
 	if !leavesOutput(plan) {
 		return Edge{Label: edge.Label, Next: back, Back: true}
 	}
-	edge.Next = m.dialog(a, asked) + "/done"
+	edge.Next = m.words.Dialog(a, asked) + "/done"
 	n, ok := m.nodes[edge.Next]
-	// Start the done screen
+	// Start the done screen, which opens at the dialog's last question
 	if !ok {
-		n = Node{Kind: "command", Title: "Done", Options: []Edge{}}
+		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: m.path(a, asked, len(a)-1), Opens: menu.Runs}
 	}
 	// Name every command the run takes, each once
 	for _, c := range plan {
@@ -146,7 +176,7 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 		}
 	}
 	n.add(Edge{Label: "enter", Keys: []string{"ENTER"}, Next: back, Back: true})
-	n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: Main, Back: true})
+	n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: menu.MainScreen, Back: true})
 	m.nodes[edge.Next] = n
 	return edge
 }
@@ -197,70 +227,10 @@ var kinds = map[menu.Kind]string{
 	menu.View:    "view",
 }
 
-// id names the screen a question shows: the main menu for the first, and otherwise the answers that picked its
-// dialog joined by slashes, followed by the question's key where the question is the dialog's own step. A value from
-// the home or the user's typing stands as its placeholder, so the same screen keeps its name in every home.
-func (m mapper) id(a menu.Answers, asked []menu.Question, q menu.Question) string {
-	// Name the main menu
-	if len(a) == 0 {
-		return Main
-	}
-	at := m.dialog(a, asked)
-	// Name a screen that picks a dialog by the dialog alone
-	if picks(q) {
-		return at
-	}
-	name, of, ok := strings.Cut(q.Key, ":")
-	// Name a key that holds a value by its placeholder
-	if ok {
-		return at + "/" + name + ":" + stand(m.words, of)
-	}
-	return at + "/" + q.Key
-}
-
-// dialog names the dialog the answers lead into by every answer that picked it.
-func (m mapper) dialog(a menu.Answers, asked []menu.Question) string {
-	var parts []string
-	// Take every answer that picked a dialog
-	for i, x := range a {
-		// Name the answer of a picking question
-		if picks(asked[i]) {
-			parts = append(parts, m.segment(asked[i], x.Values))
-		}
-	}
-	return strings.Join(parts, "/")
-}
-
-// picks reports whether a question picks the dialog that follows: the main menu, a view and a detail's actions.
-func picks(q menu.Question) bool {
-	return q.Key == "do" || q.Key == "action" || q.Kind == menu.View
-}
-
-// segment names a picking answer in a screen's name: a view's pick by its tab and row, its marks and a new order by
-// the tab alone, and a choice by its value.
-func (m mapper) segment(q menu.Question, values []string) string {
-	abstract := m.abstract(q, values)
-	// Name a view's pick
-	if q.Kind == menu.View {
-		t := q.Tabs[slices.IndexFunc(q.Tabs, func(t menu.Tab) bool { return t.Name == values[0] })]
-		// Name marks, a new order and a pick of a row or a key
-		switch {
-		case t.Multi:
-			return t.Name + "/" + cmp.Or(strings.Join(abstract[1:], ","), "none")
-		case len(values) > 1 && values[1] == menu.Order:
-			return t.Name + "/" + menu.Order
-		case len(values) < 2:
-			return t.Name
-		}
-		return t.Name + "/" + strings.Join(abstract[1:], ",")
-	}
-	return strings.Join(abstract, ",")
-}
-
 // label names an answer abstractly: a row or a typed value by its placeholder's word, an option by its label, and
 // a view's key by its help.
 func (m mapper) label(q menu.Question, values []string) string {
-	abstract := m.abstract(q, values)
+	abstract := m.words.Abstract(q, values)
 	// Name the answer by the kind of question
 	switch q.Kind {
 	case menu.Input, menu.Hidden:
@@ -298,20 +268,6 @@ func (m mapper) shown(options []menu.Option, values, abstract []string) []string
 	return labels
 }
 
-// abstract hands back the values with each one from the home or the user's typing as its placeholder.
-func (m mapper) abstract(q menu.Question, values []string) []string {
-	// Stand a hidden line for its value
-	if q.Kind == menu.Hidden {
-		return []string{"<value>"}
-	}
-	out := make([]string, len(values))
-	// Stand every value for its placeholder
-	for i, v := range values {
-		out[i] = stand(m.words, v)
-	}
-	return out
-}
-
 // command writes a command line with each value from the home, the user's typing or a choice of ports, time and
 // sites as its placeholder, so the lines of one screen differ only where the command takes another form.
 func (m mapper) command(c menu.Command, a menu.Answers) string {
@@ -325,17 +281,17 @@ func (m mapper) command(c menu.Command, a menu.Answers) string {
 		// Take a choice that stands for a value
 		if w, ok := chosen[x.Key]; ok {
 			value := strings.Join(x.Values, ",")
-			words = append(words, placeholder{value, w}, placeholder{strings.ReplaceAll(value, " ", ""), w})
+			words = append(words, menu.Word{Value: value, Word: w}, menu.Word{Value: strings.ReplaceAll(value, " ", ""), Word: w})
 		}
 	}
 	args := make([]string, len(c.Args))
 	// Stand every argument, and either side of a setting, for its placeholder
 	for i, arg := range c.Args {
 		name, value, setting := strings.Cut(arg, "=")
-		args[i] = stand(words, arg)
+		args[i] = words.Stand(arg)
 		// Stand a setting's name and value apart
 		if setting && args[i] == arg {
-			args[i] = stand(words, name) + "=" + stand(words, value)
+			args[i] = words.Stand(name) + "=" + words.Stand(value)
 		}
 	}
 	return "o3s " + strings.Join(args, " ")
@@ -344,37 +300,19 @@ func (m mapper) command(c menu.Command, a menu.Answers) string {
 // chosen names the placeholder each choice stands as in a command.
 var chosen = map[string]string{"ports": "port", "portsTyped": "port", "for": "duration", "forTyped": "duration", "inject": "site"}
 
-// stand hands back the placeholder a value stands as, a value without one as it is.
-func stand(words []placeholder, v string) string {
-	// Take the placeholder that matches the value
-	if j := slices.IndexFunc(words, func(p placeholder) bool { return p.value == v }); j >= 0 {
-		return "<" + words[j].word + ">"
-	}
-	return v
-}
-
 // word is a placeholder's word, a plain value as it is.
 func word(v string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(v, "<"), ">")
 }
 
-// placeholders are the values from the home and the user's typing, each with the word that stands for it, the
+// placeholders are the values from the user's typing and the home, each with the word that stands for it, the
 // longest value first so a value that holds another stands whole.
-func placeholders(h menu.Home) []placeholder {
-	var out []placeholder
-	add := func(word string, values ...string) {
-		// Take every value once
-		for _, v := range values {
-			// Skip an empty value and one taken already
-			if v != "" && !slices.ContainsFunc(out, func(p placeholder) bool { return p.value == v }) {
-				out = append(out, placeholder{v, word})
-			}
-		}
-	}
+func placeholders(h menu.Home) menu.Words {
+	var out menu.Words
 	// Take every typed line by what it holds
 	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "typed": "name"} {
 		lines, _ := Typed(key)
-		add(word, lines...)
+		out = out.With(word, lines...)
 	}
 	// Take the host every typed repository clones from, which the firewall's line names
 	for _, key := range []string{"repos", "typed"} {
@@ -383,42 +321,139 @@ func placeholders(h menu.Home) []placeholder {
 		for _, line := range lines {
 			// Take the host of a line that reads as a repository
 			if r, err := project.Parse(line); err == nil {
-				add("host", r.Host)
+				out = out.With("host", r.Host)
 			}
 		}
 	}
-	add("value", fixture.Proposal, fixture.SecretValue)
-	add("host", strings.Fields(fixture.NewHost+" "+fixture.OtherWildcard)...)
-	add("flag", fixture.Toggle)
-	add("choice", fixture.Choice)
-	add("text", fixture.Free)
-	add("value", fixture.ChoiceValue, fixture.OtherChoiceValue, fixture.FloatingTag)
-	add("feature", Tool, Other)
-	// Take the home's own values
-	for _, host := range h.Hosts {
-		add("host", host.Name)
+	out = out.With("value", fixture.Proposal, fixture.SecretValue)
+	out = out.With("host", strings.Fields(fixture.NewHost+" "+fixture.OtherWildcard)...)
+	out = out.With("flag", fixture.Toggle)
+	out = out.With("choice", fixture.Choice)
+	out = out.With("text", fixture.Free)
+	out = out.With("value", fixture.ChoiceValue, fixture.OtherChoiceValue, fixture.FloatingTag)
+	out = out.With("feature", Tool, Other)
+	// Take the home's own values after the typed ones
+	for _, x := range menu.HomeWords(h) {
+		out = out.With(x.Word, x.Value)
 	}
-	// Take every secret the home knows, one that holds a value apart, as its detail offers other actions
-	for _, s := range h.Secrets {
-		add(map[bool]string{false: "secret", true: "held-secret"}[s.Set], s.Name)
-	}
-	// Take every feature installed
-	for _, f := range h.Installed {
-		add("feature", f.Package)
-	}
-	// Take every store and the features it offers
-	for _, s := range h.Stores {
-		add("store", s)
-		offers, _, _ := h.Lookup.Peek(s)
-		// Take every feature the store offers, by its package and by its id
-		for _, o := range offers {
-			add("feature", s+"/"+o.ID, o.ID)
+	return out
+}
+
+// MarkMachine marks every screen that shows on no home beside a machine home, such as the browser's, as one that
+// opens on a machine home alone.
+func MarkMachine(states map[string]map[string]Node) {
+	beside := map[string]bool{}
+	// Take the screens of every home beside a machine home
+	for _, h := range Homes() {
+		// Take a home whose machine steps a machine home takes
+		if !h.Home.OnMachine {
+			continue
+		}
+		// Take every screen of the home
+		for id := range states[h.Name] {
+			beside[id] = true
 		}
 	}
-	// Take every project
-	for _, p := range h.Projects {
-		add("repo", p)
+	// Mark every screen the homes beside a machine home lack
+	for _, nodes := range states {
+		// Look at every screen of the state
+		for id, n := range nodes {
+			// Mark a screen of a machine home alone
+			if !beside[id] {
+				n.Opens = menu.Machine
+				nodes[id] = n
+			}
+		}
 	}
-	slices.SortStableFunc(out, func(a, b placeholder) int { return cmp.Compare(len(b.value), len(a.value)) })
+}
+
+// typing reports whether a question takes a line the user types.
+func typing(q menu.Question) bool {
+	return q.Kind == menu.Input || q.Kind == menu.Hidden
+}
+
+// Entry is a way to open the menu at a screen: the path of answers and how the screen opens from it.
+type Entry struct {
+	Path  menu.Answers `json:"path"`
+	Opens string       `json:"opens,omitempty"`
+}
+
+// Index lists for every screen of the map each way that opens the menu there, those that pick more of the home's
+// rows first, so the home's own rows go before the dialogs that make new ones.
+func Index(states map[string]map[string]Node) map[string][]Entry {
+	out := map[string][]Entry{}
+	// Take the screens of every home
+	for _, nodes := range states {
+		// Take every screen's way in
+		for id, n := range nodes {
+			e := Entry{Path: n.Path, Opens: n.Opens}
+			// Keep every way once
+			if !slices.ContainsFunc(out[id], func(x Entry) bool { return fmt.Sprint(x) == fmt.Sprint(e) }) {
+				out[id] = append(out[id], e)
+			}
+		}
+	}
+	// Order every screen's ways
+	for _, entries := range out {
+		slices.SortFunc(entries, func(a, b Entry) int {
+			return cmp.Or(cmp.Compare(rows(b.Path), rows(a.Path)), cmp.Compare(fmt.Sprint(a), fmt.Sprint(b)))
+		})
+	}
+	return out
+}
+
+// rows counts the rows of the home a path picks by placeholder.
+func rows(path menu.Answers) int {
+	n := 0
+	// Count the placeholders of every answer
+	for _, x := range path {
+		// Count a value that stands as a placeholder
+		for _, v := range x.Values {
+			// Count a placeholder
+			if strings.HasPrefix(v, "<") && strings.HasSuffix(v, ">") {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// ShownAt names the screen the menu shows after the answers on the home, as the map names it.
+func ShownAt(h menu.Home, a menu.Answers) string {
+	asked := make([]menu.Question, len(a))
+	// Ask every question the answers give
+	for i := range a {
+		asked[i], _ = menu.Next(h, a[:i])
+	}
+	q, _ := menu.Next(h, a)
+	return placeholders(h).Screen(a, asked, q)
+}
+
+// rowKinds are the words that stand for rows of a home, the ones a replay finds among the home's own.
+var rowKinds = []string{"feature", "held-secret", "host", "repo", "secret", "store"}
+
+// rowWords are the placeholders that stand for rows of a home.
+func rowWords(words menu.Words) menu.Words {
+	var out menu.Words
+	// Keep every word that stands for a row
+	for _, w := range words {
+		// Keep a row's word
+		if slices.Contains(rowKinds, w.Word) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// Rows are the values of every home's rows, which a path names by placeholder alone.
+func Rows() []string {
+	var out []string
+	// Take the rows of every home
+	for _, h := range Homes() {
+		// Take every value that stands for a row
+		for _, w := range rowWords(placeholders(h.Home)) {
+			out = append(out, w.Value)
+		}
+	}
 	return out
 }

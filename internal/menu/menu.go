@@ -199,8 +199,8 @@ func (o Option) Shown() string {
 
 // Answer is what the user gave one question.
 type Answer struct {
-	Key    string
-	Values []string
+	Key    string   `json:"key"`
+	Values []string `json:"values"`
 }
 
 // Answers are the answers given so far, in the order the dialog asked.

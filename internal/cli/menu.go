@@ -66,14 +66,50 @@ func openMenu(ctx context.Context, resume, path []string) error {
 	return restartAs(self, []string{self})
 }
 
-// Menu shows the menu on the program the caller hands it, such as the input, the output and the size of a page that
-// embeds it, running each dialog's commands inside this process, until the user leaves.
-func Menu(ctx context.Context, options ...tea.ProgramOption) error {
+// Page is what a page that embeds the menu hands it: the screen to open at, what hears of every command the menu ran,
+// what tells it the home changed beside it, and the program it runs on.
+type Page struct {
+	// At names the screen of docs/menu.json the menu opens at, with the main menu behind it, and the main menu where
+	// it is empty.
+	At string
+	// Ran hears of every command the menu ran, once it ends.
+	Ran func()
+	// Reread tells the menu the home changed beside it, such as through the page's editor.
+	Reread <-chan struct{}
+	// Options set up the program, such as the input, the output and the size of the page's terminal.
+	Options []tea.ProgramOption
+}
+
+// Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
+// leaves.
+func Menu(ctx context.Context, p Page) error {
 	cats := newCatalogs(ctx)
+	var resume menu.Answers
+	// Follow the map's path to the screen the page names
+	if p.At != "" {
+		var err error
+		resume, err = screenAt(menuHome(ctx, cats), p.At)
+		// Hand back a screen the path fails to reach
+		if err != nil {
+			return err
+		}
+	}
+	runner := InProcess(ctx)
+	run := runner.Run
+	runner.Run = func(args []string, in io.Reader, out, errOut io.Writer) (string, error) {
+		reason, err := run(args, in, out, errOut)
+		// Tell the page of the command that ran
+		if p.Ran != nil {
+			p.Ran()
+		}
+		return reason, err
+	}
 	_, err := tui.Run(ctx, tui.Config{
 		Home:    func() menu.Home { return menuHome(ctx, cats) },
-		Runner:  InProcess(ctx),
-		Options: options,
+		Resume:  resume,
+		Reread:  p.Reread,
+		Runner:  runner,
+		Options: p.Options,
 	})
 	return err
 }
@@ -137,7 +173,7 @@ func (l menuLookup) Updates() ([]menu.Update, error) {
 	}
 	// Name the stack's files and images that change
 	if len(plan.Files) > 0 || len(plan.Images) > 0 {
-		out = append(out, menu.Update{Target: "stack", Name: "stack", Change: words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")})
+		out = append(out, menu.Update{Target: menu.Stack, Name: menu.Stack, Change: words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")})
 	}
 	// Name every feature that moves
 	for _, fc := range plan.Features {

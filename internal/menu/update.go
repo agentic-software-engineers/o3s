@@ -7,8 +7,11 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
-// CLI is the part of an update that names o3s's own binary.
-const CLI = "cli"
+// The parts of an update beside the features: o3s's own binary and the home's stack.
+const (
+	CLI   = "cli"
+	Stack = "stack"
+)
 
 // updateDialog shows every part with a newer version, all of them marked, then the confirmation of the marked ones.
 func updateDialog(h Home, a Answers) (Question, bool) {
@@ -20,8 +23,8 @@ func updateDialog(h Home, a Answers) (Question, bool) {
 	// Show the parts with a newer version first, all of them marked
 	if !a.has("view") {
 		t := Tab{Name: "Update", About: "Newer versions, all chosen.", Empty: "Everything is up to date.", Header: []string{"PART", "CHANGE"}, Multi: true}
-		// Show every part with what changes, marked
-		for _, u := range updates {
+		// Show every part the home runs with what changes, marked
+		for _, u := range runsOf(h, updates) {
 			t.Options = append(t.Options, Option{Value: u.Target, Label: u.Name, Columns: []string{u.Change}})
 			t.Marked = append(t.Marked, u.Target)
 		}
@@ -34,13 +37,23 @@ func updateDialog(h Home, a Answers) (Question, bool) {
 	}
 	var lines []string
 	// Show every marked part with what changes
-	for _, u := range updates {
+	for _, u := range runsOf(h, updates) {
 		// Take a marked part
 		if strings.Contains(" "+strings.Join(marked, " ")+" ", " "+u.Target+" ") {
 			lines = append(lines, "~ "+u.Name+"   "+u.Change)
 		}
 	}
 	return ask(a, apply(lines, "Updates "+words.Count(len(lines), "part", "parts"), false))
+}
+
+// runsOf are the updates of the parts the home runs: every part on a machine, and the features alone in a home whose
+// VM a machine home runs, which runs neither a cli to replace nor a stack.
+func runsOf(h Home, updates []Update) []Update {
+	// Offer every part a home on a machine runs
+	if !h.OnMachine {
+		return updates
+	}
+	return slices.DeleteFunc(slices.Clone(updates), func(u Update) bool { return u.Target == CLI || u.Target == Stack })
 }
 
 // updatePlan brings the marked parts up to date, and opens the menu again on the new binary where the cli is among
