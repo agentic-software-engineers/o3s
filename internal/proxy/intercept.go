@@ -194,7 +194,8 @@ func (p *Proxy) injector(t tunnelTo, sec Secret) (http.Handler, func()) {
 
 // transportFor hands back the transports that carry a tunnel's requests to the host, with what lets go of their
 // connections. A secret shown as the client certificate gets transports of its own that show it, and a secret that
-// holds no certificate with its key fails every request, naming the secret.
+// holds no certificate with its key fails every request, naming the secret. The transports keep no session cache, so a
+// TLS session stays with the identity that opened it.
 func (p *Proxy) transportFor(sec Secret) (http.RoundTripper, func()) {
 	// Share the proxy's transports for a secret that goes into requests
 	if !slices.Contains(sec.Sites, Cert) {
