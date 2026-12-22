@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
@@ -25,7 +26,7 @@ const onMachine = "Left to a machine home: "
 type filesAlone struct{}
 
 func (filesAlone) Engine() string                                 { return homes.Browser }
-func (filesAlone) Check() error                                   { return vm.ErrOnMachine }
+func (filesAlone) Needs() []need.Need                             { return []need.Need{{Name: "engine", Err: vm.ErrOnMachine}} }
 func (filesAlone) Create(context.Context, vm.Machine) error       { return vm.ErrOnMachine }
 func (filesAlone) Start(context.Context, string) error            { return vm.ErrOnMachine }
 func (filesAlone) Stop(context.Context, string) error             { return vm.ErrOnMachine }

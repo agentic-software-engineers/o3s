@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -228,5 +229,31 @@ func TestSaveKeepsAHomeFromTheHost(t *testing.T) {
 	// Require the home back as one from its host
 	if err != nil || loadErr != nil || got != want {
 		t.Errorf("Save() = %v, Load() = %+v, %v, want %+v", err, got, loadErr, want)
+	}
+}
+
+// A folder's name turns into the name of a home: lowercase, each run of other characters a dash, led by a letter or
+// digit, at most 32 characters, and empty where nothing of it is left.
+func TestNameFromTurnsAFolderIntoAName(t *testing.T) {
+	tests := []struct{ folder, want string }{
+		{"my-app", "my-app"},
+		{"My App", "my-app"},
+		{"web_site.v2", "web_site-v2"},
+		{".dotfiles", "dotfiles"},
+		{"--draft--", "draft"},
+		{"ünïcode", "n-code"},
+		{strings.Repeat("a", 40), strings.Repeat("a", 32)},
+		{strings.Repeat("a", 31) + " b", strings.Repeat("a", 31)},
+		{"...", ""},
+		{"", ""},
+	}
+	// Turn every folder's name
+	for _, tt := range tests {
+		got := homes.NameFrom(tt.folder)
+
+		// Report a name that differs, or one outside the rules
+		if got != tt.want || got != "" && !homes.ValidName(got) {
+			t.Errorf("NameFrom(%q) = %q, want %q", tt.folder, got, tt.want)
+		}
 	}
 }

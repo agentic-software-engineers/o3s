@@ -1,5 +1,5 @@
 ──── do
-o3s  home o3s
+o3s  ~/o3s
 
 
 What do you want to do?
@@ -8,11 +8,45 @@ What do you want to do?
 
 ↑/↓ navigate · type to search · enter select · esc quit
 
-──── apply
-o3s  home o3s
+──── homeName
+o3s  ~/o3s
 init
 
-Creates the o3s home o3s, inside its own VM
+Name
+The name the home goes by. It starts as this folder's name.
+❯ o3s
+
+enter continue · esc cancel
+
+──── where
+o3s  ~/o3s
+init / dev
+
+Where does the home run?
+❯ VM home   recommended
+    ● /dev/kvm
+  Process home
+
+  The VM home runs the cage on a kernel of its own.
+
+↑/↓ navigate · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+init / dev / VM home
+
+Creates the o3s home dev, inside its own VM
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+init / dev / Process home
+
+Creates the o3s home dev, on this machine's kernel
 Apply?
 ❯ 1. Yes
   2. No
@@ -20,7 +54,7 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── view
-o3s  home o3s
+o3s  ~/o3s
 secret
 
 Values the proxy injects. The cage never sees them.
@@ -35,7 +69,7 @@ Values the proxy injects. The cage never sees them.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── name
-o3s  home o3s
+o3s  ~/o3s
 secret / Add a secret
 
 Name
@@ -46,7 +80,7 @@ e.g. GH_TOKEN
 enter continue · esc cancel
 
 ──── value
-o3s  home o3s
+o3s  ~/o3s
 secret / Add a secret / NEW_TOKEN
 
 Value for NEW_TOKEN
@@ -55,7 +89,7 @@ Value for NEW_TOKEN
 enter continue · esc cancel
 
 ──── action
-o3s  home o3s
+o3s  ~/o3s
 secret / EXAMPLE_TOKEN
 
 EXAMPLE_TOKEN
@@ -69,7 +103,7 @@ EXAMPLE_TOKEN
 ↑/↓ navigate · enter select · esc back
 
 ──── value
-o3s  home o3s
+o3s  ~/o3s
 secret / EXAMPLE_TOKEN / Set a value
 
 Value for EXAMPLE_TOKEN
@@ -78,7 +112,7 @@ Value for EXAMPLE_TOKEN
 enter continue · esc cancel
 
 ──── action
-o3s  home o3s
+o3s  ~/o3s
 secret / OTHER_TOKEN
 
 OTHER_TOKEN
@@ -93,7 +127,7 @@ OTHER_TOKEN
 ↑/↓ navigate · enter select · esc back
 
 ──── value
-o3s  home o3s
+o3s  ~/o3s
 secret / OTHER_TOKEN / Replace the value
 
 Value for OTHER_TOKEN
@@ -102,7 +136,7 @@ Value for OTHER_TOKEN
 enter continue · esc cancel
 
 ──── apply
-o3s  home o3s
+o3s  ~/o3s
 secret / OTHER_TOKEN / Replace the value / ***
 
 ~ OTHER_TOKEN: value replaced
@@ -115,7 +149,7 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  home o3s
+o3s  ~/o3s
 secret / OTHER_TOKEN / Remove
 
 - OTHER_TOKEN

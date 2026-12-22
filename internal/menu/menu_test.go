@@ -10,6 +10,8 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -403,15 +405,21 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	// Check the dialogs outside a home
 	dialogs{
 		{
-			"a new home inside its VM, after its confirmation",
-			[][]string{{"init"}, {yes}},
-			[]string{"do", "apply"},
-			[]Command{{Args: []string{"init", "--yes"}}},
+			"a new home inside its VM, after its name and its confirmation",
+			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {yes}},
+			[]string{"do", "homeName", "where", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}},
+		},
+		{
+			"a new home on this machine's kernel, on the real terminal",
+			[][]string{{"init"}, {fixture.HomeName}, {InProcess}, {yes}},
+			[]string{"do", "homeName", "where", "apply"},
+			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName}, Terminal: true}},
 		},
 		{
 			"declining a new home",
-			[][]string{{"init"}, {"no"}},
-			[]string{"do", "apply"},
+			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {"no"}},
+			[]string{"do", "homeName", "where", "apply"},
 			nil,
 		},
 	}.check(t, Home{Dir: aHome.Dir})
@@ -624,23 +632,82 @@ func TestAllowLinesLineUp(t *testing.T) {
 	}
 }
 
-// A new home whose VM a machine runs is named as one whose files the menu keeps, with its VM left to that machine.
-func TestInitNamesWhereAHomeOnAMachineRuns(t *testing.T) {
-	tests := []struct {
-		name string
-		h    Home
-		want string
-	}{
-		{"a home in its VM", Home{Name: fixture.HomeName}, "Creates the o3s home " + fixture.HomeName + ", inside its own VM"},
-		{"a home whose VM a machine runs", Home{Name: fixture.HomeName, OnMachine: true}, "Creates the o3s home " + fixture.HomeName + ", its files kept here and its VM left to a machine home"},
+// A new home's name starts as the one the menu offers, and turns away a name outside the rules or one a home on this
+// machine goes by.
+func TestInitAsksANewHomesName(t *testing.T) {
+	h := Home{Name: fixture.HomeName, Homes: []string{homes.Default}}
+
+	q, _ := Next(h, Answers{}.With("do", []string{"init"}))
+
+	// Require the offered name
+	if q.Key != "homeName" || q.Kind != Input || !slices.Equal(q.Default, []string{fixture.HomeName}) {
+		t.Fatalf("first question = %q %v %v, want homeName offering %q", q.Key, q.Kind, q.Default, fixture.HomeName)
 	}
-	// Check every kind of home
+	// Require a free name taken quietly
+	if says, err := q.Check(fixture.HomeName); err != nil || says != "" {
+		t.Errorf("Check(%q) = %q, %v, want it taken quietly", fixture.HomeName, says, err)
+	}
+	// Require a name a home goes by turned away, naming it
+	if _, err := q.Check(homes.Default); err == nil || !strings.Contains(err.Error(), homes.Default) {
+		t.Errorf("Check(%q) = %v, want it turned away by name", homes.Default, err)
+	}
+	// Require a name outside the rules turned away
+	if _, err := q.Check("Not A Name"); err == nil {
+		t.Error("Check(\"Not A Name\") = nil, want it turned away")
+	}
+}
+
+// Where a new home runs is offered with what this machine has for each place, the VM recommended, and the browser home
+// recommended where the menu runs in the browser.
+func TestInitOffersWhereANewHomeRuns(t *testing.T) {
+	vm := []need.Need{{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}}
+	tests := []struct {
+		name        string
+		h           Home
+		values      []string
+		recommended string
+	}{
+		{"on a machine", Home{Name: fixture.HomeName, VMNeeds: vm}, []string{InVM, InProcess}, InVM},
+		{"in the browser", Home{Name: fixture.HomeName, VMNeeds: vm, OnMachine: true}, []string{InVM, InProcess, InBrowser}, InBrowser},
+	}
+	// Check every place the menu runs in
 	for _, tt := range tests {
-		q, _ := Next(tt.h, Answers{}.With("do", []string{"init"}))
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}))
+
+		var values, badged []string
+		// Gather every place and the one the badge marks
+		for _, o := range q.Options {
+			values = append(values, o.Value)
+			// Note the place the badge marks
+			if o.Badge != "" {
+				badged = append(badged, o.Value)
+			}
+		}
+		// Require the places, the recommended one marked and the cursor on it
+		if q.Kind != Checklist || !slices.Equal(values, tt.values) || !slices.Equal(badged, []string{tt.recommended}) || !slices.Equal(q.Default, []string{tt.recommended}) {
+			t.Errorf("%s: places = %v marked %v from %v, want %v marked %s", tt.name, values, badged, q.Default, tt.values, tt.recommended)
+		}
+		// Require the VM's needs as the machine has them
+		if !slices.Equal(q.Options[0].Needs, vm) {
+			t.Errorf("%s: VM needs = %+v, want %+v", tt.name, q.Options[0].Needs, vm)
+		}
+	}
+}
+
+// The confirmation names the new home and where it runs.
+func TestInitNamesWhereTheNewHomeRuns(t *testing.T) {
+	want := map[string]string{
+		InVM:      "Creates the o3s home " + fixture.HomeName + ", inside its own VM",
+		InProcess: "Creates the o3s home " + fixture.HomeName + ", on this machine's kernel",
+		InBrowser: "Creates the o3s home " + fixture.HomeName + ", its files kept here and its VM left to a machine home",
+	}
+	// Check every place
+	for where, summary := range want {
+		q, _ := Next(Home{Name: homes.Default}, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{where}))
 
 		// Report a summary that differs
-		if q.Summary != tt.want {
-			t.Errorf("%s: summary = %q, want %q", tt.name, q.Summary, tt.want)
+		if q.Summary != summary {
+			t.Errorf("%s: summary = %q, want %q", where, q.Summary, summary)
 		}
 	}
 }

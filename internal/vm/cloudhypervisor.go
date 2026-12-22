@@ -21,6 +21,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -74,13 +75,14 @@ var _ Driver = CloudHypervisor{}
 // Engine names the engine homes record for this driver.
 func (CloudHypervisor) Engine() string { return homes.CloudHypervisor }
 
-// Check names what this host lacks to run the VMs: KVM open to the user.
-func (CloudHypervisor) Check() error {
-	// Name KVM where the user lacks it
+// Needs names what this host needs to run the VMs: KVM open to the user.
+func (CloudHypervisor) Needs() []need.Need {
+	kvm := need.Need{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}
+	// Name the fix where the user lacks KVM
 	if unix.Access("/dev/kvm", unix.R_OK|unix.W_OK) != nil {
-		return ErrNoKVM
+		kvm = need.Need{Name: "/dev/kvm", Says: "fix: sudo usermod -aG kvm $USER, then log in again", Err: ErrNoKVM}
 	}
-	return nil
+	return []need.Need{kvm}
 }
 
 // Vsock is the host side of the VM's vsock device, in the VM's folder.

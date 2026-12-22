@@ -95,6 +95,26 @@ func ValidName(s string) bool {
 	return len(s) <= maxName && name.MatchString(s)
 }
 
+// NameFrom turns a folder's name into the name of a home: lowercase, each run of other characters a dash, led by a
+// letter or a digit, and at most 32 characters, empty where nothing of the name is left.
+func NameFrom(folder string) string {
+	var b strings.Builder
+	// Keep each character a name takes, and a dash for each run of others
+	for _, r := range strings.ToLower(folder) {
+		// Keep a letter, a digit, an underscore or a dash as it is
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			b.WriteRune(r)
+			continue
+		}
+		// Stand one dash for a run of other characters
+		if !strings.HasSuffix(b.String(), "-") {
+			b.WriteByte('-')
+		}
+	}
+	n := strings.Trim(b.String(), "-_")
+	return strings.TrimRight(n[:min(len(n), maxName)], "-")
+}
+
 // Save records a home, in a state folder open to its owner alone.
 func Save(r Record) error {
 	dir := paths.Home(r.Name)

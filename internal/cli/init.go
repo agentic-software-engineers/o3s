@@ -52,9 +52,10 @@ func newInit() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Ask a new home at a terminal how it isolates the cage, in the menu's own dialog, where the flags leave it open
+			// Ask a new home at a terminal its name and where it runs, in the menu's own dialog, where the flags leave it
+			// open, the name the user gives offered first
 			if isNew && !guest && !skipVM && !yes && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout()) {
-				homeName = r.Name
+				homeName = cmp.Or(name, homeName)
 				return openMenu(cmd.Context(), nil, []string{"init"})
 			}
 			// Give a new home on this machine its folder in the user's home folder, named as its stack
@@ -186,7 +187,7 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 	if err != nil {
 		return err
 	}
-	checked := m.d.Check()
+	checked := vm.Check(m.d)
 	// Hand back a machine that lacks what runs the VM, before anything is written or downloads
 	if checked != nil && !errors.Is(checked, vm.ErrOnMachine) {
 		return checked
@@ -589,7 +590,7 @@ func appArmorProfile(cmd *cobra.Command, dir string) (string, error) {
 	}
 	// Refuse a cage Docker would start unconfined by its profile
 	if !confines {
-		return "", fmt.Errorf("the cage's profile %s needs AppArmor, but Docker reports it unavailable, so enable AppArmor on the daemon host or set \"appArmorProfile\": %q in %s", config.CageProfile, config.Unconfined, config.File)
+		return "", host.NoConfinement(cmd.Context())
 	}
 	return config.CageProfile, nil
 }

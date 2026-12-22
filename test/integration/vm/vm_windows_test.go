@@ -45,7 +45,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
 	keepingTheVMsLogs(t, name)
-	checkErr := d.Check()
+	checkErr := vm.Check(d)
 	created := time.Now()
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {

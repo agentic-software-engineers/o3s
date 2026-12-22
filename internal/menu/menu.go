@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -35,7 +36,12 @@ type Home struct {
 	Stack []Fact
 	// Projects are the projects the workspace lists, as host/owner/name.
 	Projects []string
-	Lookup   Lookup
+	// Homes are the names of the homes this machine keeps, which a new home's name stays apart from.
+	Homes []string
+	// VMNeeds and ProcessNeeds are what a new home needs from this machine to run in its VM or on this machine's
+	// kernel.
+	VMNeeds, ProcessNeeds []need.Need
+	Lookup                Lookup
 }
 
 // Installed is a feature the cage installs, with the tag it follows and the options it sets.
@@ -107,6 +113,9 @@ const (
 	Confirm
 	// View shows a group's tabs and takes the tab with the row or the key the user picks in it.
 	View
+	// Checklist takes one of the options whose needs the machine meets, each option unfolding its needs where the
+	// cursor rests on it.
+	Checklist
 )
 
 // Question is one step of a dialog.
@@ -187,6 +196,10 @@ type Option struct {
 	Columns []string
 	// Detail says in a line below the option what it is.
 	Detail string
+	// Badge marks the option beside its label, lit.
+	Badge string
+	// Needs are what the machine needs for the option, each met or missing, which a checklist unfolds below it.
+	Needs []need.Need
 }
 
 // Shown is how an option shows, its label or else its value.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 )
 
 // Path is one way through the menu: the questions it asks, the answers it takes, and the commands it ends in. A stuck
@@ -28,6 +29,7 @@ var typed = map[string][]string{
 	"hosts":      {fixture.NewHost + " " + fixture.OtherWildcard},
 	"portsTyped": {strconv.Itoa(fixture.OtherPort) + ", " + strconv.Itoa(fixture.Port)},
 	"forTyped":   {fixture.Duration},
+	"homeName":   {fixture.HomeName},
 	"secretName": {fixture.NewSecret},
 	"name":       {fixture.NewSecret},
 	"store":      {fixture.AbsentStore},
@@ -121,6 +123,14 @@ func Answers(q menu.Question) ([][]string, error) {
 		// Pick every option
 		for _, o := range q.Options {
 			out = append(out, []string{o.Value})
+		}
+	case menu.Checklist:
+		// Pick every option whose needs the machine meets
+		for _, o := range q.Options {
+			// Pick an option the machine runs
+			if need.Missing(o.Needs) == nil {
+				out = append(out, []string{o.Value})
+			}
 		}
 	case menu.Multi:
 		all := make([]string, len(q.Options))
@@ -303,7 +313,7 @@ func marks(c menu.Command) string {
 func Label(q menu.Question, values []string) string {
 	// Show the answer by the kind of question
 	switch q.Kind {
-	case menu.Select, menu.Multi:
+	case menu.Select, menu.Multi, menu.Checklist:
 		return strings.Join(shown(q.Options, values), ", ")
 	case menu.Hidden:
 		return "***"

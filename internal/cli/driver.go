@@ -38,7 +38,7 @@ func leftToMachine(engine string) error {
 	if !ok {
 		return nil
 	}
-	err := d.Check()
+	err := vm.Check(d)
 	// Name a driver that leaves the VM to a machine home, and nothing else
 	if errors.Is(err, vm.ErrOnMachine) {
 		return err

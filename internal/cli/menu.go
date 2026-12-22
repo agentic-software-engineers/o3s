@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
@@ -255,9 +257,9 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	lookup := menuLookup{ctx: ctx, r: &registry.Resolver{}, cats: cats}
 	now := time.Now()
 	r, err := currentHome()
-	// Offer a new home under the name --home gives, or the default, where none stands, made by this system's own driver
+	// Offer a new home where none stands, made by this system's own driver
 	if err != nil {
-		return menu.Home{Name: cmp.Or(homeName, homes.Default), Lookup: lookup, Now: now, OnMachine: leftToMachine(vm.Native{}.Engine()) != nil}
+		return freshHome(ctx, lookup, now)
 	}
 	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil}
 	// Show the folder of a home the user's own folder holds, and keep the one o3s keeps a VM home's files in out of view
@@ -297,6 +299,27 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		}
 	}
 	h.Secrets = menuSecrets(h.Hosts)
+	return h
+}
+
+// freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
+// is, else as the default, beside the folder it runs in, with what this machine has to run it in its VM or on its
+// own kernel.
+func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home {
+	dir, _ := os.Getwd()
+	native := vm.Native{}
+	h := menu.Home{
+		Name: cmp.Or(homeName, homes.NameFrom(filepath.Base(dir)), homes.Default), Dir: dir, Lookup: lookup, Now: now,
+		OnMachine: leftToMachine(native.Engine()) != nil, VMNeeds: native.Needs(), ProcessNeeds: host.AwayNeeds(),
+	}
+	// Read what this machine's Docker has where the stack may run on it
+	if !h.OnMachine {
+		h.ProcessNeeds = host.ProcessNeeds(ctx)
+	}
+	// Keep every home this machine keeps apart from the new one's name
+	for _, r := range homes.List() {
+		h.Homes = append(h.Homes, r.Name)
+	}
 	return h
 }
 
