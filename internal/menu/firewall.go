@@ -226,7 +226,7 @@ func allowArgs(a Answers, hosts []string) []string {
 	// Name the secret and where it goes, or take a host's secret off where the user drops it
 	switch s := chosenSecret(a); {
 	case s != "":
-		args = append(args, "--secret", s, "--inject", strings.Join(a.all("inject"), ","))
+		args = append(args, "--secret", s, "--inject", strings.Join(chosenInject(a), ","))
 	case a.get("secret") == none && a.get("action") == changeSecret:
 		args = append(args, "--secret", config.WithoutSecret)
 	}
@@ -294,7 +294,7 @@ func allowLines(h Home, a Answers, hosts []string) []string {
 		// Name the secret the host carries, or that it goes bare where its secret changes
 		switch s := chosenSecret(a); {
 		case s != "":
-			line += "   " + s + " in " + strings.Join(a.all("inject"), ", ")
+			line += "   " + carries(s, a)
 		case a.get("secret") == none && a.get("action") == changeSecret:
 			line += "   no secret"
 		}
@@ -452,7 +452,33 @@ func waits(h Home, secret string) bool {
 	return secret != "" && !slices.ContainsFunc(h.Secrets, func(s Secret) bool { return s.Name == secret && s.Set })
 }
 
-// injectQuestion asks where the proxy puts a secret in a host's requests, the header from the start.
+// chosenInject hands back the sites the user picked for a secret, the client certificate alone where the user picked
+// it, as it takes the place of the sites of a request.
+func chosenInject(a Answers) []string {
+	// Keep the client certificate alone
+	if slices.Contains(a.all("inject"), config.Cert) {
+		return []string{config.Cert}
+	}
+	return a.all("inject")
+}
+
+// carries says how a host carries the secret: in the sites of a request, or as the client certificate.
+func carries(secret string, a Answers) string {
+	sites := chosenInject(a)
+	// Name the client certificate, which fills no site of a request
+	if slices.Contains(sites, config.Cert) {
+		return secret + " as the client certificate"
+	}
+	return secret + " in " + strings.Join(sites, ", ")
+}
+
+// injectQuestion asks where the proxy puts a secret in a host's requests, or whether it shows the secret as the client
+// certificate, the header from the start.
 func injectQuestion() Question {
-	return Question{Key: "inject", Kind: Multi, Title: "Where the secret goes", Role: "Injection", Options: []Option{{Value: "header"}, {Value: "query"}, {Value: "body"}}, Default: []string{"header"}}
+	return Question{Key: "inject", Kind: Multi, Title: "Where the secret goes", Role: "Injection", Options: []Option{
+		{Value: "header", Detail: "In a request header."},
+		{Value: "query", Detail: "In the query of the address."},
+		{Value: "body", Detail: "In the request body."},
+		{Value: config.Cert, Detail: "As the client certificate in place of the other sites, from a secret that holds it with its key in PEM form."},
+	}, Default: []string{"header"}}
 }

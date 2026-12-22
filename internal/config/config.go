@@ -133,6 +133,9 @@ type NeededBy struct {
 	Run []string `json:"run,omitempty"`
 }
 
+// Cert is the inject site that shows a host's secret, a client certificate with its key in PEM form, to the host.
+const Cert = "cert"
+
 // The words firewall add takes to open a host for good and to take its secret off.
 const (
 	OpenForGood   = "good"

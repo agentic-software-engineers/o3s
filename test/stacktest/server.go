@@ -40,6 +40,19 @@ var systemBundles = []string{
 // The machine has to hold the address and resolve every name to it, as a CI step sets up on the runner.
 func ATestServer(tb testing.TB, address string, port int, names ...string) ([]byte, int) {
 	tb.Helper()
+	return aTestServer(tb, nil, address, port, names)
+}
+
+// AClientCertTestServer serves the suite's test hosts as ATestServer does, and takes a connection only from a client
+// that shows a certificate the pool trusts.
+func AClientCertTestServer(tb testing.TB, clients *x509.CertPool, address string, port int, names ...string) ([]byte, int) {
+	tb.Helper()
+	return aTestServer(tb, clients, address, port, names)
+}
+
+// aTestServer serves the suite's test hosts, asking every client for a certificate the pool trusts where it holds one.
+func aTestServer(tb testing.TB, clients *x509.CertPool, address string, port int, names []string) ([]byte, int) {
+	tb.Helper()
 	ca, _ := certtest.CA(tb)
 	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Certificate[0]})
 	trustBeside(tb, caPEM)
@@ -57,6 +70,11 @@ func ATestServer(tb testing.TB, address string, port int, names ...string) ([]by
 			NextProtos:   []string{"h2", "http/1.1"},
 			MinVersion:   tls.VersionTLS12,
 		},
+	}
+	// Ask every client for a certificate the pool trusts
+	if clients != nil {
+		srv.TLSConfig.ClientAuth = tls.RequireAndVerifyClientCert
+		srv.TLSConfig.ClientCAs = clients
 	}
 	done := make(chan struct{})
 	go func() {

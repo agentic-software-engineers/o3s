@@ -346,8 +346,10 @@ o3s  ~/o3s
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -395,10 +397,24 @@ Apply?
 
 ──── apply
 o3s  ~/o3s
-…xample.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body
+… a host / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert
 
-+ new.example.net:443   EXAMPLE_TOKEN in header, query, body
-+ *.example.org:443     EXAMPLE_TOKEN in header, query, body
++ new.example.net:443   EXAMPLE_TOKEN as the client certificate
++ *.example.org:443     EXAMPLE_TOKEN as the client certificate
+
+Allows new.example.net and every name below example.org for good
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+….net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert
+
++ new.example.net:443   EXAMPLE_TOKEN as the client certificate
++ *.example.org:443     EXAMPLE_TOKEN as the client certificate
 
 Allows new.example.net and every name below example.org for good
 Apply?
@@ -413,8 +429,10 @@ o3s  ~/o3s
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -459,8 +477,10 @@ o3s  ~/o3s
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -830,8 +850,10 @@ firewall / example.com / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -876,9 +898,22 @@ Apply?
 
 ──── apply
 o3s  ~/o3s
-firewall / example.com / Change secret / EXAMPLE_TOKEN / header, query, body
+firewall / example.com / Change secret / EXAMPLE_TOKEN / cert
 
-~ example.com:22,443   EXAMPLE_TOKEN in header, query, body
+~ example.com:22,443   EXAMPLE_TOKEN as the client certificate
+
+Changes example.com
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+…ewall / example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+~ example.com:22,443   EXAMPLE_TOKEN as the client certificate
 
 Changes example.com
 Apply?
@@ -893,8 +928,10 @@ firewall / example.com / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -938,8 +975,10 @@ firewall / example.com / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1156,8 +1195,10 @@ firewall / api.example.com / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1202,9 +1243,22 @@ Apply?
 
 ──── apply
 o3s  ~/o3s
-firewall / api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body
+firewall / api.example.com / Change secret / EXAMPLE_TOKEN / cert
 
-~ api.example.com:443   EXAMPLE_TOKEN in header, query, body
+~ api.example.com:443   EXAMPLE_TOKEN as the client certificate
+
+Changes api.example.com
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+…l / api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+~ api.example.com:443   EXAMPLE_TOKEN as the client certificate
 
 Changes api.example.com
 Apply?
@@ -1219,8 +1273,10 @@ firewall / api.example.com / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1264,8 +1320,10 @@ firewall / api.example.com / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1482,8 +1540,10 @@ firewall / example.net / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1528,9 +1588,22 @@ Apply?
 
 ──── apply
 o3s  ~/o3s
-firewall / example.net / Change secret / EXAMPLE_TOKEN / header, query, body
+firewall / example.net / Change secret / EXAMPLE_TOKEN / cert
 
-~ example.net:443   EXAMPLE_TOKEN in header, query, body
+~ example.net:443   EXAMPLE_TOKEN as the client certificate
+
+Changes example.net
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+…ewall / example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+~ example.net:443   EXAMPLE_TOKEN as the client certificate
 
 Changes example.net
 Apply?
@@ -1545,8 +1618,10 @@ firewall / example.net / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1590,8 +1665,10 @@ firewall / example.net / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1807,8 +1884,10 @@ firewall / example.org / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1853,9 +1932,22 @@ Apply?
 
 ──── apply
 o3s  ~/o3s
-firewall / example.org / Change secret / EXAMPLE_TOKEN / header, query, body
+firewall / example.org / Change secret / EXAMPLE_TOKEN / cert
 
-~ example.org:443   EXAMPLE_TOKEN in header, query, body
+~ example.org:443   EXAMPLE_TOKEN as the client certificate
+
+Changes example.org
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+…ewall / example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+~ example.org:443   EXAMPLE_TOKEN as the client certificate
 
 Changes example.org
 Apply?
@@ -1870,8 +1962,10 @@ firewall / example.org / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -1915,8 +2009,10 @@ firewall / example.org / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -2050,8 +2146,10 @@ secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -2096,9 +2194,22 @@ Apply?
 
 ──── apply
 o3s  ~/o3s
-…cret / NEW_TOKEN / *** / Yes, choose a host / example.com / header, query, body
+…cret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com / cert
 
-~ example.com: NEW_TOKEN in header, query, body
+~ example.com: NEW_TOKEN as the client certificate
+
+Binds NEW_TOKEN to example.com
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  ~/o3s
+… NEW_TOKEN / *** / Yes, choose a host / example.com / header, query, body, cert
+
+~ example.com: NEW_TOKEN as the client certificate
 
 Binds NEW_TOKEN to example.com
 Apply?
@@ -2113,8 +2224,10 @@ secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / api.example.com
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -2137,8 +2250,10 @@ secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.net
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 
@@ -2161,8 +2276,10 @@ secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.org
 
 Where the secret goes
 ❯ [x] header
+        In a request header.
   [ ] query
   [ ] body
+  [ ] cert
 
 ↑/↓ navigate · space toggle · enter continue · esc back
 

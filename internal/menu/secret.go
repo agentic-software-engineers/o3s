@@ -112,7 +112,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		return injectQuestion(), false
 	}
 	host, _ := (&config.Config{Hosts: h.Hosts}).Find(a.get("host"))
-	line := "~ " + host.Name + ": " + name + " in " + strings.Join(a.all("inject"), ", ")
+	line := "~ " + host.Name + ": " + carries(name, a)
 	// Name a secret the binding replaces
 	if host.Secret != "" && host.Secret != name {
 		line += ", replacing " + host.Secret
@@ -134,7 +134,7 @@ func secretPlan(a Answers) []Command {
 		cmds := []Command{{Args: []string{"secret", "add", name, "--no-bind-hint"}, Stdin: &value}}
 		// Bind the secret to the host the user chose, where the user agreed
 		if a.get("bind") == yes && confirmed(a) {
-			cmds = append(cmds, Command{Args: []string{"firewall", "add", a.get("host"), "--secret", name, "--inject", strings.Join(a.all("inject"), ","), "--yes"}})
+			cmds = append(cmds, Command{Args: []string{"firewall", "add", a.get("host"), "--secret", name, "--inject", strings.Join(chosenInject(a), ","), "--yes"}})
 		}
 		return cmds
 	}

@@ -115,13 +115,57 @@ func TestSetAppendsANewName(t *testing.T) {
 	}
 }
 
+// Setting a value that spans lines, such as a certificate with its key, writes it on one double-quoted line with its
+// breaks, backslashes and quotes escaped, and reads it back whole with Windows line ends made plain.
+func TestSetKeepsAValueThatSpansLinesOnOneLine(t *testing.T) {
+	path := aSecretsFile(t, header)
+	s := load(t, path)
+
+	_, err := s.Set(fixture.Secret, "a\r\nb\\c\"d\n")
+
+	// Stop when the value is turned away
+	if err != nil {
+		t.Fatalf("Set(%s) = %v", fixture.Secret, err)
+	}
+	// Require one escaped line
+	if diff := cmp.Diff(header+fixture.Secret+`="a\nb\\c\"d"`+"\n", s.String()); diff != "" {
+		t.Errorf("Set(%s) file (-want +got):\n%s", fixture.Secret, diff)
+	}
+	// Stop when the file stays unwritten
+	if err := s.Save(path); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	got, ok := load(t, path).Value(fixture.Secret)
+	// Require the value back as it was given, trimmed and with plain line ends
+	if !ok || got != "a\nb\\c\"d" {
+		t.Errorf("Value(%s) = %q, %v, want %q, true", fixture.Secret, got, ok, "a\nb\\c\"d")
+	}
+}
+
+// A double-quoted value reads its escapes, an unknown escape stays as written, and a single-quoted value stays as written.
+func TestValueReadsQuotesLikeADotenvFile(t *testing.T) {
+	path := aSecretsFile(t, header+fmt.Sprintf("%s=\"a\\nb\\qc\"\n%s='a\\nb'\n", fixture.Secret, fixture.OtherSecret))
+	s := load(t, path)
+
+	double, _ := s.Value(fixture.Secret)
+	single, _ := s.Value(fixture.OtherSecret)
+
+	// Require the line break read and the unknown escape kept
+	if double != "a\nb\\qc" {
+		t.Errorf("Value(%s) = %q, want %q", fixture.Secret, double, "a\nb\\qc")
+	}
+	// Require the single-quoted value as written
+	if single != `a\nb` {
+		t.Errorf("Value(%s) = %q, want %q", fixture.OtherSecret, single, `a\nb`)
+	}
+}
+
 // Setting a value the proxy would refuse, or a name outside the rules, is turned away.
 func TestSetTurnsAwayWhatTheProxyRefuses(t *testing.T) {
 	tests := []struct {
 		name, secret, value string
 	}{
 		{name: "empty value", secret: fixture.Secret, value: "  "},
-		{name: "line break", secret: fixture.Secret, value: "a\nb"},
 		{name: "carriage return", secret: fixture.Secret, value: "a\rb"},
 		{name: "lowercase name", secret: strings.ToLower(fixture.Secret), value: fixture.SecretValue},
 	}

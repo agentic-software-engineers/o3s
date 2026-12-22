@@ -109,6 +109,8 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		"unknown inject site":    {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cookie"}},
 		"inject with a secret":   {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"header", "body"}},
 		"inject alone":           {Name: fixture.Subdomain, Inject: []string{"header"}},
+		"cert as the secret":     {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cert"}},
+		"cert beside a site":     {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cert", "header"}},
 	}
 	// Hand every change to o3s and to the schema
 	for name, ch := range changes {
