@@ -7,7 +7,7 @@
     "validate": "likec4 validate --max-warnings 0 likec4/light && likec4 validate --max-warnings 0 likec4/dark"
   },
   "devDependencies": {
-    "@agentic-software-engineers/elements": "0.5.6",
+    "@agentic-software-engineers/elements": "0.5.7",
     "likec4": "1.62.0"
   }
 }
