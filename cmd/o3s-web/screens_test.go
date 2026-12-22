@@ -192,11 +192,30 @@ func (term *terminal) reached(before, trail string) (string, bool) {
 		now = term.card()
 		lines := strings.Split(ansi.Strip(now), "\n")
 		// Hand back a new screen that shows the trail with no work under way
-		if now != before && len(lines) > 1 && lines[1] == trail && !strings.Contains(now, "Working…") {
+		if now != before && showsTrail(trailOf(lines), trail) && !strings.Contains(now, "Working…") {
 			return now, true
 		}
 	}
 	return now, false
+}
+
+// trailRow is the row of the masthead that carries the trail beside the wordmark's foot.
+const trailRow = 3
+
+// trailOf reads the trail of a screen from beside the wordmark, past the gap that follows its foot.
+func trailOf(lines []string) string {
+	// Read no trail off a screen too short to hold the masthead
+	if len(lines) <= trailRow {
+		return ""
+	}
+	_, trail, _ := strings.Cut(strings.TrimRight(lines[trailRow], " "), "  ")
+	return trail
+}
+
+// showsTrail reports whether a screen shows the trail, whole or cut at its start to the room beside the wordmark.
+func showsTrail(shown, trail string) bool {
+	end, cut := strings.CutPrefix(shown, "…")
+	return shown == trail || (cut && end != "" && strings.HasSuffix(trail, end))
 }
 
 // ranOut is what the footer of a screen shows once the run of its commands ended.
