@@ -84,17 +84,33 @@ func TestMenuHomeNamesAVMHomeByItsName(t *testing.T) {
 	}
 }
 
-// On a machine without a home the menu still starts, offering a new home under the default name.
+// On a machine without a home the menu still starts, offering a new home named as the working folder, beside it, with
+// what this machine has to run it in its VM and on its own kernel.
 func TestMenuHomeStartsWithoutAHome(t *testing.T) {
-	t.Chdir(t.TempDir())
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	dir := filepath.Join(parent, fixture.HomeName)
+	// Stop where the working folder stays unmade
+	if err == nil {
+		err = os.Mkdir(dir, 0o700)
+	}
+	// Stop on a working folder that fails to stand
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Chdir(dir)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()))
 
-	got.Lookup, got.Now, got.Stack, got.OnMachine = nil, time.Time{}, nil, false
-	// Require a new home under the default name alone, where it runs left to this system's driver
-	if diff := cmp.Diff(menu.Home{Name: homes.Default}, got); diff != "" {
+	// Require the needs of both places, as this machine has them
+	if len(got.VMNeeds) == 0 || len(got.ProcessNeeds) != 3 {
+		t.Errorf("menuHome() needs = %+v and %+v, want the VM's and the stack's", got.VMNeeds, got.ProcessNeeds)
+	}
+	got.Lookup, got.Now, got.Stack, got.OnMachine, got.VMNeeds, got.ProcessNeeds = nil, time.Time{}, nil, false, nil, nil
+	// Require a new home named as its folder, beside it
+	if diff := cmp.Diff(menu.Home{Name: fixture.HomeName, Dir: dir}, got); diff != "" {
 		t.Errorf("menuHome() (-want +got):\n%s", diff)
 	}
 }

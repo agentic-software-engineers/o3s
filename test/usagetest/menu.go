@@ -17,7 +17,7 @@ func Answer(s *ptytest.Session, q menu.Question, values []string) error {
 	var err error
 	// Answer by the kind of question
 	switch q.Kind {
-	case menu.Select:
+	case menu.Select, menu.Checklist:
 		err = choose(s, q.Options, values[0])
 	case menu.Multi:
 		err = markOnly(s, q.Options, values)
@@ -66,6 +66,16 @@ func row(o menu.Option) *regexp.Regexp {
 	return regexp.MustCompile(pattern.String() + `(\s|$)`)
 }
 
+// rows counts the rows a list may show: every option, and every need a checklist unfolds below one.
+func rows(options []menu.Option) int {
+	n := len(options)
+	// Count the needs of every option
+	for _, o := range options {
+		n += len(o.Needs)
+	}
+	return n
+}
+
 // moveTo presses ↓, then ↑, until the row of the value is highlighted.
 func moveTo(s *ptytest.Session, options []menu.Option, value string) error {
 	i := slices.IndexFunc(options, func(o menu.Option) bool { return o.Value == value })
@@ -76,8 +86,8 @@ func moveTo(s *ptytest.Session, options []menu.Option, value string) error {
 	re := row(options[i])
 	// Look down the list, then up it
 	for _, key := range []string{"down", "up"} {
-		// Press until the row is highlighted or the list is passed
-		for range len(options) + 1 {
+		// Press until the row is highlighted or the list is passed, the needs a checklist unfolds among its rows
+		for range rows(options) + 1 {
 			s.Settle()
 			// Stop at the row
 			if re.MatchString(s.Screen()) {

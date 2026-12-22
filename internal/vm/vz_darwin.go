@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -61,8 +62,10 @@ var _ Driver = VZ{}
 // Engine names the engine homes record for this driver.
 func (VZ) Engine() string { return homes.VZ }
 
-// Check names what this host lacks to run the VMs, which macOS ships with its Virtualization framework.
-func (VZ) Check() error { return nil }
+// Needs names the Virtualization framework that runs the VMs, which every macOS o3s runs on ships with.
+func (VZ) Needs() []need.Need {
+	return []need.Need{{Name: "Virtualization framework", Met: true, Says: "macOS 13 or later"}}
+}
 
 // Vsock is the host side of the VM's vsock device, in the VM's folder.
 func (VZ) Vsock(name string) relay.VsockHost {

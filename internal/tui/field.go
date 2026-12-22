@@ -53,6 +53,8 @@ func newField(q menu.Question, dark bool) field {
 		return newView(q)
 	case menu.Select:
 		return newChoice(q)
+	case menu.Checklist:
+		return newChecklist(q)
 	}
 	return newChoice(q)
 }

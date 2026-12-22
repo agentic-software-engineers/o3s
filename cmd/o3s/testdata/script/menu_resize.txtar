@@ -3,7 +3,7 @@
 pty -size=100x30 o3s
 screen 'What do you want to do\?'
 ptysize 60x16
-screen '^o3s  dev  home \S+ *$'
+screen '^o3s  dev  \S+ *$'
 screen '❯ init +make this folder a home'
 keys esc
 ptywait

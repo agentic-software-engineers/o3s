@@ -45,7 +45,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
 	keepingTheVMsLogs(t, name)
-	checkErr := d.Check()
+	checkErr := vm.Check(d)
 	created := time.Now()
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
@@ -92,7 +92,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 
 	// Require a host fit to run the VM for this user
 	if checkErr != nil {
-		t.Errorf("Check() = %v, want a host fit to run the VM", checkErr)
+		t.Errorf("vm.Check() = %v, want a host fit to run the VM", checkErr)
 	}
 	// Require the VM read as running, stopped, running again and absent, in turn
 	if got := []string{running, after, again, gone}; strings.Join(got, " ") != "Running Stopped Running Absent" || stopErr != nil || deleteErr != nil {
