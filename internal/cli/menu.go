@@ -66,26 +66,50 @@ func openMenu(ctx context.Context, resume, path []string) error {
 	return restartAs(self, []string{self})
 }
 
-// Menu shows the menu on the program the caller hands it, such as the input, the output and the size of a page that
-// embeds it, running each dialog's commands inside this process, until the user leaves. The menu opens at the screen
-// of docs/menu.json that at names, with the main menu behind it, and at the main menu where at is empty.
-func Menu(ctx context.Context, at string, options ...tea.ProgramOption) error {
+// Page is what a page that embeds the menu hands it: the screen to open at, what hears of every command the menu ran,
+// what tells it the home changed beside it, and the program it runs on.
+type Page struct {
+	// At names the screen of docs/menu.json the menu opens at, with the main menu behind it, and the main menu where
+	// it is empty.
+	At string
+	// Ran hears of every command the menu ran, once it ends.
+	Ran func()
+	// Reread tells the menu the home changed beside it, such as through the page's editor.
+	Reread <-chan struct{}
+	// Options set up the program, such as the input, the output and the size of the page's terminal.
+	Options []tea.ProgramOption
+}
+
+// Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
+// leaves.
+func Menu(ctx context.Context, p Page) error {
 	cats := newCatalogs(ctx)
 	var resume menu.Answers
-	// Follow the map's path to the screen the caller names
-	if at != "" {
+	// Follow the map's path to the screen the page names
+	if p.At != "" {
 		var err error
-		resume, err = screenAt(menuHome(ctx, cats), at)
+		resume, err = screenAt(menuHome(ctx, cats), p.At)
 		// Hand back a screen the path fails to reach
 		if err != nil {
 			return err
 		}
 	}
+	runner := InProcess(ctx)
+	run := runner.Run
+	runner.Run = func(args []string, in io.Reader, out, errOut io.Writer) (string, error) {
+		reason, err := run(args, in, out, errOut)
+		// Tell the page of the command that ran
+		if p.Ran != nil {
+			p.Ran()
+		}
+		return reason, err
+	}
 	_, err := tui.Run(ctx, tui.Config{
 		Home:    func() menu.Home { return menuHome(ctx, cats) },
 		Resume:  resume,
-		Runner:  InProcess(ctx),
-		Options: options,
+		Reread:  p.Reread,
+		Runner:  runner,
+		Options: p.Options,
 	})
 	return err
 }

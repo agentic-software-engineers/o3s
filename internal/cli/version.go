@@ -29,3 +29,8 @@ func versionOf(released string, info *debug.BuildInfo) string {
 	}
 	return "dev"
 }
+
+// BuildVersion names the running build, as o3s --version does.
+func BuildVersion() string {
+	return version()
+}

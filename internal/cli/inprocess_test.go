@@ -57,7 +57,7 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	var out strings.Builder
 	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 
-	err := cli.Menu(t.Context(), "", options...)
+	err := cli.Menu(t.Context(), cli.Page{Options: options})
 
 	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
 	if err != nil || !strings.Contains(ansi.Strip(out.String()), "o3s") {
@@ -80,7 +80,7 @@ func TestMenuOpensAtTheScreenTheCallerNames(t *testing.T) {
 		_, _ = typed.Write([]byte("\x03"))
 	}()
 
-	err := cli.Menu(t.Context(), "firewall/Allowed/+add/hosts", options...)
+	err := cli.Menu(t.Context(), cli.Page{At: "firewall/Allowed/+add/hosts", Options: options})
 
 	// Require a clean leave from the question for the hosts
 	if err != nil || !out.has() {
@@ -105,7 +105,7 @@ func TestMenuOpensBeforeTheRunOfADoneScreen(t *testing.T) {
 		_, _ = typed.Write([]byte("\x03"))
 	}()
 
-	err := cli.Menu(t.Context(), "firewall/Allowed/+add/done", options...)
+	err := cli.Menu(t.Context(), cli.Page{At: "firewall/Allowed/+add/done", Options: options})
 	after, _ := os.ReadFile(config.File)
 
 	// Require a clean leave from the hosts to type, the home as it was
@@ -158,7 +158,7 @@ func TestMenuNamesAScreenOutOfReach(t *testing.T) {
 	var out strings.Builder
 	options := []tea.ProgramOption{tea.WithInput(strings.NewReader("")), tea.WithOutput(&out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 
-	err := cli.Menu(t.Context(), fixture.AbsentName, options...)
+	err := cli.Menu(t.Context(), cli.Page{At: fixture.AbsentName, Options: options})
 
 	// Require the failure that names the screen
 	if !errors.Is(err, cli.ErrNoScreen) || !strings.Contains(err.Error(), fixture.AbsentName) {
