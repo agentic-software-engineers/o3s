@@ -135,7 +135,7 @@ func Load(name string) (Record, error) {
 	data, err := os.ReadFile(filepath.Join(paths.Home(name), recordFile))
 	// Name a home this machine lacks
 	if errors.Is(err, fs.ErrNotExist) {
-		return Record{}, fmt.Errorf("%w %s, list them with o3s home ls", ErrUnknown, name)
+		return Record{}, fmt.Errorf("%w %s, list them with o3s list", ErrUnknown, name)
 	}
 	// Hand back any other failure to read
 	if err != nil {

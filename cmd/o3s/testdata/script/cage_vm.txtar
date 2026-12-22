@@ -49,10 +49,10 @@ env WSL_DISTRO_NAME=Ubuntu
 stderr 'o3s cage shell'
 env WSL_DISTRO_NAME=
 
-# Bare cage and home ls show the VM's state
+# Bare cage and list show the VM's state
 exec o3s cage
 stdout '^vm +running$'
-exec o3s home ls
+exec o3s list
 stdout '^o3s +vm +'$FILES' +running$'
 
 # The commands on the home's files work on this machine

@@ -65,7 +65,7 @@ stdout '^still$'
 
 # The VM commands need a home this machine keeps
 ! exec o3s --home nowhere cage shell --vm -- true
-stderr 'no home named nowhere, list them with o3s home ls'
+stderr 'no home named nowhere, list them with o3s list'
 
 # --dangerously-skip-vm makes the home on this host, records the choice with the engine that runs its stack, and warns
 # on every start

@@ -21,7 +21,7 @@ env PATH=$WORK/.bin:$O3S_DIR
 
 # A home this machine lacks points at the command that lists the homes it keeps
 ! exec o3s --home nowhere cage shell
-stderr 'no home named nowhere, list them with o3s home ls'
+stderr 'no home named nowhere, list them with o3s list'
 
 -- want.log --
 up --workspace-folder $WORK/o3s --log-format json
