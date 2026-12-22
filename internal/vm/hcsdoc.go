@@ -99,13 +99,14 @@ type (
 	services struct {
 		Heartbeat struct{} `json:"Heartbeat"`
 		Shutdown  struct{} `json:"Shutdown"`
+		Timesync  struct{} `json:"Timesync"`
 	}
 )
 
 // computeSystem writes the document HCS makes a VM's compute system from: UEFI boot from the VM's disk, its seed
 // beside it, the data disk on a controller of its own, the console on a pipe, Hyper-V sockets open to the system and
-// the VM's user alone, and the shutdown and heartbeat services. The VM keeps running once its maker ends, and holds no
-// network adapter.
+// the VM's user alone, and the shutdown, heartbeat and time sync services, the last of which gives the guest the
+// hypervisor's clock. The VM keeps running once its maker ends, and holds no network adapter.
 func computeSystem(c computeConfig) (string, error) {
 	access := "D:P(A;;FA;;;SY)(A;;FA;;;" + c.User + ")"
 	doc := computeDocument{

@@ -23,8 +23,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// minimumBuild is the first Windows build whose Host Compute Service runs the shutdown and heartbeat services of
-// schema 2.5, Windows Server 2022.
+// minimumBuild is the first Windows build whose Host Compute Service runs the shutdown, heartbeat and time sync
+// services of schema 2.5, Windows Server 2022.
 const minimumBuild = 20348
 
 // vmGroup is the group every VM's worker process belongs to, NT VIRTUAL MACHINE\Virtual Machines.
