@@ -27,9 +27,6 @@ var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
 // the screens it opens.
 var browserTrails = filepath.Join("..", "..", "cmd", "o3s-web", "testdata", "trails.json")
 
-// browserHome is the home of the map that stands for the browser's home beside a machine home.
-const browserHome = "on-machine"
-
 // docsPaths is the index of the ways that open the menu at each screen, which the program embeds.
 var docsPaths = filepath.Join("..", "..", "docs", "paths.json")
 
@@ -143,7 +140,8 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 	for _, h := range menutest.Homes() {
 		nodes := states[h.Name]
 		// Reach every screen by its shortest way
-		for id, keys := range shortest(nodes) {
+		for id, ways := range menutest.Shortest(nodes) {
+			keys := keysOf(ways)
 			t.Run(h.Name+"/"+id, func(t *testing.T) {
 				m, _ := onHome(t, h.Home, usualWidth, usualHeight)
 				m, _ = drive(m, replayed(keys)...)
@@ -154,7 +152,7 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 				}
 
 				// Keep the trail of the browser's home
-				if h.Name == browserHome {
+				if h.Name == menutest.BrowserHome {
 					trails[id] = stripped(m.trail())
 				}
 
@@ -172,23 +170,12 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 	requireDocs(t, browserTrails, trails)
 }
 
-// shortest is the keys of the shortest way from the main menu to every screen, going only forward.
-func shortest(nodes map[string]menutest.Node) map[string][]string {
-	out := map[string][]string{menu.MainScreen: nil}
-	queue := []string{menu.MainScreen}
-	// Visit the screens nearest first
-	for len(queue) > 0 {
-		at := queue[0]
-		queue = queue[1:]
-		// Follow every way forward to a screen not reached yet
-		for _, e := range nodes[at].Options {
-			// Skip a way back and a screen reached already
-			if _, seen := out[e.Next]; e.Back || seen {
-				continue
-			}
-			out[e.Next] = append(append([]string{}, out[at]...), e.Keys...)
-			queue = append(queue, e.Next)
-		}
+// keysOf are the keys a walk presses along its ways.
+func keysOf(ways []menutest.Edge) []string {
+	var out []string
+	// Take the keys of every way in turn
+	for _, e := range ways {
+		out = append(out, e.Keys...)
 	}
 	return out
 }

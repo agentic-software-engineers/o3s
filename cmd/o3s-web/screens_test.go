@@ -37,9 +37,6 @@ var docsMenu = func() string {
 	return filepath.Join(dir, "..", "..", "docs", "menu.json")
 }()
 
-// browserHome is the home of the map that stands for the browser's home beside a machine home.
-const browserHome = "on-machine"
-
 // snapshotBase is the address the page's snapshot of the stores stands at in the recording.
 const snapshotBase = "https://snapshot.example/stores/"
 
@@ -97,7 +94,7 @@ func seeded(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	shown := menutest.Homes()
-	full := shown[slices.IndexFunc(shown, func(h menutest.Home) bool { return h.Name == browserHome })].Home
+	full := shown[slices.IndexFunc(shown, func(h menutest.Home) bool { return h.Name == menutest.BrowserHome })].Home
 	c := config.New()
 	c.Stores, c.Hosts = []config.Store{{ID: fixture.Store}}, full.Hosts
 	// Stop on settings that fail to write
@@ -202,10 +199,29 @@ func (term *terminal) reached(before, trail string) (string, bool) {
 	return now, false
 }
 
+// ranOut is what the footer of a screen shows once the run of its commands ended.
+const ranOut = "esc menu"
+
+// finished waits for the run of a screen's commands to end, so the home holds all it wrote before the next screen
+// seeds it again, and hands back the screen and whether the run ended in time.
+func (term *terminal) finished() (string, bool) {
+	const patience, every = 10 * time.Second, 20 * time.Millisecond
+	now := ""
+	// Look at the screen until its footer shows the run ended
+	for start := time.Now(); time.Since(start) < patience; time.Sleep(every) {
+		now = term.card()
+		// Hand back the screen of a run that ended
+		if strings.Contains(ansi.Strip(now), ranOut) {
+			return now, true
+		}
+	}
+	return now, false
+}
+
 // shown opens a screen of the browser build and hands back the screen where it showed its trail, and whether it did:
 // opened through at where the screen opens at itself, and reached by the map's ways from the main menu otherwise, each
 // screen on the way showing its own trail before the next keys go in.
-func shown(t *testing.T, id, opens string, way []hop, trails map[string]string) (string, bool) {
+func shown(t *testing.T, id, opens string, way []menutest.Edge, trails map[string]string) (string, bool) {
 	t.Helper()
 	term := &terminal{}
 	write := js.FuncOf(term.write)
@@ -226,10 +242,14 @@ func shown(t *testing.T, id, opens string, way []hop, trails map[string]string) 
 			break
 		}
 		// Press every key of the way
-		for _, k := range h.keys {
+		for _, k := range h.Keys {
 			session.Call("input", pressed(k))
 		}
-		card, ok = term.reached(card, trails[h.next])
+		card, ok = term.reached(card, trails[h.Next])
+	}
+	// Wait for the commands of a screen that runs them to end
+	if ok && opens == menu.Runs {
+		card, ok = term.finished()
 	}
 	session.Call("input", "\x03")
 	// Report a menu that fails to open or to leave
@@ -282,43 +302,6 @@ func pressed(k string) string {
 	return k
 }
 
-// mapped is a screen of the map as the recording reads it: how it opens and the ways on.
-type mapped struct {
-	Opens   string `json:"opens"`
-	Options []struct {
-		Keys []string `json:"keys"`
-		Next string   `json:"next"`
-		Back bool     `json:"back"`
-	} `json:"options"`
-}
-
-// hop is one way from a screen to the next: the keys it takes and the screen it leads to.
-type hop struct {
-	keys []string
-	next string
-}
-
-// shortest is the hops of the shortest way from the main menu to every screen, going only forward.
-func shortest(nodes map[string]mapped) map[string][]hop {
-	out := map[string][]hop{menu.MainScreen: nil}
-	queue := []string{menu.MainScreen}
-	// Visit the screens nearest first
-	for len(queue) > 0 {
-		at := queue[0]
-		queue = queue[1:]
-		// Follow every way forward to a screen not reached yet
-		for _, e := range nodes[at].Options {
-			// Skip a way back and a screen reached already
-			if _, seen := out[e.Next]; e.Back || seen {
-				continue
-			}
-			out[e.Next] = append(slices.Clone(out[at]), hop{keys: e.Keys, next: e.Next})
-			queue = append(queue, e.Next)
-		}
-	}
-	return out
-}
-
 // The browser build opens every screen of the home it keeps beside a machine home, each through at or by the map's
 // keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
@@ -333,7 +316,7 @@ func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	var m struct {
-		States map[string]map[string]mapped `json:"states"`
+		States map[string]map[string]menutest.Node `json:"states"`
 	}
 	// Stop on a map that fails to decode
 	if err := json.Unmarshal(data, &m); err != nil {
@@ -350,12 +333,12 @@ func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	served(t)
-	nodes := m.States[browserHome]
+	nodes := m.States[menutest.BrowserHome]
 	// Require the trail of every screen
 	if got, want := slices.Sorted(maps.Keys(trails)), slices.Sorted(maps.Keys(nodes)); !slices.Equal(got, want) {
 		t.Fatalf("Setup: trails of %v, want the screens %v", got, want)
 	}
-	ways := shortest(nodes)
+	ways := menutest.Shortest(nodes)
 	fresh := true
 	// Open every screen of the home in the order of the names
 	for _, id := range slices.Sorted(maps.Keys(nodes)) {

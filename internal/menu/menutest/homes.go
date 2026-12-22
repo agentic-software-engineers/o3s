@@ -45,7 +45,7 @@ func Homes() []Home {
 		{Name: "vm-unfinished", Home: inVM(vmstate.Unfinished)},
 		{Name: "vm-stopped", Home: inVM(vmstate.Stopped)},
 		{Name: "vm-running", Home: inVM(vmstate.Running)},
-		{Name: "on-machine", Home: onMachine},
+		{Name: BrowserHome, Home: onMachine},
 		{Name: "on-machine-outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets(), OnMachine: true}},
 	}
 }
