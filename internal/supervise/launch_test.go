@@ -212,3 +212,18 @@ func placeOnceNoted(output, from, to string) error {
 	}
 	return os.Rename(staged, to)
 }
+
+// Every channel's binary in a folder finds the one launcher beside it.
+func TestLauncherBesideEveryChannelsBinary(t *testing.T) {
+	dir := t.TempDir()
+	want := filepath.Join(dir, "o3sw.exe")
+	// Check every channel's binary
+	for _, name := range []string{"o3s.exe", "o3s-rc.exe", "o3s-" + fixture.Version + ".exe"} {
+		got := supervise.LauncherBeside(filepath.Join(dir, name))
+
+		// Report a launcher found elsewhere
+		if got != want {
+			t.Errorf("LauncherBeside(%s) = %s, want %s", name, got, want)
+		}
+	}
+}

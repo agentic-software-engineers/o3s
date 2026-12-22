@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/supervise"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 )
 
@@ -58,7 +59,11 @@ func execute(ctx context.Context, args []string, s Streams) (int, error) {
 	home.Version = version()
 	home.Digests = Digests
 	home.Executable, _ = executable()
-	release.Clean(platform, home.Executable)
+	// Remove the binary and the launcher an earlier update moved aside, where the binary knows its file
+	if home.Executable != "" {
+		release.Clean(platform, home.Executable)
+		release.Clean(platform, supervise.LauncherBeside(home.Executable))
+	}
 	// Lead a user at a terminal through the menu when the command is left out
 	if len(args) == 0 && isInteractive(s.In, s.Out) {
 		return runMenu(ctx, s), nil

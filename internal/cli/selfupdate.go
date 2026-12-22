@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
 var (
@@ -101,8 +102,8 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
-	bin, err := release.Fetch(ctx, platform, target, dir)
-	// Hand back a release that fails to download or to match its checksum
+	dl, err := release.Fetch(ctx, platform, target, dir)
+	// Hand back a release that fails to download or to match its checksums
 	if err != nil {
 		return false, err
 	}
@@ -111,8 +112,8 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 	if filepath.Base(path) == "o3s" {
 		dest = filepath.Join(filepath.Dir(path), "o3s-latest")
 	}
-	// Hand back a binary that stays in place
-	if err := release.Replace(platform, dest, bin); err != nil {
+	// Hand back a release that stays out of place, the binary as it was where its launcher fails to follow
+	if err := dl.Install(platform, dest, supervise.LauncherBeside(dest)); err != nil {
 		return false, err
 	}
 	// Turn the plain o3s into a link to o3s-latest, so homes that name it keep working
