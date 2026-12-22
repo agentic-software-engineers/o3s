@@ -1,0 +1,1023 @@
+{
+  "_type": "deployment",
+  "tags": null,
+  "links": null,
+  "_stage": "layouted",
+  "sourcePath": "model.c4",
+  "description": null,
+  "title": "Deployment diagram for VM home",
+  "id": "vm",
+  "autoLayout": {
+    "direction": "TB"
+  },
+  "notation": {
+    "nodes": [
+      {
+        "title": "Deployment Node",
+        "shape": "rectangle",
+        "color": "ase-boundary",
+        "kinds": [
+          "node"
+        ]
+      },
+      {
+        "title": "Infrastructure Node",
+        "shape": "rectangle",
+        "color": "ase-box",
+        "kinds": [
+          "infrastructure"
+        ]
+      }
+    ]
+  },
+  "hash": "qh3JTDDtrxRlcL8YrAyPhlCrSuzWiWOVKLlc-gbC7vQ",
+  "bounds": {
+    "x": 0,
+    "y": 0,
+    "width": 2976,
+    "height": 640
+  },
+  "nodes": [
+    {
+      "id": "vm.machine",
+      "parent": null,
+      "level": 0,
+      "children": [
+        "vm.machine.vm",
+        "vm.machine.editor",
+        "vm.machine.cli",
+        "vm.machine.host"
+      ],
+      "inEdges": [],
+      "outEdges": [
+        "1p5q059"
+      ],
+      "deploymentRef": "vm.machine",
+      "title": "host",
+      "kind": "node",
+      "technology": "Linux, macOS or Windows",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "description": {
+        "txt": "the developer's machine"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 6,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 4,
+      "x": 0,
+      "y": 0,
+      "width": 2432,
+      "height": 640,
+      "labelBBox": {
+        "x": -2,
+        "y": -8,
+        "width": 35,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm",
+      "parent": "vm.machine",
+      "level": 1,
+      "children": [
+        "vm.machine.vm.engine",
+        "vm.machine.vm.forward",
+        "vm.machine.vm.sshd"
+      ],
+      "inEdges": [
+        "mvvdr5",
+        "1x9zon9",
+        "lyc696"
+      ],
+      "outEdges": [
+        "16lsw36"
+      ],
+      "deploymentRef": "vm.machine.vm",
+      "title": "VM",
+      "kind": "node",
+      "technology": "Cloud Hypervisor, vz or HCS",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "description": {
+        "txt": "an own kernel with no network card, reached over vsock alone"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 10,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 3,
+      "x": 480,
+      "y": 96,
+      "width": 1440,
+      "height": 480,
+      "labelBBox": {
+        "x": 428,
+        "y": -229,
+        "width": 21,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.editor",
+      "parent": "vm.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [],
+      "outEdges": [
+        "rf2vq5",
+        "lyc696"
+      ],
+      "kind": "instance",
+      "title": "VS Code",
+      "description": {
+        "txt": "opens the home's projects inside the cage"
+      },
+      "tags": [],
+      "color": "ase-external",
+      "shape": "rectangle",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.editor",
+      "modelRef": "editor",
+      "x": 32,
+      "y": 192,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -565,
+        "y": 162,
+        "width": 190,
+        "height": 35
+      }
+    },
+    {
+      "id": "vm.machine.cli",
+      "parent": "vm.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [],
+      "outEdges": [
+        "mvvdr5",
+        "1paxymy"
+      ],
+      "kind": "instance",
+      "title": "o3s",
+      "description": {
+        "txt": "sets up a home's hosts, secrets and features and runs its cage"
+      },
+      "technology": "Go",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.cli",
+      "modelRef": "o3s.cli",
+      "x": 32,
+      "y": 416,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -966,
+        "y": 380,
+        "width": 202,
+        "height": 47
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine",
+      "parent": "vm.machine.vm",
+      "level": 2,
+      "children": [
+        "vm.machine.vm.engine.sysbox",
+        "vm.machine.vm.engine.runc"
+      ],
+      "inEdges": [
+        "lyc696"
+      ],
+      "outEdges": [
+        "1srvvhw"
+      ],
+      "deploymentRef": "vm.machine.vm.engine",
+      "title": "Docker",
+      "kind": "node",
+      "technology": "Docker Engine",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "description": {
+        "txt": "the VM's Docker runs the home"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 14,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 2,
+      "x": 512,
+      "y": 144,
+      "width": 896,
+      "height": 256,
+      "labelBBox": {
+        "x": 410,
+        "y": -252,
+        "width": 52,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine.sysbox",
+      "parent": "vm.machine.vm.engine",
+      "level": 3,
+      "children": [
+        "vm.machine.vm.engine.sysbox.cage"
+      ],
+      "inEdges": [
+        "lyc696"
+      ],
+      "outEdges": [
+        "1fbczxp"
+      ],
+      "deploymentRef": "vm.machine.vm.engine.sysbox",
+      "title": "Sysbox",
+      "kind": "node",
+      "technology": "sysbox-runc",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "o3s.cage",
+      "description": {
+        "txt": "gives the cage its own users and inner Docker"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 18,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 544,
+      "y": 192,
+      "width": 320,
+      "height": 176,
+      "labelBBox": {
+        "x": 392,
+        "y": -276,
+        "width": 50,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine.sysbox.cage",
+      "parent": "vm.machine.vm.engine.sysbox",
+      "level": 4,
+      "children": [],
+      "inEdges": [
+        "lyc696"
+      ],
+      "outEdges": [
+        "1fbczxp"
+      ],
+      "kind": "instance",
+      "title": "cage",
+      "description": {
+        "txt": "holds the dev container where agents work, with tun0 as its only network device"
+      },
+      "technology": "Sysbox",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.vm.engine.sysbox.cage",
+      "modelRef": "o3s.cage",
+      "x": 576,
+      "y": 240,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 408,
+        "y": -236,
+        "width": 197,
+        "height": 47
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine.runc",
+      "parent": "vm.machine.vm.engine",
+      "level": 3,
+      "children": [
+        "vm.machine.vm.engine.runc.gate"
+      ],
+      "inEdges": [
+        "1fbczxp"
+      ],
+      "outEdges": [
+        "1srvvhw"
+      ],
+      "deploymentRef": "vm.machine.vm.engine.runc",
+      "title": "runc",
+      "kind": "node",
+      "technology": "runc",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "o3s.gate",
+      "description": {
+        "txt": "runs the gate with no network and no capabilities"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 18,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 1056,
+      "y": 192,
+      "width": 320,
+      "height": 176,
+      "labelBBox": {
+        "x": 904,
+        "y": -579,
+        "width": 36,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine.runc.gate",
+      "parent": "vm.machine.vm.engine.runc",
+      "level": 4,
+      "children": [],
+      "inEdges": [
+        "1fbczxp"
+      ],
+      "outEdges": [
+        "1srvvhw"
+      ],
+      "kind": "instance",
+      "title": "gate",
+      "description": {
+        "txt": "turns the cage's packets into flows the host decides on, with no network of its own"
+      },
+      "technology": "Go, runc",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.vm.engine.runc.gate",
+      "modelRef": "o3s.gate",
+      "x": 1088,
+      "y": 240,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 921,
+        "y": -539,
+        "width": 194,
+        "height": 47
+      }
+    },
+    {
+      "id": "vm.machine.vm.forward",
+      "parent": "vm.machine.vm",
+      "level": 2,
+      "children": [],
+      "inEdges": [
+        "1srvvhw"
+      ],
+      "outEdges": [
+        "16lsw36"
+      ],
+      "kind": "instance",
+      "title": "o3s-forward",
+      "description": {
+        "txt": "carries the gate's sockets out of the VM"
+      },
+      "technology": "Go, systemd",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.vm.forward",
+      "modelRef": "o3s.forward",
+      "x": 1632,
+      "y": 240,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": 1391,
+        "y": -878,
+        "width": 179,
+        "height": 35
+      }
+    },
+    {
+      "id": "vm.machine.host",
+      "parent": "vm.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "rf2vq5",
+        "1paxymy",
+        "16lsw36"
+      ],
+      "outEdges": [
+        "1p5q059",
+        "1x9zon9"
+      ],
+      "kind": "instance",
+      "title": "host process",
+      "description": {
+        "txt": "serves one home from the host and keeps its rules and secrets there"
+      },
+      "technology": "Go",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.host",
+      "modelRef": "o3s.host",
+      "x": 2144,
+      "y": 240,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 1540,
+        "y": -1204,
+        "width": 204,
+        "height": 47
+      }
+    },
+    {
+      "id": "vm.net",
+      "parent": null,
+      "level": 0,
+      "children": [
+        "vm.net.internet"
+      ],
+      "inEdges": [
+        "1p5q059"
+      ],
+      "outEdges": [],
+      "deploymentRef": "vm.net",
+      "title": "internet",
+      "kind": "node",
+      "technology": "TCP/IP",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "internet",
+      "description": {
+        "txt": "what lies past the host"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 6,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 2656,
+      "y": 192,
+      "width": 320,
+      "height": 208,
+      "labelBBox": {
+        "x": 1286,
+        "y": -1581,
+        "width": 59,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm.sshd",
+      "parent": "vm.machine.vm",
+      "level": 2,
+      "children": [],
+      "inEdges": [
+        "1x9zon9"
+      ],
+      "outEdges": [],
+      "deploymentRef": "vm.machine.vm.sshd",
+      "title": "sshd",
+      "kind": "infrastructure",
+      "technology": "OpenSSH",
+      "notation": "Infrastructure Node",
+      "color": "ase-box",
+      "shape": "rectangle",
+      "description": {
+        "txt": "listens on vsock for the editor"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "x": 1632,
+      "y": 416,
+      "width": 224,
+      "height": 96,
+      "labelBBox": {
+        "x": 1413,
+        "y": -1359,
+        "width": 134,
+        "height": 35
+      }
+    },
+    {
+      "id": "vm.net.internet",
+      "parent": "vm.net",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "1p5q059"
+      ],
+      "outEdges": [],
+      "kind": "instance",
+      "title": "allowed hosts",
+      "description": {
+        "txt": "registries, model APIs and Git hosts the home allows"
+      },
+      "tags": [],
+      "color": "ase-external",
+      "shape": "rectangle",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.net.internet",
+      "modelRef": "internet",
+      "x": 2688,
+      "y": 240,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 1296,
+        "y": -1541,
+        "width": 207,
+        "height": 47
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "rf2vq5",
+      "source": "vm.machine.editor",
+      "target": "vm.machine.host",
+      "label": "reaches a VM home\nthrough",
+      "points": [
+        [
+          144,
+          192
+        ],
+        [
+          144,
+          149.33333333333334
+        ],
+        [
+          144,
+          106.66666666666667
+        ],
+        [
+          144,
+          64
+        ],
+        [
+          853.3333333333334,
+          64
+        ],
+        [
+          1562.6666666666667,
+          64
+        ],
+        [
+          2272,
+          64
+        ],
+        [
+          2272,
+          122.66666666666666
+        ],
+        [
+          2272,
+          181.33333333333331
+        ],
+        [
+          2272,
+          240
+        ]
+      ],
+      "labelBBox": {
+        "x": 257,
+        "y": 40,
+        "width": 126,
+        "height": 48
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "SSH",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1paxymy",
+      "source": "vm.machine.cli",
+      "target": "vm.machine.host",
+      "label": "starts the host process of",
+      "points": [
+        [
+          144,
+          528
+        ],
+        [
+          144,
+          549.3333333333334
+        ],
+        [
+          144,
+          570.6666666666666
+        ],
+        [
+          144,
+          592
+        ],
+        [
+          874.6666666666666,
+          592
+        ],
+        [
+          1605.3333333333333,
+          592
+        ],
+        [
+          2336,
+          592
+        ],
+        [
+          2336,
+          512
+        ],
+        [
+          2336,
+          432
+        ],
+        [
+          2336,
+          352
+        ]
+      ],
+      "labelBBox": {
+        "x": 1199.5,
+        "y": 576,
+        "width": 161,
+        "height": 32
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "process",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1p5q059",
+      "source": "vm.machine.host",
+      "target": "vm.net.internet",
+      "label": "reaches with secrets\nadded, resolves allowed\nnames of",
+      "points": [
+        [
+          2400,
+          296
+        ],
+        [
+          2496,
+          296
+        ],
+        [
+          2592,
+          296
+        ],
+        [
+          2688,
+          296
+        ]
+      ],
+      "labelBBox": {
+        "x": 2469,
+        "y": 264,
+        "width": 150,
+        "height": 64
+      },
+      "parent": null,
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "HTTPS, DNS",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "16lsw36",
+      "source": "vm.machine.vm.forward",
+      "target": "vm.machine.host",
+      "label": "carries the gate's sockets\nto",
+      "points": [
+        [
+          1856,
+          296
+        ],
+        [
+          1952,
+          296
+        ],
+        [
+          2048,
+          296
+        ],
+        [
+          2144,
+          296
+        ]
+      ],
+      "labelBBox": {
+        "x": 1920,
+        "y": 272,
+        "width": 160,
+        "height": 48
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "vsock",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1x9zon9",
+      "source": "vm.machine.host",
+      "target": "vm.machine.vm.sshd",
+      "label": "carries the editor's SSH to",
+      "points": [
+        [
+          2208,
+          352
+        ],
+        [
+          2208,
+          389.3333333333333
+        ],
+        [
+          2208,
+          426.6666666666667
+        ],
+        [
+          2208,
+          464
+        ],
+        [
+          2090.6666666666665,
+          464
+        ],
+        [
+          1973.3333333333333,
+          464
+        ],
+        [
+          1856,
+          464
+        ]
+      ],
+      "labelBBox": {
+        "x": 1950.5,
+        "y": 448,
+        "width": 163,
+        "height": 32
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "vsock",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "lyc696",
+      "source": "vm.machine.editor",
+      "target": "vm.machine.vm.engine.sysbox.cage",
+      "label": "attaches to",
+      "points": [
+        [
+          256,
+          272
+        ],
+        [
+          362.6666666666667,
+          272
+        ],
+        [
+          469.33333333333337,
+          272
+        ],
+        [
+          576,
+          272
+        ]
+      ],
+      "labelBBox": {
+        "x": 359,
+        "y": 256,
+        "width": 114,
+        "height": 32
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "Dev Containers",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1fbczxp",
+      "source": "vm.machine.vm.engine.sysbox.cage",
+      "target": "vm.machine.vm.engine.runc.gate",
+      "label": "hands tun0's fd once to",
+      "points": [
+        [
+          832,
+          296
+        ],
+        [
+          917.3333333333334,
+          296
+        ],
+        [
+          1002.6666666666666,
+          296
+        ],
+        [
+          1088,
+          296
+        ]
+      ],
+      "labelBBox": {
+        "x": 885.5,
+        "y": 280,
+        "width": 149,
+        "height": 32
+      },
+      "parent": "vm.machine.vm.engine",
+      "relations": [],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "SCM_RIGHTS",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1srvvhw",
+      "source": "vm.machine.vm.engine.runc.gate",
+      "target": "vm.machine.vm.forward",
+      "label": "opens each flow through,\nasks every name through",
+      "points": [
+        [
+          1344,
+          296
+        ],
+        [
+          1440,
+          296
+        ],
+        [
+          1536,
+          296
+        ],
+        [
+          1632,
+          296
+        ]
+      ],
+      "labelBBox": {
+        "x": 1409,
+        "y": 264,
+        "width": 158,
+        "height": 64
+      },
+      "parent": "vm.machine.vm",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "mvvdr5",
+      "source": "vm.machine.cli",
+      "target": "vm.machine.vm",
+      "label": "runs",
+      "points": [
+        [
+          256,
+          472
+        ],
+        [
+          330.6666666666667,
+          472
+        ],
+        [
+          405.33333333333337,
+          472
+        ],
+        [
+          480,
+          472
+        ]
+      ],
+      "labelBBox": {
+        "x": 324,
+        "y": 456,
+        "width": 88,
+        "height": 32
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "hypervisor",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    }
+  ],
+  "_layout": "manual",
+  "drifts": null
+}

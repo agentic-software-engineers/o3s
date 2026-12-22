@@ -28,6 +28,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  architecture:
+    # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
+    # differ or LikeC4 finds a layout drifting from the views' places
+    runs-on: ubuntu-latest
+    steps:
+      # check out the model, the views and the files drawn from them
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # provide the Node runtime the drawing packages run on
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      # install the drawing packages at the versions the lockfile pins
+      - run: npm ci --prefix docs/architecture --ignore-scripts --no-audit --no-fund
+
+      # draw every picture and both LikeC4 exports again from the model and its views
+      - run: npm run --prefix docs/architecture draw
+
+      # check both exports with LikeC4, its layout drift check included
+      - run: npm run --prefix docs/architecture validate
+
+      # compare the drawn files with the committed ones and show each difference
+      - name: Check for drift
+        run: |
+          git add --intent-to-add docs/architecture
+          git diff --exit-code docs/architecture || {
+            echo "::error::docs/architecture differs from what model.yaml and views draw, run npm ci and npm run draw in docs/architecture"
+            exit 1
+          }
+
   golangci-lint:
     # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
     strategy:

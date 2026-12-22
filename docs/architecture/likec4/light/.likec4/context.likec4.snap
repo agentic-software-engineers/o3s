@@ -1,0 +1,362 @@
+{
+  "_type": "element",
+  "tags": null,
+  "links": null,
+  "viewOf": "o3s",
+  "_stage": "layouted",
+  "sourcePath": "model.c4",
+  "description": null,
+  "title": "System Context diagram for o3s",
+  "id": "context",
+  "autoLayout": {
+    "direction": "TB"
+  },
+  "notation": {
+    "nodes": [
+      {
+        "title": "External Software System",
+        "shape": "rectangle",
+        "color": "ase-external",
+        "kinds": [
+          "external"
+        ]
+      },
+      {
+        "title": "Person",
+        "shape": "rectangle",
+        "color": "ase-box",
+        "kinds": [
+          "person"
+        ]
+      },
+      {
+        "title": "Software System",
+        "shape": "rectangle",
+        "color": "ase-box",
+        "kinds": [
+          "system"
+        ]
+      }
+    ]
+  },
+  "hash": "CjG0ltmYxscRTuAmR5xHxqFKQhXe8wdhHzSgeoLDqc4",
+  "bounds": {
+    "x": 0,
+    "y": 0,
+    "width": 1280,
+    "height": 368
+  },
+  "nodes": [
+    {
+      "id": "developer",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [],
+      "outEdges": [
+        "170w5el",
+        "1okgesz"
+      ],
+      "title": "developer",
+      "modelRef": "developer",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "works with agents in a home and decides what they reach"
+      },
+      "tags": [],
+      "notation": "Person",
+      "kind": "person",
+      "x": 0,
+      "y": 48,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -228,
+        "y": 91,
+        "width": 187,
+        "height": 47
+      }
+    },
+    {
+      "id": "editor",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [
+        "170w5el"
+      ],
+      "outEdges": [
+        "meftyc"
+      ],
+      "title": "VS Code",
+      "modelRef": "editor",
+      "shape": "rectangle",
+      "color": "ase-external",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "opens the home's projects inside the cage"
+      },
+      "tags": [],
+      "notation": "External Software System",
+      "kind": "external",
+      "x": 0,
+      "y": 256,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": 25,
+        "y": 12,
+        "width": 190,
+        "height": 35
+      }
+    },
+    {
+      "id": "o3s",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [
+        "1okgesz",
+        "meftyc"
+      ],
+      "outEdges": [
+        "vpgdvi"
+      ],
+      "title": "o3s",
+      "modelRef": "o3s",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "runs each home's dev container in a cage that reaches only the hosts it allows"
+      },
+      "tags": [],
+      "notation": "Software System",
+      "kind": "system",
+      "navigateTo": "container",
+      "x": 480,
+      "y": 96,
+      "width": 288,
+      "height": 224,
+      "labelBBox": {
+        "x": 326,
+        "y": -464,
+        "width": 208,
+        "height": 47
+      }
+    },
+    {
+      "id": "internet",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [
+        "vpgdvi"
+      ],
+      "outEdges": [],
+      "title": "allowed hosts",
+      "modelRef": "internet",
+      "shape": "rectangle",
+      "color": "ase-external",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "registries, model APIs and Git hosts the home allows"
+      },
+      "tags": [],
+      "notation": "External Software System",
+      "kind": "external",
+      "x": 1024,
+      "y": 144,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 870,
+        "y": -743,
+        "width": 207,
+        "height": 47
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "170w5el",
+      "source": "developer",
+      "target": "editor",
+      "label": "works in",
+      "points": [
+        [
+          112,
+          160
+        ],
+        [
+          112,
+          192
+        ],
+        [
+          112,
+          224
+        ],
+        [
+          112,
+          256
+        ]
+      ],
+      "labelBBox": {
+        "x": 83,
+        "y": 192,
+        "width": 58,
+        "height": 32
+      },
+      "parent": null,
+      "relations": [],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "GUI",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1okgesz",
+      "source": "developer",
+      "target": "o3s",
+      "label": "runs",
+      "points": [
+        [
+          224,
+          128
+        ],
+        [
+          309.3333333333333,
+          128
+        ],
+        [
+          394.66666666666663,
+          128
+        ],
+        [
+          480,
+          128
+        ]
+      ],
+      "labelBBox": {
+        "x": 315,
+        "y": 112,
+        "width": 74,
+        "height": 32
+      },
+      "parent": null,
+      "relations": [],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "terminal",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "meftyc",
+      "source": "editor",
+      "target": "o3s",
+      "label": "attaches to, reaches a VM\nhome through",
+      "points": [
+        [
+          224,
+          288
+        ],
+        [
+          309.3333333333333,
+          288
+        ],
+        [
+          394.66666666666663,
+          288
+        ],
+        [
+          480,
+          288
+        ]
+      ],
+      "labelBBox": {
+        "x": 271,
+        "y": 264,
+        "width": 162,
+        "height": 48
+      },
+      "parent": null,
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "Dev Containers, SSH",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "vpgdvi",
+      "source": "o3s",
+      "target": "internet",
+      "label": "reaches with secrets\nadded, resolves allowed\nnames of",
+      "points": [
+        [
+          768,
+          200
+        ],
+        [
+          853.3333333333334,
+          200
+        ],
+        [
+          938.6666666666666,
+          200
+        ],
+        [
+          1024,
+          200
+        ]
+      ],
+      "labelBBox": {
+        "x": 821,
+        "y": 168,
+        "width": 150,
+        "height": 64
+      },
+      "parent": null,
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "HTTPS, DNS",
+      "isCustomized": true,
+      "controlPoints": null
+    }
+  ],
+  "_layout": "manual",
+  "drifts": null
+}

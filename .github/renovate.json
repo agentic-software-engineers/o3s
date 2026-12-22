@@ -20,6 +20,13 @@
   ],
   "packageRules": [
     {
+      "description": "The packages that draw the architecture pictures and LikeC4 exports, which no user runs, so a bump releases nothing and its pull request shows the redrawn files.",
+      "matchFileNames": [
+        "docs/architecture/**"
+      ],
+      "semanticCommitType": "docs"
+    },
+    {
       "description": "The packages the browser build's tests run on, which no user runs, so a bump releases nothing.",
       "matchFileNames": [
         "cmd/o3s-web/testdata/**"
