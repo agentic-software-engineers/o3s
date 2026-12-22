@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -13,6 +14,14 @@ import (
 // RestartPause is how long the launcher waits before it runs a binary again after a failure, as the systemd unit's
 // RestartSec does.
 const RestartPause = 5 * time.Second
+
+// launcherName is the windowless launcher's file, which a Windows release ships beside the o3s binary.
+const launcherName = "o3sw.exe"
+
+// LauncherBeside is the launcher beside a binary, the one every channel's binary in the folder shares.
+func LauncherBeside(binary string) string {
+	return filepath.Join(filepath.Dir(binary), launcherName)
+}
 
 // ErrLaunchArgs reports launcher arguments that name no binary, or a flag the launcher lacks.
 var ErrLaunchArgs = errors.New("the launcher takes --output FILE, --env KEY=VALUE, then -- and the binary with its arguments")

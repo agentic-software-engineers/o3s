@@ -24,10 +24,16 @@ func binaryAt(version string) string {
 	return "#!/bin/sh\necho o3s version " + version + "\n"
 }
 
-// aReleasePage serves releases: the stable one /latest names, and every version the feed lists, each with its binary and checksums.
+// launcherAt stands in for the launcher of a release.
+func launcherAt(version string) string {
+	return "launcher " + version + "\n"
+}
+
+// aReleasePage serves releases: the stable one /latest names, and every version the feed lists, each with its binary,
+// the launcher on a Windows host, and checksums.
 func aReleasePage(t *testing.T, stable string, versions ...string) {
 	t.Helper()
-	asset := platform.Asset()
+	asset, launcher := platform.Asset(), platform.LauncherAsset()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /o3s/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/o3s/releases/tag/v"+stable, http.StatusFound)
@@ -38,14 +44,23 @@ func aReleasePage(t *testing.T, stable string, versions ...string) {
 	slices.Sort(all)
 	// Serve every release once with its binary and checksums, and list it in the feed
 	for _, v := range slices.Compact(all) {
-		bin := binaryAt(v)
-		sum := sha256.Sum256([]byte(bin))
+		files := map[string]string{asset: binaryAt(v)}
+		// Ship the launcher beside the binary where the host is Windows
+		if platform.Windows() {
+			files[launcher] = launcherAt(v)
+		}
+		var sums strings.Builder
 		fmt.Fprintf(&feed, "<link href=\"https://github.com/agentic-software-engineers/o3s/releases/tag/v%s\"/>\n", v)
-		mux.HandleFunc("GET /o3s/releases/download/v"+v+"/"+asset, func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(bin))
-		})
+		// Serve every file of the release with its line in the checksums
+		for name, data := range files {
+			sum := sha256.Sum256([]byte(data))
+			sums.WriteString(hex.EncodeToString(sum[:]) + "  " + name + "\n")
+			mux.HandleFunc("GET /o3s/releases/download/v"+v+"/"+name, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(data))
+			})
+		}
 		mux.HandleFunc("GET /o3s/releases/download/v"+v+"/checksums.txt", func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(hex.EncodeToString(sum[:]) + "  " + asset + "\n"))
+			_, _ = w.Write([]byte(sums.String()))
 		})
 	}
 	feed.WriteString("</feed>\n")
@@ -230,20 +245,25 @@ func TestSelfUpdateNamesTheWindowsInstallerForAPinnedBinary(t *testing.T) {
 	}
 }
 
-// A Windows host on o3s-rc.exe takes the next release candidate and swaps its running binary, leaving the folder with
-// the binary alone, and hands the rest of the update to the new binary.
+// A Windows host on o3s-rc.exe takes the next release candidate and swaps its running binary and the launcher beside
+// it, leaving the folder with the two alone, and hands the rest of the update to the new binary.
 func TestSelfUpdateOnWindowsTakesTheNextCandidate(t *testing.T) {
 	aWindowsHost(t)
 	aReleasePage(t, fixture.Version, fixture.NextCandidate)
 	path, restarted := aRunningBinary(t, fixture.Candidate, "o3s-rc.exe")
+	launcher := filepath.Join(filepath.Dir(path), "o3sw.exe")
+	// Stop when the launcher stays unwritten
+	if err := os.WriteFile(launcher, []byte(launcherAt(fixture.Candidate)), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
 	var out strings.Builder
 
 	done, err := selfUpdate(t.Context(), strings.NewReader(""), &out, &out, true, []string{"stack"})
 
 	entries, _ := os.ReadDir(filepath.Dir(path))
-	// Require the next candidate in place, alone in its folder
-	if err != nil || !done || contents(path) != binaryAt(fixture.NextCandidate) || len(entries) != 1 {
-		t.Errorf("selfUpdate() = %v, %v, binary %q, %d files, want %s alone\n%s", done, err, contents(path), len(entries), fixture.NextCandidate, out.String())
+	// Require the next candidate's binary and launcher in place, alone in their folder
+	if err != nil || !done || contents(path) != binaryAt(fixture.NextCandidate) || contents(launcher) != launcherAt(fixture.NextCandidate) || len(entries) != 2 {
+		t.Errorf("selfUpdate() = %v, %v, binary %q, launcher %q, %d files, want %s's two alone\n%s", done, err, contents(path), contents(launcher), len(entries), fixture.NextCandidate, out.String())
 	}
 	// Require the new binary to take over the rest of the update
 	if want := []string{path, "update", "stack", "--yes"}; !slices.Equal(*restarted, want) {
@@ -267,20 +287,25 @@ func TestRestartOnWindowsHandsBackTheChildsExitCode(t *testing.T) {
 	}
 }
 
-// Each run on Windows removes the binary an earlier update moved aside, which the process that ran it no longer holds.
+// Each run on Windows removes the binary and the launcher an earlier update moved aside, which the processes that ran
+// them no longer hold.
 func TestRunRemovesTheBinaryAnEarlierUpdateMovedAside(t *testing.T) {
 	aWindowsHost(t)
 	path, _ := aRunningBinary(t, fixture.Version, "o3s.exe")
-	old := filepath.Join(filepath.Dir(path), ".o3s.exe.old")
-	// Stop when the old binary stays unwritten
-	if err := os.WriteFile(old, []byte("old"), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
+	dir := filepath.Dir(path)
+	// Leave an old binary and an old launcher beside the binary
+	for _, name := range []string{".o3s.exe.old", ".o3sw.exe.old"} {
+		// Stop when the old file stays unwritten
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("old"), 0o600); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
 	}
 
 	status := Run(t.Context(), []string{"--version"}, Streams{In: strings.NewReader(""), Out: io.Discard, Err: io.Discard})
 
-	// Require the run to succeed with the old binary gone
-	if _, err := os.Lstat(old); status != 0 || err == nil {
-		t.Errorf("Run(--version) = %d, old binary %v, want it removed", status, err)
+	entries, _ := os.ReadDir(dir)
+	// Require the run to succeed with the binary alone in its folder
+	if status != 0 || len(entries) != 1 {
+		t.Errorf("Run(--version) = %d, left %d files, want the binary alone", status, len(entries))
 	}
 }

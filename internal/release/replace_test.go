@@ -119,3 +119,47 @@ func TestCleanRemovesTheOldBinariesBesideAWindowsBinary(t *testing.T) {
 		t.Errorf("Clean() left %q, want the held one, the other binary's and o3s.exe", got)
 	}
 }
+
+// A Windows release lands as a pair, the binary and the launcher beside it each swapped for the release's own.
+func TestInstallSwapsTheBinaryAndTheLauncher(t *testing.T) {
+	dir := t.TempDir()
+	path := aBinaryAt(t, dir, "o3s.exe", "old")
+	launcher := aBinaryAt(t, dir, "o3sw.exe", "old launcher")
+	download := t.TempDir()
+	d := release.Download{Binary: aBinaryAt(t, download, "o3s-windows-amd64.exe", binary), Launcher: aBinaryAt(t, download, "o3sw-windows-amd64.exe", "new launcher")}
+
+	err := d.Install(windowsHost, path, launcher)
+
+	got := []string{contentsOf(path), contentsOf(launcher)}
+	// Require both of the release's files in place
+	if err != nil || !slices.Equal(got, []string{binary, "new launcher"}) {
+		t.Errorf("Install() = %v, left %q, want the release's binary and launcher", err, got)
+	}
+}
+
+// A launcher that fails to follow the binary puts the binary back as it was, so the two always come from one release.
+func TestInstallPutsTheBinaryBackWhereTheLauncherFails(t *testing.T) {
+	dir := t.TempDir()
+	path := aBinaryAt(t, dir, "o3s.exe", "old")
+	launcher := aBinaryAt(t, dir, "o3sw.exe", "old launcher")
+	download := t.TempDir()
+	d := release.Download{Binary: aBinaryAt(t, download, "o3s-windows-amd64.exe", binary), Launcher: filepath.Join(download, "missing.exe")}
+
+	err := d.Install(windowsHost, path, launcher)
+
+	got := []string{contentsOf(path), contentsOf(launcher)}
+	// Require the failure, with the binary and the launcher as they were
+	if err == nil || !slices.Equal(got, []string{"old", "old launcher"}) {
+		t.Errorf("Install() = %v, left %q, want a failure with both as they were", err, got)
+	}
+}
+
+// contentsOf reads a file, or names that it is missing.
+func contentsOf(path string) string {
+	data, err := os.ReadFile(path)
+	// Name a file that fails to read
+	if err != nil {
+		return "missing"
+	}
+	return string(data)
+}

@@ -7,9 +7,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
-// launcherName is the windowless launcher's file, which the release ships beside the o3s binary.
-const launcherName = "o3sw.exe"
-
 // New hands back the manager that runs the service as a task of the user's own in Task Scheduler, through the
 // launcher beside the service's binary.
 func New(s Service) (Manager, error) {
@@ -22,7 +19,7 @@ func New(s Service) (Manager, error) {
 		Service:  s,
 		Run:      Run,
 		Tasks:    filepath.Join(paths.State(), "tasks"),
-		Launcher: filepath.Join(filepath.Dir(s.Binary), launcherName),
+		Launcher: LauncherBeside(s.Binary),
 		User:     u.Uid,
 	}, nil
 }
