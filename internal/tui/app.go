@@ -54,8 +54,9 @@ type Config struct {
 type (
 	homeMsg  menu.Home
 	askedMsg struct {
-		q    menu.Question
-		done bool
+		q     menu.Question
+		done  bool
+		steps []step
 	}
 	plannedMsg []menu.Command
 )
@@ -127,6 +128,24 @@ func (m model) ask() tea.Cmd {
 	}
 }
 
+// askOpened works out the step each answer the menu opened at takes, as a walk to it does, and the question after
+// them, away from the screen.
+func (m model) askOpened() tea.Cmd {
+	h, a, steps := m.home, m.answers, slices.Clone(m.steps)
+	return func() tea.Msg {
+		// Ask the question of every answer the menu opened at
+		for i, s := range steps {
+			// Give the answer the step its question takes
+			if s.opened {
+				q, _ := menu.Next(h, a[:i])
+				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, completes: q.Completes}
+			}
+		}
+		q, done := menu.Next(h, a)
+		return askedMsg{q: q, done: done, steps: steps}
+	}
+}
+
 // plan works out the dialog's commands, away from the screen.
 func (m model) plan() tea.Cmd {
 	h, a := m.home, m.answers
@@ -183,7 +202,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.home, m.answers, m.steps = menu.Home(msg), nil, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
-			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select}
+			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, opened: true}
 			// Keep the step the dialog took for an answer it gave before
 			if i < len(steps) {
 				s = steps[i]
@@ -191,7 +210,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.answers, m.steps = m.answers.With(a.Key, a.Values), append(m.steps, s)
 		}
 		m.state = loading
-		return m, m.ask()
+		return m, m.askOpened()
 	case askedMsg:
 		return m.asked(msg)
 	case refreshMsg:
@@ -228,6 +247,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // asked shows the next question, or plans the commands of a dialog that is done asking.
 func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
+	m.steps = slices.Clone(m.steps)
+	// Take the step the question gives each answer the menu opened at
+	for i := range min(len(m.steps), len(msg.steps)) {
+		// Replace a step the dialog still holds as the menu opened at it
+		if m.steps[i].opened && !msg.steps[i].opened {
+			m.steps[i] = msg.steps[i]
+		}
+	}
 	// Plan the commands once the dialog is done asking
 	if msg.done {
 		return m, m.plan()
@@ -673,6 +700,8 @@ type step struct {
 	crumb     string
 	kind      menu.Kind
 	completes string
+	// opened marks the step of an answer the menu opened at, whose question the dialog asks for its crumb and kind.
+	opened bool
 }
 
 // crumbs are the crumbs of the trail, each answer once, an answer a later one finishes left out for the one that
