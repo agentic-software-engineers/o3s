@@ -43,6 +43,8 @@ type Config struct {
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
 	// replaced itself was at.
 	Resume menu.Answers
+	// Reread tells the app the home changed beside it, which it reads anew at the view the user is on.
+	Reread <-chan struct{}
 	// Background is the shade the app draws for, asked of the terminal where the caller leaves it open.
 	Background Background
 	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
@@ -52,8 +54,10 @@ type Config struct {
 
 // Messages the app's own commands send.
 type (
-	homeMsg  menu.Home
-	askedMsg struct {
+	homeMsg menu.Home
+	// rereadMsg tells the app the home changed beside it.
+	rereadMsg struct{}
+	askedMsg  struct {
 		q     menu.Question
 		done  bool
 		steps []step
@@ -74,6 +78,9 @@ type model struct {
 	// previewTop is the first line of a long preview in view.
 	previewTop int
 	queue      []menu.Command
+	// stale marks a home that changed beside the menu while a dialog, a reading or a run was under way, which the app
+	// reads anew once it stands at a view or the main menu again.
+	stale bool
 	// resume are the answers the next reading of the home opens at, such as the view a change came from.
 	resume menu.Answers
 	// spin turns while the app works, and spinning marks a turn on its way.
@@ -108,9 +115,35 @@ func Run(ctx context.Context, cfg Config) ([]string, error) {
 func (m model) Init() tea.Cmd {
 	// Ask the terminal for the background the caller leaves open
 	if m.cfg.Background == TerminalBackground {
-		return tea.Batch(m.reload(), tea.RequestBackgroundColor)
+		return tea.Batch(m.reload(), tea.RequestBackgroundColor, m.awaitReread())
 	}
-	return m.reload()
+	return tea.Batch(m.reload(), m.awaitReread())
+}
+
+// awaitReread waits for the caller to tell the app the home changed beside it, and waits on nothing where the caller
+// tells it nothing.
+func (m model) awaitReread() tea.Cmd {
+	reread := m.cfg.Reread
+	// Wait on nothing where the caller tells nothing
+	if reread == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		<-reread
+		return rereadMsg{}
+	}
+}
+
+// reread reads the home anew where the user looks at the main menu or a group's view, and leaves a dialog under way
+// and a run to the next reading of the home, so a change beside the menu never takes the user's answers away.
+func (m model) reread() (tea.Model, tea.Cmd) {
+	// Mark the home for a reading once a run, a reading or a dialog under way is back at a view
+	if m.state != asking || len(m.answers) > len(m.group()) {
+		m.stale = true
+		return m, m.awaitReread()
+	}
+	m.resume, m.carry = m.group(), m.place()
+	return m, tea.Batch(m.reload(), m.awaitReread())
 }
 
 // reload reads the home anew.
@@ -199,7 +232,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.resume != nil {
 			start, m.resume = m.resume, nil
 		}
-		m.home, m.answers, m.steps = menu.Home(msg), nil, nil
+		m.home, m.answers, m.steps, m.stale = menu.Home(msg), nil, nil, false
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
 			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, opened: true}
@@ -213,6 +246,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.askOpened()
 	case askedMsg:
 		return m.asked(msg)
+	case rereadMsg:
+		return m.reread()
 	case refreshMsg:
 		return m.refreshed()
 	case plannedMsg:
@@ -258,6 +293,11 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	// Plan the commands once the dialog is done asking
 	if msg.done {
 		return m, m.plan()
+	}
+	// Read a home that changed beside the menu once the dialog is back at a view or the main menu
+	if m.stale && len(m.answers) <= len(m.group()) {
+		m.stale, m.resume, m.carry = false, m.group(), m.place()
+		return m, m.reload()
 	}
 	q := msg.q
 	// Offer the answer the user stepped back from

@@ -214,14 +214,25 @@ export function mount(fs, cwd = "/") {
 	};
 }
 
-// run mounts the page's fs, starts the build from the response or the URL given with the home folder given, and hands
-// back the API it offers once it is ready.
-export async function run(fs, wasm, home = "/home/o3s") {
+// pageStores is the address of the snapshot of the feature stores the page's site serves, below /stores/ on its own
+// origin, and empty outside a page.
+function pageStores() {
+	return globalThis.location ? new URL("/stores/", globalThis.location.href).href : "";
+}
+
+// run mounts the page's fs, starts the build from the response or the URL given with the home folder given, the menu
+// reading the feature stores from the snapshot at the address given, and hands back the API it offers once it is
+// ready.
+export async function run(fs, wasm, home = "/home/o3s", stores = pageStores()) {
 	// Make the home folder, and stop on a failure to make it
 	await new Promise((made, failed) => fs.mkdir(home, { recursive: true }, (err) => (err ? failed(err) : made())));
 	const { flush } = mount(fs, home);
 	const go = new globalThis.Go();
 	go.env = { HOME: home };
+	// Point the menu at the snapshot of the feature stores, where there is one
+	if (stores) {
+		go.env.O3S_STORE_SNAPSHOT = String(stores);
+	}
 	// Fetch a build the page names by its URL, and take a response the page fetched itself as it is
 	const source = typeof wasm === "string" || wasm instanceof URL ? fetch(wasm) : wasm;
 	const { instance } = await WebAssembly.instantiateStreaming(source, go.importObject);

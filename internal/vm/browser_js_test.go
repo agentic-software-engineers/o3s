@@ -8,7 +8,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// A home kept in the browser names the machine at every step that needs its VM.
+// A home kept in the browser leaves every step that needs its VM to the home's own machine.
 func TestTheBrowserLeavesEveryVMStepToAMachine(t *testing.T) {
 	b := Native{}
 	ctx := t.Context()
@@ -25,9 +25,9 @@ func TestTheBrowserLeavesEveryVMStepToAMachine(t *testing.T) {
 		{"Delete", func() error { return b.Delete(ctx, fixture.VMName) }},
 	} {
 		t.Run(tc.step, func(t *testing.T) {
-			// Require the step to name the machine
-			if err := tc.run(); !errors.Is(err, ErrBrowser) {
-				t.Errorf("%s() = %v, want %v", tc.step, err, ErrBrowser)
+			// Require the step left to the machine
+			if err := tc.run(); !errors.Is(err, ErrOnMachine) {
+				t.Errorf("%s() = %v, want %v", tc.step, err, ErrOnMachine)
 			}
 		})
 	}

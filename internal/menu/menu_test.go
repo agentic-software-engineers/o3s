@@ -423,7 +423,21 @@ func TestTheUpdateViewMarksEveryNewerPart(t *testing.T) {
 
 	tab := q.Tabs[0]
 	// Require every part marked with what changes
-	if !tab.Multi || !cmp.Equal([]string{CLI, "stack", toolPkg}, tab.Marked) || tab.Options[0].Columns[0] != fixture.Version+" -> "+fixture.NewerVersion {
+	if !tab.Multi || !cmp.Equal([]string{CLI, Stack, toolPkg}, tab.Marked) || tab.Options[0].Columns[0] != fixture.Version+" -> "+fixture.NewerVersion {
+		t.Errorf("update tab = %+v", tab)
+	}
+}
+
+// A home whose VM a machine home runs offers only the features in its update, since it runs neither a cli to replace
+// nor a stack.
+func TestABrowserHomesUpdateOffersItsFeaturesAlone(t *testing.T) {
+	h := aHome
+	h.OnMachine, h.Stack = true, nil
+
+	q, _ := Next(h, Answers{}.With("do", []string{"update"}))
+
+	// Require the features alone, each marked
+	if tab := q.Tabs[0]; !cmp.Equal([]string{toolPkg}, tab.Marked) || len(tab.Options) != 1 {
 		t.Errorf("update tab = %+v", tab)
 	}
 }
@@ -607,5 +621,41 @@ func TestAllowLinesLineUp(t *testing.T) {
 	// Require what follows each host to start at the same column
 	if at := strings.Index(lines[0], "   closes"); at < 0 || at != strings.Index(lines[1], "   closes") {
 		t.Errorf("allowLines =\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// A new home whose VM a machine runs is named as one whose files the menu keeps, with its VM left to that machine.
+func TestInitNamesWhereAHomeOnAMachineRuns(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"a home in its VM", Home{Name: fixture.HomeName}, "Creates the o3s home " + fixture.HomeName + ", inside its own VM"},
+		{"a home whose VM a machine runs", Home{Name: fixture.HomeName, OnMachine: true}, "Creates the o3s home " + fixture.HomeName + ", its files kept here and its VM left to a machine home"},
+	}
+	// Check every kind of home
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"init"}))
+
+		// Report a summary that differs
+		if q.Summary != tt.want {
+			t.Errorf("%s: summary = %q, want %q", tt.name, q.Summary, tt.want)
+		}
+	}
+}
+
+// A home whose VM a machine runs offers no cage, which that machine runs, so no step of the VM shows.
+func TestAHomeOnAMachineOffersNoCage(t *testing.T) {
+	h := Home{Name: fixture.HomeName, Dir: aHome.Dir, Exists: true, OnMachine: true, Lookup: fakeLookup{}}
+
+	q, _ := Next(h, nil)
+
+	// Report a cage among the groups
+	for _, o := range q.Options {
+		// Name the cage where it shows
+		if o.Value == "cage" {
+			t.Errorf("main menu = %v, want no cage", q.Options)
+		}
 	}
 }

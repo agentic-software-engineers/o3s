@@ -4,6 +4,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -27,6 +28,22 @@ func driverOf(r homes.Record) (vm.Driver, error) {
 		return nil, fmt.Errorf("the home %s runs its VM on %s, and %w", r.Name, r.Engine, errNoDriver)
 	}
 	return d, nil
+}
+
+// leftToMachine names why the driver of an engine leaves every home's VM, stack and cage to a machine home, and is nil
+// where this system runs them or knows no driver of the engine.
+func leftToMachine(engine string) error {
+	d, ok := Drivers[engine]
+	// Leave a home without a driver to the engine its record names
+	if !ok {
+		return nil
+	}
+	err := d.Check()
+	// Name a driver that leaves the VM to a machine home, and nothing else
+	if errors.Is(err, vm.ErrOnMachine) {
+		return err
+	}
+	return nil
 }
 
 // pushInto hands back what pushes a home's files into its VM through the VM's driver, the o3s inside receiving them,

@@ -11,17 +11,37 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
+
+// aMachineCA keeps a proxy's CA on the test's machine, as init leaves one, so a host process starts without making its
+// own.
+func aMachineCA(t *testing.T) {
+	t.Helper()
+	ca, _ := certtest.CA(t)
+	dir := paths.Proxy()
+	// Stop when the CA's folder fails to appear
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("Setup: MkdirAll = %v", err)
+	}
+	// Stop when the CA stays unwritten
+	if err := os.WriteFile(host.CAFile(dir), certtest.PEM(t, ca), 0o600); err != nil {
+		t.Fatalf("Setup: WriteFile = %v", err)
+	}
+}
 
 // aPlace settles a home's place in short folders of the test's own.
 func aPlace(t *testing.T) hostd.Place {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
 	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+	aMachineCA(t)
 	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
 	// Stop when the place fails to settle
 	if err != nil {

@@ -1,0 +1,2061 @@
+{
+  "cage": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "cage/finish/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "cage/ide/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "cage/remove/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "cage/remove/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "cage/start/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "cage/stop/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "cage"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "feature": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Discover/\u003cfeature\u003e/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Discover",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Discover/\u003cfeature\u003e/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Discover",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "feature/Discover/none/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Discover"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Discover/none/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Discover"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e/configure": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "configure"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cchoice\u003e/option:\u003cchoice\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "configure"
+          ]
+        },
+        {
+          "key": "options",
+          "values": [
+            "Options",
+            "mode"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e/configure/Options/\u003cflag\u003e/option:\u003cflag\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "configure"
+          ]
+        },
+        {
+          "key": "options",
+          "values": [
+            "Options",
+            "debug"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e/configure/Options/\u003ctext\u003e/option:\u003ctext\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "configure"
+          ]
+        },
+        {
+          "key": "options",
+          "values": [
+            "Options",
+            "version"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e/remove/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Installed/\u003cfeature\u003e/remove/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Installed",
+            "\u003cfeature\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "feature/Stores/+add/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Stores",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "feature/Stores/+add/store": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Stores",
+            "+add"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Stores/\u003cstore\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Stores",
+            "\u003cstore\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Stores/\u003cstore\u003e/remove/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Stores",
+            "\u003cstore\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ]
+    }
+  ],
+  "feature/Stores/\u003cstore\u003e/remove/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "feature"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Stores",
+            "\u003cstore\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/+add/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall/Allowed/+add/for": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/forTyped": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/hosts": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/+add/inject": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/ports": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/portsTyped": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/secret": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/secretName": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+add/value:\u003csecret\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "firewall/Allowed/+prune/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+prune"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/+prune/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+prune"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/end/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "end"
+          ]
+        },
+        {
+          "key": "for",
+          "values": [
+            "always"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/end/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "end"
+          ]
+        },
+        {
+          "key": "for",
+          "values": [
+            "always"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/end/for": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "end"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/end/forTyped": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "end"
+          ]
+        },
+        {
+          "key": "for",
+          "values": [
+            "+type"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/ports/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "ports"
+          ]
+        },
+        {
+          "key": "ports",
+          "values": [
+            "443"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/ports/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "ports"
+          ]
+        },
+        {
+          "key": "ports",
+          "values": [
+            "443"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/ports/ports": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "ports"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/ports/portsTyped": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "ports"
+          ]
+        },
+        {
+          "key": "ports",
+          "values": [
+            "+type"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/remove/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/remove/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/secret/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "secret",
+          "values": [
+            "none"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/secret/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "secret",
+          "values": [
+            "none"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/secret/inject": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "secret",
+          "values": [
+            "\u003csecret\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/secret/secret": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/secret/secretName": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "secret",
+          "values": [
+            "+new"
+          ]
+        }
+      ]
+    }
+  ],
+  "firewall/Allowed/\u003chost\u003e/secret/value:\u003csecret\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "secret",
+          "values": [
+            "+new"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "init/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "init"
+          ]
+        }
+      ]
+    }
+  ],
+  "init/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "init"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "main": [
+    {
+      "path": []
+    }
+  ],
+  "project": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        }
+      ]
+    }
+  ],
+  "project/Projects/+add/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "project/Projects/+add/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "project/Projects/+add/repos": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "+add"
+          ]
+        }
+      ]
+    }
+  ],
+  "project/Projects/+create/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "+create"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "project/Projects/+create/repos": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "+create"
+          ]
+        }
+      ]
+    }
+  ],
+  "project/Projects/\u003crepo\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "\u003crepo\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "project/Projects/\u003crepo\u003e/remove/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "\u003crepo\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "project/Projects/\u003crepo\u003e/remove/typed": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "project"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Projects",
+            "\u003crepo\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret/Secrets/+add/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/+add/bind": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/+add/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "secret/Secrets/+add/host": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/+add/inject": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/+add/name": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret/Secrets/+add/value": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/\u003cheld-secret\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003cheld-secret\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret/Secrets/\u003cheld-secret\u003e/remove/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003cheld-secret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret/Secrets/\u003cheld-secret\u003e/remove/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003cheld-secret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "remove"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "secret/Secrets/\u003cheld-secret\u003e/replace/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003cheld-secret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "replace"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/\u003cheld-secret\u003e/replace/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003cheld-secret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "replace"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "secret/Secrets/\u003cheld-secret\u003e/replace/value": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003cheld-secret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "replace"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret/Secrets/\u003csecret\u003e": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003csecret\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret/Secrets/\u003csecret\u003e/set/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003csecret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "set"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "secret/Secrets/\u003csecret\u003e/set/value": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "\u003csecret\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "set"
+          ]
+        }
+      ]
+    }
+  ],
+  "update": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        }
+      ]
+    }
+  ],
+  "update/Update/\u003cfeature\u003e/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "update/Update/\u003cfeature\u003e/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "update/Update/cli,\u003cfeature\u003e/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "cli",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/cli,stack,\u003cfeature\u003e/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "cli",
+            "stack",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/cli,stack/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "cli",
+            "stack"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/cli/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "cli"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/none/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
+  "update/Update/stack,\u003cfeature\u003e/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "stack",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/stack,\u003cfeature\u003e/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "stack",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/stack/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "stack"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
+  "update/Update/stack/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "stack"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ]
+}

@@ -2,7 +2,7 @@ package vm
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"io"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -10,7 +10,7 @@ import (
 )
 
 // ErrBrowser names a step that needs a machine of its own, which a home kept in the browser leaves to the CLI.
-var ErrBrowser = errors.New("the browser keeps the home's files, and its VM runs with the o3s CLI on a machine")
+var ErrBrowser = fmt.Errorf("the browser keeps the home's files, and %w", ErrOnMachine)
 
 // Browser keeps a home's files in the browser and leaves its VM to a machine, answering every step that needs the VM.
 type Browser struct{}

@@ -92,8 +92,8 @@ func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()))
 
-	got.Lookup, got.Now, got.Stack = nil, time.Time{}, nil
-	// Require a new home under the default name alone
+	got.Lookup, got.Now, got.Stack, got.OnMachine = nil, time.Time{}, nil, false
+	// Require a new home under the default name alone, where it runs left to this system's driver
 	if diff := cmp.Diff(menu.Home{Name: homes.Default}, got); diff != "" {
 		t.Errorf("menuHome() (-want +got):\n%s", diff)
 	}

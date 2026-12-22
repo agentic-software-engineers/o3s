@@ -21,6 +21,9 @@ type Home struct {
 	Exists bool
 	// VM is where the VM of a home that lives in one stands, and empty for a home on this machine.
 	VM vmstate.State
+	// OnMachine marks a home whose files alone live where the menu runs, its VM, its stack and its cage left to a
+	// machine home.
+	OnMachine bool
 	// Now is the moment the menu reads the home at, which end times count from.
 	Now     time.Time
 	Hosts   []config.Host
@@ -197,8 +200,8 @@ func (o Option) Shown() string {
 
 // Answer is what the user gave one question.
 type Answer struct {
-	Key    string
-	Values []string
+	Key    string   `json:"key"`
+	Values []string `json:"values"`
 }
 
 // Answers are the answers given so far, in the order the dialog asked.
@@ -307,8 +310,8 @@ func mainMenu(h Home) Question {
 	return q
 }
 
-// works reports whether a group works where the menu runs: init outside a home, the cage beside any home, the secrets
-// on this machine always, and every other group inside a home.
+// works reports whether a group works where the menu runs: init outside a home, the cage beside any home whose machine
+// runs it here, the secrets on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
 	inVM := h.VM != ""
 	// Judge each group by where it acts
@@ -316,7 +319,7 @@ func works(h Home, group string) bool {
 	case "init":
 		return !h.Exists && !inVM
 	case "cage":
-		return h.Exists || inVM
+		return (h.Exists || inVM) && !h.OnMachine
 	case "secret":
 		return true
 	}

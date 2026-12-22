@@ -376,3 +376,26 @@ func TestResourcesReadAsTheCagesSettings(t *testing.T) {
 		t.Errorf("Settings() = %+v, %v and %+v, %v, want %+v and none", got, err, none, noneErr, want)
 	}
 }
+
+// Settings a page hands over pass the rules a home's file passes, and break them the same way.
+func TestParseHoldsSettingsToTheFileRules(t *testing.T) {
+	dir := t.TempDir()
+	c := config.New()
+	// Stop when the home stays unwritten
+	if err := c.Save(dir); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, config.File))
+	loaded, _ := config.Load(dir)
+
+	parsed, err := config.Parse(data)
+
+	// Require the settings the file holds
+	if diff := cmp.Diff(loaded, parsed); err != nil || diff != "" {
+		t.Errorf("Parse() = %v, differs from Load (-want +got):\n%s", err, diff)
+	}
+	// Require the failure of a file with a field o3s never writes
+	if _, err := config.Parse([]byte(`{"unknown": true}`)); err == nil {
+		t.Error("Parse(an unknown field) = nil, want a failure")
+	}
+}

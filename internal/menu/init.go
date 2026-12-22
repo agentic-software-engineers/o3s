@@ -1,8 +1,14 @@
 package menu
 
-// initDialog asks to confirm a new home, which o3s makes inside its own VM.
+// initDialog asks to confirm a new home, which o3s makes inside its own VM, or whose files it keeps where the menu
+// runs, its VM left to a machine home.
 func initDialog(h Home, a Answers) (Question, bool) {
-	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Summary: "Creates the o3s home " + h.Name + ", inside its own VM", Default: []string{yes}})
+	where := ", inside its own VM"
+	// Name the machine home that runs the VM of a home whose files alone live here
+	if h.OnMachine {
+		where = ", its files kept here and its VM left to a machine home"
+	}
+	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Summary: "Creates the o3s home " + h.Name + where, Default: []string{yes}})
 }
 
 // initPlan makes the home inside its VM once the user confirms, handing the answer on so init is done asking.

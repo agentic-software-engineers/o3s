@@ -46,8 +46,9 @@ const (
 	VZ = "vz"
 )
 
-// vmEngines are the engines that run a home's stack in its VM through a driver.
-var vmEngines = []string{CloudHypervisor, HCS, VZ}
+// vmEngines are the engines whose driver answers for a home's VM: each one that runs the home's stack in its VM, and
+// the browser, which keeps the home's files and leaves its VM to a machine.
+var vmEngines = []string{Browser, CloudHypervisor, HCS, VZ}
 
 // Record is what this machine keeps of one home.
 type Record struct {
@@ -68,7 +69,7 @@ func VMHome(name, engine string) Record {
 	return Record{Name: name, Engine: engine, Path: paths.HomeFiles(name)}
 }
 
-// Driven reports whether a driver runs the home's VM, the home's files kept on this machine.
+// Driven reports whether a driver answers for the home's VM, the home's files kept on this machine.
 func (r Record) Driven() bool {
 	return slices.Contains(vmEngines, r.Engine)
 }

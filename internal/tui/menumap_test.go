@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
 )
 
 // docsMenu is the file that draws the menu for the docs site, one map of screens per home.
@@ -20,6 +22,13 @@ var docsMenu = filepath.Join("..", "..", "docs", "menu.json")
 
 // docsScreens is the file that holds every screen of the map on the home the docs show, as the terminal shows it.
 var docsScreens = filepath.Join("..", "..", "docs", "screens.json")
+
+// browserTrails is the trail every screen of the browser's home shows, which the browser build's check requires of
+// the screens it opens.
+var browserTrails = filepath.Join("..", "..", "cmd", "o3s-web", "testdata", "trails.json")
+
+// docsPaths is the index of the ways that open the menu at each screen, which the program embeds.
+var docsPaths = filepath.Join("..", "..", "docs", "paths.json")
 
 // shownHome is the home whose screens the docs show.
 const shownHome = "running"
@@ -79,13 +88,16 @@ func menuMap(t *testing.T) map[string]map[string]menutest.Node {
 		}
 		states[h.Name] = nodes
 	}
+	menutest.MarkMachine(states)
 	return states
 }
 
 // The docs draw every screen of the menu on every home with the keys that lead on, so the site's map of screens
 // follows the menu as it is. Run the tests with -update to write the file afresh.
 func TestTheDocsDrawTheMenu(t *testing.T) {
-	requireDocs(t, docsMenu, map[string]any{"states": menuMap(t)})
+	states := menuMap(t)
+	requireDocs(t, docsMenu, map[string]any{"states": states})
+	requireDocs(t, docsPaths, menutest.Index(states))
 }
 
 // requireDocs requires a file of the docs to hold the value as JSON, and writes it afresh where the run asks for it
@@ -123,19 +135,25 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 		typedFor[word] = lines[0]
 	}
 	states := menuMap(t)
-	screens := map[string]string{}
+	screens, trails := map[string]string{}, map[string]string{}
 	// Replay every screen of every home
 	for _, h := range menutest.Homes() {
 		nodes := states[h.Name]
 		// Reach every screen by its shortest way
-		for id, keys := range shortest(nodes) {
+		for id, ways := range menutest.Shortest(nodes) {
+			keys := keysOf(ways)
 			t.Run(h.Name+"/"+id, func(t *testing.T) {
 				m, _ := onHome(t, h.Home, usualWidth, usualHeight)
 				m, _ = drive(m, replayed(keys)...)
 				n := nodes[id]
-				// Keep the screen of the home the docs show
+				// Keep the card of the home the docs show
 				if h.Name == shownHome {
-					screens[id] = m.View().Content
+					screens[id] = screentest.Card(usualWidth, usualHeight, screentest.Frame(m.View().Content))
+				}
+
+				// Keep the trail of the browser's home
+				if h.Name == menutest.BrowserHome {
+					trails[id] = stripped(m.trail())
 				}
 
 				// Require a screen of the node's kind and role
@@ -149,25 +167,15 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 		}
 	}
 	requireDocs(t, docsScreens, screens)
+	requireDocs(t, browserTrails, trails)
 }
 
-// shortest is the keys of the shortest way from the main menu to every screen, going only forward.
-func shortest(nodes map[string]menutest.Node) map[string][]string {
-	out := map[string][]string{menutest.Main: nil}
-	queue := []string{menutest.Main}
-	// Visit the screens nearest first
-	for len(queue) > 0 {
-		at := queue[0]
-		queue = queue[1:]
-		// Follow every way forward to a screen not reached yet
-		for _, e := range nodes[at].Options {
-			// Skip a way back and a screen reached already
-			if _, seen := out[e.Next]; e.Back || seen {
-				continue
-			}
-			out[e.Next] = append(append([]string{}, out[at]...), e.Keys...)
-			queue = append(queue, e.Next)
-		}
+// keysOf are the keys a walk presses along its ways.
+func keysOf(ways []menutest.Edge) []string {
+	var out []string
+	// Take the keys of every way in turn
+	for _, e := range ways {
+		out = append(out, e.Keys...)
 	}
 	return out
 }
@@ -208,4 +216,25 @@ func named(k string) []tea.Msg {
 		return []tea.Msg{clearAll}
 	}
 	return typed(k)
+}
+
+// A path names every row of a home by placeholder, so a replay picks the rows of the home it runs on.
+func TestAPathNamesRowsByPlaceholder(t *testing.T) {
+	rows := menutest.Rows()
+	// Look at every way into every screen
+	for id, ways := range menutest.Index(menuMap(t)) {
+		// Look at every answer of every way
+		for _, w := range ways {
+			// Look at every value of every answer
+			for _, x := range w.Path {
+				// Name a value that is a home's row
+				for _, v := range x.Values {
+					// Require a row named by its placeholder
+					if slices.Contains(rows, v) {
+						t.Errorf("%s: the path answers %s with the row %s, want its placeholder", id, x.Key, v)
+					}
+				}
+			}
+		}
+	}
 }

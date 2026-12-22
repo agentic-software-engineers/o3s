@@ -4,6 +4,7 @@ package menutest
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -29,10 +30,13 @@ type Home struct {
 }
 
 // Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running or stopped,
-// an empty one, and a home in its VM in every state.
+// an empty one, a home in its VM in every state, and a home whose files alone live where the menu runs, before and
+// after it stands.
 func Homes() []Home {
 	stopped := full()
 	stopped.Stack = stack("stopped")
+	onMachine := full()
+	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
 		{Name: "outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets()}},
 		{Name: "running", Home: full()},
@@ -41,6 +45,8 @@ func Homes() []Home {
 		{Name: "vm-unfinished", Home: inVM(vmstate.Unfinished)},
 		{Name: "vm-stopped", Home: inVM(vmstate.Stopped)},
 		{Name: "vm-running", Home: inVM(vmstate.Running)},
+		{Name: BrowserHome, Home: onMachine},
+		{Name: "on-machine-outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets(), OnMachine: true}},
 	}
 }
 
@@ -63,7 +69,7 @@ func full() menu.Home {
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack("running"),
 		Projects:  []string{fixture.HostedRepo},
-		Lookup:    Lookup{},
+		Lookup:    Lookup{Installed: []string{Tool, Other}},
 	}
 }
 
@@ -85,8 +91,11 @@ func inVM(state vmstate.State) menu.Home {
 }
 
 // Lookup is a store that offers the tool and another feature, the tool with an option of every kind and both waiting
-// for a secret, and newer versions of the cli, the stack and the tool.
-type Lookup struct{}
+// for a secret, and newer versions of the cli, the stack and the tool where the home installs it.
+type Lookup struct {
+	// Installed are the features the home installs, the only ones a newer version reaches.
+	Installed []string
+}
 
 // Catalog lists the features the store offers, and fails for any other store.
 func (Lookup) Catalog(store string) ([]menu.Offer, error) {
@@ -122,11 +131,15 @@ func (Lookup) Remove(pkg string) (menu.Preview, error) {
 	return menu.Preview{Lines: []string{"- " + pkg, "- " + fixture.OtherHost + ":" + strconv.Itoa(fixture.Port)}, Features: 1, Hosts: 1}, nil
 }
 
-// Updates lists newer versions of the cli, the stack and the tool.
-func (Lookup) Updates() ([]menu.Update, error) {
-	return []menu.Update{
+// Updates lists newer versions of the cli, the stack and the tool where the home installs it.
+func (l Lookup) Updates() ([]menu.Update, error) {
+	out := []menu.Update{
 		{Target: menu.CLI, Name: menu.CLI, Change: fixture.Version + " -> " + fixture.NewerVersion},
-		{Target: "stack", Name: "stack", Change: fixture.StackChange},
-		{Target: Tool, Name: fixture.Feature, Change: fixture.Major + " -> " + fixture.NewerMajor},
-	}, nil
+		{Target: menu.Stack, Name: menu.Stack, Change: fixture.StackChange},
+	}
+	// Name the tool's newer version where the home installs it
+	if slices.Contains(l.Installed, Tool) {
+		out = append(out, menu.Update{Target: Tool, Name: fixture.Feature, Change: fixture.Major + " -> " + fixture.NewerMajor})
+	}
+	return out, nil
 }
