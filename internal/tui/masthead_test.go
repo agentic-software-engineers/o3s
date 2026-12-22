@@ -67,6 +67,13 @@ func TestScreenTopNamesO3sOnOneLineOnASmallScreen(t *testing.T) {
 			if len(got) != topLines(size[0], size[1]) || !strings.HasPrefix(got[0], "o3s  "+fixture.Version) || got[1] != "firewall" {
 				t.Errorf("screenTop(%v) = %q, want o3s with its version and the trail below", size, got)
 			}
+			// Require every line within the screen's width
+			for _, line := range got {
+				// Name the first line that runs over
+				if ansi.StringWidth(line) > size[0] {
+					t.Errorf("line %q runs %d columns, want at most %d", line, ansi.StringWidth(line), size[0])
+				}
+			}
 		})
 	}
 }
