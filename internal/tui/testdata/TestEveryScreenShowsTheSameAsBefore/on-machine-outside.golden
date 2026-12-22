@@ -1,11 +1,152 @@
-──── apply
+──── do
+o3s  home o3s
+
+
+What do you want to do?
+❯ init     make this folder a home
+  secret   values the proxy injects · 1 set · 1 waiting
+
+↑/↓ navigate · type to search · enter select · esc quit
+
+──── homeName
 o3s  home o3s
 init
 
-Creates the o3s home o3s, its files kept here and its VM left to a machine home
+Name
+The name the home goes by. It starts as this folder's name.
+❯ o3s
+
+enter continue · esc cancel
+
+──── where
+o3s  home o3s
+init / dev
+
+Where does the home run?
+  VM home
+  Process home
+❯ Browser home   recommended
+
+  The browser home keeps the home's files to try the menu on.
+
+↑/↓ navigate · enter select · esc back
+
+──── apply
+o3s  home o3s
+init / dev / Browser home
+
+Creates the o3s home dev, its files kept here and its VM left to a machine home
 Apply?
 ❯ 1. Yes
   2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── view
+o3s  home o3s
+secret
+
+Values the proxy injects. The cage never sees them.
+╭────────────────────────────────────────────────────────────────────────────╮
+│ ⌕ Search…                                                                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+  NAME              VALUE   HOSTS
+❯ + Add a secret…
+  EXAMPLE_TOKEN     empty
+  OTHER_TOKEN       set
+
+↑/↓ navigate · / search · enter select · esc back
+
+──── name
+o3s  home o3s
+secret / Add a secret
+
+Name
+An uppercase env name, the way the proxy reads it.
+e.g. GH_TOKEN
+❯
+
+enter continue · esc cancel
+
+──── value
+o3s  home o3s
+secret / Add a secret / NEW_TOKEN
+
+Value for NEW_TOKEN
+❯
+
+enter continue · esc cancel
+
+──── action
+o3s  home o3s
+secret / EXAMPLE_TOKEN
+
+EXAMPLE_TOKEN
+
+  Value   empty
+  Hosts   none
+
+❯ Set a value
+  Back
+
+↑/↓ navigate · enter select · esc back
+
+──── value
+o3s  home o3s
+secret / EXAMPLE_TOKEN / Set a value
+
+Value for EXAMPLE_TOKEN
+❯
+
+enter continue · esc cancel
+
+──── action
+o3s  home o3s
+secret / OTHER_TOKEN
+
+OTHER_TOKEN
+
+  Value   set
+  Hosts   none
+
+❯ Replace the value
+  Remove
+  Back
+
+↑/↓ navigate · enter select · esc back
+
+──── value
+o3s  home o3s
+secret / OTHER_TOKEN / Replace the value
+
+Value for OTHER_TOKEN
+❯
+
+enter continue · esc cancel
+
+──── apply
+o3s  home o3s
+secret / OTHER_TOKEN / Replace the value / ***
+
+~ OTHER_TOKEN: value replaced
+
+Replaces the value of OTHER_TOKEN
+Apply?
+❯ 1. Yes
+  2. No
+
+↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+o3s  home o3s
+secret / OTHER_TOKEN / Remove
+
+- OTHER_TOKEN
+
+Removes the value of OTHER_TOKEN
+Apply?
+  1. Yes
+❯ 2. No
 
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 

@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -29,8 +30,10 @@ var _ Driver = CloudHypervisor{}
 // Engine names the engine homes record for this driver.
 func (CloudHypervisor) Engine() string { return homes.CloudHypervisor }
 
-// Check reports that the engine belongs to Linux.
-func (CloudHypervisor) Check() error { return errLinuxOnly }
+// Needs names the Linux machine the engine belongs to.
+func (CloudHypervisor) Needs() []need.Need {
+	return []need.Need{{Name: "/dev/kvm", Says: "needs /dev/kvm: install o3s on a Linux machine", Err: errLinuxOnly}}
+}
 
 // Create reports that the engine belongs to Linux.
 func (CloudHypervisor) Create(context.Context, Machine) error { return errLinuxOnly }

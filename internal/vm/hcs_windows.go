@@ -18,6 +18,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -61,30 +62,40 @@ func (HCS) Engine() string { return homes.HCS }
 // Native is the driver this host system runs a home's VM with.
 type Native = HCS
 
-// Check names what this host lacks to run the VMs: a recent enough Windows, the Hyper-V platform, and a user in Hyper-V
+// Needs names what this host needs to run the VMs: a recent enough Windows, the Hyper-V platform, and a user in Hyper-V
 // Administrators or an administrator's full rights.
-func (HCS) Check() error {
-	// Name a Windows release older than the service needs
+func (HCS) Needs() []need.Need {
+	build := need.Need{Name: "Windows build", Met: true, Says: "Windows 11 or Windows Server 2022"}
+	// Name the update where Windows is older than the service needs
 	if windows.RtlGetVersion().BuildNumber < minimumBuild {
-		return ErrOldWindows
+		build = need.Need{Name: "Windows build", Says: "fix: update to Windows 11 or Windows Server 2022", Err: ErrOldWindows}
 	}
-	// Name a machine whose Hyper-V platform is off
+	platform := need.Need{Name: "Hyper-V platform", Met: true, Says: "Hyper-V platform on"}
+	// Name the fix where the machine's Hyper-V platform is off
 	if computecore.Load() != nil {
-		return ErrNoHyperV
+		platform = need.Need{Name: "Hyper-V platform", Says: "fix: turn on the Hyper-V platform once as an administrator", Err: ErrNoHyperV}
 	}
-	// Accept a member of a group that runs VMs, Hyper-V Administrators or an administrator with full rights
+	return []need.Need{build, platform, hyperVGroup()}
+}
+
+// hyperVGroup names whether the user belongs to a group that runs VMs, Hyper-V Administrators or an administrator with
+// full rights.
+func hyperVGroup() need.Need {
+	missing := need.Need{Name: "Hyper-V Administrators", Says: "fix: join Hyper-V Administrators once as an administrator", Err: ErrNoHyperVGroup}
+	// Look for the user in each group that runs VMs
 	for _, group := range []windows.WELL_KNOWN_SID_TYPE{windows.WinBuiltinHyperVAdminsSid, windows.WinBuiltinAdministratorsSid} {
 		sid, err := windows.CreateWellKnownSid(group)
-		// Hand back a group that stays unnamed
+		// Hand back a group that stays unnamed as the error it meets
 		if err != nil {
-			return err
+			missing.Err = err
+			return missing
 		}
 		// Accept the user where the token holds the group
 		if member, err := windows.Token(0).IsMember(sid); err == nil && member {
-			return nil
+			return need.Need{Name: "Hyper-V Administrators", Met: true, Says: "you may run VMs"}
 		}
 	}
-	return ErrNoHyperVGroup
+	return missing
 }
 
 // Vsock is the host side of the running VM's Hyper-V sockets, addressed by the GUID the service gives the VM, and

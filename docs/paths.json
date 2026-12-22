@@ -1259,7 +1259,8 @@
             "init"
           ]
         }
-      ]
+      ],
+      "opens": "typing"
     }
   ],
   "init/done": [
@@ -1273,6 +1274,31 @@
         }
       ],
       "opens": "runs"
+    }
+  ],
+  "init/homeName": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "init"
+          ]
+        }
+      ]
+    }
+  ],
+  "init/where": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "init"
+          ]
+        }
+      ],
+      "opens": "typing"
     }
   ],
   "main": [

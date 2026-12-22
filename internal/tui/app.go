@@ -38,6 +38,8 @@ type Config struct {
 	Home func() menu.Home
 	// Runner runs the commands the dialogs plan.
 	Runner Runner
+	// Pick switches the home the menu works on, which Home reads from then on.
+	Pick func(home string)
 	// Start are the answers the menu opens with, such as the group whose view a command named.
 	Start menu.Answers
 	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
@@ -414,10 +416,18 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 
 // runNext runs the next command of the dialog, shows a note in its place, or ends once the commands run out.
 func (m model) runNext() (tea.Model, tea.Cmd) {
-	// Show every note before the next command
-	for len(m.queue) > 0 && m.queue[0].Note != "" && len(m.queue[0].Args) == 0 {
-		m.out.add(m.queue[0].Note)
-		m.queue, m.shown = m.queue[1:], true
+	// Show every note and switch to every home picked before the next command
+	for len(m.queue) > 0 && len(m.queue[0].Args) == 0 && (m.queue[0].Note != "" || m.queue[0].Home != "") {
+		// Switch to the home picked where the caller switches homes
+		if c := m.queue[0]; c.Home != "" && m.cfg.Pick != nil {
+			m.cfg.Pick(c.Home)
+		}
+		// Show the note in the output
+		if m.queue[0].Note != "" {
+			m.out.add(m.queue[0].Note)
+			m.shown = true
+		}
+		m.queue = m.queue[1:]
 	}
 	// End once every command ran
 	if len(m.queue) == 0 {

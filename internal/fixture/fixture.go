@@ -377,6 +377,8 @@ const (
 	HomeDir = "/home/ubuntu/o3s"
 	// HomeName is the name a test gives a home of its own, apart from the default.
 	HomeName = "dev"
+	// OtherHomeName is the name of a second home a machine keeps beside the default.
+	OtherHomeName = "lab"
 	// StateDir is the user's state folder, as XDG_STATE_HOME names it.
 	StateDir = "/home/ubuntu/.local/state"
 )
@@ -534,6 +536,7 @@ func Env() map[string]string {
 		"BINARY":                     Binary,
 		"HOME_DIR":                   HomeDir,
 		"HOME_NAME":                  HomeName,
+		"OTHER_HOME_NAME":            OtherHomeName,
 		"STATE_DIR":                  StateDir,
 		"USER_HOME":                  UserHome,
 		"NEWER_MAJOR":                NewerMajor,
