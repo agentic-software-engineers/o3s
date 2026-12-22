@@ -1,0 +1,811 @@
+{
+  "_type": "deployment",
+  "tags": null,
+  "links": null,
+  "_stage": "layouted",
+  "sourcePath": "model.c4",
+  "description": null,
+  "title": "Deployment diagram for process home",
+  "id": "process",
+  "autoLayout": {
+    "direction": "TB"
+  },
+  "notation": {
+    "nodes": [
+      {
+        "title": "Deployment Node",
+        "shape": "rectangle",
+        "color": "ase-boundary",
+        "kinds": [
+          "node"
+        ]
+      }
+    ]
+  },
+  "hash": "AAHgtAH6f0D4Nl_vqjgmNm5sqAZ9CPK8jrG1ByRKSyg",
+  "bounds": {
+    "x": 0,
+    "y": 0,
+    "width": 2336,
+    "height": 512
+  },
+  "nodes": [
+    {
+      "id": "process.machine",
+      "parent": null,
+      "level": 0,
+      "children": [
+        "process.machine.cli",
+        "process.machine.editor",
+        "process.machine.engine",
+        "process.machine.host"
+      ],
+      "inEdges": [],
+      "outEdges": [
+        "1685j99"
+      ],
+      "deploymentRef": "process.machine",
+      "title": "host",
+      "kind": "node",
+      "technology": "Linux",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "description": {
+        "txt": "the developer's machine"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 6,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 3,
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 512,
+      "labelBBox": {
+        "x": -2,
+        "y": -8,
+        "width": 35,
+        "height": 15
+      }
+    },
+    {
+      "id": "process.machine.cli",
+      "parent": "process.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [],
+      "outEdges": [
+        "nlbziy",
+        "jain4o",
+        "1gdwzt5"
+      ],
+      "kind": "instance",
+      "title": "o3s",
+      "description": {
+        "txt": "sets up a home's hosts, secrets and features and runs its cage"
+      },
+      "technology": "Go",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.machine.cli",
+      "modelRef": "o3s.cli",
+      "x": 32,
+      "y": 336,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -590,
+        "y": 300,
+        "width": 202,
+        "height": 47
+      }
+    },
+    {
+      "id": "process.machine.editor",
+      "parent": "process.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [],
+      "outEdges": [
+        "1otea2n"
+      ],
+      "kind": "instance",
+      "title": "VS Code",
+      "description": {
+        "txt": "opens the home's projects inside the cage"
+      },
+      "tags": [],
+      "color": "ase-external",
+      "shape": "rectangle",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.machine.editor",
+      "modelRef": "editor",
+      "x": 32,
+      "y": 128,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -83,
+        "y": 98,
+        "width": 190,
+        "height": 35
+      }
+    },
+    {
+      "id": "process.machine.engine",
+      "parent": "process.machine",
+      "level": 1,
+      "children": [
+        "process.machine.engine.sysbox",
+        "process.machine.engine.runc"
+      ],
+      "inEdges": [
+        "1otea2n",
+        "jain4o",
+        "1gdwzt5"
+      ],
+      "outEdges": [
+        "1dwtflb"
+      ],
+      "deploymentRef": "process.machine.engine",
+      "title": "Docker",
+      "kind": "node",
+      "technology": "Docker Engine",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "description": {
+        "txt": "the host's Docker runs the home"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 10,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 2,
+      "x": 480,
+      "y": 48,
+      "width": 896,
+      "height": 256,
+      "labelBBox": {
+        "x": 428,
+        "y": -277,
+        "width": 52,
+        "height": 15
+      }
+    },
+    {
+      "id": "process.machine.engine.sysbox",
+      "parent": "process.machine.engine",
+      "level": 2,
+      "children": [
+        "process.machine.engine.sysbox.cage"
+      ],
+      "inEdges": [
+        "1otea2n",
+        "jain4o"
+      ],
+      "outEdges": [
+        "fv3snh"
+      ],
+      "deploymentRef": "process.machine.engine.sysbox",
+      "title": "Sysbox",
+      "kind": "node",
+      "technology": "sysbox-runc",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "o3s.cage",
+      "description": {
+        "txt": "gives the cage its own users and inner Docker"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 14,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 512,
+      "y": 96,
+      "width": 320,
+      "height": 176,
+      "labelBBox": {
+        "x": 410,
+        "y": -300,
+        "width": 50,
+        "height": 15
+      }
+    },
+    {
+      "id": "process.machine.engine.sysbox.cage",
+      "parent": "process.machine.engine.sysbox",
+      "level": 3,
+      "children": [],
+      "inEdges": [
+        "1otea2n",
+        "jain4o"
+      ],
+      "outEdges": [
+        "fv3snh"
+      ],
+      "kind": "instance",
+      "title": "cage",
+      "description": {
+        "txt": "holds the dev container where agents work, with tun0 as its only network device"
+      },
+      "technology": "Sysbox",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.machine.engine.sysbox.cage",
+      "modelRef": "o3s.cage",
+      "x": 544,
+      "y": 144,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 426,
+        "y": -261,
+        "width": 197,
+        "height": 47
+      }
+    },
+    {
+      "id": "process.machine.engine.runc",
+      "parent": "process.machine.engine",
+      "level": 2,
+      "children": [
+        "process.machine.engine.runc.gate"
+      ],
+      "inEdges": [
+        "1gdwzt5",
+        "fv3snh"
+      ],
+      "outEdges": [
+        "1dwtflb"
+      ],
+      "deploymentRef": "process.machine.engine.runc",
+      "title": "runc",
+      "kind": "node",
+      "technology": "runc",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "o3s.gate",
+      "description": {
+        "txt": "runs the gate with no network and no capabilities"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 14,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 1024,
+      "y": 96,
+      "width": 320,
+      "height": 176,
+      "labelBBox": {
+        "x": 922,
+        "y": -603,
+        "width": 36,
+        "height": 15
+      }
+    },
+    {
+      "id": "process.machine.engine.runc.gate",
+      "parent": "process.machine.engine.runc",
+      "level": 3,
+      "children": [],
+      "inEdges": [
+        "1gdwzt5",
+        "fv3snh"
+      ],
+      "outEdges": [
+        "1dwtflb"
+      ],
+      "kind": "instance",
+      "title": "gate",
+      "description": {
+        "txt": "turns the cage's packets into flows the host decides on, with no network of its own"
+      },
+      "technology": "Go, runc",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.machine.engine.runc.gate",
+      "modelRef": "o3s.gate",
+      "x": 1056,
+      "y": 144,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 939,
+        "y": -564,
+        "width": 194,
+        "height": 47
+      }
+    },
+    {
+      "id": "process.machine.host",
+      "parent": "process.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "nlbziy",
+        "1dwtflb"
+      ],
+      "outEdges": [
+        "1685j99"
+      ],
+      "kind": "instance",
+      "title": "host process",
+      "description": {
+        "txt": "serves one home from the host and keeps its rules and secrets there"
+      },
+      "technology": "Go",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.machine.host",
+      "modelRef": "o3s.host",
+      "x": 1600,
+      "y": 144,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 1028,
+        "y": -909,
+        "width": 204,
+        "height": 47
+      }
+    },
+    {
+      "id": "process.net",
+      "parent": null,
+      "level": 0,
+      "children": [
+        "process.net.internet"
+      ],
+      "inEdges": [
+        "1685j99"
+      ],
+      "outEdges": [],
+      "deploymentRef": "process.net",
+      "title": "internet",
+      "kind": "node",
+      "technology": "TCP/IP",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "internet",
+      "description": {
+        "txt": "what lies past the host"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 6,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 2016,
+      "y": 96,
+      "width": 320,
+      "height": 208,
+      "labelBBox": {
+        "x": 1464,
+        "y": -1285,
+        "width": 59,
+        "height": 15
+      }
+    },
+    {
+      "id": "process.net.internet",
+      "parent": "process.net",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "1685j99"
+      ],
+      "outEdges": [],
+      "kind": "instance",
+      "title": "allowed hosts",
+      "description": {
+        "txt": "registries, model APIs and Git hosts the home allows"
+      },
+      "tags": [],
+      "color": "ase-external",
+      "shape": "rectangle",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.net.internet",
+      "modelRef": "internet",
+      "x": 2048,
+      "y": 144,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 1474,
+        "y": -1246,
+        "width": 207,
+        "height": 47
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "nlbziy",
+      "source": "process.machine.cli",
+      "target": "process.machine.host",
+      "label": "starts the host process of",
+      "points": [
+        [
+          256,
+          432
+        ],
+        [
+          746.6666666666667,
+          432
+        ],
+        [
+          1237.3333333333335,
+          432
+        ],
+        [
+          1728,
+          432
+        ],
+        [
+          1728,
+          373.3333333333333
+        ],
+        [
+          1728,
+          314.6666666666667
+        ],
+        [
+          1728,
+          256
+        ]
+      ],
+      "labelBBox": {
+        "x": 1391.5,
+        "y": 416,
+        "width": 161,
+        "height": 32
+      },
+      "parent": "process.machine",
+      "relations": [
+        "1yldrid"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "process",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1685j99",
+      "source": "process.machine.host",
+      "target": "process.net.internet",
+      "label": "reaches with secrets\nadded, resolves allowed\nnames of",
+      "points": [
+        [
+          1856,
+          200
+        ],
+        [
+          1920,
+          200
+        ],
+        [
+          1984,
+          200
+        ],
+        [
+          2048,
+          200
+        ]
+      ],
+      "labelBBox": {
+        "x": 1877,
+        "y": 168,
+        "width": 150,
+        "height": 64
+      },
+      "parent": null,
+      "relations": [
+        "lq9qc9",
+        "10xxxd9"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "HTTPS, DNS",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1otea2n",
+      "source": "process.machine.editor",
+      "target": "process.machine.engine.sysbox.cage",
+      "label": "attaches to",
+      "points": [
+        [
+          256,
+          192
+        ],
+        [
+          352,
+          192
+        ],
+        [
+          448,
+          192
+        ],
+        [
+          544,
+          192
+        ]
+      ],
+      "labelBBox": {
+        "x": 343,
+        "y": 176,
+        "width": 114,
+        "height": 32
+      },
+      "parent": "process.machine",
+      "relations": [
+        "3as71i"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "Dev Containers",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "jain4o",
+      "source": "process.machine.cli",
+      "target": "process.machine.engine.sysbox.cage",
+      "label": "builds and starts",
+      "points": [
+        [
+          256,
+          352
+        ],
+        [
+          384,
+          352
+        ],
+        [
+          512,
+          352
+        ],
+        [
+          640,
+          352
+        ],
+        [
+          640,
+          320
+        ],
+        [
+          640,
+          288
+        ],
+        [
+          640,
+          256
+        ]
+      ],
+      "labelBBox": {
+        "x": 391,
+        "y": 336,
+        "width": 114,
+        "height": 32
+      },
+      "parent": "process.machine",
+      "relations": [
+        "3wshye"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "Docker Compose",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1gdwzt5",
+      "source": "process.machine.cli",
+      "target": "process.machine.engine.runc.gate",
+      "label": "starts",
+      "points": [
+        [
+          256,
+          384
+        ],
+        [
+          554.6666666666667,
+          384
+        ],
+        [
+          853.3333333333334,
+          384
+        ],
+        [
+          1152,
+          384
+        ],
+        [
+          1152,
+          341.3333333333333
+        ],
+        [
+          1152,
+          298.6666666666667
+        ],
+        [
+          1152,
+          256
+        ]
+      ],
+      "labelBBox": {
+        "x": 839,
+        "y": 368,
+        "width": 114,
+        "height": 32
+      },
+      "parent": "process.machine",
+      "relations": [
+        "9egli6"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "Docker Compose",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "fv3snh",
+      "source": "process.machine.engine.sysbox.cage",
+      "target": "process.machine.engine.runc.gate",
+      "label": "hands tun0's fd once to",
+      "points": [
+        [
+          800,
+          200
+        ],
+        [
+          885.3333333333334,
+          200
+        ],
+        [
+          970.6666666666666,
+          200
+        ],
+        [
+          1056,
+          200
+        ]
+      ],
+      "labelBBox": {
+        "x": 853.5,
+        "y": 184,
+        "width": 149,
+        "height": 32
+      },
+      "parent": "process.machine.engine",
+      "relations": [
+        "15rspig"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "SCM_RIGHTS",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1dwtflb",
+      "source": "process.machine.engine.runc.gate",
+      "target": "process.machine.host",
+      "label": "opens each flow through,\nasks every name through",
+      "points": [
+        [
+          1312,
+          200
+        ],
+        [
+          1408,
+          200
+        ],
+        [
+          1504,
+          200
+        ],
+        [
+          1600,
+          200
+        ]
+      ],
+      "labelBBox": {
+        "x": 1377,
+        "y": 168,
+        "width": 158,
+        "height": 64
+      },
+      "parent": "process.machine",
+      "relations": [
+        "ui9rms",
+        "1nrl67o"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
+      "isCustomized": true,
+      "controlPoints": null
+    }
+  ],
+  "_layout": "manual",
+  "drifts": null
+}

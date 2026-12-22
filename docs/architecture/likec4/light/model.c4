@@ -1,0 +1,575 @@
+specification {
+  color ase-box #ffffff
+  color ase-external #ffffff
+  color ase-scope #27bbe5
+  color ase-boundary #4a5262
+  color ase-traffic #3b6fe0
+  color ase-plain #4a5262
+  element person {
+    notation 'Person'
+    style { color ase-box; border solid }
+  }
+  element system {
+    notation 'Software System'
+    style { color ase-box; border solid }
+  }
+  element external {
+    notation 'External Software System'
+    style { color ase-external; border dashed }
+  }
+  element container {
+    notation 'Container'
+    style { color ase-box; border solid }
+  }
+  element component {
+    notation 'Component'
+    style { color ase-box; border solid }
+  }
+  deploymentNode environment {
+    notation 'Deployment Environment'
+    style { color ase-boundary; border solid }
+  }
+  deploymentNode node {
+    notation 'Deployment Node'
+    style { color ase-boundary; border solid }
+  }
+  deploymentNode infrastructure {
+    notation 'Infrastructure Node'
+    style { color ase-box; border solid }
+  }
+  relationship traffic {
+    color ase-traffic
+    line solid
+  }
+  relationship control {
+    color ase-plain
+    line dashed
+  }
+}
+
+model {
+  developer = person 'developer' {
+    description 'works with agents in a home and decides what they reach'
+  }
+  o3s = system 'o3s' {
+    description 'runs each home\'s dev container in a cage that reaches only the hosts it allows'
+    cli = container 'o3s' {
+      description 'sets up a home\'s hosts, secrets and features and runs its cage'
+      technology 'Go'
+      menu = component 'menu' {
+        description 'walks every command as a screen'
+        technology 'Go'
+      }
+      driver = component 'home driver' {
+        description 'builds and starts the cage and the gate and runs a VM home\'s VM'
+        technology 'Go'
+      }
+    }
+    host = container 'host process' {
+      description 'serves one home from the host and keeps its rules and secrets there'
+      technology 'Go'
+      relay = component 'relay' {
+        description 'takes the gate\'s connections over the home\'s transport'
+        technology 'Go'
+      }
+      proxy = component 'proxy' {
+        description 'lets allowed hosts through and adds their secrets'
+        technology 'Go'
+      }
+      dns = component 'DNS' {
+        description 'answers allowed names and refuses the rest'
+        technology 'Go'
+      }
+      sshproxy = component 'ssh-proxy' {
+        description 'carries the editor\'s SSH into a VM home'
+        technology 'Go'
+      }
+    }
+    forward = container 'o3s-forward' {
+      description 'carries the gate\'s sockets out of the VM'
+      technology 'Go, systemd'
+    }
+    gate = container 'gate' {
+      description 'turns the cage\'s packets into flows the host decides on, with no network of its own'
+      technology 'Go, runc'
+      netstack = component 'netstack' {
+        description 'reads tun0 and opens one flow for each connection'
+        technology 'gVisor'
+      }
+      gatedns = component 'DNS' {
+        description 'answers names inside the cage with fake IPs from the host\'s answer'
+        technology 'Go'
+      }
+    }
+    cage = container 'cage' {
+      description 'holds the dev container where agents work, with tun0 as its only network device'
+      technology 'Sysbox'
+      features = component 'features' {
+        description 'the agents and tools the home installs'
+        technology 'Dev Container Features'
+      }
+      docker = component 'inner Docker' {
+        description 'runs the containers and clusters agents start'
+        technology 'Docker Engine'
+      }
+      handoff = component 'o3s-bridge' {
+        description 'creates tun0 in the cage\'s network and hands it over once'
+        technology 'Go'
+      }
+      tun = component 'tun0' {
+        description 'the cage\'s only way out'
+        technology 'Linux TUN'
+      }
+    }
+  }
+  editor = external 'VS Code' {
+    description 'opens the home\'s projects inside the cage'
+  }
+  internet = external 'allowed hosts' {
+    description 'registries, model APIs and Git hosts the home allows'
+  }
+  developer -[control]-> editor 'works in' {
+    technology 'GUI'
+  }
+  developer -[control]-> o3s.cli.menu 'runs' {
+    technology 'terminal'
+  }
+  o3s.cli.menu -[control]-> o3s.cli.driver 'asks for a change' {
+    technology 'Go'
+  }
+  o3s.cli.driver -[control]-> o3s.cage 'builds and starts' {
+    technology 'Docker Compose'
+  }
+  o3s.cli.driver -[control]-> o3s.gate 'starts' {
+    technology 'Docker Compose'
+  }
+  o3s.cli.driver -[control]-> o3s.host.relay 'starts the host process of' {
+    technology 'process'
+  }
+  editor -[traffic]-> o3s.cage 'attaches to' {
+    technology 'Dev Containers'
+  }
+  editor -[traffic]-> o3s.host.sshproxy 'reaches a VM home through' {
+    technology 'SSH'
+  }
+  o3s.cage.features -[traffic]-> o3s.cage.tun 'sends every connection through' {
+    technology 'IP'
+  }
+  o3s.cage.docker -[traffic]-> o3s.cage.tun 'routes its containers through' {
+    technology 'IP'
+  }
+  o3s.cage.handoff -[control]-> o3s.gate.netstack 'hands tun0\'s fd once to' {
+    technology 'SCM_RIGHTS'
+  }
+  o3s.gate.netstack -[traffic]-> o3s.cage.tun 'reads and writes the packets of' {
+    technology 'TUN fd'
+  }
+  o3s.gate.netstack -[traffic]-> o3s.gate.gatedns 'passes port 53 to' {
+    technology 'Go'
+  }
+  o3s.gate.netstack -[traffic]-> o3s.host.relay 'opens each flow through' {
+    technology 'CONNECT, connect-udp'
+  }
+  o3s.gate.gatedns -[traffic]-> o3s.host.relay 'asks every name through' {
+    technology 'DNS over Unix socket'
+  }
+  o3s.gate.netstack -[traffic]-> o3s.forward 'opens each flow through' {
+    technology 'CONNECT, connect-udp'
+  }
+  o3s.gate.gatedns -[traffic]-> o3s.forward 'asks every name through' {
+    technology 'DNS over Unix socket'
+  }
+  o3s.forward -[traffic]-> o3s.host.relay 'carries the gate\'s sockets to' {
+    technology 'vsock'
+  }
+  o3s.host.relay -[traffic]-> o3s.host.proxy 'hands flows to' {
+    technology 'Go'
+  }
+  o3s.host.relay -[traffic]-> o3s.host.dns 'hands names to' {
+    technology 'Go'
+  }
+  o3s.host.proxy -[traffic]-> internet 'reaches with secrets added' {
+    technology 'HTTPS'
+  }
+  o3s.host.dns -[traffic]-> internet 'resolves allowed names of' {
+    technology 'DNS'
+  }
+}
+
+deployment {
+  process = environment 'process home' {
+    machine = node 'host' {
+      description 'the developer\'s machine'
+      technology 'Linux'
+      cli = instanceOf o3s.cli
+      host = instanceOf o3s.host
+      editor = instanceOf editor
+      engine = node 'Docker' {
+        description 'the host\'s Docker runs the home'
+        technology 'Docker Engine'
+        sysbox = node 'Sysbox' {
+          description 'gives the cage its own users and inner Docker'
+          technology 'sysbox-runc'
+          cage = instanceOf o3s.cage
+        }
+        runc = node 'runc' {
+          description 'runs the gate with no network and no capabilities'
+          technology 'runc'
+          gate = instanceOf o3s.gate
+        }
+      }
+    }
+    net = node 'internet' {
+      description 'what lies past the host'
+      technology 'TCP/IP'
+      internet = instanceOf internet
+    }
+  }
+  vm = environment 'VM home' {
+    machine = node 'host' {
+      description 'the developer\'s machine'
+      technology 'Linux, macOS or Windows'
+      cli = instanceOf o3s.cli
+      host = instanceOf o3s.host
+      editor = instanceOf editor
+      vm = node 'VM' {
+        description 'an own kernel with no network card, reached over vsock alone'
+        technology 'Cloud Hypervisor, vz or HCS'
+        forward = instanceOf o3s.forward
+        sshd = infrastructure 'sshd' {
+          description 'listens on vsock for the editor'
+          technology 'OpenSSH'
+        }
+        engine = node 'Docker' {
+          description 'the VM\'s Docker runs the home'
+          technology 'Docker Engine'
+          sysbox = node 'Sysbox' {
+            description 'gives the cage its own users and inner Docker'
+            technology 'sysbox-runc'
+            cage = instanceOf o3s.cage
+          }
+          runc = node 'runc' {
+            description 'runs the gate with no network and no capabilities'
+            technology 'runc'
+            gate = instanceOf o3s.gate
+          }
+        }
+      }
+    }
+    net = node 'internet' {
+      description 'what lies past the host'
+      technology 'TCP/IP'
+      internet = instanceOf internet
+    }
+  }
+  vm.machine.cli -[control]-> vm.machine.vm 'runs' {
+    technology 'hypervisor'
+  }
+  vm.machine.host -[traffic]-> vm.machine.vm.sshd 'carries the editor\'s SSH to' {
+    technology 'vsock'
+  }
+}
+
+views {
+  view container of o3s {
+    title 'Container diagram for o3s'
+    include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.gate, o3s.forward, o3s.host
+    include developer -> editor with {
+      title 'works in'
+      technology 'GUI'
+      color ase-plain
+      line dashed
+    }
+    include developer -> o3s.cli with {
+      title 'runs'
+      technology 'terminal'
+      color ase-plain
+      line dashed
+    }
+    include o3s.cli -> o3s.cage with {
+      title 'builds and starts'
+      technology 'Docker Compose'
+      color ase-plain
+      line dashed
+    }
+    include o3s.cli -> o3s.gate with {
+      title 'starts'
+      technology 'Docker Compose'
+      color ase-plain
+      line dashed
+    }
+    include o3s.cli -> o3s.host with {
+      title 'starts the host process of'
+      technology 'process'
+      color ase-plain
+      line dashed
+    }
+    include editor -> o3s.cage with {
+      title 'attaches to'
+      technology 'Dev Containers'
+      color ase-traffic
+      line solid
+    }
+    include editor -> o3s.host with {
+      title 'reaches a VM home
+through'
+      technology 'SSH'
+      color ase-traffic
+      line solid
+    }
+    include o3s.cage -> o3s.gate with {
+      title 'hands tun0\'s fd once to'
+      technology 'SCM_RIGHTS'
+      color ase-plain
+      line dashed
+    }
+    include o3s.gate -> o3s.host with {
+      title 'opens each flow through,
+asks every name through'
+      technology 'CONNECT, connect-udp,
+DNS over Unix socket'
+      color ase-traffic
+      line solid
+    }
+    include o3s.gate -> o3s.forward with {
+      title 'opens each flow through,
+asks every name through'
+      technology 'CONNECT, connect-udp,
+DNS over Unix socket'
+      color ase-traffic
+      line solid
+    }
+    include o3s.forward -> o3s.host with {
+      title 'carries the gate\'s sockets
+to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include o3s.host -> internet with {
+      title 'reaches with secrets
+added, resolves allowed
+names of'
+      technology 'HTTPS, DNS'
+      color ase-traffic
+      line solid
+    }
+    exclude o3s.gate.netstack -> o3s.cage.tun
+    style * {
+      size sm
+      textSize xs
+    }
+    style o3s {
+      color ase-scope
+      opacity 12%
+    }
+  }
+  view context of o3s {
+    title 'System Context diagram for o3s'
+    include developer, editor, o3s, internet
+    include developer -> editor with {
+      title 'works in'
+      technology 'GUI'
+      color ase-plain
+      line dashed
+    }
+    include developer -> o3s with {
+      title 'runs'
+      technology 'terminal'
+      color ase-plain
+      line dashed
+    }
+    include editor -> o3s with {
+      title 'attaches to, reaches a VM
+home through'
+      technology 'Dev Containers, SSH'
+      color ase-traffic
+      line solid
+    }
+    include o3s -> internet with {
+      title 'reaches with secrets
+added, resolves allowed
+names of'
+      technology 'HTTPS, DNS'
+      color ase-traffic
+      line solid
+    }
+    style * {
+      size sm
+      textSize xs
+    }
+  }
+  deployment view process {
+    title 'Deployment diagram for process home'
+    include process.machine, process.net, process.machine.editor, process.machine.cli, process.machine.engine, process.machine.host, process.net.internet, process.machine.engine.sysbox, process.machine.engine.runc, process.machine.engine.sysbox.cage, process.machine.engine.runc.gate
+    include process.machine.cli -> process.machine.engine.sysbox.cage with {
+      title 'builds and starts'
+      technology 'Docker Compose'
+      color ase-plain
+      line dashed
+    }
+    include process.machine.cli -> process.machine.engine.runc.gate with {
+      title 'starts'
+      technology 'Docker Compose'
+      color ase-plain
+      line dashed
+    }
+    include process.machine.cli -> process.machine.host with {
+      title 'starts the host process of'
+      technology 'process'
+      color ase-plain
+      line dashed
+    }
+    include process.machine.editor -> process.machine.engine.sysbox.cage with {
+      title 'attaches to'
+      technology 'Dev Containers'
+      color ase-traffic
+      line solid
+    }
+    include process.machine.engine.sysbox.cage -> process.machine.engine.runc.gate with {
+      title 'hands tun0\'s fd once to'
+      technology 'SCM_RIGHTS'
+      color ase-plain
+      line dashed
+    }
+    include process.machine.engine.runc.gate -> process.machine.host with {
+      title 'opens each flow through,
+asks every name through'
+      technology 'CONNECT, connect-udp,
+DNS over Unix socket'
+      color ase-traffic
+      line solid
+    }
+    include process.machine.host -> process.net.internet with {
+      title 'reaches with secrets
+added, resolves allowed
+names of'
+      technology 'HTTPS, DNS'
+      color ase-traffic
+      line solid
+    }
+    exclude o3s.gate.netstack -> o3s.cage.tun
+    exclude editor -> o3s.host.sshproxy
+    style * {
+      size sm
+      textSize xs
+    }
+    style process.machine {
+      color ase-boundary
+      opacity 6%
+    }
+    style process.net {
+      color ase-boundary
+      opacity 6%
+    }
+    style process.machine.engine {
+      color ase-boundary
+      opacity 10%
+    }
+    style process.machine.engine.sysbox {
+      color ase-boundary
+      opacity 14%
+    }
+    style process.machine.engine.runc {
+      color ase-boundary
+      opacity 14%
+    }
+  }
+  deployment view vm {
+    title 'Deployment diagram for VM home'
+    include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.runc, vm.machine.vm.engine.sysbox.cage, vm.machine.vm.engine.runc.gate
+    include vm.machine.cli -> vm.machine.host with {
+      title 'starts the host process of'
+      technology 'process'
+      color ase-plain
+      line dashed
+    }
+    include vm.machine.editor -> vm.machine.vm.engine.sysbox.cage with {
+      title 'attaches to'
+      technology 'Dev Containers'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.editor -> vm.machine.host with {
+      title 'reaches a VM home
+through'
+      technology 'SSH'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.vm.engine.sysbox.cage -> vm.machine.vm.engine.runc.gate with {
+      title 'hands tun0\'s fd once to'
+      technology 'SCM_RIGHTS'
+      color ase-plain
+      line dashed
+    }
+    include vm.machine.vm.engine.runc.gate -> vm.machine.vm.forward with {
+      title 'opens each flow through,
+asks every name through'
+      technology 'CONNECT, connect-udp,
+DNS over Unix socket'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.vm.forward -> vm.machine.host with {
+      title 'carries the gate\'s sockets
+to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.host -> vm.net.internet with {
+      title 'reaches with secrets
+added, resolves allowed
+names of'
+      technology 'HTTPS, DNS'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.cli -> vm.machine.vm with {
+      title 'runs'
+      technology 'hypervisor'
+      color ase-plain
+      line dashed
+    }
+    include vm.machine.host -> vm.machine.vm.sshd with {
+      title 'carries the editor\'s SSH to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    exclude o3s.gate.netstack -> o3s.cage.tun
+    exclude o3s.gate.netstack -> o3s.host.relay
+    exclude o3s.gate.gatedns -> o3s.host.relay
+    exclude o3s.cli.driver -> o3s.cage
+    exclude o3s.cli.driver -> o3s.gate
+    style * {
+      size sm
+      textSize xs
+    }
+    style vm.machine {
+      color ase-boundary
+      opacity 6%
+    }
+    style vm.net {
+      color ase-boundary
+      opacity 6%
+    }
+    style vm.machine.vm {
+      color ase-boundary
+      opacity 10%
+    }
+    style vm.machine.vm.engine {
+      color ase-boundary
+      opacity 14%
+    }
+    style vm.machine.vm.engine.sysbox {
+      color ase-boundary
+      opacity 18%
+    }
+    style vm.machine.vm.engine.runc {
+      color ase-boundary
+      opacity 18%
+    }
+  }
+}

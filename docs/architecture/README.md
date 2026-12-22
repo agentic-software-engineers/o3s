@@ -1,6 +1,6 @@
 # Architecture
 
-The pictures are drawn from `model.yaml` and `views/` with `npx @agentic-software-engineers/elements@0.5.0 architecture docs/architecture docs/architecture/pictures`.
+The pictures and the LikeC4 exports in `likec4/` are drawn from `model.yaml` and `views/` with `npm ci && npm run draw` in this folder, and CI fails when the committed files differ from what they draw.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/context.dark.svg">

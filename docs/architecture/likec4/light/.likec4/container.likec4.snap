@@ -1,0 +1,1017 @@
+{
+  "_type": "element",
+  "tags": null,
+  "links": null,
+  "viewOf": "o3s",
+  "_stage": "layouted",
+  "sourcePath": "model.c4",
+  "description": null,
+  "title": "Container diagram for o3s",
+  "id": "container",
+  "autoLayout": {
+    "direction": "TB"
+  },
+  "notation": {
+    "nodes": [
+      {
+        "title": "Container",
+        "shape": "rectangle",
+        "color": "ase-box",
+        "kinds": [
+          "container"
+        ]
+      },
+      {
+        "title": "External Software System",
+        "shape": "rectangle",
+        "color": "ase-external",
+        "kinds": [
+          "external"
+        ]
+      },
+      {
+        "title": "Person",
+        "shape": "rectangle",
+        "color": "ase-box",
+        "kinds": [
+          "person"
+        ]
+      },
+      {
+        "title": "Software System",
+        "shape": "rectangle",
+        "color": "ase-scope",
+        "kinds": [
+          "system"
+        ]
+      }
+    ]
+  },
+  "hash": "y45lsota9AALglXd8K-hxXP8BWVfq1HrDGqXbNAhm04",
+  "bounds": {
+    "x": 0,
+    "y": 0,
+    "width": 2496,
+    "height": 616
+  },
+  "nodes": [
+    {
+      "id": "developer",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [],
+      "outEdges": [
+        "170w5el",
+        "15ib9q3"
+      ],
+      "title": "developer",
+      "modelRef": "developer",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "works with agents in a home and decides what they reach"
+      },
+      "tags": [],
+      "notation": "Person",
+      "kind": "person",
+      "x": 0,
+      "y": 48,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -1014,
+        "y": 91,
+        "width": 187,
+        "height": 47
+      }
+    },
+    {
+      "id": "editor",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [
+        "170w5el"
+      ],
+      "outEdges": [
+        "pfx5hm",
+        "pfqjze"
+      ],
+      "title": "VS Code",
+      "modelRef": "editor",
+      "shape": "rectangle",
+      "color": "ase-external",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "opens the home's projects inside the cage"
+      },
+      "tags": [],
+      "notation": "External Software System",
+      "kind": "external",
+      "x": 0,
+      "y": 320,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -1016,
+        "y": 67,
+        "width": 190,
+        "height": 35
+      }
+    },
+    {
+      "id": "o3s",
+      "parent": null,
+      "level": 0,
+      "children": [
+        "o3s.cli",
+        "o3s.cage",
+        "o3s.gate",
+        "o3s.forward",
+        "o3s.host"
+      ],
+      "inEdges": [
+        "15ib9q3",
+        "pfx5hm",
+        "pfqjze"
+      ],
+      "outEdges": [
+        "m6nmj4"
+      ],
+      "title": "o3s",
+      "modelRef": "o3s",
+      "shape": "rectangle",
+      "color": "ase-scope",
+      "style": {
+        "border": "solid",
+        "opacity": 12,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "runs each home's dev container in a cage that reaches only the hosts it allows"
+      },
+      "tags": [],
+      "notation": "Software System",
+      "kind": "system",
+      "depth": 1,
+      "navigateTo": "context",
+      "x": 352,
+      "y": 0,
+      "width": 1696,
+      "height": 544,
+      "labelBBox": {
+        "x": 350,
+        "y": -241,
+        "width": 26,
+        "height": 15
+      }
+    },
+    {
+      "id": "o3s.cli",
+      "parent": "o3s",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "15ib9q3"
+      ],
+      "outEdges": [
+        "e9k20c",
+        "e9gzob",
+        "e9g9jg"
+      ],
+      "title": "o3s",
+      "modelRef": "o3s.cli",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "sets up a home's hosts, secrets and features and runs its cage"
+      },
+      "tags": [],
+      "notation": "Container",
+      "technology": "Go",
+      "kind": "container",
+      "x": 896,
+      "y": 48,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 656,
+        "y": -211,
+        "width": 202,
+        "height": 47
+      }
+    },
+    {
+      "id": "o3s.cage",
+      "parent": "o3s",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "pfx5hm",
+        "e9k20c"
+      ],
+      "outEdges": [
+        "1uem10d"
+      ],
+      "title": "cage",
+      "modelRef": "o3s.cage",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "holds the dev container where agents work, with tun0 as its only network device"
+      },
+      "tags": [],
+      "notation": "Container",
+      "technology": "Sysbox",
+      "kind": "container",
+      "x": 448,
+      "y": 320,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": -128,
+        "y": -232,
+        "width": 197,
+        "height": 47
+      }
+    },
+    {
+      "id": "o3s.gate",
+      "parent": "o3s",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "e9gzob",
+        "1uem10d"
+      ],
+      "outEdges": [
+        "a4m12e",
+        "o0wwv1"
+      ],
+      "title": "gate",
+      "modelRef": "o3s.gate",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "turns the cage's packets into flows the host decides on, with no network of its own"
+      },
+      "tags": [],
+      "notation": "Container",
+      "technology": "Go, runc",
+      "kind": "container",
+      "x": 896,
+      "y": 320,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 321,
+        "y": -525,
+        "width": 194,
+        "height": 47
+      }
+    },
+    {
+      "id": "o3s.forward",
+      "parent": "o3s",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "a4m12e"
+      ],
+      "outEdges": [
+        "1usun3l"
+      ],
+      "title": "o3s-forward",
+      "modelRef": "o3s.forward",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "carries the gate's sockets out of the VM"
+      },
+      "tags": [],
+      "notation": "Container",
+      "technology": "Go, systemd",
+      "kind": "container",
+      "x": 1344,
+      "y": 320,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": 1106,
+        "y": -829,
+        "width": 179,
+        "height": 35
+      }
+    },
+    {
+      "id": "o3s.host",
+      "parent": "o3s",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "pfqjze",
+        "e9g9jg",
+        "o0wwv1",
+        "1usun3l"
+      ],
+      "outEdges": [
+        "m6nmj4"
+      ],
+      "title": "host process",
+      "modelRef": "o3s.host",
+      "shape": "rectangle",
+      "color": "ase-box",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "serves one home from the host and keeps its rules and secrets there"
+      },
+      "tags": [],
+      "notation": "Container",
+      "technology": "Go",
+      "kind": "container",
+      "x": 1760,
+      "y": 320,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 1509,
+        "y": -1145,
+        "width": 204,
+        "height": 47
+      }
+    },
+    {
+      "id": "internet",
+      "parent": null,
+      "level": 0,
+      "children": [],
+      "inEdges": [
+        "m6nmj4"
+      ],
+      "outEdges": [],
+      "title": "allowed hosts",
+      "modelRef": "internet",
+      "shape": "rectangle",
+      "color": "ase-external",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "description": {
+        "txt": "registries, model APIs and Git hosts the home allows"
+      },
+      "tags": [],
+      "notation": "External Software System",
+      "kind": "external",
+      "x": 2240,
+      "y": 320,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 1987,
+        "y": -1472,
+        "width": 207,
+        "height": 47
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "170w5el",
+      "source": "developer",
+      "target": "editor",
+      "label": "works in",
+      "points": [
+        [
+          112,
+          160
+        ],
+        [
+          112,
+          213.33333333333334
+        ],
+        [
+          112,
+          266.6666666666667
+        ],
+        [
+          112,
+          320
+        ]
+      ],
+      "labelBBox": {
+        "x": 83,
+        "y": 224,
+        "width": 58,
+        "height": 32
+      },
+      "parent": null,
+      "relations": [
+        "dky59g"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "GUI",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "15ib9q3",
+      "source": "developer",
+      "target": "o3s.cli",
+      "label": "runs",
+      "points": [
+        [
+          224,
+          104
+        ],
+        [
+          448,
+          104
+        ],
+        [
+          672,
+          104
+        ],
+        [
+          896,
+          104
+        ]
+      ],
+      "labelBBox": {
+        "x": 523,
+        "y": 88,
+        "width": 74,
+        "height": 32
+      },
+      "parent": null,
+      "relations": [
+        "1gvdsbi"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "terminal",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "pfx5hm",
+      "source": "editor",
+      "target": "o3s.cage",
+      "label": "attaches to",
+      "points": [
+        [
+          224,
+          376
+        ],
+        [
+          298.6666666666667,
+          376
+        ],
+        [
+          373.33333333333337,
+          376
+        ],
+        [
+          448,
+          376
+        ]
+      ],
+      "labelBBox": {
+        "x": 279,
+        "y": 360,
+        "width": 114,
+        "height": 32
+      },
+      "parent": null,
+      "relations": [
+        "3as71i"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "Dev Containers",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "e9k20c",
+      "source": "o3s.cli",
+      "target": "o3s.cage",
+      "label": "builds and starts",
+      "points": [
+        [
+          928,
+          160
+        ],
+        [
+          928,
+          181.33333333333334
+        ],
+        [
+          928,
+          202.66666666666666
+        ],
+        [
+          928,
+          224
+        ],
+        [
+          810.6666666666666,
+          224
+        ],
+        [
+          693.3333333333334,
+          224
+        ],
+        [
+          576,
+          224
+        ],
+        [
+          576,
+          256
+        ],
+        [
+          576,
+          288
+        ],
+        [
+          576,
+          320
+        ]
+      ],
+      "labelBBox": {
+        "x": 695,
+        "y": 208,
+        "width": 114,
+        "height": 32
+      },
+      "parent": "o3s",
+      "relations": [
+        "3wshye"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "Docker Compose",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "e9gzob",
+      "source": "o3s.cli",
+      "target": "o3s.gate",
+      "label": "starts",
+      "points": [
+        [
+          1024,
+          160
+        ],
+        [
+          1024,
+          213.33333333333334
+        ],
+        [
+          1024,
+          266.6666666666667
+        ],
+        [
+          1024,
+          320
+        ]
+      ],
+      "labelBBox": {
+        "x": 967,
+        "y": 224,
+        "width": 114,
+        "height": 32
+      },
+      "parent": "o3s",
+      "relations": [
+        "9egli6"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "Docker Compose",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1uem10d",
+      "source": "o3s.cage",
+      "target": "o3s.gate",
+      "label": "hands tun0's fd once to",
+      "points": [
+        [
+          704,
+          376
+        ],
+        [
+          768,
+          376
+        ],
+        [
+          832,
+          376
+        ],
+        [
+          896,
+          376
+        ]
+      ],
+      "labelBBox": {
+        "x": 725.5,
+        "y": 360,
+        "width": 149,
+        "height": 32
+      },
+      "parent": "o3s",
+      "relations": [
+        "15rspig"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "SCM_RIGHTS",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "a4m12e",
+      "source": "o3s.gate",
+      "target": "o3s.forward",
+      "label": "opens each flow through,\nasks every name through",
+      "points": [
+        [
+          1152,
+          376
+        ],
+        [
+          1216,
+          376
+        ],
+        [
+          1280,
+          376
+        ],
+        [
+          1344,
+          376
+        ]
+      ],
+      "labelBBox": {
+        "x": 1169,
+        "y": 344,
+        "width": 158,
+        "height": 64
+      },
+      "parent": "o3s",
+      "relations": [
+        "1u8d5ek",
+        "en3z49"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "pfqjze",
+      "source": "editor",
+      "target": "o3s.host",
+      "label": "reaches a VM home\nthrough",
+      "points": [
+        [
+          112,
+          432
+        ],
+        [
+          112,
+          485.3333333333333
+        ],
+        [
+          112,
+          538.6666666666666
+        ],
+        [
+          112,
+          592
+        ],
+        [
+          725.3333333333334,
+          592
+        ],
+        [
+          1338.6666666666667,
+          592
+        ],
+        [
+          1952,
+          592
+        ],
+        [
+          1952,
+          538.6666666666666
+        ],
+        [
+          1952,
+          485.3333333333333
+        ],
+        [
+          1952,
+          432
+        ]
+      ],
+      "labelBBox": {
+        "x": 897,
+        "y": 568,
+        "width": 126,
+        "height": 48
+      },
+      "parent": null,
+      "relations": [
+        "15ymynh"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "SSH",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "e9g9jg",
+      "source": "o3s.cli",
+      "target": "o3s.host",
+      "label": "starts the host process of",
+      "points": [
+        [
+          1120,
+          160
+        ],
+        [
+          1120,
+          181.33333333333334
+        ],
+        [
+          1120,
+          202.66666666666666
+        ],
+        [
+          1120,
+          224
+        ],
+        [
+          1376,
+          224
+        ],
+        [
+          1632,
+          224
+        ],
+        [
+          1888,
+          224
+        ],
+        [
+          1888,
+          256
+        ],
+        [
+          1888,
+          288
+        ],
+        [
+          1888,
+          320
+        ]
+      ],
+      "labelBBox": {
+        "x": 1423.5,
+        "y": 208,
+        "width": 161,
+        "height": 32
+      },
+      "parent": "o3s",
+      "relations": [
+        "1yldrid"
+      ],
+      "color": "ase-plain",
+      "line": "dashed",
+      "head": "normal",
+      "technology": "process",
+      "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "o0wwv1",
+      "source": "o3s.gate",
+      "target": "o3s.host",
+      "label": "opens each flow through,\nasks every name through",
+      "points": [
+        [
+          1024,
+          432
+        ],
+        [
+          1024,
+          448
+        ],
+        [
+          1024,
+          464
+        ],
+        [
+          1024,
+          480
+        ],
+        [
+          1290.6666666666667,
+          480
+        ],
+        [
+          1557.3333333333335,
+          480
+        ],
+        [
+          1824,
+          480
+        ],
+        [
+          1824,
+          464
+        ],
+        [
+          1824,
+          448
+        ],
+        [
+          1824,
+          432
+        ]
+      ],
+      "labelBBox": {
+        "x": 1345,
+        "y": 448,
+        "width": 158,
+        "height": 64
+      },
+      "parent": "o3s",
+      "relations": [
+        "ui9rms",
+        "1nrl67o"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1usun3l",
+      "source": "o3s.forward",
+      "target": "o3s.host",
+      "label": "carries the gate's sockets\nto",
+      "points": [
+        [
+          1568,
+          376
+        ],
+        [
+          1632,
+          376
+        ],
+        [
+          1696,
+          376
+        ],
+        [
+          1760,
+          376
+        ]
+      ],
+      "labelBBox": {
+        "x": 1584,
+        "y": 352,
+        "width": 160,
+        "height": 48
+      },
+      "parent": "o3s",
+      "relations": [
+        "1l4j46q"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "vsock",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "m6nmj4",
+      "source": "o3s.host",
+      "target": "internet",
+      "label": "reaches with secrets\nadded, resolves allowed\nnames of",
+      "points": [
+        [
+          2016,
+          376
+        ],
+        [
+          2090.6666666666665,
+          376
+        ],
+        [
+          2165.3333333333335,
+          376
+        ],
+        [
+          2240,
+          376
+        ]
+      ],
+      "labelBBox": {
+        "x": 2053,
+        "y": 344,
+        "width": 150,
+        "height": 64
+      },
+      "parent": null,
+      "relations": [
+        "lq9qc9",
+        "10xxxd9"
+      ],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "kind": "traffic",
+      "technology": "HTTPS, DNS",
+      "isCustomized": true,
+      "controlPoints": null
+    }
+  ],
+  "_layout": "manual",
+  "drifts": null
+}

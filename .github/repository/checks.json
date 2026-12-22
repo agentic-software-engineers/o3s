@@ -1,5 +1,6 @@
 [
   {"context": "actionlint"},
+  {"context": "architecture"},
   {"context": "go-test"},
   {"context": "golangci-lint (macos-26-intel)"},
   {"context": "golangci-lint (ubuntu-latest)"},

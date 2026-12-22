@@ -1,0 +1,96 @@
+{
+  "name": "o3s",
+  "styles": {
+    "theme": {
+      "colors": {
+        "ase-box": {
+          "elements": {
+            "fill": "#161c22",
+            "stroke": "#3a4450",
+            "hiContrast": "#f5fafa",
+            "loContrast": "#b4bec9"
+          },
+          "relationships": {
+            "line": "#b4bec9",
+            "label": "#f5fafa",
+            "labelBg": "#0d0f0f"
+          }
+        },
+        "ase-external": {
+          "elements": {
+            "fill": "#161c22",
+            "stroke": "#b4bec9",
+            "hiContrast": "#f5fafa",
+            "loContrast": "#b4bec9"
+          },
+          "relationships": {
+            "line": "#b4bec9",
+            "label": "#f5fafa",
+            "labelBg": "#0d0f0f"
+          }
+        },
+        "ase-scope": {
+          "elements": {
+            "fill": "#27bbe5",
+            "stroke": "#27bbe5",
+            "hiContrast": "#f5fafa",
+            "loContrast": "#b4bec9"
+          },
+          "relationships": {
+            "line": "#b4bec9",
+            "label": "#f5fafa",
+            "labelBg": "#0d0f0f"
+          }
+        },
+        "ase-boundary": {
+          "elements": {
+            "fill": "#b4bec9",
+            "stroke": "#3a4450",
+            "hiContrast": "#f5fafa",
+            "loContrast": "#b4bec9"
+          },
+          "relationships": {
+            "line": "#b4bec9",
+            "label": "#f5fafa",
+            "labelBg": "#0d0f0f"
+          }
+        },
+        "ase-traffic": {
+          "elements": {
+            "fill": "#161c22",
+            "stroke": "#3a4450",
+            "hiContrast": "#f5fafa",
+            "loContrast": "#b4bec9"
+          },
+          "relationships": {
+            "line": "#27bbe5",
+            "label": "#f5fafa",
+            "labelBg": "#0d0f0f"
+          }
+        },
+        "ase-plain": {
+          "elements": {
+            "fill": "#161c22",
+            "stroke": "#3a4450",
+            "hiContrast": "#f5fafa",
+            "loContrast": "#b4bec9"
+          },
+          "relationships": {
+            "line": "#b4bec9",
+            "label": "#f5fafa",
+            "labelBg": "#0d0f0f"
+          }
+        }
+      }
+    },
+    "defaults": {
+      "relationship": {
+        "color": "ase-plain",
+        "line": "solid"
+      }
+    },
+    "customCss": [
+      "likec4.css"
+    ]
+  }
+}
