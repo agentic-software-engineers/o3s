@@ -203,6 +203,7 @@ check "every command reads the system's trust store" guest 'test "${NODE_EXTRA_C
 check "the image installs the proxy's CA into the trust store" guest systemctl cat o3s-trust.service
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
 check "the capture runs" guest systemctl is-active o3s-capture.service
+check "the guest waits for the host's clock" guest systemctl is-active o3s-clock.service
 check "the capture's rules are loaded" guest sudo nft list table ip o3s_capture
 # Succeed where the guest holds one default route, through the capture's link
 default_route_on_the_capture() {
