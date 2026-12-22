@@ -10,7 +10,6 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
-	"github.com/charmbracelet/x/ansi"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -45,6 +44,8 @@ type Config struct {
 	Resume menu.Answers
 	// Reread tells the app the home changed beside it, which it reads anew at the view the user is on.
 	Reread <-chan struct{}
+	// Version is the version of o3s the header names.
+	Version string
 	// Background is the shade the app draws for, asked of the terminal where the caller leaves it open.
 	Background Background
 	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
@@ -668,7 +669,7 @@ func label(options []menu.Option, value string) string {
 
 // paneHeight is the room the output has below the header and the trail, above the footer.
 func (m model) paneHeight() int {
-	return m.height - chromeLines
+	return m.height - m.chromeLines()
 }
 
 // previewLines are the lines a question shows above it, broken to the width.
@@ -697,7 +698,7 @@ func (m model) fieldView() string {
 
 // fieldRoom is the room the screen leaves the field below the summary and the start of a preview.
 func (m model) fieldRoom() int {
-	room := m.height - chromeLines - len(m.summaryLines())
+	room := m.height - m.chromeLines() - len(m.summaryLines())
 	// Keep room for the start of a preview and the gap below it
 	if len(m.q.Preview) > 0 {
 		room -= min(len(m.previewLines()), minPaneLines) + 1
@@ -708,7 +709,7 @@ func (m model) fieldRoom() int {
 // previewRoom is how many lines the preview gets beside the summary, the question and its answers.
 func (m model) previewRoom() int {
 	field := strings.Count(m.fieldView(), "\n") + 1
-	return max(m.height-chromeLines-field-len(m.summaryLines())-1, minPaneLines)
+	return max(m.height-m.chromeLines()-field-len(m.summaryLines())-1, minPaneLines)
 }
 
 // previewOverflows reports whether a question's preview runs longer than its room.
@@ -759,15 +760,14 @@ func (m model) crumbs() []string {
 	return out
 }
 
-// trail is the path of the dialog so far, cut at its start where it runs wider than the screen, so its end stays in
-// view.
+// chromeLines are the lines the top, the gaps and the hint take around the body.
+func (m model) chromeLines() int {
+	return topLines(m.height) + gapLines
+}
+
+// trail is the path of the dialog so far.
 func (m model) trail() string {
-	line := strings.Join(m.crumbs(), separator)
-	// Keep the end of a trail wider than the screen
-	if over := ansi.StringWidth(line) - m.width; m.width > 0 && over > 0 {
-		return ansi.TruncateLeft(line, over+1, "…")
-	}
-	return line
+	return strings.Join(m.crumbs(), separator)
 }
 
 // keys are the keys the screen takes now, as the footer names them.
@@ -830,7 +830,7 @@ func (m model) working() string {
 
 // View draws the whole screen from the state: header, trail, body, footer.
 func (m model) View() tea.View {
-	top := header.Render("o3s") + "  " + dim.Render(cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name)) + "\n" + m.trail() + "\n\n"
+	top := screenTop(m.width, m.height, m.cfg.Version, cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), m.trail()) + "\n\n"
 	var body string
 	// Draw the body of the state
 	switch m.state {

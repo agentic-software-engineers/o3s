@@ -1,5 +1,7 @@
 ──── apply
-o3s  home o3s
+
+
+home o3s
 init
 
 Creates the o3s home o3s, its files kept here and its VM left to a machine home

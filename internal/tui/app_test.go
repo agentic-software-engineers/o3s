@@ -276,9 +276,10 @@ func TestAppKeepsTheEndOfALongTrail(t *testing.T) {
 
 	m, _ = drive(m, keys("fir", enter, enter, fixture.Host+" "+fixture.Subdomain+" "+fixture.OtherHost, enter, "1")...)
 
-	trail := strings.Split(stripped(m.View().Content), "\n")[1]
+	row := strings.Split(stripped(m.View().Content), "\n")[len(wordmark)-1]
+	trail := besideWordmark([]string{row})[0]
 	// Require the trail within the width, its start cut and its end, the last answer, in view
-	if ansi.StringWidth(trail) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, port) {
+	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, port) {
 		t.Errorf("trail = %q, want its end within %d columns", trail, narrow)
 	}
 }
@@ -326,12 +327,12 @@ func TestAppTakesItsSizeFromTheTerminal(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.width, m.height = 0, 0
 
-	next, _ := m.Update(tea.WindowSizeMsg{Width: narrow, Height: paneLines + chromeLines})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: narrow, Height: usualHeight})
 	m = next.(model)
 
 	// Require the size the terminal reported
-	if m.width != narrow || m.height != paneLines+chromeLines {
-		t.Errorf("size = %dx%d, want %dx%d", m.width, m.height, narrow, paneLines+chromeLines)
+	if m.width != narrow || m.height != usualHeight {
+		t.Errorf("size = %dx%d, want %dx%d", m.width, m.height, narrow, usualHeight)
 	}
 }
 
@@ -381,13 +382,13 @@ func TestAppPagesThroughALongPreview(t *testing.T) {
 // The header names a home in the user's own folder by that folder, and a home whose VM a driver runs by its name.
 func TestAppHeaderNamesTheHome(t *testing.T) {
 	t.Setenv("HOME", fixture.UserHome)
-	headers := map[string]menu.Home{"o3s  ~/o3s": {Name: homes.Default, Dir: fixture.HomeDir}, "o3s  home o3s": {Name: homes.Default}}
+	headers := map[string]menu.Home{"~/o3s": {Name: homes.Default, Dir: fixture.HomeDir}, "home o3s": {Name: homes.Default}}
 
 	// Draw the header of every home
 	for want, h := range headers {
 		m := model{width: usualWidth, height: usualHeight, home: h}
 
-		top, _, _ := strings.Cut(stripped(m.View().Content), "\n")
+		top := screen(m)[2]
 
 		// Require the header that names the home
 		if top != want {

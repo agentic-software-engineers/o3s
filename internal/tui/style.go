@@ -8,7 +8,6 @@ import (
 // The app's one theme.
 var (
 	accent    = lipgloss.Color("6")
-	header    = lipgloss.NewStyle().Bold(true)
 	dim       = lipgloss.NewStyle().Faint(true)
 	title     = lipgloss.NewStyle().Bold(true)
 	pointer   = lipgloss.NewStyle().Foreground(accent).Bold(true)
@@ -48,8 +47,8 @@ func textStyles(dark bool) lineStyles {
 
 // Sizes the screen holds to, whatever the terminal reports.
 const (
-	// chromeLines are the lines the header, the trail, the gaps and the hint take around the body.
-	chromeLines = 5
+	// gapLines are the lines the gaps and the hint take around the body, below the top of the screen.
+	gapLines = 3
 	// minPaneLines keeps room to read output on the smallest screen.
 	minPaneLines = 3
 	// fieldMargin leaves room beside a text field, and minFieldWidth keeps it wide enough to type in.

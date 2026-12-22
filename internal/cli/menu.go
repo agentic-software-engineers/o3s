@@ -48,9 +48,10 @@ func openMenu(ctx context.Context, resume, path []string) error {
 	}
 	cats := newCatalogs(ctx)
 	reopen, err := tui.Run(ctx, tui.Config{
-		Home:   func() menu.Home { return menuHome(ctx, cats) },
-		Start:  menu.Open(path...),
-		Resume: menu.Open(resume...),
+		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Start:   menu.Open(path...),
+		Resume:  menu.Open(resume...),
+		Version: version(),
 		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
 			return exec.CommandContext(ctx, self, onTheHome(args)...) //nolint:gosec // the menu runs its own binary with the arguments its dialogs plan
 		}},
@@ -110,6 +111,7 @@ func Menu(ctx context.Context, p Page) error {
 		Reread:  p.Reread,
 		Runner:  runner,
 		Options: p.Options,
+		Version: version(),
 	})
 	return err
 }

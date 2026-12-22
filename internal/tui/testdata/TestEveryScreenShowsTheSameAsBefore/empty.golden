@@ -1,5 +1,7 @@
 ──── do
-o3s  ~/o3s
+
+
+~/o3s
 
 
 What do you want to do?
@@ -13,7 +15,9 @@ What do you want to do?
 ↑/↓ navigate · type to search · enter select · esc quit
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 feature
 
 Feature   Installed    Discover    Stores
@@ -25,7 +29,9 @@ No features yet. Mark the ones you want on the Discover tab.
 ←/→ switch · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 firewall
 
 The cage reaches only these hosts.
@@ -38,8 +44,10 @@ The cage reaches only these hosts.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / For good
+
+
+~/o3s
+…l / Allow a host / new.example.net *.example.org / 443 / For good
 
 Secret the proxy injects
 ❯ 1. None
@@ -48,8 +56,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…host / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / query
+
+
+~/o3s
+…mple.net *.example.org / 443 / For good / NEW_TOKEN / *** / query
 
 + new.example.net:443   NEW_TOKEN in query
 + *.example.org:443     NEW_TOKEN in query
@@ -62,8 +72,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-… host / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / body
+
+
+~/o3s
+…ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / body
 
 + new.example.net:443   NEW_TOKEN in body
 + *.example.org:443     NEW_TOKEN in body
@@ -76,8 +88,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…mple.net *.example.org / 443 / For good / NEW_TOKEN / *** / header, query, body
+
+
+~/o3s
+…mple.org / 443 / For good / NEW_TOKEN / *** / header, query, body
 
 + new.example.net:443   NEW_TOKEN in header, query, body
 + *.example.org:443     NEW_TOKEN in header, query, body
@@ -90,8 +104,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 1 hour
+
+
+~/o3s
+…all / Allow a host / new.example.net *.example.org / 443 / 1 hour
 
 Secret the proxy injects
 ❯ 1. None
@@ -100,8 +116,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 8 hours
+
+
+~/o3s
+…ll / Allow a host / new.example.net *.example.org / 443 / 8 hours
 
 Secret the proxy injects
 ❯ 1. None
@@ -110,8 +128,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 1 day
+
+
+~/o3s
+…wall / Allow a host / new.example.net *.example.org / 443 / 1 day
 
 Secret the proxy injects
 ❯ 1. None
@@ -120,8 +140,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 90m
+
+
+~/o3s
+…rewall / Allow a host / new.example.net *.example.org / 443 / 90m
 
 Secret the proxy injects
 ❯ 1. None
@@ -130,8 +152,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 22, 443 / For good
+
+
+~/o3s
+…Allow a host / new.example.net *.example.org / 22, 443 / For good
 
 Secret the proxy injects
 ❯ 1. None
@@ -140,7 +164,9 @@ Secret the proxy injects
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 project
 
 Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
@@ -154,7 +180,9 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 secret
 
 Values the proxy injects. The cage never sees them.
@@ -167,7 +195,9 @@ Values the proxy injects. The cage never sees them.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 update
 
 Newer versions, all chosen.
@@ -181,7 +211,9 @@ Newer versions, all chosen.
 ↑/↓ navigate · space toggle · / search · enter apply · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / 2 marked
 
 ~ cli   1.0.0 -> 2.0.0
@@ -195,7 +227,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / unmarks 1
 
 ~ stack   1 file, 2 images
@@ -208,7 +242,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / unmarks 1
 
 ~ cli   1.0.0 -> 2.0.0
