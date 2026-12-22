@@ -18,6 +18,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
@@ -374,6 +375,24 @@ func TestAppPagesThroughALongPreview(t *testing.T) {
 	// Require the last lines and the question in view
 	if !strings.Contains(view, "line 29") || !strings.Contains(view, "Apply?") {
 		t.Errorf("after pgdn, view:\n%s", view)
+	}
+}
+
+// The header names a home in the user's own folder by that folder, and a home whose VM a driver runs by its name.
+func TestAppHeaderNamesTheHome(t *testing.T) {
+	t.Setenv("HOME", fixture.UserHome)
+	headers := map[string]menu.Home{"o3s  ~/o3s": {Name: homes.Default, Dir: fixture.HomeDir}, "o3s  home o3s": {Name: homes.Default}}
+
+	// Draw the header of every home
+	for want, h := range headers {
+		m := model{width: usualWidth, height: usualHeight, home: h}
+
+		top, _, _ := strings.Cut(stripped(m.View().Content), "\n")
+
+		// Require the header that names the home
+		if top != want {
+			t.Errorf("header of %+v = %q, want %q", h, top, want)
+		}
 	}
 }
 

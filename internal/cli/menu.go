@@ -222,7 +222,11 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	if err != nil {
 		return menu.Home{Name: cmp.Or(homeName, homes.Default), Lookup: lookup, Now: now}
 	}
-	h := menu.Home{Name: r.Name, Dir: r.Path, Lookup: lookup, Now: now}
+	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now}
+	// Show the folder of a home the user's own folder holds, and keep the one o3s keeps a VM home's files in out of view
+	if !r.Driven() {
+		h.Dir = r.Path
+	}
 	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
