@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +31,9 @@ const (
 	// dataMount is where the guest mounts the data disk.
 	dataMount = "/var/lib/o3s-data"
 )
+
+// phcReference matches chrony's tracking where its reference is the hypervisor's clock, as the image's check reads it.
+var phcReference = regexp.MustCompile(`(?m)^Reference ID.*\(PHC0\)`)
 
 // The hypervisor's clock as the guest follows it.
 const (
@@ -129,7 +133,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 		t.Errorf("data disk = %q, %v, write %v, kept %q, %v, want %s mounted as ext4 and %q kept", mount, mountErr, writeErr, kept, keptErr, dataDevice, fixture.Message)
 	}
 	// Require the hypervisor's clock among the guest's clocks, followed by chrony as its reference
-	if clockErr != nil || !slices.Contains(strings.Fields(clocks), hypervisorClock) || !strings.Contains(tracking, "(PHC0)") {
+	if clockErr != nil || !slices.Contains(strings.Fields(clocks), hypervisorClock) || !phcReference.MatchString(tracking) {
 		t.Errorf("clocks = %q, tracking = %v\n%s\nwant %s among the clocks and PHC0 as the reference", clocks, clockErr, tracking, hypervisorClock)
 	}
 	// Require the processors and the data disk the VM was resized to after its restart
@@ -165,7 +169,7 @@ func followedClock(t *testing.T, d vm.Driver, name string) (string, string, erro
 	settled := time.Now().Add(clockSettle)
 	tracking, err := guest(t, d, name, "chronyc", "-n", "tracking")
 	// Look again until chrony follows the hypervisor's clock or the time to settle runs out
-	for !strings.Contains(tracking, "(PHC0)") && time.Now().Before(settled) {
+	for !phcReference.MatchString(tracking) && time.Now().Before(settled) {
 		time.Sleep(clockPoll)
 		tracking, err = guest(t, d, name, "chronyc", "-n", "tracking")
 	}
