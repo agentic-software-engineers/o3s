@@ -772,7 +772,7 @@ func (m model) crumbs() []string {
 
 // chromeLines are the lines the top, the gaps and the hint take around the body.
 func (m model) chromeLines() int {
-	return topLines(m.height) + gapLines
+	return topLines(m.width, m.height) + gapLines
 }
 
 // trail is the path of the dialog so far.
@@ -840,7 +840,7 @@ func (m model) working() string {
 
 // View draws the whole screen from the state: header, trail, body, footer.
 func (m model) View() tea.View {
-	top := screenTop(m.width, m.height, m.cfg.Version, cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), m.trail()) + "\n\n"
+	top := screenTop(m.width, m.height, m.dark, m.cfg.Version, cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), m.trail()) + "\n\n"
 	var body string
 	// Draw the body of the state
 	switch m.state {
