@@ -1,0 +1,17 @@
+# Step the VM's clock to the wall clock the host sends over vsock, on a hypervisor that offers the guest no clock of
+# its own, for as long as the VM runs
+[Unit]
+Description=Follow the host's clock
+StartLimitIntervalSec=0
+
+[Service]
+User=ubuntu
+# Set the system clock, with no other right
+AmbientCapabilities=CAP_SYS_TIME
+CapabilityBoundingSet=CAP_SYS_TIME
+ExecStart=/home/ubuntu/.local/bin/o3s host clock
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
