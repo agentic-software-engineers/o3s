@@ -100,11 +100,14 @@ func group(use, short string, show func(cmd *cobra.Command) error) *cobra.Comman
 // homeName is the home --home names, and empty where the command leaves the choice to the working folder.
 var homeName string
 
+// errSeveralHomes marks a machine that keeps several homes, none of which the flag or the working folder names.
+var errSeveralHomes = errors.New("this machine keeps several homes")
+
 // errNoHomeYet marks a machine that keeps no home a command could work on.
 var errNoHomeYet = fmt.Errorf("%w yet, make one with o3s init", config.ErrNoHome)
 
 // currentHome finds the home a command works on: the one --home names, else the home whose folder holds the working
-// folder, else the default home.
+// folder, else the only home this machine keeps. Among several it names them, for the user to pick one.
 func currentHome() (homes.Record, error) {
 	// Take the home --home names
 	if homeName != "" {
@@ -115,12 +118,20 @@ func currentHome() (homes.Record, error) {
 	if r, ok := homes.Holding(dir); err == nil && ok {
 		return r, nil
 	}
-	r, err := homes.Load(homes.Default)
-	// Point a machine that keeps no home at the command that makes one
-	if errors.Is(err, homes.ErrUnknown) {
+	all := homes.List()
+	// Take the only home, point a machine without one at init, and ask for the name among several
+	switch len(all) {
+	case 0:
 		return homes.Record{}, errNoHomeYet
+	case 1:
+		return all[0], nil
 	}
-	return r, err
+	names := make([]string, len(all))
+	// Name every home this machine keeps
+	for i, r := range all {
+		names[i] = r.Name
+	}
+	return homes.Record{}, fmt.Errorf("%w: %s, name one with --home", errSeveralHomes, strings.Join(names, ", "))
 }
 
 // workingHome finds the folder of the home a command works on, for a command that reads the home's files on this

@@ -408,13 +408,13 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			"a new home inside its VM, after its name and its confirmation",
 			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {yes}},
 			[]string{"do", "homeName", "where", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, on the real terminal",
 			[][]string{{"init"}, {fixture.HomeName}, {InProcess}, {yes}},
 			[]string{"do", "homeName", "where", "apply"},
-			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName}, Terminal: true}},
+			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName}, Terminal: true}, {Home: fixture.HomeName}},
 		},
 		{
 			"declining a new home",
@@ -691,6 +691,27 @@ func TestInitOffersWhereANewHomeRuns(t *testing.T) {
 		if !slices.Equal(q.Options[0].Needs, vm) {
 			t.Errorf("%s: VM needs = %+v, want %+v", tt.name, q.Options[0].Needs, vm)
 		}
+	}
+}
+
+// A machine that keeps several homes asks which one the menu works on before anything else, and switches to it.
+func TestTheMenuAsksWhichHomeAmongSeveral(t *testing.T) {
+	h := Home{Homes: []string{fixture.HomeName, homes.Default}, Pick: true}
+
+	q, _ := Next(h, Answers{})
+
+	// Require every home offered
+	if q.Key != "home" || len(q.Options) != 2 || q.Options[0].Value != fixture.HomeName || q.Options[1].Value != homes.Default {
+		t.Fatalf("first question = %q %+v, want every home", q.Key, q.Options)
+	}
+	a := Answers{}.With("home", []string{fixture.HomeName})
+	// Require the dialog done and the switch planned
+	if _, done := Next(h, a); !done || !cmp.Equal(Plan(h, a), []Command{{Home: fixture.HomeName}}) {
+		t.Errorf("after the pick = %v, plan %+v, want done switching to %s", done, Plan(h, a), fixture.HomeName)
+	}
+	// Require a dialog that starts at a group to skip the question
+	if q, _ := Next(h, Open("init")); q.Key != "homeName" {
+		t.Errorf("init among several asks %q first, want homeName", q.Key)
 	}
 }
 

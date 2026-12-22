@@ -272,8 +272,13 @@ func End(p Path) string {
 		return "stuck at " + p.Asked[len(p.Asked)-1].Key
 	}
 	var ends []string
-	// Name every command and note
+	// Name every command, note and home switched to
 	for _, c := range p.Plan {
+		// Name the home the menu switches to
+		if c.Home != "" {
+			ends = append(ends, "(home "+c.Home+")")
+			continue
+		}
 		// Name a note by its words
 		if len(c.Args) == 0 {
 			ends = append(ends, "("+c.Note+")")

@@ -14,7 +14,8 @@ exec o3s init --guest --name dev
 grep '^O3S_STACK=o3s-dev$' $WORK/o3s-dev/.devcontainer/.env
 grep '"name": "dev"' $WORK/.local/state/o3s/homes/dev/home.json
 
-# --home reaches a home from any folder, and a folder inside a home reaches that home
+# --home reaches a home from any folder, a folder inside a home reaches that home, and a folder outside every home
+# names the homes to pick from
 exec o3s --home dev firewall add example.com
 grep example.com $WORK/o3s-dev/o3s.json
 ! grep example.com $WORK/o3s/o3s.json
@@ -22,8 +23,8 @@ cd $WORK/o3s-dev/.devcontainer
 exec o3s firewall
 stdout '^example.com'
 cd $WORK/elsewhere
-exec o3s firewall
-! stdout 'example.com'
+! exec o3s firewall
+stderr '^error: this machine keeps several homes: dev, o3s, name one with --home$'
 
 # home ls lists every home with its isolation, its folder and its state
 exec o3s home ls

@@ -73,17 +73,18 @@ func newName(taken []string) func(string) (string, error) {
 }
 
 // initPlan makes the home where the user chose under the name the user gave, once the user confirms, handing the
-// answers on so init is done asking. A home on this machine's kernel runs on the real terminal, where init asks for
+// answers on so init is done asking, and then works on the new home. A home on this machine's kernel runs on the real terminal, where init asks for
 // sudo to load the cage's AppArmor profile.
 func initPlan(a Answers) []Command {
 	// Leave the machine as it was where the user declines
 	if !confirmed(a) {
 		return nil
 	}
-	name := []string{"--name", a.get("homeName")}
+	name := a.get("homeName")
+	made := Command{Args: []string{"init", "--yes", "--name", name}}
 	// Make the home on this machine's kernel on the real terminal
 	if a.get("where") == InProcess {
-		return []Command{{Args: append([]string{"init", "--dangerously-skip-vm"}, name...), Terminal: true}}
+		made = Command{Args: []string{"init", "--dangerously-skip-vm", "--name", name}, Terminal: true}
 	}
-	return []Command{{Args: append([]string{"init", "--yes"}, name...)}}
+	return []Command{made, {Home: name}}
 }

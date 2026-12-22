@@ -92,7 +92,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 
 	// Require a host fit to run the VM for this user
 	if checkErr != nil {
-		t.Errorf("Check() = %v, want a host fit to run the VM", checkErr)
+		t.Errorf("vm.Check() = %v, want a host fit to run the VM", checkErr)
 	}
 	// Require the VM read as running, stopped, running again and absent, in turn
 	if got := []string{running, after, again, gone}; strings.Join(got, " ") != "Running Stopped Running Absent" || stopErr != nil || deleteErr != nil {

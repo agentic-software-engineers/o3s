@@ -377,6 +377,8 @@ const (
 	HomeDir = "/home/ubuntu/o3s"
 	// HomeName is the name a test gives a home of its own, apart from the default.
 	HomeName = "dev"
+	// OtherHomeName is the name of a second home a machine keeps beside the default.
+	OtherHomeName = "lab"
 	// StateDir is the user's state folder, as XDG_STATE_HOME names it.
 	StateDir = "/home/ubuntu/.local/state"
 )

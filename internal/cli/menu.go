@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -53,6 +54,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Home:   func() menu.Home { return menuHome(ctx, cats) },
 		Start:  menu.Open(path...),
 		Resume: menu.Open(resume...),
+		Pick:   func(name string) { homeName = name },
 		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
 			return exec.CommandContext(ctx, self, onTheHome(args)...) //nolint:gosec // the menu runs its own binary with the arguments its dialogs plan
 		}},
@@ -65,7 +67,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 	if err := os.Setenv(menuAtEnv, strings.Join(reopen, " ")); err != nil {
 		return err
 	}
-	return restartAs(self, []string{self})
+	return restartAs(self, append([]string{self}, onTheHome(nil)...))
 }
 
 // Page is what a page that embeds the menu hands it: the screen to open at, what hears of every command the menu ran,
@@ -257,9 +259,11 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	lookup := menuLookup{ctx: ctx, r: &registry.Resolver{}, cats: cats}
 	now := time.Now()
 	r, err := currentHome()
-	// Offer a new home where none stands, made by this system's own driver
+	// Offer a new home where none stands, made by this system's own driver, and the homes to pick from among several
 	if err != nil {
-		return freshHome(ctx, lookup, now)
+		h := freshHome(ctx, lookup, now)
+		h.Pick = errors.Is(err, errSeveralHomes)
+		return h
 	}
 	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil}
 	// Show the folder of a home the user's own folder holds, and keep the one o3s keeps a VM home's files in out of view

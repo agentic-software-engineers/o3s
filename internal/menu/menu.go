@@ -38,6 +38,8 @@ type Home struct {
 	Projects []string
 	// Homes are the names of the homes this machine keeps, which a new home's name stays apart from.
 	Homes []string
+	// Pick marks a machine whose several homes leave the user to pick the one the menu works on.
+	Pick bool
 	// VMNeeds and ProcessNeeds are what a new home needs from this machine to run in its VM or on this machine's
 	// kernel.
 	VMNeeds, ProcessNeeds []need.Need
@@ -262,6 +264,8 @@ type Command struct {
 	// Restart marks a command that replaces the binary the menu runs, which opens the menu again at the group's view
 	// once the command succeeds.
 	Restart bool
+	// Home names the home the menu works on from now on, which the menu switches to in place of running a command.
+	Home string
 }
 
 // Values a dialog answers with beside the rows it shows.
@@ -353,6 +357,10 @@ func stackState(h Home) string {
 
 // next hands back the question a dialog asks next, or reports that it is done asking.
 func next(h Home, a Answers) (Question, bool) {
+	// Ask which home the menu works on, where the machine keeps several and the dialog has not started elsewhere
+	if h.Pick && !a.has("do") {
+		return ask(a, Question{Key: "home", Kind: Select, Title: "Which home?", Role: "Home", About: "This machine keeps several homes.", Options: homeOptions(h.Homes)})
+	}
 	// Ask what to do first
 	if !a.has("do") {
 		return mainMenu(h), false
@@ -377,8 +385,22 @@ func next(h Home, a Answers) (Question, bool) {
 	return Question{}, true
 }
 
+// homeOptions offers each home by its name.
+func homeOptions(names []string) []Option {
+	options := make([]Option, len(names))
+	// Offer every home
+	for i, n := range names {
+		options[i] = Option{Value: n}
+	}
+	return options
+}
+
 // plan builds the command lines the answers lead to, in the order they run.
 func plan(h Home, a Answers) []Command {
+	// Switch to the home the user picked
+	if a.has("home") {
+		return []Command{{Home: a.get("home")}}
+	}
 	// Build the commands of the group's dialog
 	switch a.get("do") {
 	case "init":

@@ -57,8 +57,8 @@ rm $WORK/vm-fails
 exec o3s init --name offline
 exists $WORK/.local/state/o3s/homes/offline/vm-ready
 
-# The VM commands find the default home's VM from any folder, and another home's by --home
-exec o3s cage shell --vm -- echo inside
+# The VM commands find each home's VM by --home among several
+exec o3s --home o3s cage shell --vm -- echo inside
 stdout '^inside$'
 exec o3s --home dev cage shell --vm -- echo still
 stdout '^still$'

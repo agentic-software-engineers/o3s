@@ -48,13 +48,14 @@ func newInit() *cobra.Command {
 				}
 			}
 			r, isNew, err := initTarget(name)
-			// Hand back a home that stays unknown
-			if err != nil {
+			asks := isNew && !guest && !skipVM && !yes && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout())
+			// Hand back a home that stays unknown, and one among several that no terminal names
+			if err != nil && (!asks || !errors.Is(err, errSeveralHomes)) {
 				return err
 			}
 			// Ask a new home at a terminal its name and where it runs, in the menu's own dialog, where the flags leave it
 			// open, the name the user gives offered first
-			if isNew && !guest && !skipVM && !yes && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout()) {
+			if asks {
 				homeName = cmp.Or(name, homeName)
 				return openMenu(cmd.Context(), nil, []string{"init"})
 			}
@@ -105,6 +106,10 @@ func initTarget(name string) (homes.Record, bool, error) {
 		// Take the home that stands
 		if err == nil {
 			return r, false, nil
+		}
+		// Offer a new home among several, its name left for the user to give
+		if errors.Is(err, errSeveralHomes) {
+			return homes.Record{}, true, err
 		}
 		// Hand back any failure other than a machine that keeps no home
 		if !errors.Is(err, errNoHomeYet) {
