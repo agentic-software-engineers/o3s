@@ -300,22 +300,19 @@ jobs:
           version: v5.8.1
 
       # require a fresh home on this runner to start the pinned cage and the exact tool images this release pushed, the
-      # stack's files being the same in a VM
+      # stack's files being the same in a VM, read from the folder o3s gives the default home in the user's home folder
       - name: Check the pinned images
         run: |
-          cd "$(mktemp -d)"
           "${HOME}/.local/bin/o3s-${TAG#v}" init --dangerously-skip-vm >/dev/null
-          grep -Fq "image: ${CAGE_IMAGE}" .devcontainer/compose.yaml
+          grep -Fq "image: ${CAGE_IMAGE}" "${HOME}/o3s/.devcontainer/compose.yaml"
           for image in o3s-bridge o3s-nri; do
             digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
-            grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${TAG#v}@${digest}$" .devcontainer/compose.yaml
+            grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${TAG#v}@${digest}$" "${HOME}/o3s/.devcontainer/compose.yaml"
           done
 
-      # require a fresh home on this runner on the latest release to be up to date, which reads the real latest release
+      # require the fresh home on the latest release to be up to date, which reads the real latest release
       - name: Check the update
         run: |
-          cd "$(mktemp -d)"
-          "${HOME}/.local/bin/o3s-${TAG#v}" init --dangerously-skip-vm >/dev/null
           "${HOME}/.local/bin/o3s-${TAG#v}" update --yes | tee update.log
           grep -q '^Up to date$' update.log
 
@@ -342,8 +339,8 @@ jobs:
           if (-not ($log -match '^Verify its build attestation with: gh attestation verify ')) {
             exit 1
           }
-          # Verify each program the release installed
-          foreach ($program in 'o3s.exe', 'o3sw.exe') {
+          # Verify each program the release installed, the CLI under the name of its version
+          foreach ($program in "o3s-$($env:TAG.TrimStart('v')).exe", 'o3sw.exe') {
             gh attestation verify "$env:LOCALAPPDATA\o3s\bin\$program" --repo $env:GITHUB_REPOSITORY `
               --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/publish.yaml"
             # Stop on an attestation that fails to verify
@@ -358,11 +355,12 @@ jobs:
         shell: powershell
         run: |
           $env:Path = "$env:Path;$([Environment]::GetEnvironmentVariable('Path', 'User'))"
+          $version = $env:TAG.TrimStart('v')
           # Require the release's version
-          if ((o3s --version) -ne "o3s version $($env:TAG.TrimStart('v'))") {
+          if ((& "o3s-$version" --version) -ne "o3s version $version") {
             exit 1
           }
           # Require the binary free of the stream Windows marks downloads with
-          if (Get-Item "$env:LOCALAPPDATA\o3s\bin\o3s.exe" -Stream Zone.Identifier -ErrorAction SilentlyContinue) {
+          if (Get-Item "$env:LOCALAPPDATA\o3s\bin\o3s-$version.exe" -Stream Zone.Identifier -ErrorAction SilentlyContinue) {
             exit 1
           }
