@@ -56,7 +56,7 @@ jobs:
       - name: Check for drift
         run: |
           git add --intent-to-add docs/architecture
-          git diff --exit-code --stat docs/architecture || {
+          git diff --exit-code docs/architecture || {
             echo "::error::docs/architecture differs from what model.yaml and views draw, run npm ci and npm run draw in docs/architecture"
             exit 1
           }
