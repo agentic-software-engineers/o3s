@@ -274,8 +274,10 @@
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -413,8 +415,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -1481,11 +1497,15 @@
         "commands": [
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -1623,8 +1643,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -2135,7 +2169,9 @@
         "commands": [
           "o3s firewall add \u003chost\u003e --secret none --yes",
           "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint"
         ],
         "options": [
@@ -2191,8 +2227,22 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -2617,7 +2667,8 @@
         "title": "Done",
         "commands": [
           "o3s secret add \u003csecret\u003e --no-bind-hint",
-          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -2686,8 +2737,22 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -4523,11 +4588,15 @@
         "commands": [
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -4665,8 +4734,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -5177,7 +5260,9 @@
         "commands": [
           "o3s firewall add \u003chost\u003e --secret none --yes",
           "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint"
         ],
         "options": [
@@ -5233,8 +5318,22 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -5671,7 +5770,8 @@
         "title": "Done",
         "commands": [
           "o3s secret add \u003csecret\u003e --no-bind-hint",
-          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -5740,8 +5840,22 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -6852,11 +6966,15 @@
         "commands": [
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -6994,8 +7112,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -7506,7 +7638,9 @@
         "commands": [
           "o3s firewall add \u003chost\u003e --secret none --yes",
           "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint"
         ],
         "options": [
@@ -7562,8 +7696,22 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -8000,7 +8148,8 @@
         "title": "Done",
         "commands": [
           "o3s secret add \u003csecret\u003e --no-bind-hint",
-          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -8069,8 +8218,22 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -9145,11 +9308,15 @@
         "commands": [
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -9287,8 +9454,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -9799,7 +9980,9 @@
         "commands": [
           "o3s firewall add \u003chost\u003e --secret none --yes",
           "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint"
         ],
         "options": [
@@ -9855,8 +10038,22 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -10293,7 +10490,8 @@
         "title": "Done",
         "commands": [
           "o3s secret add \u003csecret\u003e --no-bind-hint",
-          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -10362,8 +10560,22 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -11428,11 +11640,15 @@
         "commands": [
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -11570,8 +11786,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -12082,7 +12312,9 @@
         "commands": [
           "o3s firewall add \u003chost\u003e --secret none --yes",
           "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint"
         ],
         "options": [
@@ -12138,8 +12370,22 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -12576,7 +12822,8 @@
         "title": "Done",
         "commands": [
           "o3s secret add \u003csecret\u003e --no-bind-hint",
-          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -12645,8 +12892,22 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -13711,11 +13972,15 @@
         "commands": [
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --yes",
           "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
-          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003csecret\u003e --inject cert --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e \u003chost\u003e --port \u003cport\u003e --for \u003cduration\u003e --secret \u003cheld-secret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -13853,8 +14118,22 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -14365,7 +14644,9 @@
         "commands": [
           "o3s firewall add \u003chost\u003e --secret none --yes",
           "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes",
           "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003cheld-secret\u003e --inject cert --yes",
           "o3s secret add \u003csecret\u003e --no-bind-hint"
         ],
         "options": [
@@ -14421,8 +14702,22 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -14859,7 +15154,8 @@
         "title": "Done",
         "commands": [
           "o3s secret add \u003csecret\u003e --no-bind-hint",
-          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes"
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject \u003csite\u003e --yes",
+          "o3s firewall add \u003chost\u003e --secret \u003csecret\u003e --inject cert --yes"
         ],
         "options": [
           {
@@ -14928,8 +15224,22 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "header, query, body",
+            "label": "cert",
             "keys": [
+              "SPACE",
+              "DOWN",
+              "DOWN",
+              "DOWN",
+              "SPACE",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          },
+          {
+            "label": "header, query, body, cert",
+            "keys": [
+              "DOWN",
+              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",

@@ -59,7 +59,8 @@ func Denied(rule string) Verdict {
 type Injection struct {
 	// Secret is the secret's name.
 	Secret string
-	// Sites are where in the request the secret went, a header by its name.
+	// Sites are where in the request the secret went, a header by its name, or cert where it went as the client
+	// certificate.
 	Sites []string
 }
 

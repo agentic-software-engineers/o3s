@@ -105,10 +105,12 @@
       "required": ["name", "ports"],
       "properties": {
         "inject": {
-          "description": "Where in a request the proxy places the secret.",
+          "description": "Where in a request the proxy places the secret, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form.",
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["body", "header", "query"] }
+          "items": { "enum": ["body", "cert", "header", "query"] },
+          "if": { "contains": { "const": "cert" } },
+          "then": { "maxItems": 1 }
         },
         "name": {
           "description": "A domain, a wildcard that covers every subdomain, an IPv4 address, or an IPv4 range that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or the range of addresses o3s stands in for names with, which stay closed under every rule. A private or special-use network opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",

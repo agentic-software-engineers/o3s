@@ -20,6 +20,8 @@ const (
 	Query = "query"
 	// Body carries the secret in the request's body.
 	Body = "body"
+	// Cert shows the secret, a client certificate with its key in PEM form, to the host in the proxy's handshake.
+	Cert = "cert"
 )
 
 // Secret is the value a host carries, its name and the sites it carries it in.

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
@@ -42,11 +43,9 @@ func probe(t *testing.T, mode, target string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
-// The proxy carries a gRPC call through the interception a secret's host takes, carries the WebSocket kubectl exec
-// opens both through that interception and through a plain tunnel, and swaps the secret in for its own host alone.
-func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
-	caPEM, _ := stacktest.ATestServer(t, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
-	aCage(t, serverPolicy())
+// aSecret stores the secret's value in the secrets file the host process reads.
+func aSecret(t *testing.T, name, value string) {
+	t.Helper()
 	path, err := secrets.Path()
 	// Stop when the secrets file's place stays unknown
 	if err != nil {
@@ -58,13 +57,21 @@ func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
 		t.Fatalf("Setup: secrets.Load = %v", err)
 	}
 	// Stop when the secret stays unstored
-	if _, err := store.Set(fixture.Secret, fixture.TokenValue); err != nil {
+	if _, err := store.Set(name, value); err != nil {
 		t.Fatalf("Setup: Set = %v", err)
 	}
 	// Stop when the secrets file stays unwritten
 	if err := store.Save(path); err != nil {
 		t.Fatalf("Setup: Save = %v", err)
 	}
+}
+
+// The proxy carries a gRPC call through the interception a secret's host takes, carries the WebSocket kubectl exec
+// opens both through that interception and through a plain tunnel, and swaps the secret in for its own host alone.
+func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
+	caPEM, _ := stacktest.ATestServer(t, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
+	aCage(t, serverPolicy())
+	aSecret(t, fixture.Secret, fixture.TokenValue)
 	stacktest.AProbeIn(t, "cage", caPEM)
 	// Keep the test that holds the home, which every subtest's probe runs in
 	home := t
@@ -125,6 +132,53 @@ func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
 		// Require the subprotocol both ways and the input back on the output channel
 		if err != nil {
 			t.Errorf("exec through a plain tunnel = %v, want the subprotocol and the input back", err)
+		}
+	})
+}
+
+// certPolicy opens both test hosts on their port, the echo host with the fixture's secret shown as the client
+// certificate.
+func certPolicy() string {
+	return fmt.Sprintf(`{"hosts": [
+  {"name": %q, "ports": [%d], "secret": %q, "inject": ["cert"], "neededBy": {"run": ["user"]}},
+  {"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}
+]}`, fixture.EchoHost, fixture.ServerPort, fixture.Secret, fixture.MirrorHost, fixture.ServerPort)
+}
+
+// A host that asks for a client certificate answers the cage through the entry whose secret holds one, and turns the
+// cage away through an entry that carries none, so the certificate comes from the proxy.
+func TestTheProxyShowsTheClientCertificateTheSecretHolds(t *testing.T) {
+	id, clients := certtest.CA(t)
+	caPEM, _ := stacktest.AClientCertTestServer(t, clients, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
+	aCage(t, certPolicy())
+	aSecret(t, fixture.Secret, string(certtest.PEM(t, id)))
+	stacktest.AProbeIn(t, "cage", caPEM)
+	// Keep the test that holds the home, which every subtest's probe runs in
+	home := t
+
+	t.Run("answers through the entry with the certificate", func(t *testing.T) {
+		deadline := time.Now().Add(15 * time.Second)
+		// Ask again until the host process holds the secret or the time runs out
+		for {
+			_, err := probe(home, "token", url(fixture.EchoHost, "/token"))
+			// Stop once the host answers
+			if err == nil {
+				return
+			}
+			// Report a host that keeps turning the cage away once the time runs out
+			if time.Now().After(deadline) {
+				t.Fatalf("the host that asks for a client certificate answered %v, want 200", err)
+			}
+			time.Sleep(time.Second)
+		}
+	})
+
+	t.Run("turns the cage away through the entry without one", func(t *testing.T) {
+		out, err := probe(home, "token", url(fixture.MirrorHost, "/token"))
+
+		// Require the request turned away
+		if err == nil {
+			t.Errorf("the host answered %q through the entry without a certificate, want it turned away", out)
 		}
 	})
 }

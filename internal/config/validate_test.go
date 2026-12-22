@@ -29,6 +29,7 @@ func TestAllowRejectsAChangeOutsideTheRules(t *testing.T) {
 		{name: "lowercase secret", change: config.Change{Name: fixture.Subdomain, Secret: "example_token"}},
 		{name: "unknown inject site", change: config.Change{Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cookie"}}},
 		{name: "inject without a secret", change: config.Change{Name: fixture.Subdomain, Inject: []string{"header"}}},
+		{name: "cert beside a site", change: config.Change{Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cert", "header"}}},
 	}
 	// Check every change against the same empty config
 	for _, tt := range tests {
