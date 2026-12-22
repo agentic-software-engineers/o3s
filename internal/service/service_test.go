@@ -231,6 +231,19 @@ func TestSnapshotHandsARangesSecretToAnAddressInIt(t *testing.T) {
 	}
 }
 
+// A secret shown as the client certificate reaches its host whole, its lines read back from the one quoted line that
+// holds them.
+func TestSnapshotHandsACertSecretOverWhole(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, proxy.Cert)}, fixture.Secret+`="`+fixture.SecretValue+`\n`+fixture.TokenValue+`"`)
+
+	got, ok := service.Load(h.files, h.logger()).Secret(config.Run, fixture.Host)
+
+	// Require every line of the secret and the client certificate as its site
+	if diff := cmp.Diff(proxy.Secret{Name: fixture.Secret, Value: fixture.SecretValue + "\n" + fixture.TokenValue, Sites: []string{proxy.Cert}}, got); diff != "" || !ok {
+		t.Errorf("Secret(%s) = %v (-want +got):\n%s", fixture.Host, ok, diff)
+	}
+}
+
 // A host added to the allowlist on disk is allowed by the next lookup.
 func TestLiveAllowsAHostRightAfterItsWrite(t *testing.T) {
 	h := homeWith(t, nil)

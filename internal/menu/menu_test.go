@@ -210,6 +210,12 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.OtherSecret, "--inject", "header", "--yes"}}},
 		},
 		{
+			"a host's secret shown as the client certificate, which takes the place of the other sites",
+			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {"header", config.Cert}, {yes}},
+			[]string{"do", "view", "action", "secret", "inject", "apply"},
+			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.OtherSecret, "--inject", config.Cert, "--yes"}}},
+		},
+		{
 			"removing a host",
 			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {remove}, {yes}},
 			[]string{"do", "view", "action", "apply"},
@@ -307,6 +313,12 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {"header", "body"}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", "host", "inject", "apply"},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}}},
+		},
+		{
+			"a new secret bound to a host as the client certificate",
+			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert, "body"}, {yes}},
+			[]string{"do", "view", "name", "value", "bind", "host", "inject", "apply"},
+			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
 			"a new secret stored and its binding declined",
@@ -621,6 +633,19 @@ func TestAllowLinesLineUp(t *testing.T) {
 	// Require what follows each host to start at the same column
 	if at := strings.Index(lines[0], "   closes"); at < 0 || at != strings.Index(lines[1], "   closes") {
 		t.Errorf("allowLines =\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// Allowing a host whose secret goes as the client certificate names it so, as the certificate fills no site of a
+// request.
+func TestAllowLinesNameTheClientCertificate(t *testing.T) {
+	a := Answers{}.With("ports", []string{port}).With("secret", []string{fixture.Secret}).With("inject", []string{"header", config.Cert})
+
+	lines := allowLines(aHome, a, []string{fixture.NewHost})
+
+	// Require the secret named as the client certificate
+	if !strings.HasSuffix(lines[0], fixture.Secret+" as the client certificate") {
+		t.Errorf("allowLines = %q, want it to end in %q", lines[0], fixture.Secret+" as the client certificate")
 	}
 }
 

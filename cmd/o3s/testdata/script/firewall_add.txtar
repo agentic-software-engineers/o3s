@@ -41,6 +41,13 @@ stdout '^Allowed api.example.com:443, with EXAMPLE_TOKEN in header and body$'
 exec o3s firewall add example.org --secret EXAMPLE_TOKEN
 stdout '^Allowed example.org:443, with EXAMPLE_TOKEN in header$'
 
+# A secret shown as the client certificate is named so, and stands alone
+exec o3s firewall add $NEW_HOST --secret $SECRET --inject cert
+stdout '^Allowed '${NEW_HOST@R}':'$PORT', with '$SECRET' as the client certificate$'
+! exec o3s firewall add $NEW_HOST --secret $SECRET --inject cert --inject header
+stderr 'inject cert beside header on '${NEW_HOST@R}', want cert alone'
+exec o3s firewall rm $NEW_HOST --yes
+
 # The file holds the hosts in apex order
 cmp o3s.json want.json
 

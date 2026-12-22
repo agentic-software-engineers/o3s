@@ -73,8 +73,15 @@ type intercept struct {
 // and a client in the cage that trusts the proxy's CA.
 func intercepting(t *testing.T, value string, sites []string, answer http.HandlerFunc) intercept {
 	t.Helper()
-	ca, roots := certtest.CA(t)
 	s, got := recording(t, answer)
+	return interceptingFor(t, s, got, value, sites)
+}
+
+// interceptingFor starts a proxy that holds the token for the listed host in the sites, with the test server as the
+// host, and a client in the cage that trusts the proxy's CA.
+func interceptingFor(t *testing.T, s *httptest.Server, got <-chan received, value string, sites []string) intercept {
+	t.Helper()
+	ca, roots := certtest.CA(t)
 	upstreamRoots := x509.NewCertPool()
 	upstreamRoots.AddCert(s.Certificate())
 	u := newUpstreams()
@@ -585,5 +592,58 @@ func TestProxyMasksTheSecretInAFrameAndKeepsItsLength(t *testing.T) {
 	// Require the frame whole, its secret masked and its length as sent
 	if diff := cmp.Diff(want, got); err != nil || diff != "" {
 		t.Errorf("frame = %v, mismatch (-want +got):\n%s", err, diff)
+	}
+}
+
+// mutual starts a TLS test server that takes a request only with a client certificate the pool trusts, and hands the
+// test the common name of every certificate it took.
+func mutual(t *testing.T, clients *x509.CertPool) (*httptest.Server, <-chan received, <-chan string) {
+	t.Helper()
+	got := make(chan received, 8)
+	names := make(chan string, 8)
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		names <- r.TLS.PeerCertificates[0].Subject.CommonName
+		got <- received{Header: r.Header.Clone()}
+	}))
+	s.TLS = &tls.Config{ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: clients, MinVersion: tls.VersionTLS12}
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	t.Cleanup(s.Close)
+	return s, got, names
+}
+
+// A host that asks for a client certificate gets the one the secret holds with its key, and the request goes through.
+func TestProxyShowsTheClientCertificateTheSecretHolds(t *testing.T) {
+	id, clients := certtest.CA(t)
+	s, got, names := mutual(t, clients)
+	in := interceptingFor(t, s, got, string(certtest.PEM(t, id)), []string{proxy.Cert})
+
+	status, _, _ := send(t, in.client, http.MethodGet, hostURL("/"), nil, "")
+
+	// Require the host to answer and to name the certificate it took
+	if status != http.StatusOK {
+		t.Fatalf("GET %s to a host that asks for a client certificate = %d, want %d", hostURL("/"), status, http.StatusOK)
+	}
+	// Require the secret's certificate at the host
+	if name := <-names; name != id.Leaf.Subject.CommonName {
+		t.Errorf("host took the client certificate of %q, want %q", name, id.Leaf.Subject.CommonName)
+	}
+}
+
+// A secret shown as a client certificate that holds none answers 502 Bad Gateway, and the host reads nothing.
+func TestProxyRefusesACertSecretThatHoldsNoCertificate(t *testing.T) {
+	_, clients := certtest.CA(t)
+	s, got, _ := mutual(t, clients)
+	in := interceptingFor(t, s, got, fixture.TokenValue, []string{proxy.Cert})
+
+	status, _, _ := send(t, in.client, http.MethodGet, hostURL("/"), nil, "")
+
+	// Require 502 Bad Gateway and an empty record at the host
+	if status != http.StatusBadGateway || len(got) != 0 {
+		t.Errorf("GET %s with a secret that holds no certificate = %d with %d reaching the host, want %d and none", hostURL("/"), status, len(got), http.StatusBadGateway)
+	}
+	// Require the log to name the secret
+	if !strings.Contains(in.log.String(), fixture.Secret) {
+		t.Errorf("log = %s, want it to name %s", in.log.String(), fixture.Secret)
 	}
 }

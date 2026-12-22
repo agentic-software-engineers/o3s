@@ -16,8 +16,9 @@ var (
 	domainName = regexp.MustCompile(`^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$`)
 	// envName matches an uppercase environment variable name.
 	envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-	// injectSites lists where the proxy may place a secret in a request.
-	injectSites = []string{"header", "query", "body"}
+	// injectSites lists where the proxy may place a secret in a request, and cert, which shows the secret to the host as
+	// the proxy's client certificate.
+	injectSites = []string{"header", "query", "body", Cert}
 	// alwaysBlocked are the addresses no rule opens: a machine's own services, link-local, the cloud metadata servers
 	// and the range of addresses that stand in for names.
 	alwaysBlocked = []netip.Prefix{
@@ -103,7 +104,7 @@ func validateFields(ch Change) error {
 	for _, site := range ch.Inject {
 		// Name the first site the proxy lacks
 		if !slices.Contains(injectSites, site) {
-			return fmt.Errorf("%w inject %q, want header, query or body", ErrInvalid, site)
+			return fmt.Errorf("%w inject %q, want header, query, body or cert", ErrInvalid, site)
 		}
 	}
 	// Require an end time in the one shape the host process reads
@@ -221,6 +222,10 @@ func validateHost(h Host) error {
 	// Require a secret wherever inject sites are named
 	if len(h.Inject) > 0 && h.Secret == "" {
 		return fmt.Errorf("%w inject without a secret on %s", ErrInvalid, h.Name)
+	}
+	// Keep a client certificate apart from the sites of a request, as it fills the secret whole
+	if slices.Contains(h.Inject, Cert) && len(h.Inject) > 1 {
+		return fmt.Errorf("%w inject cert beside %s on %s, want cert alone", ErrInvalid, strings.Join(slices.DeleteFunc(slices.Clone(h.Inject), func(s string) bool { return s == Cert }), ", "), h.Name)
 	}
 	return nil
 }

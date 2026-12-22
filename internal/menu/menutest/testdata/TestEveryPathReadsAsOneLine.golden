@@ -10,7 +10,7 @@ secret / Secrets OTHER_TOKEN / Remove / yes → o3s secret rm OTHER_TOKEN --yes
 secret / Secrets OTHER_TOKEN / Remove / no → back
 secret / Secrets OTHER_TOKEN / Back → back
 
-# running, 154 paths
+# running, 160 paths
 cage / Open in VS Code → o3s cage ide
 cage / Open a shell → o3s cage shell [terminal]
 cage / Stop → o3s cage stop
@@ -46,7 +46,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
@@ -70,7 +71,8 @@ firewall / Allowed example.com / Change secret / None / no → back
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
@@ -91,7 +93,8 @@ firewall / Allowed api.example.com / Change secret / None / no → back
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed api.example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add api.example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Remove / yes → o3s firewall rm api.example.com --yes
@@ -112,7 +115,8 @@ firewall / Allowed example.net / Change secret / None / no → back
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.net / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.net --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
@@ -133,7 +137,8 @@ firewall / Allowed example.org / Change secret / None / no → back
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
@@ -146,7 +151,8 @@ secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / e
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject query --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject body --yes
-secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header,query,body --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / api.example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.net / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.org / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
@@ -166,7 +172,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# stopped, 154 paths
+# stopped, 160 paths
 cage / Open in VS Code → o3s cage ide
 cage / Open a shell → o3s cage shell [terminal]
 cage / Start → o3s cage start
@@ -202,7 +208,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
@@ -226,7 +233,8 @@ firewall / Allowed example.com / Change secret / None / no → back
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
@@ -247,7 +255,8 @@ firewall / Allowed api.example.com / Change secret / None / no → back
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed api.example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add api.example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Remove / yes → o3s firewall rm api.example.com --yes
@@ -268,7 +277,8 @@ firewall / Allowed example.net / Change secret / None / no → back
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.net / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.net --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
@@ -289,7 +299,8 @@ firewall / Allowed example.org / Change secret / None / no → back
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
@@ -302,7 +313,8 @@ secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / e
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject query --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject body --yes
-secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header,query,body --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / api.example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.net / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.org / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
@@ -322,7 +334,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# empty, 29 paths
+# empty, 30 paths
 cage / Open in VS Code → o3s cage ide
 cage / Open a shell → o3s cage shell [terminal]
 cage / Start → o3s cage start
@@ -335,7 +347,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 8 hours / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 8h --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 day / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 24h --yes
@@ -353,7 +366,7 @@ update / Update [stack] / no → back
 update / Update [cli] / yes → o3s update cli --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# vm-unfinished, 152 paths
+# vm-unfinished, 158 paths
 cage / Finish making the VM → o3s init --yes
 cage / Remove / yes → o3s cage rm --yes
 cage / Remove / no → back
@@ -387,7 +400,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
@@ -411,7 +425,8 @@ firewall / Allowed example.com / Change secret / None / no → back
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
@@ -432,7 +447,8 @@ firewall / Allowed api.example.com / Change secret / None / no → back
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed api.example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add api.example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Remove / yes → o3s firewall rm api.example.com --yes
@@ -453,7 +469,8 @@ firewall / Allowed example.net / Change secret / None / no → back
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.net / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.net --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
@@ -474,7 +491,8 @@ firewall / Allowed example.org / Change secret / None / no → back
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
@@ -487,7 +505,8 @@ secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / e
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject query --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject body --yes
-secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header,query,body --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / api.example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.net / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.org / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
@@ -507,7 +526,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# vm-stopped, 152 paths
+# vm-stopped, 158 paths
 cage / Start → o3s cage start
 cage / Remove / yes → o3s cage rm --yes
 cage / Remove / no → back
@@ -541,7 +560,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
@@ -565,7 +585,8 @@ firewall / Allowed example.com / Change secret / None / no → back
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
@@ -586,7 +607,8 @@ firewall / Allowed api.example.com / Change secret / None / no → back
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed api.example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add api.example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Remove / yes → o3s firewall rm api.example.com --yes
@@ -607,7 +629,8 @@ firewall / Allowed example.net / Change secret / None / no → back
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.net / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.net --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
@@ -628,7 +651,8 @@ firewall / Allowed example.org / Change secret / None / no → back
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
@@ -641,7 +665,8 @@ secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / e
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject query --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject body --yes
-secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header,query,body --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / api.example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.net / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.org / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
@@ -661,7 +686,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# vm-running, 153 paths
+# vm-running, 159 paths
 cage / Open a shell → o3s cage shell [terminal]
 cage / Stop → o3s cage stop
 cage / Remove / yes → o3s cage rm --yes
@@ -696,7 +721,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
@@ -720,7 +746,8 @@ firewall / Allowed example.com / Change secret / None / no → back
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
@@ -741,7 +768,8 @@ firewall / Allowed api.example.com / Change secret / None / no → back
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed api.example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add api.example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Remove / yes → o3s firewall rm api.example.com --yes
@@ -762,7 +790,8 @@ firewall / Allowed example.net / Change secret / None / no → back
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.net / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.net --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
@@ -783,7 +812,8 @@ firewall / Allowed example.org / Change secret / None / no → back
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
@@ -796,7 +826,8 @@ secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / e
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject query --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject body --yes
-secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header,query,body --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / api.example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.net / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.org / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
@@ -816,7 +847,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# on-machine, 145 paths
+# on-machine, 151 paths
 feature / Installed tool / Configure options / Options debug / true → o3s feature configure registry.example.com/features/tool --option debug=true [quiet]
 feature / Installed tool / Configure options / Options debug / false → back
 feature / Installed tool / Configure options / Options mode / strict → o3s feature configure registry.example.com/features/tool --option mode=strict [quiet]
@@ -847,7 +878,8 @@ firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add new.example.net *.example.org --port 443 --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header / yes → o3s firewall add new.example.net *.example.org --port 443 --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add new.example.net *.example.org --port 443 --secret NEW_TOKEN --inject header --yes
 firewall / Allowed + Allow a host… / new.example.net *.example.org / 443 / 1 hour / None / yes → o3s firewall add new.example.net *.example.org --port 443 --for 1h --yes
@@ -871,7 +903,8 @@ firewall / Allowed example.com / Change secret / None / no → back
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
@@ -892,7 +925,8 @@ firewall / Allowed api.example.com / Change secret / None / no → back
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed api.example.com / Change secret / OTHER_TOKEN / header / yes → o3s firewall add api.example.com --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 firewall / Allowed api.example.com / Remove / yes → o3s firewall rm api.example.com --yes
@@ -913,7 +947,8 @@ firewall / Allowed example.net / Change secret / None / no → back
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.net --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.net / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.net --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.net / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
@@ -934,7 +969,8 @@ firewall / Allowed example.org / Change secret / None / no → back
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / query / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject query --yes
 firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject body --yes
-firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject header,query,body --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
+firewall / Allowed example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert / yes → o3s firewall add example.org --secret EXAMPLE_TOKEN --inject cert --yes
 firewall / Allowed example.org / Change secret / OTHER_TOKEN / header / yes → o3s firewall add example.org --secret OTHER_TOKEN --inject header --yes
 firewall / Allowed example.org / Change secret / NEW_TOKEN / *** / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes
 firewall / Allowed example.org / Back → back
@@ -947,7 +983,8 @@ secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / e
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header / no → o3s secret add NEW_TOKEN --no-bind-hint
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / query / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject query --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject body --yes
-secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject header,query,body --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
+secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.com / header, query, body, cert / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.com --secret NEW_TOKEN --inject cert --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / api.example.com / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add api.example.com --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.net / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.net --secret NEW_TOKEN --inject header --yes
 secret / Secrets + Add a secret… / NEW_TOKEN / *** / Yes, choose a host… / example.org / header / yes → o3s secret add NEW_TOKEN --no-bind-hint; o3s firewall add example.org --secret NEW_TOKEN --inject header --yes

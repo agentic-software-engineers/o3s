@@ -11,10 +11,12 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
+	"fmt"
 	"math/big"
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -104,7 +106,8 @@ func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, sec Secret) {
 	}
 	shaken := time.Now()
 	var asked atomic.Bool
-	inject := p.injector(t, sec)
+	inject, closeIdle := p.injector(t, sec)
+	defer closeIdle()
 	done := make(chan struct{})
 	var once sync.Once
 	srv := &http.Server{
@@ -143,10 +146,12 @@ func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, sec Secret) {
 	}
 }
 
-// injector serves the requests inside one host's tunnel: it swaps the secret in and masks it in what comes back.
-func (p *Proxy) injector(t tunnelTo, sec Secret) http.Handler {
+// injector serves the requests inside one host's tunnel: it swaps the secret in and masks it in what comes back. It
+// hands back what lets go of the connections the tunnel's own transports keep.
+func (p *Proxy) injector(t tunnelTo, sec Secret) (http.Handler, func()) {
 	addr := net.JoinHostPort(t.host, strconv.Itoa(t.port))
 	forms := secretForms(sec.Value)
+	transport, closeIdle := p.transportFor(sec)
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = "https"
@@ -155,7 +160,7 @@ func (p *Proxy) injector(t tunnelTo, sec Secret) http.Handler {
 			// Let the proxy pick the compression, so it reads every answer it masks
 			pr.Out.Header.Del("Accept-Encoding")
 		},
-		Transport:      upgrading{plain: p.secure, upgrade: p.upgrade},
+		Transport:      transport,
 		ModifyResponse: func(resp *http.Response) error { return p.mask(resp, t.host, forms) },
 		ErrorHandler:   p.unreachable,
 	}
@@ -178,9 +183,45 @@ func (p *Proxy) injector(t tunnelTo, sec Secret) http.Handler {
 		if len(sites) > 0 {
 			in = &audit.Injection{Secret: sec.Name, Sites: sites}
 		}
+		// Name the secret on every request where it goes as the client certificate
+		if slices.Contains(sec.Sites, Cert) {
+			in = &audit.Injection{Secret: sec.Name, Sites: append(sites, Cert)}
+		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)
-	})
+	}), closeIdle
+}
+
+// transportFor hands back the transports that carry a tunnel's requests to the host, with what lets go of their
+// connections. A secret shown as the client certificate gets transports of its own that show it, and a secret that
+// holds no certificate with its key fails every request, naming the secret.
+func (p *Proxy) transportFor(sec Secret) (http.RoundTripper, func()) {
+	// Share the proxy's transports for a secret that goes into requests
+	if !slices.Contains(sec.Sites, Cert) {
+		return upgrading{plain: p.secure, upgrade: p.upgrade}, func() {}
+	}
+	pair, err := tls.X509KeyPair([]byte(sec.Value), []byte(sec.Value))
+	// Fail every request of a secret that holds no certificate with its key
+	if err != nil {
+		return failing{err: fmt.Errorf("secret %s holds no client certificate with its key: %w", sec.Name, err)}, func() {}
+	}
+	plain, upgrade := p.secure.Clone(), p.upgrade.Clone()
+	plain.TLSClientConfig.Certificates = []tls.Certificate{pair}
+	upgrade.TLSClientConfig.Certificates = []tls.Certificate{pair}
+	return upgrading{plain: plain, upgrade: upgrade}, func() {
+		plain.CloseIdleConnections()
+		upgrade.CloseIdleConnections()
+	}
+}
+
+// failing fails every request with its error.
+type failing struct {
+	err error
+}
+
+// RoundTrip hands back the error.
+func (f failing) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, f.err
 }
 
 // upgrading sends a request that switches protocols over the transport that keeps to HTTP/1.1, and every other over the

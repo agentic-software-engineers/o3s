@@ -87,17 +87,21 @@ func (s Store) Names() []string {
 
 // Set stores a secret so it outranks every older value, and reports whether it replaced one.
 func (s *Store) Set(name, value string) (bool, error) {
-	value = strings.TrimSpace(value)
+	value = strings.TrimSpace(strings.ReplaceAll(value, "\r\n", "\n"))
 	// Turn away a name outside the proxy's variable names
 	if !config.IsSecretName(name) {
 		return false, fmt.Errorf("%w secret %q, want an uppercase env name", ErrInvalid, name)
 	}
 	// Turn away a value the proxy reads as empty
-	if value == "" || strings.ContainsAny(value, "\r\n") {
-		return false, fmt.Errorf("%w value for %s, want one line that holds something", ErrInvalid, name)
+	if value == "" || strings.Contains(value, "\r") {
+		return false, fmt.Errorf("%w value for %s, want text that holds something", ErrInvalid, name)
 	}
 	_, replaced := s.Value(name)
 	entry := name + "=" + value
+	// Keep a value that spans lines, such as a certificate with its key, on one double-quoted line
+	if strings.Contains(value, "\n") {
+		entry = name + `="` + quoted.Replace(value) + `"`
+	}
 	var lines []string
 	stored := false
 	// Rewrite the lines of the name, keeping every other line as it was
@@ -169,10 +173,23 @@ func parse(line string) (string, string, bool) {
 		return "", "", false
 	}
 	name, value, _ := strings.Cut(line, "=")
-	value = strings.Trim(strings.Trim(strings.TrimSpace(value), `"`), `'`)
-	// Read a value with a line break as empty
-	if strings.ContainsAny(value, "\r\n") {
+	value = strings.TrimSpace(value)
+	// Read a value with a carriage return as empty
+	if strings.Contains(value, "\r") {
 		value = ""
+	}
+	// Read a double-quoted value with its escapes, the way a dotenv file does, and a single-quoted one as written
+	switch {
+	case len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"':
+		value = unquoted.Replace(value[1 : len(value)-1])
+	case len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'':
+		value = value[1 : len(value)-1]
 	}
 	return strings.TrimSpace(name), value, true
 }
+
+// quoted escapes a value for a double-quoted line, and unquoted reads the escapes back, leaving any other as written.
+var (
+	quoted   = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
+	unquoted = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\n`, "\n")
+)
