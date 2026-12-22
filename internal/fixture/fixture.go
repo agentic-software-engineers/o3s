@@ -536,6 +536,7 @@ func Env() map[string]string {
 		"BINARY":                     Binary,
 		"HOME_DIR":                   HomeDir,
 		"HOME_NAME":                  HomeName,
+		"OTHER_HOME_NAME":            OtherHomeName,
 		"STATE_DIR":                  StateDir,
 		"USER_HOME":                  UserHome,
 		"NEWER_MAJOR":                NewerMajor,
