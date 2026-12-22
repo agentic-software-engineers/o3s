@@ -59,8 +59,8 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 
 	err := cli.Menu(t.Context(), cli.Page{Options: options})
 
-	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
-	if err != nil || !strings.Contains(ansi.Strip(out.String()), "o3s") {
+	// Require a clean leave on ctrl+c from the input, the menu drawn to the output under its wordmark
+	if err != nil || !strings.Contains(ansi.Strip(out.String()), `/ _ \|_ (_-<`) {
 		t.Errorf("Menu() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
 	}
 }

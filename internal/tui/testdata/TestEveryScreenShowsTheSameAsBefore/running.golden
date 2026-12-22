@@ -1,5 +1,7 @@
 ──── do
-o3s  ~/o3s
+
+
+~/o3s
 
 
 What do you want to do?
@@ -13,7 +15,9 @@ What do you want to do?
 ↑/↓ navigate · type to search · enter select · esc quit
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 cage
 
 Cage
@@ -29,7 +33,9 @@ Cage
 ↑/↓ navigate · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 cage / Remove
 
 - the stack's containers
@@ -43,7 +49,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 feature
 
 Feature   Installed    Discover    Stores
@@ -59,7 +67,9 @@ Installed in this order on every rebuild. Pick one up with m to move it.
 ↑/↓ navigate · ←/→ switch · m move · / search · enter select · esc back
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / tool
 
 tool
@@ -76,7 +86,9 @@ tool
 ↑/↓ navigate · enter select · esc back
 
 ──── options
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / tool / Configure options
 
 Changes apply on the next rebuild.
@@ -92,7 +104,9 @@ Changes apply on the next rebuild.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── option:debug
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / tool / Configure options / debug
 
 debug
@@ -103,7 +117,9 @@ Log every step
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── option:mode
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / tool / Configure options / mode
 
 mode
@@ -114,7 +130,9 @@ How strict the tool is
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── option:version
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / tool / Configure options / version
 
 version
@@ -125,7 +143,9 @@ e.g. latest  lts
 tab complete · enter continue · esc cancel
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / tool / Remove
 
 - registry.example.com/features/tool
@@ -139,7 +159,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / other
 
 other
@@ -153,7 +175,9 @@ other
 ↑/↓ navigate · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 feature / Installed / other / Remove
 
 - registry.example.com/features/other
@@ -167,7 +191,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 feature / Discover / unmarks 1
 
 - registry.example.com/features/other
@@ -181,7 +207,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 feature / Discover / unmarks 1
 
 - registry.example.com/features/tool
@@ -195,7 +223,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 feature / Discover / unmarks 2
 
 - registry.example.com/features/tool
@@ -211,7 +241,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── store
-o3s  ~/o3s
+
+
+~/o3s
 feature / Stores / Add a store
 
 Store
@@ -222,7 +254,9 @@ e.g. ghcr.io/devcontainers/features
 enter continue · esc cancel
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 feature / Stores / registry.example.com/features
 
 registry.example.com/features
@@ -236,7 +270,9 @@ registry.example.com/features
 ↑/↓ navigate · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 feature / Stores / registry.example.com/features / Remove
 
 - registry.example.com/features
@@ -249,7 +285,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 firewall
 
 The cage reaches only these hosts.
@@ -266,7 +304,9 @@ The cage reaches only these hosts.
 ↑/↓ navigate · p prune expired · / search · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / prune expired
 
 - example.net   expired Jan 1 00:00
@@ -279,7 +319,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── hosts
-o3s  ~/o3s
+
+
+~/o3s
 firewall / Allow a host
 
 Hosts
@@ -291,7 +333,9 @@ e.g. example.com  *.example.com  192.0.2.1  198.51.100.0/24
 enter continue · esc cancel
 
 ──── ports
-o3s  ~/o3s
+
+
+~/o3s
 firewall / Allow a host / new.example.net *.example.org
 
 Ports
@@ -302,7 +346,9 @@ Ports
 ↑/↓ navigate · 1-3 choose · enter select · esc back
 
 ──── for
-o3s  ~/o3s
+
+
+~/o3s
 firewall / Allow a host / new.example.net *.example.org / 443
 
 For how long
@@ -315,8 +361,10 @@ For how long
 ↑/↓ navigate · 1-5 choose · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / For good
+
+
+~/o3s
+…l / Allow a host / new.example.net *.example.org / 443 / For good
 
 Secret the proxy injects
 ❯ 1. None
@@ -327,8 +375,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / For good / None
+
+
+~/o3s
+…ow a host / new.example.net *.example.org / 443 / For good / None
 
 + new.example.net:443
 + *.example.org:443
@@ -341,8 +391,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
-…/ Allow a host / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN
+
+
+~/o3s
+… / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -354,8 +406,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-… host / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header
+
+
+~/o3s
+…ample.net *.example.org / 443 / For good / EXAMPLE_TOKEN / header
 
 + new.example.net:443   EXAMPLE_TOKEN in header
 + *.example.org:443     EXAMPLE_TOKEN in header
@@ -368,8 +422,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…a host / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query
+
+
+~/o3s
+…xample.net *.example.org / 443 / For good / EXAMPLE_TOKEN / query
 
 + new.example.net:443   EXAMPLE_TOKEN in query
 + *.example.org:443     EXAMPLE_TOKEN in query
@@ -382,8 +438,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-… a host / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body
+
+
+~/o3s
+…example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / body
 
 + new.example.net:443   EXAMPLE_TOKEN in body
 + *.example.org:443     EXAMPLE_TOKEN in body
@@ -396,8 +454,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-… a host / new.example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert
+
+
+~/o3s
+…example.net *.example.org / 443 / For good / EXAMPLE_TOKEN / cert
 
 + new.example.net:443   EXAMPLE_TOKEN as the client certificate
 + *.example.org:443     EXAMPLE_TOKEN as the client certificate
@@ -410,8 +470,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-….net *.example.org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert
+
+
+~/o3s
+….org / 443 / For good / EXAMPLE_TOKEN / header, query, body, cert
 
 + new.example.net:443   EXAMPLE_TOKEN as the client certificate
 + *.example.org:443     EXAMPLE_TOKEN as the client certificate
@@ -424,8 +486,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
-…l / Allow a host / new.example.net *.example.org / 443 / For good / OTHER_TOKEN
+
+
+~/o3s
+…st / new.example.net *.example.org / 443 / For good / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -437,8 +501,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-… a host / new.example.net *.example.org / 443 / For good / OTHER_TOKEN / header
+
+
+~/o3s
+…example.net *.example.org / 443 / For good / OTHER_TOKEN / header
 
 + new.example.net:443   OTHER_TOKEN in header
 + *.example.org:443     OTHER_TOKEN in header
@@ -451,8 +517,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secretName
-o3s  ~/o3s
-…ll / Allow a host / new.example.net *.example.org / 443 / For good / New secret
+
+
+~/o3s
+…ost / new.example.net *.example.org / 443 / For good / New secret
 
 Secret name
 An uppercase env name, the way the proxy reads it.
@@ -462,8 +530,10 @@ e.g. GH_TOKEN
 enter continue · esc cancel
 
 ──── value:NEW_TOKEN
-o3s  ~/o3s
-…all / Allow a host / new.example.net *.example.org / 443 / For good / NEW_TOKEN
+
+
+~/o3s
+…host / new.example.net *.example.org / 443 / For good / NEW_TOKEN
 
 Value for NEW_TOKEN
 Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
@@ -472,8 +542,10 @@ Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
 enter continue · esc cancel
 
 ──── inject
-o3s  ~/o3s
-…Allow a host / new.example.net *.example.org / 443 / For good / NEW_TOKEN / ***
+
+
+~/o3s
+… new.example.net *.example.org / 443 / For good / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
@@ -485,8 +557,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-…ost / new.example.net *.example.org / 443 / For good / NEW_TOKEN / *** / header
+
+
+~/o3s
+…ple.net *.example.org / 443 / For good / NEW_TOKEN / *** / header
 
 + new.example.net:443   NEW_TOKEN in header
 + *.example.org:443     NEW_TOKEN in header
@@ -499,8 +573,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 1 hour
+
+
+~/o3s
+…all / Allow a host / new.example.net *.example.org / 443 / 1 hour
 
 Secret the proxy injects
 ❯ 1. None
@@ -511,8 +587,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 1 hour / None
+
+
+~/o3s
+…llow a host / new.example.net *.example.org / 443 / 1 hour / None
 
 + new.example.net:443   closes at 16:04
 + *.example.org:443     closes at 16:04
@@ -525,8 +603,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 8 hours
+
+
+~/o3s
+…ll / Allow a host / new.example.net *.example.org / 443 / 8 hours
 
 Secret the proxy injects
 ❯ 1. None
@@ -537,8 +617,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 8 hours / None
+
+
+~/o3s
+…low a host / new.example.net *.example.org / 443 / 8 hours / None
 
 + new.example.net:443   closes at 23:04
 + *.example.org:443     closes at 23:04
@@ -551,8 +633,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 1 day
+
+
+~/o3s
+…wall / Allow a host / new.example.net *.example.org / 443 / 1 day
 
 Secret the proxy injects
 ❯ 1. None
@@ -563,8 +647,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 1 day / None
+
+
+~/o3s
+…Allow a host / new.example.net *.example.org / 443 / 1 day / None
 
 + new.example.net:443   closes at Jan 3 15:04
 + *.example.org:443     closes at Jan 3 15:04
@@ -577,8 +663,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── forTyped
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / Type a duration
+
+
+~/o3s
+…ow a host / new.example.net *.example.org / 443 / Type a duration
 
 For how long
 Seconds alone, or a duration.
@@ -588,8 +676,10 @@ e.g. 90s  20m  1h  1h30m
 enter continue · esc cancel
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 90m
+
+
+~/o3s
+…rewall / Allow a host / new.example.net *.example.org / 443 / 90m
 
 Secret the proxy injects
 ❯ 1. None
@@ -600,8 +690,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443 / 90m / None
+
+
+~/o3s
+…/ Allow a host / new.example.net *.example.org / 443 / 90m / None
 
 + new.example.net:443   closes at 16:34
 + *.example.org:443     closes at 16:34
@@ -614,7 +706,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── for
-o3s  ~/o3s
+
+
+~/o3s
 firewall / Allow a host / new.example.net *.example.org / 22, 443
 
 For how long
@@ -627,8 +721,10 @@ For how long
 ↑/↓ navigate · 1-5 choose · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 22, 443 / For good
+
+
+~/o3s
+…Allow a host / new.example.net *.example.org / 22, 443 / For good
 
 Secret the proxy injects
 ❯ 1. None
@@ -639,8 +735,10 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…wall / Allow a host / new.example.net *.example.org / 22, 443 / For good / None
+
+
+~/o3s
+… host / new.example.net *.example.org / 22, 443 / For good / None
 
 + new.example.net:22,443
 + *.example.org:22,443
@@ -653,8 +751,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── portsTyped
-o3s  ~/o3s
-firewall / Allow a host / new.example.net *.example.org / Type ports
+
+
+~/o3s
+…ewall / Allow a host / new.example.net *.example.org / Type ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
@@ -664,7 +764,9 @@ e.g. 22, 443, 8443
 enter continue · esc cancel
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com
 
 example.com
@@ -683,7 +785,9 @@ example.com
 ↑/↓ navigate · enter select · esc back
 
 ──── ports
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change ports
 
 Ports
@@ -694,7 +798,9 @@ Ports
 ↑/↓ navigate · 1-3 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change ports / 443
 
 ~ example.com:443
@@ -707,7 +813,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change ports / 22, 443
 
 ~ example.com:22,443
@@ -720,7 +828,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── portsTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change ports / Type ports
 
 Ports
@@ -731,7 +841,9 @@ e.g. 22, 443, 8443
 enter continue · esc cancel
 
 ──── for
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time
 
 For how long
@@ -744,7 +856,9 @@ For how long
 ↑/↓ navigate · 1-5 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time / For good
 
 ~ example.com:22,443   open for good
@@ -757,7 +871,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time / 1 hour
 
 ~ example.com:22,443   closes at 16:04
@@ -770,7 +886,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time / 8 hours
 
 ~ example.com:22,443   closes at 23:04
@@ -783,7 +901,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time / 1 day
 
 ~ example.com:22,443   closes at Jan 3 15:04
@@ -796,7 +916,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── forTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time / Type a duration
 
 For how long
@@ -807,7 +929,9 @@ e.g. 90s  20m  1h  1h30m
 enter continue · esc cancel
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Set an end time / 90m
 
 ~ example.com:22,443   closes at 16:34
@@ -820,7 +944,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret
 
 Secret the proxy injects
@@ -832,7 +958,9 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / None
 
 ~ example.com:22,443   no secret
@@ -845,7 +973,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
@@ -858,7 +988,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / EXAMPLE_TOKEN / header
 
 ~ example.com:22,443   EXAMPLE_TOKEN in header
@@ -871,7 +1003,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / EXAMPLE_TOKEN / query
 
 ~ example.com:22,443   EXAMPLE_TOKEN in query
@@ -884,7 +1018,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / EXAMPLE_TOKEN / body
 
 ~ example.com:22,443   EXAMPLE_TOKEN in body
@@ -897,7 +1033,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / EXAMPLE_TOKEN / cert
 
 ~ example.com:22,443   EXAMPLE_TOKEN as the client certificate
@@ -910,8 +1048,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…ewall / example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+
+~/o3s
+…e.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert
 
 ~ example.com:22,443   EXAMPLE_TOKEN as the client certificate
 
@@ -923,7 +1063,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / OTHER_TOKEN
 
 Where the secret goes
@@ -936,7 +1078,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / OTHER_TOKEN / header
 
 ~ example.com:22,443   OTHER_TOKEN in header
@@ -949,7 +1093,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secretName
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / New secret
 
 Secret name
@@ -960,7 +1106,9 @@ e.g. GH_TOKEN
 enter continue · esc cancel
 
 ──── value:NEW_TOKEN
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
@@ -970,7 +1118,9 @@ Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
 enter continue · esc cancel
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
@@ -983,7 +1133,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Change secret / NEW_TOKEN / *** / header
 
 ~ example.com:22,443   NEW_TOKEN in header
@@ -996,7 +1148,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.com / Remove
 
 - example.com:22,443
@@ -1009,7 +1163,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com
 
 api.example.com
@@ -1028,7 +1184,9 @@ api.example.com
 ↑/↓ navigate · enter select · esc back
 
 ──── ports
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change ports
 
 Ports
@@ -1039,7 +1197,9 @@ Ports
 ↑/↓ navigate · 1-3 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change ports / 443
 
 ~ api.example.com:443
@@ -1052,7 +1212,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change ports / 22, 443
 
 ~ api.example.com:22,443
@@ -1065,7 +1227,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── portsTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change ports / Type ports
 
 Ports
@@ -1076,7 +1240,9 @@ e.g. 22, 443, 8443
 enter continue · esc cancel
 
 ──── for
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time
 
 For how long
@@ -1089,7 +1255,9 @@ For how long
 ↑/↓ navigate · 1-5 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time / For good
 
 ~ api.example.com:443   open for good
@@ -1102,7 +1270,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time / 1 hour
 
 ~ api.example.com:443   closes at 16:04
@@ -1115,7 +1285,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time / 8 hours
 
 ~ api.example.com:443   closes at 23:04
@@ -1128,7 +1300,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time / 1 day
 
 ~ api.example.com:443   closes at Jan 3 15:04
@@ -1141,7 +1315,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── forTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time / Type a duration
 
 For how long
@@ -1152,7 +1328,9 @@ e.g. 90s  20m  1h  1h30m
 enter continue · esc cancel
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Set an end time / 90m
 
 ~ api.example.com:443   closes at 16:34
@@ -1165,7 +1343,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret
 
 Secret the proxy injects
@@ -1177,7 +1357,9 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / None
 
 ~ api.example.com:443   no secret
@@ -1190,7 +1372,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
@@ -1203,8 +1387,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / api.example.com / Change secret / EXAMPLE_TOKEN / header
+
+
+~/o3s
+…rewall / api.example.com / Change secret / EXAMPLE_TOKEN / header
 
 ~ api.example.com:443   EXAMPLE_TOKEN in header
 
@@ -1216,7 +1402,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / EXAMPLE_TOKEN / query
 
 ~ api.example.com:443   EXAMPLE_TOKEN in query
@@ -1229,7 +1417,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / EXAMPLE_TOKEN / body
 
 ~ api.example.com:443   EXAMPLE_TOKEN in body
@@ -1242,7 +1432,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / EXAMPLE_TOKEN / cert
 
 ~ api.example.com:443   EXAMPLE_TOKEN as the client certificate
@@ -1255,8 +1447,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…l / api.example.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+
+~/o3s
+…e.com / Change secret / EXAMPLE_TOKEN / header, query, body, cert
 
 ~ api.example.com:443   EXAMPLE_TOKEN as the client certificate
 
@@ -1268,7 +1462,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / OTHER_TOKEN
 
 Where the secret goes
@@ -1281,7 +1477,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / OTHER_TOKEN / header
 
 ~ api.example.com:443   OTHER_TOKEN in header
@@ -1294,7 +1492,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secretName
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / New secret
 
 Secret name
@@ -1305,7 +1505,9 @@ e.g. GH_TOKEN
 enter continue · esc cancel
 
 ──── value:NEW_TOKEN
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
@@ -1315,7 +1517,9 @@ Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
 enter continue · esc cancel
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
@@ -1328,8 +1532,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-firewall / api.example.com / Change secret / NEW_TOKEN / *** / header
+
+
+~/o3s
+…wall / api.example.com / Change secret / NEW_TOKEN / *** / header
 
 ~ api.example.com:443   NEW_TOKEN in header
 
@@ -1341,7 +1547,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / api.example.com / Remove
 
 - api.example.com:443, EXAMPLE_TOKEN stops being injected
@@ -1354,7 +1562,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net
 
 example.net
@@ -1373,7 +1583,9 @@ example.net
 ↑/↓ navigate · enter select · esc back
 
 ──── ports
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change ports
 
 Ports
@@ -1384,7 +1596,9 @@ Ports
 ↑/↓ navigate · 1-3 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change ports / 443
 
 ~ example.net:443
@@ -1397,7 +1611,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change ports / 22, 443
 
 ~ example.net:22,443
@@ -1410,7 +1626,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── portsTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change ports / Type ports
 
 Ports
@@ -1421,7 +1639,9 @@ e.g. 22, 443, 8443
 enter continue · esc cancel
 
 ──── for
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time
 
 For how long
@@ -1434,7 +1654,9 @@ For how long
 ↑/↓ navigate · 1-5 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time / For good
 
 ~ example.net:443   open for good
@@ -1447,7 +1669,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time / 1 hour
 
 ~ example.net:443   closes at 16:04
@@ -1460,7 +1684,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time / 8 hours
 
 ~ example.net:443   closes at 23:04
@@ -1473,7 +1699,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time / 1 day
 
 ~ example.net:443   closes at Jan 3 15:04
@@ -1486,7 +1714,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── forTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time / Type a duration
 
 For how long
@@ -1497,7 +1727,9 @@ e.g. 90s  20m  1h  1h30m
 enter continue · esc cancel
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Set an end time / 90m
 
 ~ example.net:443   closes at 16:34
@@ -1510,7 +1742,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret
 
 Secret the proxy injects
@@ -1522,7 +1756,9 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / None
 
 ~ example.net:443   no secret
@@ -1535,7 +1771,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
@@ -1548,7 +1786,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / EXAMPLE_TOKEN / header
 
 ~ example.net:443   EXAMPLE_TOKEN in header
@@ -1561,7 +1801,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / EXAMPLE_TOKEN / query
 
 ~ example.net:443   EXAMPLE_TOKEN in query
@@ -1574,7 +1816,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / EXAMPLE_TOKEN / body
 
 ~ example.net:443   EXAMPLE_TOKEN in body
@@ -1587,7 +1831,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / EXAMPLE_TOKEN / cert
 
 ~ example.net:443   EXAMPLE_TOKEN as the client certificate
@@ -1600,8 +1846,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…ewall / example.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+
+~/o3s
+…e.net / Change secret / EXAMPLE_TOKEN / header, query, body, cert
 
 ~ example.net:443   EXAMPLE_TOKEN as the client certificate
 
@@ -1613,7 +1861,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / OTHER_TOKEN
 
 Where the secret goes
@@ -1626,7 +1876,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / OTHER_TOKEN / header
 
 ~ example.net:443   OTHER_TOKEN in header
@@ -1639,7 +1891,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secretName
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / New secret
 
 Secret name
@@ -1650,7 +1904,9 @@ e.g. GH_TOKEN
 enter continue · esc cancel
 
 ──── value:NEW_TOKEN
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
@@ -1660,7 +1916,9 @@ Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
 enter continue · esc cancel
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
@@ -1673,7 +1931,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Change secret / NEW_TOKEN / *** / header
 
 ~ example.net:443   NEW_TOKEN in header
@@ -1686,7 +1946,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.net / Remove
 
 - example.net:443
@@ -1699,7 +1961,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org
 
 example.org
@@ -1717,7 +1981,9 @@ example.org
 ↑/↓ navigate · enter select · esc back
 
 ──── ports
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change ports
 
 Ports
@@ -1728,7 +1994,9 @@ Ports
 ↑/↓ navigate · 1-3 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change ports / 443
 
 ~ example.org:443
@@ -1741,7 +2009,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change ports / 22, 443
 
 ~ example.org:22,443
@@ -1754,7 +2024,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── portsTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change ports / Type ports
 
 Ports
@@ -1765,7 +2037,9 @@ e.g. 22, 443, 8443
 enter continue · esc cancel
 
 ──── for
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time
 
 For how long
@@ -1778,7 +2052,9 @@ For how long
 ↑/↓ navigate · 1-5 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time / For good
 
 ~ example.org:443   open for good
@@ -1791,7 +2067,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time / 1 hour
 
 ~ example.org:443   closes at 16:04
@@ -1804,7 +2082,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time / 8 hours
 
 ~ example.org:443   closes at 23:04
@@ -1817,7 +2097,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time / 1 day
 
 ~ example.org:443   closes at Jan 3 15:04
@@ -1830,7 +2112,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── forTyped
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time / Type a duration
 
 For how long
@@ -1841,7 +2125,9 @@ e.g. 90s  20m  1h  1h30m
 enter continue · esc cancel
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Set an end time / 90m
 
 ~ example.org:443   closes at 16:34
@@ -1854,7 +2140,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret
 
 Secret the proxy injects
@@ -1866,7 +2154,9 @@ Secret the proxy injects
 ↑/↓ navigate · 1-4 choose · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / None
 
 ~ example.org:443   no secret
@@ -1879,7 +2169,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
@@ -1892,7 +2184,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / EXAMPLE_TOKEN / header
 
 ~ example.org:443   EXAMPLE_TOKEN in header
@@ -1905,7 +2199,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / EXAMPLE_TOKEN / query
 
 ~ example.org:443   EXAMPLE_TOKEN in query
@@ -1918,7 +2214,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / EXAMPLE_TOKEN / body
 
 ~ example.org:443   EXAMPLE_TOKEN in body
@@ -1931,7 +2229,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / EXAMPLE_TOKEN / cert
 
 ~ example.org:443   EXAMPLE_TOKEN as the client certificate
@@ -1944,8 +2244,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…ewall / example.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert
+
+
+~/o3s
+…e.org / Change secret / EXAMPLE_TOKEN / header, query, body, cert
 
 ~ example.org:443   EXAMPLE_TOKEN as the client certificate
 
@@ -1957,7 +2259,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / OTHER_TOKEN
 
 Where the secret goes
@@ -1970,7 +2274,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / OTHER_TOKEN / header
 
 ~ example.org:443   OTHER_TOKEN in header
@@ -1983,7 +2289,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secretName
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / New secret
 
 Secret name
@@ -1994,7 +2302,9 @@ e.g. GH_TOKEN
 enter continue · esc cancel
 
 ──── value:NEW_TOKEN
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
@@ -2004,7 +2314,9 @@ Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
 enter continue · esc cancel
 
 ──── inject
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
@@ -2017,7 +2329,9 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 firewall / example.org / Change secret / NEW_TOKEN / *** / header
 
 ~ example.org:443   NEW_TOKEN in header
@@ -2030,7 +2344,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 project
 
 Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
@@ -2045,7 +2361,9 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── repos
-o3s  ~/o3s
+
+
+~/o3s
 project / Add a project
 
 Repositories
@@ -2056,7 +2374,9 @@ e.g. example/app  git.example/example/app
 enter continue · esc cancel
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 project / Add a project / git.example/example/app
 
 + git.example:22
@@ -2069,7 +2389,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── repos
-o3s  ~/o3s
+
+
+~/o3s
 project / Create a project
 
 Repository
@@ -2080,7 +2402,9 @@ e.g. example/app
 enter continue · esc cancel
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 project / example/app
 
 git.example/example/app
@@ -2093,7 +2417,9 @@ git.example/example/app
 ↑/↓ navigate · enter select · esc back
 
 ──── typed
-o3s  ~/o3s
+
+
+~/o3s
 project / example/app / Remove
 
 Type example/app to confirm
@@ -2104,7 +2430,9 @@ removes it from the workspace.
 enter continue · esc cancel
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 secret
 
 Values the proxy injects. The cage never sees them.
@@ -2119,7 +2447,9 @@ Values the proxy injects. The cage never sees them.
 ↑/↓ navigate · / search · enter select · esc back
 
 ──── bind
-o3s  ~/o3s
+
+
+~/o3s
 secret / Add a secret / NEW_TOKEN / ***
 
 Bind NEW_TOKEN to a host?
@@ -2129,7 +2459,9 @@ Bind NEW_TOKEN to a host?
 ↑/↓ navigate · 1-2 choose · enter select · esc back
 
 ──── host
-o3s  ~/o3s
+
+
+~/o3s
 secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host
 
 Host
@@ -2141,8 +2473,10 @@ Host
 ↑/↓ navigate · type to search · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
-secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com
+
+
+~/o3s
+…Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com
 
 Where the secret goes
 ❯ [x] header
@@ -2154,8 +2488,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-…et / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com / header
+
+
+~/o3s
+…ret / NEW_TOKEN / *** / Yes, choose a host / example.com / header
 
 ~ example.com: NEW_TOKEN in header
 
@@ -2167,8 +2503,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…ret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com / query
+
+
+~/o3s
+…cret / NEW_TOKEN / *** / Yes, choose a host / example.com / query
 
 ~ example.com: NEW_TOKEN in query
 
@@ -2180,8 +2518,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…cret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com / body
+
+
+~/o3s
+…ecret / NEW_TOKEN / *** / Yes, choose a host / example.com / body
 
 ~ example.com: NEW_TOKEN in body
 
@@ -2193,8 +2533,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-…cret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.com / cert
+
+
+~/o3s
+…ecret / NEW_TOKEN / *** / Yes, choose a host / example.com / cert
 
 ~ example.com: NEW_TOKEN as the client certificate
 
@@ -2206,8 +2548,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
-… NEW_TOKEN / *** / Yes, choose a host / example.com / header, query, body, cert
+
+
+~/o3s
+…** / Yes, choose a host / example.com / header, query, body, cert
 
 ~ example.com: NEW_TOKEN as the client certificate
 
@@ -2219,8 +2563,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
-secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / api.example.com
+
+
+~/o3s
+…a secret / NEW_TOKEN / *** / Yes, choose a host / api.example.com
 
 Where the secret goes
 ❯ [x] header
@@ -2232,8 +2578,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-… Add a secret / NEW_TOKEN / *** / Yes, choose a host / api.example.com / header
+
+
+~/o3s
+…/ NEW_TOKEN / *** / Yes, choose a host / api.example.com / header
 
 ~ api.example.com: NEW_TOKEN in header, replacing EXAMPLE_TOKEN
 
@@ -2245,8 +2593,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
-secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.net
+
+
+~/o3s
+…Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.net
 
 Where the secret goes
 ❯ [x] header
@@ -2258,8 +2608,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-…et / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.net / header
+
+
+~/o3s
+…ret / NEW_TOKEN / *** / Yes, choose a host / example.net / header
 
 ~ example.net: NEW_TOKEN in header
 
@@ -2271,8 +2623,10 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── inject
-o3s  ~/o3s
-secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.org
+
+
+~/o3s
+…Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.org
 
 Where the secret goes
 ❯ [x] header
@@ -2284,8 +2638,10 @@ Where the secret goes
 ↑/↓ navigate · space toggle · enter continue · esc back
 
 ──── apply
-o3s  ~/o3s
-…et / Add a secret / NEW_TOKEN / *** / Yes, choose a host / example.org / header
+
+
+~/o3s
+…ret / NEW_TOKEN / *** / Yes, choose a host / example.org / header
 
 ~ example.org: NEW_TOKEN in header
 
@@ -2297,7 +2653,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── action
-o3s  ~/o3s
+
+
+~/o3s
 secret / EXAMPLE_TOKEN
 
 EXAMPLE_TOKEN
@@ -2311,7 +2669,9 @@ EXAMPLE_TOKEN
 ↑/↓ navigate · enter select · esc back
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 update
 
 Newer versions, all chosen.
@@ -2326,7 +2686,9 @@ Newer versions, all chosen.
 ↑/↓ navigate · space toggle · / search · enter apply · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / 3 marked
 
 ~ cli   1.0.0 -> 2.0.0
@@ -2341,7 +2703,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / unmarks 1
 
 ~ stack   1 file, 2 images
@@ -2355,7 +2719,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / unmarks 1
 
 ~ cli   1.0.0 -> 2.0.0
@@ -2369,7 +2735,9 @@ Apply?
 ↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / unmarks 1
 
 ~ cli   1.0.0 -> 2.0.0

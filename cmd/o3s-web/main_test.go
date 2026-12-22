@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"syscall/js"
 	"testing"
@@ -95,13 +96,16 @@ func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
 	session.Call("input", "\x03")
 	err := settled(t, session.Get("done"))
 
-	// Require a clean leave on ctrl+c, the menu drawn on the page's terminal
-	if err != nil || !strings.Contains(ansi.Strip(drawn.String()), "o3s") {
+	// Require a clean leave on ctrl+c, the menu drawn on the page's terminal under its wordmark
+	if err != nil || !strings.Contains(ansi.Strip(drawn.String()), `/ _ \|_ (_-<`) {
 		t.Errorf("done = %v, terminal:\n%q\nwant a clean leave and the menu drawn", err, drawn.String())
 	}
 }
 
-// A page's terminal shows the menu's styles as a terminal at a machine does, its header in bold.
+// boldColor matches a run the terminal draws in a color and in bold, as the wordmark's first stroke is.
+var boldColor = regexp.MustCompile(`\x1b\[38;[0-9;]*;1m_`)
+
+// A page's terminal shows the menu's styles as a terminal at a machine does, its wordmark in bold color.
 func TestThePageTerminalShowsTheMenuStyles(t *testing.T) {
 	aMachine(t)
 	var drawn strings.Builder
@@ -118,11 +122,9 @@ func TestThePageTerminalShowsTheMenuStyles(t *testing.T) {
 	session.Call("input", "\x03")
 	err := settled(t, session.Get("done"))
 
-	want := ansi.NewStyle().Bold().String() + "o3s"
-
-	// Require the header drawn in bold
-	if err != nil || !strings.Contains(drawn.String(), want) {
-		t.Errorf("done = %v, terminal:\n%q\nwant %q in it", err, drawn.String(), want)
+	// Require the wordmark drawn in bold color
+	if err != nil || !boldColor.MatchString(drawn.String()) {
+		t.Errorf("done = %v, terminal:\n%q\nwant the wordmark in bold color", err, drawn.String())
 	}
 }
 

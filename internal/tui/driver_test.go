@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
@@ -38,14 +39,26 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	return m, &ran
 }
 
-// screen is what the app shows, stripped of colors and each line stripped of the padding at its end.
+// screen is what the app shows, stripped of colors, the wordmark and each line's padding at its end, so the masthead
+// reads as the version, the place and the trail.
 func screen(m model) []string {
 	lines := strings.Split(stripped(m.View().Content), "\n")
 	// Trim the padding of every line
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(l, " ")
 	}
-	return lines
+	return besideWordmark(lines)
+}
+
+// besideWordmark cuts the wordmark off the masthead's rows, keeping what stands beside it.
+func besideWordmark(lines []string) []string {
+	cut := len(wordmark[0]) + len(mastheadGap)
+	out := slices.Clone(lines)
+	// Cut the wordmark's columns and the gap off each of its rows
+	for i, line := range lines[:min(len(wordmark), len(lines))] {
+		out[i] = ansi.Cut(line, cut, ansi.StringWidth(line))
+	}
+	return out
 }
 
 // listOf is the list the field the app shows moves through, and nil for a field lacking one.

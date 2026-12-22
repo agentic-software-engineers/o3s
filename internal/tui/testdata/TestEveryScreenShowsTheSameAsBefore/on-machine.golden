@@ -1,5 +1,7 @@
 ──── do
-o3s  ~/o3s
+
+
+~/o3s
 
 
 What do you want to do?
@@ -12,7 +14,9 @@ What do you want to do?
 ↑/↓ navigate · type to search · enter select · esc quit
 
 ──── view
-o3s  ~/o3s
+
+
+~/o3s
 update
 
 Newer versions, all chosen.
@@ -25,7 +29,9 @@ Newer versions, all chosen.
 ↑/↓ navigate · space toggle · / search · enter apply · esc back
 
 ──── apply
-o3s  ~/o3s
+
+
+~/o3s
 update / 1 marked
 
 ~ tool   1 -> 2
