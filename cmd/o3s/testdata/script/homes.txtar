@@ -10,32 +10,32 @@ exec o3s init --guest
 ! stdout 'Wrote'
 
 # A home under a name of its own lives in a folder named as its stack, o3s followed by the name
-exec o3s init --guest --name dev
-grep '^O3S_STACK=o3s-dev$' $WORK/o3s-dev/.devcontainer/.env
-grep '"name": "dev"' $WORK/.local/state/o3s/homes/dev/home.json
+exec o3s init --guest --name $HOME_NAME
+grep '^O3S_STACK=o3s-'$HOME_NAME'$' $WORK/o3s-$HOME_NAME/.devcontainer/.env
+grep '"name": "'$HOME_NAME'"' $WORK/.local/state/o3s/homes/$HOME_NAME/home.json
 
 # --home reaches a home from any folder, a folder inside a home reaches that home, and a folder outside every home
 # names the homes to pick from
-exec o3s --home dev firewall add example.com
-grep example.com $WORK/o3s-dev/o3s.json
+exec o3s --home $HOME_NAME firewall add example.com
+grep example.com $WORK/o3s-$HOME_NAME/o3s.json
 ! grep example.com $WORK/o3s/o3s.json
-cd $WORK/o3s-dev/.devcontainer
+cd $WORK/o3s-$HOME_NAME/.devcontainer
 exec o3s firewall
 stdout '^example.com'
 cd $WORK/elsewhere
 ! exec o3s firewall
-stderr '^error: this machine keeps several homes: dev, o3s, name one with --home$'
+stderr '^error: this machine keeps several homes: '$HOME_NAME', o3s, name one with --home$'
 
 # list lists every home with its isolation, its folder and its state
 exec o3s list
 stdout '^NAME +ISOLATION +FOLDER +STATE$'
-stdout '^dev +process +'$WORK'/o3s-dev +stopped$'
+stdout '^'$HOME_NAME' +process +'$WORK'/o3s-'$HOME_NAME' +stopped$'
 stdout '^o3s +process +'$WORK'/o3s +stopped$'
 
 # ls lists the same homes, as list's alias
 exec o3s ls
 stdout '^NAME +ISOLATION +FOLDER +STATE$'
-stdout '^dev +process +'$WORK'/o3s-dev +stopped$'
+stdout '^'$HOME_NAME' +process +'$WORK'/o3s-'$HOME_NAME' +stopped$'
 
 # A home this machine lacks is named, with the command that lists the homes it keeps
 ! exec o3s --home nowhere firewall
@@ -43,10 +43,10 @@ stderr 'no home named nowhere, list them with o3s list'
 
 # A stack another home's stack holds on this Docker turns init away, naming that home and the flag that picks another
 cp $WORK/taken $WORK/stacks
-! exec o3s init --guest --name lab
-stderr 'the stack o3s-lab belongs to the home in /elsewhere/home'
+! exec o3s init --guest --name $OTHER_HOME_NAME
+stderr 'the stack o3s-'$OTHER_HOME_NAME' belongs to the home in /elsewhere/home'
 stderr 'o3s init --name'
-! exists $WORK/o3s-lab
+! exists $WORK/o3s-$OTHER_HOME_NAME
 rm $WORK/stacks
 
 # A name outside the rules a home's name follows is a usage error

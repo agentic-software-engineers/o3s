@@ -272,6 +272,10 @@ func (m mapper) shown(options []menu.Option, values, abstract []string) []string
 // command writes a command line with each value from the home, the user's typing or a choice of ports, time and
 // sites as its placeholder, so the lines of one screen differ only where the command takes another form.
 func (m mapper) command(c menu.Command, a menu.Answers) string {
+	// Name the home a switch opens
+	if c.Home != "" {
+		return "(home " + c.Home + ")"
+	}
 	// Name a note by its words
 	if len(c.Args) == 0 {
 		return "(" + c.Note + ")"
