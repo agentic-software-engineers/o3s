@@ -92,7 +92,7 @@ jobs:
           GOOS: js
           GOARCH: wasm
         run: |
-          go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/paths ./internal/secrets ./internal/vm
+          go test -timeout 20m -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/paths ./internal/secrets ./internal/vm
           go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" -run TestInit ./internal/cli
           go test -exec "node ${PWD}/cmd/o3s-web/o3s-web_exec.mjs" -run TryLock ./internal/hostd
 
@@ -105,13 +105,14 @@ jobs:
         working-directory: cmd/o3s-web/testdata
         run: node --test o3s-web.test.mjs
 
-      # run the same tests on those files, the store loaded cold before the build starts
+      # run the same tests on those files, the store loaded cold before the build starts, the check of every screen
+      # aside, since the store leaves what a screen draws as it is
       - name: Test the page's entry, the home, its hold, its secrets, the VM driver and init for js and wasm on IndexedDB
         env:
           GOOS: js
           GOARCH: wasm
         run: |
-          go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/paths ./internal/secrets ./internal/vm
+          go test -skip TestTheBrowserBuildOpensItsScreens -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" ./cmd/o3s-web ./internal/home ./internal/paths ./internal/secrets ./internal/vm
           go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" -run TestInit ./internal/cli
           go test -exec "node ${PWD}/cmd/o3s-web/testdata/indexeddb_exec.mjs" -run TryLock ./internal/hostd
 

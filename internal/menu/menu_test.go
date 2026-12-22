@@ -423,7 +423,21 @@ func TestTheUpdateViewMarksEveryNewerPart(t *testing.T) {
 
 	tab := q.Tabs[0]
 	// Require every part marked with what changes
-	if !tab.Multi || !cmp.Equal([]string{CLI, "stack", toolPkg}, tab.Marked) || tab.Options[0].Columns[0] != fixture.Version+" -> "+fixture.NewerVersion {
+	if !tab.Multi || !cmp.Equal([]string{CLI, Stack, toolPkg}, tab.Marked) || tab.Options[0].Columns[0] != fixture.Version+" -> "+fixture.NewerVersion {
+		t.Errorf("update tab = %+v", tab)
+	}
+}
+
+// A home whose VM a machine home runs offers only the features in its update, since it runs neither a cli to replace
+// nor a stack.
+func TestABrowserHomesUpdateOffersItsFeaturesAlone(t *testing.T) {
+	h := aHome
+	h.OnMachine, h.Stack = true, nil
+
+	q, _ := Next(h, Answers{}.With("do", []string{"update"}))
+
+	// Require the features alone, each marked
+	if tab := q.Tabs[0]; !cmp.Equal([]string{toolPkg}, tab.Marked) || len(tab.Options) != 1 {
 		t.Errorf("update tab = %+v", tab)
 	}
 }

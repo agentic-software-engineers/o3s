@@ -135,7 +135,7 @@ func (Lookup) Remove(pkg string) (menu.Preview, error) {
 func (l Lookup) Updates() ([]menu.Update, error) {
 	out := []menu.Update{
 		{Target: menu.CLI, Name: menu.CLI, Change: fixture.Version + " -> " + fixture.NewerVersion},
-		{Target: "stack", Name: "stack", Change: fixture.StackChange},
+		{Target: menu.Stack, Name: menu.Stack, Change: fixture.StackChange},
 	}
 	// Name the tool's newer version where the home installs it
 	if slices.Contains(l.Installed, Tool) {
