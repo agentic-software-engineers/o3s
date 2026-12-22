@@ -870,7 +870,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli/apply": {
         "kind": "confirm",
@@ -2946,46 +2947,15 @@
             "back": true
           },
           {
-            "label": "marks: cli, stack, feature",
+            "label": "marks: feature",
             "keys": [
               "ENTER"
             ],
-            "next": "update/Update/cli,stack,\u003cfeature\u003e/apply"
-          },
-          {
-            "label": "marks: stack, feature",
-            "keys": [
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "update/Update/stack,\u003cfeature\u003e/apply"
-          },
-          {
-            "label": "marks: cli, feature",
-            "keys": [
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "update/Update/cli,\u003cfeature\u003e/apply"
-          },
-          {
-            "label": "marks: cli, stack",
-            "keys": [
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "update/Update/cli,stack/apply"
+            "next": "update/Update/\u003cfeature\u003e/apply"
           },
           {
             "label": "marks: none",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "SPACE",
-              "DOWN",
               "SPACE",
               "ENTER"
             ],
@@ -2993,7 +2963,7 @@
           }
         ]
       },
-      "update/Update/cli,\u003cfeature\u003e/apply": {
+      "update/Update/\u003cfeature\u003e/apply": {
         "kind": "confirm",
         "title": "Approval",
         "options": [
@@ -3002,8 +2972,7 @@
             "keys": [
               "y"
             ],
-            "next": "update",
-            "back": true
+            "next": "update/Update/\u003cfeature\u003e/done"
           },
           {
             "label": "no",
@@ -3015,55 +2984,11 @@
           }
         ]
       },
-      "update/Update/cli,stack,\u003cfeature\u003e/apply": {
-        "kind": "confirm",
-        "title": "Approval",
-        "options": [
-          {
-            "label": "yes",
-            "keys": [
-              "y"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "no",
-            "keys": [
-              "n"
-            ],
-            "next": "update",
-            "back": true
-          }
-        ]
-      },
-      "update/Update/cli,stack/apply": {
-        "kind": "confirm",
-        "title": "Approval",
-        "options": [
-          {
-            "label": "yes",
-            "keys": [
-              "y"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "no",
-            "keys": [
-              "n"
-            ],
-            "next": "update",
-            "back": true
-          }
-        ]
-      },
-      "update/Update/none/done": {
+      "update/Update/\u003cfeature\u003e/done": {
         "kind": "command",
         "title": "Done",
         "commands": [
-          "(Everything is up to date.)"
+          "o3s update \u003cfeature\u003e --yes"
         ],
         "options": [
           {
@@ -3085,32 +3010,11 @@
         ],
         "opens": "runs"
       },
-      "update/Update/stack,\u003cfeature\u003e/apply": {
-        "kind": "confirm",
-        "title": "Approval",
-        "options": [
-          {
-            "label": "yes",
-            "keys": [
-              "y"
-            ],
-            "next": "update/Update/stack,\u003cfeature\u003e/done"
-          },
-          {
-            "label": "no",
-            "keys": [
-              "n"
-            ],
-            "next": "update",
-            "back": true
-          }
-        ]
-      },
-      "update/Update/stack,\u003cfeature\u003e/done": {
+      "update/Update/none/done": {
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s update stack \u003cfeature\u003e --yes"
+          "(Everything is up to date.)"
         ],
         "options": [
           {
@@ -6092,7 +5996,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -6114,7 +6019,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack/apply": {
         "kind": "confirm",
@@ -6136,7 +6042,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/none/done": {
         "kind": "command",
@@ -6183,7 +6090,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/stack,\u003cfeature\u003e/done": {
         "kind": "command",
@@ -6209,7 +6117,7 @@
             "back": true
           }
         ],
-        "opens": "runs"
+        "opens": "machine"
       }
     },
     "stopped": {
@@ -8417,7 +8325,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -8439,7 +8348,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack/apply": {
         "kind": "confirm",
@@ -8461,7 +8371,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/none/done": {
         "kind": "command",
@@ -8508,7 +8419,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/stack,\u003cfeature\u003e/done": {
         "kind": "command",
@@ -8534,7 +8446,7 @@
             "back": true
           }
         ],
-        "opens": "runs"
+        "opens": "machine"
       }
     },
     "vm-running": {
@@ -10706,7 +10618,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -10728,7 +10641,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack/apply": {
         "kind": "confirm",
@@ -10750,7 +10664,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/none/done": {
         "kind": "command",
@@ -10797,7 +10712,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/stack,\u003cfeature\u003e/done": {
         "kind": "command",
@@ -10823,7 +10739,7 @@
             "back": true
           }
         ],
-        "opens": "runs"
+        "opens": "machine"
       }
     },
     "vm-stopped": {
@@ -12985,7 +12901,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -13007,7 +12924,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack/apply": {
         "kind": "confirm",
@@ -13029,7 +12947,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/none/done": {
         "kind": "command",
@@ -13076,7 +12995,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/stack,\u003cfeature\u003e/done": {
         "kind": "command",
@@ -13102,7 +13022,7 @@
             "back": true
           }
         ],
-        "opens": "runs"
+        "opens": "machine"
       }
     },
     "vm-unfinished": {
@@ -15264,7 +15184,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -15286,7 +15207,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/cli,stack/apply": {
         "kind": "confirm",
@@ -15308,7 +15230,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/none/done": {
         "kind": "command",
@@ -15355,7 +15278,8 @@
             "next": "update",
             "back": true
           }
-        ]
+        ],
+        "opens": "machine"
       },
       "update/Update/stack,\u003cfeature\u003e/done": {
         "kind": "command",
@@ -15381,7 +15305,7 @@
             "back": true
           }
         ],
-        "opens": "runs"
+        "opens": "machine"
       }
     }
   }

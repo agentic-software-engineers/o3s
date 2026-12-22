@@ -1840,6 +1840,45 @@
       ]
     }
   ],
+  "update/Update/\u003cfeature\u003e/apply": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ]
+    }
+  ],
+  "update/Update/\u003cfeature\u003e/done": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Update",
+            "\u003cfeature\u003e"
+          ]
+        }
+      ],
+      "opens": "runs"
+    }
+  ],
   "update/Update/cli,\u003cfeature\u003e/apply": [
     {
       "path": [
@@ -1857,7 +1896,8 @@
             "\u003cfeature\u003e"
           ]
         }
-      ]
+      ],
+      "opens": "machine"
     }
   ],
   "update/Update/cli,stack,\u003cfeature\u003e/apply": [
@@ -1878,7 +1918,8 @@
             "\u003cfeature\u003e"
           ]
         }
-      ]
+      ],
+      "opens": "machine"
     }
   ],
   "update/Update/cli,stack/apply": [
@@ -1898,7 +1939,8 @@
             "stack"
           ]
         }
-      ]
+      ],
+      "opens": "machine"
     }
   ],
   "update/Update/cli/apply": [
@@ -1951,7 +1993,8 @@
             "\u003cfeature\u003e"
           ]
         }
-      ]
+      ],
+      "opens": "machine"
     }
   ],
   "update/Update/stack,\u003cfeature\u003e/done": [
@@ -1972,7 +2015,7 @@
           ]
         }
       ],
-      "opens": "runs"
+      "opens": "machine"
     }
   ],
   "update/Update/stack/apply": [

@@ -816,7 +816,7 @@ update / Update [cli, tool] / yes → o3s update cli registry.example.com/featur
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
 update / Update [] → (Everything is up to date.)
 
-# on-machine, 149 paths
+# on-machine, 145 paths
 feature / Installed tool / Configure options / Options debug / true → o3s feature configure registry.example.com/features/tool --option debug=true [quiet]
 feature / Installed tool / Configure options / Options debug / false → back
 feature / Installed tool / Configure options / Options mode / strict → o3s feature configure registry.example.com/features/tool --option mode=strict [quiet]
@@ -959,12 +959,8 @@ secret / Secrets OTHER_TOKEN / Replace the value / *** / no → back
 secret / Secrets OTHER_TOKEN / Remove / yes → o3s secret rm OTHER_TOKEN --yes
 secret / Secrets OTHER_TOKEN / Remove / no → back
 secret / Secrets OTHER_TOKEN / Back → back
-update / Update [cli, stack, tool] / yes → o3s update cli stack registry.example.com/features/tool --yes [restart]
-update / Update [cli, stack, tool] / no → back
-update / Update [stack, tool] / yes → o3s update stack registry.example.com/features/tool --yes
-update / Update [stack, tool] / no → back
-update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
-update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
+update / Update [tool] / yes → o3s update registry.example.com/features/tool --yes
+update / Update [tool] / no → back
 update / Update [] → (Everything is up to date.)
 
 # on-machine-outside, 10 paths

@@ -173,7 +173,7 @@ func (l menuLookup) Updates() ([]menu.Update, error) {
 	}
 	// Name the stack's files and images that change
 	if len(plan.Files) > 0 || len(plan.Images) > 0 {
-		out = append(out, menu.Update{Target: "stack", Name: "stack", Change: words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")})
+		out = append(out, menu.Update{Target: menu.Stack, Name: menu.Stack, Change: words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")})
 	}
 	// Name every feature that moves
 	for _, fc := range plan.Features {
