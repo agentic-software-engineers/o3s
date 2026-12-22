@@ -77,6 +77,11 @@ curl -fsSLo "${work}/cloud-hypervisor" "${!hypervisor}"
 curl -fsSLo "${work}/firmware.fd" "${!firmware}"
 printf '%s  %s\n' "${!hypervisor_sum}" "${work}/cloud-hypervisor" "${!firmware_sum}" "${work}/firmware.fd" | sha256sum -c
 chmod +x "${work}/cloud-hypervisor"
+# Name the serial port the hypervisor gives the architecture, which the image keeps as the system's console
+case "${arch}" in
+amd64) serial=ttyS0 ;;
+arm64) serial=ttyAMA0 ;;
+esac
 
 # Unpack the image, checked against its checksum, into the sparse disk a home's copy is
 (cd "$(dirname "${image}")" && sha256sum -c "$(basename "${image}").sha256")
@@ -126,12 +131,12 @@ virtio_console_logs() {
 	[ -s "${work}/hvc0.log" ]
 }
 check "the kernel writes its console to the virtio console" virtio_console_logs
-# Succeed where the serial port stays the system's console, the last one the guest lists
+# Succeed where the architecture's serial port stays the system's console, the last one the guest lists
 serial_is_the_console() {
 	local consoles
 	consoles="$(guest cat /sys/class/tty/console/active)"
 	echo "${consoles}"
-	[ "${consoles##* }" = ttyS0 ]
+	[ "${consoles##* }" = "${serial}" ]
 }
 check "the serial port stays the system's console" serial_is_the_console
 
