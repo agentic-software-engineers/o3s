@@ -63,7 +63,8 @@
     },
     "Services": {
       "Heartbeat": {},
-      "Shutdown": {}
+      "Shutdown": {},
+      "Timesync": {}
     }
   }
 }

@@ -11,7 +11,7 @@ import (
 
 // A VM's compute system boots from its disk over UEFI with the machine's processors and memory, its seed beside the
 // disk, its data disk on a controller of its own the guest finds it by, its console on a pipe, Hyper-V sockets open to
-// the system and its user alone, the shutdown and heartbeat services, and no network adapter.
+// the system and its user alone, the shutdown, heartbeat and time sync services, and no network adapter.
 func TestComputeSystemBootsWithHyperVSocketsAlone(t *testing.T) {
 	c := computeConfig{
 		Machine: Machine{Name: fixture.VMName, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData},
