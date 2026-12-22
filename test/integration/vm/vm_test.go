@@ -66,7 +66,8 @@ func bootTimes(t *testing.T, d vm.Driver, name string) string {
 
 // A VM boots with vsock as its one link and a balloon that hands its free memory back, tells the host it is up, runs
 // commands over SSH on vsock against the host key the host pinned before its first boot, brings its clock back to the
-// host's once it is set off, reaches the listed host through the host's proxy, stops, boots again at a new size and goes with every file it had.
+// host's once it is set off, reaches the listed host through the host's proxy, stops, boots again at a new size and
+// goes with every file it had.
 func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
 	if os.Getenv("O3S_VM_IMAGE") == "" {
