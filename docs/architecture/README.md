@@ -9,12 +9,12 @@ The pictures and the LikeC4 exports in `likec4/` are drawn from `model.yaml` and
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/container.dark.svg">
-  <img src="pictures/container.light.svg" alt="The o3s command, the host process, the cage, the gate and o3s-forward">
+  <img src="pictures/container.light.svg" alt="The o3s command, the host process, the cage and o3s-forward">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/process.dark.svg">
-  <img src="pictures/process.light.svg" alt="A process home on the host's Docker, the cage under Sysbox and the gate under runc">
+  <img src="pictures/process.light.svg" alt="A process home on the host's Docker, the cage under Sysbox or runc">
 </picture>
 
 <picture>
