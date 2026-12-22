@@ -48,7 +48,7 @@ stderr 'VS Code'
 
 # A home this machine lacks points at the command that lists the homes it keeps
 ! exec o3s --home nowhere cage ide
-stderr 'no home named nowhere, list them with o3s home ls'
+stderr 'no home named nowhere, list them with o3s list'
 
 -- settings.json --
 {

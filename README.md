@@ -74,7 +74,7 @@ o3s update
 # Makes a second home under a name of its own, works on it from any folder, and lists every home
 o3s init --name dev
 o3s --home dev cage shell
-o3s home ls
+o3s list
 ```
 
 ## What you get
