@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -159,6 +160,8 @@ type fakeVZ struct {
 	stopped  chan error
 	requests chan struct{}
 	forced   chan struct{}
+	// clock is the host's end of the guest's clock port, which the guest leaves unserved where it is empty.
+	clock net.Conn
 }
 
 // aFakeVZ makes a fake VM whose guest takes a request to power off or refuses it, with its device's sockets in a short
@@ -173,8 +176,13 @@ func (f *fakeVZ) Listen(port uint32) (net.Listener, error) {
 	return (&net.ListenConfig{}).Listen(context.Background(), "unix", filepath.Join(f.dir, strconv.Itoa(int(port))))
 }
 
-// Connect finds every guest port unserved.
-func (f *fakeVZ) Connect(context.Context, uint32) (net.Conn, error) {
+// Connect hands over the host's end of the guest's clock port where the test gives one, and finds every other guest
+// port unserved.
+func (f *fakeVZ) Connect(_ context.Context, port uint32) (net.Conn, error) {
+	// Hand over the clock's connection where the test gives one
+	if port == GuestClockPort && f.clock != nil {
+		return f.clock, nil
+	}
 	return nil, errRefused
 }
 
@@ -210,6 +218,26 @@ func TestRunVZEndsAtTheGuestsPowerOff(t *testing.T) {
 	// Require a clean end after one request, the framework left idle
 	if err != nil || len(f.requests) != 1 || len(f.forced) != 0 {
 		t.Errorf("runVZ() = %v, requests %d, forced %d, want a clean end, one request and no forced stop", err, len(f.requests), len(f.forced))
+	}
+}
+
+// A VM's process sends the guest the host's wall clock on the guest's clock port while the VM runs.
+func TestRunVZSendsTheGuestTheHostsClock(t *testing.T) {
+	f := aFakeVZ(t, true)
+	guest, host := net.Pipe()
+	f.clock = host
+	ctx, cancel := context.WithCancel(t.Context())
+	ran := make(chan error, 1)
+
+	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard) }()
+	line, readErr := bufio.NewReader(guest).ReadString('\n')
+	cancel()
+	err := <-ran
+	nsec, parseErr := strconv.ParseInt(strings.TrimSpace(line), 10, 64)
+
+	// Require a sample of the host's clock and a clean end
+	if readErr != nil || parseErr != nil || time.Since(time.Unix(0, nsec)).Abs() > time.Minute || err != nil {
+		t.Errorf("sample %q, %v, %v, runVZ() = %v, want the host's time and a clean end", line, readErr, parseErr, err)
 	}
 }
 

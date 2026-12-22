@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/clock"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // fakeHost is the host's wall clock at a time the test sets, with waits that end when the test ticks them.
@@ -180,4 +182,48 @@ func TestFollowTurnsAwayASampleWithoutATime(t *testing.T) {
 	if err == nil || len(guest.set) != 0 {
 		t.Errorf("Follow() = %v, set %v, want a failure and no step", err, guest.set)
 	}
+}
+
+// A guest follows the samples of every connection the host opens on its listener, until the context ends.
+func TestServeFollowsEachConnection(t *testing.T) {
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", filepath.Join(sockettest.Dir(t), "clock.sock"))
+	// Stop when the listener fails to appear
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	guest := &syncedGuest{now: fixture.Now, set: make(chan time.Time, 1)}
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+
+	go func() { served <- clock.Serve(ctx, l, guest, nil) }()
+	conn, dialErr := (&net.Dialer{}).DialContext(t.Context(), "unix", l.Addr().String())
+	// Stop when the host fails to reach the guest
+	if dialErr != nil {
+		t.Fatalf("Dial() = %v", dialErr)
+	}
+	_, writeErr := conn.Write([]byte(sample(fixture.InAnHour)))
+	set := <-guest.set
+	_ = conn.Close()
+	cancel()
+	err = <-served
+
+	// Require the step to the host's time and a clean end with the context
+	if writeErr != nil || !set.Equal(fixture.InAnHour) || err != nil {
+		t.Errorf("set %v after write %v, Serve() = %v, want %v and a clean end", set, writeErr, err, fixture.InAnHour)
+	}
+}
+
+// syncedGuest is the guest's system clock at a fixed time, which hands each time it is set to over to the test.
+type syncedGuest struct {
+	now time.Time
+	set chan time.Time
+}
+
+// Now reads the guest's clock.
+func (g *syncedGuest) Now() time.Time { return g.now }
+
+// Set hands the time the clock is stepped to over to the test.
+func (g *syncedGuest) Set(t time.Time) error {
+	g.set <- t
+	return nil
 }
