@@ -37,7 +37,7 @@ func newRoot(s Streams) *cobra.Command {
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
 		return ownedByHost(cmd)
 	}
-	root.AddCommand(newInit(), newHome(), newFirewall(), newSecret(), newFeature(), newProject(), newCage(),
+	root.AddCommand(newInit(), newList(), newHome(), newFirewall(), newSecret(), newFeature(), newProject(), newCage(),
 		edits(newUpdate()), newHost(), newSSHProxy(), newVZRun())
 	return root
 }
