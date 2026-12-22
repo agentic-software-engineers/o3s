@@ -3108,14 +3108,6 @@
         "title": "Approval",
         "options": [
           {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          },
-          {
             "label": "yes",
             "keys": [
               "y"
@@ -3127,16 +3119,18 @@
             "keys": [
               "n"
             ],
-            "next": "init/apply",
+            "next": "init/homeName",
             "back": true
           }
-        ]
+        ],
+        "opens": "typing"
       },
       "init/done": {
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s init --yes"
+          "o3s init --yes --name dev",
+          "(home dev)"
         ],
         "options": [
           {
@@ -3144,7 +3138,7 @@
             "keys": [
               "ENTER"
             ],
-            "next": "init/apply",
+            "next": "init/homeName",
             "back": true
           },
           {
@@ -3158,6 +3152,43 @@
         ],
         "opens": "runs"
       },
+      "init/homeName": {
+        "kind": "input",
+        "title": "Name",
+        "options": [
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "dev",
+            "keys": [
+              "CTRL+U",
+              "dev",
+              "ENTER"
+            ],
+            "next": "init/where"
+          }
+        ]
+      },
+      "init/where": {
+        "kind": "checklist",
+        "title": "Place",
+        "options": [
+          {
+            "label": "Browser home",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "init/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "main": {
         "kind": "select",
         "title": "Opener",
@@ -3167,7 +3198,7 @@
             "keys": [
               "ENTER"
             ],
-            "next": "init/apply"
+            "next": "init/homeName"
           },
           {
             "label": "secret",
@@ -3485,14 +3516,6 @@
         "title": "Approval",
         "options": [
           {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          },
-          {
             "label": "yes",
             "keys": [
               "y"
@@ -3504,16 +3527,19 @@
             "keys": [
               "n"
             ],
-            "next": "init/apply",
+            "next": "init/homeName",
             "back": true
           }
-        ]
+        ],
+        "opens": "typing"
       },
       "init/done": {
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s init --yes"
+          "o3s init --yes --name dev",
+          "(home dev)",
+          "o3s init --dangerously-skip-vm --name dev"
         ],
         "options": [
           {
@@ -3521,7 +3547,7 @@
             "keys": [
               "ENTER"
             ],
-            "next": "init/apply",
+            "next": "init/homeName",
             "back": true
           },
           {
@@ -3535,6 +3561,52 @@
         ],
         "opens": "runs"
       },
+      "init/homeName": {
+        "kind": "input",
+        "title": "Name",
+        "options": [
+          {
+            "label": "esc",
+            "keys": [
+              "ESC"
+            ],
+            "next": "main",
+            "back": true
+          },
+          {
+            "label": "dev",
+            "keys": [
+              "CTRL+U",
+              "dev",
+              "ENTER"
+            ],
+            "next": "init/where"
+          }
+        ]
+      },
+      "init/where": {
+        "kind": "checklist",
+        "title": "Place",
+        "options": [
+          {
+            "label": "VM home",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "init/apply"
+          },
+          {
+            "label": "Process home",
+            "keys": [
+              "DOWN",
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "init/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "main": {
         "kind": "select",
         "title": "Opener",
@@ -3544,7 +3616,7 @@
             "keys": [
               "ENTER"
             ],
-            "next": "init/apply"
+            "next": "init/homeName"
           },
           {
             "label": "secret",

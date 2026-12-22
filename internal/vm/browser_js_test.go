@@ -17,7 +17,7 @@ func TestTheBrowserLeavesEveryVMStepToAMachine(t *testing.T) {
 		step string
 		run  func() error
 	}{
-		{"Check", b.Check},
+		{"Check", func() error { return Check(b) }},
 		{"Create", func() error { return b.Create(ctx, Machine{Name: fixture.VMName}) }},
 		{"Start", func() error { return b.Start(ctx, fixture.VMName) }},
 		{"Exec", func() error { return b.Exec(ctx, fixture.VMName, nil, io.Discard, io.Discard, "true") }},

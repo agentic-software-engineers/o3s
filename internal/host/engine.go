@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/mod/semver"
+
+	"github.com/agentic-software-engineers/o3s/internal/need"
 )
 
 // The oldest versions the cage's stack runs on, which mount o3s's own tools into the cage from their images.
@@ -25,21 +27,35 @@ var ErrOldEngine = errors.New("the cage needs a newer Docker")
 
 // CheckEngine requires the Docker Engine and the Compose this machine runs to mount the cage's tools from their images.
 func CheckEngine(ctx context.Context) error {
-	parts := []struct{ name, minimum string }{{"Docker Engine", minEngine}, {"Compose", minCompose}}
+	return need.Missing(engineNeeds(ctx))
+}
+
+// engineNeeds names the Docker Engine and the Compose the cage's stack needs, each with the version Docker reports or
+// the step that brings it.
+func engineNeeds(ctx context.Context) []need.Need {
+	parts := []struct{ name, minimum, absent, older string }{
+		{"Docker Engine", minEngine, "install or start Docker Engine", "update Docker Engine"},
+		{"Compose", minCompose, "install the Docker Compose plugin", "update the Docker Compose plugin"},
+	}
 	commands := [][]string{{"version", "--format", "{{.Server.Version}}"}, {"compose", "version", "--short"}}
+	needs := make([]need.Need, len(parts))
 	// Hold each part to its oldest version
 	for i, part := range parts {
 		have, err := versionOf(ctx, part.name, commands[i])
-		// Hand back a version that fails to read
-		if err != nil {
-			return err
-		}
-		// Name a part older than the stack runs on, with both versions
-		if semver.Compare("v"+have, "v"+part.minimum) < 0 {
-			return fmt.Errorf("%w: it runs on %s %s or later, but Docker reports %s", ErrOldEngine, part.name, part.minimum, have)
+		// Name the step that brings a part whose version stays out of reach
+		switch {
+		case err != nil:
+			needs[i] = need.Need{Name: part.name, Says: fmt.Sprintf("fix: %s %s or later", part.absent, part.minimum), Err: err}
+		case semver.Compare("v"+have, "v"+part.minimum) < 0:
+			needs[i] = need.Need{
+				Name: part.name, Says: fmt.Sprintf("fix: %s %s to %s or later", part.older, have, part.minimum),
+				Err: fmt.Errorf("%w: it runs on %s %s or later, but Docker reports %s", ErrOldEngine, part.name, part.minimum, have),
+			}
+		default:
+			needs[i] = need.Need{Name: part.name, Met: true, Says: part.name + " " + have}
 		}
 	}
-	return nil
+	return needs
 }
 
 // versionPattern matches the version a Docker part names, a leading v and a build suffix allowed.

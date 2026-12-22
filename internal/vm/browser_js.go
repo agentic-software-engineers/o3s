@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -24,8 +25,10 @@ var _ Driver = Browser{}
 // Engine names the engine homes record for this driver.
 func (Browser) Engine() string { return homes.Browser }
 
-// Check names the VM a home kept in the browser leaves to a machine.
-func (Browser) Check() error { return ErrBrowser }
+// Needs names the hypervisor a home kept in the browser leaves to a machine.
+func (Browser) Needs() []need.Need {
+	return []need.Need{{Name: "Hypervisor", Says: "needs a hypervisor: install o3s on Linux with KVM, macOS or Windows with Hyper-V", Err: ErrBrowser}}
+}
 
 // Create leaves the VM to a machine.
 func (Browser) Create(context.Context, Machine) error { return ErrBrowser }

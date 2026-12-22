@@ -130,8 +130,32 @@ func answer(t *testing.T, m model, values []string) model {
 	case view:
 		m = toTab(t, m, f, values[0])
 		m = inTab(t, m, values[1:])
+	case checklist:
+		m = toPlace(t, m, f, values[0])
+		m, _ = drive(m, enter)
 	default:
 		t.Fatalf("no way to answer a %T", f)
+	}
+	return m
+}
+
+// toPlace moves a checklist's cursor onto the option with the value, past the needs it unfolds on the way.
+func toPlace(t *testing.T, m model, c checklist, value string) model {
+	t.Helper()
+	i := slices.IndexFunc(c.q.Options, func(o menu.Option) bool { return o.Value == value })
+	// Stop where every option lacks the value
+	if i < 0 {
+		t.Fatalf("no option %q on:\n%s", value, strings.Join(screen(m), "\n"))
+	}
+	key := down
+	// Press ↑ for an option above the cursor
+	if i < c.option {
+		key = up
+	}
+	// Press until the cursor rests on the option itself
+	for c.option != i || c.need >= 0 {
+		m, _ = drive(m, key)
+		c = m.field.(checklist)
 	}
 	return m
 }

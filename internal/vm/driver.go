@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -17,9 +18,9 @@ type Driver interface {
 	Inspector
 	// Engine names the engine the driver runs, the name a home's record carries.
 	Engine() string
-	// Check names what this machine lacks to run the engine, before anything is written or downloads, and answers
-	// ErrOnMachine where the home's own machine runs the VM.
-	Check() error
+	// Needs names what this machine needs to run the engine, each met or missing, read before anything is written or
+	// downloads. A missing need's error is ErrOnMachine where the home's own machine runs the VM.
+	Needs() []need.Need
 	// Create makes the VM's disk and seed, and gives a VM that already exists the machine's processors and memory for its
 	// next start.
 	Create(ctx context.Context, m Machine) error
@@ -33,6 +34,12 @@ type Driver interface {
 	Delete(ctx context.Context, name string) error
 	// Vsock is the host side of the VM's vsock device, on which the host serves each port and reaches the guest's.
 	Vsock(name string) relay.VsockHost
+}
+
+// Check hands back what this machine lacks to run the driver's engine, as its first missing need names it, and nil where
+// it meets every need.
+func Check(d Driver) error {
+	return need.Missing(d.Needs())
 }
 
 // Machine is what a home's VM is made with.

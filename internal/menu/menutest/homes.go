@@ -11,6 +11,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -38,7 +39,7 @@ func Homes() []Home {
 	onMachine := full()
 	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
-		{Name: "outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets()}},
+		{Name: "outside", Home: menu.Home{Name: homes.Default, Dir: Dir, Now: fixture.Now, Secrets: secrets(), VMNeeds: vmNeeds, ProcessNeeds: processNeeds}},
 		{Name: "running", Home: full()},
 		{Name: "stopped", Home: stopped},
 		{Name: "empty", Home: menu.Home{Name: homes.Default, Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack("stopped"), Lookup: Lookup{}}},
@@ -46,9 +47,32 @@ func Homes() []Home {
 		{Name: "vm-stopped", Home: inVM(vmstate.Stopped)},
 		{Name: "vm-running", Home: inVM(vmstate.Running)},
 		{Name: BrowserHome, Home: onMachine},
-		{Name: "on-machine-outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets(), OnMachine: true}},
+		{Name: "on-machine-outside", Home: menu.Home{Name: homes.Default, Now: fixture.Now, Secrets: secrets(), OnMachine: true, VMNeeds: awayVMNeeds, ProcessNeeds: awayProcessNeeds}},
 	}
 }
+
+// errAway stands for what a step hands back where its need is missing.
+var errAway = errors.New("left to a machine")
+
+// What a new home needs from a machine that meets every need.
+var (
+	vmNeeds      = []need.Need{{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}}
+	processNeeds = []need.Need{
+		{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
+		{Name: "Compose", Met: true, Says: "Compose 5.8.1"},
+		{Name: "Confinement", Met: true, Says: "runc with AppArmor"},
+	}
+)
+
+// What a new home needs where the menu runs in the browser, which leaves the VM and the stack to a machine.
+var (
+	awayVMNeeds      = []need.Need{{Name: "Hypervisor", Says: "needs a hypervisor: install o3s on a machine", Err: errAway}}
+	awayProcessNeeds = []need.Need{
+		{Name: "Docker Engine", Says: "needs Docker Engine: install o3s on a machine with Docker", Err: errAway},
+		{Name: "Compose", Says: "needs Compose: install o3s on a machine with Docker", Err: errAway},
+		{Name: "Confinement", Says: "needs AppArmor or Sysbox: install o3s on a machine with Docker", Err: errAway},
+	}
+)
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
 // end, secrets set and waiting, a store, both its features installed, the tool with an option set, and a project.

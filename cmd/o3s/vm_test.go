@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vm/vmtest"
 )
@@ -80,13 +81,13 @@ var errHostServes = errors.New("the home's host process still serves sockets in 
 // errNoEngine marks a machine the script takes the VM's engine away from.
 var errNoEngine = errors.New("this machine lacks what runs the home's VM")
 
-// Check fails where the script takes the VM's engine away.
-func (s scriptVM) Check() error {
+// Needs misses the engine where the script takes it away.
+func (s scriptVM) Needs() []need.Need {
 	// Name the missing engine the script asks for
 	if _, err := os.Stat(filepath.Join(s.work(), "no-engine")); err == nil {
-		return errNoEngine
+		return []need.Need{{Name: "engine", Says: "fix: install the engine", Err: errNoEngine}}
 	}
-	return nil
+	return []need.Need{{Name: "engine", Met: true, Says: "engine ready"}}
 }
 
 // Create records a stopped VM with the machine's sizes.

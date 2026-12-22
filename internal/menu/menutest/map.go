@@ -219,12 +219,13 @@ func (n *Node) has(e Edge) bool {
 
 // kinds name every kind of question in the map.
 var kinds = map[menu.Kind]string{
-	menu.Select:  "select",
-	menu.Multi:   "multi",
-	menu.Input:   "input",
-	menu.Hidden:  "hidden",
-	menu.Confirm: "confirm",
-	menu.View:    "view",
+	menu.Select:    "select",
+	menu.Multi:     "multi",
+	menu.Input:     "input",
+	menu.Hidden:    "hidden",
+	menu.Confirm:   "confirm",
+	menu.View:      "view",
+	menu.Checklist: "checklist",
 }
 
 // label names an answer abstractly: a row or a typed value by its placeholder's word, an option by its label, and
@@ -237,7 +238,7 @@ func (m mapper) label(q menu.Question, values []string) string {
 		return word(abstract[0])
 	case menu.Confirm:
 		return strings.Join(abstract, ", ")
-	case menu.Select, menu.Multi:
+	case menu.Select, menu.Multi, menu.Checklist:
 		return strings.Join(m.shown(q.Options, values, abstract), ", ")
 	case menu.View:
 		t := q.Tabs[slices.IndexFunc(q.Tabs, func(t menu.Tab) bool { return t.Name == values[0] })]
@@ -271,6 +272,10 @@ func (m mapper) shown(options []menu.Option, values, abstract []string) []string
 // command writes a command line with each value from the home, the user's typing or a choice of ports, time and
 // sites as its placeholder, so the lines of one screen differ only where the command takes another form.
 func (m mapper) command(c menu.Command, a menu.Answers) string {
+	// Name the home a switch opens
+	if c.Home != "" {
+		return "(home " + c.Home + ")"
+	}
 	// Name a note by its words
 	if len(c.Args) == 0 {
 		return "(" + c.Note + ")"
