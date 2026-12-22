@@ -160,6 +160,32 @@ func TestValueReadsQuotesLikeADotenvFile(t *testing.T) {
 	}
 }
 
+// Setting a value that reads as quoted keeps its quotes, so it reads back as it was given.
+func TestSetKeepsTheQuotesOfAValue(t *testing.T) {
+	// Check every value that starts and ends with a quote
+	for _, value := range []string{`"a"`, `'a'`} {
+		t.Run(value, func(t *testing.T) {
+			path := aSecretsFile(t, header)
+			s := load(t, path)
+
+			_, err := s.Set(fixture.Secret, value)
+
+			// Stop when the value is turned away
+			if err != nil {
+				t.Fatalf("Set(%s) = %v", fixture.Secret, err)
+			}
+			// Stop when the file stays unwritten
+			if err := s.Save(path); err != nil {
+				t.Fatalf("Save: %v", err)
+			}
+			// Require the value back with its quotes
+			if got, _ := load(t, path).Value(fixture.Secret); got != value {
+				t.Errorf("Value(%s) = %q, want %q", fixture.Secret, got, value)
+			}
+		})
+	}
+}
+
 // Setting a value the proxy would refuse, or a name outside the rules, is turned away.
 func TestSetTurnsAwayWhatTheProxyRefuses(t *testing.T) {
 	tests := []struct {

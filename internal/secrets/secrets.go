@@ -98,8 +98,9 @@ func (s *Store) Set(name, value string) (bool, error) {
 	}
 	_, replaced := s.Value(name)
 	entry := name + "=" + value
-	// Keep a value that spans lines, such as a certificate with its key, on one double-quoted line
-	if strings.Contains(value, "\n") {
+	// Keep a value that spans lines, such as a certificate with its key, or one that reads as quoted, on one
+	// double-quoted line, so it reads back as it was given
+	if _, back, _ := parse(entry); strings.Contains(value, "\n") || back != value {
 		entry = name + `="` + quoted.Replace(value) + `"`
 	}
 	var lines []string
