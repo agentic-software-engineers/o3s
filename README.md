@@ -75,6 +75,9 @@ o3s update
 o3s init --name dev
 o3s --home dev cage shell
 o3s list
+
+# Starts the home at boot on a Linux server, before anyone logs in
+o3s autostart enable
 ```
 
 ## What you get

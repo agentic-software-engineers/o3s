@@ -1,0 +1,5 @@
+# A system whose service manager starts the host process at login alone names where a home starts at boot
+[linux] skip 'a home starts at boot on Linux'
+home --engine $ENGINE o3s
+! exec o3s autostart enable
+stderr 'o3s starts a home at boot on Linux'

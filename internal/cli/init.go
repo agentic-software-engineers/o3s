@@ -25,7 +25,7 @@ import (
 
 // newInit builds the command that makes a home, and prepares the host for it on every start.
 func newInit() *cobra.Command {
-	var skipVM, skipAppArmor, guest, yes bool
+	var skipVM, skipAppArmor, guest, yes, atBoot bool
 	var name string
 	c := &cobra.Command{
 		Use:   "init",
@@ -80,20 +80,35 @@ func newInit() *cobra.Command {
 			if r.Guest {
 				return stage(cmd, r)
 			}
-			// Make the home whose VM a driver runs, its files kept on this machine
-			if r.Driven() {
-				return initDriven(cmd, r)
+			// Hand back a home that fails to appear
+			if err := makeHome(cmd, r, isNew && skipVM, skipAppArmor); err != nil {
+				return err
 			}
-			return initHere(cmd, r, isNew && skipVM, skipAppArmor)
+			// Leave the home's start to the user where the start at boot stays unasked
+			if !atBoot {
+				return nil
+			}
+			return startAtBoot(cmd, r)
 		},
 	}
 	c.Flags().BoolVar(&skipVM, "dangerously-skip-vm", false, "run the stack on this machine's kernel, without the home's VM")
 	c.Flags().BoolVar(&skipAppArmor, "dangerously-skip-apparmor", false, "run the cage without AppArmor, for a home without its VM on a host that lacks it")
 	c.Flags().StringVar(&name, "name", "", "name a home of its own, apart from the default home o3s")
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "take the recommended answers, the home's VM among them, without asking")
+	c.Flags().BoolVar(&atBoot, "start-at-boot", false, "start the home at boot, before anyone logs in")
 	c.Flags().BoolVar(&guest, "guest", false, "make the home inside the VM it runs in")
 	_ = c.Flags().MarkHidden("guest")
 	return c
+}
+
+// makeHome makes a home whose VM a driver runs, its files kept on this machine, and a home whose files live on this
+// machine otherwise.
+func makeHome(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) error {
+	// Make the home whose VM a driver runs, its files kept on this machine
+	if r.Driven() {
+		return initDriven(cmd, r)
+	}
+	return initHere(cmd, r, process, skipAppArmor)
 }
 
 // initTarget picks the home init works on: the one --name or --home names, new where this machine keeps none under that

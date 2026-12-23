@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -85,7 +86,7 @@ func TestMenuHomeNamesAVMHomeByItsName(t *testing.T) {
 }
 
 // On a machine without a home the menu still starts, offering a new home named as the working folder, beside it, with
-// what this machine has to run it in its VM and on its own kernel.
+// what this machine has to run it in its VM and on its own kernel, and a start at boot where the machine offers one.
 func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 	parent, err := filepath.EvalSymlinks(t.TempDir())
 	dir := filepath.Join(parent, fixture.HomeName)
@@ -109,8 +110,8 @@ func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 		t.Errorf("menuHome() needs = %+v and %+v, want the VM's and the stack's, each with the service manager", got.VMNeeds, got.ProcessNeeds)
 	}
 	got.Lookup, got.Now, got.Stack, got.OnMachine, got.VMNeeds, got.ProcessNeeds = nil, time.Time{}, nil, false, nil, nil
-	// Require a new home named as its folder, beside it
-	if diff := cmp.Diff(menu.Home{Name: fixture.HomeName, Dir: dir}, got); diff != "" {
+	// Require a new home named as its folder, beside it, offered a start at boot on Linux
+	if diff := cmp.Diff(menu.Home{Name: fixture.HomeName, Dir: dir, Boots: runtime.GOOS == "linux"}, got); diff != "" {
 		t.Errorf("menuHome() (-want +got):\n%s", diff)
 	}
 }

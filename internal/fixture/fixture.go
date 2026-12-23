@@ -383,6 +383,14 @@ const (
 	StateDir = "/home/ubuntu/.local/state"
 )
 
+// The machine a home starts on at boot.
+const (
+	// BootID names one boot of the machine, as the kernel names it.
+	BootID = "8f2c1e64-3b7a-4d5e-9c0f-1a2b3c4d5e6f"
+	// HostUser is the user who runs o3s on the host, as the system names the account.
+	HostUser = "ubuntu"
+)
+
 // Moments, in UTC with whole seconds.
 const (
 	// NowText is the moment a test looks from, Go's own reference time, a neutral day.
@@ -534,8 +542,10 @@ func Env() map[string]string {
 		"FREE_ABOUT":                 FreeAbout,
 		"STACK_CHANGE":               StackChange,
 		"BINARY":                     Binary,
+		"BOOT_ID":                    BootID,
 		"HOME_DIR":                   HomeDir,
 		"HOME_NAME":                  HomeName,
+		"HOST_USER":                  HostUser,
 		"OTHER_HOME_NAME":            OtherHomeName,
 		"STATE_DIR":                  StateDir,
 		"USER_HOME":                  UserHome,

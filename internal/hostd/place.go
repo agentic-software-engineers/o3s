@@ -65,6 +65,9 @@ func PlaceOf(name, home string) (Place, error) {
 // Lock is the file the process holds while it runs.
 func (p Place) Lock() string { return filepath.Join(p.State, "host.lock") }
 
+// Boot is the file that names the boot the home's last process started in.
+func (p Place) Boot() string { return filepath.Join(p.State, "boot") }
+
 // Control is the socket the CLI reaches the process on.
 func (p Place) Control() string { return filepath.Join(p.Sockets, "control.sock") }
 

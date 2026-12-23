@@ -255,3 +255,20 @@ func TestEnvNamesTheForwardsSocketsInTheVM(t *testing.T) {
 		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
 	}
 }
+
+// A home's stack digest reads back as the one its values were last written with.
+func TestDigestReadsTheDigestTheValuesHold(t *testing.T) {
+	home := aMarkedHome(t)
+	written, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
+	// Stop when the values stay unwritten
+	if err != nil {
+		t.Fatalf("Setup: Env() = %v", err)
+	}
+
+	got := Digest(home)
+
+	// Require the digest the values hold
+	if got != written {
+		t.Errorf("Digest() = %q, want %q", got, written)
+	}
+}
