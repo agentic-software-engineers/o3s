@@ -4,15 +4,15 @@
 home / cage
 
 Cage
-  Cage   running
-  Host   running
+  Cage     running
+  Host     running
+  Starts   by hand
 
 ❯ Open in VS Code
   Open a shell
   Stop
+  Start at boot
   Remove
-
-
 
 
 

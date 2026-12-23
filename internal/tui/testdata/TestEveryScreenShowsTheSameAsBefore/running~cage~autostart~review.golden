@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / cage / Start at boot
+
+Start the home at boot?
+The machine starts the home's cage once it boots, before anyone logs in.
+
+  Home     o3s
+  Starts   at boot
+
+❯ Enable   starts the home at boot
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · e enable · esc back

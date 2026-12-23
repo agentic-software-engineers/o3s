@@ -44,7 +44,9 @@ type Home struct {
 	// kernel.
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
-	Boots  bool
+	Boots bool
+	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
+	AtBoot bool
 	Lookup Lookup
 }
 
@@ -429,7 +431,7 @@ func plan(h Home, a Answers) []Command {
 	case "init":
 		return initPlan(a)
 	case "cage":
-		return cagePlan(a)
+		return cagePlan(h, a)
 	case "feature":
 		return featurePlan(h, a)
 	case "firewall":

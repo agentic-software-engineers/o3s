@@ -36,7 +36,7 @@ func TestFlowCageNamesTheAdministratorsStepOfTheStartAtBoot(t *testing.T) {
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 
-	m, _ = drive(m, keys("cage", enter, down, down, down, enter, enter)...)
+	m, _ = drive(m, keys("cage", enter, down, down, down, enter, "e")...)
 
 	// Require the step beside the success
 	requireLines(t, m, "$ o3s autostart enable", fixture.Message, step, "✓ done")

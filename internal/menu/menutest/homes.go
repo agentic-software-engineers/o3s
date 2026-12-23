@@ -30,12 +30,12 @@ type Home struct {
 	Home menu.Home
 }
 
-// Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running or stopped,
-// an empty one, a home in its VM in every state, and a home whose files alone live where the menu runs, before and
+// Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running and started
+// by hand or stopped and started at boot, an empty one on a machine that starts no home at boot, a home in its VM in every state, and a home whose files alone live where the menu runs, before and
 // after it stands.
 func Homes() []Home {
 	stopped := full()
-	stopped.Stack = stack("stopped")
+	stopped.Stack, stopped.AtBoot = stack("stopped"), true
 	onMachine := full()
 	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
@@ -81,7 +81,8 @@ var (
 )
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
-// end, secrets set and waiting, a store, both its features installed, the tool with an option set, and a project.
+// end, secrets set and waiting, a store, both its features installed, the tool with an option set, a project, and a
+// machine that starts homes at boot.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -100,6 +101,7 @@ func full() menu.Home {
 		Stack:     stack("running"),
 		Projects:  []string{fixture.HostedRepo},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
+		Boots:     true,
 	}
 }
 

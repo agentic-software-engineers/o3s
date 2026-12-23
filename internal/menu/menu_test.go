@@ -687,7 +687,7 @@ func TestTheCageOffersToSwitchTheStartAtBoot(t *testing.T) {
 		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
 
 		// Require the switch among the actions
-		if !slices.Contains(q.Options, tt.want) {
+		if !slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == tt.want.Value && o.Label == tt.want.Label }) {
 			t.Errorf("%s: actions = %v, want %v", tt.name, q.Options, tt.want)
 		}
 	}
@@ -707,17 +707,16 @@ func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *test
 	}
 }
 
-// Switching the start at boot ends in autostart once confirmed, enable for a home started by hand and disable for
-// one started at boot, its output kept on the screen.
+// Switching the start at boot ends in autostart once the review is taken, enable for a home started by hand and
+// disable for one started at boot.
 func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
 	dialogs{
-		{"starting at boot", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", "apply"}, []Command{{Args: []string{"autostart", "enable"}}}},
-		{"declining the start at boot", [][]string{{"cage"}, {autostart}, {"no"}}, []string{"do", "action", "apply"}, nil},
+		{"starting at boot", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"autostart", "enable"}}}},
 	}.check(t, aBootHome(false))
 
 	// Check the dialogs of a home started at boot
 	dialogs{
-		{"starting by hand", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", "apply"}, []Command{{Args: []string{"autostart", "disable"}}}},
+		{"starting by hand", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"autostart", "disable"}}}},
 	}.check(t, aBootHome(true))
 }
 

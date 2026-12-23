@@ -4,13 +4,13 @@
 home / cage
 
 Cage
-  VM   running
+  VM       running
+  Starts   by hand
 
 ❯ Open a shell
   Stop
+  Start at boot
   Remove
-
-
 
 
 

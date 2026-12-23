@@ -1,22 +1,27 @@
 package menu
 
-import "github.com/agentic-software-engineers/o3s/internal/vmstate"
+import (
+	"slices"
+
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
+)
 
 // Values the cage view answers with.
 const (
-	ide    = "ide"
-	shell  = "shell"
-	start  = "start"
-	stop   = "stop"
-	finish = "finish"
+	autostart = "autostart"
+	finish    = "finish"
+	ide       = "ide"
+	shell     = "shell"
+	start     = "start"
+	stop      = "stop"
 )
 
-// cageDialog shows where the VM or the stack stands and offers what applies there, then the review of a start, a stop
-// or a removal.
+// cageDialog shows where the VM or the stack stands and how the home starts, offers what applies there, then the
+// review of a start, a stop, a removal or a switch of the start at boot.
 func cageDialog(h Home, a Answers) (Question, bool) {
 	// Ask what to do with the cage first
 	if !a.has("action") {
-		return Question{Key: "action", Kind: Select, Title: "Cage", Role: "Cage", Facts: h.Stack, Options: cageActions(h)}, false
+		return Question{Key: "action", Kind: Select, Title: "Cage", Role: "Cage", Facts: cageFacts(h), Options: cageActions(h)}, false
 	}
 	part := "cage"
 	// Name the VM of a home that lives in one
@@ -31,6 +36,8 @@ func cageDialog(h Home, a Answers) (Question, bool) {
 		return ask(a, review("Stop the "+part+"?", "The "+part+" stops, and the home's files and projects stay.", []Row{{Label: "Home", Value: h.Name}}, Action{Verb: "Stop", Note: "stops the " + part}))
 	case remove:
 		return ask(a, cageRemoval(h))
+	case autostart:
+		return ask(a, startSwitch(h))
 	}
 	return Question{}, true
 }
@@ -45,6 +52,35 @@ func cageRemoval(h Home) Question {
 	}
 	return review("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, Action{Verb: "Remove", Note: "removes the cage", Removes: true})
 }
+
+// startSwitch reviews the switch of a home's start: to boot for a home started by hand, and back to the user for one
+// started at boot.
+func startSwitch(h Home) Question {
+	rows := []Row{{Label: "Home", Value: h.Name}, {Label: "Starts", Value: starts[!h.AtBoot]}}
+	// Review the start by hand of a home started at boot
+	if h.AtBoot {
+		return review("Start the home by hand?", "The cage stays stopped after a boot until you start it.", rows, Action{Verb: "Disable", Note: "leaves the home's start to you"})
+	}
+	return review("Start the home at boot?", "The machine starts the home's cage once it boots, before anyone logs in.", rows, Action{Verb: "Enable", Note: "starts the home at boot"})
+}
+
+// cageFacts are where the VM or the stack stands, and how the home starts where the machine starts homes at boot.
+func cageFacts(h Home) []Fact {
+	// Name the stack alone where the machine starts homes at the user's login alone
+	if !h.Boots {
+		return h.Stack
+	}
+	return append(slices.Clone(h.Stack), Fact{Label: "Starts", Value: starts[h.AtBoot]})
+}
+
+// starts name how a home starts, at boot or by hand.
+var starts = map[bool]string{false: "by hand", true: "at boot"}
+
+// switchLabels name the switch to a home's start at boot or by hand.
+var switchLabels = map[bool]string{false: "Start by hand", true: "Start at boot"}
+
+// switches are the autostart commands that switch a home's start, by whether it starts at boot now.
+var switches = map[bool]string{false: "enable", true: "disable"}
 
 // cageActions offers what applies where the cage stands: a VM init has yet to finish is finished, a stopped one
 // started, a running one stepped into or stopped, and a home on this machine opened, which raises it, started or
@@ -64,12 +100,16 @@ func cageActions(h Home) []Option {
 	default:
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: start, Label: "Start"}}
 	}
+	// Offer to switch the start at boot where the machine starts homes so
+	if h.Boots {
+		out = append(out, Option{Value: autostart, Label: switchLabels[!h.AtBoot]})
+	}
 	return append(out, Option{Value: remove, Label: "Remove"})
 }
 
 // cagePlan runs what the user chose: a shell on the real terminal, init for a VM it has yet to finish, the cage's
-// start, stop or removal, or VS Code.
-func cagePlan(a Answers) []Command {
+// start, stop or removal, the switch of its start at boot, or VS Code.
+func cagePlan(h Home, a Answers) []Command {
 	// Run what the user chose
 	switch action := a.get("action"); action {
 	case finish:
@@ -80,6 +120,12 @@ func cagePlan(a Answers) []Command {
 			return nil
 		}
 		return []Command{{Args: []string{"cage", "rm", "--yes"}}}
+	case autostart:
+		// Leave the start as it was where the user steps back
+		if !confirmed(a) {
+			return nil
+		}
+		return []Command{{Args: []string{"autostart", switches[h.AtBoot]}}}
 	case start, stop:
 		// Leave the cage as it was where the user steps back
 		if !confirmed(a) {
