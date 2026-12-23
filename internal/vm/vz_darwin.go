@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"time"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/agentic-software-engineers/o3s/internal/clock"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -322,14 +324,23 @@ func RunVZ(ctx context.Context, dir string, log io.Writer) error {
 	return runVZ(ctx, vm, filepath.Join(dir, vsockSocket), defaultGrace, log)
 }
 
-// runVZ serves a running VM's vsock device beside a socket until the VM stops. Once the context ends, it asks the guest
-// to power off, logging a request the guest is yet to take, and stops the VM through the framework at the grace's end,
-// as vfkit does.
+// runVZ serves a running VM's vsock device beside a socket and keeps sending the guest the host's wall clock, as the
+// framework offers the guest no clock of its own, until the VM stops. Once the context ends, it asks the guest to power
+// off, logging a request the guest is yet to take, and stops the VM through the framework at the grace's end, as vfkit
+// does.
 func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log io.Writer) error {
 	serving, stopServing := context.WithCancel(context.Background())
-	defer stopServing()
+	kept := make(chan struct{})
+	defer func() {
+		stopServing()
+		<-kept
+	}()
 	served := make(chan error, 1)
 	go func() { served <- relay.VsockHost{Socket: socket}.Serve(serving, vm) }()
+	go func() {
+		defer close(kept)
+		clock.Keep(serving, clock.Wall{}, func(ctx context.Context) (net.Conn, error) { return vm.Connect(ctx, GuestClockPort) })
+	}()
 	asked := ctx.Done()
 	var forced <-chan time.Time
 	// Serve the VM until it stops, asking the guest to power off once the context ends and stopping it at the grace's end
