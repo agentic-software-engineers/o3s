@@ -17,6 +17,8 @@ const (
 	answered
 	// back steps back to the previous question.
 	back
+	// editRow asks again the question a review's row shows the answer of, which the values name.
+	editRow
 )
 
 // result is the outcome of a key and the values an answer carries.
@@ -55,6 +57,8 @@ func newField(q menu.Question, dark bool) field {
 		return newChoice(q)
 	case menu.Checklist:
 		return newChecklist(q)
+	case menu.Review:
+		return newReview(q)
 	}
 	return newChoice(q)
 }

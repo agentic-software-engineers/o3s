@@ -1,7 +1,6 @@
 package menu
 
 import (
-	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -153,20 +152,26 @@ func installedDialog(h Home, a Answers, pkg string) (Question, bool) {
 		if !ok {
 			return Question{}, true
 		}
-		return ask(a, optionQuestion(o, current(h, pkg, o)))
+		// Ask the option's value first, starting from the value it holds
+		if !a.has(optionKey(o)) {
+			return optionQuestion(o, current(h, pkg, o)), false
+		}
+		rows := []Row{{Label: "Feature", Value: path.Base(pkg)}, {Label: o.Name, Value: a.get(optionKey(o)), Edit: optionKey(o)}}
+		return ask(a, review("Set "+o.Name+" of "+path.Base(pkg)+"?", "The cage takes the value on its next rebuild.", rows, Action{Verb: "Apply", Note: "sets the option"}))
 	case remove:
 		rm, err := h.Lookup.Remove(pkg)
 		// End the dialog where the change stays unknown
 		if err != nil {
 			return Question{}, true
 		}
-		return ask(a, apply(rm.Lines, "Removes "+path.Base(pkg)+summaryTail(rm), true))
+		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, changeRows(rm)...)
+		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage", Removes: true}))
 	}
 	return Question{}, true
 }
 
 // discoverDialog works out what marking features adds and removes, asks the values of the secrets the new ones wait
-// for, then the confirmation.
+// for, then the review.
 func discoverDialog(h Home, a Answers, marked []string) (Question, bool) {
 	added, removed := changes(h, marked)
 	// End where the marks leave the features as they are
@@ -178,54 +183,112 @@ func discoverDialog(h Home, a Answers, marked []string) (Question, bool) {
 	if err != nil {
 		return Question{}, true
 	}
-	// Ask the value of every secret the new features wait for, before the confirmation
+	// Ask the value of every secret the new features wait for, before the review
 	for _, name := range pv.Waiting {
 		// Ask for a value the answers still lack
 		if !a.has(valueKey(name)) {
 			return valueQuestion(name), false
 		}
 	}
-	lines := slices.Clone(pv.Lines)
-	var parts []string
-	// Name what the new features bring
-	if len(added) > 0 {
-		parts = append(parts, summary("Adds", path.Base(added[0]), pv))
-	}
-	// Show and name what leaves with every unmarked feature
-	for _, pkg := range removed {
-		rm, err := h.Lookup.Remove(pkg)
-		// Show a removal whose change stays unknown by its name alone
-		if err != nil {
-			rm.Lines = []string{pkg}
-		}
-		lines = append(lines, rm.Lines...)
-	}
-	// Name the features that leave
-	if len(removed) > 0 {
-		parts = append(parts, "removes "+words.Count(len(removed), "feature", "features"))
-	}
-	return ask(a, apply(lines, capitalized(strings.Join(parts, ", ")), len(removed) > 0))
+	return ask(a, marksReview(h, added, removed, pv, a))
 }
 
-// storeDialog asks the store to add, or what to do with a store, then the confirmation of its removal.
+// marksReview shows the features the marks add and remove, what the new ones bring and what leaves with the others,
+// and the value of every secret the new ones wait for on a row the user edits.
+func marksReview(h Home, added, removed []string, pv Preview, a Answers) Question {
+	var rows []Row
+	// Name the features the marks add, and the ones they remove
+	for _, part := range []struct {
+		label string
+		pkgs  []string
+	}{{"Adds", added}, {"Removes", removed}} {
+		// Name a part that changes something
+		if len(part.pkgs) > 0 {
+			rows = append(rows, Row{Label: part.label, Value: strings.Join(bases(part.pkgs), ", ")})
+		}
+	}
+	rows = append(rows, changeRows(pv)...)
+	// Show what leaves with every unmarked feature
+	for _, pkg := range removed {
+		// Show what leaves where the change is known
+		if rm, err := h.Lookup.Remove(pkg); err == nil {
+			rows = append(rows, changeRows(rm)...)
+		}
+	}
+	// Show the value of every secret the new features wait for
+	for _, name := range pv.Waiting {
+		rows = append(rows, Row{Label: "Secret", Value: name, State: valueState(a.get(valueKey(name)) != ""), Edit: valueKey(name)})
+	}
+	title, action := "Add "+words.JoinAnd(bases(added))+"?", Action{Verb: "Add", Note: "installs the features on the next rebuild"}
+	// Name a change that removes features, and one that adds and removes them
+	switch {
+	case len(added) == 0:
+		title, action = "Remove "+words.JoinAnd(bases(removed))+"?", Action{Verb: "Remove", Note: "takes the features out of the cage", Removes: true}
+	case len(removed) > 0:
+		title, action = "Change the features?", Action{Verb: "Apply", Note: "installs and removes the features", Removes: true}
+	}
+	return review(title, "The cage takes the change on its next rebuild.", rows, action)
+}
+
+// changeRows show the hosts and the env values a feature's change brings or takes away, each on its own row.
+func changeRows(pv Preview) []Row {
+	var rows []Row
+	// Show every host
+	for _, host := range pv.Hosts {
+		rows = append(rows, Row{Label: "Host", Value: host})
+	}
+	// Show every env value
+	for _, env := range pv.Env {
+		rows = append(rows, Row{Label: "Env", Value: env})
+	}
+	return rows
+}
+
+// bases names features by the last part of their packages.
+func bases(pkgs []string) []string {
+	out := make([]string, len(pkgs))
+	// Take every package's last part
+	for i, p := range pkgs {
+		out[i] = path.Base(p)
+	}
+	return out
+}
+
+// storeDialog asks the store to add, or what to do with a store, then the review of its addition or its removal.
 func storeDialog(h Home, a Answers, picked []string) (Question, bool) {
 	// End an empty pick
 	if len(picked) == 0 {
 		return Question{}, true
 	}
-	// Ask the store to add
+	// Ask the store to add, then review it
 	if picked[0] == add {
-		return ask(a, Question{Key: "store", Kind: Input, Title: "Store", Role: "New store", About: "A registry path that holds dev container features.", Example: "ghcr.io/devcontainers/features", Check: checkStore})
+		// Ask the store first
+		if !a.has("store") {
+			return Question{Key: "store", Kind: Input, Title: "Store", Role: "New store", About: "A registry path that holds dev container features.", Example: "ghcr.io/devcontainers/features", Check: checkStore}, false
+		}
+		store := strings.TrimSpace(a.get("store"))
+		return ask(a, review("Add "+store+"?", "The Discover tab offers the store's features.", []Row{{Label: "Store", Value: store, Edit: "store"}}, Action{Verb: "Add", Note: "adds the store"}))
 	}
 	// Ask what to do with the store
 	if !a.has("action") {
 		return detail(picked[0], storeFacts(h, picked[0]), Option{Value: remove, Label: "Remove"}), false
 	}
-	// Confirm the removal, the features installed from the store staying
+	// Review the removal, the features installed from the store staying
 	if a.get("action") == remove {
-		return ask(a, apply([]string{"- " + picked[0]}, "Removes the store, the features installed from it stay", true))
+		rows := append([]Row{{Label: "Store", Value: picked[0]}}, storeRows(h, picked[0])...)
+		return ask(a, review("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, Action{Verb: "Remove", Note: "takes the store off the home", Removes: true}))
 	}
 	return Question{}, true
+}
+
+// storeRows show a store's facts as the rows of its review.
+func storeRows(h Home, store string) []Row {
+	var rows []Row
+	// Take every fact as a row
+	for _, f := range storeFacts(h, store) {
+		rows = append(rows, Row{Label: f.Label, Value: f.Value})
+	}
+	return rows
 }
 
 // featurePlan builds the commands the feature view's dialogs lead to.
@@ -239,21 +302,21 @@ func featurePlan(h Home, a Answers) []Command {
 	if tab == installedTab && picked[0] == Order && len(picked) > 1 {
 		return orderPlan(h, picked[2:])
 	}
-	// Add the store the user typed at once, since removing it undoes it
-	if tab == storesTab && picked[0] == add {
-		return []Command{{Args: []string{"feature", "store", "add", strings.TrimSpace(a.get("store"))}}}
-	}
 	// Stay idle where the marks leave the features as they are
 	if added, removed := changes(h, picked); tab == discoverTab && len(added) == 0 && len(removed) == 0 {
 		return nil
 	}
-	// Set an option at once, since editing it back undoes it
-	if tab == installedTab && a.get("action") == configure {
-		return configurePlan(h, a, picked[0])
-	}
-	// Leave everything as it was where the user declines
+	// Leave everything as it was where the user steps back
 	if !confirmed(a) {
 		return nil
+	}
+	// Add the store the user typed
+	if tab == storesTab && picked[0] == add {
+		return []Command{{Args: []string{"feature", "store", "add", strings.TrimSpace(a.get("store"))}}}
+	}
+	// Set the option the user edited
+	if tab == installedTab && a.get("action") == configure {
+		return configurePlan(h, a, picked[0])
 	}
 	// Build the commands of the tab
 	switch tab {
@@ -270,8 +333,7 @@ func installedPlan(pkg string) []Command {
 	return []Command{{Args: []string{"feature", "rm", pkg, "--no-preview", "--yes"}}}
 }
 
-// configurePlan sets the option the user edited at once and quietly, since editing it back undoes it, and stays idle
-// where its value stays.
+// configurePlan sets the option the user edited quietly, and stays idle where its value stays.
 func configurePlan(h Home, a Answers, pkg string) []Command {
 	pv, err := h.Lookup.Add(pkg)
 	// Name a change that stays unknown
@@ -467,8 +529,7 @@ func previewAll(h Home, ids []string) (Preview, error) {
 		if err != nil {
 			return Preview{}, err
 		}
-		all.Lines = append(all.Lines, pv.Lines...)
-		all.Features, all.Hosts, all.Env = all.Features+pv.Features, all.Hosts+pv.Hosts, all.Env+pv.Env
+		all.Hosts, all.Env = append(all.Hosts, pv.Hosts...), append(all.Env, pv.Env...)
 		// Take each waiting secret once
 		for _, name := range pv.Waiting {
 			// Keep a secret taken already out of the list
@@ -478,49 +539,6 @@ func previewAll(h Home, ids []string) (Preview, error) {
 		}
 	}
 	return all, nil
-}
-
-// summary writes in one line what a change comes to, the feature or how many with the hosts and env they carry, and the
-// secrets that wait.
-func summary(verb, name string, pv Preview) string {
-	line := verb + " " + name
-	// Count the features where several change at once
-	if pv.Features > 1 {
-		line = fmt.Sprintf("%s %s", verb, words.Count(pv.Features, "feature", "features"))
-	}
-	line += summaryTail(pv)
-	// Name the secrets still waiting for a value
-	if n := len(pv.Waiting); n > 0 {
-		line += ", " + words.Count(n, "secret waits", "secrets wait") + " for a value"
-	}
-	return line
-}
-
-// summaryTail names the hosts and env a change carries, as a sentence goes on after the feature.
-func summaryTail(pv Preview) string {
-	var parts []string
-	// Name the hosts the change carries
-	if pv.Hosts > 0 {
-		parts = append(parts, words.Count(pv.Hosts, "host", "hosts"))
-	}
-	// Name the env values the change carries
-	if pv.Env > 0 {
-		parts = append(parts, words.Count(pv.Env, "env value", "env values"))
-	}
-	// Hand back an empty summary for an empty change
-	if len(parts) == 0 {
-		return ""
-	}
-	return " with " + strings.Join(parts, " and ")
-}
-
-// capitalized starts a line with a capital letter.
-func capitalized(line string) string {
-	// Leave an empty line as it is
-	if line == "" {
-		return line
-	}
-	return strings.ToUpper(line[:1]) + line[1:]
 }
 
 // InstalledHeader labels an installed feature's row, piped and in the feature view.

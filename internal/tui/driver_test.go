@@ -128,7 +128,7 @@ func marksTo(m model, values []string) model {
 }
 
 // answer gives the question in view the answer, the way a user does: the arrows to a row and Enter, the marks with
-// Space, y or n, the line typed, the tab with the arrows and its key.
+// Space, y or n, the line typed, the tab with the arrows and its key, and a review's action by its key.
 func answer(t *testing.T, m model, values []string) model {
 	t.Helper()
 	// Answer by the kind of field
@@ -148,6 +148,8 @@ func answer(t *testing.T, m model, values []string) model {
 		m, _ = drive(m, typed(key)...)
 	case text:
 		m, _ = drive(m, append(append([]tea.Msg{clearAll}, typed(values[0])...), enter)...)
+	case review:
+		m, _ = drive(m, typed(actionKey(f.q.Action))...)
 	case view:
 		m = toTab(t, m, f, values[0])
 		m = inTab(t, m, values[1:])

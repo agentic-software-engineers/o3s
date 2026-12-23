@@ -102,7 +102,7 @@ func drive(m model, msgs ...tea.Msg) (model, bool) {
 // allowLine is the command line allowing the fixture host on the HTTPS port for good ends in.
 var allowLine = "firewall add " + fixture.Host + " --port " + port + " --yes"
 
-// allowing are the keys that allow the fixture host on the HTTPS port for good, from the main menu to the confirmation.
+// allowing are the keys that allow the fixture host on the HTTPS port for good, from the main menu to the review.
 func allowing() []tea.Msg {
 	return keys("fir", enter, enter, fixture.Host, enter, "1", "1", "1")
 }
@@ -177,15 +177,14 @@ func TestAppOpenedAtAGroupStaysThere(t *testing.T) {
 	}
 }
 
-// A declined change goes straight back to the view it came from, with every command held back, the way a
-// declined confirmation stays silent.
-func TestAppGoesBackOnADeclinedChange(t *testing.T) {
+// Esc on a review steps back to the question before it, every command held back.
+func TestAppStepsBackFromAReview(t *testing.T) {
 	m, _ := anApp(t, nil)
 
-	m, _ = drive(m, append(allowing(), typed("n")...)...)
+	m, _ = drive(m, append(allowing(), esc)...)
 
-	// Require the firewall's view again, every command held back
-	if view := stripped(m.View().Content); m.state != asking || m.q.Key != "view" || strings.Contains(view, "$ o3s") {
+	// Require the secret's question again, every command held back
+	if view := stripped(m.View().Content); m.state != asking || m.q.Key != "secret" || strings.Contains(view, "$ o3s") {
 		t.Errorf("state %v on %q, view:\n%s", m.state, m.q.Key, view)
 	}
 }
