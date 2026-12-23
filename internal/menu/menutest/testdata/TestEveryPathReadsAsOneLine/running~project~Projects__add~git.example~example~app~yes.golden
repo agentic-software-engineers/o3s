@@ -1,0 +1,1 @@
+project / Projects + Add a project… / git.example/example/app / yes → o3s firewall add git.example --port 22 --yes; o3s project add git.example/example/app

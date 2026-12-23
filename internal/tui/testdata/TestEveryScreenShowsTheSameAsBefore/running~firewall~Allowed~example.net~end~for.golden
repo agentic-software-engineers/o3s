@@ -1,0 +1,24 @@
+
+
+~/o3s
+firewall / example.net / Set an end time
+
+For how long
+❯ 1. For good
+  2. 1 hour
+  3. 8 hours
+  4. 1 day
+  5. Type a duration…   e.g. 90m, 2h30m
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-5 choose · enter select · esc back

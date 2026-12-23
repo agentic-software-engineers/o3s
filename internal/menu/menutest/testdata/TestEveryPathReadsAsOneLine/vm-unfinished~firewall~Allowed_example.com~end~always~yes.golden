@@ -1,0 +1,1 @@
+firewall / Allowed example.com / Set an end time / For good / yes → o3s firewall add example.com --for good --yes

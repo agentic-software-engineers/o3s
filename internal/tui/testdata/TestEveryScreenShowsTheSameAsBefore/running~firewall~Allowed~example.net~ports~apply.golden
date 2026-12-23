@@ -1,0 +1,24 @@
+
+
+~/o3s
+firewall / example.net / Change ports / 443
+
+Apply?
+~ example.net:443
+
+Changes example.net
+❯ 1. Yes
+  2. No
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back

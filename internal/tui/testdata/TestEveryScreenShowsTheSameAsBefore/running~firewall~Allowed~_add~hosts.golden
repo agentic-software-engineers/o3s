@@ -1,0 +1,24 @@
+
+
+~/o3s
+firewall / Allow a host
+
+Hosts
+A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by
+spaces.
+
+e.g. example.com  *.example.com  192.0.2.1  198.51.100.0/24
+❯
+
+
+
+
+
+
+
+
+
+
+
+
+enter confirm · esc back

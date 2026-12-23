@@ -1,0 +1,1 @@
+firewall / Allowed example.org / Change ports / 22, 443 / yes → o3s firewall add example.org --port 22,443 --yes

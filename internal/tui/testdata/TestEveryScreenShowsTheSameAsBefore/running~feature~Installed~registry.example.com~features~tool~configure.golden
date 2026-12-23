@@ -1,0 +1,24 @@
+
+
+~/o3s
+feature / Installed / tool / Configure options
+
+Changes apply on the next rebuild.
+
+╭────────────────────────────────────────────────────────────────────────────╮
+│ ⌕ Search…                                                                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+  OPTION    VALUE   DEFAULT
+❯ debug     –       false
+    Log every step
+  mode      loose   strict
+  version   –       latest
+
+
+
+
+
+
+
+
+↑/↓ move · / search · enter select · esc back

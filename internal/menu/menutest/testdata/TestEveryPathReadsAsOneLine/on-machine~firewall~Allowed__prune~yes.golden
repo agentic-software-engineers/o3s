@@ -1,0 +1,1 @@
+firewall / Allowed p prune expired / yes → o3s firewall prune --yes
