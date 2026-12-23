@@ -712,7 +712,7 @@ func TestAllowingHostsReviewsEachValueOnItsRow(t *testing.T) {
 		{Label: "Hosts", Value: fixture.NewHost + ", " + fixture.OtherWildcard, Edit: "hosts"},
 		{Label: "Ports", Value: port, Edit: "ports"},
 		{Label: "Closes", Value: "in 1 hour", Edit: "for"},
-		{Label: "Secret", Value: fixture.Secret + " in the header", State: "waiting", Edit: "secret"},
+		{Label: "Secret", Value: fixture.Secret + " in the header", State: status.Waiting, Edit: "secret"},
 	}
 	// Report rows that differ
 	if diff := cmp.Diff(want, q.Rows); diff != "" || q.Action.Verb != "Allow" {

@@ -8,13 +8,14 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // allowReview is a review of a host to allow, its ports and its secret on rows the user edits.
 var allowReview = menu.Question{Key: menu.ReviewKey, Kind: menu.Review, Title: "Allow " + fixture.NewHost + "?", Rows: []menu.Row{
 	{Label: "Host", Value: fixture.NewHost},
 	{Label: "Ports", Value: "443", Edit: "ports"},
-	{Label: "Secret", Value: fixture.Secret + " in the header", State: "✓ set", Edit: "secret"},
+	{Label: "Secret", Value: fixture.Secret + " in the header", State: status.Set, Edit: "secret"},
 }, Action: menu.Action{Verb: "Allow", Note: "adds the host to the firewall"}}
 
 // removalReview is a review of a host to remove, which takes something away.
@@ -94,6 +95,30 @@ func TestReviewKeepsARemovalsRowsReadOnly(t *testing.T) {
 	// Require the rows unpointed and the removal taken
 	if view := stripped(moved.View(usualWidth, paneLines)); got.outcome != answered || !strings.HasPrefix(view, "  Host") {
 		t.Errorf("enter = %+v on\n%s\nwant the removal taken from its verb", got, view)
+	}
+}
+
+// A review draws a row's state by its symbol and its word, a value that waits as plainly as one that holds.
+func TestReviewDrawsARowsStateByItsWord(t *testing.T) {
+	q := allowReview
+	q.Rows = []menu.Row{{Label: "Secret", Value: fixture.Secret, State: status.Waiting, Edit: "secret"}}
+
+	got := stripped(newReview(q).View(usualWidth, paneLines))
+
+	// Require the state's symbol before its word
+	if want := "  Secret   " + fixture.Secret + "   ! waiting"; !strings.Contains(got, want+"\n") {
+		t.Errorf("review =\n%s\nwant the row %q", got, want)
+	}
+}
+
+// A removal that loses data leaves the name empty and says beside it what to type, so the line reads apart from a
+// typed name without color.
+func TestReviewSaysWhatToTypeBesideAnEmptyName(t *testing.T) {
+	got := stripped(newReview(projectRemoval).View(usualWidth, paneLines))
+
+	// Require the empty name with the line that names what to type
+	if want := "❯ Name      type " + fixture.Repo + " to remove"; !strings.Contains(got, want+"\n") {
+		t.Errorf("review =\n%s\nwant the row %q", got, want)
 	}
 }
 
