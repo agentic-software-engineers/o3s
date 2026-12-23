@@ -1,0 +1,21 @@
+# start --existing starts the cage made from the home's stack as it stands, and names the build or the rebuild where
+# none stands, which it leaves to the user
+exec o3s init --guest
+cd $WORK/o3s
+
+# A home that holds no cage names the start that builds it
+! exec o3s cage start --existing
+stderr 'the home holds no cage yet, build it with o3s cage start'
+! exists $WORK/devcontainer.log
+
+# A cage made from an earlier stack names its rebuild
+exec sh -c 'touch $WORK/cage-listed && echo $STACK_DIGEST > $WORK/cage-digest'
+! exec o3s cage start --existing
+stderr 'the cage comes from an earlier stack, rebuild the cage to apply it'
+! exists $WORK/devcontainer.log
+
+# A cage made from the stack as it stands starts as it is
+exec sh -c 'sed -n "s/^O3S_STACK_DIGEST=//p" .devcontainer/.env > $WORK/cage-digest'
+exec o3s cage start --existing
+stdout '^The cage runs$'
+grep '^up --workspace-folder \S+ --log-format json --expect-existing-container$' $WORK/devcontainer.log

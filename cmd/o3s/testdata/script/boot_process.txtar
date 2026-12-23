@@ -1,0 +1,21 @@
+# The host process of a home on this machine recorded for boot starts the cage made from the home's stack on the
+# process's first start since the machine booted
+# The host process runs under the systemctl fake, as the user's manager runs it
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
+exec o3s init --dangerously-skip-vm --dangerously-skip-apparmor
+exec o3s autostart enable
+exec sh -c 'touch $WORK/cage-listed && sed -n "s/^O3S_STACK_DIGEST=//p" $WORK/o3s/.devcontainer/.env > $WORK/cage-digest'
+rm $WORK/.local/state/o3s/homes/o3s/boot
+exec o3s host start
+waitgrep '^up --workspace-folder \S+ --log-format json --expect-existing-container$' $WORK/devcontainer.log
+waitgrep 'started the home at boot' $WORK/.local/state/o3s/homes/o3s/host.log
+
+# A cage made from an earlier stack waits for its rebuild, which the host process names
+exec sh -c 'echo $STACK_DIGEST > $WORK/cage-digest'
+rm $WORK/.local/state/o3s/homes/o3s/boot
+exec o3s host start
+waitgrep 'the cage comes from an earlier stack, rebuild the cage to apply it' $WORK/.local/state/o3s/homes/o3s/host.log
+exec o3s host stop
+
+-- run-units --

@@ -1,0 +1,18 @@
+# The host process of a home in its VM recorded for boot starts the VM and has the o3s there start the cage made from
+# the home's stack, on the process's first start since the machine booted
+# The host process runs under the systemctl fake, as the user's manager runs it
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
+home --engine $ENGINE o3s
+exec o3s init
+exec o3s autostart enable
+exec o3s cage stop
+rm $WORK/vm.log
+rm $WORK/.local/state/o3s/homes/o3s/boot
+exec o3s host start
+waitgrep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage start --existing$' $WORK/vm.log
+grep '^start o3s$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
+exec o3s host stop
+
+-- run-units --

@@ -40,6 +40,20 @@ func TestSaveKeepsTheHomeUnderItsName(t *testing.T) {
 	}
 }
 
+// A home recorded to start at boot keeps the choice across a save.
+func TestSaveKeepsTheStartAtBoot(t *testing.T) {
+	aMachine(t)
+	want := homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Boot: true}
+
+	err := homes.Save(want)
+
+	got, loadErr := homes.Load(fixture.HomeName)
+	// Require the choice back
+	if err != nil || loadErr != nil || got != want {
+		t.Errorf("Save() = %v, Load() = %+v, %v, want %+v", err, got, loadErr, want)
+	}
+}
+
 // A name this machine lacks is an error that names the home.
 func TestLoadNamesAnUnknownHome(t *testing.T) {
 	aMachine(t)

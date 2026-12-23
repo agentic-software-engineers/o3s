@@ -1,0 +1,105 @@
+//go:build unix
+
+package hostd_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+)
+
+// served serves the home at the place with the options given until it answers, shuts it down, and returns once Serve
+// has ended, every step it began ended with it.
+func served(t *testing.T, p hostd.Place, o hostd.ServeOptions) {
+	t.Helper()
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	o.Version = fixture.Version
+	// Drop the log where the test leaves it out
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	done := make(chan error, 1)
+	go func() { done <- hostd.Serve(t.Context(), p, o) }()
+	_ = answering(t, p)
+
+	_ = hostd.Shutdown(t.Context(), p.Control())
+
+	// Wait for the process to end
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Setup: Serve keeps running after its shutdown")
+	}
+}
+
+// startCounter counts the starts of the home the process asks for.
+type startCounter struct{ n atomic.Int32 }
+
+// start counts a start, which succeeds.
+func (c *startCounter) start(context.Context) error {
+	c.n.Add(1)
+	return nil
+}
+
+// The process brings its home up once it answers, on its first start since the machine booted.
+func TestServeStartsTheHomeOnItsFirstStartInABoot(t *testing.T) {
+	p := aPlace(t)
+	var c startCounter
+
+	served(t, p, hostd.ServeOptions{Boot: fixture.BootID, Start: c.start})
+
+	// Require one start
+	if got := c.n.Load(); got != 1 {
+		t.Errorf("starts = %d, want 1", got)
+	}
+}
+
+// A process that starts again in the same boot leaves its home as it stands, the first start of the boot having had
+// its turn, whether that one brought the home up or not.
+func TestServeLeavesTheHomeOnALaterStartInTheSameBoot(t *testing.T) {
+	p := aPlace(t)
+	served(t, p, hostd.ServeOptions{Boot: fixture.BootID})
+	var c startCounter
+
+	served(t, p, hostd.ServeOptions{Boot: fixture.BootID, Start: c.start})
+
+	// Require the home left as it stands
+	if got := c.n.Load(); got != 0 {
+		t.Errorf("starts = %d, want 0", got)
+	}
+}
+
+// A system that names no boot leaves every home to the user's own start.
+func TestServeLeavesTheHomeWhereTheSystemNamesNoBoot(t *testing.T) {
+	p := aPlace(t)
+	var c startCounter
+
+	served(t, p, hostd.ServeOptions{Start: c.start})
+
+	// Require the home left as it stands
+	if got := c.n.Load(); got != 0 {
+		t.Errorf("starts = %d, want 0", got)
+	}
+}
+
+// The process logs a start of its home that fails, with its cause.
+func TestServeLogsAStartThatFails(t *testing.T) {
+	p := aPlace(t)
+	var log lockedBuffer
+	fail := func(context.Context) error { return errors.New(fixture.Message) }
+
+	served(t, p, hostd.ServeOptions{Boot: fixture.BootID, Start: fail, Log: slog.New(slog.NewJSONHandler(&log, nil))})
+
+	// Require the failure in the log, with its cause
+	if got := log.String(); !strings.Contains(got, `"level":"ERROR"`) || !strings.Contains(got, fixture.Message) {
+		t.Errorf("log = %s, want an error naming %q", got, fixture.Message)
+	}
+}

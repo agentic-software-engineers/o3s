@@ -153,6 +153,19 @@ const fakeCmd = `#!/bin/sh
 echo 'C:\Users\ubuntu\AppData\Roaming'
 `
 
+// fakeLoginctl stands in for logind, so a script sees each command o3s gives it. It answers the user's lingering as
+// $WORK/linger holds it, off where the file is missing, and turns lingering on where $WORK/linger-refused is missing.
+const fakeLoginctl = `#!/bin/sh
+echo "$*" >> "$WORK/loginctl.log"
+# Answer the lingering as the script holds it, and turn it on where the script allows it
+case "$*" in
+  show-user*) cat "$WORK/linger" 2>/dev/null || echo no ;;
+  *enable-linger*) [ -f "$WORK/linger-refused" ] && { echo "Could not enable linger: Access denied" >&2; exit 1; }
+    echo yes > "$WORK/linger" ;;
+esac
+exit 0
+`
+
 // fakeSudo stands in for sudo, so a script sees each command o3s runs as root.
 const fakeSudo = `#!/bin/sh
 echo "$*" >> "$WORK/sudo.log"
@@ -288,7 +301,7 @@ func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "devcontainer"), []byte(fakeDevcontainer), 0o755); err != nil { //nolint:gosec // the scripts run the fake CLI
 				return err
 			}
-			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
+			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "loginctl": fakeLoginctl, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
 			// Write every other fake the scripts call
 			for name, script := range fakes {
 				// Hand back a fake that stays unwritten
