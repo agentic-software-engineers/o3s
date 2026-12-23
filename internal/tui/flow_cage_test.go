@@ -1,6 +1,11 @@
 package tui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+)
 
 // Enter and Esc after a command both go back to the cage's view on the action it ran.
 func TestFlowCageGoesBackAfterACommand(t *testing.T) {
@@ -16,4 +21,23 @@ func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 	// Require the cage's view on the action it ran on both keys
 	requireLines(t, entered, "home / cage", "❯ Stop")
 	requireLines(t, escaped, "home / cage", "❯ Stop")
+}
+
+// Where the system leaves lingering to an administrator, the step it names stays on the screen after the start at boot.
+func TestFlowCageNamesTheAdministratorsStepOfTheStartAtBoot(t *testing.T) {
+	h := homeNamed(t, "running")
+	h.Boots = true
+	step := "warning: run sudo loginctl enable-linger " + fixture.HostUser
+	m := newModel(Config{
+		Home:       func() menu.Home { return h },
+		Background: DarkBackground,
+		Runner:     recorded{"autostart enable": fixture.Message + "\n" + step + "\n"},
+	})
+	m.width, m.height = usualWidth, usualHeight
+	m, _ = settle(m, m.Init())
+
+	m, _ = drive(m, keys("cage", enter, down, down, down, enter, enter)...)
+
+	// Require the step beside the success
+	requireLines(t, m, "$ o3s autostart enable", fixture.Message, step, "✓ done")
 }

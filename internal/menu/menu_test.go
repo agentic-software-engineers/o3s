@@ -626,6 +626,83 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 	}
 }
 
+// aBootHome is the home on a machine that starts homes at boot, started at boot or by hand as given.
+func aBootHome(atBoot bool) Home {
+	h := aHome
+	h.Boots, h.AtBoot = true, atBoot
+	return h
+}
+
+// The cage view names whether the home starts at boot or by hand, on a machine that starts homes at boot.
+func TestTheCageNamesHowTheHomeStarts(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"a home started at boot", aBootHome(true), "at boot"},
+		{"a home started by hand", aBootHome(false), "by hand"},
+	}
+	// Check both starts
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
+
+		// Require the start among the facts
+		if !slices.Contains(q.Facts, Fact{Label: "Starts", Value: tt.want}) {
+			t.Errorf("%s: facts = %v, want Starts %s", tt.name, q.Facts, tt.want)
+		}
+	}
+}
+
+// The cage view offers to switch the home's start at boot: on for a home started by hand, off for one started at boot.
+func TestTheCageOffersToSwitchTheStartAtBoot(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want Option
+	}{
+		{"a home started by hand", aBootHome(false), Option{Value: autostart, Label: "Start at boot"}},
+		{"a home started at boot", aBootHome(true), Option{Value: autostart, Label: "Start by hand"}},
+	}
+	// Check both starts
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
+
+		// Require the switch among the actions
+		if !slices.Contains(q.Options, tt.want) {
+			t.Errorf("%s: actions = %v, want %v", tt.name, q.Options, tt.want)
+		}
+	}
+}
+
+// A machine whose homes start at the user's login alone keeps the start at boot out of the cage view.
+func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *testing.T) {
+	q, _ := Next(aHome, Answers{}.With("do", []string{"cage"}))
+
+	// Require no fact of the start
+	if slices.ContainsFunc(q.Facts, func(f Fact) bool { return f.Label == "Starts" }) {
+		t.Errorf("facts = %v, want no start", q.Facts)
+	}
+	// Require no switch of the start
+	if slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == autostart }) {
+		t.Errorf("actions = %v, want no switch", q.Options)
+	}
+}
+
+// Switching the start at boot ends in autostart once confirmed, enable for a home started by hand and disable for
+// one started at boot, its output kept on the screen.
+func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
+	dialogs{
+		{"starting at boot", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", "apply"}, []Command{{Args: []string{"autostart", "enable"}}}},
+		{"declining the start at boot", [][]string{{"cage"}, {autostart}, {"no"}}, []string{"do", "action", "apply"}, nil},
+	}.check(t, aBootHome(false))
+
+	// Check the dialogs of a home started at boot
+	dialogs{
+		{"starting by hand", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", "apply"}, []Command{{Args: []string{"autostart", "disable"}}}},
+	}.check(t, aBootHome(true))
+}
+
 // Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,
 // the projects among them. The removal names the VM's disks and the home's files.
 func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
