@@ -13,14 +13,14 @@ systems:
         description: sets up a home's hosts, secrets and features and runs its cage
         components:
           menu: {kind: module, name: menu, technology: Go, description: walks every command as a screen}
-          driver: {kind: module, name: home driver, technology: Go, description: builds and starts the cage and the gate and runs a VM home's VM}
+          driver: {kind: module, name: home driver, technology: Go, description: builds and starts the cage and runs a VM home's VM}
       host:
         kind: daemon
         name: host process
         technology: Go
         description: serves one home from the host and keeps its rules and secrets there
         components:
-          relay: {kind: module, name: relay, technology: Go, description: takes the gate's connections over the home's transport}
+          relay: {kind: module, name: relay, technology: Go, description: takes the cage's connections over the home's transport}
           proxy: {kind: module, name: proxy, technology: Go, description: lets allowed hosts through and adds their secrets}
           dns: {kind: module, name: DNS, technology: Go, description: answers allowed names and refuses the rest}
           sshproxy: {kind: module, name: ssh-proxy, technology: Go, description: carries the editor's SSH into a VM home}
@@ -28,25 +28,17 @@ systems:
         kind: daemon
         name: o3s-forward
         technology: Go, systemd
-        description: carries the gate's sockets out of the VM
-      gate:
-        kind: container
-        name: gate
-        technology: Go, runc
-        description: turns the cage's packets into flows the host decides on, with no network of its own
-        components:
-          netstack: {kind: module, name: netstack, technology: gVisor, description: reads tun0 and opens one flow for each connection}
-          gatedns: {kind: module, name: DNS, technology: Go, description: answers names inside the cage with fake IPs from the host's answer}
+        description: carries the cage's proxy and DNS sockets out of the VM
       cage:
         kind: container
         name: cage
-        technology: Sysbox
-        description: holds the dev container where agents work, with tun0 as its only network device
+        technology: Sysbox or runc
+        description: holds the dev container where agents work, with the loopback as its only network
         components:
-          features: {kind: package, name: features, technology: Dev Container Features, description: the agents and tools the home installs}
+          bridge: {kind: process, name: o3s-bridge, technology: Go, description: "carries the proxy port 3128 and the DNS port 53 to the host's sockets"}
           docker: {kind: engine, name: inner Docker, technology: Docker Engine, description: runs the containers and clusters agents start}
-          handoff: {kind: process, name: o3s-bridge, technology: Go, description: creates tun0 in the cage's network and hands it over once}
-          tun: {kind: device, name: tun0, technology: Linux TUN, description: the cage's only way out}
+          features: {kind: package, name: features, technology: Dev Container Features, description: the agents and tools the home installs}
+          nri: {kind: module, name: o3s-nri, technology: NRI, description: hands every container inside the cage's CA bundle}
   editor: {kind: app, name: VS Code, external: true, description: opens the home's projects inside the cage}
   internet: {kind: service, name: allowed hosts, external: true, description: "registries, model APIs and Git hosts the home allows"}
 
@@ -55,20 +47,15 @@ relationships:
   - {from: developer, to: menu, description: runs, technology: terminal, tags: [control]}
   - {from: menu, to: driver, description: asks for a change, technology: Go, tags: [control]}
   - {from: driver, to: cage, description: builds and starts, technology: Docker Compose, tags: [control]}
-  - {from: driver, to: gate, description: starts, technology: Docker Compose, tags: [control]}
   - {from: driver, to: relay, description: starts the host process of, technology: process, tags: [control]}
   - {from: editor, to: cage, description: attaches to, technology: Dev Containers, tags: [traffic]}
   - {from: editor, to: sshproxy, description: reaches a VM home through, technology: SSH, tags: [traffic]}
-  - {from: features, to: tun, description: sends every connection through, technology: IP, tags: [traffic]}
-  - {from: docker, to: tun, description: routes its containers through, technology: IP, tags: [traffic]}
-  - {from: handoff, to: netstack, description: hands tun0's fd once to, technology: SCM_RIGHTS, tags: [control]}
-  - {from: netstack, to: tun, description: reads and writes the packets of, technology: TUN fd, tags: [traffic]}
-  - {from: netstack, to: gatedns, description: passes port 53 to, technology: Go, tags: [traffic]}
-  - {from: netstack, to: relay, description: opens each flow through, technology: "CONNECT, connect-udp", tags: [traffic]}
-  - {from: gatedns, to: relay, description: asks every name through, technology: DNS over Unix socket, tags: [traffic]}
-  - {from: netstack, to: forward, description: opens each flow through, technology: "CONNECT, connect-udp", tags: [traffic]}
-  - {from: gatedns, to: forward, description: asks every name through, technology: DNS over Unix socket, tags: [traffic]}
-  - {from: forward, to: relay, description: carries the gate's sockets to, technology: vsock, tags: [traffic]}
+  - {from: features, to: bridge, description: sends web traffic and names through, technology: "HTTP proxy, DNS", tags: [traffic]}
+  - {from: docker, to: bridge, description: redirects its containers' connections and names to, technology: iptables, tags: [traffic]}
+  - {from: docker, to: nri, description: runs for every container, technology: NRI, tags: [control]}
+  - {from: bridge, to: relay, description: carries each connection and name through, technology: "CONNECT, DNS over Unix socket", tags: [traffic]}
+  - {from: bridge, to: forward, description: carries each connection and name through, technology: "CONNECT, DNS over Unix socket", tags: [traffic]}
+  - {from: forward, to: relay, description: carries the cage's sockets to, technology: vsock, tags: [traffic]}
   - {from: relay, to: proxy, description: hands flows to, technology: Go, tags: [traffic]}
   - {from: relay, to: dns, description: hands names to, technology: Go, tags: [traffic]}
   - {from: proxy, to: internet, description: reaches with secrets added, technology: HTTPS, tags: [traffic]}
@@ -91,8 +78,7 @@ deployments:
             technology: Docker Engine
             description: the host's Docker runs the home
             nodes:
-              sysbox: {kind: runtime, name: Sysbox, technology: sysbox-runc, description: gives the cage its own users and inner Docker, instances: [cage]}
-              runc: {kind: runtime, name: runc, technology: runc, description: runs the gate with no network and no capabilities, instances: [gate]}
+              runtime: {kind: runtime, name: Sysbox or runc, technology: "sysbox-runc, runc", description: "confines the cage, with Sysbox where Docker offers it and runc under AppArmor elsewhere", instances: [cage]}
       net: {kind: network, name: internet, technology: TCP/IP, description: what lies past the host, instances: [internet]}
   vm:
     name: VM home
@@ -120,7 +106,6 @@ deployments:
                 description: the VM's Docker runs the home
                 nodes:
                   sysbox: {kind: runtime, name: Sysbox, technology: sysbox-runc, description: gives the cage its own users and inner Docker, instances: [cage]}
-                  runc: {kind: runtime, name: runc, technology: runc, description: runs the gate with no network and no capabilities, instances: [gate]}
       net: {kind: network, name: internet, technology: TCP/IP, description: what lies past the host, instances: [internet]}
     relationships:
       - {from: cli, to: vm, description: runs, technology: hypervisor, tags: [control]}

@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "qh3JTDDtrxRlcL8YrAyPhlCrSuzWiWOVKLlc-gbC7vQ",
+  "hash": "mOqWuWdEfVzWAVSWt8jo-5jRxDRRiNSBP6b-bb_3D6Y",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -158,7 +158,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -565,
+        "x": -429,
         "y": 162,
         "width": 190,
         "height": 35
@@ -196,7 +196,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -966,
+        "x": -805,
         "y": 380,
         "width": 202,
         "height": 47
@@ -207,14 +207,13 @@
       "parent": "vm.machine.vm",
       "level": 2,
       "children": [
-        "vm.machine.vm.engine.sysbox",
-        "vm.machine.vm.engine.runc"
+        "vm.machine.vm.engine.sysbox"
       ],
       "inEdges": [
         "lyc696"
       ],
       "outEdges": [
-        "1srvvhw"
+        "7a2wx1"
       ],
       "deploymentRef": "vm.machine.vm.engine",
       "title": "Docker",
@@ -223,6 +222,7 @@
       "notation": "Deployment Node",
       "color": "ase-boundary",
       "shape": "rectangle",
+      "modelRef": "o3s.cage",
       "description": {
         "txt": "the VM's Docker runs the home"
       },
@@ -236,7 +236,7 @@
       "depth": 2,
       "x": 512,
       "y": 144,
-      "width": 896,
+      "width": 416,
       "height": 256,
       "labelBBox": {
         "x": 410,
@@ -256,7 +256,7 @@
         "lyc696"
       ],
       "outEdges": [
-        "1fbczxp"
+        "7a2wx1"
       ],
       "deploymentRef": "vm.machine.vm.engine.sysbox",
       "title": "Sysbox",
@@ -282,8 +282,8 @@
       "width": 320,
       "height": 176,
       "labelBBox": {
-        "x": 392,
-        "y": -276,
+        "x": 410,
+        "y": -258,
         "width": 50,
         "height": 15
       }
@@ -297,14 +297,14 @@
         "lyc696"
       ],
       "outEdges": [
-        "1fbczxp"
+        "7a2wx1"
       ],
       "kind": "instance",
       "title": "cage",
       "description": {
-        "txt": "holds the dev container where agents work, with tun0 as its only network device"
+        "txt": "holds the dev container where agents work, with the loopback as its only network"
       },
-      "technology": "Sysbox",
+      "technology": "Sysbox or runc",
       "tags": [],
       "color": "ase-box",
       "shape": "rectangle",
@@ -321,91 +321,9 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 408,
-        "y": -236,
+        "x": 426,
+        "y": -218,
         "width": 197,
-        "height": 47
-      }
-    },
-    {
-      "id": "vm.machine.vm.engine.runc",
-      "parent": "vm.machine.vm.engine",
-      "level": 3,
-      "children": [
-        "vm.machine.vm.engine.runc.gate"
-      ],
-      "inEdges": [
-        "1fbczxp"
-      ],
-      "outEdges": [
-        "1srvvhw"
-      ],
-      "deploymentRef": "vm.machine.vm.engine.runc",
-      "title": "runc",
-      "kind": "node",
-      "technology": "runc",
-      "notation": "Deployment Node",
-      "color": "ase-boundary",
-      "shape": "rectangle",
-      "modelRef": "o3s.gate",
-      "description": {
-        "txt": "runs the gate with no network and no capabilities"
-      },
-      "tags": [],
-      "style": {
-        "border": "solid",
-        "opacity": 18,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "depth": 1,
-      "x": 1056,
-      "y": 192,
-      "width": 320,
-      "height": 176,
-      "labelBBox": {
-        "x": 904,
-        "y": -579,
-        "width": 36,
-        "height": 15
-      }
-    },
-    {
-      "id": "vm.machine.vm.engine.runc.gate",
-      "parent": "vm.machine.vm.engine.runc",
-      "level": 4,
-      "children": [],
-      "inEdges": [
-        "1fbczxp"
-      ],
-      "outEdges": [
-        "1srvvhw"
-      ],
-      "kind": "instance",
-      "title": "gate",
-      "description": {
-        "txt": "turns the cage's packets into flows the host decides on, with no network of its own"
-      },
-      "technology": "Go, runc",
-      "tags": [],
-      "color": "ase-box",
-      "shape": "rectangle",
-      "style": {
-        "border": "solid",
-        "opacity": 15,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "deploymentRef": "vm.machine.vm.engine.runc.gate",
-      "modelRef": "o3s.gate",
-      "x": 1088,
-      "y": 240,
-      "width": 256,
-      "height": 112,
-      "labelBBox": {
-        "x": 921,
-        "y": -539,
-        "width": 194,
         "height": 47
       }
     },
@@ -415,7 +333,7 @@
       "level": 2,
       "children": [],
       "inEdges": [
-        "1srvvhw"
+        "7a2wx1"
       ],
       "outEdges": [
         "16lsw36"
@@ -423,7 +341,7 @@
       "kind": "instance",
       "title": "o3s-forward",
       "description": {
-        "txt": "carries the gate's sockets out of the VM"
+        "txt": "carries the cage's proxy and DNS sockets out of the VM"
       },
       "technology": "Go, systemd",
       "tags": [],
@@ -442,10 +360,10 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 1391,
-        "y": -878,
-        "width": 179,
-        "height": 35
+        "x": 1445,
+        "y": -545,
+        "width": 206,
+        "height": 47
       }
     },
     {
@@ -484,8 +402,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1540,
-        "y": -1204,
+        "x": 1576,
+        "y": -865,
         "width": 204,
         "height": 47
       }
@@ -525,8 +443,8 @@
       "width": 320,
       "height": 208,
       "labelBBox": {
-        "x": 1286,
-        "y": -1581,
+        "x": 1447,
+        "y": -1242,
         "width": 59,
         "height": 15
       }
@@ -562,8 +480,8 @@
       "width": 224,
       "height": 96,
       "labelBBox": {
-        "x": 1413,
-        "y": -1359,
+        "x": 1449,
+        "y": -1020,
         "width": 134,
         "height": 35
       }
@@ -598,8 +516,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1296,
-        "y": -1541,
+        "x": 1457,
+        "y": -1202,
         "width": 207,
         "height": 47
       }
@@ -775,7 +693,7 @@
       "id": "16lsw36",
       "source": "vm.machine.vm.forward",
       "target": "vm.machine.host",
-      "label": "carries the gate's sockets\nto",
+      "label": "carries the cage's sockets\nto",
       "points": [
         [
           1856,
@@ -795,9 +713,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1920,
+        "x": 1919,
         "y": 272,
-        "width": 160,
+        "width": 162,
         "height": 48
       },
       "parent": "vm.machine",
@@ -901,60 +819,21 @@
       "controlPoints": null
     },
     {
-      "id": "1fbczxp",
+      "id": "7a2wx1",
       "source": "vm.machine.vm.engine.sysbox.cage",
-      "target": "vm.machine.vm.engine.runc.gate",
-      "label": "hands tun0's fd once to",
+      "target": "vm.machine.vm.forward",
+      "label": "carries each connection\nand name through",
       "points": [
         [
           832,
           296
         ],
         [
-          917.3333333333334,
+          1098.6666666666667,
           296
         ],
         [
-          1002.6666666666666,
-          296
-        ],
-        [
-          1088,
-          296
-        ]
-      ],
-      "labelBBox": {
-        "x": 885.5,
-        "y": 280,
-        "width": 149,
-        "height": 32
-      },
-      "parent": "vm.machine.vm.engine",
-      "relations": [],
-      "color": "ase-plain",
-      "line": "dashed",
-      "head": "normal",
-      "technology": "SCM_RIGHTS",
-      "kind": "control",
-      "isCustomized": true,
-      "controlPoints": null
-    },
-    {
-      "id": "1srvvhw",
-      "source": "vm.machine.vm.engine.runc.gate",
-      "target": "vm.machine.vm.forward",
-      "label": "opens each flow through,\nasks every name through",
-      "points": [
-        [
-          1344,
-          296
-        ],
-        [
-          1440,
-          296
-        ],
-        [
-          1536,
+          1365.3333333333335,
           296
         ],
         [
@@ -963,9 +842,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1409,
+        "x": 1152,
         "y": 264,
-        "width": 158,
+        "width": 160,
         "height": 64
       },
       "parent": "vm.machine.vm",
@@ -973,8 +852,8 @@
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
+      "technology": "CONNECT, DNS over Unix\nsocket",
       "kind": "traffic",
-      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
       "isCustomized": true,
       "controlPoints": null
     },

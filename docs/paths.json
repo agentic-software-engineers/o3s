@@ -522,6 +522,26 @@
       "opens": "typing"
     }
   ],
+  "firewall/Allowed/+add/carry": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
   "firewall/Allowed/+add/done": [
     {
       "path": [
@@ -1099,6 +1119,37 @@
       ]
     }
   ],
+  "firewall/Allowed/\u003chost\u003e/secret/carry": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "firewall"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Allowed",
+            "\u003chost\u003e"
+          ]
+        },
+        {
+          "key": "action",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "secret",
+          "values": [
+            "\u003csecret\u003e"
+          ]
+        }
+      ]
+    }
+  ],
   "firewall/Allowed/\u003chost\u003e/secret/done": [
     {
       "path": [
@@ -1157,6 +1208,12 @@
           "key": "secret",
           "values": [
             "\u003csecret\u003e"
+          ]
+        },
+        {
+          "key": "carry",
+          "values": [
+            "request"
           ]
         }
       ]
@@ -1519,6 +1576,26 @@
     }
   ],
   "secret/Secrets/+add/bind": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "secret"
+          ]
+        },
+        {
+          "key": "view",
+          "values": [
+            "Secrets",
+            "+add"
+          ]
+        }
+      ],
+      "opens": "typing"
+    }
+  ],
+  "secret/Secrets/+add/carry": [
     {
       "path": [
         {
@@ -1987,19 +2064,6 @@
         }
       ],
       "opens": "machine"
-    }
-  ],
-  "update/Update/none/done": [
-    {
-      "path": [
-        {
-          "key": "do",
-          "values": [
-            "update"
-          ]
-        }
-      ],
-      "opens": "runs"
     }
   ],
   "update/Update/stack,\u003cfeature\u003e/apply": [

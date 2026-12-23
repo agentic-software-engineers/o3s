@@ -47,7 +47,7 @@
       }
     ]
   },
-  "hash": "y45lsota9AALglXd8K-hxXP8BWVfq1HrDGqXbNAhm04",
+  "hash": "mpRhg3z40wB6SOmu2azeei_yq5I8OvNSXkOoU5_F3a4",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -86,7 +86,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -1014,
+        "x": -966,
         "y": 91,
         "width": 187,
         "height": 47
@@ -125,7 +125,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -1016,
+        "x": -968,
         "y": 67,
         "width": 190,
         "height": 35
@@ -138,7 +138,6 @@
       "children": [
         "o3s.cli",
         "o3s.cage",
-        "o3s.gate",
         "o3s.forward",
         "o3s.host"
       ],
@@ -189,7 +188,6 @@
       ],
       "outEdges": [
         "e9k20c",
-        "e9gzob",
         "e9g9jg"
       ],
       "title": "o3s",
@@ -214,7 +212,7 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 656,
+        "x": 591,
         "y": -211,
         "width": 202,
         "height": 47
@@ -230,7 +228,8 @@
         "e9k20c"
       ],
       "outEdges": [
-        "1uem10d"
+        "hzekr5",
+        "1ueibm2"
       ],
       "title": "cage",
       "modelRef": "o3s.cage",
@@ -243,61 +242,20 @@
         "textSize": "xs"
       },
       "description": {
-        "txt": "holds the dev container where agents work, with tun0 as its only network device"
+        "txt": "holds the dev container where agents work, with the loopback as its only network"
       },
       "tags": [],
       "notation": "Container",
-      "technology": "Sysbox",
+      "technology": "Sysbox or runc",
       "kind": "container",
       "x": 448,
       "y": 320,
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": -128,
+        "x": 146,
         "y": -232,
         "width": 197,
-        "height": 47
-      }
-    },
-    {
-      "id": "o3s.gate",
-      "parent": "o3s",
-      "level": 1,
-      "children": [],
-      "inEdges": [
-        "e9gzob",
-        "1uem10d"
-      ],
-      "outEdges": [
-        "a4m12e",
-        "o0wwv1"
-      ],
-      "title": "gate",
-      "modelRef": "o3s.gate",
-      "shape": "rectangle",
-      "color": "ase-box",
-      "style": {
-        "border": "solid",
-        "opacity": 15,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "description": {
-        "txt": "turns the cage's packets into flows the host decides on, with no network of its own"
-      },
-      "tags": [],
-      "notation": "Container",
-      "technology": "Go, runc",
-      "kind": "container",
-      "x": 896,
-      "y": 320,
-      "width": 256,
-      "height": 112,
-      "labelBBox": {
-        "x": 321,
-        "y": -525,
-        "width": 194,
         "height": 47
       }
     },
@@ -307,7 +265,7 @@
       "level": 1,
       "children": [],
       "inEdges": [
-        "a4m12e"
+        "hzekr5"
       ],
       "outEdges": [
         "1usun3l"
@@ -323,7 +281,7 @@
         "textSize": "xs"
       },
       "description": {
-        "txt": "carries the gate's sockets out of the VM"
+        "txt": "carries the cage's proxy and DNS sockets out of the VM"
       },
       "tags": [],
       "notation": "Container",
@@ -334,10 +292,10 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 1106,
-        "y": -829,
-        "width": 179,
-        "height": 35
+        "x": 1092,
+        "y": -542,
+        "width": 206,
+        "height": 47
       }
     },
     {
@@ -348,7 +306,7 @@
       "inEdges": [
         "pfqjze",
         "e9g9jg",
-        "o0wwv1",
+        "1ueibm2",
         "1usun3l"
       ],
       "outEdges": [
@@ -377,7 +335,7 @@
       "height": 112,
       "labelBBox": {
         "x": 1509,
-        "y": -1145,
+        "y": -852,
         "width": 204,
         "height": 47
       }
@@ -413,7 +371,7 @@
       "height": 112,
       "labelBBox": {
         "x": 1987,
-        "y": -1472,
+        "y": -1179,
         "width": 207,
         "height": 47
       }
@@ -601,99 +559,21 @@
       "controlPoints": null
     },
     {
-      "id": "e9gzob",
-      "source": "o3s.cli",
-      "target": "o3s.gate",
-      "label": "starts",
-      "points": [
-        [
-          1024,
-          160
-        ],
-        [
-          1024,
-          213.33333333333334
-        ],
-        [
-          1024,
-          266.6666666666667
-        ],
-        [
-          1024,
-          320
-        ]
-      ],
-      "labelBBox": {
-        "x": 967,
-        "y": 224,
-        "width": 114,
-        "height": 32
-      },
-      "parent": "o3s",
-      "relations": [],
-      "color": "ase-plain",
-      "line": "dashed",
-      "head": "normal",
-      "technology": "Docker Compose",
-      "kind": "control",
-      "isCustomized": true,
-      "controlPoints": null
-    },
-    {
-      "id": "1uem10d",
+      "id": "hzekr5",
       "source": "o3s.cage",
-      "target": "o3s.gate",
-      "label": "hands tun0's fd once to",
+      "target": "o3s.forward",
+      "label": "carries each connection\nand name through",
       "points": [
         [
           704,
           376
         ],
         [
-          768,
+          917.3333333333334,
           376
         ],
         [
-          832,
-          376
-        ],
-        [
-          896,
-          376
-        ]
-      ],
-      "labelBBox": {
-        "x": 725.5,
-        "y": 360,
-        "width": 149,
-        "height": 32
-      },
-      "parent": "o3s",
-      "relations": [],
-      "color": "ase-plain",
-      "line": "dashed",
-      "head": "normal",
-      "technology": "SCM_RIGHTS",
-      "kind": "control",
-      "isCustomized": true,
-      "controlPoints": null
-    },
-    {
-      "id": "a4m12e",
-      "source": "o3s.gate",
-      "target": "o3s.forward",
-      "label": "opens each flow through,\nasks every name through",
-      "points": [
-        [
-          1152,
-          376
-        ],
-        [
-          1216,
-          376
-        ],
-        [
-          1280,
+          1130.6666666666667,
           376
         ],
         [
@@ -702,9 +582,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1169,
+        "x": 944,
         "y": 344,
-        "width": 158,
+        "width": 160,
         "height": 64
       },
       "parent": "o3s",
@@ -712,8 +592,8 @@
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
+      "technology": "CONNECT, DNS over Unix\nsocket",
       "kind": "traffic",
-      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
       "isCustomized": true,
       "controlPoints": null
     },
@@ -844,33 +724,33 @@
       "controlPoints": null
     },
     {
-      "id": "o0wwv1",
-      "source": "o3s.gate",
+      "id": "1ueibm2",
+      "source": "o3s.cage",
       "target": "o3s.host",
-      "label": "opens each flow through,\nasks every name through",
+      "label": "carries each connection\nand name through",
       "points": [
         [
-          1024,
+          576,
           432
         ],
         [
-          1024,
+          576,
           448
         ],
         [
-          1024,
+          576,
           464
         ],
         [
-          1024,
+          576,
           480
         ],
         [
-          1290.6666666666667,
+          992,
           480
         ],
         [
-          1557.3333333333335,
+          1408,
           480
         ],
         [
@@ -891,9 +771,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1345,
+        "x": 1120,
         "y": 448,
-        "width": 158,
+        "width": 160,
         "height": 64
       },
       "parent": "o3s",
@@ -901,8 +781,8 @@
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
+      "technology": "CONNECT, DNS over Unix\nsocket",
       "kind": "traffic",
-      "technology": "CONNECT, connect-udp,\nDNS over Unix socket",
       "isCustomized": true,
       "controlPoints": null
     },
@@ -910,7 +790,7 @@
       "id": "1usun3l",
       "source": "o3s.forward",
       "target": "o3s.host",
-      "label": "carries the gate's sockets\nto",
+      "label": "carries the cage's sockets\nto",
       "points": [
         [
           1568,
@@ -930,9 +810,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1584,
+        "x": 1583,
         "y": 352,
-        "width": 160,
+        "width": 162,
         "height": 48
       },
       "parent": "o3s",

@@ -13,10 +13,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
-// The unit the test's home runs as, and the question that asks the manager whether it holds the unit enabled.
+// The unit the test's home runs as, the question that asks the manager whether it holds the unit enabled, and the one
+// that asks whether the manager answers at all.
 const (
-	unitName = "o3s-host-dev.service"
-	unitFile = "systemctl --user show --property=UnitFileState --value " + unitName
+	unitName    = "o3s-host-dev.service"
+	unitFile    = "systemctl --user show --property=UnitFileState --value " + unitName
+	environment = "systemctl --user show-environment"
 )
 
 // aSystemd is the systemd manager of the test's home on a machine booted with systemd, its units in a folder of the
@@ -59,7 +61,7 @@ func TestInstallWritesAndEnablesANewUnit(t *testing.T) {
 		t.Fatalf("Install = %v", err)
 	}
 	want := [][]string{
-		{"systemctl", "--user", "daemon-reload"},
+		{"systemctl", "--user", "show-environment"},
 		{"systemctl", "--user", "disable", "--now", unitName},
 		{"systemctl", "--user", "enable", unitName},
 	}
@@ -104,7 +106,7 @@ func TestInstallReplacesAChangedUnit(t *testing.T) {
 	err := m.Install(t.Context())
 
 	want := [][]string{
-		{"systemctl", "--user", "daemon-reload"},
+		{"systemctl", "--user", "show-environment"},
 		{"systemctl", "--user", "disable", "--now", unitName},
 		{"systemctl", "--user", "enable", unitName},
 	}
@@ -139,7 +141,7 @@ func TestInstallNamesTheStepThatBringsUpTheManager(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m, c := aSystemd(t)
 			m.Booted, m.WSL = tt.booted, tt.wsl
-			c.refused = map[string]bool{"systemctl --user daemon-reload": true}
+			c.refused = map[string]bool{environment: true}
 
 			err := m.Install(t.Context())
 

@@ -59,7 +59,7 @@ Secret the proxy injects
 
 
 ~/o3s
-…mple.net *.example.org / 443 / For good / NEW_TOKEN / *** / query
+…e.org / 443 / For good / NEW_TOKEN / *** / In the request / query
 
 + new.example.net:443   NEW_TOKEN in query
 + *.example.org:443     NEW_TOKEN in query
@@ -75,7 +75,7 @@ Apply?
 
 
 ~/o3s
-…ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / body
+…le.org / 443 / For good / NEW_TOKEN / *** / In the request / body
 
 + new.example.net:443   NEW_TOKEN in body
 + *.example.org:443     NEW_TOKEN in body
@@ -91,10 +91,10 @@ Apply?
 
 
 ~/o3s
-…ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / cert
+…For good / NEW_TOKEN / *** / In the request / header, query, body
 
-+ new.example.net:443   NEW_TOKEN as the client certificate
-+ *.example.org:443     NEW_TOKEN as the client certificate
++ new.example.net:443   NEW_TOKEN in header, query, body
++ *.example.org:443     NEW_TOKEN in header, query, body
 
 Allows new.example.net and every name below example.org for good
 Apply?
@@ -107,7 +107,7 @@ Apply?
 
 
 ~/o3s
-…rg / 443 / For good / NEW_TOKEN / *** / header, query, body, cert
+…rg / 443 / For good / NEW_TOKEN / *** / As the client certificate
 
 + new.example.net:443   NEW_TOKEN as the client certificate
 + *.example.org:443     NEW_TOKEN as the client certificate

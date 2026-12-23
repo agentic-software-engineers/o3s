@@ -7,16 +7,12 @@ place:
   o3s: {at: [22, 0], size: [106, 34]}
   cli: {at: [34, 3], size: [16, 7]}
   cage: {at: [6, 20], size: [16, 7]}
-  gate: {at: [34, 20], size: [16, 7]}
   forward: {at: [62, 20], size: [14, 7]}
   host: {at: [88, 20], size: [16, 7]}
   internet: {at: [140, 20], size: [16, 7]}
 
-exclude:
-  - {from: netstack, to: tun}
-
 routes:
   - {from: cli, to: cage, via: [[58, 14], [36, 14]]}
   - {from: cli, to: host, via: [[70, 14], [118, 14]]}
-  - {from: gate, to: host, via: [[64, 30], [114, 30]], label: [89, 30]}
+  - {from: cage, to: host, via: [[36, 30], [114, 30]], label: [75, 30]}
   - {from: editor, to: host, via: [[7, 37], [122, 37]], label: [60, 37]}
