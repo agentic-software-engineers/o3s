@@ -164,7 +164,7 @@ func installedDialog(h Home, a Answers, pkg string) (Question, bool) {
 		if err != nil {
 			return Question{}, true
 		}
-		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, changeRows(rm)...)
+		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, leaveRows(rm)...)
 		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage", Removes: true}))
 	}
 	return Question{}, true
@@ -207,12 +207,12 @@ func marksReview(h Home, added, removed []string, pv Preview, a Answers) Questio
 			rows = append(rows, Row{Label: part.label, Value: strings.Join(bases(part.pkgs), ", ")})
 		}
 	}
-	rows = append(rows, changeRows(pv)...)
+	rows = append(rows, bringRows(pv)...)
 	// Show what leaves with every unmarked feature
 	for _, pkg := range removed {
 		// Show what leaves where the change is known
 		if rm, err := h.Lookup.Remove(pkg); err == nil {
-			rows = append(rows, changeRows(rm)...)
+			rows = append(rows, leaveRows(rm)...)
 		}
 	}
 	// Show the value of every secret the new features wait for
@@ -230,16 +230,26 @@ func marksReview(h Home, added, removed []string, pv Preview, a Answers) Questio
 	return review(title, "The cage takes the change on its next rebuild.", rows, action)
 }
 
-// changeRows show the hosts and the env values a feature's change brings or takes away, each on its own row.
-func changeRows(pv Preview) []Row {
+// bringRows show the hosts a new feature opens and the env values it sets, each on its own row.
+func bringRows(pv Preview) []Row {
+	return changeRows(pv, "Opens", "Sets")
+}
+
+// leaveRows show the hosts that close and the env values that go with a feature, each on its own row.
+func leaveRows(pv Preview) []Row {
+	return changeRows(pv, "Closes", "Unsets")
+}
+
+// changeRows show the hosts and the env values of a feature's change, each on its own row under the label of its kind.
+func changeRows(pv Preview, hosts, env string) []Row {
 	var rows []Row
 	// Show every host
 	for _, host := range pv.Hosts {
-		rows = append(rows, Row{Label: "Host", Value: host})
+		rows = append(rows, Row{Label: hosts, Value: host})
 	}
 	// Show every env value
-	for _, env := range pv.Env {
-		rows = append(rows, Row{Label: "Env", Value: env})
+	for _, e := range pv.Env {
+		rows = append(rows, Row{Label: env, Value: e})
 	}
 	return rows
 }
