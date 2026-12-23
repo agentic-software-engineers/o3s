@@ -34,6 +34,11 @@ type ServeOptions struct {
 	// Push fills the home's VM from the home's files, which the process does once they change and when asked, where the
 	// options name it.
 	Push func(ctx context.Context) error
+	// Boot names the machine's current boot, and is empty on a system whose homes start at the user's login alone.
+	Boot string
+	// Start brings the home up, which the process does once every socket listens, on its first start since the machine
+	// booted, where the options name it.
+	Start func(ctx context.Context) error
 }
 
 // pushTiming paces the process's pushes: the home's files stay unchanged for a moment before a push, so a burst of
@@ -43,7 +48,8 @@ var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Sec
 // Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, makes the proxy's
 // CA where the machine lacks one, as on the first start of a home moved from the browser, serves the cage's
 // connections from the home's files, pushes those files into the home's VM on every change where the options ask for
-// it, and answers on the control socket once every socket of the cage and the builds listens.
+// it, and answers on the control socket once every socket of the cage and the builds listens. Its first start since
+// the machine booted brings the home up then, where the options ask for it.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	lock, err := TryLock(p.Lock())
 	// Turn away a second process for the home
@@ -123,6 +129,10 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	// Log the system's out-of-memory kills while the process runs, where the options ask for it
 	if o.OOM != nil {
 		wg.Go(func() { watchOOM(ctx, o.OOM, o.Log) })
+	}
+	// Bring the home up on the process's first start since the machine booted, where the options ask for it
+	if firstInBoot(p.Boot(), o.Boot) && o.Start != nil {
+		wg.Go(func() { startAtBoot(ctx, o.Start, o.Log) })
 	}
 	o.Log.Info("serving", "home", p.Home, "sockets", p.Sockets, "version", o.Version)
 	err = <-served

@@ -39,7 +39,7 @@ func Homes() []Home {
 	onMachine := full()
 	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
-		{Name: "outside", Home: menu.Home{Name: homes.Default, Dir: Dir, Now: fixture.Now, Secrets: secrets(), VMNeeds: vmNeeds, ProcessNeeds: processNeeds}},
+		{Name: "outside", Home: menu.Home{Name: homes.Default, Dir: Dir, Now: fixture.Now, Secrets: secrets(), VMNeeds: vmNeeds, ProcessNeeds: processNeeds, Boots: true}},
 		{Name: "running", Home: full()},
 		{Name: "stopped", Home: stopped},
 		{Name: "empty", Home: menu.Home{Name: homes.Default, Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack("stopped"), Lookup: Lookup{}}},

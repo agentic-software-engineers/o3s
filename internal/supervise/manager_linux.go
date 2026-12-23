@@ -2,6 +2,7 @@ package supervise
 
 import (
 	"os"
+	"os/user"
 	"path/filepath"
 )
 
@@ -26,4 +27,14 @@ func New(s Service) (Manager, error) {
 		Booted:  booted == nil,
 		WSL:     os.Getenv("WSL_DISTRO_NAME") != "",
 	}, nil
+}
+
+// NewLinger hands back the lingering of the user o3s runs as, which keeps the user's systemd manager running from boot.
+func NewLinger() (Linger, error) {
+	u, err := user.Current()
+	// Hand back a user whose account stays unknown
+	if err != nil {
+		return Linger{}, err
+	}
+	return Linger{Run: Run, User: u.Username}, nil
 }

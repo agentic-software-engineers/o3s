@@ -1263,6 +1263,19 @@
       "opens": "typing"
     }
   ],
+  "init/boot": [
+    {
+      "path": [
+        {
+          "key": "do",
+          "values": [
+            "init"
+          ]
+        }
+      ],
+      "opens": "machine"
+    }
+  ],
   "init/done": [
     {
       "path": [

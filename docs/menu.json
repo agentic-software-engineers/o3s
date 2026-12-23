@@ -3533,12 +3533,35 @@
         ],
         "opens": "typing"
       },
+      "init/boot": {
+        "kind": "confirm",
+        "title": "Boot",
+        "options": [
+          {
+            "label": "yes",
+            "keys": [
+              "y"
+            ],
+            "next": "init/apply"
+          },
+          {
+            "label": "no",
+            "keys": [
+              "n"
+            ],
+            "next": "init/apply"
+          }
+        ],
+        "opens": "machine"
+      },
       "init/done": {
         "kind": "command",
         "title": "Done",
         "commands": [
-          "o3s init --yes --name dev",
+          "o3s init --yes --name dev --start-at-boot",
           "(home dev)",
+          "o3s init --yes --name dev",
+          "o3s init --dangerously-skip-vm --name dev --start-at-boot",
           "o3s init --dangerously-skip-vm --name dev"
         ],
         "options": [
@@ -3593,7 +3616,7 @@
             "keys": [
               "ENTER"
             ],
-            "next": "init/apply"
+            "next": "init/boot"
           },
           {
             "label": "Process home",
@@ -3602,7 +3625,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "init/apply"
+            "next": "init/boot"
           }
         ],
         "opens": "typing"

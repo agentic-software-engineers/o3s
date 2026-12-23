@@ -43,7 +43,9 @@ type Home struct {
 	// VMNeeds and ProcessNeeds are what a new home needs from this machine to run in its VM or on this machine's
 	// kernel.
 	VMNeeds, ProcessNeeds []need.Need
-	Lookup                Lookup
+	// Boots marks a machine that starts a home at boot, before anyone logs in.
+	Boots  bool
+	Lookup Lookup
 }
 
 // Installed is a feature the cage installs, with the tag it follows and the options it sets.

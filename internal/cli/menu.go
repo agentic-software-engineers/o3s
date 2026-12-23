@@ -23,6 +23,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/supervise"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 	"github.com/agentic-software-engineers/o3s/internal/update"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
@@ -310,7 +311,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
 // is, else as the default, beside the folder it runs in, with what this machine has to run it in its VM or on its
-// own kernel.
+// own kernel, and to start it at boot.
 func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home {
 	dir, _ := os.Getwd()
 	native := vm.Native{}
@@ -322,6 +323,8 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	if !h.OnMachine {
 		h.ProcessNeeds = host.ProcessNeeds(ctx)
 	}
+	_, err := supervise.NewLinger()
+	h.Boots = err == nil
 	// Keep every home this machine keeps apart from the new one's name
 	for _, r := range homes.List() {
 		h.Homes = append(h.Homes, r.Name)
