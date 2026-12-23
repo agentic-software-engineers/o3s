@@ -125,15 +125,20 @@ func requireDocs(t *testing.T, file string, v any) {
 // typedFor is the line a replay types for a placeholder.
 var typedFor = map[string]string{"<value>": fixture.SecretValue}
 
-// Every screen of the map shows where its keys lead: the keys of the shortest way from the main menu, typed lines
-// filled in, bring the app to a screen of the node's kind and role. The docs hold every screen the keys reach on the
-// home they show, as the terminal shows it.
-func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
+// fillTyped takes the line a test types for every placeholder a replay meets.
+func fillTyped() {
 	// Take a typed line for every placeholder
 	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "typed": "<name>"} {
 		lines, _ := menutest.Typed(key)
 		typedFor[word] = lines[0]
 	}
+}
+
+// Every screen of the map shows where its keys lead: the keys of the shortest way from the main menu, typed lines
+// filled in, bring the app to a screen of the node's kind and role. The docs hold every screen the keys reach on the
+// home they show, as the terminal shows it.
+func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
+	fillTyped()
 	states := menuMap(t)
 	screens, trails := map[string]string{}, map[string]string{}
 	// Replay every screen of every home
