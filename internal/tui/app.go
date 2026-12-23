@@ -193,8 +193,8 @@ func (m model) plan() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Turn the spinner while the app works, and let it stop once the app asks or shows a result
 	if tick, isTick := msg.(spinner.TickMsg); isTick {
-		// Stop turning once the work is over
-		if !m.busy() {
+		// Stop turning once the work is over and nothing on the screen loads
+		if !m.turns() {
 			m.spinning = false
 			return m, nil
 		}
@@ -204,12 +204,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	next, cmd := m.update(msg)
 	n, _ := next.(model)
-	// Start turning the spinner where the app begins to work
-	if n.busy() && !n.spinning {
+	// Start turning the spinner where the app begins to work or the screen shows something loading
+	if n.turns() && !n.spinning {
 		n.spinning = true
 		return n, tea.Batch(cmd, n.spin.Tick)
 	}
 	return next, cmd
+}
+
+// turns reports whether the spinner turns: while the app works, and while the question shows something loading.
+func (m model) turns() bool {
+	return m.busy() || m.state == asking && loads(m.q)
 }
 
 // busy reports whether the app works with its result still to come: reading the home, asking the menu, planning, or
@@ -852,6 +857,13 @@ func (m model) page() page {
 	case loading:
 	}
 	p.keys = m.keys()
+	frame := accentText(m.dark).Render(strings.TrimSpace(m.spin.View()))
+	content := make([]string, len(p.content))
+	// Draw the spinner's current frame in every place a loading state holds for it
+	for i, line := range p.content {
+		content[i] = strings.ReplaceAll(line, turningMark, frame)
+	}
+	p.content = content
 	return p
 }
 

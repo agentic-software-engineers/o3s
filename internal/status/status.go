@@ -16,6 +16,10 @@ const (
 	Failed Word = "failed"
 	// Installed is a feature the cage installs.
 	Installed Word = "installed"
+	// Invalid is a line of text that breaks the rule of its field.
+	Invalid Word = "invalid"
+	// Loading is something on its way.
+	Loading Word = "loading"
 	// Missing is something the machine needs and lacks.
 	Missing Word = "missing"
 	// Running is a part of the stack, or a VM, that runs.
@@ -28,9 +32,11 @@ const (
 	Unfinished Word = "unfinished"
 	// Unknown is a part of the stack whose state stays out of reach.
 	Unknown Word = "unknown"
+	// Valid is a line of text its field takes.
+	Valid Word = "valid"
 	// Waiting is a secret that waits for its value.
 	Waiting Word = "waiting"
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Done, Expired, Failed, Installed, Missing, Running, Set, Stopped, Unfinished, Unknown, Waiting}
+var All = []Word{Absent, Done, Expired, Failed, Installed, Invalid, Loading, Missing, Running, Set, Stopped, Unfinished, Unknown, Valid, Waiting}
