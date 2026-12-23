@@ -74,8 +74,8 @@ func (m Systemd) Install(ctx context.Context) error {
 		return nil
 	}
 	// Report a manager that stays silent as out of reach, with the step that brings it up
-	if _, err := m.systemctl(ctx, "daemon-reload"); err != nil {
-		return unavailable(m.step(), err)
+	if err := m.Reach(ctx); err != nil {
+		return err
 	}
 	// Hand back a unit file that fails to write
 	if err := write(m.path(), unit); err != nil {

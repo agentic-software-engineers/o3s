@@ -47,6 +47,9 @@ type Manager interface {
 	Start(ctx context.Context) error
 	// Uninstall stops the service and removes it from the manager.
 	Uninstall(ctx context.Context) error
+	// Reach reports whether the user's manager answers, as an *Unreachable with the step that brings it up where it
+	// stays silent, and leaves what the manager holds as it is.
+	Reach(ctx context.Context) error
 }
 
 // Runner runs a command of the service manager and hands back what it printed.
@@ -60,11 +63,6 @@ func Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 		return out, fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, bytes.TrimSpace(out))
 	}
 	return out, nil
-}
-
-// unavailable reports the manager out of reach, with the step that brings it up and the reason the manager gave.
-func unavailable(step string, err error) error {
-	return fmt.Errorf("%w: %s: %w", ErrUnavailable, step, err)
 }
 
 // current reports whether the file holds the definition already.

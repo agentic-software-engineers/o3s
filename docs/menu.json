@@ -3600,6 +3600,7 @@
             "keys": [
               "DOWN",
               "DOWN",
+              "DOWN",
               "ENTER"
             ],
             "next": "init/apply"
