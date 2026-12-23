@@ -200,7 +200,7 @@ func (term *terminal) reached(before, trail string) (string, bool) {
 }
 
 // trailRow is the row of the masthead that carries the trail beside the wordmark's foot.
-const trailRow = 3
+const trailRow = 2
 
 // trailOf reads the trail of a screen from beside the wordmark, past the gap that follows its foot.
 func trailOf(lines []string) string {
