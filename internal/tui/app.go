@@ -428,7 +428,8 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 }
 
 // revisit is a review the user edits a row of: the answers and steps it stood on, where the edited answer stands among
-// them, the question it edits, and the questions its rows show, whose answers the edit leaves as they were.
+// them or joins them, the question it edits, and the questions its rows show, whose answers the edit leaves as they
+// were.
 type revisit struct {
 	answers menu.Answers
 	steps   []step
@@ -437,20 +438,32 @@ type revisit struct {
 	rows    []string
 }
 
-// edit asks again the question a review's row shows, starting from its answer, and keeps the review to return to.
+// edit asks again the question a review's row shows, starting from its answer, or the question the dialog went past
+// from its default, and keeps the review to return to.
 func (m model) edit(key string) (tea.Model, tea.Cmd) {
-	at := slices.IndexFunc(m.answers, func(a menu.Answer) bool { return a.Key == key })
-	// Keep the review where its row names a question the dialog never asked
-	if at < 0 {
-		return m, nil
-	}
 	rows := make([]string, 0, len(m.q.Rows))
-	// Take the question of every row the user edits
+	var unasked *menu.Question
+	// Take the question of every row the user edits, and the one the edited row asks where the dialog went past it
 	for _, row := range m.q.Rows {
 		// Take a row the user edits
 		if row.Edit != "" {
 			rows = append(rows, row.Edit)
 		}
+		// Take the question of the edited row
+		if row.Edit == key && row.Question != nil {
+			unasked = row.Question
+		}
+	}
+	at := slices.IndexFunc(m.answers, func(a menu.Answer) bool { return a.Key == key })
+	// Ask the question the dialog went past from its default, the answer joining the others
+	if at < 0 && unasked != nil {
+		m.revisit = &revisit{answers: m.answers, steps: m.steps, at: len(m.answers), key: key, rows: rows}
+		m.q, m.field, m.previewTop = *unasked, newField(*unasked, m.dark), 0
+		return m, nil
+	}
+	// Keep the review where its row names neither an answer nor a question
+	if at < 0 {
+		return m, nil
 	}
 	m.revisit = &revisit{answers: m.answers, steps: m.steps, at: at, key: key, rows: rows}
 	// Start the question from its answer, a hidden one left out

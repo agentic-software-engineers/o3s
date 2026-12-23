@@ -167,6 +167,8 @@ type Row struct {
 	// Edit names the question whose answer the row shows, which the review asks again from that answer, and stays
 	// empty for a value the flow fixes.
 	Edit string
+	// Question is the question a row asks where the dialog went past it, the row's value its default.
+	Question *Question
 }
 
 // Action is what a review does once the user takes it: the verb that names it, which its key starts with, and a line
