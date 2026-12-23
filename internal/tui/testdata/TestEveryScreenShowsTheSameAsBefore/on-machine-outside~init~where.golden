@@ -7,18 +7,18 @@ Which isolation does the home run in?
 The new home runs its cage in the isolation you pick.
 
   VM
-    ✗ Hypervisor        needs a hypervisor: install o3s on a machine
-    ✗ Service manager   needs the user's service manager: install o3s on Linux,
-                        macOS or Windows
+    Hypervisor        ✗ missing · needs a hypervisor: install o3s on a machine
+    Service manager   ✗ missing · needs the user's service manager: install o3s
+                                  on Linux, macOS or Windows
   Process
-    ✗ Docker Engine     needs Docker Engine: install o3s on a machine with
-                        Docker
-    ✗ Compose           needs Compose: install o3s on a machine with Docker
-    ✗ Confinement       needs AppArmor or Sysbox: install o3s on a machine with
-                        Docker
-    ✗ Service manager   needs the user's service manager: install o3s on a
-                        machine with Docker
+    Docker Engine     ✗ missing · needs Docker Engine: install o3s on a machine
+                                  with Docker
+    Compose           ✗ missing · needs Compose: install o3s on a machine with
+                                  Docker
+    Confinement       ✗ missing · needs AppArmor or Sysbox: install o3s on a
+                                  machine with Docker
+    Service manager   ✗ missing · needs the user's service manager: install o3s
+                                  on a machine with Docker
 ❯ Browser   recommended
-
 
 ↑/↓ move · enter select · esc back
