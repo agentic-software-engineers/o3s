@@ -145,6 +145,10 @@ func Answers(q menu.Question) ([][]string, error) {
 		out = [][]string{{"yes"}, {"no"}}
 	case menu.Review:
 		out = [][]string{{"yes"}}
+		// Type the name back for a removal that asks for it
+		if q.Action.Typed != "" {
+			out = [][]string{{"yes", q.Action.Typed}}
+		}
 	case menu.Hidden:
 		out = [][]string{{fixture.SecretValue}}
 	case menu.Input:

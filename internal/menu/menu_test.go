@@ -322,7 +322,7 @@ func TestAHostO3sNeedsOffersItsRemoval(t *testing.T) {
 		t.Errorf("actions = %v", got)
 	}
 	// Require the host named as gone with its ports, started off the action
-	if want := []Row{{Label: "Host", Value: fixture.NewHost}, {Label: "Ports", Value: port}}; !cmp.Equal(want, asked[3].Rows) || !asked[3].Action.Removes {
+	if want := []Row{{Label: "Host", Value: fixture.NewHost}, {Label: "Ports", Value: port}}; !cmp.Equal(want, asked[3].Rows) || asked[3].Action.Verb != "Remove" {
 		t.Errorf("rows = %v, action %+v, want %v and a removal", asked[3].Rows, asked[3].Action, want)
 	}
 }
@@ -400,10 +400,16 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Args: []string{"project", "create", fixture.Repo}}},
 		},
 		{
-			"removing a project",
-			[][]string{{"project"}, {"Projects", "github.com/" + fixture.Repo}, {remove}, {yes}},
+			"removing a project once its name is typed back",
+			[][]string{{"project"}, {"Projects", "github.com/" + fixture.Repo}, {remove}, {yes, fixture.Repo}},
 			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"project", "rm", "github.com/" + fixture.Repo, "--yes"}}},
+		},
+		{
+			"keeping a project whose name is typed back wrong",
+			[][]string{{"project"}, {"Projects", "github.com/" + fixture.Repo}, {remove}, {yes, fixture.OtherRepo}},
+			[]string{"do", "view", "action", ReviewKey},
+			nil,
 		},
 		{
 			"the shell, on the real terminal",
@@ -501,9 +507,9 @@ func TestABrowserHomesUpdateOffersItsFeaturesAlone(t *testing.T) {
 	}
 }
 
-// A project's removal names the project and the folder that goes, and starts off its action.
+// A project's removal names the project and the folder that goes, and asks for the name typed back.
 func TestAProjectsRemovalNamesWhatGoes(t *testing.T) {
-	asked, _ := walk(t, aHome, []string{"project"}, []string{"Projects", "github.com/" + fixture.Repo}, []string{remove}, []string{yes})
+	asked, _ := walk(t, aHome, []string{"project"}, []string{"Projects", "github.com/" + fixture.Repo}, []string{remove}, []string{yes, fixture.Repo})
 
 	got := asked[3]
 
@@ -511,9 +517,9 @@ func TestAProjectsRemovalNamesWhatGoes(t *testing.T) {
 	if want := []Row{{Label: "Project", Value: fixture.Repo}, {Label: "Folder", Value: project.Dir + "/github.com/" + fixture.Repo}}; !cmp.Equal(want, got.Rows) {
 		t.Errorf("rows = %v, want %v", got.Rows, want)
 	}
-	// Require the removal started off its action
-	if got.Action.Verb != "Remove" || !got.Action.Removes {
-		t.Errorf("action = %+v, want a removal", got.Action)
+	// Require the removal to ask for the name typed back
+	if got.Action.Verb != "Remove" || got.Action.Typed != fixture.Repo {
+		t.Errorf("action = %+v, want a removal that asks for %s", got.Action, fixture.Repo)
 	}
 }
 

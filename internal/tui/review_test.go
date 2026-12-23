@@ -20,7 +20,12 @@ var allowReview = menu.Question{Key: menu.ReviewKey, Kind: menu.Review, Title: "
 // removalReview is a review of a host to remove, which takes something away.
 var removalReview = menu.Question{Key: menu.ReviewKey, Kind: menu.Review, Title: "Remove " + fixture.Host + "?", Rows: []menu.Row{
 	{Label: "Host", Value: fixture.Host},
-}, Action: menu.Action{Verb: "Remove", Note: "takes the host off the firewall", Removes: true}}
+}, Action: menu.Action{Verb: "Remove", Note: "takes the host off the firewall"}}
+
+// projectRemoval is a review of a project to remove, which loses data and asks for the name typed back.
+var projectRemoval = menu.Question{Key: menu.ReviewKey, Kind: menu.Review, Title: "Remove " + fixture.Repo + "?", Rows: []menu.Row{
+	{Label: "Project", Value: fixture.Repo},
+}, Action: menu.Action{Verb: "Remove", Note: "deletes the folder", Typed: fixture.Repo}}
 
 // A review draws each value on its own row with its label and its state, then its action with the line that says
 // what it does, the action pointed at.
@@ -55,15 +60,15 @@ func TestReviewEditsTheHighlightedRow(t *testing.T) {
 	}
 }
 
-// Enter on a row the flow fixes stays on the review.
-func TestReviewKeepsAFixedRow(t *testing.T) {
+// The cursor passes over a row the flow fixes, so Enter edits the row above it.
+func TestReviewPassesOverAFixedRow(t *testing.T) {
 	r := newReview(allowReview)
 
 	_, got := press(r, up, up, up, enter)
 
-	// Require the review still asking
-	if got.outcome != open {
-		t.Errorf("enter on the host = %+v, want the review still asking", got)
+	// Require the ports edited, the host passed over
+	if got.outcome != editRow || got.values[0] != "ports" {
+		t.Errorf("enter after three ups = %+v, want an edit of the ports", got)
 	}
 }
 
@@ -80,15 +85,61 @@ func TestReviewTakesItsActionByItsKeyAndOnItsRow(t *testing.T) {
 	}
 }
 
-// A removal starts off its action, on the row that names what goes, so Enter alone takes nothing away.
-func TestReviewStartsARemovalOffItsAction(t *testing.T) {
+// A removal shows its rows read-only with the cursor on its verb, so Enter takes it from the start.
+func TestReviewKeepsARemovalsRowsReadOnly(t *testing.T) {
 	r := newReview(removalReview)
 
-	_, got := press(r, enter)
+	moved, got := press(r, up, enter)
 
-	// Require the review still asking with the cursor on what goes
-	if got.outcome != open || !strings.HasPrefix(stripped(r.View(usualWidth, paneLines)), "❯ Host") {
-		t.Errorf("enter = %+v on\n%s\nwant the review still asking on the host", got, stripped(r.View(usualWidth, paneLines)))
+	// Require the rows unpointed and the removal taken
+	if view := stripped(moved.View(usualWidth, paneLines)); got.outcome != answered || !strings.HasPrefix(view, "  Host") {
+		t.Errorf("enter = %+v on\n%s\nwant the removal taken from its verb", got, view)
+	}
+}
+
+// A removal that loses data holds its verb until the name typed back matches.
+func TestReviewHoldsARemovalUntilTheNameMatches(t *testing.T) {
+	r := newReview(projectRemoval)
+
+	_, got := press(r, append(typed(fixture.OtherRepo), enter)...)
+
+	// Require the review still asking
+	if got.outcome != open {
+		t.Errorf("enter on %s = %+v, want the review still asking", fixture.OtherRepo, got)
+	}
+}
+
+// A removal that loses data takes its verb on Enter once the name typed back matches, handing the name on.
+func TestReviewTakesARemovalOnceTheNameMatches(t *testing.T) {
+	r := newReview(projectRemoval)
+
+	_, got := press(r, append(typed(fixture.Repo), enter)...)
+
+	// Require the removal taken with the name
+	if got.outcome != answered || len(got.values) != 2 || got.values[1] != fixture.Repo {
+		t.Errorf("enter on %s = %+v, want the removal with the name", fixture.Repo, got)
+	}
+}
+
+// A removal that loses data types its verb's key into the name, as the name takes every letter.
+func TestReviewTypesTheVerbsKeyIntoTheName(t *testing.T) {
+	r := newReview(projectRemoval)
+
+	f, got := press(r, typed("r")...)
+
+	// Require the letter typed and nothing taken
+	if got.outcome != open || !strings.Contains(stripped(f.View(usualWidth, paneLines)), "Name      r") {
+		t.Errorf("r = %+v on\n%s\nwant the letter in the name", got, stripped(f.View(usualWidth, paneLines)))
+	}
+}
+
+// A removal that loses data names Enter as taking its verb, and Esc.
+func TestReviewNamesTheKeysOfATypedRemoval(t *testing.T) {
+	got := footer(usualWidth, newReview(projectRemoval).Keys())
+
+	// Require Enter and Esc alone
+	if want := "enter remove · esc back"; stripped(got) != want {
+		t.Errorf("hints = %q, want %q", stripped(got), want)
 	}
 }
 
@@ -146,16 +197,17 @@ func TestFlowReviewRunsTheChangeOnItsAction(t *testing.T) {
 	}
 }
 
-// A review's action reads in the trail by its verb.
-func TestFlowReviewNamesItsActionInTheTrail(t *testing.T) {
+// The trail stops at the action, the answers left to the review's rows, on the review and after it alike.
+func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 	m, _ = drive(m, reviewing...)
+	onReview := stripped(m.trail())
 
 	m, _ = drive(m, typed("a")...)
 
-	// Require the trail to end in the verb
-	if crumbs := m.crumbs(); crumbs[len(crumbs)-1] != "Allow" {
-		t.Errorf("trail = %v, want it to end in Allow", crumbs)
+	// Require the trail of the action on both screens
+	if want := "home / firewall / Allow a host"; onReview != want || stripped(m.trail()) != want {
+		t.Errorf("trail = %q then %q, want %q", onReview, stripped(m.trail()), want)
 	}
 }
 
