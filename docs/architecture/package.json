@@ -3,11 +3,11 @@
   "private": true,
   "description": "The Node packages that draw the architecture pictures and the LikeC4 exports from model.yaml and views, installed from the lockfile beside this file.",
   "scripts": {
-    "draw": "elements architecture . pictures && elements likec4 --mode light . likec4/light && elements likec4 --mode dark . likec4/dark",
+    "draw": "elements architecture . pictures && elements likec4 . likec4",
     "validate": "likec4 validate --max-warnings 0 likec4/light && likec4 validate --max-warnings 0 likec4/dark"
   },
   "devDependencies": {
-    "@agentic-software-engineers/elements": "0.5.7",
+    "@agentic-software-engineers/elements": "0.6.0",
     "likec4": "1.62.0"
   }
 }

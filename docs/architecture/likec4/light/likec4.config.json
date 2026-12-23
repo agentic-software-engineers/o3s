@@ -90,7 +90,7 @@
       }
     },
     "customCss": [
-      "likec4.css"
+      "../likec4.css"
     ]
   }
 }
