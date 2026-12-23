@@ -2,7 +2,7 @@
 
 
 ~/o3s
-
+home
 
 What do you want to do?
 ❯ init     make this folder a home
@@ -14,7 +14,7 @@ What do you want to do?
 
 
 ~/o3s
-init
+home / init
 
 Name
 The name the home goes by. It starts as this folder's name.
@@ -26,7 +26,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-init / dev
+home / init / dev
 
 Where does the home run?
 ❯ VM home   recommended
@@ -41,7 +41,7 @@ Where does the home run?
 
 
 ~/o3s
-init / dev / VM home
+home / init / dev / VM home
 
 Creates the o3s home dev, inside its own VM
 Apply?
@@ -54,7 +54,7 @@ Apply?
 
 
 ~/o3s
-init / dev / Process home
+home / init / dev / Process home
 
 Creates the o3s home dev, on this machine's kernel
 Apply?
@@ -67,7 +67,7 @@ Apply?
 
 
 ~/o3s
-secret
+home / secret
 
 Values the proxy injects. The cage never sees them.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -84,7 +84,7 @@ Values the proxy injects. The cage never sees them.
 
 
 ~/o3s
-secret / Add a secret
+home / secret / Add a secret
 
 Name
 An uppercase env name, the way the proxy reads it.
@@ -97,7 +97,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-secret / Add a secret / NEW_TOKEN
+home / secret / Add a secret / NEW_TOKEN
 
 Value for NEW_TOKEN
 ❯
@@ -108,7 +108,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-secret / EXAMPLE_TOKEN
+home / secret / EXAMPLE_TOKEN
 
 EXAMPLE_TOKEN
 
@@ -124,7 +124,7 @@ EXAMPLE_TOKEN
 
 
 ~/o3s
-secret / EXAMPLE_TOKEN / Set a value
+home / secret / EXAMPLE_TOKEN / Set a value
 
 Value for EXAMPLE_TOKEN
 ❯
@@ -135,7 +135,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-secret / OTHER_TOKEN
+home / secret / OTHER_TOKEN
 
 OTHER_TOKEN
 
@@ -152,7 +152,7 @@ OTHER_TOKEN
 
 
 ~/o3s
-secret / OTHER_TOKEN / Replace the value
+home / secret / OTHER_TOKEN / Replace the value
 
 Value for OTHER_TOKEN
 ❯
@@ -163,7 +163,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-secret / OTHER_TOKEN / Replace the value / ***
+home / secret / OTHER_TOKEN / Replace the value / ***
 
 ~ OTHER_TOKEN: value replaced
 
@@ -178,7 +178,7 @@ Apply?
 
 
 ~/o3s
-secret / OTHER_TOKEN / Remove
+home / secret / OTHER_TOKEN / Remove
 
 - OTHER_TOKEN
 

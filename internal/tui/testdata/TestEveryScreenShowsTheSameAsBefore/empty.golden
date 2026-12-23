@@ -2,7 +2,7 @@
 
 
 ~/o3s
-
+home
 
 What do you want to do?
 ❯ cage       VM, stack and cage · stopped
@@ -18,7 +18,7 @@ What do you want to do?
 
 
 ~/o3s
-feature
+home / feature
 
 Feature   Installed    Discover    Stores
 
@@ -32,7 +32,7 @@ No features yet. Mark the ones you want on the Discover tab.
 
 
 ~/o3s
-firewall
+home / firewall
 
 The cage reaches only these hosts.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -183,7 +183,7 @@ Secret the proxy injects
 
 
 ~/o3s
-project
+home / project
 
 Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -199,7 +199,7 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 
 
 ~/o3s
-secret
+home / secret
 
 Values the proxy injects. The cage never sees them.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -214,7 +214,7 @@ Values the proxy injects. The cage never sees them.
 
 
 ~/o3s
-update
+home / update
 
 Newer versions, all chosen.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -230,7 +230,7 @@ Newer versions, all chosen.
 
 
 ~/o3s
-update / 2 marked
+home / update / 2 marked
 
 ~ cli   1.0.0 -> 2.0.0
 ~ stack   1 file, 2 images
@@ -246,7 +246,7 @@ Apply?
 
 
 ~/o3s
-update / unmarks 1
+home / update / unmarks 1
 
 ~ stack   1 file, 2 images
 
@@ -261,7 +261,7 @@ Apply?
 
 
 ~/o3s
-update / unmarks 1
+home / update / unmarks 1
 
 ~ cli   1.0.0 -> 2.0.0
 

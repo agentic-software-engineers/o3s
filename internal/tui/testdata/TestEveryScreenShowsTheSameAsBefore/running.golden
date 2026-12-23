@@ -2,7 +2,7 @@
 
 
 ~/o3s
-
+home
 
 What do you want to do?
 ❯ cage       VM, stack and cage · running
@@ -18,7 +18,7 @@ What do you want to do?
 
 
 ~/o3s
-cage
+home / cage
 
 Cage
 
@@ -36,7 +36,7 @@ Cage
 
 
 ~/o3s
-cage / Remove
+home / cage / Remove
 
 - the stack's containers
 = the home's files and the projects volume stay
@@ -52,7 +52,7 @@ Apply?
 
 
 ~/o3s
-feature
+home / feature
 
 Feature   Installed    Discover    Stores
 
@@ -70,7 +70,7 @@ Installed in this order on every rebuild. Pick one up with m to move it.
 
 
 ~/o3s
-feature / Installed / tool
+home / feature / Installed / tool
 
 tool
 
@@ -89,7 +89,7 @@ tool
 
 
 ~/o3s
-feature / Installed / tool / Configure options
+home / feature / Installed / tool / Configure options
 
 Changes apply on the next rebuild.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -107,7 +107,7 @@ Changes apply on the next rebuild.
 
 
 ~/o3s
-feature / Installed / tool / Configure options / debug
+home / feature / Installed / tool / Configure options / debug
 
 debug
 Log every step
@@ -120,7 +120,7 @@ Log every step
 
 
 ~/o3s
-feature / Installed / tool / Configure options / mode
+home / feature / Installed / tool / Configure options / mode
 
 mode
 How strict the tool is
@@ -133,7 +133,7 @@ How strict the tool is
 
 
 ~/o3s
-feature / Installed / tool / Configure options / version
+home / feature / Installed / tool / Configure options / version
 
 version
 The version to install
@@ -146,7 +146,7 @@ tab complete · enter continue · esc cancel
 
 
 ~/o3s
-feature / Installed / tool / Remove
+home / feature / Installed / tool / Remove
 
 - registry.example.com/features/tool
 - example.org:443
@@ -162,7 +162,7 @@ Apply?
 
 
 ~/o3s
-feature / Installed / other
+home / feature / Installed / other
 
 other
 
@@ -178,7 +178,7 @@ other
 
 
 ~/o3s
-feature / Installed / other / Remove
+home / feature / Installed / other / Remove
 
 - registry.example.com/features/other
 - example.org:443
@@ -194,7 +194,7 @@ Apply?
 
 
 ~/o3s
-feature / Discover / unmarks 1
+home / feature / Discover / unmarks 1
 
 - registry.example.com/features/other
 - example.org:443
@@ -210,7 +210,7 @@ Apply?
 
 
 ~/o3s
-feature / Discover / unmarks 1
+home / feature / Discover / unmarks 1
 
 - registry.example.com/features/tool
 - example.org:443
@@ -226,7 +226,7 @@ Apply?
 
 
 ~/o3s
-feature / Discover / unmarks 2
+home / feature / Discover / unmarks 2
 
 - registry.example.com/features/tool
 - example.org:443
@@ -244,7 +244,7 @@ Apply?
 
 
 ~/o3s
-feature / Stores / Add a store
+home / feature / Stores / Add a store
 
 Store
 A registry path that holds dev container features.
@@ -257,7 +257,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-feature / Stores / registry.example.com/features
+home / feature / Stores / registry.example.com/features
 
 registry.example.com/features
 
@@ -273,7 +273,7 @@ registry.example.com/features
 
 
 ~/o3s
-feature / Stores / registry.example.com/features / Remove
+home / feature / Stores / registry.example.com/features / Remove
 
 - registry.example.com/features
 
@@ -288,7 +288,7 @@ Apply?
 
 
 ~/o3s
-firewall
+home / firewall
 
 The cage reaches only these hosts.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -307,7 +307,7 @@ The cage reaches only these hosts.
 
 
 ~/o3s
-firewall / prune expired
+home / firewall / prune expired
 
 - example.net   expired Jan 1 00:00
 
@@ -322,7 +322,7 @@ Apply?
 
 
 ~/o3s
-firewall / Allow a host
+home / firewall / Allow a host
 
 Hosts
 A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by
@@ -336,7 +336,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / Allow a host / new.example.net *.example.org
+home / firewall / Allow a host / new.example.net *.example.org
 
 Ports
 ❯ 1. 443           HTTPS (recommended)
@@ -349,7 +349,7 @@ Ports
 
 
 ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 443
+…e / firewall / Allow a host / new.example.net *.example.org / 443
 
 For how long
 ❯ 1. For good
@@ -709,7 +709,7 @@ Apply?
 
 
 ~/o3s
-firewall / Allow a host / new.example.net *.example.org / 22, 443
+…firewall / Allow a host / new.example.net *.example.org / 22, 443
 
 For how long
 ❯ 1. For good
@@ -767,7 +767,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.com
+home / firewall / example.com
 
 example.com
 
@@ -788,7 +788,7 @@ example.com
 
 
 ~/o3s
-firewall / example.com / Change ports
+home / firewall / example.com / Change ports
 
 Ports
 ❯ 1. 443           HTTPS (recommended)
@@ -801,7 +801,7 @@ Ports
 
 
 ~/o3s
-firewall / example.com / Change ports / 443
+home / firewall / example.com / Change ports / 443
 
 ~ example.com:443
 
@@ -816,7 +816,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change ports / 22, 443
+home / firewall / example.com / Change ports / 22, 443
 
 ~ example.com:22,443
 
@@ -831,7 +831,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change ports / Type ports
+home / firewall / example.com / Change ports / Type ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
@@ -844,7 +844,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.com / Set an end time
+home / firewall / example.com / Set an end time
 
 For how long
 ❯ 1. For good
@@ -859,7 +859,7 @@ For how long
 
 
 ~/o3s
-firewall / example.com / Set an end time / For good
+home / firewall / example.com / Set an end time / For good
 
 ~ example.com:22,443   open for good
 
@@ -874,7 +874,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Set an end time / 1 hour
+home / firewall / example.com / Set an end time / 1 hour
 
 ~ example.com:22,443   closes at 16:04
 
@@ -889,7 +889,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Set an end time / 8 hours
+home / firewall / example.com / Set an end time / 8 hours
 
 ~ example.com:22,443   closes at 23:04
 
@@ -904,7 +904,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Set an end time / 1 day
+home / firewall / example.com / Set an end time / 1 day
 
 ~ example.com:22,443   closes at Jan 3 15:04
 
@@ -919,7 +919,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Set an end time / Type a duration
+home / firewall / example.com / Set an end time / Type a duration
 
 For how long
 Seconds alone, or a duration.
@@ -932,7 +932,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.com / Set an end time / 90m
+home / firewall / example.com / Set an end time / 90m
 
 ~ example.com:22,443   closes at 16:34
 
@@ -947,7 +947,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret
+home / firewall / example.com / Change secret
 
 Secret the proxy injects
 ❯ 1. None
@@ -961,7 +961,7 @@ Secret the proxy injects
 
 
 ~/o3s
-firewall / example.com / Change secret / None
+home / firewall / example.com / Change secret / None
 
 ~ example.com:22,443   no secret
 
@@ -976,7 +976,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret / EXAMPLE_TOKEN
+home / firewall / example.com / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -991,7 +991,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.com / Change secret / EXAMPLE_TOKEN / header
+…/ firewall / example.com / Change secret / EXAMPLE_TOKEN / header
 
 ~ example.com:22,443   EXAMPLE_TOKEN in header
 
@@ -1006,7 +1006,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret / EXAMPLE_TOKEN / query
+… / firewall / example.com / Change secret / EXAMPLE_TOKEN / query
 
 ~ example.com:22,443   EXAMPLE_TOKEN in query
 
@@ -1021,7 +1021,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret / EXAMPLE_TOKEN / body
+…e / firewall / example.com / Change secret / EXAMPLE_TOKEN / body
 
 ~ example.com:22,443   EXAMPLE_TOKEN in body
 
@@ -1036,7 +1036,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret / EXAMPLE_TOKEN / cert
+…e / firewall / example.com / Change secret / EXAMPLE_TOKEN / cert
 
 ~ example.com:22,443   EXAMPLE_TOKEN as the client certificate
 
@@ -1066,7 +1066,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret / OTHER_TOKEN
+home / firewall / example.com / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -1081,7 +1081,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.com / Change secret / OTHER_TOKEN / header
+…e / firewall / example.com / Change secret / OTHER_TOKEN / header
 
 ~ example.com:22,443   OTHER_TOKEN in header
 
@@ -1096,7 +1096,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Change secret / New secret
+home / firewall / example.com / Change secret / New secret
 
 Secret name
 An uppercase env name, the way the proxy reads it.
@@ -1109,7 +1109,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.com / Change secret / NEW_TOKEN
+home / firewall / example.com / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
 Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
@@ -1121,7 +1121,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.com / Change secret / NEW_TOKEN / ***
+home / firewall / example.com / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
@@ -1136,7 +1136,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.com / Change secret / NEW_TOKEN / *** / header
+…firewall / example.com / Change secret / NEW_TOKEN / *** / header
 
 ~ example.com:22,443   NEW_TOKEN in header
 
@@ -1151,7 +1151,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.com / Remove
+home / firewall / example.com / Remove
 
 - example.com:22,443
 
@@ -1166,7 +1166,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com
+home / firewall / api.example.com
 
 api.example.com
 
@@ -1187,7 +1187,7 @@ api.example.com
 
 
 ~/o3s
-firewall / api.example.com / Change ports
+home / firewall / api.example.com / Change ports
 
 Ports
 ❯ 1. 443           HTTPS (recommended)
@@ -1200,7 +1200,7 @@ Ports
 
 
 ~/o3s
-firewall / api.example.com / Change ports / 443
+home / firewall / api.example.com / Change ports / 443
 
 ~ api.example.com:443
 
@@ -1215,7 +1215,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change ports / 22, 443
+home / firewall / api.example.com / Change ports / 22, 443
 
 ~ api.example.com:22,443
 
@@ -1230,7 +1230,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change ports / Type ports
+home / firewall / api.example.com / Change ports / Type ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
@@ -1243,7 +1243,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / api.example.com / Set an end time
+home / firewall / api.example.com / Set an end time
 
 For how long
 ❯ 1. For good
@@ -1258,7 +1258,7 @@ For how long
 
 
 ~/o3s
-firewall / api.example.com / Set an end time / For good
+home / firewall / api.example.com / Set an end time / For good
 
 ~ api.example.com:443   open for good
 
@@ -1273,7 +1273,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Set an end time / 1 hour
+home / firewall / api.example.com / Set an end time / 1 hour
 
 ~ api.example.com:443   closes at 16:04
 
@@ -1288,7 +1288,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Set an end time / 8 hours
+home / firewall / api.example.com / Set an end time / 8 hours
 
 ~ api.example.com:443   closes at 23:04
 
@@ -1303,7 +1303,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Set an end time / 1 day
+home / firewall / api.example.com / Set an end time / 1 day
 
 ~ api.example.com:443   closes at Jan 3 15:04
 
@@ -1318,7 +1318,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Set an end time / Type a duration
+… / firewall / api.example.com / Set an end time / Type a duration
 
 For how long
 Seconds alone, or a duration.
@@ -1331,7 +1331,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / api.example.com / Set an end time / 90m
+home / firewall / api.example.com / Set an end time / 90m
 
 ~ api.example.com:443   closes at 16:34
 
@@ -1346,7 +1346,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret
+home / firewall / api.example.com / Change secret
 
 Secret the proxy injects
 ❯ 1. None
@@ -1360,7 +1360,7 @@ Secret the proxy injects
 
 
 ~/o3s
-firewall / api.example.com / Change secret / None
+home / firewall / api.example.com / Change secret / None
 
 ~ api.example.com:443   no secret
 
@@ -1375,7 +1375,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret / EXAMPLE_TOKEN
+home / firewall / api.example.com / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -1405,7 +1405,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret / EXAMPLE_TOKEN / query
+…irewall / api.example.com / Change secret / EXAMPLE_TOKEN / query
 
 ~ api.example.com:443   EXAMPLE_TOKEN in query
 
@@ -1420,7 +1420,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret / EXAMPLE_TOKEN / body
+…firewall / api.example.com / Change secret / EXAMPLE_TOKEN / body
 
 ~ api.example.com:443   EXAMPLE_TOKEN in body
 
@@ -1435,7 +1435,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret / EXAMPLE_TOKEN / cert
+…firewall / api.example.com / Change secret / EXAMPLE_TOKEN / cert
 
 ~ api.example.com:443   EXAMPLE_TOKEN as the client certificate
 
@@ -1465,7 +1465,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret / OTHER_TOKEN
+home / firewall / api.example.com / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -1480,7 +1480,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / api.example.com / Change secret / OTHER_TOKEN / header
+…firewall / api.example.com / Change secret / OTHER_TOKEN / header
 
 ~ api.example.com:443   OTHER_TOKEN in header
 
@@ -1495,7 +1495,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Change secret / New secret
+home / firewall / api.example.com / Change secret / New secret
 
 Secret name
 An uppercase env name, the way the proxy reads it.
@@ -1508,7 +1508,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / api.example.com / Change secret / NEW_TOKEN
+home / firewall / api.example.com / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
 Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
@@ -1520,7 +1520,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / api.example.com / Change secret / NEW_TOKEN / ***
+…me / firewall / api.example.com / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
@@ -1550,7 +1550,7 @@ Apply?
 
 
 ~/o3s
-firewall / api.example.com / Remove
+home / firewall / api.example.com / Remove
 
 - api.example.com:443, EXAMPLE_TOKEN stops being injected
 
@@ -1565,7 +1565,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net
+home / firewall / example.net
 
 example.net
 
@@ -1586,7 +1586,7 @@ example.net
 
 
 ~/o3s
-firewall / example.net / Change ports
+home / firewall / example.net / Change ports
 
 Ports
 ❯ 1. 443           HTTPS (recommended)
@@ -1599,7 +1599,7 @@ Ports
 
 
 ~/o3s
-firewall / example.net / Change ports / 443
+home / firewall / example.net / Change ports / 443
 
 ~ example.net:443
 
@@ -1614,7 +1614,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change ports / 22, 443
+home / firewall / example.net / Change ports / 22, 443
 
 ~ example.net:22,443
 
@@ -1629,7 +1629,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change ports / Type ports
+home / firewall / example.net / Change ports / Type ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
@@ -1642,7 +1642,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.net / Set an end time
+home / firewall / example.net / Set an end time
 
 For how long
 ❯ 1. For good
@@ -1657,7 +1657,7 @@ For how long
 
 
 ~/o3s
-firewall / example.net / Set an end time / For good
+home / firewall / example.net / Set an end time / For good
 
 ~ example.net:443   open for good
 
@@ -1672,7 +1672,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Set an end time / 1 hour
+home / firewall / example.net / Set an end time / 1 hour
 
 ~ example.net:443   closes at 16:04
 
@@ -1687,7 +1687,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Set an end time / 8 hours
+home / firewall / example.net / Set an end time / 8 hours
 
 ~ example.net:443   closes at 23:04
 
@@ -1702,7 +1702,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Set an end time / 1 day
+home / firewall / example.net / Set an end time / 1 day
 
 ~ example.net:443   closes at Jan 3 15:04
 
@@ -1717,7 +1717,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Set an end time / Type a duration
+home / firewall / example.net / Set an end time / Type a duration
 
 For how long
 Seconds alone, or a duration.
@@ -1730,7 +1730,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.net / Set an end time / 90m
+home / firewall / example.net / Set an end time / 90m
 
 ~ example.net:443   closes at 16:34
 
@@ -1745,7 +1745,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret
+home / firewall / example.net / Change secret
 
 Secret the proxy injects
 ❯ 1. None
@@ -1759,7 +1759,7 @@ Secret the proxy injects
 
 
 ~/o3s
-firewall / example.net / Change secret / None
+home / firewall / example.net / Change secret / None
 
 ~ example.net:443   no secret
 
@@ -1774,7 +1774,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret / EXAMPLE_TOKEN
+home / firewall / example.net / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -1789,7 +1789,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.net / Change secret / EXAMPLE_TOKEN / header
+…/ firewall / example.net / Change secret / EXAMPLE_TOKEN / header
 
 ~ example.net:443   EXAMPLE_TOKEN in header
 
@@ -1804,7 +1804,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret / EXAMPLE_TOKEN / query
+… / firewall / example.net / Change secret / EXAMPLE_TOKEN / query
 
 ~ example.net:443   EXAMPLE_TOKEN in query
 
@@ -1819,7 +1819,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret / EXAMPLE_TOKEN / body
+…e / firewall / example.net / Change secret / EXAMPLE_TOKEN / body
 
 ~ example.net:443   EXAMPLE_TOKEN in body
 
@@ -1834,7 +1834,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret / EXAMPLE_TOKEN / cert
+…e / firewall / example.net / Change secret / EXAMPLE_TOKEN / cert
 
 ~ example.net:443   EXAMPLE_TOKEN as the client certificate
 
@@ -1864,7 +1864,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret / OTHER_TOKEN
+home / firewall / example.net / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -1879,7 +1879,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.net / Change secret / OTHER_TOKEN / header
+…e / firewall / example.net / Change secret / OTHER_TOKEN / header
 
 ~ example.net:443   OTHER_TOKEN in header
 
@@ -1894,7 +1894,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Change secret / New secret
+home / firewall / example.net / Change secret / New secret
 
 Secret name
 An uppercase env name, the way the proxy reads it.
@@ -1907,7 +1907,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.net / Change secret / NEW_TOKEN
+home / firewall / example.net / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
 Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
@@ -1919,7 +1919,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.net / Change secret / NEW_TOKEN / ***
+home / firewall / example.net / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
@@ -1934,7 +1934,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.net / Change secret / NEW_TOKEN / *** / header
+…firewall / example.net / Change secret / NEW_TOKEN / *** / header
 
 ~ example.net:443   NEW_TOKEN in header
 
@@ -1949,7 +1949,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.net / Remove
+home / firewall / example.net / Remove
 
 - example.net:443
 
@@ -1964,7 +1964,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org
+home / firewall / example.org
 
 example.org
 
@@ -1984,7 +1984,7 @@ example.org
 
 
 ~/o3s
-firewall / example.org / Change ports
+home / firewall / example.org / Change ports
 
 Ports
 ❯ 1. 443           HTTPS (recommended)
@@ -1997,7 +1997,7 @@ Ports
 
 
 ~/o3s
-firewall / example.org / Change ports / 443
+home / firewall / example.org / Change ports / 443
 
 ~ example.org:443
 
@@ -2012,7 +2012,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change ports / 22, 443
+home / firewall / example.org / Change ports / 22, 443
 
 ~ example.org:22,443
 
@@ -2027,7 +2027,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change ports / Type ports
+home / firewall / example.org / Change ports / Type ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
@@ -2040,7 +2040,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.org / Set an end time
+home / firewall / example.org / Set an end time
 
 For how long
 ❯ 1. For good
@@ -2055,7 +2055,7 @@ For how long
 
 
 ~/o3s
-firewall / example.org / Set an end time / For good
+home / firewall / example.org / Set an end time / For good
 
 ~ example.org:443   open for good
 
@@ -2070,7 +2070,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Set an end time / 1 hour
+home / firewall / example.org / Set an end time / 1 hour
 
 ~ example.org:443   closes at 16:04
 
@@ -2085,7 +2085,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Set an end time / 8 hours
+home / firewall / example.org / Set an end time / 8 hours
 
 ~ example.org:443   closes at 23:04
 
@@ -2100,7 +2100,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Set an end time / 1 day
+home / firewall / example.org / Set an end time / 1 day
 
 ~ example.org:443   closes at Jan 3 15:04
 
@@ -2115,7 +2115,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Set an end time / Type a duration
+home / firewall / example.org / Set an end time / Type a duration
 
 For how long
 Seconds alone, or a duration.
@@ -2128,7 +2128,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.org / Set an end time / 90m
+home / firewall / example.org / Set an end time / 90m
 
 ~ example.org:443   closes at 16:34
 
@@ -2143,7 +2143,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret
+home / firewall / example.org / Change secret
 
 Secret the proxy injects
 ❯ 1. None
@@ -2157,7 +2157,7 @@ Secret the proxy injects
 
 
 ~/o3s
-firewall / example.org / Change secret / None
+home / firewall / example.org / Change secret / None
 
 ~ example.org:443   no secret
 
@@ -2172,7 +2172,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret / EXAMPLE_TOKEN
+home / firewall / example.org / Change secret / EXAMPLE_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -2187,7 +2187,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.org / Change secret / EXAMPLE_TOKEN / header
+…/ firewall / example.org / Change secret / EXAMPLE_TOKEN / header
 
 ~ example.org:443   EXAMPLE_TOKEN in header
 
@@ -2202,7 +2202,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret / EXAMPLE_TOKEN / query
+… / firewall / example.org / Change secret / EXAMPLE_TOKEN / query
 
 ~ example.org:443   EXAMPLE_TOKEN in query
 
@@ -2217,7 +2217,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret / EXAMPLE_TOKEN / body
+…e / firewall / example.org / Change secret / EXAMPLE_TOKEN / body
 
 ~ example.org:443   EXAMPLE_TOKEN in body
 
@@ -2232,7 +2232,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret / EXAMPLE_TOKEN / cert
+…e / firewall / example.org / Change secret / EXAMPLE_TOKEN / cert
 
 ~ example.org:443   EXAMPLE_TOKEN as the client certificate
 
@@ -2262,7 +2262,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret / OTHER_TOKEN
+home / firewall / example.org / Change secret / OTHER_TOKEN
 
 Where the secret goes
 ❯ [x] header
@@ -2277,7 +2277,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.org / Change secret / OTHER_TOKEN / header
+…e / firewall / example.org / Change secret / OTHER_TOKEN / header
 
 ~ example.org:443   OTHER_TOKEN in header
 
@@ -2292,7 +2292,7 @@ Apply?
 
 
 ~/o3s
-firewall / example.org / Change secret / New secret
+home / firewall / example.org / Change secret / New secret
 
 Secret name
 An uppercase env name, the way the proxy reads it.
@@ -2305,7 +2305,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.org / Change secret / NEW_TOKEN
+home / firewall / example.org / Change secret / NEW_TOKEN
 
 Value for NEW_TOKEN
 Empty leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it later.
@@ -2317,7 +2317,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-firewall / example.org / Change secret / NEW_TOKEN / ***
+home / firewall / example.org / Change secret / NEW_TOKEN / ***
 
 Where the secret goes
 ❯ [x] header
@@ -2332,7 +2332,7 @@ Where the secret goes
 
 
 ~/o3s
-firewall / example.org / Change secret / NEW_TOKEN / *** / header
+…firewall / example.org / Change secret / NEW_TOKEN / *** / header
 
 ~ example.org:443   NEW_TOKEN in header
 
@@ -2347,7 +2347,7 @@ Apply?
 
 
 ~/o3s
-project
+home / project
 
 Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -2364,7 +2364,7 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 
 
 ~/o3s
-project / Add a project
+home / project / Add a project
 
 Repositories
 owner/repo, host/owner/repo or a git URL. Several, separated by spaces.
@@ -2377,7 +2377,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-project / Add a project / git.example/example/app
+home / project / Add a project / git.example/example/app
 
 + git.example:22
 
@@ -2392,7 +2392,7 @@ Apply?
 
 
 ~/o3s
-project / Create a project
+home / project / Create a project
 
 Repository
 owner/repo or host/owner/repo for the new, empty repository.
@@ -2405,7 +2405,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-project / example/app
+home / project / example/app
 
 git.example/example/app
 
@@ -2420,7 +2420,7 @@ git.example/example/app
 
 
 ~/o3s
-project / example/app / Remove
+home / project / example/app / Remove
 
 Type example/app to confirm
 Deletes projects/git.example/example/app with every uncommitted change, and
@@ -2433,7 +2433,7 @@ enter continue · esc cancel
 
 
 ~/o3s
-secret
+home / secret
 
 Values the proxy injects. The cage never sees them.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -2450,7 +2450,7 @@ Values the proxy injects. The cage never sees them.
 
 
 ~/o3s
-secret / Add a secret / NEW_TOKEN / ***
+home / secret / Add a secret / NEW_TOKEN / ***
 
 Bind NEW_TOKEN to a host?
 ❯ 1. Yes, choose a host…
@@ -2462,7 +2462,7 @@ Bind NEW_TOKEN to a host?
 
 
 ~/o3s
-secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host
+…me / secret / Add a secret / NEW_TOKEN / *** / Yes, choose a host
 
 Host
 ❯ example.com
@@ -2656,7 +2656,7 @@ Apply?
 
 
 ~/o3s
-secret / EXAMPLE_TOKEN
+home / secret / EXAMPLE_TOKEN
 
 EXAMPLE_TOKEN
 
@@ -2672,7 +2672,7 @@ EXAMPLE_TOKEN
 
 
 ~/o3s
-update
+home / update
 
 Newer versions, all chosen.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -2689,7 +2689,7 @@ Newer versions, all chosen.
 
 
 ~/o3s
-update / 3 marked
+home / update / 3 marked
 
 ~ cli   1.0.0 -> 2.0.0
 ~ stack   1 file, 2 images
@@ -2706,7 +2706,7 @@ Apply?
 
 
 ~/o3s
-update / unmarks 1
+home / update / unmarks 1
 
 ~ stack   1 file, 2 images
 ~ tool   1 -> 2
@@ -2722,7 +2722,7 @@ Apply?
 
 
 ~/o3s
-update / unmarks 1
+home / update / unmarks 1
 
 ~ cli   1.0.0 -> 2.0.0
 ~ tool   1 -> 2
@@ -2738,7 +2738,7 @@ Apply?
 
 
 ~/o3s
-update / unmarks 1
+home / update / unmarks 1
 
 ~ cli   1.0.0 -> 2.0.0
 ~ stack   1 file, 2 images
