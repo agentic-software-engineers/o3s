@@ -3,13 +3,17 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // newAutostart builds the commands that have the home start at boot, and leave its start to the user again.
@@ -110,7 +114,8 @@ func bootStart(r homes.Record) func(context.Context) error {
 }
 
 // startHome starts a home's VM and the cage there for a home in its VM, and its cage on this machine otherwise, each
-// kept to the cage the home's stack as it stands made.
+// kept to the cage the home's stack as it stands made. An engine or a hypervisor that stays out of reach yet marks the
+// start as one to try again.
 func startHome(cmd *cobra.Command, r homes.Record) error {
 	// Start the VM of a home that lives in one, and the cage there
 	if r.Driven() {
@@ -119,7 +124,19 @@ func startHome(cmd *cobra.Command, r homes.Record) error {
 		if err != nil {
 			return err
 		}
+		// Mark a hypervisor whose needs the machine meets later in its boot
+		if err := vm.Check(m.d); err != nil {
+			return fmt.Errorf("%w: %w", hostd.ErrNotReady, err)
+		}
+		// Mark a VM whose driver stays silent
+		if _, err := m.d.Status(cmd.Context(), m.name); err != nil {
+			return fmt.Errorf("%w: %w", hostd.ErrNotReady, err)
+		}
 		return m.resume(cmd)
+	}
+	// Mark an engine that stays out of reach yet, apart from one too old for the stack
+	if err := host.CheckEngine(cmd.Context()); err != nil && !errors.Is(err, host.ErrOldEngine) {
+		return fmt.Errorf("%w: %w", hostd.ErrNotReady, err)
 	}
 	return startCage(cmd, r, true)
 }
