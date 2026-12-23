@@ -830,9 +830,11 @@ func newModel(cfg Config) model {
 	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
-// working says that the app works, beside the spinner that turns while it does.
+// working says that the app works, beside the spinner that turns in the accent text while it does.
 func (m model) working() string {
-	return m.spin.View() + dim.Render("Working…")
+	spin := m.spin
+	spin.Style = accentText(m.dark)
+	return spin.View() + dim.Render("Working…")
 }
 
 // page is what the screen shows in the frame's slots in the state the app is in.
