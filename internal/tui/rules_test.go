@@ -34,16 +34,7 @@ var instant = map[string]string{
 
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
-var knownBreaks = map[string]string{
-	"key hints: enter back to cage":     "the done screen's keys wait for the design of the done screen",
-	"key hints: enter back to feature":  "the done screen's keys wait for the design of the done screen",
-	"key hints: enter back to firewall": "the done screen's keys wait for the design of the done screen",
-	"key hints: enter back to init":     "the done screen's keys wait for the design of the done screen",
-	"key hints: enter back to project":  "the done screen's keys wait for the design of the done screen",
-	"key hints: enter back to secret":   "the done screen's keys wait for the design of the done screen",
-	"key hints: enter back to update":   "the done screen's keys wait for the design of the done screen",
-	"key hints: esc menu":               "the done screen's keys wait for the design of the done screen",
-}
+var knownBreaks = map[string]string{}
 
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
 type rule struct {
@@ -64,7 +55,8 @@ var anatomy = []rule{
 	{name: "key hints", check: hintBreaks},
 }
 
-// hintLabels are the one label each shared key carries, Esc's on the screen the menu opened at apart.
+// hintLabels are the one label each shared key carries, Esc's on the screen the menu opened at and Enter's on a text
+// field apart.
 var hintLabels = map[string]string{"↑/↓": "move", "enter": "select", "esc": "back", "/": "search"}
 
 // numberedRow is a row a digit picks.
@@ -187,6 +179,10 @@ func hintBreaks(m model, lines []string) []string {
 	// Check every key the hints name
 	for _, h := range hints(lines) {
 		want, shared := hintLabels[h[0]]
+		// Name Enter as confirming the line a text field takes
+		if _, isText := m.field.(text); asked(m) && isText && h[0] == "enter" {
+			want = "confirm"
+		}
 		// Name Esc as leaving on the screen the menu opened at
 		if h[0] == "esc" && opening(m) && h[1] == "quit" {
 			continue

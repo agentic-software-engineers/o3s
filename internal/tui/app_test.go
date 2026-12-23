@@ -115,8 +115,8 @@ func TestAppRunsADialogAndGoesBackToTheGroup(t *testing.T) {
 	back, _ := drive(ran, enter)
 
 	view := stripped(ran.View().Content)
-	// Require the command line, its output, its success and the way back to the group
-	for _, want := range []string{"$ o3s " + allowLine, "ran " + allowLine, "✓ done", "enter back to firewall", "esc menu"} {
+	// Require the command line, its output, its success and the way back
+	for _, want := range []string{"$ o3s " + allowLine, "ran " + allowLine, "✓ done", "\nesc back"} {
 		// Report a part the screen lacks
 		if ran.state != done || !strings.Contains(view, want) {
 			t.Errorf("after the dialog, state %v, view lacks %q:\n%s", ran.state, want, view)

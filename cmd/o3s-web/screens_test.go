@@ -218,8 +218,9 @@ func showsTrail(shown, trail string) bool {
 	return shown == trail || (cut && end != "" && strings.HasSuffix(trail, end))
 }
 
-// ranOut is what the footer of a screen shows once the run of its commands ended.
-const ranOut = "esc menu"
+// ranOut is what the key hints of a screen end with once the run of its commands ended, where a running screen names
+// leaving.
+const ranOut = "esc back"
 
 // finished waits for the run of a screen's commands to end, so the home holds all it wrote before the next screen
 // seeds it again, and hands back the screen and whether the run ended in time.
@@ -229,8 +230,9 @@ func (term *terminal) finished() (string, bool) {
 	// Look at the screen until its footer shows the run ended
 	for start := time.Now(); time.Since(start) < patience; time.Sleep(every) {
 		now = term.card()
+		lines := strings.Split(strings.TrimRight(ansi.Strip(now), "\n "), "\n")
 		// Hand back the screen of a run that ended
-		if strings.Contains(ansi.Strip(now), ranOut) {
+		if strings.HasSuffix(strings.TrimRight(lines[len(lines)-1], " "), ranOut) {
 			return now, true
 		}
 	}

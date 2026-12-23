@@ -130,6 +130,18 @@ func TestMultiTakesTheHighlightedOptionOrTheDefaults(t *testing.T) {
 	}
 }
 
+// A text field names Enter as confirming the line it takes.
+func TestTextNamesEnterAsConfirming(t *testing.T) {
+	f := newText(menu.Question{Key: "ports", Kind: menu.Input, Title: "Ports"}, true)
+
+	got := stripped(footer(usualWidth, f.Keys()))
+
+	// Require Enter named as confirming
+	if want := "enter confirm · esc back"; got != want {
+		t.Errorf("keys = %q, want %q", got, want)
+	}
+}
+
 // A shown text starts from its default, and a hidden one starts empty and shows dots.
 func TestTextStartsFromItsDefault(t *testing.T) {
 	ports := menu.Question{Key: "ports", Kind: menu.Input, Title: "Ports", Default: []string{strconv.Itoa(fixture.Port)}}
