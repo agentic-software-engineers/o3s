@@ -37,10 +37,22 @@ var (
 // hintOrder is the order the hints name the keys in, by the help of each key: moving first, then the keys that act on
 // the row, typing, Enter and Esc, and leaving last. A key outside it, such as one a view's tab acts on, stands after
 // the digits and the answers.
-var hintOrder = []string{"↑/↓", "pgup/pgdn", "←/→", "space", "m", "1-", "y/n", "", "type", "/", "tab", "enter", "esc", "ctrl+c"}
+var hintOrder = []string{"↑/↓", "pgup/pgdn", "←/→", "space", "m", "1-", "y/n", "", "type", "/", "tab", "enter", takes, "esc", "ctrl+c"}
+
+// takes marks the binding of a key that takes a screen's action, which the hints name right after Enter.
+const takes = "+takes"
+
+// action binds the key that takes a screen's action, named by the action's verb.
+func action(k, verb string) key.Binding {
+	return bind(k, verb, k, takes)
+}
 
 // rank is where a key stands in the order of the hints.
 func rank(b key.Binding) int {
+	// Place the key that takes the action by its mark
+	if slices.Contains(b.Keys(), takes) {
+		return slices.Index(hintOrder, takes)
+	}
 	k := b.Help().Key
 	// Find the key's place, the digits by their start
 	for i, o := range hintOrder {

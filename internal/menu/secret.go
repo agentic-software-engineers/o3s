@@ -66,37 +66,42 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 		if !a.has("value") {
 			return Question{Key: "value", Kind: Hidden, Title: "Value for " + name, Role: "Value"}, false
 		}
-		// Confirm a value that replaces the one the secret holds
+		rows := []Row{{Label: "Secret", Value: name}, {Label: "Value", Value: hiddenValue, State: valueState(a.get("value") != ""), Edit: "value"}}
+		// Review a value that replaces the one the secret holds, naming the hosts that receive it
 		if a.get("action") == replaceValue {
-			return ask(a, apply([]string{"~ " + name + ": value replaced"}, "Replaces the value of "+name, false))
+			rows = append(rows, Row{Label: "Hosts", Value: words.Or(words.JoinAnd(carrying(h, name)), none)})
+			return ask(a, review("Replace the value of "+name+"?", "The proxy injects the new value from the next request on.", rows, Action{Verb: "Replace", Note: "stores the new value"}))
 		}
-		return Question{}, true
+		return ask(a, review("Set the value of "+name+"?", "The proxy injects the value wherever a host carries the secret.", rows, Action{Verb: "Set", Note: "stores the value"}))
 	case remove:
-		line := "- " + name
-		// Name the hosts that stop receiving the value
-		if hosts := carrying(h, name); len(hosts) > 0 {
-			line += ", " + words.JoinAnd(hosts) + " stop receiving it"
-		}
-		return ask(a, apply([]string{line}, "Removes the value of "+name, true))
+		rows := []Row{{Label: "Secret", Value: name}, {Label: "Hosts", Value: words.Or(words.JoinAnd(carrying(h, name)), none)}}
+		return ask(a, review("Remove the value of "+name+"?", "The proxy stops injecting it, and the hosts that carry it go without.", rows, Action{Verb: "Remove", Note: "deletes the value", Removes: true}))
 	}
 	return Question{}, true
 }
 
 // bindDialog asks whether to bind a new secret to a host the proxy then injects it for, and which, where the home allows
-// a host.
+// a host, then the review of the new secret.
 func bindDialog(h Home, a Answers) (Question, bool) {
 	name := strings.TrimSpace(a.get("name"))
-	// Leave a secret some host carries already as it is, and skip the binding where the allowlist is empty
-	if len(carrying(h, name)) > 0 || len(h.Hosts) == 0 {
-		return Question{}, true
+	rows := []Row{{Label: "Name", Value: name, Edit: "name"}, {Label: "Value", Value: hiddenValue, State: valueState(a.get("value") != ""), Edit: "value"}}
+	adding := Action{Verb: "Add", Note: "stores the value"}
+	about := "The proxy injects the value wherever a host carries the secret."
+	// Name the hosts that carry the secret already, which leaves the binding out
+	if hosts := carrying(h, name); len(hosts) > 0 {
+		return ask(a, review("Add "+name+"?", about, append(rows, Row{Label: "Hosts", Value: words.JoinAnd(hosts)}), adding))
+	}
+	// Skip the binding where the allowlist is empty
+	if len(h.Hosts) == 0 {
+		return ask(a, review("Add "+name+"?", about, rows, adding))
 	}
 	// Ask whether to bind the secret now
 	if !a.has("bind") {
 		return Question{Key: "bind", Kind: Select, Title: "Bind " + name + " to a host?", Role: "Binding", Numbered: true, Options: []Option{{Value: yes, Label: "Yes, choose a host…"}, {Value: notNow, Label: "Not now"}}}, false
 	}
-	// Leave the binding where the user binds the secret later
+	// Review the secret unbound where the user binds it later
 	if a.get("bind") != yes {
-		return Question{}, true
+		return ask(a, review("Add "+name+"?", about, append(rows, Row{Label: "Host", Value: none, Edit: "bind"}), adding))
 	}
 	// Ask which host, each with the secret it carries and when it closes
 	if !a.has("host") {
@@ -108,17 +113,20 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		return q, false
 	}
 	// Ask how the secret goes
-	if q, ok := injectQuestion(a); ok {
+	if q, ok := injectQuestion(a, nil); ok {
 		return q, false
 	}
 	host, _ := (&config.Config{Hosts: h.Hosts}).Find(a.get("host"))
-	line := "~ " + host.Name + ": " + carries(name, a)
+	bound := Row{Label: "Host", Value: host.Name + " " + carriedHow(a), Edit: "bind"}
 	// Name a secret the binding replaces
 	if host.Secret != "" && host.Secret != name {
-		line += ", replacing " + host.Secret
+		bound.Value += ", replacing " + host.Secret
 	}
-	return ask(a, apply([]string{line}, "Binds "+name+" to "+host.Name, false))
+	return ask(a, review("Add "+name+"?", about, append(rows, bound), Action{Verb: "Add", Note: "stores the value and binds it to the host"}))
 }
+
+// hiddenValue stands for a value the screen keeps hidden.
+const hiddenValue = "••••••••"
 
 // secretPlan builds the commands the secret view's dialogs lead to.
 func secretPlan(a Answers) []Command {
@@ -127,24 +135,24 @@ func secretPlan(a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	// Leave everything as it was where the user steps back
+	if !confirmed(a) {
+		return nil
+	}
 	value := a.get("value")
 	// Store the new secret, and bind it to the host the user chose
 	if picked[0] == add {
 		name := strings.TrimSpace(a.get("name"))
 		cmds := []Command{{Args: []string{"secret", "add", name, "--no-bind-hint"}, Stdin: &value}}
-		// Bind the secret to the host the user chose, where the user agreed
-		if a.get("bind") == yes && confirmed(a) {
+		// Bind the secret to the host the user chose
+		if a.get("bind") == yes {
 			cmds = append(cmds, Command{Args: []string{"firewall", "add", a.get("host"), "--secret", name, "--inject", strings.Join(chosenInject(a), ","), "--yes"}})
 		}
 		return cmds
 	}
-	// Store the value the user typed, where it is new or the user agreed to the replacement
-	if slices.Contains([]string{setValue, replaceValue}, a.get("action")) && (!a.has("apply") || confirmed(a)) {
+	// Store the value the user typed
+	if slices.Contains([]string{setValue, replaceValue}, a.get("action")) {
 		return []Command{{Args: []string{"secret", "add", picked[0], "--no-bind-hint"}, Stdin: &value}}
-	}
-	// Leave the value as it was where the user declines
-	if !confirmed(a) {
-		return nil
 	}
 	return []Command{{Args: []string{"secret", "rm", picked[0], "--yes"}}}
 }

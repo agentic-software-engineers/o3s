@@ -2,7 +2,6 @@ package menu
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
@@ -13,7 +12,7 @@ const (
 	Stack = "stack"
 )
 
-// updateDialog shows every part with a newer version, all of them marked, then the confirmation of the marked ones.
+// updateDialog shows every part with a newer version, all of them marked, then the review of the marked ones.
 func updateDialog(h Home, a Answers) (Question, bool) {
 	updates, err := h.Lookup.Updates()
 	// End the dialog where what is newer stays unknown
@@ -35,15 +34,15 @@ func updateDialog(h Home, a Answers) (Question, bool) {
 	if len(marked) == 0 {
 		return Question{}, true
 	}
-	var lines []string
+	var rows []Row
 	// Show every marked part with what changes
 	for _, u := range runsOf(h, updates) {
 		// Take a marked part
-		if strings.Contains(" "+strings.Join(marked, " ")+" ", " "+u.Target+" ") {
-			lines = append(lines, "~ "+u.Name+"   "+u.Change)
+		if slices.Contains(marked, u.Target) {
+			rows = append(rows, Row{Label: u.Name, Value: u.Change})
 		}
 	}
-	return ask(a, apply(lines, "Updates "+words.Count(len(lines), "part", "parts"), false))
+	return ask(a, review("Update "+words.Count(len(rows), "part", "parts")+"?", "o3s brings each part to its newer version.", rows, Action{Verb: "Update", Note: "updates the parts"}))
 }
 
 // runsOf are the updates of the parts the home runs: every part on a machine, and the features alone in a home whose

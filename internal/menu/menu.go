@@ -78,14 +78,13 @@ type Update struct {
 	Target, Name, Change string
 }
 
-// Preview is the lines that show a change before it applies, and the secrets it waits for.
+// Preview is what a change brings or takes away before it applies: the hosts with their ports, the env values, and
+// the secrets it waits for.
 type Preview struct {
-	Lines   []string
-	Waiting []string
+	Hosts, Env []string
+	Waiting    []string
 	// Options are the settings the feature offers for the user to set.
 	Options []FeatureOption
-	// Features, Hosts and Env count what the change adds or takes away.
-	Features, Hosts, Env int
 }
 
 // FeatureOption is a setting a feature offers, with the values it takes and the one it falls back to.
@@ -120,6 +119,9 @@ const (
 	// Checklist takes one of the options whose needs the machine meets, each option unfolding its needs where the
 	// cursor rests on it.
 	Checklist
+	// Review shows the values a change takes, each on its own row the user edits in place, and takes the change by
+	// its action.
+	Review
 )
 
 // Question is one step of a dialog.
@@ -154,6 +156,25 @@ type Question struct {
 	Filterable bool
 	// Tabs are the tabs a view shows. A view's default names the tab it opens at and the row it starts on.
 	Tabs []Tab
+	// Rows are the values a review shows, and Action what it does once the user takes it.
+	Rows   []Row
+	Action Action
+}
+
+// Row is one value a review shows: its label, the value, and the state it is in, such as "✓ set".
+type Row struct {
+	Label, Value, State string
+	// Edit names the question whose answer the row shows, which the review asks again from that answer, and stays
+	// empty for a value the flow fixes.
+	Edit string
+}
+
+// Action is what a review does once the user takes it: the verb that names it, which its key starts with, and a line
+// that says what it does.
+type Action struct {
+	Verb, Note string
+	// Removes marks an action that takes something away, which the review starts off.
+	Removes bool
 }
 
 // Pending reports whether a view waits for rows still on their way, so its screen asks again for them.
@@ -439,20 +460,18 @@ func pickedIn(a Answers, key string) (string, []string) {
 	return v[0], v[1:]
 }
 
-// confirmed reports whether the user said yes to the change.
+// ReviewKey names the review's answer, which the review gives once the user takes its action.
+const ReviewKey = "review"
+
+// confirmed reports whether the user took the review's action.
 func confirmed(a Answers) bool {
-	return a.get("apply") == yes
+	return a.get(ReviewKey) == yes
 }
 
-// apply asks to apply a change, showing it above the question and summing it up beside it. A change that takes
-// something away starts on the refusal.
-func apply(lines []string, summary string, removes bool) Question {
-	q := Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Preview: lines, Summary: summary, Default: []string{yes}}
-	// Start a removal on the refusal, so Enter alone keeps everything
-	if removes {
-		q.Default = []string{"no"}
-	}
-	return q
+// review shows the values a change takes on their rows below the question it asks and the sentence that says what
+// happens, then the action that takes the change.
+func review(title, about string, rows []Row, action Action) Question {
+	return Question{Key: ReviewKey, Kind: Review, Title: title, Role: "Review", About: about, Rows: rows, Action: action}
 }
 
 // detail asks what to do with one row of a view, showing its facts above its actions.
