@@ -1,24 +1,24 @@
 
 
 home o3s
-home / init / dev
+home / init
 
-Where does the home run?
-  VM home
-  Process home
-❯ Browser home   recommended
+Which isolation does the home run in?
+The new home runs its cage in the isolation you pick.
 
-  The browser home keeps the home's files to try the menu on.
-
-
-
-
-
-
-
-
-
-
+  VM
+    ✗ Hypervisor        needs a hypervisor: install o3s on a machine
+    ✗ Service manager   needs the user's service manager: install o3s on Linux,
+                        macOS or Windows
+  Process
+    ✗ Docker Engine     needs Docker Engine: install o3s on a machine with
+                        Docker
+    ✗ Compose           needs Compose: install o3s on a machine with Docker
+    ✗ Confinement       needs AppArmor or Sysbox: install o3s on a machine with
+                        Docker
+    ✗ Service manager   needs the user's service manager: install o3s on a
+                        machine with Docker
+❯ Browser   recommended
 
 
 ↑/↓ move · enter select · esc back

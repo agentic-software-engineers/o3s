@@ -1,10 +1,10 @@
 
 
 home o3s
-home / init
+home / init / Browser
 
-Name
-The name the home goes by. It starts as this folder's name.
+What is the home called?
+The home goes by this name, which starts as this folder's name.
 
 ❯ o3s
 

@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / init / VM / dev / yes
+
+Create the o3s home dev?
+The home runs its cage inside its own VM.
+
+  Isolation       VM
+  Name            dev
+  Start at boot   Yes
+
+❯ Create          makes the home
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · c create · esc back

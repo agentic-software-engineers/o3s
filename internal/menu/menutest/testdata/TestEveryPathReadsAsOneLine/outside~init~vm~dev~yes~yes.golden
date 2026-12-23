@@ -1,0 +1,1 @@
+init / VM / dev / yes / Create → o3s init --yes --name dev --steps --start-at-boot; (home dev)
