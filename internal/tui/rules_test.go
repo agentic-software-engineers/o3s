@@ -217,12 +217,13 @@ func breaks(t *testing.T) map[string]bool {
 	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
 	// screen and every other key across all of them
 	note := func(m model) {
+		lines := screen(m)
 		// Keep every break of a rule on the screen
-		for _, b := range screenBreaks(m) {
+		for _, b := range screenBreaks(m, lines) {
 			found[b] = true
 		}
 		// Keep the label of every key the screen names
-		for _, h := range hints(screen(m)) {
+		for _, h := range hints(lines) {
 			// Start the labels of a key named the first time
 			if labels[h[0]] == nil {
 				labels[h[0]] = map[string]bool{}
@@ -321,9 +322,10 @@ func docsScreensAt(t *testing.T, width, height int) []model {
 	return out
 }
 
-// screenBreaks are the rules a screen breaks: a crumb that shows an inner value or a label's note, the rules of the
-// screen's text, a question with an empty list to pick from, and every rule of the anatomy switched on.
-func screenBreaks(m model) []string {
+// screenBreaks are the rules a screen breaks, read from the lines it shows: a crumb that shows an inner value or a
+// label's note, the rules of the screen's text, a question with an empty list to pick from, and every rule of the
+// anatomy switched on.
+func screenBreaks(m model, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
 	// Check every part of the trail, a view's tab and row each apart
@@ -334,7 +336,7 @@ func screenBreaks(m model) []string {
 		}
 	}
 	// Note every rule the screen's text breaks
-	for _, b := range screentest.Breaks(screen(m), m.width, m.height) {
+	for _, b := range screentest.Breaks(lines, m.width, m.height) {
 		out = append(out, b+": "+trail)
 	}
 	// Note a choice with an empty list to pick from
@@ -346,7 +348,7 @@ func screenBreaks(m model) []string {
 		// Check a rule switched on
 		if r.off == "" {
 			// Name every break by its rule
-			for _, b := range r.check(m, screen(m)) {
+			for _, b := range r.check(m, lines) {
 				out = append(out, r.name+": "+b)
 			}
 		}

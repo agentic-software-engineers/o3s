@@ -28,6 +28,9 @@ var (
 	lightInk = lipgloss.Color("#3b6fe0")
 )
 
+// painted are the wordmark's rows painted for a light and a dark screen, drawn once as the lettering stays the same.
+var painted = map[bool][]string{false: paintRows(false), true: paintRows(true)}
+
 // mastheadGap is the space between the wordmark and what stands beside it.
 const mastheadGap = "  "
 
@@ -91,8 +94,8 @@ func masthead(width int, dark bool, version, place, trail string) string {
 	beside := []string{"", dim.Render(keepEnd(version, room)), dim.Render(keepEnd(place, room)), keepEnd(trail, room)}
 	rows := make([]string, len(wordmark))
 	// Draw every row of the wordmark with what stands beside it
-	for i, row := range wordmark {
-		rows[i] = paint(row, dark)
+	for i := range wordmark {
+		rows[i] = painted[dark][i]
 		// Set the version, the place or the trail beside the row that carries one
 		if beside[i] != "" {
 			rows[i] += mastheadGap + beside[i]
@@ -101,6 +104,16 @@ func masthead(width int, dark bool, version, place, trail string) string {
 		rows[i] = strings.TrimRight(rows[i], " ")
 	}
 	return strings.Join(rows, "\n")
+}
+
+// paintRows draws every row of the wordmark for a light or a dark screen.
+func paintRows(dark bool) []string {
+	rows := make([]string, len(wordmark))
+	// Paint every row
+	for i, row := range wordmark {
+		rows[i] = paint(row, dark)
+	}
+	return rows
 }
 
 // paint draws one row of the wordmark in bold, each column in its own color of the tide on a dark screen, and in the
