@@ -12,6 +12,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -36,7 +37,7 @@ var aHome = Home{
 	Secrets:  []Secret{{Name: fixture.Secret, Set: false}, {Name: fixture.OtherSecret, Set: true}},
 	Stores:   []string{fixture.Store},
 	Projects: []string{"github.com/" + fixture.Repo},
-	Stack:    []Fact{{Label: "Cage", Value: "running"}},
+	Stack:    []Fact{{Label: "Cage", State: status.Running}},
 	Lookup:   fakeLookup{},
 }
 
@@ -102,7 +103,7 @@ func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
 	q, _ := Next(aHome, nil)
 
 	want := []Option{
-		{Value: "cage", Note: "VM, stack and cage · running"},
+		{Value: "cage", Note: "VM, stack and cage", State: status.Running},
 		{Value: "feature", Note: "tools in the cage · 0 installed"},
 		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
 		{Value: "project", Note: "repositories in the workspace · 1"},
@@ -146,11 +147,11 @@ func TestTheFirewallViewShowsTheHosts(t *testing.T) {
 		t.Errorf("Allowed = %v", allowed.Options)
 	}
 	// Require the host's ports and end in its columns
-	if diff := cmp.Diff([]string{bothPorts, "for good", "", "user"}, allowed.Options[1].Columns); diff != "" {
+	if diff := cmp.Diff([]Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}, allowed.Options[1].Columns); diff != "" {
 		t.Errorf("host columns (-want +got):\n%s", diff)
 	}
 	// Require the expired host to read as expired, and the key that prunes it
-	if allowed.Options[3].Columns[1] != "expired" || len(allowed.Keys) != 1 || allowed.Keys[0].Value != prune {
+	if allowed.Options[3].Columns[1] != (Cell{State: status.Expired}) || len(allowed.Keys) != 1 || allowed.Keys[0].Value != prune {
 		t.Errorf("expired host = %v, keys %v", allowed.Options[3], allowed.Keys)
 	}
 }
@@ -250,7 +251,7 @@ func TestAHostsDetailShowsItsFacts(t *testing.T) {
 
 	got := asked[2]
 	// Require the facts of the host
-	if diff := cmp.Diff([]Fact{{"Ports", bothPorts}, {"Closes", "for good"}, {"Secret", "none"}, {"Needed by", "user"}}, got.Facts); diff != "" {
+	if diff := cmp.Diff([]Fact{{Label: "Ports", Value: bothPorts}, {Label: "Closes", Value: "for good"}, {Label: "Secret", Value: none}, {Label: "Needed by", Value: "user"}}, got.Facts); diff != "" {
 		t.Errorf("facts (-want +got):\n%s", diff)
 	}
 	// Require the removal among the actions, and Back last
@@ -465,7 +466,7 @@ func TestTheUpdateViewMarksEveryNewerPart(t *testing.T) {
 
 	tab := q.Tabs[0]
 	// Require every part marked with what changes
-	if !tab.Multi || !cmp.Equal([]string{CLI, Stack, toolPkg}, tab.Marked) || tab.Options[0].Columns[0] != fixture.Version+" -> "+fixture.NewerVersion {
+	if !tab.Multi || !cmp.Equal([]string{CLI, Stack, toolPkg}, tab.Marked) || tab.Options[0].Columns[0].Value != fixture.Version+" -> "+fixture.NewerVersion {
 		t.Errorf("update tab = %+v", tab)
 	}
 }
@@ -498,18 +499,18 @@ func TestAProjectsRemovalChecksTheTypedName(t *testing.T) {
 	}
 }
 
-// A host shows the same row piped and in its view: ports, when it closes, its secret marked while it waits,
-// and who needs it.
+// A host shows the same row piped and in its view: ports, when it closes, its secret with whether it holds its
+// value, and who needs it.
 func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 	tests := []struct {
 		host    config.Host
 		waiting bool
-		want    []string
+		want    []Cell
 	}{
-		{aHome.Hosts[0], false, []string{bothPorts, "for good", "", "user"}},
-		{aHome.Hosts[1], true, []string{port, "for good", fixture.Secret + " !", "user"}},
-		{aHome.Hosts[2], false, []string{port, "expired", "", "user"}},
-		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, false, []string{port, "in 1h", "", "user"}},
+		{aHome.Hosts[0], false, []Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}},
+		{aHome.Hosts[1], true, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: status.Waiting}, {Value: "user"}}},
+		{aHome.Hosts[2], false, []Cell{{Value: port}, {State: status.Expired}, {Value: none}, {Value: "user"}}},
+		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, false, []Cell{{Value: port}, {Value: "in 1h"}, {Value: none}, {Value: "user"}}},
 	}
 	// Check every host
 	for _, tt := range tests {
@@ -521,16 +522,16 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 }
 
 // An installed feature shows the same row piped and in its view: its tag free of a colon, its store, and the hosts
-// that name it among their reasons.
+// that name it among their reasons, or none.
 func TestInstalledRowShowsAFeatureTheSameEverywhere(t *testing.T) {
 	pkg := fixture.Store + "/" + fixture.Feature
 	hosts := []config.Host{{Name: fixture.Host, NeededBy: config.NeededBy{Run: []string{pkg}}}, {Name: fixture.OtherHost, NeededBy: config.NeededBy{Run: []string{"user"}}}, {Name: fixture.ThirdHost, NeededBy: config.NeededBy{Run: []string{pkg, "user"}}}}
 	tests := []struct {
 		hosts []config.Host
-		want  []string
+		want  []Cell
 	}{
-		{hosts, []string{fixture.Major, fixture.Store, fixture.Host + ", " + fixture.ThirdHost}},
-		{nil, []string{fixture.Major, fixture.Store, ""}},
+		{hosts, []Cell{{Value: fixture.Major}, {Value: fixture.Store}, {Value: fixture.Host + ", " + fixture.ThirdHost}}},
+		{nil, []Cell{{Value: fixture.Major}, {Value: fixture.Store}, {Value: none}}},
 	}
 	// Check every set of hosts
 	for _, tt := range tests {
@@ -541,16 +542,16 @@ func TestInstalledRowShowsAFeatureTheSameEverywhere(t *testing.T) {
 	}
 }
 
-// A feature option shows the same row piped and in its view: the value the feature sets, a dash where it leaves the
+// A feature option shows the same row piped and in its view: the value the feature sets, none where it leaves the
 // value empty, and its default.
 func TestOptionRowShowsAnOptionTheSameEverywhere(t *testing.T) {
 	o := FeatureOption{Name: "version", Type: "string", Default: fixture.FloatingTag}
 	tests := []struct {
 		value string
-		want  []string
+		want  []Cell
 	}{
-		{fixture.MinorTag, []string{fixture.MinorTag, fixture.FloatingTag}},
-		{"", []string{"–", fixture.FloatingTag}},
+		{fixture.MinorTag, []Cell{{Value: fixture.MinorTag}, {Value: fixture.FloatingTag}}},
+		{"", []Cell{{Value: none}, {Value: fixture.FloatingTag}}},
 	}
 	// Check every value
 	for _, tt := range tests {
@@ -561,17 +562,39 @@ func TestOptionRowShowsAnOptionTheSameEverywhere(t *testing.T) {
 	}
 }
 
-// A secret's value reads as set or empty, piped and in its view alike.
-func TestSecretStateReadsSetOrEmpty(t *testing.T) {
-	// Report a state that reads otherwise
-	if SecretState(true) != "set" || SecretState(false) != "empty" {
-		t.Errorf("SecretState() = %q, %q, want set and empty", SecretState(true), SecretState(false))
+// A secret's value is set, or waiting for one, piped and in its view alike.
+func TestSecretStateIsSetOrWaiting(t *testing.T) {
+	// Report a state other than set and waiting
+	if SecretState(true) != status.Set || SecretState(false) != status.Waiting {
+		t.Errorf("SecretState() = %q, %q, want set and waiting", SecretState(true), SecretState(false))
+	}
+}
+
+// A secret the hosts leave out shows none as its hosts, in place of a blank.
+func TestSecretRowShowsNoneForASecretNoHostCarries(t *testing.T) {
+	row := SecretRow(true, nil)
+
+	// Require the hosts to read none
+	if diff := cmp.Diff([]Cell{{State: status.Set}, {Value: none}}, row); diff != "" {
+		t.Errorf("SecretRow (-want +got):\n%s", diff)
+	}
+}
+
+// A cell reads without a screen as its value, then its state's word.
+func TestACellReadsPlainAsItsValueThenItsWord(t *testing.T) {
+	cells := []Cell{{Value: fixture.Secret, State: status.Waiting}, {State: status.Set}, {Value: none}}
+
+	plain := Plain(cells)
+
+	// Require the value followed by the word, the word alone, and the value alone
+	if diff := cmp.Diff([]string{fixture.Secret + " waiting", "set", none}, plain); diff != "" {
+		t.Errorf("Plain (-want +got):\n%s", diff)
 	}
 }
 
 // aVMHome is a home whose stack runs in its VM, the VM in the state given, its files kept on this machine.
 func aVMHome(state vmstate.State) Home {
-	return Home{Dir: aHome.Dir, Exists: true, VM: state, Stack: []Fact{{Label: "VM", Value: string(state)}}, Lookup: fakeLookup{}}
+	return Home{Dir: aHome.Dir, Exists: true, VM: state, Stack: []Fact{{Label: "VM", State: state.Word()}}, Lookup: fakeLookup{}}
 }
 
 // Every cage dialog ends in its command: the start, the stop, and the removal once confirmed, a shell in a running VM
@@ -598,13 +621,13 @@ func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 // The cage view offers what applies where the cage stands, and removing it always.
 func TestTheCageOffersWhatApplies(t *testing.T) {
 	running := aHome
-	running.Stack = []Fact{{Label: "Cage", Value: "running"}}
+	running.Stack = []Fact{{Label: "Cage", State: status.Running}}
 	tests := []struct {
 		name string
 		h    Home
 		want []string
 	}{
-		{"a stopped stack", Home{Dir: aHome.Dir, Exists: true, Stack: []Fact{{Label: "Cage", Value: "stopped"}}}, []string{ide, shell, start, remove}},
+		{"a stopped stack", Home{Dir: aHome.Dir, Exists: true, Stack: []Fact{{Label: "Cage", State: status.Stopped}}}, []string{ide, shell, start, remove}},
 		{"a running stack", running, []string{ide, shell, stop, remove}},
 		{"an unfinished VM", aVMHome(vmstate.Unfinished), []string{finish, remove}},
 		{"a stopped VM", aVMHome(vmstate.Stopped), []string{start, remove}},
@@ -643,9 +666,9 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	if want := []string{"cage", "feature", "firewall", "project", "secret", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
 	}
-	// Require the cage's note to carry the VM's state
-	if q.Options[0].Note != "VM, stack and cage · running" {
-		t.Errorf("cage note = %q", q.Options[0].Note)
+	// Require the cage's row to carry the VM's state
+	if q.Options[0].State != status.Running {
+		t.Errorf("cage state = %q", q.Options[0].State)
 	}
 	want := []string{"- the VM and its disks, with the projects inside", "- the home's files"}
 	// Require the removal to name the VM's disks and the home's files

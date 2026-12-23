@@ -1,0 +1,75 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/status"
+)
+
+// Every state has a symbol, so no state shows as its word alone.
+func TestEveryStateHasASymbol(t *testing.T) {
+	// Check every state
+	for _, w := range status.All {
+		// Report a state without a symbol
+		if looks[w].symbol == "" {
+			t.Errorf("state %q has no symbol", w)
+		}
+	}
+}
+
+// A state shows as its symbol and its word, so it reads the same without color.
+func TestAStateShowsAsItsSymbolAndItsWord(t *testing.T) {
+	shown := stripped(stateView(status.Waiting))
+
+	// Require the symbol, then the word
+	if shown != "! waiting" {
+		t.Errorf("stateView(waiting) = %q, want %q", shown, "! waiting")
+	}
+}
+
+// A cell shows its value, then its state.
+func TestACellShowsItsValueThenItsState(t *testing.T) {
+	shown := stripped(cellView(menu.Cell{Value: fixture.Secret, State: status.Set}))
+
+	// Require the value, then the state's symbol and word
+	if want := fixture.Secret + " ✓ set"; shown != want {
+		t.Errorf("cellView = %q, want %q", shown, want)
+	}
+}
+
+// An option shows its state after its note, set apart by a dot.
+func TestAnOptionShowsItsStateAfterItsNote(t *testing.T) {
+	shown := stripped(noteView(menu.Option{Note: fixture.Message, State: status.Running}))
+
+	// Require the note, then the state
+	if want := fixture.Message + " · ● running"; shown != want {
+		t.Errorf("noteView = %q, want %q", shown, want)
+	}
+}
+
+// An error reads in the color of a failed run, apart from a warning's.
+func TestAnErrorReadsInTheColorOfAFailedRun(t *testing.T) {
+	line := "error: " + fixture.Message
+
+	shown := Colored(line)
+
+	// Require the failure's color
+	if want := looks[status.Failed].color.Render(line); shown != want || shown == warning.Render(line) {
+		t.Errorf("Colored(%q) = %q, want %q", line, shown, want)
+	}
+}
+
+// The spinner turns in the accent text of the screen's background.
+func TestTheSpinnerTurnsInTheAccent(t *testing.T) {
+	m := newModel(Config{Background: LightBackground})
+
+	shown := m.working()
+
+	// Require the frame in the accent text
+	if want := accentText(false).Render(m.spin.Spinner.Frames[0]); !strings.HasPrefix(shown, want) {
+		t.Errorf("working() = %q, want it to start with %q", shown, want)
+	}
+}

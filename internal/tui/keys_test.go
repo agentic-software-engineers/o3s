@@ -59,7 +59,7 @@ func TestFooterFitsEveryWidth(t *testing.T) {
 	// Check every width from one cell to the usual screen
 	for width := 1; width <= usualWidth; width++ {
 		// Report a footer wider than its screen
-		if got := ansi.StringWidth(footer(width, bindings)); got > width {
+		if got := ansi.StringWidth(footer(width, true, bindings)); got > width {
 			t.Errorf("footer(%d) is %d wide", width, got)
 		}
 	}
@@ -69,10 +69,23 @@ func TestFooterFitsEveryWidth(t *testing.T) {
 func TestTheHintsNameTheKeysInOneOrder(t *testing.T) {
 	bindings := []key.Binding{keyBack, keySelect, keyType, keyMove}
 
-	got := stripped(footer(usualWidth, bindings))
+	got := stripped(footer(usualWidth, true, bindings))
 
 	// Require moving first, then typing, then Enter and Esc
 	if want := "↑/↓ move · type to search · enter select · esc back"; got != want {
 		t.Errorf("footer() = %q, want %q", got, want)
+	}
+}
+
+// A hint draws its key in the accent text of the screen's background and its action dim.
+func TestAHintDrawsItsKeyInTheAccentAndItsActionDim(t *testing.T) {
+	// Check a dark screen and a light one
+	for _, dark := range []bool{true, false} {
+		line := footer(usualWidth, dark, []key.Binding{keyBack})
+
+		// Require the key in the accent and the action dim
+		if want := accentText(dark).Render("esc") + " " + dim.Render("back"); line != want {
+			t.Errorf("footer(dark %v) = %q, want %q", dark, line, want)
+		}
 	}
 }
