@@ -104,9 +104,9 @@ func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()))
 
-	// Require the needs of both places, as this machine has them
-	if len(got.VMNeeds) == 0 || len(got.ProcessNeeds) != 3 {
-		t.Errorf("menuHome() needs = %+v and %+v, want the VM's and the stack's", got.VMNeeds, got.ProcessNeeds)
+	// Require the needs of both places as this machine has them, each closing with the user's service manager
+	if len(got.VMNeeds) < 2 || len(got.ProcessNeeds) != 4 || got.VMNeeds[len(got.VMNeeds)-1].Name != "Service manager" || got.ProcessNeeds[3].Name != "Service manager" {
+		t.Errorf("menuHome() needs = %+v and %+v, want the VM's and the stack's, each with the service manager", got.VMNeeds, got.ProcessNeeds)
 	}
 	got.Lookup, got.Now, got.Stack, got.OnMachine, got.VMNeeds, got.ProcessNeeds = nil, time.Time{}, nil, false, nil, nil
 	// Require a new home named as its folder, beside it
