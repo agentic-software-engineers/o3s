@@ -9,7 +9,7 @@ import (
 // An update that leaves the cli out confirms the parts left marked and keeps the menu running.
 func TestFlowUpdateWithoutTheCli(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("upd", enter, space, enter)...)
+	m, _ = drive(chosen(t, m, "update"), space, enter)
 
 	// Require the cli left out of the confirmation
 	requireLines(t, m, "~ stack   1 file, 2 images", "Updates 2 parts")
@@ -28,7 +28,7 @@ func TestFlowUpdateWithoutTheCli(t *testing.T) {
 // An update with every part unmarked goes back to the update's view and runs nothing, as the user chose no part.
 func TestFlowUpdateWithNothingMarkedGoesBackToItsView(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("upd", enter)...)
+	m = chosen(t, m, "update")
 
 	m = inTab(t, m, nil)
 

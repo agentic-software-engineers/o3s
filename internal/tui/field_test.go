@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,11 +27,11 @@ func press(f field, msgs ...tea.Msg) (field, result) {
 	return f, r
 }
 
-// features is a store's list as the feature question offers it.
-var features = menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features", Filterable: true, Options: []menu.Option{{Value: "claude-code"}, {Value: "codex"}, {Value: "go"}, {Value: "golangci-lint"}, {Value: "rust"}}}
+// features is a long store's list as the feature question offers it.
+var features = menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features", Options: longer([]menu.Option{{Value: "claude-code"}, {Value: "codex"}, {Value: "go"}, {Value: "golangci-lint"}, {Value: "rust"}})}
 
-// groups is a choice of groups with notes.
-var groups = menu.Question{Key: "do", Kind: menu.Select, Title: "What do you want to do?", Options: []menu.Option{{Value: "firewall", Note: "allow hosts"}, {Value: "secret", Note: "values"}, {Value: "store", Note: "stores"}}}
+// groups is a long choice of groups with notes.
+var groups = menu.Question{Key: "do", Kind: menu.Select, Title: "What do you want to do?", Options: longer([]menu.Option{{Value: "firewall", Note: "allow hosts"}, {Value: "secret", Note: "values"}, {Value: "store", Note: "stores"}})}
 
 // A long list names how many options wait above and below its window, within the height it has.
 func TestListNamesTheOptionsBeyondItsWindow(t *testing.T) {
@@ -87,16 +88,68 @@ func TestListsClearTheFilterBeforeTheyStepBack(t *testing.T) {
 	}
 }
 
-// A multi-select free of a filter passes letters by and leaves search out.
-func TestMultiFiltersWhereItSaysSo(t *testing.T) {
-	q := features
-	q.Filterable = false
+// shortList and longList are how many rows a list holds that fits the smallest screen, and one that runs past it.
+const shortList, longList = 3, 20
 
-	f, _ := press(newMulti(q), keys("ru")...)
+// rows are as many options as given, each named apart.
+func rows(n int) []menu.Option {
+	out := make([]menu.Option, n)
+	// Name every row apart
+	for i := range out {
+		out[i] = menu.Option{Value: fmt.Sprintf("row-%02d", i)}
+	}
+	return out
+}
 
-	// Require an empty filter and keys free of search
-	if m := f.(multi); m.filter != "" || strings.Contains(stripped(footer(usualWidth, f.Keys())), "search") {
-		t.Errorf("filter %q, keys %q, want neither", m.filter, stripped(footer(usualWidth, f.Keys())))
+// longer adds rows past the options given until the list runs past the smallest screen.
+func longer(options []menu.Option) []menu.Option {
+	return append(slices.Clone(options), rows(longList)[len(options):]...)
+}
+
+// lists are a choice, a multi-select and a view, each holding as many rows as given.
+func lists(n int) []field {
+	return []field{
+		newChoice(menu.Question{Key: "pick", Kind: menu.Select, Title: "Pick", Options: rows(n)}),
+		newMulti(menu.Question{Key: "mark", Kind: menu.Multi, Title: "Mark", Options: rows(n)}),
+		newView(menu.Question{Key: "view", Kind: menu.View, Title: "View", Tabs: []menu.Tab{{Name: "Rows", Options: rows(n)}}}),
+	}
+}
+
+// searched types a letter into a list the way its kind searches, and hands back the filter it leaves.
+func searched(f field) string {
+	f, _ = press(f, keys("/", "r")...)
+	return listOf(f).filter
+}
+
+// A list that fits the smallest screen offers no search, neither filtering what the user types nor naming it.
+func TestAShortListOffersNoSearch(t *testing.T) {
+	fields := lists(shortList)
+
+	// Check every kind of list
+	for _, f := range fields {
+		hints := stripped(footer(usualWidth, f.Keys()))
+		filter := searched(f)
+
+		// Require an empty filter and hints free of search
+		if filter != "" || strings.Contains(hints, "search") {
+			t.Errorf("%T: filter %q, hints %q, want neither", f, filter, hints)
+		}
+	}
+}
+
+// A list that runs past the smallest screen offers search, filtering what the user types and naming it.
+func TestALongListOffersSearch(t *testing.T) {
+	fields := lists(longList)
+
+	// Check every kind of list
+	for _, f := range fields {
+		hints := stripped(footer(usualWidth, f.Keys()))
+		filter := searched(f)
+
+		// Require the filter typed and the hints naming search
+		if !strings.HasSuffix(filter, "r") || !strings.Contains(hints, "search") {
+			t.Errorf("%T: filter %q, hints %q, want both", f, filter, hints)
+		}
 	}
 }
 
@@ -244,9 +297,9 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	}
 }
 
-// aView is a view of two tabs: hosts the user picks from with a key that acts, and features the user marks.
+// aView is a view of two tabs: hosts past the smallest screen the user picks from with a key that acts, and features the user marks.
 var aView = menu.Question{Key: "view", Kind: menu.View, Title: "Firewall", Tabs: []menu.Tab{
-	{Name: "Allowed", About: "The cage reaches only these hosts.", Options: []menu.Option{{Value: "+add", Label: "+ Allow a host…"}, {Value: fixture.Host, Columns: []string{port}}, {Value: fixture.OtherHost, Columns: []string{bothPorts}}}, Keys: []menu.Key{{Key: "p", Help: "prune expired", Value: "+prune"}}},
+	{Name: "Allowed", About: "The cage reaches only these hosts.", Options: longer([]menu.Option{{Value: "+add", Label: "+ Allow a host…"}, {Value: fixture.Host, Columns: []string{port}}, {Value: fixture.OtherHost, Columns: []string{bothPorts}}}), Keys: []menu.Key{{Key: "p", Help: "prune expired", Value: "+prune"}}},
 	{Name: "Discover", Multi: true, Options: []menu.Option{{Value: fixture.Feature}, {Value: fixture.OtherFeature}}, Marked: []string{fixture.OtherFeature}, Empty: "No store offers a feature."},
 }}
 
@@ -374,6 +427,25 @@ func TestListSaysWhatTheHighlightedOptionIs(t *testing.T) {
 	}
 }
 
+// A list shows an option's badge beside its label and lines every note up past it.
+func TestListShowsABadgeBesideTheLabel(t *testing.T) {
+	q := menu.Question{Key: "feature", Kind: menu.Select, Title: "Features", Options: []menu.Option{
+		{Value: fixture.Feature, Badge: "recommended", Note: "the tool"},
+		{Value: fixture.OtherFeature, Note: "another tool"},
+	}}
+
+	lines := strings.Split(strings.ReplaceAll(stripped(newChoice(q).View(usualWidth, usualHeight)), "❯", " "), "\n")
+
+	// Require the badge beside the first label
+	if !strings.Contains(lines[0], fixture.Feature+"   recommended ") {
+		t.Errorf("first row lacks its badge: %q", lines[0])
+	}
+	// Require both notes in one column
+	if strings.Index(lines[0], "the tool") != strings.Index(lines[1], "another tool") {
+		t.Errorf("notes out of line:\n%s\n%s", lines[0], lines[1])
+	}
+}
+
 // A line of text completes what the user typed to a value the question suggests on Tab.
 func TestTextCompletesToASuggestion(t *testing.T) {
 	q := menu.Question{Key: "option:version", Kind: menu.Input, Title: "version", Suggestions: []string{fixture.MinorTag, fixture.FloatingTag}}
@@ -484,7 +556,7 @@ func TestListKeepsItsWindowUntilTheCursorLeavesIt(t *testing.T) {
 
 // A filter that keeps fewer rows than the window held brings the window back to the rows it keeps.
 func TestListBringsItsWindowBackWhenAFilterNarrowsIt(t *testing.T) {
-	q := menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features", Filterable: true}
+	q := menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features"}
 	// Offer more options than the window holds
 	for i := range paneLines * 2 {
 		q.Options = append(q.Options, menu.Option{Value: fmt.Sprintf("feature-%02d", i)})

@@ -18,7 +18,7 @@ import (
 func TestFlowFeatureOptionEditLandsOnItsRow(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(m, keys("feat", enter, enter, enter, down, enter, "1")...)
+	m, _ = drive(chosen(t, m, "feature"), keys(enter, enter, down, enter, "1")...)
 
 	// Require the options view again, on the mode
 	requireLines(t, m, "Changes apply on the next rebuild.", "❯ "+fixture.Choice+"      "+fixture.OtherChoiceValue+"   "+fixture.ChoiceValue, "    "+fixture.ChoiceAbout)
@@ -31,7 +31,7 @@ func TestFlowFeatureOptionEditLandsOnItsRow(t *testing.T) {
 // Moving a feature and dropping it where it was stays idle, Esc puts a moved one back.
 func TestFlowFeatureRowMovesBack(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("feat", enter, "m", down)...)
+	m, _ = drive(chosen(t, m, "feature"), keys("m", down)...)
 
 	// Require the row carried below the other
 	requireLines(t, m, "  "+fixture.OtherFeature+"     "+fixture.Major+"     "+fixture.Store, "↕ "+fixture.Feature+"      "+fixture.Major+"     "+fixture.Store+"   "+fixture.OtherHost)
@@ -77,7 +77,7 @@ func TestFlowFeatureDiscoverScrollsOnAShortTerminal(t *testing.T) {
 	for _, height := range []int{12, 14, 16} {
 		t.Run(strconv.Itoa(height), func(t *testing.T) {
 			m, _ := onHome(t, h, usualWidth, height)
-			m, _ = drive(m, keys("feat", enter)...)
+			m = chosen(t, m, "feature")
 			m = toTab(t, m, m.field.(view), "Discover")
 
 			// Move down through every feature
@@ -101,7 +101,7 @@ func TestScreenDiscoverScrolls(t *testing.T) {
 	h := homeNamed(t, "running")
 	h.Lookup = longStore{}
 	m, _ := onHome(t, h, usualWidth, 14)
-	m, _ = drive(m, keys("feat", enter)...)
+	m = chosen(t, m, "feature")
 	m = toTab(t, m, m.field.(view), "Discover")
 	var b strings.Builder
 	// keep writes the frame and requires it within the rules
