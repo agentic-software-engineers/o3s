@@ -211,9 +211,16 @@ func (l menuLookup) Add(id string) (menu.Preview, error) {
 	if err != nil {
 		return menu.Preview{}, err
 	}
-	lines, waiting := addLines(s, store)
-	pv := menu.Preview{Lines: lines, Waiting: waiting, Features: 1, Hosts: len(s.Hosts), Env: len(s.Env)}
-	pv.Options = userOptions(s.Offered)
+	_, waiting := addLines(s, store)
+	pv := menu.Preview{Waiting: waiting, Options: userOptions(s.Offered)}
+	// Name every host the feature opens with its ports
+	for _, h := range s.Hosts {
+		pv.Hosts = append(pv.Hosts, h.Name+":"+config.JoinPorts(registry.PortsOf(h)))
+	}
+	// Name every variable the feature sets
+	for _, e := range s.Env {
+		pv.Env = append(pv.Env, e.Name+"="+e.Value)
+	}
 	return pv, nil
 }
 
@@ -248,7 +255,12 @@ func (l menuLookup) Remove(pkg string) (menu.Preview, error) {
 		return menu.Preview{}, err
 	}
 	r := removal(c, dc, s)
-	return menu.Preview{Lines: rmLines(pkg, r), Features: 1, Hosts: len(r.hosts), Env: len(r.env)}, nil
+	pv := menu.Preview{Hosts: r.hosts}
+	// Name every variable the removal drops
+	for _, e := range r.env {
+		pv.Env = append(pv.Env, e.Name+"="+e.Value)
+	}
+	return pv, nil
 }
 
 // MenuHome reads what the menu offers from the home in the working folder, the way the menu reads it, for the tests

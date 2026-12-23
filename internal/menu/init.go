@@ -92,7 +92,7 @@ func newName(taken []string) func(string) (string, error) {
 // menu's screen.
 func initPlan(a Answers) []Command {
 	// Leave the machine as it was where the user declines
-	if !confirmed(a) {
+	if a.get("apply") != yes {
 		return nil
 	}
 	name, where := a.get("homeName"), a.get("where")

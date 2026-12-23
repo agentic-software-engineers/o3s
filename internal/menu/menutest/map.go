@@ -226,6 +226,7 @@ var kinds = map[menu.Kind]string{
 	menu.Confirm:   "confirm",
 	menu.View:      "view",
 	menu.Checklist: "checklist",
+	menu.Review:    "review",
 }
 
 // label names an answer abstractly: a row or a typed value by its placeholder's word, an option by its label, and
@@ -238,6 +239,8 @@ func (m mapper) label(q menu.Question, values []string) string {
 		return word(abstract[0])
 	case menu.Confirm:
 		return strings.Join(abstract, ", ")
+	case menu.Review:
+		return strings.ToLower(q.Action.Verb)
 	case menu.Select, menu.Multi, menu.Checklist:
 		return strings.Join(m.shown(q.Options, values, abstract), ", ")
 	case menu.View:
@@ -315,19 +318,16 @@ func word(v string) string {
 func placeholders(h menu.Home) menu.Words {
 	var out menu.Words
 	// Take every typed line by what it holds
-	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "typed": "name"} {
+	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo"} {
 		lines, _ := Typed(key)
 		out = out.With(word, lines...)
 	}
+	lines, _ := Typed("repos")
 	// Take the host every typed repository clones from, which the firewall's line names
-	for _, key := range []string{"repos", "typed"} {
-		lines, _ := Typed(key)
-		// Look at every typed line
-		for _, line := range lines {
-			// Take the host of a line that reads as a repository
-			if r, err := project.Parse(line); err == nil {
-				out = out.With("host", r.Host)
-			}
+	for _, line := range lines {
+		// Take the host of a line that reads as a repository
+		if r, err := project.Parse(line); err == nil {
+			out = out.With("host", r.Host)
 		}
 	}
 	out = out.With("value", fixture.Proposal, fixture.SecretValue)

@@ -172,11 +172,11 @@ func TestMenuLookupShowsWhatAFeatureBrings(t *testing.T) {
 		t.Errorf("Catalog() (-want +got):\n%s", diff)
 	}
 	want := menu.Preview{
-		Lines:    []string{store + "/" + fixture.Feature + ":" + fixture.Major, fmt.Sprintf("  + %s:%d  %s !", fixture.Host, fixture.Port, fixture.Secret), "  + EXAMPLE_MODE=strict"},
-		Waiting:  []string{fixture.Secret},
-		Features: 1, Hosts: 1, Env: 1,
+		Hosts:   []string{fmt.Sprintf("%s:%d", fixture.Host, fixture.Port)},
+		Env:     []string{"EXAMPLE_MODE=strict"},
+		Waiting: []string{fixture.Secret},
 	}
-	// Require the lines feature add prints, and what they count
+	// Require the hosts and the env the feature brings, and the secret it waits for
 	if diff := cmp.Diff(want, pv); diff != "" {
 		t.Errorf("Add() (-want +got):\n%s", diff)
 	}
@@ -215,8 +215,8 @@ func TestMenuLookupShowsWhatLeavesWithAFeature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Remove() = %v", err)
 	}
-	// Require the lines feature rm prints
-	if diff := cmp.Diff(menu.Preview{Lines: []string{pkg, fmt.Sprintf("  - %s:%d", fixture.Host, fixture.Port), "  - EXAMPLE_MODE=strict"}, Features: 1, Hosts: 1, Env: 1}, pv); diff != "" {
+	// Require the hosts and the env that leave with the feature
+	if diff := cmp.Diff(menu.Preview{Hosts: []string{fmt.Sprintf("%s:%d", fixture.Host, fixture.Port)}, Env: []string{"EXAMPLE_MODE=strict"}}, pv); diff != "" {
 		t.Errorf("Remove() (-want +got):\n%s", diff)
 	}
 	// Require the installed feature with its tag
