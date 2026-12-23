@@ -8,15 +8,15 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// init asks the home's isolation first, every choice with its needs on rows of their own and the VM recommended, then
-// the home's name, the offered one taken with Enter, then whether it starts at boot, then the review, and Esc steps
-// back through each.
+// init asks the home's isolation first, every choice with its needs and their states on rows of their own and the VM
+// recommended, then the home's name, the offered one taken with Enter, then whether it starts at boot, then the review,
+// and Esc steps back through each.
 func TestFlowInitAsksWhereTheHomeRunsThenTheName(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
 	m, _ = drive(m, keys("init", enter)...)
 
 	// Require the isolations, each with its needs, and what the VM is below them
-	requireLines(t, m, "Which isolation does the home run in?", "❯ VM   recommended", "    ✓ /dev/kvm          KVM open to you", "    ✓ Service manager   your service manager answers", "  Process", "    ✓ Docker Engine     29.9.3", "", "  The cage runs on a kernel of its own, inside the home's VM.")
+	requireLines(t, m, "Which isolation does the home run in?", "❯ VM   recommended", "    /dev/kvm          KVM open to you                ✓ installed", "    Service manager   your service manager answers   ✓ installed", "  Process", "    Docker Engine     29.9.3                         ✓ installed", "", "  The cage runs on a kernel of its own, inside the home's VM.")
 
 	m, _ = drive(m, enter)
 
@@ -49,4 +49,20 @@ func TestFlowInitReturnsToTheReviewFromAChangedPlace(t *testing.T) {
 
 	// Require the review with the process, the name and the start at boot as they were
 	requireLines(t, m, "Create the o3s home o3s?", "The home runs its cage on this machine's kernel.", "❯ Isolation       Process", "  Name            o3s", "  Start at boot   No")
+}
+
+// init's trail stops at init on every screen, the review, the steps and the done screen included, and the home's name
+// reads the same from the review to the done screen.
+func TestFlowInitKeepsItsTrailAtInit(t *testing.T) {
+	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
+	m, _ = drive(m, keys("init", enter, enter)...)
+	m, _ = drive(m, append(append([]tea.Msg{clearAll}, typed(fixture.HomeName)...), enter, enter)...)
+
+	// Require the review on init's trail, naming the home
+	requireLines(t, m, "home / init", "Create the o3s home "+fixture.HomeName+"?")
+
+	m, _ = drive(m, keys("c")...)
+
+	// Require the done screen on init's trail, naming the same home
+	requireLines(t, m, "home / init", "Created the o3s home "+fixture.HomeName)
 }

@@ -25,8 +25,8 @@ var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Which iso
 	}},
 }}
 
-// A checklist shows every option's needs below it, each a mark, its name and what the machine has or what to do on its
-// own row, and the line below the list says what the option under the cursor is.
+// A checklist shows every option's needs below it, each on a row of its own with its name, what the machine has and
+// its state, or its state and what to do, and the line below the list says what the option under the cursor is.
 func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -35,26 +35,26 @@ func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 	}{
 		{"on the recommended option", 0, "" +
 			"❯ VM   recommended \n" +
-			"    ✗ /dev/kvm        fix: join the kvm group\n" +
+			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
 			"  Process\n" +
-			"    ✓ Docker Engine   29.9.3\n" +
-			"    ✓ Compose         5.8.1\n" +
+			"    Docker Engine   29.9.3   ✓ installed\n" +
+			"    Compose         5.8.1    ✓ installed\n" +
 			"\n" +
 			"  Runs on a kernel of its own."},
 		{"on the next option", 1, "" +
 			"  VM   recommended \n" +
-			"    ✗ /dev/kvm        fix: join the kvm group\n" +
+			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
 			"❯ Process\n" +
-			"    ✓ Docker Engine   29.9.3\n" +
-			"    ✓ Compose         5.8.1\n" +
+			"    Docker Engine   29.9.3   ✓ installed\n" +
+			"    Compose         5.8.1    ✓ installed\n" +
 			"\n" +
 			"  Runs on this machine's kernel."},
 		{"past the last option", 9, "" +
 			"  VM   recommended \n" +
-			"    ✗ /dev/kvm        fix: join the kvm group\n" +
+			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
 			"❯ Process\n" +
-			"    ✓ Docker Engine   29.9.3\n" +
-			"    ✓ Compose         5.8.1\n" +
+			"    Docker Engine   29.9.3   ✓ installed\n" +
+			"    Compose         5.8.1    ✓ installed\n" +
 			"\n" +
 			"  Runs on this machine's kernel."},
 	}
@@ -79,11 +79,11 @@ func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 func TestChecklistBreaksANeedsWordsUnderThem(t *testing.T) {
 	f := newChecklist(places)
 
-	got := stripped(f.View(40, paneLines))
+	got := stripped(f.View(50, paneLines))
 
 	// Require the fix broken under its own column
-	if want := "    ✗ /dev/kvm        fix: join the kvm\n                      group\n"; !strings.Contains(got, want) {
-		t.Errorf("view at 40 columns lacks %q:\n%s", want, got)
+	if want := "    /dev/kvm        ✗ missing · fix: join the kvm\n" + strings.Repeat(" ", 32) + "group\n"; !strings.Contains(got, want) {
+		t.Errorf("view at 50 columns lacks %q:\n%s", want, got)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestChecklistKeepsTheFocusedNeedsInView(t *testing.T) {
 	got := stripped(f.View(usualWidth, 3))
 
 	// Require the process with its needs alone
-	if want := "❯ Process\n    ✓ Docker Engine   29.9.3\n    ✓ Compose         5.8.1"; got != want {
+	if want := "❯ Process\n    Docker Engine   29.9.3   ✓ installed\n    Compose         5.8.1    ✓ installed"; got != want {
 		t.Errorf("view in 3 lines = %q, want %q", got, want)
 	}
 }

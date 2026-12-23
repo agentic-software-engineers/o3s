@@ -44,8 +44,8 @@ func makingHome(t *testing.T, script string) model {
 	return m
 }
 
-// A step that starts ticks off every step before it, turns beside its note while it runs, and leaves the steps after
-// it waiting.
+// A step that starts marks every step before it done, turns as running beside its note, and leaves the steps after it
+// waiting, each state a symbol and its word after the step's name.
 func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 	p := newProgress(making)
 
@@ -53,9 +53,9 @@ func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 
 	// Require the first step ticked off, the second turning with its note and the third waiting
 	want := "" +
-		"  ✓ Write the home's files\n" +
-		"  ⣾ Make the VM  its first start downloads its image and takes a few minutes\n" +
-		"  · Start the host process"
+		"  Write the home's files   ✓ done\n" +
+		"  Make the VM              ⣾ running  its first start downloads its image and takes a few minutes\n" +
+		"  Start the host process   ! waiting"
 	if diff := cmp.Diff(want, stripped(strings.Join(p.rows("⣾ ", usualWidth), "\n"))); diff != "" {
 		t.Errorf("rows differ (-want +got):\n%s", diff)
 	}
@@ -67,7 +67,7 @@ func TestACommandInStepsEndsOnItsStepsAndTheNextStep(t *testing.T) {
 	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
 
 	// Require the title, every step ticked off and the next step, the output left out
-	requireLines(t, m, "Created the o3s home "+fixture.HomeName, "  ✓ Write the home's files", "  ✓ Make the VM", "  ✓ Start the host process", "", "❯ Next: o3s cage ide  opens it in the cage")
+	requireLines(t, m, "Created the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✓ done", "  Start the host process   ✓ done", "", "❯ Next: o3s cage ide  opens it in the cage")
 	lacksLine(t, m, fixture.Message)
 	// Require Esc alone in the hints
 	if last := screen(m)[len(screen(m))-1]; last != "esc back" {
@@ -85,11 +85,11 @@ func TestEnterRunsTheNextStepOfACommandInSteps(t *testing.T) {
 	requireLines(t, m, "ran cage ide")
 }
 
-// A command in steps that fails marks the step it failed at, leaves the steps after it waiting, and shows its output
+// A command in steps that fails marks the step it failed at as failed, leaves the steps after it waiting, and shows its output
 // below them.
 func TestACommandInStepsThatFailsMarksTheStepItFailedAt(t *testing.T) {
 	m := makingHome(t, stepsScript("3", menu.StepFiles, menu.StepVM))
 
 	// Require the step it failed at marked, the next one waiting, and the output below them
-	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  ✓ Write the home's files", "  ✗ Make the VM", "  · Start the host process", "", fixture.Message)
+	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✗ failed", "  Start the host process   ! waiting", "", fixture.Message)
 }
