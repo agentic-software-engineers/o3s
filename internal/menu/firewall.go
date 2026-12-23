@@ -20,6 +20,9 @@ const (
 	remove       = "remove"
 )
 
+// request names the way a secret goes in the sites of a request. The client certificate is the other way.
+const request = "request"
+
 // firewallView shows the hosts the cage reaches.
 func firewallView(h Home) Question {
 	allowed := Tab{Name: "Allowed", About: "The cage reaches only these hosts.", Header: HostHeader, Options: []Option{{Value: add, Label: "+ Allow a host…"}}}
@@ -172,9 +175,9 @@ func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
 		if name := chosenSecret(a); a.get("secret") == fresh && !a.has(valueKey(name)) {
 			return valueQuestion(name), true
 		}
-		// Ask where the secret goes
-		if chosenSecret(a) != "" && !a.has("inject") {
-			return injectQuestion(), true
+		// Ask how the secret goes, once the secret is known
+		if chosenSecret(a) != "" {
+			return injectQuestion(a)
 		}
 		return Question{}, false
 	}
@@ -452,11 +455,10 @@ func waits(h Home, secret string) bool {
 	return secret != "" && !slices.ContainsFunc(h.Secrets, func(s Secret) bool { return s.Name == secret && s.Set })
 }
 
-// chosenInject hands back the sites the user picked for a secret, the client certificate alone where the user picked
-// it, as it takes the place of the sites of a request.
+// chosenInject hands back where a secret goes: the client certificate, or the sites of a request the user picked.
 func chosenInject(a Answers) []string {
-	// Keep the client certificate alone
-	if slices.Contains(a.all("inject"), config.Cert) {
+	// Take the client certificate, which fills the secret whole
+	if a.get("carry") == config.Cert {
 		return []string{config.Cert}
 	}
 	return a.all("inject")
@@ -472,13 +474,23 @@ func carries(secret string, a Answers) string {
 	return secret + " in " + strings.Join(sites, ", ")
 }
 
-// injectQuestion asks where the proxy puts a secret in a host's requests, or whether it shows the secret as the client
-// certificate, the header from the start.
-func injectQuestion() Question {
-	return Question{Key: "inject", Kind: Multi, Title: "Where the secret goes", Role: "Injection", Options: []Option{
-		{Value: "header", Detail: "In a request header."},
-		{Value: "query", Detail: "In the query of the address."},
-		{Value: "body", Detail: "In the request body."},
-		{Value: config.Cert, Detail: "As the client certificate in place of the other sites, from a secret that holds it with its key in PEM form."},
-	}, Default: []string{"header"}}
+// injectQuestion asks how the proxy hands a host the secret, in the request or as the client certificate, then the
+// sites of a request, the header from the start, and reports whether it asks.
+func injectQuestion(a Answers) (Question, bool) {
+	// Ask how the secret goes first
+	if !a.has("carry") {
+		return Question{Key: "carry", Kind: Select, Title: "How the secret goes", Role: "Injection", Numbered: true, Options: []Option{
+			{Value: request, Label: "In the request", Detail: "In a header, the query or the body of each request."},
+			{Value: config.Cert, Label: "As the client certificate", Detail: "From a secret that holds the certificate with its key in PEM form."},
+		}}, true
+	}
+	// Ask the sites of a request
+	if a.get("carry") == request && !a.has("inject") {
+		return Question{Key: "inject", Kind: Multi, Title: "Where in the request", Role: "Sites", Options: []Option{
+			{Value: "header", Detail: "In a request header."},
+			{Value: "query", Detail: "In the query of the address."},
+			{Value: "body", Detail: "In the request body."},
+		}, Default: []string{"header"}}, true
+	}
+	return Question{}, false
 }

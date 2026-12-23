@@ -25,6 +25,29 @@ func (m machine) show(cmd *cobra.Command) error {
 // start boots a finished VM where it stays down, brings up the home's host process, hands the VM the home's files, and
 // has the o3s in the VM start the cage. A VM o3s init has yet to finish points at init.
 func (m machine) start(cmd *cobra.Command) error {
+	// Hand back a VM that stays down
+	if err := m.up(cmd); err != nil {
+		return err
+	}
+	// Hand back a host process that stays silent
+	if err := hostUp(cmd, m.r); err != nil {
+		return err
+	}
+	return m.startCage(cmd)
+}
+
+// resume boots a finished VM where it stays down, hands it the home's files, and has the o3s in the VM start the cage
+// made from the home's stack as it stands, as the home's host process does at boot, the host process up already.
+func (m machine) resume(cmd *cobra.Command) error {
+	// Hand back a VM that stays down
+	if err := m.up(cmd); err != nil {
+		return err
+	}
+	return m.startCage(cmd, "--existing")
+}
+
+// up boots a finished VM where it stays down, and points a VM o3s init has yet to finish at init.
+func (m machine) up(cmd *cobra.Command) error {
 	state, err := m.state(cmd.Context())
 	// Hand back a VM whose state stays unknown
 	if err != nil {
@@ -34,20 +57,17 @@ func (m machine) start(cmd *cobra.Command) error {
 	if state == vmstate.Unfinished || state == vmstate.Absent {
 		return notRunning(m.name, state)
 	}
-	// Hand back a VM that stays down
-	if err := m.boot(cmd); err != nil {
-		return err
-	}
-	// Hand back a host process that stays silent
-	if err := hostUp(cmd, m.r); err != nil {
-		return err
-	}
+	return m.boot(cmd)
+}
+
+// startCage hands the running VM the home's files, and has the o3s in the VM start the cage with the flags given.
+func (m machine) startCage(cmd *cobra.Command, flags ...string) error {
 	// Hand back files that fail to reach the VM
 	if err := m.push(cmd.Context()); err != nil {
 		return err
 	}
 	// Hand back a cage that fails to come up in the VM, with the exit code of the o3s there
-	if err := m.run(cmd, m.guest("cage", "start")...); err != nil {
+	if err := m.run(cmd, m.guest(append([]string{"cage", "start"}, flags...)...)...); err != nil {
 		return err
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "The cage runs in the VM %s\n", m.name)

@@ -168,8 +168,8 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"two hosts on typed ports for a typed time with a new secret, its value given, in two sites",
-			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost + " " + fixture.NextHost}, {typed}, {strconv.Itoa(fixture.OtherPort) + ", " + port}, {typed}, {fixture.Duration}, {fresh}, {fixture.NewSecret}, {value}, {"header", "body"}, {yes}},
-			[]string{"do", "view", "hosts", "ports", "portsTyped", "for", "forTyped", "secret", "secretName", "value:" + fixture.NewSecret, "inject", "apply"},
+			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost + " " + fixture.NextHost}, {typed}, {strconv.Itoa(fixture.OtherPort) + ", " + port}, {typed}, {fixture.Duration}, {fresh}, {fixture.NewSecret}, {value}, {request}, {"header", "body"}, {yes}},
+			[]string{"do", "view", "hosts", "ports", "portsTyped", "for", "forTyped", "secret", "secretName", "value:" + fixture.NewSecret, "carry", "inject", "apply"},
 			[]Command{
 				{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value},
 				{Args: []string{"firewall", "add", fixture.NewHost, fixture.NextHost, "--port", bothPorts, "--for", fixture.Duration, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}},
@@ -177,8 +177,8 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"a host with a new secret left waiting",
-			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost}, {port}, {always}, {fresh}, {fixture.NewSecret}, {""}, {"header"}, {yes}},
-			[]string{"do", "view", "hosts", "ports", "for", "secret", "secretName", "value:" + fixture.NewSecret, "inject", "apply"},
+			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost}, {port}, {always}, {fresh}, {fixture.NewSecret}, {""}, {request}, {"header"}, {yes}},
+			[]string{"do", "view", "hosts", "ports", "for", "secret", "secretName", "value:" + fixture.NewSecret, "carry", "inject", "apply"},
 			[]Command{{Args: []string{"firewall", "add", fixture.NewHost, "--port", port, "--secret", fixture.NewSecret, "--inject", "header", "--yes"}}},
 		},
 		{
@@ -207,14 +207,14 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"a host's secret",
-			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {"header"}, {yes}},
-			[]string{"do", "view", "action", "secret", "inject", "apply"},
+			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {request}, {"header"}, {yes}},
+			[]string{"do", "view", "action", "secret", "carry", "inject", "apply"},
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.OtherSecret, "--inject", "header", "--yes"}}},
 		},
 		{
-			"a host's secret shown as the client certificate, which takes the place of the other sites",
-			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {"header", config.Cert}, {yes}},
-			[]string{"do", "view", "action", "secret", "inject", "apply"},
+			"a host's secret shown as the client certificate, which asks no sites of a request",
+			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {config.Cert}, {yes}},
+			[]string{"do", "view", "action", "secret", "carry", "apply"},
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.OtherSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
@@ -312,20 +312,20 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
 		{
 			"a new secret bound to a host, into the sites chosen",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {"header", "body"}, {yes}},
-			[]string{"do", "view", "name", "value", "bind", "host", "inject", "apply"},
+			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {request}, {"header", "body"}, {yes}},
+			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", "apply"},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}}},
 		},
 		{
 			"a new secret bound to a host as the client certificate",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert, "body"}, {yes}},
-			[]string{"do", "view", "name", "value", "bind", "host", "inject", "apply"},
+			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert}, {yes}},
+			[]string{"do", "view", "name", "value", "bind", "host", "carry", "apply"},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
 			"a new secret stored and its binding declined",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Subdomain}, {"header"}, {"no"}},
-			[]string{"do", "view", "name", "value", "bind", "host", "inject", "apply"},
+			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Subdomain}, {request}, {"header"}, {"no"}},
+			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", "apply"},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
@@ -407,10 +407,10 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Args: []string{"update", "stack", "--yes"}}},
 		},
 		{
-			"an update with nothing marked",
+			"an update with nothing marked, which goes back to the view and runs nothing",
 			[][]string{{"update"}, {"Update"}},
 			[]string{"do", "view"},
-			[]Command{{Note: "Everything is up to date."}},
+			nil,
 		},
 	}.check(t, aHome)
 
@@ -435,6 +435,28 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			nil,
 		},
 	}.check(t, Home{Dir: aHome.Dir})
+
+	// Check the dialogs outside a home on a machine that starts homes at boot
+	dialogs{
+		{
+			"a new home inside its VM, started at boot",
+			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {yes}, {yes}},
+			[]string{"do", "homeName", "where", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, "--start-at-boot"}}, {Home: fixture.HomeName}},
+		},
+		{
+			"a new home on this machine's kernel, started at boot",
+			[][]string{{"init"}, {fixture.HomeName}, {InProcess}, {yes}, {yes}},
+			[]string{"do", "homeName", "where", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName, "--start-at-boot"}, Terminal: true}, {Home: fixture.HomeName}},
+		},
+		{
+			"a new home inside its VM, left to the user's start",
+			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {"no"}, {yes}},
+			[]string{"do", "homeName", "where", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}, {Home: fixture.HomeName}},
+		},
+	}.check(t, Home{Dir: aHome.Dir, Boots: true})
 }
 
 // The update's view marks every part with a newer version, each with what changes.
@@ -644,10 +666,23 @@ func TestAllowLinesLineUp(t *testing.T) {
 	}
 }
 
+// The sites of a request leave the client certificate out, as a host takes the certificate alone.
+func TestTheSitesOfARequestLeaveTheClientCertificateOut(t *testing.T) {
+	answers := [][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {request}, {"header"}, {yes}}
+
+	asked, _ := walk(t, aHome, answers...)
+
+	sites := asked[5]
+	// Require the sites asked without the client certificate
+	if sites.Key != "inject" || slices.ContainsFunc(sites.Options, func(o Option) bool { return o.Value == config.Cert }) {
+		t.Errorf("sites = %+v, want the sites of a request alone", sites)
+	}
+}
+
 // Allowing a host whose secret goes as the client certificate names it so, as the certificate fills no site of a
 // request.
 func TestAllowLinesNameTheClientCertificate(t *testing.T) {
-	a := Answers{}.With("ports", []string{port}).With("secret", []string{fixture.Secret}).With("inject", []string{"header", config.Cert})
+	a := Answers{}.With("ports", []string{port}).With("secret", []string{fixture.Secret}).With("carry", []string{config.Cert})
 
 	lines := allowLines(aHome, a, []string{fixture.NewHost})
 
@@ -755,6 +790,30 @@ func TestInitNamesWhereTheNewHomeRuns(t *testing.T) {
 		if q.Summary != summary {
 			t.Errorf("%s: summary = %q, want %q", where, q.Summary, summary)
 		}
+	}
+}
+
+// A machine that starts homes at boot asks whether a new home starts at boot, the answer left at no.
+func TestInitAsksWhetherANewHomeStartsAtBoot(t *testing.T) {
+	h := Home{Name: fixture.HomeName, Boots: true}
+
+	q, _ := Next(h, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{InVM}))
+
+	// Require the question, its answer left at no
+	if q.Key != "boot" || q.Kind != Confirm || q.Title != "Start this home at boot?" || !slices.Equal(q.Default, []string{"no"}) {
+		t.Errorf("question after the place = %q %v %q %v, want boot asked as a confirmation left at no", q.Key, q.Kind, q.Title, q.Default)
+	}
+}
+
+// The confirmation names a new home's start at boot.
+func TestInitNamesTheStartAtBoot(t *testing.T) {
+	a := Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{InVM}).With("boot", []string{yes})
+
+	q, _ := Next(Home{Name: homes.Default, Boots: true}, a)
+
+	// Require the summary to name the start at boot
+	if want := "Creates the o3s home " + fixture.HomeName + ", inside its own VM, started at boot"; q.Summary != want {
+		t.Errorf("summary = %q, want %q", q.Summary, want)
 	}
 }
 

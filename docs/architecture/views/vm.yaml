@@ -6,11 +6,9 @@ place:
   editor: {at: [2, 12], size: [14, 7]}
   cli: {at: [2, 26], size: [14, 7]}
   vm: {at: [30, 6], size: [90, 30]}
-  engine: {at: [2, 3], size: [56, 16]}
+  engine: {at: [2, 3], size: [26, 16]}
   sysbox: {at: [2, 3], size: [20, 11]}
   cage: {at: [2, 3], size: [16, 7]}
-  runc: {at: [34, 3], size: [20, 11]}
-  gate: {at: [2, 3], size: [16, 7]}
   forward: {at: [72, 9], size: [14, 7]}
   sshd: {at: [72, 20], size: [14, 6]}
   host: {at: [134, 15], size: [16, 7]}
@@ -18,11 +16,8 @@ place:
   internet: {at: [2, 3], size: [16, 7]}
 
 exclude:
-  - {from: netstack, to: tun}
-  - {from: netstack, to: relay}
-  - {from: gatedns, to: relay}
+  - {from: bridge, to: relay}
   - {from: driver, to: cage}
-  - {from: driver, to: gate}
 
 routes:
   - {from: editor, to: host, via: [[9, 4], [142, 4]], label: [20, 4]}

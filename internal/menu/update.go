@@ -60,9 +60,9 @@ func runsOf(h Home, updates []Update) []Update {
 // them.
 func updatePlan(_ Home, a Answers) []Command {
 	_, marked := view(a)
-	// Go back where the marks are empty
+	// Go back to the view where the marks are empty, as the user chose no part
 	if len(marked) == 0 {
-		return []Command{{Note: "Everything is up to date."}}
+		return nil
 	}
 	// Leave everything as it was where the user declines
 	if !confirmed(a) {

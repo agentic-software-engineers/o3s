@@ -18,3 +18,8 @@ func New(s Service) (Manager, error) {
 	}
 	return Launchd{Service: s, Run: Run, Agents: filepath.Join(home, "Library", "LaunchAgents"), UID: os.Getuid(), Settle: settleWithin}, nil
 }
+
+// NewLinger reports a system whose service manager starts the host process at the user's login alone.
+func NewLinger() (Linger, error) {
+	return Linger{}, ErrLoginOnly
+}

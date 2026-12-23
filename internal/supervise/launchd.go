@@ -100,8 +100,8 @@ func (m Launchd) Install(ctx context.Context) error {
 		return nil
 	}
 	// Report a domain out of reach, with the step that brings it up
-	if _, err := m.Run(ctx, "launchctl", "print", m.domain()); err != nil {
-		return unavailable(desktopStep, err)
+	if err := m.Reach(ctx); err != nil {
+		return err
 	}
 	// Hand back an agent file that fails to write
 	if err := write(m.path(), plist); err != nil {
