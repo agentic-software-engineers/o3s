@@ -27,11 +27,7 @@ var instant = map[string]string{
 
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
-var knownBreaks = map[string]string{
-	"review: confirm in place of the review":                                         "owned by #817",
-	"unreviewed: o3s init --dangerously-skip-vm --name example-home":                 "owned by #817",
-	"unreviewed: o3s init --dangerously-skip-vm --name example-home --start-at-boot": "owned by #817",
-}
+var knownBreaks = map[string]string{}
 
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
 type rule struct {

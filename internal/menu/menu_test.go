@@ -434,22 +434,16 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	// Check the dialogs outside a home
 	dialogs{
 		{
-			"a new home inside its VM, its place first, then its name and its confirmation, ticking off its steps",
+			"a new home inside its VM, its place first, then its name and its review, ticking off its steps",
 			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {yes}},
-			[]string{"do", "where", "homeName", "apply"},
+			[]string{"do", "where", "homeName", ReviewKey},
 			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: inVM(false)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, on the real terminal",
 			[][]string{{"init"}, {InProcess}, {fixture.HomeName}, {yes}},
-			[]string{"do", "where", "homeName", "apply"},
+			[]string{"do", "where", "homeName", ReviewKey},
 			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName}, Terminal: true}, {Home: fixture.HomeName}},
-		},
-		{
-			"declining a new home",
-			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {"no"}},
-			[]string{"do", "where", "homeName", "apply"},
-			nil,
 		},
 	}.check(t, Home{Dir: aHome.Dir})
 
@@ -458,19 +452,19 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		{
 			"a new home inside its VM, started at boot",
 			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {yes}, {yes}},
-			[]string{"do", "where", "homeName", "boot", "apply"},
+			[]string{"do", "where", "homeName", "boot", ReviewKey},
 			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag, "--start-at-boot"}, Progress: inVM(true)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, started at boot",
 			[][]string{{"init"}, {InProcess}, {fixture.HomeName}, {yes}, {yes}},
-			[]string{"do", "where", "homeName", "boot", "apply"},
+			[]string{"do", "where", "homeName", "boot", ReviewKey},
 			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName, "--start-at-boot"}, Terminal: true}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home inside its VM, left to the user's start",
 			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {"no"}, {yes}},
-			[]string{"do", "where", "homeName", "boot", "apply"},
+			[]string{"do", "where", "homeName", "boot", ReviewKey},
 			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: inVM(false)}, {Home: fixture.HomeName}},
 		},
 	}.check(t, Home{Dir: aHome.Dir, Boots: true})
@@ -480,7 +474,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		{
 			"a new home whose files alone live here, writing them as its one step",
 			[][]string{{"init"}, {InBrowser}, {fixture.HomeName}, {yes}},
-			[]string{"do", "where", "homeName", "apply"},
+			[]string{"do", "where", "homeName", ReviewKey},
 			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: &Progress{
 				Title: "Creating the o3s home " + fixture.HomeName, Done: "Created the o3s home " + fixture.HomeName,
 				Steps: []Step{{Key: StepFiles, Name: "Write the home's files"}},
@@ -833,20 +827,21 @@ func TestTheMenuAsksWhichHomeAmongSeveral(t *testing.T) {
 	}
 }
 
-// The confirmation names the new home and where it runs.
-func TestInitNamesWhereTheNewHomeRuns(t *testing.T) {
-	want := map[string]string{
-		InVM:      "Creates the o3s home " + fixture.HomeName + ", inside its own VM",
-		InProcess: "Creates the o3s home " + fixture.HomeName + ", on this machine's kernel",
-		InBrowser: "Creates the o3s home " + fixture.HomeName + ", its files kept here and its VM left to a machine home",
+// The review says how the new home runs, with its isolation and its name on rows the user edits, and creates it.
+func TestInitReviewsTheNewHome(t *testing.T) {
+	want := map[string][2]string{
+		InVM:      {"VM", "The home runs its cage inside its own VM."},
+		InProcess: {"Process", "The home runs its cage on this machine's kernel."},
+		InBrowser: {"Browser", "The home keeps its files in the browser and leaves its cage to a machine."},
 	}
 	// Check every place
-	for where, summary := range want {
-		q, _ := Next(Home{Name: homes.Default}, Answers{}.With("do", []string{"init"}).With("where", []string{where}).With("homeName", []string{fixture.HomeName}))
+	for where, place := range want {
+		q, _ := Next(Home{Name: homes.Default, OnMachine: true}, Answers{}.With("do", []string{"init"}).With("where", []string{where}).With("homeName", []string{fixture.HomeName}))
 
-		// Report a summary that differs
-		if q.Summary != summary {
-			t.Errorf("%s: summary = %q, want %q", where, q.Summary, summary)
+		rows := []Row{{Label: "Isolation", Value: place[0], Edit: "where"}, {Label: "Name", Value: fixture.HomeName, Edit: "homeName"}}
+		// Report a review that differs
+		if diff := cmp.Diff(review("Create the o3s home "+fixture.HomeName+"?", place[1], rows, Action{Verb: "Create", Note: "makes the home"}), q); diff != "" {
+			t.Errorf("%s: review (-want +got):\n%s", where, diff)
 		}
 	}
 }
@@ -863,15 +858,15 @@ func TestInitAsksWhetherANewHomeStartsAtBoot(t *testing.T) {
 	}
 }
 
-// The confirmation names a new home's start at boot.
-func TestInitNamesTheStartAtBoot(t *testing.T) {
+// The review shows a new home's start at boot on a row the user edits.
+func TestInitReviewsTheStartAtBoot(t *testing.T) {
 	a := Answers{}.With("do", []string{"init"}).With("where", []string{InVM}).With("homeName", []string{fixture.HomeName}).With("boot", []string{yes})
 
 	q, _ := Next(Home{Name: homes.Default, Boots: true}, a)
 
-	// Require the summary to name the start at boot
-	if want := "Creates the o3s home " + fixture.HomeName + ", inside its own VM, started at boot"; q.Summary != want {
-		t.Errorf("summary = %q, want %q", q.Summary, want)
+	// Require the start at boot on its own row
+	if want := []Row{{Label: "Isolation", Value: "VM", Edit: "where"}, {Label: "Name", Value: fixture.HomeName, Edit: "homeName"}, {Label: "Start at boot", Value: "Yes", Edit: "boot"}}; !cmp.Equal(q.Rows, want) {
+		t.Errorf("rows = %+v, want %+v", q.Rows, want)
 	}
 }
 

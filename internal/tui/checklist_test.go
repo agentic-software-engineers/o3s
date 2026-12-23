@@ -14,12 +14,12 @@ import (
 // errMissing stands for what a step that needs a missing need hands back.
 var errMissing = errors.New("missing")
 
-// places is a home choice where the VM home misses one need and the process home meets all of its own.
-var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Where does the home run?", Default: []string{"vm"}, Options: []menu.Option{
-	{Value: "vm", Label: "VM home", Badge: "recommended", Detail: "Runs on a kernel of its own.", Needs: []need.Need{
+// places is a home choice where the VM misses one need and the process meets all of its own.
+var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Which isolation does the home run in?", Default: []string{"vm"}, Options: []menu.Option{
+	{Value: "vm", Label: "VM", Badge: "recommended", Detail: "Runs on a kernel of its own.", Needs: []need.Need{
 		{Name: "/dev/kvm", Says: "fix: join the kvm group", Err: errMissing},
 	}},
-	{Value: "process", Label: "Process home", Detail: "Runs on this machine's kernel.", Needs: []need.Need{
+	{Value: "process", Label: "Process", Detail: "Runs on this machine's kernel.", Needs: []need.Need{
 		{Name: "Docker Engine", Met: true, Says: "29.9.3"},
 		{Name: "Compose", Met: true, Says: "5.8.1"},
 	}},
@@ -34,25 +34,25 @@ func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 		want  string
 	}{
 		{"on the recommended option", 0, "" +
-			"❯ VM home   recommended \n" +
+			"❯ VM   recommended \n" +
 			"    ✗ /dev/kvm        fix: join the kvm group\n" +
-			"  Process home\n" +
+			"  Process\n" +
 			"    ✓ Docker Engine   29.9.3\n" +
 			"    ✓ Compose         5.8.1\n" +
 			"\n" +
 			"  Runs on a kernel of its own."},
 		{"on the next option", 1, "" +
-			"  VM home   recommended \n" +
+			"  VM   recommended \n" +
 			"    ✗ /dev/kvm        fix: join the kvm group\n" +
-			"❯ Process home\n" +
+			"❯ Process\n" +
 			"    ✓ Docker Engine   29.9.3\n" +
 			"    ✓ Compose         5.8.1\n" +
 			"\n" +
 			"  Runs on this machine's kernel."},
 		{"past the last option", 9, "" +
-			"  VM home   recommended \n" +
+			"  VM   recommended \n" +
 			"    ✗ /dev/kvm        fix: join the kvm group\n" +
-			"❯ Process home\n" +
+			"❯ Process\n" +
 			"    ✓ Docker Engine   29.9.3\n" +
 			"    ✓ Compose         5.8.1\n" +
 			"\n" +
@@ -94,8 +94,8 @@ func TestChecklistKeepsTheFocusedNeedsInView(t *testing.T) {
 
 	got := stripped(f.View(usualWidth, 3))
 
-	// Require the process home with its needs alone
-	if want := "❯ Process home\n    ✓ Docker Engine   29.9.3\n    ✓ Compose         5.8.1"; got != want {
+	// Require the process with its needs alone
+	if want := "❯ Process\n    ✓ Docker Engine   29.9.3\n    ✓ Compose         5.8.1"; got != want {
 		t.Errorf("view in 3 lines = %q, want %q", got, want)
 	}
 }
@@ -103,15 +103,15 @@ func TestChecklistKeepsTheFocusedNeedsInView(t *testing.T) {
 // Enter takes an option whose needs the machine meets, and leaves an option that misses a need untaken.
 func TestChecklistTakesAnOptionWhoseNeedsAreMet(t *testing.T) {
 	_, missed := press(newChecklist(places), enter)
-	// Require the VM home left untaken
+	// Require the VM left untaken
 	if missed.outcome == answered {
-		t.Errorf("enter on the VM home = %v %v, want it untaken", missed.outcome, missed.values)
+		t.Errorf("enter on the VM = %v %v, want it untaken", missed.outcome, missed.values)
 	}
 
 	_, taken := press(newChecklist(places), down, enter)
-	// Require the process home taken
+	// Require the process taken
 	if taken.outcome != answered || !cmp.Equal(taken.values, []string{"process"}) {
-		t.Errorf("enter on the process home = %v %v, want answered process", taken.outcome, taken.values)
+		t.Errorf("enter on the process = %v %v, want answered process", taken.outcome, taken.values)
 	}
 
 	_, stepped := press(newChecklist(places), esc)
