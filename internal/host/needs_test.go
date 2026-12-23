@@ -169,3 +169,17 @@ func TestAwayNeedsNameAMachineWithDocker(t *testing.T) {
 		}
 	}
 }
+
+// A VM home needs what its hypervisor needs and the user's service manager for its host process.
+func TestVMNeedsAddTheServiceManagerToTheHypervisors(t *testing.T) {
+	aServiceManager(t, "exit 0")
+	hypervisor := []need.Need{{Name: "/dev/kvm", Met: true}}
+
+	got := VMNeeds(t.Context(), hypervisor)
+
+	want := []need.Need{hypervisor[0], {Name: "Service manager", Met: true, Says: "your service manager answers"}}
+	// Report needs other than the hypervisor's followed by the service manager
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("VMNeeds() = %+v, want %+v", got, want)
+	}
+}
