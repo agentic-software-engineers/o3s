@@ -1,7 +1,6 @@
 
-
 ~/o3s
-…e.org / 443 / For good / NEW_TOKEN / *** / In the request / query
+…443 / For good / NEW_TOKEN / *** / In the request / query
 
 Apply?
 + new.example.net:443   NEW_TOKEN in query
@@ -10,6 +9,7 @@ Apply?
 Allows new.example.net and every name below example.org for good
 ❯ 1. Yes
   2. No
+
 
 
 

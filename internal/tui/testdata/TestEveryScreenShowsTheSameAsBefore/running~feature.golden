@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / feature
 
@@ -12,6 +11,7 @@ Installed in this order on every rebuild. Pick one up with m to reorder it.
   FEATURE   TAG   STORE                           HOSTS
 ❯ tool      1     registry.example.com/features   example.org
   other     1     registry.example.com/features
+
 
 
 

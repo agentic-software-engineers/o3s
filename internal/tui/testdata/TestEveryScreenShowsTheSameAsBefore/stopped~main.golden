@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home
 
@@ -10,6 +9,7 @@ What do you want to do?
   project    repositories in the workspace · 1
   secret     values the proxy injects · 1 set · 1 waiting
   update     the cli, the stack and the features
+
 
 
 

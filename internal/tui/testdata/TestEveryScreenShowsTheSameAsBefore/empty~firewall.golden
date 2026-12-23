@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall
 
@@ -10,6 +9,7 @@ The cage reaches only these hosts.
 ╰────────────────────────────────────────────────────────────────────────────╯
   HOST              PORTS   CLOSES   SECRET   NEEDED BY
 ❯ + Allow a host…
+
 
 
 

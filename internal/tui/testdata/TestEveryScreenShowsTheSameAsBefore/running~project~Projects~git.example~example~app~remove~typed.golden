@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / project / example/app / Remove
 
@@ -8,6 +7,7 @@ Deletes projects/git.example/example/app with every uncommitted change, and
 removes it from the workspace.
 
 ❯
+
 
 
 
