@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / api.example.com / Remove
+home / firewall / api.example.com / Remove
 
 Apply?
 - api.example.com:443, EXAMPLE_TOKEN stops being injected

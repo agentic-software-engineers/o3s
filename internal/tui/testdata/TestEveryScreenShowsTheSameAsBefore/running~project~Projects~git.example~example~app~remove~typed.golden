@@ -1,7 +1,7 @@
 
 
 ~/o3s
-project / example/app / Remove
+home / project / example/app / Remove
 
 Type example/app to confirm
 Deletes projects/git.example/example/app with every uncommitted change, and

@@ -14,6 +14,6 @@ func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 	escaped, _ := drive(m, esc)
 
 	// Require the cage's view on the action it ran on both keys
-	requireLines(t, entered, "cage", "❯ Stop")
-	requireLines(t, escaped, "cage", "❯ Stop")
+	requireLines(t, entered, "home / cage", "❯ Stop")
+	requireLines(t, escaped, "home / cage", "❯ Stop")
 }

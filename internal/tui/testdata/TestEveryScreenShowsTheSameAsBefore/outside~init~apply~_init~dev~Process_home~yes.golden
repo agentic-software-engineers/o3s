@@ -1,7 +1,7 @@
 
 
 ~/o3s
-init / dev / Process home / yes
+home / init / dev / Process home / yes
 
 Apply?
 Creates the o3s home dev, on this machine's kernel, started at boot

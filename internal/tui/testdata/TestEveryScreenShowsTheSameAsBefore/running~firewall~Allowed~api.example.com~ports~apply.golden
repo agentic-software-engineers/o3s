@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / api.example.com / Change ports / 443
+home / firewall / api.example.com / Change ports / 443
 
 Apply?
 ~ api.example.com:443

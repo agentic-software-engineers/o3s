@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.net
+home / firewall / example.net
 
 example.net
   Ports       443

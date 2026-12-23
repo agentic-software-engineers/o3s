@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.com / Set an end time / For good
+home / firewall / example.com / Set an end time / For good
 
 Apply?
 ~ example.com:22,443   open for good

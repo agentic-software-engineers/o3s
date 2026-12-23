@@ -1,7 +1,7 @@
 
 
 ~/o3s
-feature / Stores / Add a store
+home / feature / Stores / Add a store
 
 Store
 A registry path that holds dev container features.

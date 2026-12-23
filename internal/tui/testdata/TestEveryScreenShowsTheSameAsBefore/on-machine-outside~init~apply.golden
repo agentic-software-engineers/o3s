@@ -1,7 +1,7 @@
 
 
 home o3s
-init / dev / Browser home
+home / init / dev / Browser home
 
 Apply?
 Creates the o3s home dev, its files kept here and its VM left to a machine home

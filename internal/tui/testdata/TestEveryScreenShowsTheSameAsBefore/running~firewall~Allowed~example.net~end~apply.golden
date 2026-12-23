@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.net / Set an end time / For good
+home / firewall / example.net / Set an end time / For good
 
 Apply?
 ~ example.net:443   open for good

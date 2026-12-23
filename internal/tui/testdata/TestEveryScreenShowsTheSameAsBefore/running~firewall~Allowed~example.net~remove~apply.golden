@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.net / Remove
+home / firewall / example.net / Remove
 
 Apply?
 - example.net:443

@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / prune expired
+home / firewall / prune expired
 
 Apply?
 - example.net   expired Jan 1 00:00

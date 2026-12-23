@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.net / Set an end time / 1 hour
+home / firewall / example.net / Set an end time / 1 hour
 
 Apply?
 ~ example.net:443   closes at 16:04

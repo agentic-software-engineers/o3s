@@ -1,7 +1,7 @@
 
 
 ~/o3s
-feature / Stores / registry.example.com/features
+home / feature / Stores / registry.example.com/features
 
 registry.example.com/features
   Features            2

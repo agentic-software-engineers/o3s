@@ -777,9 +777,12 @@ func (m model) crumbs() []string {
 	return out
 }
 
-// trail is the path of the dialog so far.
+// home is the name the trail gives the start screen, the first place of every path.
+const home = "home"
+
+// trail is the path of the dialog so far, from the start screen on.
 func (m model) trail() string {
-	return strings.Join(m.crumbs(), separator)
+	return strings.Join(append([]string{home}, m.crumbs()...), separator)
 }
 
 // keys are the keys the screen takes now, as the hints name them.

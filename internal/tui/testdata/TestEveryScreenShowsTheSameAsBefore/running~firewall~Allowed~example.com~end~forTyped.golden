@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.com / Set an end time / Type a duration
+home / firewall / example.com / Set an end time / Type a duration
 
 For how long
 Seconds alone, or a duration.

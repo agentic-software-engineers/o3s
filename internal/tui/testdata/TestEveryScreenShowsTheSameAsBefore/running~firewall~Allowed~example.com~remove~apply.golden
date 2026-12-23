@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.com / Remove
+home / firewall / example.com / Remove
 
 Apply?
 - example.com:22,443

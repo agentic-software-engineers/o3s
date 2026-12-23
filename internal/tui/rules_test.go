@@ -46,7 +46,7 @@ type rule struct {
 
 // anatomy are the rules of a screen's anatomy top to bottom, each switched on by an empty reason to wait.
 var anatomy = []rule{
-	{name: "header", check: headerBreaks, off: "the trail starts at the group and shows a hidden value as ***"},
+	{name: "header", check: headerBreaks, off: "the trail shows a hidden value as ***"},
 	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks, off: "lists still explain some options and leave others bare"},
@@ -101,7 +101,7 @@ func hints(lines []string) [][2]string {
 func headerBreaks(m model, _ []string) []string {
 	crumbs := m.crumbs()
 	// Note a trail that starts elsewhere than home
-	if len(crumbs) == 0 || crumbs[0] != "home" {
+	if !strings.HasPrefix(stripped(m.trail()), home) {
 		return []string{"trail starts elsewhere than home"}
 	}
 	// Note a trail that shows a hidden value as it is kept

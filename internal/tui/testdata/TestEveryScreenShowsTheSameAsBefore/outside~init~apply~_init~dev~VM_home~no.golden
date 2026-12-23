@@ -1,7 +1,7 @@
 
 
 ~/o3s
-init / dev / VM home / no
+home / init / dev / VM home / no
 
 Apply?
 Creates the o3s home dev, inside its own VM

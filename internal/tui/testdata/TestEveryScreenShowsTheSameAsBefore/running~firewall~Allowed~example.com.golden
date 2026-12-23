@@ -1,7 +1,7 @@
 
 
 ~/o3s
-firewall / example.com
+home / firewall / example.com
 
 example.com
   Ports       22,443
