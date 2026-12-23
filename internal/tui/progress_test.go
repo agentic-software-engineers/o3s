@@ -56,7 +56,7 @@ func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 		"  Write the home's files   ✓ done\n" +
 		"  Make the VM              ⣾ running  its first start downloads its image and takes a few minutes\n" +
 		"  Start the host process   ! waiting"
-	if diff := cmp.Diff(want, stripped(strings.Join(p.rows("⣾ ", usualWidth), "\n"))); diff != "" {
+	if diff := cmp.Diff(want, stripped(strings.Join(p.rows("⣾ ", 100), "\n"))); diff != "" {
 		t.Errorf("rows differ (-want +got):\n%s", diff)
 	}
 }

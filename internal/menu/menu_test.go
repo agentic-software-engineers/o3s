@@ -850,7 +850,8 @@ func TestTheMenuAsksWhichHomeAmongSeveral(t *testing.T) {
 	}
 }
 
-// The review says how the new home runs, with its isolation and its name on rows the user edits, and creates it.
+// The review says how the new home runs, with its isolation and its name on rows the user edits, keeps off the
+// trail, and creates it.
 func TestInitReviewsTheNewHome(t *testing.T) {
 	want := map[string][2]string{
 		InVM:      {"VM", "The home runs its cage inside its own VM."},
@@ -862,8 +863,10 @@ func TestInitReviewsTheNewHome(t *testing.T) {
 		q, _ := Next(Home{Name: homes.Default, OnMachine: true}, Answers{}.With("do", []string{"init"}).With("where", []string{where}).With("homeName", []string{fixture.HomeName}))
 
 		rows := []Row{{Label: "Isolation", Value: place[0], Edit: "where"}, {Label: "Name", Value: fixture.HomeName, Edit: "homeName"}}
+		want := review("Create the o3s home "+fixture.HomeName+"?", place[1], rows, Action{Verb: "Create", Note: "makes the home"})
+		want.OffTrail = true
 		// Report a review that differs
-		if diff := cmp.Diff(review("Create the o3s home "+fixture.HomeName+"?", place[1], rows, Action{Verb: "Create", Note: "makes the home"}), q); diff != "" {
+		if diff := cmp.Diff(want, q); diff != "" {
 			t.Errorf("%s: review (-want +got):\n%s", where, diff)
 		}
 	}
