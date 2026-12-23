@@ -252,6 +252,19 @@ func TestTheFeatureViewOpensBeforeTheStoresAnswer(t *testing.T) {
 	}
 }
 
+// A store whose catalog is on its way shows its count of features as loading.
+func TestAStoresCountLoadsWhileItsCatalogComesIn(t *testing.T) {
+	h := aHomeWithTheTool()
+	h.Lookup = lateLookup{}
+
+	q, _ := Next(h, Answers{}.With("do", []string{"feature"}).With("view", []string{storesTab, fixture.Store}))
+
+	// Require the count as loading
+	if q.Facts[0] != (Fact{Label: "Features", State: status.Loading}) {
+		t.Errorf("facts = %v", q.Facts)
+	}
+}
+
 // A store's row names how many features it offers and how many of them the cage installs.
 func TestAStoresRowShowsItsFeatures(t *testing.T) {
 	q, _ := Next(aHomeWithTheTool(), Answers{}.With("do", []string{"feature"}).With("view", []string{storesTab, fixture.Store}))

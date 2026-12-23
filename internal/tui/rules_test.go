@@ -38,7 +38,6 @@ var instant = map[string]string{
 var knownBreaks = map[string]string{
 	"state: ● without its word: init / dev":           "the init checklist marks a need by color alone, which #817 moves onto the shared state",
 	"state: ● without its word: init / o3s":           "the init checklist marks a need by color alone, which #817 moves onto the shared state",
-	"state: ✓ without its word: a text field's check": "a text field's check reads ✓ with what the line reads as, which waits for the word the anatomy gives it",
 }
 
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
