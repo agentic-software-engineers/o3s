@@ -6,16 +6,16 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
-// An update that leaves the cli out confirms the parts left marked and keeps the menu running.
+// An update that leaves the cli out reviews the parts left marked and keeps the menu running.
 func TestFlowUpdateWithoutTheCli(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 	m, _ = drive(m, keys("upd", enter, space, enter)...)
 
-	// Require the cli left out of the confirmation
-	requireLines(t, m, "~ stack   1 file, 2 images", "Updates 2 parts")
-	lacksLine(t, m, "~ "+menu.CLI)
+	// Require the cli left out of the review
+	requireLines(t, m, "Update 2 parts?", "  stack    1 file, 2 images")
+	lacksLine(t, m, "  "+menu.CLI+" ")
 
-	m, quit := drive(m, typed("y")...)
+	m, quit := drive(m, typed("u")...)
 
 	// Require the update done
 	requireLines(t, m, "✓ done")

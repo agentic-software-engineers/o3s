@@ -327,7 +327,7 @@ func pressed(k string) string {
 // keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "typed": "<name>"} {
+	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
 		lines, _ := menutest.Typed(key)
 		typedFor[word] = lines[0]
 	}

@@ -18,7 +18,7 @@ import (
 func TestFlowFeatureOptionEditLandsOnItsRow(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(m, keys("feat", enter, enter, enter, down, enter, "1")...)
+	m, _ = drive(m, keys("feat", enter, enter, enter, down, enter, "1", "a")...)
 
 	// Require the options view again, on the mode
 	requireLines(t, m, "Changes apply on the next rebuild.", "❯ "+fixture.Choice+"      "+fixture.OtherChoiceValue+"   "+fixture.ChoiceValue, "    "+fixture.ChoiceAbout)

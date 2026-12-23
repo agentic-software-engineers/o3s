@@ -19,22 +19,19 @@ import (
 // instant are the commands that run at once, each because undoing it is as quick as doing it, or because it leaves
 // the home as it is.
 var instant = map[string]string{
-	"cage ide":          "opens an editor, changing nothing",
-	"cage shell":        "opens a shell, changing nothing",
-	"cage start":        "stopping undoes it",
-	"cage stop":         "starting undoes it",
-	"feature order":     "moving the row back undoes it",
-	"feature configure": "editing the option back undoes it",
-	"feature store add": "removing the store undoes it",
-	"project add":       "clones a repository the user named",
-	"project create":    "creates the repository the user named",
-	"init --yes":        "finishes the VM the user started",
-	"secret add":        "stores a value for a secret, which removing undoes",
+	"cage ide":      "opens an editor, changing nothing",
+	"cage shell":    "opens a shell, changing nothing",
+	"feature order": "moving the row back undoes it",
+	"init --yes":    "finishes the VM the user started",
 }
 
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
-var knownBreaks = map[string]string{}
+var knownBreaks = map[string]string{
+	"review: confirm in place of the review":                                         "owned by #817",
+	"unreviewed: o3s init --dangerously-skip-vm --name example-home":                 "owned by #817",
+	"unreviewed: o3s init --dangerously-skip-vm --name example-home --start-at-boot": "owned by #817",
+}
 
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
 type rule struct {
@@ -51,7 +48,7 @@ var anatomy = []rule{
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks, off: "lists still explain some options and leave others bare"},
 	{name: "state", check: stateBreaks, off: "needs and secrets still show their state by color or a bare mark"},
-	{name: "review", check: reviewBreaks, off: "changing flows still end on Apply? or a typed confirm"},
+	{name: "review", check: reviewBreaks},
 	{name: "key hints", check: hintBreaks},
 }
 
@@ -159,11 +156,30 @@ func stateBreaks(_ model, lines []string) []string {
 	return nil
 }
 
-// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review.
-func reviewBreaks(m model, _ []string) []string {
+// reviewHints are the hints of a review: moving, Enter editing a row the user edits, the action's key named by its
+// verb, and Esc.
+var reviewHints = regexp.MustCompile(`^↑/↓ move( · enter edit)? · ([a-z]) ([a-z]+) · esc (back|quit)$`)
+
+// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, and
+// a review whose hints name other keys than moving, editing, its action by its verb, and Esc.
+func reviewBreaks(m model, lines []string) []string {
+	// Look at a screen that asks
+	if !asked(m) {
+		return nil
+	}
 	// Note a change that ends on a confirm of its own
-	if asked(m) && (m.q.Key == "apply" || m.q.Key == "typed") {
+	if t := m.page().title; t == "Apply?" || strings.Contains(t, "to confirm") {
 		return []string{"confirm in place of the review"}
+	}
+	// Look at the hints of a review
+	if m.q.Kind != menu.Review {
+		return nil
+	}
+	got := reviewHints.FindStringSubmatch(lines[len(lines)-1])
+	verb := strings.ToLower(m.q.Action.Verb)
+	// Note hints other than a review's, or an action named other than by its verb
+	if got == nil || got[2] != verb[:1] || got[3] != verb {
+		return []string{"review hints: " + lines[len(lines)-1]}
 	}
 	return nil
 }
@@ -182,6 +198,10 @@ func hintBreaks(m model, lines []string) []string {
 		// Name Enter as confirming the line a text field takes
 		if _, isText := m.field.(text); asked(m) && isText && h[0] == "enter" {
 			want = "confirm"
+		}
+		// Name Enter as editing the row of a review
+		if _, isReview := m.field.(review); asked(m) && isReview && h[0] == "enter" {
+			want = "edit"
 		}
 		// Name Esc as leaving on the screen the menu opened at
 		if h[0] == "esc" && opening(m) && h[1] == "quit" {
@@ -221,8 +241,12 @@ func breaks(t *testing.T) map[string]bool {
 		for _, b := range screenBreaks(m) {
 			found[b] = true
 		}
-		// Keep the label of every key the screen names
+		// Keep the label of every key the screen names, a review's action named by its own verb
 		for _, h := range hints(screen(m)) {
+			// Leave out the key that takes a review's action
+			if r, isReview := m.field.(review); asked(m) && isReview && h[0] == actionKey(r.q.Action) {
+				continue
+			}
 			// Start the labels of a key named the first time
 			if labels[h[0]] == nil {
 				labels[h[0]] = map[string]bool{}
@@ -254,7 +278,7 @@ func breaks(t *testing.T) map[string]bool {
 				if size == [2]int{usualWidth, usualHeight} {
 					randomWalk(t, h.Home, p, i, func(m model, _ []string) { note(m) })
 				}
-				// Note every command the path runs unconfirmed
+				// Note every command the path runs without its review
 				for _, b := range planBreaks(p) {
 					found[b] = true
 				}
@@ -354,25 +378,25 @@ func screenBreaks(m model) []string {
 	return out
 }
 
-// planBreaks are the commands of a path that change the home before the user's Yes, or the name typed back where
-// the change deletes the user's own work, and outside the instant ones.
+// planBreaks are the commands of a path that change the home, outside the instant ones, where the path's last asking
+// screen is other than the review.
 func planBreaks(p menutest.Path) []string {
 	var out []string
-	yes := slices.ContainsFunc(p.Answers, func(a menu.Answer) bool { return a.Key == "apply" && a.Values[0] == "yes" || a.Key == "typed" })
+	reviewed := len(p.Asked) > 0 && p.Asked[len(p.Asked)-1].Kind == menu.Review
 	// Check every command of the plan
 	for _, c := range p.Plan {
 		line := strings.Join(c.Args, " ")
-		// Note a command outside the instant ones that runs unconfirmed
-		if len(c.Args) > 0 && !yes && !slices.ContainsFunc(slices.Collect(maps.Keys(instant)), func(i string) bool { return strings.HasPrefix(line, i) }) {
-			out = append(out, "unconfirmed: o3s "+line)
+		// Note a command outside the instant ones that runs without the review
+		if len(c.Args) > 0 && !reviewed && !slices.ContainsFunc(slices.Collect(maps.Keys(instant)), func(i string) bool { return strings.HasPrefix(line, i) }) {
+			out = append(out, "unreviewed: o3s "+line)
 		}
 	}
 	return out
 }
 
 // The menu keeps its rules on every screen and in every plan of every path, at every size it runs at: crumbs show
-// labels, lines fit the screen, a choice offers something, a change waits for the user's Yes, and every screen keeps
-// the rules of the anatomy switched on, except the known breaks a fix still has to remove.
+// labels, lines fit the screen, a choice offers something, a change ends on its review, and every screen keeps the
+// rules of the anatomy switched on, except the known breaks a fix still has to remove.
 func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
 	found := breaks(t)
 
