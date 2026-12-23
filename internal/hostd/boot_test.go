@@ -29,12 +29,14 @@ func served(t *testing.T, p hostd.Place, o hostd.ServeOptions) {
 	done := make(chan error, 1)
 	go func() { done <- hostd.Serve(t.Context(), p, o) }()
 	_ = answering(t, p)
-
 	_ = hostd.Shutdown(t.Context(), p.Control())
-
 	// Wait for the process to end
 	select {
-	case <-done:
+	case err := <-done:
+		// Stop when the process ends with a failure
+		if err != nil {
+			t.Fatalf("Setup: Serve = %v", err)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Setup: Serve keeps running after its shutdown")
 	}
