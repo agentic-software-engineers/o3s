@@ -1,1 +1,1 @@
-firewall / Allowed api.example.com / Change ports / 443 / yes → o3s firewall add api.example.com --port 443 --yes
+firewall / Allowed api.example.com / Change ports / 443 / Apply → o3s firewall add api.example.com --port 443 --yes
