@@ -184,9 +184,9 @@ func TestMarkingFeaturesReviewsTheWholeChange(t *testing.T) {
 	want := []Row{
 		{Label: "Adds", Value: fixture.OtherFeature},
 		{Label: "Removes", Value: fixture.Feature},
-		{Label: "Host", Value: hostPort},
-		{Label: "Host", Value: otherPort},
-		{Label: "Host", Value: hostPort},
+		{Label: "Opens", Value: hostPort},
+		{Label: "Opens", Value: otherPort},
+		{Label: "Closes", Value: hostPort},
 		{Label: "Secret", Value: fixture.Secret, State: "✓ set", Edit: "value:" + fixture.Secret},
 		{Label: "Secret", Value: fixture.OtherSecret, State: "waiting", Edit: "value:" + fixture.OtherSecret},
 	}
