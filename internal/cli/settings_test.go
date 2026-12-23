@@ -81,15 +81,15 @@ func TestThePageHearsOfACommandTheMenuRan(t *testing.T) {
 		t.Fatalf("Setup: %v, output:\n%s", err, out.String())
 	}
 	in, typed := io.Pipe()
-	shown := &shows{text: "Apply?", shown: make(chan struct{})}
+	shown := &shows{text: "Remove " + fixture.Host + "?", shown: make(chan struct{})}
 	ran := make(chan struct{}, 1)
 	var told atomic.Int32
 	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(shown), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 	go func() {
-		// Apply once the question shows, and leave once the command ran
+		// Take the removal once its review shows, and leave once the command ran
 		select {
 		case <-shown.shown:
-			_, _ = typed.Write([]byte("y"))
+			_, _ = typed.Write([]byte("r"))
 			select {
 			case <-ran:
 			case <-time.After(5 * time.Second):

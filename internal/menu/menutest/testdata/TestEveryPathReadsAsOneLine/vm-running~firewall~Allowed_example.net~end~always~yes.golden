@@ -1,1 +1,1 @@
-firewall / Allowed example.net / Set an end time / For good / yes → o3s firewall add example.net --for good --yes
+firewall / Allowed example.net / Set an end time / For good / Apply → o3s firewall add example.net --for good --yes

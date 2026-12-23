@@ -660,13 +660,15 @@ func echoed(args []string) string {
 	return b.String()
 }
 
-// crumb is how an answer shows in the trail of the dialog: a hidden value hidden, a view's tab with the row picked,
-// and a row by its label.
+// crumb is how an answer shows in the trail of the dialog: a hidden value hidden, a review's action by its verb, a
+// view's tab with the row picked, and a row by its label.
 func crumb(q menu.Question, values []string) string {
 	// Show what the user picked by how it shows
 	switch {
 	case q.Kind == menu.Hidden:
 		return "***"
+	case q.Kind == menu.Review:
+		return q.Action.Verb
 	case q.Kind == menu.View && len(values) > 0:
 		i := slices.IndexFunc(q.Tabs, func(t menu.Tab) bool { return t.Name == values[0] })
 		parts := []string{}

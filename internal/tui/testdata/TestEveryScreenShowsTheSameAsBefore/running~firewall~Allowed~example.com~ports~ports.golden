@@ -4,8 +4,8 @@
 home / firewall / example.com / Change ports
 
 Ports
-❯ 1. 443           HTTPS (recommended)
-  2. 22, 443       SSH and HTTPS
+  1. 443           HTTPS (recommended)
+❯ 2. 22, 443       SSH and HTTPS
   3. Type ports…
 
 

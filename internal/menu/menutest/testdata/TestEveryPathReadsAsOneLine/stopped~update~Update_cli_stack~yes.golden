@@ -1,1 +1,1 @@
-update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
+update / Update [cli, stack] / Update → o3s update cli stack --yes [restart]

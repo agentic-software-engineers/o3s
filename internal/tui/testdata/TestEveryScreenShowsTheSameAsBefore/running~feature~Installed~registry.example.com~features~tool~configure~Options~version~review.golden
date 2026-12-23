@@ -1,0 +1,24 @@
+
+
+~/o3s
+… / feature / Installed / tool / Configure options / version / lts
+
+Set version of tool?
+The cage takes the value on its next rebuild.
+
+  Feature   tool
+  version   lts
+
+❯ Apply     sets the option
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a apply · esc back

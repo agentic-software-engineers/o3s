@@ -1,0 +1,1 @@
+feature / Installed tool / Configure options / Options mode / strict / Apply → o3s feature configure registry.example.com/features/tool --option mode=strict [quiet]

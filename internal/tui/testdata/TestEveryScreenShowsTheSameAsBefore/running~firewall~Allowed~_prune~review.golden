@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / firewall / prune expired
+
+Remove the expired hosts?
+The cage stops reaching them.
+
+❯ Host     example.net, expired Jan 1 00:00
+
+  Remove   takes 1 expired host off the firewall
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · r remove · esc back

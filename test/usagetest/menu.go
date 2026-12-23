@@ -12,7 +12,7 @@ import (
 
 // Answer gives the question on the screen the answer a path of the menu holds, the way a user does, reading what the
 // terminal shows: the arrows to the row and Enter, the marks with Space, y or n, the line typed, the tab with the
-// arrows and its key.
+// arrows and its key, and a review's action by its key.
 func Answer(s *ptytest.Session, q menu.Question, values []string) error {
 	var err error
 	// Answer by the kind of question
@@ -31,6 +31,8 @@ func Answer(s *ptytest.Session, q menu.Question, values []string) error {
 		err = s.Press(key)
 	case menu.Input, menu.Hidden:
 		err = s.Press("ctrl+u", values[0], "enter")
+	case menu.Review:
+		err = s.Press(strings.ToLower(q.Action.Verb[:1]))
 	case menu.View:
 		err = inView(s, q.Tabs, values)
 	default:

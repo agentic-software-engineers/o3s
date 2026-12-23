@@ -365,7 +365,7 @@ func removeReview(h Home, name string) Question {
 	c := config.Config{Hosts: slices.Clone(h.Hosts)}
 	host, _ := c.Find(name)
 	_, _ = c.Remove(name)
-	rows := []Row{{Label: "Host", Value: name}, {Label: "Ports", Value: config.JoinPorts(host.Ports)}}
+	rows := []Row{{Label: "Host", Value: name}, {Label: "Ports", Value: strings.ReplaceAll(config.JoinPorts(host.Ports), ",", ", ")}}
 	about := "The cage stops reaching the host."
 	// Name the features that keep the host open, by the host as the removal leaves it
 	if kept, ok := c.Find(name); ok {
