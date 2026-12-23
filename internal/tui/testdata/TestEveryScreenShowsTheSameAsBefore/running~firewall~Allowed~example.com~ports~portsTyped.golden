@@ -8,7 +8,7 @@ Ports from 1 to 65535, separated by commas.
 
 e.g. 22, 443, 8443
 ❯ 22, 443
-✓ ports 22, 443
+✓ valid · ports 22, 443
 
 
 
