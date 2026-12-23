@@ -27,7 +27,7 @@ const (
 // featureView shows the installed features in the order they install, every feature the stores offer, and the
 // stores.
 func featureView(h Home, a Answers) Question {
-	installed := Tab{Name: installedTab, About: "Installed in this order on every rebuild. Pick one up with m to move it.", Empty: "No features yet. Mark the ones you want on the Discover tab.", Header: InstalledHeader, Reorder: true}
+	installed := Tab{Name: installedTab, About: "Installed in this order on every rebuild. Pick one up with m to reorder it.", Empty: "No features yet. Mark the ones you want on the Discover tab.", Header: InstalledHeader, Reorder: true}
 	// Show every installed feature as its row
 	for _, f := range h.Installed {
 		installed.Options = append(installed.Options, Option{Value: f.Package, Label: path.Base(f.Package), Columns: InstalledRow(f, h.Hosts)})

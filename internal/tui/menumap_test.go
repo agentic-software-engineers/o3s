@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/goldentest"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
@@ -96,16 +96,15 @@ func menuMap(t *testing.T) map[string]map[string]menutest.Node {
 // follows the menu as it is. Run the tests with -update to write the file afresh.
 func TestTheDocsDrawTheMenu(t *testing.T) {
 	states := menuMap(t)
-	requireDocs(t, docsMenu, map[string]any{"states": states})
-	requireDocs(t, docsPaths, menutest.Index(states))
+	requireDocs(t, docsMenu, map[string]any{"states": states}, 3)
+	requireDocs(t, docsPaths, menutest.Index(states), 1)
 }
 
-// requireDocs requires a file of the docs to hold the value as JSON, and writes it afresh where the run asks for it
-// with -update.
-func requireDocs(t *testing.T, file string, v any) {
+// requireDocs requires a file of the docs to hold the value as JSON, each screen at the depth given on a line of its
+// own, and writes it afresh where the run asks for it with -update.
+func requireDocs(t *testing.T, file string, v any, depth int) {
 	t.Helper()
-	b, _ := json.MarshalIndent(v, "", "  ")
-	want := string(b) + "\n"
+	want := goldentest.JSON(v, depth)
 
 	// Write the file afresh where the run asks for it
 	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
@@ -125,15 +124,20 @@ func requireDocs(t *testing.T, file string, v any) {
 // typedFor is the line a replay types for a placeholder.
 var typedFor = map[string]string{"<value>": fixture.SecretValue}
 
-// Every screen of the map shows where its keys lead: the keys of the shortest way from the main menu, typed lines
-// filled in, bring the app to a screen of the node's kind and role. The docs hold every screen the keys reach on the
-// home they show, as the terminal shows it.
-func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
+// fillTyped takes the line a test types for every placeholder a replay meets.
+func fillTyped() {
 	// Take a typed line for every placeholder
 	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "typed": "<name>"} {
 		lines, _ := menutest.Typed(key)
 		typedFor[word] = lines[0]
 	}
+}
+
+// Every screen of the map shows where its keys lead: the keys of the shortest way from the main menu, typed lines
+// filled in, bring the app to a screen of the node's kind and role. The docs hold every screen the keys reach on the
+// home they show, as the terminal shows it.
+func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
+	fillTyped()
 	states := menuMap(t)
 	screens, trails := map[string]string{}, map[string]string{}
 	// Replay every screen of every home
@@ -166,8 +170,8 @@ func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 			})
 		}
 	}
-	requireDocs(t, docsScreens, screens)
-	requireDocs(t, browserTrails, trails)
+	requireDocs(t, docsScreens, screens, 1)
+	requireDocs(t, browserTrails, trails, 1)
 }
 
 // keysOf are the keys a walk presses along its ways.

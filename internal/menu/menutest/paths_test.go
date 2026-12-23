@@ -1,17 +1,17 @@
 package menutest
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/exp/golden"
+	"github.com/agentic-software-engineers/o3s/internal/goldentest"
 )
 
-// Every path of the menu on every home reads as one line from the main menu to the commands it ends in, so a path
-// that comes, goes or changes shows in review.
+// Every path of the menu on every home reads as one line from the main menu to the commands it ends in, each in a
+// golden file of its own named by its home and the values of its answers, so a path that comes, goes or changes shows in review and
+// changes to different paths touch different files.
 func TestEveryPathReadsAsOneLine(t *testing.T) {
-	var b strings.Builder
+	lines := map[string]string{}
 
 	// Write the paths of every home
 	for _, h := range Homes() {
@@ -20,13 +20,16 @@ func TestEveryPathReadsAsOneLine(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
 		}
-		fmt.Fprintf(&b, "# %s, %d paths\n", h.Name, len(paths))
-		// Write every path as a line
+		// Keep every path as a line, named by the values of its answers
 		for _, p := range paths {
-			fmt.Fprintln(&b, Line(p))
+			values := make([]string, len(p.Answers))
+			// Name every answer by its values
+			for i, a := range p.Answers {
+				values[i] = strings.Join(a.Values, ",")
+			}
+			lines[h.Name+"/"+strings.Join(values, "/")] = Line(p) + "\n"
 		}
-		b.WriteString("\n")
 	}
 
-	golden.RequireEqual(t, b.String())
+	goldentest.RequireEach(t, lines)
 }

@@ -1,0 +1,1 @@
+feature / Installed other / Remove / yes → o3s feature rm registry.example.com/features/other --no-preview --yes

@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / firewall / example.com
+
+example.com
+  Ports       22,443
+  Closes      for good
+  Secret      none
+  Needed by   user
+
+❯ Change ports
+  Set an end time
+  Change secret
+  Remove
+  Back
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back

@@ -1,0 +1,1 @@
+feature / Installed tool / Configure options / Options debug / true → o3s feature configure registry.example.com/features/tool --option debug=true [quiet]

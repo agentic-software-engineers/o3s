@@ -130,6 +130,18 @@ func TestMultiTakesTheHighlightedOptionOrTheDefaults(t *testing.T) {
 	}
 }
 
+// A text field names Enter as confirming the line it takes.
+func TestTextNamesEnterAsConfirming(t *testing.T) {
+	f := newText(menu.Question{Key: "ports", Kind: menu.Input, Title: "Ports"}, true)
+
+	got := stripped(footer(usualWidth, f.Keys()))
+
+	// Require Enter named as confirming
+	if want := "enter confirm · esc back"; got != want {
+		t.Errorf("keys = %q, want %q", got, want)
+	}
+}
+
 // A shown text starts from its default, and a hidden one starts empty and shows dots.
 func TestTextStartsFromItsDefault(t *testing.T) {
 	ports := menu.Question{Key: "ports", Kind: menu.Input, Title: "Ports", Default: []string{strconv.Itoa(fixture.Port)}}
@@ -288,7 +300,7 @@ func TestViewCarriesARowAndDropsIt(t *testing.T) {
 		t.Errorf("outcome %v, view:\n%s", r.outcome, view)
 	}
 	// Require the footer of a held row
-	if help := stripped(footer(usualWidth, f.Keys())); help != "↑/↓ move · enter drop · esc cancel" {
+	if help := stripped(footer(usualWidth, f.Keys())); help != "↑/↓ move · enter select · esc back" {
 		t.Errorf("keys = %q", help)
 	}
 
@@ -327,7 +339,7 @@ func TestViewShowsTheTabsAndTheRows(t *testing.T) {
 	empty.Tabs = []menu.Tab{aView.Tabs[0], {Name: "Discover", Empty: "No store offers a feature."}}
 
 	e, _ := press(newView(empty), right)
-	view := stripped(f.View(usualWidth, usualHeight))
+	view := drawn(f, usualWidth, usualHeight)
 
 	// Require the tab bar, the about line, the search box and the rows lined up
 	for _, want := range []string{"Firewall", "Allowed", "Discover", "The cage reaches only these hosts.", "⌕ Search…", "❯ + Allow a host…"} {

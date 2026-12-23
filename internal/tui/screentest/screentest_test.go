@@ -11,7 +11,7 @@ import (
 )
 
 // footer is the last line of a screen that keeps the rules.
-const footer = "↑/↓ navigate · esc back"
+const footer = "↑/↓ move · esc back"
 
 // A screen breaks exactly the rules its text breaks, each named once per line that breaks it.
 func TestAScreenBreaksTheRulesItsTextBreaks(t *testing.T) {
@@ -26,7 +26,8 @@ func TestAScreenBreaksTheRulesItsTextBreaks(t *testing.T) {
 		{"a footer cut off", []string{fixture.Host, fixture.OtherHost}, []string{"no footer"}},
 		{"a footer cut off below a row", []string{fixture.Host, "  cage · stopped"}, []string{"no footer"}},
 		{"a footer of the binding to go back alone", []string{fixture.Host, "esc back"}, nil},
-		{"a footer cut to the width", []string{fixture.Host, "↑/↓ navigate · enter select …"}, nil},
+		{"a footer of the binding to leave alone", []string{fixture.Host, "ctrl+c quit"}, nil},
+		{"a footer cut to the width", []string{fixture.Host, "↑/↓ move · enter select …"}, nil},
 		{"a link with a query", []string{"get https://" + fixture.Host + "/blob?hmac=" + fixture.SecretValue, footer}, []string{"link with a query"}},
 		{"a line of the devcontainer log", []string{"[" + fixture.NowText + "] Start: Run", footer}, []string{"devcontainer log"}},
 	}

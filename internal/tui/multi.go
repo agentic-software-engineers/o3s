@@ -59,7 +59,12 @@ func (m multi) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	return m, result{}, nil
 }
 
-// View draws the title, the filter once typed, and the options with their marks.
+// Head is the multi-select's title and description.
+func (m multi) Head() page {
+	return heading(m.q)
+}
+
+// View draws the filter once typed, and the options with their marks.
 func (m multi) View(width, height int) string {
 	lines := m.above(width)
 	lines = append(lines, m.view(width, height-len(lines))...)
@@ -72,9 +77,9 @@ func (m multi) Fit(width, height int) field {
 	return m
 }
 
-// above draws the title and the filter once typed, the lines above the options.
-func (m multi) above(width int) []string {
-	lines := heading(m.q, width)
+// above draws the filter once typed, the line above the options.
+func (m multi) above(_ int) []string {
+	var lines []string
 	// Show the filter once the user types
 	if m.filter != "" {
 		lines = append(lines, dim.Render("  ⌕ ")+m.filter)
@@ -84,14 +89,9 @@ func (m multi) above(width int) []string {
 
 // Keys are the keys of a multi-select.
 func (m multi) Keys() []key.Binding {
-	esc := keyBack
-	// Name Esc as clearing a filter the user typed
-	if m.filter != "" {
-		esc = keyClear
-	}
 	// Name typing to search where the list takes it
 	if m.q.Filterable {
-		return []key.Binding{keyNavigate, keyToggle, keyType, keyContinue, esc}
+		return []key.Binding{keyMove, keyToggle, keyType, keySelect, keyBack}
 	}
-	return []key.Binding{keyNavigate, keyToggle, keyContinue, esc}
+	return []key.Binding{keyMove, keyToggle, keySelect, keyBack}
 }

@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / firewall / example.org
+
+example.org
+  Ports       443
+  Closes      for good
+  Secret      none
+  Needed by   registry.example.com/features/tool
+
+❯ Change ports
+  Set an end time
+  Change secret
+  Back
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back

@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"strings"
-
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
@@ -31,11 +29,13 @@ type result struct {
 type field interface {
 	// Update follows a message and reports what it did.
 	Update(msg tea.Msg) (field, result, tea.Cmd)
-	// View draws the question within the width and the height given.
+	// Head is the question's title, tabs and description, which the frame draws above its content.
+	Head() page
+	// View draws the question's content and choices within the width and the height the frame leaves them.
 	View(width, height int) string
 	// Fit keeps the window of rows where the user scrolled it, within the width and the height the field has.
 	Fit(width, height int) field
-	// Keys are the keys the field takes now, as the footer names them.
+	// Keys are the keys the field takes now, as the hints name them.
 	Keys() []key.Binding
 }
 
@@ -59,14 +59,9 @@ func newField(q menu.Question, dark bool) field {
 	return newChoice(q)
 }
 
-// heading draws a question's title and the line that says what it is about, broken to the width.
-func heading(q menu.Question, width int) []string {
-	lines := []string{title.Render(q.Title)}
-	// Say what the question is about
-	if q.About != "" {
-		lines = append(lines, dim.Render(strings.Join(wrapped(q.About, width), "\n")))
-	}
-	return lines
+// heading is a question's title and the line that says what it is about, for the frame's slots above its content.
+func heading(q menu.Question) page {
+	return page{title: q.Title, description: q.About}
 }
 
 // facts draws labeled facts with their values lined up.

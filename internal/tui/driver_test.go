@@ -50,6 +50,14 @@ func screen(m model) []string {
 	return besideWordmark(lines)
 }
 
+// drawn is a field as the frame draws it on a screen of the size, stripped of colors.
+func drawn(f field, width, height int) string {
+	fr := frame{width: width, height: height}
+	p := f.Head()
+	p.content, p.keys = []string{f.View(width, fr.room(p))}, f.Keys()
+	return stripped(fr.draw(p))
+}
+
 // besideWordmark cuts the wordmark off the masthead's rows, keeping what stands beside it.
 func besideWordmark(lines []string) []string {
 	cut := len(wordmark[0]) + len(mastheadGap)

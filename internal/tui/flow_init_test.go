@@ -30,7 +30,7 @@ func TestFlowInitAsksTheNameThenWhereTheHomeRuns(t *testing.T) {
 	m, _ = drive(m, enter)
 
 	// Require the confirmation, naming the home inside its VM
-	requireLines(t, m, "Creates the o3s home "+fixture.HomeName+", inside its own VM", "Apply?")
+	requireLines(t, m, "Apply?", "Creates the o3s home "+fixture.HomeName+", inside its own VM")
 
 	m, _ = drive(m, esc, esc, esc, esc)
 

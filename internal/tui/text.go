@@ -62,9 +62,14 @@ func (t text) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	return t, result{}, nil
 }
 
-// View draws the title, what the line is about, an example of its form, the line, and how the question reads it.
+// Head is the line's title and description.
+func (t text) Head() page {
+	return heading(t.q)
+}
+
+// View draws an example of the line's form, the line, and how the question reads it.
 func (t text) View(width, _ int) string {
-	lines := heading(t.q, width)
+	var lines []string
 	// Show the form the line takes
 	if t.q.Example != "" {
 		lines = append(lines, dim.Render(cut("e.g. "+t.q.Example, width)))
@@ -86,9 +91,9 @@ func (t text) View(width, _ int) string {
 func (t text) Keys() []key.Binding {
 	// Name completing where the question suggests values
 	if len(t.q.Suggestions) > 0 {
-		return []key.Binding{keyComplete, keyContinue, keyCancel}
+		return []key.Binding{keyComplete, keyConfirm, keyBack}
 	}
-	return []key.Binding{keyContinue, keyCancel}
+	return []key.Binding{keyConfirm, keyBack}
 }
 
 // Fit leaves the field as it is, since it shows every line it has.

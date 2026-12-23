@@ -1,0 +1,66 @@
+package tui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"charm.land/bubbles/v2/key"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// framed is a frame of the usual size on the fixture's home.
+func framed() frame {
+	return frame{width: usualWidth, height: usualHeight, dark: true, version: fixture.Version, place: fixture.HomeDir, trail: fixture.Feature}
+}
+
+// The frame pins the key hints to the terminal's last line, however few lines the page above them takes.
+func TestTheFramePinsTheHintsToTheLastLine(t *testing.T) {
+	p := page{title: fixture.FeatureTitle, content: []string{fixture.Feature}, keys: []key.Binding{keyMove, keyBack}}
+
+	lines := strings.Split(stripped(framed().draw(p)), "\n")
+
+	// Require the hints on the last of the terminal's lines
+	if len(lines) != usualHeight || lines[usualHeight-1] != "↑/↓ move · esc back" {
+		t.Errorf("draw() = %d lines ending in %q, want %d ending in the hints", len(lines), lines[len(lines)-1], usualHeight)
+	}
+}
+
+// The frame draws a page's slots top to bottom: the header, the title, the description and the content.
+func TestTheFrameDrawsTheSlotsInOrder(t *testing.T) {
+	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout, content: []string{fixture.OtherFeature}, keys: []key.Binding{keyBack}}
+
+	lines := besideWordmark(strings.Split(stripped(framed().draw(p)), "\n"))
+
+	at := []int{slices.Index(lines, fixture.HomeDir), slices.Index(lines, fixture.FeatureTitle), slices.Index(lines, fixture.FeatureAbout), slices.Index(lines, fixture.OtherFeature)}
+	// Require every slot after the one above it
+	if !slices.IsSorted(at) || at[0] < 0 {
+		t.Errorf("draw() puts the place, title, description and content at lines %v, want them in order:\n%s", at, strings.Join(lines, "\n"))
+	}
+}
+
+// The frame sets the content apart from a description by an empty line, and draws it right under a title alone.
+func TestTheFrameSetsTheContentApartFromADescription(t *testing.T) {
+	described := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout, content: []string{fixture.OtherFeature}}
+	plain := page{title: fixture.FeatureTitle, content: []string{fixture.OtherFeature}}
+
+	got := []string{stripped(framed().draw(described)), stripped(framed().draw(plain))}
+
+	// Require the gap below a description alone
+	if !strings.Contains(got[0], fixture.FeatureAbout+"\n\n"+fixture.OtherFeature) || !strings.Contains(got[1], fixture.FeatureTitle+"\n"+fixture.OtherFeature) {
+		t.Errorf("draw() =\n%s\n\nand\n%s", got[0], got[1])
+	}
+}
+
+// The frame leaves the content the lines between the heading and the hints, the header, the gaps and the hints taken.
+func TestTheFrameLeavesTheContentTheRoomBelowTheHeading(t *testing.T) {
+	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout}
+
+	room := framed().room(p)
+
+	// Require the lines the header, the gap, the title, the description, its gap, the gap and the hints leave
+	if want := usualHeight - len(wordmark) - 1 - 1 - 1 - 1 - 2; room != want {
+		t.Errorf("room() = %d, want %d", room, want)
+	}
+}

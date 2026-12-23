@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / project
+
+Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
+
+╭────────────────────────────────────────────────────────────────────────────╮
+│ ⌕ Search…                                                                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+  NAME                  HOST
+❯ + Add a project…
+  + Create a project…
+  example/app           git.example
+
+
+
+
+
+
+
+
+
+↑/↓ move · / search · enter select · esc back

@@ -34,21 +34,18 @@ func TestChecklistUnfoldsTheFocusedOptionsNeeds(t *testing.T) {
 		want  string
 	}{
 		{"on the recommended option", 0, "" +
-			"Where does the home run?\n" +
 			"❯ VM home   recommended \n" +
 			"    ● /dev/kvm\n" +
 			"  Process home\n" +
 			"\n" +
 			"  Runs on a kernel of its own."},
 		{"on a missing need", 1, "" +
-			"Where does the home run?\n" +
 			"  VM home   recommended \n" +
 			"❯   ● /dev/kvm\n" +
 			"  Process home\n" +
 			"\n" +
 			"  fix: join the kvm group"},
 		{"on the next option", 2, "" +
-			"Where does the home run?\n" +
 			"  VM home   recommended \n" +
 			"❯ Process home\n" +
 			"    ● Docker Engine\n" +
@@ -56,7 +53,6 @@ func TestChecklistUnfoldsTheFocusedOptionsNeeds(t *testing.T) {
 			"\n" +
 			"  Runs on this machine's kernel."},
 		{"on a met need", 3, "" +
-			"Where does the home run?\n" +
 			"  VM home   recommended \n" +
 			"  Process home\n" +
 			"❯   ● Docker Engine\n" +
@@ -64,7 +60,6 @@ func TestChecklistUnfoldsTheFocusedOptionsNeeds(t *testing.T) {
 			"\n" +
 			"  Docker Engine 29.9.3"},
 		{"past the last row", 9, "" +
-			"Where does the home run?\n" +
 			"  VM home   recommended \n" +
 			"  Process home\n" +
 			"    ● Docker Engine\n" +

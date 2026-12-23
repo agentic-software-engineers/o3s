@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"strings"
-
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
@@ -55,9 +53,13 @@ func (c confirm) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	return c, result{}, nil
 }
 
-// View draws the question and both answers numbered, the chosen one pointed at.
-func (c confirm) View(width, _ int) string {
-	lines := heading(c.q, width)
+// Head is the confirmation's title and description.
+func (c confirm) Head() page {
+	return heading(c.q)
+}
+
+// View draws both answers numbered, the chosen one pointed at.
+func (c confirm) View(_, _ int) string {
 	yesLine, noLine := "  1. Yes", "  2. No"
 	// Point at the answer the user is on
 	if c.yes {
@@ -65,12 +67,12 @@ func (c confirm) View(width, _ int) string {
 	} else {
 		noLine = pointer.Render("❯ ") + "2. No"
 	}
-	return strings.Join(append(lines, yesLine, noLine), "\n")
+	return yesLine + "\n" + noLine
 }
 
 // Keys are the keys of a confirmation.
 func (confirm) Keys() []key.Binding {
-	return []key.Binding{keyNavigate, digits(2), keyYesNo, keySelect, keyBack}
+	return []key.Binding{keyMove, digits(2), keyYesNo, keySelect, keyBack}
 }
 
 // Fit leaves the field as it is, since it shows every line it has.

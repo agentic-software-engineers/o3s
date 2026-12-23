@@ -1,0 +1,1 @@
+firewall / Allowed example.org / Set an end time / 1 hour / yes → o3s firewall add example.org --for 1h --yes

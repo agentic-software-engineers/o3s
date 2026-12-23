@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / init / dev
+
+Where does the home run?
+❯ VM home   recommended
+    ● /dev/kvm
+    ● Service manager
+  Process home
+
+  The VM home runs the cage on a kernel of its own.
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back

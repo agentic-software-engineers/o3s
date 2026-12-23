@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / feature
+
+Feature   Installed    Discover    Stores
+Installed in this order on every rebuild. Pick one up with m to reorder it.
+
+╭────────────────────────────────────────────────────────────────────────────╮
+│ ⌕ Search…                                                                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+  FEATURE   TAG   STORE                           HOSTS
+❯ tool      1     registry.example.com/features   example.org
+  other     1     registry.example.com/features
+
+
+
+
+
+
+
+
+
+↑/↓ move · ←/→ switch · m reorder · / search · enter select · esc back

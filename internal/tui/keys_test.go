@@ -54,7 +54,7 @@ var (
 
 // The footer fits every width, leaving out the keys past its edge, as the screen it closes does.
 func TestFooterFitsEveryWidth(t *testing.T) {
-	bindings := []key.Binding{keyNavigate, keySwitch, keyPick, keySearch, keySelect, keyBack}
+	bindings := []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}
 
 	// Check every width from one cell to the usual screen
 	for width := 1; width <= usualWidth; width++ {
@@ -62,5 +62,17 @@ func TestFooterFitsEveryWidth(t *testing.T) {
 		if got := ansi.StringWidth(footer(width, bindings)); got > width {
 			t.Errorf("footer(%d) is %d wide", width, got)
 		}
+	}
+}
+
+// The hints name the keys in one order on every screen, whatever order the screen hands them in.
+func TestTheHintsNameTheKeysInOneOrder(t *testing.T) {
+	bindings := []key.Binding{keyBack, keySelect, keyType, keyMove}
+
+	got := stripped(footer(usualWidth, bindings))
+
+	// Require moving first, then typing, then Enter and Esc
+	if want := "↑/↓ move · type to search · enter select · esc back"; got != want {
+		t.Errorf("footer() = %q, want %q", got, want)
 	}
 }

@@ -1,13 +1,16 @@
 package tui
 
 import (
+	"errors"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
@@ -31,19 +34,204 @@ var instant = map[string]string{
 
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
-var knownBreaks = map[string]string{
-	"no footer: update / 2 marked / yes":  "a running command names no key, though ctrl+c leaves",
-	"no footer: update / 3 marked / yes":  "a running command names no key, though ctrl+c leaves",
-	"no footer: update / unmarks 1 / yes": "a running command names no key, though ctrl+c leaves",
+var knownBreaks = map[string]string{}
+
+// rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
+type rule struct {
+	name  string
+	check func(m model, lines []string) []string
+	// off says why the rule waits, and stays empty for a rule switched on.
+	off string
 }
 
-// breaks are every break of the rules on the screens of every path of every home, the screens paths end at and the
-// seeded walks from them included, and in the plans, at the sizes the menu runs at.
+// anatomy are the rules of a screen's anatomy top to bottom, each switched on by an empty reason to wait.
+var anatomy = []rule{
+	{name: "header", check: headerBreaks, off: "the trail shows a hidden value as ***"},
+	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
+	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
+	{name: "content", check: contentBreaks, off: "lists still explain some options and leave others bare"},
+	{name: "state", check: stateBreaks, off: "needs and secrets still show their state by color or a bare mark"},
+	{name: "review", check: reviewBreaks, off: "changing flows still end on Apply? or a typed confirm"},
+	{name: "key hints", check: hintBreaks},
+}
+
+// hintLabels are the one label each shared key carries, Esc's on the screen the menu opened at and Enter's on a text
+// field apart.
+var hintLabels = map[string]string{"↑/↓": "move", "enter": "select", "esc": "back", "/": "search"}
+
+// numberedRow is a row a digit picks.
+var numberedRow = regexp.MustCompile(`^(❯ |  )[1-9]\. `)
+
+// stateWord is a state's mark followed by the word that names it.
+var stateWord = regexp.MustCompile(`[✓✗●!] (set|missing|running|stopped|waiting|done|failed)\b`)
+
+// stateMark is a state's mark.
+var stateMark = regexp.MustCompile(`[✓✗●]`)
+
+// asked reports whether the screen asks a question.
+func asked(m model) bool {
+	return m.state == asking
+}
+
+// opening reports whether the screen is the one the menu opened at.
+func opening(m model) bool {
+	return asked(m) && len(m.answers) <= len(m.cfg.Start)
+}
+
+// hints are the keys the last line of a screen names, each with its label, a key cut at the edge left out.
+func hints(lines []string) [][2]string {
+	var out [][2]string
+	// Name no keys on a screen without lines
+	if len(lines) == 0 {
+		return nil
+	}
+	// Take every key the line names
+	for part := range strings.SplitSeq(lines[len(lines)-1], " · ") {
+		k, label, found := strings.Cut(part, " ")
+		// Leave out a key cut at the edge
+		if !found || strings.HasSuffix(part, "…") {
+			continue
+		}
+		out = append(out, [2]string{k, label})
+	}
+	return out
+}
+
+// headerBreaks are the header's breaks: a trail that starts elsewhere than home, or shows a raw value.
+func headerBreaks(m model, _ []string) []string {
+	crumbs := m.crumbs()
+	// Note a trail that starts elsewhere than home
+	if !strings.HasPrefix(stripped(m.trail()), home) {
+		return []string{"trail starts elsewhere than home"}
+	}
+	// Note a trail that shows a hidden value as it is kept
+	if slices.Contains(crumbs, "***") {
+		return []string{"trail shows a raw value"}
+	}
+	return nil
+}
+
+// titleBreaks are the title's breaks: a question without a title that asks.
+func titleBreaks(m model, _ []string) []string {
+	// Note a question whose title asks nothing
+	if asked(m) && !strings.HasSuffix(m.page().title, "?") {
+		return []string{"title asks nothing"}
+	}
+	return nil
+}
+
+// descriptionBreaks are the description's breaks: a question without one sentence that says what happens.
+func descriptionBreaks(m model, _ []string) []string {
+	d := m.page().description
+	// Note a question whose description is other than one sentence
+	if asked(m) && (!strings.HasSuffix(d, ".") || strings.Contains(strings.TrimSuffix(d, "."), ". ")) {
+		return []string{"description other than one sentence"}
+	}
+	return nil
+}
+
+// contentBreaks are the content's breaks: a list that explains some options and leaves others bare.
+func contentBreaks(m model, _ []string) []string {
+	noted := 0
+	// Count the options a note explains
+	for _, o := range m.q.Options {
+		// Count an option with a note
+		if o.Note != "" {
+			noted++
+		}
+	}
+	// Note a list explained in part
+	if asked(m) && noted > 0 && noted < len(m.q.Options) {
+		return []string{"options explained in part"}
+	}
+	return nil
+}
+
+// stateBreaks are the state's breaks: a mark without the word that names the state.
+func stateBreaks(_ model, lines []string) []string {
+	// Look at every line for a bare mark
+	for _, l := range lines {
+		// Note a mark without its word
+		if len(stateMark.FindAllString(l, -1)) > len(stateWord.FindAllString(l, -1)) {
+			return []string{"state without its word"}
+		}
+	}
+	return nil
+}
+
+// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review.
+func reviewBreaks(m model, _ []string) []string {
+	// Note a change that ends on a confirm of its own
+	if asked(m) && (m.q.Key == "apply" || m.q.Key == "typed") {
+		return []string{"confirm in place of the review"}
+	}
+	return nil
+}
+
+// hintBreaks are the key hints' breaks: hints off the terminal's last line, a shared key under another label, and the
+// digits beside a list without numbers. A label names the key alone, so a break shows once wherever it shows.
+func hintBreaks(m model, lines []string) []string {
+	var out []string
+	// Note hints off the last line, where the terminal's height is known
+	if len(lines) != m.height || len(hints(lines)) == 0 {
+		out = append(out, "off the last line: "+strings.Join(m.crumbs(), " / "))
+	}
+	// Check every key the hints name
+	for _, h := range hints(lines) {
+		want, shared := hintLabels[h[0]]
+		// Name Enter as confirming the line a text field takes
+		if _, isText := m.field.(text); asked(m) && isText && h[0] == "enter" {
+			want = "confirm"
+		}
+		// Name Esc as leaving on the screen the menu opened at
+		if h[0] == "esc" && opening(m) && h[1] == "quit" {
+			continue
+		}
+		// Note a shared key under another label
+		if shared && h[1] != want {
+			out = append(out, h[0]+" "+h[1])
+		}
+		// Note digits beside a list a digit picks nothing in
+		if strings.HasPrefix(h[0], "1-") && !slices.ContainsFunc(lines, numberedRow.MatchString) {
+			out = append(out, "digits without numbers: "+strings.Join(m.crumbs(), " / "))
+		}
+	}
+	return out
+}
+
+// ruleSizes are the sizes the rules hold at: the usual terminal, a wider one, a small one with the two-line header, and
+// a short one.
+var ruleSizes = [][2]int{{usualWidth, usualHeight}, {100, 24}, {60, 16}, {usualWidth, 14}}
+
+// docsSizes are the sizes the screens of the docs hold the rules at: a wide terminal and a small one with the
+// two-line header.
+var docsSizes = [][2]int{{100, 24}, {60, 16}}
+
+// breaks are every break of the rules on the screens of every path of every home, the screens paths end at, the
+// loading, running and failed screens beside them, and the seeded walks from them included, on every screen of the
+// docs, and in the plans, at the sizes the menu runs at, with every key under each label the screens name it by.
 func breaks(t *testing.T) map[string]bool {
 	t.Helper()
 	found := map[string]bool{}
+	labels := map[string]map[string]bool{}
+	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
+	// screen and every other key across all of them
+	note := func(m model) {
+		// Keep every break of a rule on the screen
+		for _, b := range screenBreaks(m) {
+			found[b] = true
+		}
+		// Keep the label of every key the screen names
+		for _, h := range hints(screen(m)) {
+			// Start the labels of a key named the first time
+			if labels[h[0]] == nil {
+				labels[h[0]] = map[string]bool{}
+			}
+			labels[h[0]][h[1]] = true
+		}
+	}
 	// Walk every home at every size
-	for _, size := range [][2]int{{usualWidth, usualHeight}, {60, 16}, {usualWidth, 14}} {
+	for _, size := range ruleSizes {
 		// Walk every path of every home
 		for _, h := range menutest.Homes() {
 			paths, err := menutest.Walk(h.Home)
@@ -53,24 +241,18 @@ func breaks(t *testing.T) map[string]bool {
 			}
 			// Check every screen and the plan of every path
 			for i, p := range paths {
-				m, _ := walked(t, h.Home, p, size[0], size[1], func(m model) {
-					// Note every break of a rule on the screen
-					for _, b := range screenBreaks(m) {
-						found[b] = true
+				m, _ := walked(t, h.Home, p, size[0], size[1], note)
+				note(m)
+				// Check the loading, running and failed screens of a path that ends on its result
+				if m.state == done {
+					// Check every phase of the run
+					for _, phase := range phases(m) {
+						note(phase)
 					}
-				})
-				// Note every break of a rule on the screen the path ends at
-				for _, b := range screenBreaks(m) {
-					found[b] = true
 				}
 				// Note every break of a rule a seeded walk from the path meets, at the usual size alone as the walks run
 				if size == [2]int{usualWidth, usualHeight} {
-					randomWalk(t, h.Home, p, i, func(m model, _ []string) {
-						// Note every break of a rule on the screen
-						for _, b := range screenBreaks(m) {
-							found[b] = true
-						}
-					})
+					randomWalk(t, h.Home, p, i, func(m model, _ []string) { note(m) })
 				}
 				// Note every command the path runs unconfirmed
 				for _, b := range planBreaks(p) {
@@ -79,11 +261,68 @@ func breaks(t *testing.T) map[string]bool {
 			}
 		}
 	}
+	// Check every screen of the docs at the sizes they hold the rules at
+	for _, size := range docsSizes {
+		// Check every screen the docs show
+		for _, m := range docsScreensAt(t, size[0], size[1]) {
+			note(m)
+		}
+	}
+	// Note every key outside the shared ones the screens name under more than one label
+	for k, ls := range labels {
+		_, shared := hintLabels[k]
+		// Note a key of its own with several labels
+		if !shared && len(ls) > 1 {
+			found["key hints: "+k+" as "+strings.Join(slices.Sorted(maps.Keys(ls)), ", ")] = true
+		}
+	}
 	return found
 }
 
+// phases are the screens a run shows on its way to the result a path ends on: the menu at work, a command at work
+// with its output off the screen and on it, and the command failed.
+func phases(m model) []model {
+	working := m
+	working.state = loading
+	quiet := m
+	quiet.state, quiet.shown = running, false
+	shown := m
+	shown.state, shown.shown, shown.out = running, true, pane{}
+	shown.out.size(shown.width, shown.paneHeight())
+	shown.out.add(fixture.Message)
+	failed, _ := shown.ended(endMsg{err: errors.New(fixture.Reply)})
+	return []model{working, quiet, shown, failed.(model)}
+}
+
+// docsScreensAt are the screens of the home the docs show at the size given, each reached by the shortest way its
+// keys take.
+func docsScreensAt(t *testing.T, width, height int) []model {
+	t.Helper()
+	fillTyped()
+	var out []model
+	// Reach the screens of the home the docs show
+	for _, h := range menutest.Homes() {
+		// Leave out every other home
+		if h.Name != shownHome {
+			continue
+		}
+		nodes, err := menutest.Map(h.Home, keysOn(t, h.Home))
+		// Stop where the map of the menu fails
+		if err != nil {
+			t.Fatalf("%s: %v", h.Name, err)
+		}
+		// Reach every screen by its shortest way
+		for _, ways := range menutest.Shortest(nodes) {
+			m, _ := onHome(t, h.Home, width, height)
+			m, _ = drive(m, replayed(keysOf(ways))...)
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // screenBreaks are the rules a screen breaks: a crumb that shows an inner value or a label's note, the rules of the
-// screen's text, and a question with an empty list to pick from.
+// screen's text, a question with an empty list to pick from, and every rule of the anatomy switched on.
 func screenBreaks(m model) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
@@ -101,6 +340,16 @@ func screenBreaks(m model) []string {
 	// Note a choice with an empty list to pick from
 	if (m.q.Kind == menu.Select || m.q.Kind == menu.Multi) && len(m.q.Options) == 0 {
 		out = append(out, "nothing to pick: "+trail)
+	}
+	// Check every rule of the anatomy switched on
+	for _, r := range anatomy {
+		// Check a rule switched on
+		if r.off == "" {
+			// Name every break by its rule
+			for _, b := range r.check(m, screen(m)) {
+				out = append(out, r.name+": "+b)
+			}
+		}
 	}
 	return out
 }
@@ -122,8 +371,8 @@ func planBreaks(p menutest.Path) []string {
 }
 
 // The menu keeps its rules on every screen and in every plan of every path, at every size it runs at: crumbs show
-// labels, lines fit the screen, a choice offers something, and a change waits for the user's Yes, except the known
-// breaks a fix still has to remove.
+// labels, lines fit the screen, a choice offers something, a change waits for the user's Yes, and every screen keeps
+// the rules of the anatomy switched on, except the known breaks a fix still has to remove.
 func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
 	found := breaks(t)
 

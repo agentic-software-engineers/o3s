@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -13,28 +15,42 @@ func bind(keyHelp, desc string, keys ...string) key.Binding {
 	return key.NewBinding(key.WithKeys(keys...), key.WithHelp(keyHelp, desc))
 }
 
-// The keys the fields and the screens take, each with the help the footer shows.
+// The keys the fields and the screens take, each with the help the hints show for it, one label per key.
 var (
-	keyNavigate = bind("↑/↓", "navigate", "up", "down")
+	keyMove     = bind("↑/↓", "move", "up", "down")
 	keySwitch   = bind("←/→", "switch", "left", "right", "tab", "shift+tab")
 	keyType     = bind("type", "to search", "")
 	keySearch   = bind("/", "search", "/")
 	keyToggle   = bind("space", "toggle", "space")
-	keyPick     = bind("m", "move", "m", "ctrl+up", "ctrl+down", "K", "J")
+	keyPick     = bind("m", "reorder", "m", "ctrl+up", "ctrl+down", "K", "J")
 	keyCarry    = bind("↑/↓", "move", "up", "down", "ctrl+up", "ctrl+down", "K", "J")
-	keyDrop     = bind("enter", "drop", "enter")
 	keySelect   = bind("enter", "select", "enter")
-	keyApply    = bind("enter", "apply", "enter")
-	keyContinue = bind("enter", "continue", "enter")
+	keyConfirm  = bind("enter", "confirm", "enter")
 	keyComplete = bind("tab", "complete", "tab")
 	keyBack     = bind("esc", "back", "esc")
-	keyClear    = bind("esc", "clear", "esc")
-	keyCancel   = bind("esc", "cancel", "esc")
 	keyQuit     = bind("esc", "quit", "esc")
-	keyScroll   = bind("↑/↓/pgup/pgdn", "scroll", "up", "down", "pgup", "pgdown")
-	keyMenu     = bind("esc", "menu", "esc")
+	keyPage     = bind("pgup/pgdn", "scroll", "pgup", "pgdown")
 	keyYesNo    = bind("y/n", "answer", "y", "n")
+	keyLeave    = bind("ctrl+c", "quit", "ctrl+c")
 )
+
+// hintOrder is the order the hints name the keys in, by the help of each key: moving first, then the keys that act on
+// the row, typing, Enter and Esc, and leaving last. A key outside it, such as one a view's tab acts on, stands after
+// the digits and the answers.
+var hintOrder = []string{"↑/↓", "pgup/pgdn", "←/→", "space", "m", "1-", "y/n", "", "type", "/", "tab", "enter", "esc", "ctrl+c"}
+
+// rank is where a key stands in the order of the hints.
+func rank(b key.Binding) int {
+	k := b.Help().Key
+	// Find the key's place, the digits by their start
+	for i, o := range hintOrder {
+		// Take the place of the key, or of the digits
+		if o != "" && (k == o || o == "1-" && strings.HasPrefix(k, o)) {
+			return i
+		}
+	}
+	return slices.Index(hintOrder, "")
+}
 
 // digits is the binding of the digits that pick one of n numbered options.
 func digits(n int) key.Binding {
@@ -46,8 +62,11 @@ func digits(n int) key.Binding {
 	return bind("1-"+strconv.Itoa(n), "choose", keys...)
 }
 
-// footer draws the keys that apply now, cut at the width with an ellipsis where they run longer.
+// footer draws the keys that apply now in the order of the hints, cut at the width with an ellipsis where they run
+// longer.
 func footer(width int, bindings []key.Binding) string {
+	bindings = slices.Clone(bindings)
+	slices.SortStableFunc(bindings, func(a, b key.Binding) int { return rank(a) - rank(b) })
 	h := help.New()
 	h.ShortSeparator = " · "
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator, h.Styles.Ellipsis = dim, dim, dim, dim

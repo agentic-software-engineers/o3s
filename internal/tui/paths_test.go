@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/x/exp/golden"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/goldentest"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 )
@@ -71,34 +71,55 @@ func commands(plan []menu.Command) [][]string {
 	return out
 }
 
-// Every screen that asks a question shows the same as before, once per home it first shows in, so a change of
-// wording, order or layout shows in review.
+// Every screen that asks a question shows the same as before, once per home it first shows in, each in a golden file
+// of its own named by its screen, so a change of wording, order or layout shows in review and changes to different
+// screens touch different files.
 func TestEveryScreenShowsTheSameAsBefore(t *testing.T) {
 	t.Setenv("HOME", fixture.UserHome)
 	seen := map[string]bool{}
+	screens := map[string]string{}
 
-	// Write the screens every home first shows
+	// Collect the screens every home first shows
 	for _, h := range menutest.Homes() {
 		paths, err := menutest.Walk(h.Home)
 		// Stop where the walk through the menu fails
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
 		}
-		var b strings.Builder
-		// Walk every path, writing each screen the first time it shows
+		// Walk every path, keeping each screen the first time it shows
 		for _, p := range paths {
 			walked(t, h.Home, p, usualWidth, usualHeight, func(m model) {
 				shown := strings.Join(screen(m), "\n")
-				// Write a screen once
+				// Keep a screen once
 				if !seen[shown] {
 					seen[shown] = true
-					fmt.Fprintf(&b, "──── %s\n%s\n\n", m.q.Key, strings.TrimRight(shown, "\n"))
+					screens[screenKey(h, m, screens)] = strings.TrimRight(shown, "\n") + "\n"
 				}
 			})
 		}
-
-		t.Run(h.Name, func(t *testing.T) {
-			golden.RequireEqual(t, b.String())
-		})
 	}
+
+	goldentest.RequireEach(t, screens)
+}
+
+// screenKey names a screen by its home and its path the way the docs' map does, with the values the home holds in
+// place of placeholders, by its trail beside where another screen of the same path came first, and by a number past
+// that.
+func screenKey(h menutest.Home, m model, taken map[string]string) string {
+	asked := make([]menu.Question, len(m.answers))
+	// Ask the question of every answer, which the path names by the ones that pick a dialog
+	for i := range m.answers {
+		asked[i], _ = menu.Next(h.Home, m.answers[:i])
+	}
+	key := h.Name + "/" + menu.Words{}.Screen(m.answers, asked, m.q)
+	// Tell a screen of a path another screen took apart by its trail
+	if _, isTaken := taken[key]; isTaken {
+		key += "/@" + strings.Join(m.crumbs(), "/")
+	}
+	base := key
+	// Number a screen whose trail another screen took too
+	for n := 2; taken[key] != ""; n++ {
+		key = fmt.Sprintf("%s-%d", base, n)
+	}
+	return key
 }

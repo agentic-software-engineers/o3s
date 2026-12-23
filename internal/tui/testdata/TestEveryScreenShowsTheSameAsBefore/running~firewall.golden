@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / firewall
+
+The cage reaches only these hosts.
+
+╭────────────────────────────────────────────────────────────────────────────╮
+│ ⌕ Search…                                                                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+  HOST              PORTS    CLOSES     SECRET            NEEDED BY
+❯ + Allow a host…
+  example.com       22,443   for good                     user
+  api.example.com   443      in 1h      EXAMPLE_TOKEN !   user
+  example.net       443      expired                      user
+  example.org       443      for good                     registry.example.com/…
+
+
+
+
+
+
+
+↑/↓ move · p prune expired · / search · enter select · esc back
