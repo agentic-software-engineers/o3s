@@ -172,11 +172,12 @@ type Row struct {
 }
 
 // Action is what a review does once the user takes it: the verb that names it, which its key starts with, and a line
-// that says what it does.
+// that says what it does. A review answers yes once the user takes it, followed by the name typed back where it asks
+// for one.
 type Action struct {
 	Verb, Note string
-	// Removes marks an action that takes something away, which the review starts off.
-	Removes bool
+	// Typed is the name a removal that loses data asks the user to type back, which the action waits for.
+	Typed string
 }
 
 // Pending reports whether a view waits for rows still on their way, so its screen asks again for them.

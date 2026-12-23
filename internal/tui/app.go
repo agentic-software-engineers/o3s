@@ -176,7 +176,7 @@ func (m model) askOpened() tea.Cmd {
 			// Give the answer the step its question takes
 			if s.opened {
 				q, _ := menu.Next(h, a[:i])
-				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, completes: q.Completes}
+				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, picks: menu.Picks(q)}
 			}
 		}
 		q, done := menu.Next(h, a)
@@ -240,7 +240,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.home, m.answers, m.steps, m.stale, m.revisit = menu.Home(msg), nil, nil, false, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
-			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, opened: true}
+			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, picks: true, opened: true}
 			// Keep the step the dialog took for an answer it gave before
 			if i < len(steps) {
 				s = steps[i]
@@ -397,7 +397,7 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	switch r.outcome {
 	case answered:
 		m.answers = m.answers.With(m.q.Key, r.values)
-		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, completes: m.q.Completes})
+		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, picks: menu.Picks(m.q)})
 		m.state = loading
 		return m, m.ask()
 	case editRow:
@@ -673,15 +673,13 @@ func echoed(args []string) string {
 	return b.String()
 }
 
-// crumb is how an answer shows in the trail of the dialog: a hidden value hidden, a review's action by its verb, a
-// view's tab with the row picked, and a row by its label.
+// crumb is how an answer shows in the trail of the dialog: a hidden value hidden, a view's tab with the row picked, and
+// a row by its label.
 func crumb(q menu.Question, values []string) string {
 	// Show what the user picked by how it shows
 	switch {
 	case q.Kind == menu.Hidden:
 		return "***"
-	case q.Kind == menu.Review:
-		return q.Action.Verb
 	case q.Kind == menu.View && len(values) > 0:
 		i := slices.IndexFunc(q.Tabs, func(t menu.Tab) bool { return t.Name == values[0] })
 		parts := []string{}
@@ -850,27 +848,26 @@ func (m model) question() page {
 	return p
 }
 
-// step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and the earlier
-// question that answer finishes, where it finishes one.
+// step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and whether the
+// answer picked the dialog that follows.
 type step struct {
-	crumb     string
-	kind      menu.Kind
-	completes string
+	crumb string
+	kind  menu.Kind
+	picks bool
 	// opened marks the step of an answer the menu opened at, whose question the dialog asks for its crumb and kind.
 	opened bool
 }
 
-// crumbs are the crumbs of the trail, each answer once, an answer a later one finishes left out for the one that
-// finishes it.
+// crumbs are the crumbs of the trail, which stops at the action: every answer that picked the dialog that follows,
+// the values the dialog takes left to the screens that show them.
 func (m model) crumbs() []string {
 	var out []string
-	// Take every step a later step leaves standing
-	for i, s := range m.steps {
-		// Leave out a step a later answer finishes
-		if slices.ContainsFunc(m.steps[i+1:], func(later step) bool { return later.completes == m.answers[i].Key }) {
-			continue
+	// Take every step that picked the dialog
+	for _, s := range m.steps {
+		// Take a step that picked the dialog
+		if s.picks {
+			out = append(out, s.crumb)
 		}
-		out = append(out, s.crumb)
 	}
 	return out
 }

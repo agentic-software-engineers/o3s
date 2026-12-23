@@ -165,7 +165,7 @@ func installedDialog(h Home, a Answers, pkg string) (Question, bool) {
 			return Question{}, true
 		}
 		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, leaveRows(rm)...)
-		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage", Removes: true}))
+		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage"}))
 	}
 	return Question{}, true
 }
@@ -223,9 +223,9 @@ func marksReview(h Home, added, removed []string, pv Preview, a Answers) Questio
 	// Name a change that removes features, and one that adds and removes them
 	switch {
 	case len(added) == 0:
-		title, action = "Remove "+words.JoinAnd(bases(removed))+"?", Action{Verb: "Remove", Note: "takes the features out of the cage", Removes: true}
+		title, action = "Remove "+words.JoinAnd(bases(removed))+"?", Action{Verb: "Remove", Note: "takes the features out of the cage"}
 	case len(removed) > 0:
-		title, action = "Change the features?", Action{Verb: "Apply", Note: "installs and removes the features", Removes: true}
+		title, action = "Change the features?", Action{Verb: "Apply", Note: "installs and removes the features"}
 	}
 	return review(title, "The cage takes the change on its next rebuild.", rows, action)
 }
@@ -286,7 +286,7 @@ func storeDialog(h Home, a Answers, picked []string) (Question, bool) {
 	// Review the removal, the features installed from the store staying
 	if a.get("action") == remove {
 		rows := append([]Row{{Label: "Store", Value: picked[0]}}, storeRows(h, picked[0])...)
-		return ask(a, review("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, Action{Verb: "Remove", Note: "takes the store off the home", Removes: true}))
+		return ask(a, review("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, Action{Verb: "Remove", Note: "takes the store off the home"}))
 	}
 	return Question{}, true
 }
