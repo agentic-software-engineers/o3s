@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
@@ -154,5 +156,56 @@ func TestFlowReviewNamesItsActionInTheTrail(t *testing.T) {
 	// Require the trail to end in the verb
 	if crumbs := m.crumbs(); crumbs[len(crumbs)-1] != "Allow" {
 		t.Errorf("trail = %v, want it to end in Allow", crumbs)
+	}
+}
+
+// changingPorts are the keys that change the first host's ports to the HTTPS port, up to the review.
+var changingPorts = keys("fir", enter, down, enter, enter, "1")
+
+// onUnaskedRow is the app on the review of a host's ports with one more row, whose question the dialog went past with
+// its default, the cursor on that row.
+func onUnaskedRow(t *testing.T) model {
+	t.Helper()
+	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
+	m, _ = drive(m, changingPorts...)
+	closes := menu.Question{Key: "for", Kind: menu.Select, Title: "For how long", Numbered: true, Default: []string{"8h"}, Options: []menu.Option{{Value: "1h", Label: "1 hour"}, {Value: "8h", Label: "8 hours"}}}
+	m.q.Rows = append(m.q.Rows, menu.Row{Label: "Closes", Value: "in 8 hours", Edit: "for", Question: &closes})
+	m.field = newReview(m.q)
+	m, _ = drive(m, up)
+	return m
+}
+
+// Enter on a row whose question the dialog went past asks that question, its default preselected.
+func TestFlowReviewEditsARowItNeverAsked(t *testing.T) {
+	m := onUnaskedRow(t)
+
+	m, _ = drive(m, enter)
+
+	// Require the row's question from its default
+	requireLines(t, m, "For how long", "  1. 1 hour", "❯ 2. 8 hours")
+}
+
+// Answering a row's question the dialog went past returns to the review, the answer given.
+func TestFlowReviewReturnsFromARowItNeverAsked(t *testing.T) {
+	m := onUnaskedRow(t)
+
+	m, _ = drive(m, append([]tea.Msg{enter}, typed("1")...)...)
+
+	// Require the review again with the answer given
+	if m.q.Kind != menu.Review || m.answers[len(m.answers)-1].Key != "for" {
+		t.Errorf("screen %q after answers %v, want the review after the time", m.q.Key, m.answers)
+	}
+}
+
+// Esc on a row's question the dialog went past returns to the review on that row, every answer as it was.
+func TestFlowReviewKeepsARowItNeverAskedOnEsc(t *testing.T) {
+	m := onUnaskedRow(t)
+	before := len(m.answers)
+
+	m, _ = drive(m, enter, esc)
+
+	// Require the review on the row with the answers as they were
+	if m.q.Kind != menu.Review || len(m.answers) != before || !strings.HasPrefix(stripped(m.field.View(usualWidth, paneLines)), "  Host") {
+		t.Errorf("screen %q with %d answers, want the review with %d", m.q.Key, len(m.answers), before)
 	}
 }
