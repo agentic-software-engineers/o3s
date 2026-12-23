@@ -18,6 +18,6 @@ keys 1
 screen 'Allows '${NEW_HOST@R}' for good'
 keys y
 screen '✓ done'
-keys esc esc
+keys esc esc esc
 ptywait
 grep '"name": "'${NEW_HOST@R}'"' o3s.json
