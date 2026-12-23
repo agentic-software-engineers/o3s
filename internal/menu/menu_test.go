@@ -420,7 +420,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			"a new home inside its VM, its place first, then its name and its confirmation, ticking off its steps",
 			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {yes}},
 			[]string{"do", "where", "homeName", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: making(false)}, {Home: fixture.HomeName}},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: inVM(false)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, on the real terminal",
@@ -442,7 +442,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			"a new home inside its VM, started at boot",
 			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {yes}, {yes}},
 			[]string{"do", "where", "homeName", "boot", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag, "--start-at-boot"}, Progress: making(true)}, {Home: fixture.HomeName}},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag, "--start-at-boot"}, Progress: inVM(true)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, started at boot",
@@ -454,7 +454,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			"a new home inside its VM, left to the user's start",
 			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {"no"}, {yes}},
 			[]string{"do", "where", "homeName", "boot", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: making(false)}, {Home: fixture.HomeName}},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: inVM(false)}, {Home: fixture.HomeName}},
 		},
 	}.check(t, Home{Dir: aHome.Dir, Boots: true})
 
@@ -472,8 +472,8 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	}.check(t, Home{Dir: aHome.Dir, OnMachine: true})
 }
 
-// making is the progress of a new home made inside its VM, started at boot where asked, which offers its cage next.
-func making(atBoot bool) *Progress {
+// inVM is the progress of a new home made inside its VM, started at boot where asked, which offers its cage next.
+func inVM(atBoot bool) *Progress {
 	p := &Progress{
 		Title: "Creating the o3s home " + fixture.HomeName,
 		Done:  "Created the o3s home " + fixture.HomeName,
@@ -483,7 +483,7 @@ func making(atBoot bool) *Progress {
 			{Key: StepHost, Name: "Start the host process"},
 			{Key: StepStack, Name: "Ready the stack"},
 		},
-		Next: &Next{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
+		Next: &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
 	}
 	// Name the start at boot as the last step where the user chose it
 	if atBoot {

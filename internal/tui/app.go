@@ -97,11 +97,13 @@ type model struct {
 	restart bool
 	reopen  []string
 	out     pane
-	stream  stream
-	ran     int
-	failed  bool
-	width   int
-	height  int
+	// progress is where a command in steps stands, which the screen shows in place of its output.
+	progress *progress
+	stream   stream
+	ran      int
+	failed   bool
+	width    int
+	height   int
 	// dark marks a dark background, which the fields draw for.
 	dark bool
 }
@@ -212,9 +214,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // busy reports whether the app works with its result still to come: reading the home, asking the menu, planning, or
-// running commands whose output stays off the screen.
+// running commands whose output stays off the screen or that tick off their steps.
 func (m model) busy() bool {
-	return m.state == loading || m.state == running && !m.shown
+	return m.state == loading || m.state == running && (!m.shown || m.progress != nil)
 }
 
 // update follows a message in the state the app is in.
@@ -256,11 +258,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case plannedMsg:
 		m.queue, m.failed, m.ran, m.shown = msg, false, 0, false
 		m.restart = slices.ContainsFunc(m.queue, func(c menu.Command) bool { return c.Restart })
-		m.out = pane{}
+		m.out, m.progress = pane{}, nil
 		m.out.size(m.width, m.paneHeight())
 		m.state = running
 		return m.runNext()
 	case lineMsg:
+		// Move the steps on where a command in steps starts one, and keep every other line for a failure to show
+		if key, isStep := menu.StepOf(msg.text); isStep && m.progress != nil {
+			p := m.progress.started(key)
+			m.progress = &p
+			return m, m.stream.next()
+		}
 		// Redraw the last line where the command redraws it, and add a line otherwise
 		if msg.redraw {
 			m.out.redraw(msg.text)
@@ -366,6 +374,10 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.field = m.field.Fit(m.width, m.fieldRoom())
 		return m.follow(r, cmd)
 	case done:
+		// Take the next step a change in steps offers on Enter
+		if k.String() == "enter" && m.offersNext() {
+			return m.runAfter(m.progress.Next.Command)
+		}
 		// Go back to the group's view on Esc, and on Enter alike
 		if k.String() == "esc" || k.String() == "enter" {
 			m.resume, m.carry = m.group(), m.place()
@@ -429,6 +441,12 @@ func (m model) runNext() (tea.Model, tea.Cmd) {
 	c := m.queue[0]
 	m.queue, m.ran = m.queue[1:], m.ran+1
 	m.shown = m.shown || !c.Quiet && !c.Terminal
+	// Show the steps of a command in steps in place of its output
+	if c.Progress != nil {
+		p := newProgress(*c.Progress)
+		m.progress = &p
+		m.out.size(m.width, m.paneHeight())
+	}
 	m.out.add(dim.Render("$ o3s " + echoed(c.Args)))
 	// Hand the terminal to a command that needs it, and come back when it ends
 	if c.Terminal {
@@ -451,6 +469,13 @@ func (m model) finish() (tea.Model, tea.Cmd) {
 	if m.restart {
 		m.reopen = m.path()
 		return m, tea.Quit
+	}
+	// Keep the steps of a command in steps on the screen, every one ticked off
+	if m.progress != nil {
+		p := *m.progress
+		p.finished = true
+		m.progress, m.state = &p, done
+		return m, nil
 	}
 	// Keep a result to read on the screen, naming that every command succeeded
 	if m.shown {
@@ -479,10 +504,27 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 	case !end.told:
 		m.out.add("error: " + end.err.Error())
 	}
+	m.queue, m.failed, m.state = nil, true, done
+	// Mark the step a command in steps failed at, which names the failure
+	if m.progress != nil {
+		p := *m.progress
+		p.failed = true
+		m.progress = &p
+		return m, nil
+	}
 	m.out.add("")
 	m.out.add(warning.Render("✗ failed"))
-	m.queue, m.failed, m.state = nil, true, done
 	return m, nil
+}
+
+// offersNext reports whether the screen shows a change in steps that succeeded and offers a next step.
+func (m model) offersNext() bool {
+	return m.progress != nil && m.progress.finished && m.progress.Next != nil
+}
+
+// runAfter runs a command after a change that succeeded, as a plan of its own.
+func (m model) runAfter(c menu.Command) (tea.Model, tea.Cmd) {
+	return m.update(plannedMsg{c})
 }
 
 // path is the group the dialog runs in, as the menu opens at it, and empty at the main menu.
@@ -675,8 +717,13 @@ func (m model) frame() frame {
 	return frame{width: m.width, height: m.height, dark: m.dark, version: m.cfg.Version, place: cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), trail: m.trail()}
 }
 
-// paneHeight is the room the output has below the header, above the key hints.
+// paneHeight is the room the output has below the header, above the key hints, and below the steps and the gap after
+// them where a command runs in steps.
 func (m model) paneHeight() int {
+	// Leave the steps their room
+	if m.progress != nil {
+		return m.frame().room(page{title: m.progress.Title}) - len(m.progress.Steps) - 1
+	}
 	return m.frame().room(page{})
 }
 
@@ -814,6 +861,10 @@ func (m model) keys() []key.Binding {
 		return []key.Binding{keyLeave}
 	case done:
 		var keys []key.Binding
+		// Name going back alone where a change in steps succeeded
+		if m.progress != nil && m.progress.finished {
+			return []key.Binding{keyBack}
+		}
 		// Name scrolling where the output runs longer than the screen
 		if m.out.overflows() {
 			keys = append(keys, keyMove, keyPage)
@@ -842,13 +893,30 @@ func (m model) page() page {
 	case asking:
 		p = m.question()
 	case running, done:
-		// Show the output where it reaches the screen
-		if !m.busy() {
+		// Show the steps of a command in steps, and the output where it reaches the screen
+		switch {
+		case m.progress != nil:
+			p = m.stepsPage()
+		case !m.busy():
 			p.content = []string{m.out.View()}
 		}
 	case loading:
 	}
 	p.keys = m.keys()
+	return p
+}
+
+// stepsPage is the page of a command in steps: the change it makes as the title, then its steps, and below them the
+// next step once it succeeded or the output once it failed.
+func (m model) stepsPage() page {
+	p := page{title: m.progress.title(), content: m.progress.rows(m.spin.View(), m.width)}
+	// Offer the next step of a change that succeeded, and show the output of one that failed
+	switch {
+	case m.offersNext():
+		p.content = append(p.content, "", m.progress.next(m.width))
+	case m.progress.failed:
+		p.content = append(p.content, "", m.out.View())
+	}
 	return p
 }
 

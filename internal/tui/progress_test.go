@@ -19,7 +19,7 @@ var making = menu.Progress{
 		{Key: menu.StepVM, Name: "Make the VM", Note: "its first start downloads its image and takes a few minutes"},
 		{Key: menu.StepHost, Name: "Start the host process"},
 	},
-	Next: &menu.Next{Label: "o3s cage ide", Note: "opens it in the cage", Command: menu.Command{Args: []string{"cage", "ide"}}},
+	Next: &menu.NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: menu.Command{Args: []string{"cage", "ide"}}},
 }
 
 // makingLine is the command line that makes the home in steps.

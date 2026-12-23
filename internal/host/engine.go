@@ -52,7 +52,7 @@ func engineNeeds(ctx context.Context) []need.Need {
 				Err: fmt.Errorf("%w: it runs on %s %s or later, but Docker reports %s", ErrOldEngine, part.name, part.minimum, have),
 			}
 		default:
-			needs[i] = need.Need{Name: part.name, Met: true, Says: part.name + " " + have}
+			needs[i] = need.Need{Name: part.name, Met: true, Says: have}
 		}
 	}
 	return needs

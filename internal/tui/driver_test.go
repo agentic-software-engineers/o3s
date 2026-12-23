@@ -160,7 +160,7 @@ func answer(t *testing.T, m model, values []string) model {
 	return m
 }
 
-// toPlace moves a checklist's cursor onto the option with the value, past the needs it unfolds on the way.
+// toPlace moves a checklist's cursor onto the option with the value.
 func toPlace(t *testing.T, m model, c checklist, value string) model {
 	t.Helper()
 	i := slices.IndexFunc(c.q.Options, func(o menu.Option) bool { return o.Value == value })
@@ -174,7 +174,7 @@ func toPlace(t *testing.T, m model, c checklist, value string) model {
 		key = up
 	}
 	// Press until the cursor rests on the option itself
-	for c.option != i || c.need >= 0 {
+	for c.option != i {
 		m, _ = drive(m, key)
 		c = m.field.(checklist)
 	}
