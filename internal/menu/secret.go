@@ -107,9 +107,9 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		}
 		return q, false
 	}
-	// Ask where the secret goes
-	if !a.has("inject") {
-		return injectQuestion(), false
+	// Ask how the secret goes
+	if q, ok := injectQuestion(a); ok {
+		return q, false
 	}
 	host, _ := (&config.Config{Hosts: h.Hosts}).Find(a.get("host"))
 	line := "~ " + host.Name + ": " + carries(name, a)

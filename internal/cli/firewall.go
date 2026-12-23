@@ -130,7 +130,7 @@ func newFirewallAdd() *cobra.Command {
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "close a host sooner without asking")
 	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port to allow, 1-65535, repeatable (default 443)")
 	cmd.Flags().StringVar(&ch.Secret, "secret", "", "the name of the secret the proxy injects for these hosts, or none to take it off")
-	cmd.Flags().StringSliceVar(&ch.Inject, "inject", nil, "where the secret goes: header, query, body or cert, repeatable (default header)")
+	cmd.Flags().StringSliceVar(&ch.Inject, "inject", nil, "where the secret goes: header, query or body, repeatable, or cert alone (default header)")
 	return cmd
 }
 

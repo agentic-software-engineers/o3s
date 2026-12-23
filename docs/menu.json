@@ -267,6 +267,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -384,7 +406,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -415,22 +437,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -538,7 +546,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -1491,6 +1499,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -1612,7 +1642,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -1643,22 +1673,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -1734,7 +1750,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "held-secret",
@@ -1743,7 +1759,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "New secret…",
@@ -1785,7 +1801,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -2163,6 +2179,27 @@
           }
         ]
       },
+      "firewall/Allowed/\u003chost\u003e/secret/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
       "firewall/Allowed/\u003chost\u003e/secret/done": {
         "kind": "command",
         "title": "Done",
@@ -2196,7 +2233,7 @@
       },
       "firewall/Allowed/\u003chost\u003e/secret/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -2227,22 +2264,8 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -2270,7 +2293,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "held-secret",
@@ -2279,7 +2302,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "New secret…",
@@ -2319,7 +2342,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           }
         ],
         "opens": "typing"
@@ -2662,6 +2685,28 @@
         ],
         "opens": "typing"
       },
+      "secret/Secrets/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "secret/Secrets/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -2699,14 +2744,14 @@
             "keys": [
               "ENTER"
             ],
-            "next": "secret/Secrets/+add/inject"
+            "next": "secret/Secrets/+add/carry"
           }
         ],
         "opens": "typing"
       },
       "secret/Secrets/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -2737,22 +2782,8 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "secret/Secrets/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -4582,6 +4613,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -4703,7 +4756,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -4734,22 +4787,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -4825,7 +4864,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "held-secret",
@@ -4834,7 +4873,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "New secret…",
@@ -4876,7 +4915,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -5254,6 +5293,27 @@
           }
         ]
       },
+      "firewall/Allowed/\u003chost\u003e/secret/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
       "firewall/Allowed/\u003chost\u003e/secret/done": {
         "kind": "command",
         "title": "Done",
@@ -5287,7 +5347,7 @@
       },
       "firewall/Allowed/\u003chost\u003e/secret/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -5318,22 +5378,8 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -5361,7 +5407,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "held-secret",
@@ -5370,7 +5416,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "New secret…",
@@ -5410,7 +5456,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           }
         ],
         "opens": "typing"
@@ -5765,6 +5811,28 @@
         ],
         "opens": "typing"
       },
+      "secret/Secrets/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "secret/Secrets/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -5802,14 +5870,14 @@
             "keys": [
               "ENTER"
             ],
-            "next": "secret/Secrets/+add/inject"
+            "next": "secret/Secrets/+add/carry"
           }
         ],
         "opens": "typing"
       },
       "secret/Secrets/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -5840,22 +5908,8 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "secret/Secrets/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -6960,6 +7014,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -7081,7 +7157,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -7112,22 +7188,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -7203,7 +7265,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "held-secret",
@@ -7212,7 +7274,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "New secret…",
@@ -7254,7 +7316,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -7632,6 +7694,27 @@
           }
         ]
       },
+      "firewall/Allowed/\u003chost\u003e/secret/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
       "firewall/Allowed/\u003chost\u003e/secret/done": {
         "kind": "command",
         "title": "Done",
@@ -7665,7 +7748,7 @@
       },
       "firewall/Allowed/\u003chost\u003e/secret/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -7696,22 +7779,8 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -7739,7 +7808,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "held-secret",
@@ -7748,7 +7817,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "New secret…",
@@ -7788,7 +7857,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           }
         ],
         "opens": "typing"
@@ -8143,6 +8212,28 @@
         ],
         "opens": "typing"
       },
+      "secret/Secrets/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "secret/Secrets/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -8180,14 +8271,14 @@
             "keys": [
               "ENTER"
             ],
-            "next": "secret/Secrets/+add/inject"
+            "next": "secret/Secrets/+add/carry"
           }
         ],
         "opens": "typing"
       },
       "secret/Secrets/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -8218,22 +8309,8 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "secret/Secrets/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -9302,6 +9379,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -9423,7 +9522,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -9454,22 +9553,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -9545,7 +9630,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "held-secret",
@@ -9554,7 +9639,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "New secret…",
@@ -9596,7 +9681,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -9974,6 +10059,27 @@
           }
         ]
       },
+      "firewall/Allowed/\u003chost\u003e/secret/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
       "firewall/Allowed/\u003chost\u003e/secret/done": {
         "kind": "command",
         "title": "Done",
@@ -10007,7 +10113,7 @@
       },
       "firewall/Allowed/\u003chost\u003e/secret/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -10038,22 +10144,8 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -10081,7 +10173,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "held-secret",
@@ -10090,7 +10182,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "New secret…",
@@ -10130,7 +10222,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           }
         ],
         "opens": "typing"
@@ -10485,6 +10577,28 @@
         ],
         "opens": "typing"
       },
+      "secret/Secrets/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "secret/Secrets/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -10522,14 +10636,14 @@
             "keys": [
               "ENTER"
             ],
-            "next": "secret/Secrets/+add/inject"
+            "next": "secret/Secrets/+add/carry"
           }
         ],
         "opens": "typing"
       },
       "secret/Secrets/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -10560,22 +10674,8 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "secret/Secrets/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -11634,6 +11734,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -11755,7 +11877,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -11786,22 +11908,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -11877,7 +11985,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "held-secret",
@@ -11886,7 +11994,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "New secret…",
@@ -11928,7 +12036,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -12306,6 +12414,27 @@
           }
         ]
       },
+      "firewall/Allowed/\u003chost\u003e/secret/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
       "firewall/Allowed/\u003chost\u003e/secret/done": {
         "kind": "command",
         "title": "Done",
@@ -12339,7 +12468,7 @@
       },
       "firewall/Allowed/\u003chost\u003e/secret/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -12370,22 +12499,8 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -12413,7 +12528,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "held-secret",
@@ -12422,7 +12537,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "New secret…",
@@ -12462,7 +12577,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           }
         ],
         "opens": "typing"
@@ -12817,6 +12932,28 @@
         ],
         "opens": "typing"
       },
+      "secret/Secrets/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "secret/Secrets/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -12854,14 +12991,14 @@
             "keys": [
               "ENTER"
             ],
-            "next": "secret/Secrets/+add/inject"
+            "next": "secret/Secrets/+add/carry"
           }
         ],
         "opens": "typing"
       },
       "secret/Secrets/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -12892,22 +13029,8 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "secret/Secrets/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -13966,6 +14089,28 @@
         ],
         "opens": "typing"
       },
+      "firewall/Allowed/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "firewall/Allowed/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -14087,7 +14232,7 @@
       },
       "firewall/Allowed/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -14118,22 +14263,8 @@
             "next": "firewall/Allowed/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -14209,7 +14340,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "held-secret",
@@ -14218,7 +14349,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           },
           {
             "label": "New secret…",
@@ -14260,7 +14391,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/+add/inject"
+            "next": "firewall/Allowed/+add/carry"
           }
         ],
         "opens": "typing"
@@ -14638,6 +14769,27 @@
           }
         ]
       },
+      "firewall/Allowed/\u003chost\u003e/secret/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
+          }
+        ]
+      },
       "firewall/Allowed/\u003chost\u003e/secret/done": {
         "kind": "command",
         "title": "Done",
@@ -14671,7 +14823,7 @@
       },
       "firewall/Allowed/\u003chost\u003e/secret/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -14702,22 +14854,8 @@
             "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
@@ -14745,7 +14883,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "held-secret",
@@ -14754,7 +14892,7 @@
               "DOWN",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           },
           {
             "label": "New secret…",
@@ -14794,7 +14932,7 @@
               "\u003cvalue\u003e",
               "ENTER"
             ],
-            "next": "firewall/Allowed/\u003chost\u003e/secret/inject"
+            "next": "firewall/Allowed/\u003chost\u003e/secret/carry"
           }
         ],
         "opens": "typing"
@@ -15149,6 +15287,28 @@
         ],
         "opens": "typing"
       },
+      "secret/Secrets/+add/carry": {
+        "kind": "select",
+        "title": "Injection",
+        "options": [
+          {
+            "label": "In the request",
+            "keys": [
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/inject"
+          },
+          {
+            "label": "As the client certificate",
+            "keys": [
+              "DOWN",
+              "ENTER"
+            ],
+            "next": "secret/Secrets/+add/apply"
+          }
+        ],
+        "opens": "typing"
+      },
       "secret/Secrets/+add/done": {
         "kind": "command",
         "title": "Done",
@@ -15186,14 +15346,14 @@
             "keys": [
               "ENTER"
             ],
-            "next": "secret/Secrets/+add/inject"
+            "next": "secret/Secrets/+add/carry"
           }
         ],
         "opens": "typing"
       },
       "secret/Secrets/+add/inject": {
         "kind": "multi",
-        "title": "Injection",
+        "title": "Sites",
         "options": [
           {
             "label": "header",
@@ -15224,22 +15384,8 @@
             "next": "secret/Secrets/+add/apply"
           },
           {
-            "label": "cert",
+            "label": "header, query, body",
             "keys": [
-              "SPACE",
-              "DOWN",
-              "DOWN",
-              "DOWN",
-              "SPACE",
-              "ENTER"
-            ],
-            "next": "secret/Secrets/+add/apply"
-          },
-          {
-            "label": "header, query, body, cert",
-            "keys": [
-              "DOWN",
-              "SPACE",
               "DOWN",
               "SPACE",
               "DOWN",
