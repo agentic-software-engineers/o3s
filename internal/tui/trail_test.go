@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -35,7 +36,7 @@ func TestAStepAddsItsAnswerAfterHome(t *testing.T) {
 func TestTheSmallHeaderNamesHomeInTheTrail(t *testing.T) {
 	m, _ := onHome(t, menu.Home{Dir: fixture.HomeDir, Exists: true}, mastheadMinWidth-1, mastheadMinHeight)
 
-	got := screen(m)
+	got := strings.Split(stripped(m.View().Content), "\n")
 
 	// Require home on the header's second line
 	if got[1] != "home" {
