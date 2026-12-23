@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / project / Add a project / git.example/example/app
+
+Add git.example/example/app?
+o3s clones the repository into the workspace.
+
+  Repository   git.example/example/app
+  Opens        git.example:22
+
+❯ Add          clones into the workspace
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a add · esc back

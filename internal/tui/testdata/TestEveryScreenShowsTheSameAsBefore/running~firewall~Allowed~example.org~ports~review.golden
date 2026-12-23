@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / firewall / example.org / Change ports / 443
+
+Change example.org?
+The cage reaches the host this way from its next request.
+
+  Host    example.org
+  Ports   443
+
+❯ Apply   changes the host in the firewall
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a apply · esc back

@@ -1,1 +1,1 @@
-firewall / Allowed example.net / Remove / yes → o3s firewall rm example.net --yes
+firewall / Allowed example.net / Remove / Remove → o3s firewall rm example.net --yes

@@ -1,1 +1,1 @@
-update / Update [stack, tool] / yes → o3s update stack registry.example.com/features/tool --yes
+update / Update [stack, tool] / Update → o3s update stack registry.example.com/features/tool --yes

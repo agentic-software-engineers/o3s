@@ -143,3 +143,16 @@ func TestFlowReviewRunsTheChangeOnItsAction(t *testing.T) {
 		t.Errorf("ran %v, want the host allowed", *ran)
 	}
 }
+
+// A review's action reads in the trail by its verb.
+func TestFlowReviewNamesItsActionInTheTrail(t *testing.T) {
+	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
+	m, _ = drive(m, reviewing...)
+
+	m, _ = drive(m, typed("a")...)
+
+	// Require the trail to end in the verb
+	if crumbs := m.crumbs(); crumbs[len(crumbs)-1] != "Allow" {
+		t.Errorf("trail = %v, want it to end in Allow", crumbs)
+	}
+}

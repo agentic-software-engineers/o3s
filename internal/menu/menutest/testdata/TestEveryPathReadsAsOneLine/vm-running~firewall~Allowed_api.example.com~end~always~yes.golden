@@ -1,1 +1,1 @@
-firewall / Allowed api.example.com / Set an end time / For good / yes → o3s firewall add api.example.com --for good --yes
+firewall / Allowed api.example.com / Set an end time / For good / Apply → o3s firewall add api.example.com --for good --yes

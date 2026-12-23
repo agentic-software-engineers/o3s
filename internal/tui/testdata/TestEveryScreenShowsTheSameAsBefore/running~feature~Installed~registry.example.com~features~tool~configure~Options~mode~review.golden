@@ -1,0 +1,24 @@
+
+
+~/o3s
+… / feature / Installed / tool / Configure options / mode / strict
+
+Set mode of tool?
+The cage takes the value on its next rebuild.
+
+  Feature   tool
+  mode      strict
+
+❯ Apply     sets the option
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a apply · esc back
