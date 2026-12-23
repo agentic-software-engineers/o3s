@@ -1,4 +1,5 @@
-# On a terminal o3s opens its menu outside a home at the start screen the trail names home, and Esc leaves it with the screen as it was
+# On a terminal o3s opens its menu outside a home at the start screen the trail names home, and Esc leaves it with
+# the screen as it was
 [!unix] skip 'the pseudo-terminal runs on unix'
 pty o3s
 screen 'What do you want to do\?'
