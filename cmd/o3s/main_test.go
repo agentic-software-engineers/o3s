@@ -28,7 +28,7 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 
 // fakeDocker stands in for the container engine, so a script sees which containers and stacks run, how the cage last
 // ended, the stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
-// runtimes it offers and which limits it enforces.
+// runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
@@ -40,7 +40,8 @@ case "$*" in
   inspect*) [ -f "$WORK/cage-up" ] && echo true || echo false ;;
   compose\ ls*) cat "$WORK/stacks" 2>/dev/null || echo '[]' ;;
   compose\ version*) cat "$WORK/compose-version" 2>/dev/null || echo 5.8.1 ;;
-  version*) cat "$WORK/engine-version" 2>/dev/null || echo 29.9.3 ;;
+  version*) [ -f "$WORK/engine-down" ] && { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
+    cat "$WORK/engine-version" 2>/dev/null || echo 29.9.3 ;;
   info*Runtimes*) [ -f "$WORK/sysbox" ] && echo '{"runc":{"path":"runc"},"sysbox-runc":{"path":"/usr/bin/sysbox-runc"}}' || echo '{"runc":{"path":"runc"}}' ;;
   info*MemoryLimit*) [ -f "$WORK/no-limits" ] && echo '{"cpus":false,"memory":false,"pids":false}' || echo '{"cpus":true,"memory":true,"pids":true}' ;;
   info*) [ -f "$WORK/no-apparmor" ] && echo '["name=seccomp,profile=builtin","name=cgroupns"]' || echo '["name=apparmor","name=seccomp,profile=builtin","name=cgroupns"]' ;;
@@ -151,6 +152,19 @@ esac
 // fakeCmd stands in for the Windows shell, naming the APPDATA folder.
 const fakeCmd = `#!/bin/sh
 echo 'C:\Users\ubuntu\AppData\Roaming'
+`
+
+// fakeLoginctl stands in for logind, so a script sees each command o3s gives it. It answers the user's lingering as
+// $WORK/linger holds it, off where the file is missing, and turns lingering on where $WORK/linger-refused is missing.
+const fakeLoginctl = `#!/bin/sh
+echo "$*" >> "$WORK/loginctl.log"
+# Answer the lingering as the script holds it, and turn it on where the script allows it
+case "$*" in
+  show-user*) cat "$WORK/linger" 2>/dev/null || echo no ;;
+  *enable-linger*) [ -f "$WORK/linger-refused" ] && { echo "Could not enable linger: Access denied" >&2; exit 1; }
+    echo yes > "$WORK/linger" ;;
+esac
+exit 0
 `
 
 // fakeSudo stands in for sudo, so a script sees each command o3s runs as root.
@@ -288,7 +302,7 @@ func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "devcontainer"), []byte(fakeDevcontainer), 0o755); err != nil { //nolint:gosec // the scripts run the fake CLI
 				return err
 			}
-			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
+			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "loginctl": fakeLoginctl, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
 			// Write every other fake the scripts call
 			for name, script := range fakes {
 				// Hand back a fake that stays unwritten

@@ -9,7 +9,7 @@ import (
 )
 
 // init asks the home's name, the offered one taken with Enter, then where the home runs, the VM recommended and its
-// needs unfolded, then the confirmation, and Esc steps back through each.
+// needs unfolded, then whether it starts at boot, then the confirmation, and Esc steps back through each.
 func TestFlowInitAsksTheNameThenWhereTheHomeRuns(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
 	m, _ = drive(m, keys("init", enter)...)
@@ -24,10 +24,15 @@ func TestFlowInitAsksTheNameThenWhereTheHomeRuns(t *testing.T) {
 
 	m, _ = drive(m, enter)
 
+	// Require the start at boot, left to the user's own start
+	requireLines(t, m, "Start this home at boot?", "The machine starts the home's cage once it boots, before anyone logs in.", "  1. Yes", "❯ 2. No")
+
+	m, _ = drive(m, enter)
+
 	// Require the confirmation, naming the home inside its VM
 	requireLines(t, m, "Creates the o3s home "+fixture.HomeName+", inside its own VM", "Apply?")
 
-	m, _ = drive(m, esc, esc, esc)
+	m, _ = drive(m, esc, esc, esc, esc)
 
 	// Require the menu again
 	requireLines(t, m, "What do you want to do?")

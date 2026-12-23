@@ -18,8 +18,8 @@ const (
 	InBrowser = "browser"
 )
 
-// initDialog asks a new home's name, then where it runs, each place unfolding what this machine has for it, then to
-// confirm.
+// initDialog asks a new home's name, then where it runs, each place unfolding what this machine has for it, then
+// whether it starts at boot where the machine starts homes so, then to confirm.
 func initDialog(h Home, a Answers) (Question, bool) {
 	// Ask the name first, the folder's name offered
 	if !a.has("homeName") {
@@ -29,7 +29,21 @@ func initDialog(h Home, a Answers) (Question, bool) {
 	if !a.has("where") {
 		return whereQuestion(h), false
 	}
-	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Summary: "Creates the o3s home " + a.get("homeName") + summaries[a.get("where")], Default: []string{yes}})
+	// Ask whether the home starts at boot, where the machine starts homes so, the user's own start offered first
+	if h.Boots && a.get("where") != InBrowser && !a.has("boot") {
+		return Question{Key: "boot", Kind: Confirm, Title: "Start this home at boot?", Role: "Boot", About: "The machine starts the home's cage once it boots, before anyone logs in.", Default: []string{"no"}}, false
+	}
+	summary := "Creates the o3s home " + a.get("homeName") + summaries[a.get("where")]
+	// Name the start at boot the user chose
+	if atBoot(a) {
+		summary += ", started at boot"
+	}
+	return ask(a, Question{Key: "apply", Kind: Confirm, Title: "Apply?", Role: "Approval", Summary: summary, Default: []string{yes}})
+}
+
+// atBoot reports whether the user chose to start the new home at boot.
+func atBoot(a Answers) bool {
+	return a.get("boot") == yes
 }
 
 // summaries name where a new home runs, after its name.
@@ -85,6 +99,10 @@ func initPlan(a Answers) []Command {
 	// Make the home on this machine's kernel on the real terminal
 	if a.get("where") == InProcess {
 		made = Command{Args: []string{"init", "--dangerously-skip-vm", "--name", name}, Terminal: true}
+	}
+	// Start the home at boot where the user chose so
+	if atBoot(a) {
+		made.Args = append(made.Args, "--start-at-boot")
 	}
 	return []Command{made, {Home: name}}
 }

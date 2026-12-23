@@ -20,7 +20,13 @@ import (
 
 // Marker reads the placeholder a home's cage sends in place of every secret, and empty for a home that lacks one.
 func Marker(home string) string {
-	return markerIn(envFile(home))
+	return valueIn(envFile(home), "O3S_MARKER")
+}
+
+// Digest reads the digest of the stack a cage made now comes from, as the home's values last held it, and empty for a
+// home whose values lack one.
+func Digest(dir string) string {
+	return valueIn(envFile(dir), home.DigestVariable)
 }
 
 // EnvName is the file in a home's folder that holds the values compose reads, slash-separated.
@@ -114,18 +120,18 @@ func cageSockets(r homes.Record) string {
 	return paths.CageSockets(r.Name)
 }
 
-// markerIn reads the marker an env file holds, and empty where the file lacks one.
-func markerIn(path string) string {
+// valueIn reads the value of a variable an env file holds, and empty where the file lacks it.
+func valueIn(path, name string) string {
 	data, err := os.ReadFile(path)
-	// Read a missing file as one that lacks a marker
+	// Read a missing file as one that lacks the variable
 	if err != nil {
 		return ""
 	}
 	sc := bufio.NewScanner(bytes.NewReader(data))
-	// Look at every line for the marker
+	// Look at every line for the variable
 	for sc.Scan() {
-		// Take the marker's value
-		if value, ok := strings.CutPrefix(sc.Text(), "O3S_MARKER="); ok {
+		// Take the variable's value
+		if value, ok := strings.CutPrefix(sc.Text(), name+"="); ok {
 			return value
 		}
 	}

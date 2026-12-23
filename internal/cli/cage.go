@@ -18,6 +18,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/ide"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
@@ -145,9 +146,11 @@ func openInVM(cmd *cobra.Command, h homes.Record) error {
 	return nil
 }
 
-// newCageStart builds the command that starts the home's VM where it lives in one, and raises its stack and cage otherwise.
+// newCageStart builds the command that starts the home's VM where it lives in one, and raises its stack and cage
+// otherwise. With --existing it starts only the cage made from the home's stack as it stands, as a start at boot does.
 func newCageStart() *cobra.Command {
-	return &cobra.Command{
+	var existing bool
+	c := &cobra.Command{
 		Use:   "start",
 		Short: "Start the home's VM, or its stack and cage on this machine",
 		Args:  usage(cobra.NoArgs),
@@ -165,24 +168,66 @@ func newCageStart() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			s := homeStack(cmd.Context(), r)
-			// Leave a cage that runs as it is
-			if s.caged() {
-				fmt.Fprintln(cmd.OutOrStdout(), "The cage runs already")
-				return nil
-			}
-			// Name why the cage ended where the engine tells
-			if reason := s.ended(); reason != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "The cage ended %s, starting it again\n", reason)
-			}
-			// Hand back a cage that fails to come up
-			if _, err := raise(cmd, r); err != nil {
-				return err
-			}
-			fmt.Fprintln(cmd.OutOrStdout(), "The cage runs")
-			return nil
+			return startCage(cmd, r, existing)
 		},
 	}
+	c.Flags().BoolVar(&existing, "existing", false, "start the cage made from the home's stack as it stands, and name the build where none stands")
+	_ = c.Flags().MarkHidden("existing")
+	return c
+}
+
+// startCage raises the stack and the cage of a home on this machine, and leaves a cage that runs as it is. Kept to the
+// existing cage, it starts only the cage made from the home's stack as it stands, naming the build or the rebuild that
+// stays the user's otherwise.
+func startCage(cmd *cobra.Command, r homes.Record, existing bool) error {
+	s := homeStack(cmd.Context(), r)
+	// Leave a cage that runs as it is
+	if s.caged() {
+		fmt.Fprintln(cmd.OutOrStdout(), "The cage runs already")
+		return nil
+	}
+	var args []string
+	// Keep to the cage made from the home's stack as it stands, where the start asks for it
+	if existing {
+		// Hand back the build or the rebuild the start leaves to the user
+		if err := madeFromStack(cmd, r); err != nil {
+			return err
+		}
+		args = []string{"--expect-existing-container"}
+	}
+	// Name why the cage ended where the engine tells
+	if reason := s.ended(); reason != "" {
+		fmt.Fprintf(cmd.OutOrStdout(), "The cage ended %s, starting it again\n", reason)
+	}
+	// Hand back a cage that fails to come up
+	if _, err := raise(cmd, r, args...); err != nil {
+		return err
+	}
+	fmt.Fprintln(cmd.OutOrStdout(), "The cage runs")
+	return nil
+}
+
+// madeFromStack reports a home whose cage the home's stack as it stands made, and names the build of a home that holds
+// no cage and the rebuild of a cage an earlier stack made.
+func madeFromStack(cmd *cobra.Command, r homes.Record) error {
+	containers, err := restart.Labeled(cmd.Context(), r.Path, "cage", home.StackLabel)
+	// Hand back a cage the engine fails to describe
+	if err != nil {
+		return err
+	}
+	// Name the build of a home that holds no cage
+	if len(containers) == 0 {
+		return fmt.Errorf("the home holds no cage yet, build it with %s", homeCommand(r, "cage start"))
+	}
+	digest := host.Digest(r.Path)
+	// Take a cage the stack as it stands made
+	for _, c := range containers {
+		// Report the cage that matches the stack
+		if c.Label == digest {
+			return nil
+		}
+	}
+	return errors.New("the cage comes from an earlier stack, rebuild the cage to apply it")
 }
 
 // newCageStop builds the command that stops the home's VM where it lives in one, and its stack and cage otherwise.
@@ -376,9 +421,10 @@ type raised struct {
 	ContainerID string `json:"containerId"`
 }
 
-// raise brings the home's cage up with the devcontainer CLI, its log on stderr and in the home's cage log, and hands
-// back the container it reports, so every later command reaches that same container, however the cage first came up.
-func raise(cmd *cobra.Command, h homes.Record) (cage, error) {
+// raise brings the home's cage up with the devcontainer CLI, with the arguments given, its log on stderr and in the
+// home's cage log, and hands back the container it reports, so every later command reaches that same container,
+// however the cage first came up.
+func raise(cmd *cobra.Command, h homes.Record, args ...string) (cage, error) {
 	dir := h.Path
 	cli, ok := rebuild.CLI()
 	// Point at the installer where the devcontainer CLI is missing
@@ -392,7 +438,7 @@ func raise(cmd *cobra.Command, h homes.Record) (cage, error) {
 	if err != nil {
 		log, logPath = nil, ""
 	}
-	out, err := rebuild.Up(cmd.Context(), cli, dir, io.MultiWriter(cmd.ErrOrStderr(), &progress, orDiscard(log)))
+	out, err := rebuild.Up(cmd.Context(), cli, dir, io.MultiWriter(cmd.ErrOrStderr(), &progress, orDiscard(log)), args...)
 	// Close the log once the build ends
 	if log != nil {
 		_ = log.Close()

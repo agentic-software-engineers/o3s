@@ -435,6 +435,28 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			nil,
 		},
 	}.check(t, Home{Dir: aHome.Dir})
+
+	// Check the dialogs outside a home on a machine that starts homes at boot
+	dialogs{
+		{
+			"a new home inside its VM, started at boot",
+			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {yes}, {yes}},
+			[]string{"do", "homeName", "where", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, "--start-at-boot"}}, {Home: fixture.HomeName}},
+		},
+		{
+			"a new home on this machine's kernel, started at boot",
+			[][]string{{"init"}, {fixture.HomeName}, {InProcess}, {yes}, {yes}},
+			[]string{"do", "homeName", "where", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName, "--start-at-boot"}, Terminal: true}, {Home: fixture.HomeName}},
+		},
+		{
+			"a new home inside its VM, left to the user's start",
+			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {"no"}, {yes}},
+			[]string{"do", "homeName", "where", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}, {Home: fixture.HomeName}},
+		},
+	}.check(t, Home{Dir: aHome.Dir, Boots: true})
 }
 
 // The update's view marks every part with a newer version, each with what changes.
@@ -768,6 +790,30 @@ func TestInitNamesWhereTheNewHomeRuns(t *testing.T) {
 		if q.Summary != summary {
 			t.Errorf("%s: summary = %q, want %q", where, q.Summary, summary)
 		}
+	}
+}
+
+// A machine that starts homes at boot asks whether a new home starts at boot, the answer left at no.
+func TestInitAsksWhetherANewHomeStartsAtBoot(t *testing.T) {
+	h := Home{Name: fixture.HomeName, Boots: true}
+
+	q, _ := Next(h, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{InVM}))
+
+	// Require the question, its answer left at no
+	if q.Key != "boot" || q.Kind != Confirm || q.Title != "Start this home at boot?" || !slices.Equal(q.Default, []string{"no"}) {
+		t.Errorf("question after the place = %q %v %q %v, want boot asked as a confirmation left at no", q.Key, q.Kind, q.Title, q.Default)
+	}
+}
+
+// The confirmation names a new home's start at boot.
+func TestInitNamesTheStartAtBoot(t *testing.T) {
+	a := Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{InVM}).With("boot", []string{yes})
+
+	q, _ := Next(Home{Name: homes.Default, Boots: true}, a)
+
+	// Require the summary to name the start at boot
+	if want := "Creates the o3s home " + fixture.HomeName + ", inside its own VM, started at boot"; q.Summary != want {
+		t.Errorf("summary = %q, want %q", q.Summary, want)
 	}
 }
 

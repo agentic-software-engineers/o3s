@@ -61,6 +61,8 @@ type Record struct {
 	// Guest marks a home inside the VM its host runs it in, whose files are the view the host pushes, the host owning
 	// them.
 	Guest bool `json:"guest,omitempty"`
+	// Boot marks a home its host process starts on its first start after the machine boots.
+	Boot bool `json:"boot,omitempty"`
 }
 
 // VMHome is the record of a home whose VM the engine runs, its files kept on this machine in the folder o3s keeps for
