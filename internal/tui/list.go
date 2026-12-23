@@ -242,13 +242,22 @@ func lineOf(shows bool) int {
 	return 0
 }
 
-// badged is how an option shows in a list, its badge beside its label.
+// badged is how an option shows in a list, its badge and its tag beside its label.
 func badged(o menu.Option) string {
-	return o.Shown() + badge(o.Badge)
+	return o.Shown() + badge(o.Badge) + tag(o.Tag)
 }
 
-// row draws one option: the pointer where the cursor is, its number, its mark, its label and badge and columns lined
-// up, its note, and its detail below where the list shows it.
+// tag is an option's state as a dim word beside its label, and empty for an option without one.
+func tag(text string) string {
+	// Leave out an absent tag
+	if text == "" {
+		return ""
+	}
+	return "  " + dim.Render(text)
+}
+
+// row draws one option: the pointer where the cursor is, its number, its mark, its label, badge and tag and columns
+// lined up, its note, and its detail below where the list shows it.
 func (l list) row(o menu.Option, i int, current, detailed bool, label int, columns []int, width int) []string {
 	var b strings.Builder
 	b.WriteString("  ")

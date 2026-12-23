@@ -449,9 +449,9 @@ func optionQuestion(o FeatureOption, value string) Question {
 	}
 	// Mark the value the option holds now
 	for i := range q.Options {
-		// Badge the current value
+		// Tag the current value
 		if q.Options[i].Value == value {
-			q.Options[i].Badge = "current"
+			q.Options[i].Tag = "current"
 		}
 	}
 	return q

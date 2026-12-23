@@ -200,6 +200,8 @@ type Option struct {
 	Detail string
 	// Badge marks the option beside its label, lit.
 	Badge string
+	// Tag names the option's state beside its label in a dim word.
+	Tag string
 	// Needs are what the machine needs for the option, each met or missing, which a checklist unfolds below it.
 	Needs []need.Need
 }
