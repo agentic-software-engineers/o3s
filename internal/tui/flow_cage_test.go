@@ -14,6 +14,6 @@ func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 	menu, _ := drive(m, esc)
 
 	// Require the cage's view on the action it ran on Enter, and the main menu on Esc
-	requireLines(t, back, "cage", "❯ Stop")
+	requireLines(t, back, "home / cage", "❯ Stop")
 	requireLines(t, menu, "What do you want to do?")
 }

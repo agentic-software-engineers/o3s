@@ -2,7 +2,7 @@
 
 
 home o3s
-
+home
 
 What do you want to do?
 ❯ init     make this folder a home
@@ -14,7 +14,7 @@ What do you want to do?
 
 
 home o3s
-init
+home / init
 
 Name
 The name the home goes by. It starts as this folder's name.
@@ -26,7 +26,7 @@ enter continue · esc cancel
 
 
 home o3s
-init / dev
+home / init / dev
 
 Where does the home run?
   VM home
@@ -41,7 +41,7 @@ Where does the home run?
 
 
 home o3s
-init / dev / Browser home
+home / init / dev / Browser home
 
 Creates the o3s home dev, its files kept here and its VM left to a machine home
 Apply?
@@ -54,7 +54,7 @@ Apply?
 
 
 home o3s
-secret
+home / secret
 
 Values the proxy injects. The cage never sees them.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -71,7 +71,7 @@ Values the proxy injects. The cage never sees them.
 
 
 home o3s
-secret / Add a secret
+home / secret / Add a secret
 
 Name
 An uppercase env name, the way the proxy reads it.
@@ -84,7 +84,7 @@ enter continue · esc cancel
 
 
 home o3s
-secret / Add a secret / NEW_TOKEN
+home / secret / Add a secret / NEW_TOKEN
 
 Value for NEW_TOKEN
 ❯
@@ -95,7 +95,7 @@ enter continue · esc cancel
 
 
 home o3s
-secret / EXAMPLE_TOKEN
+home / secret / EXAMPLE_TOKEN
 
 EXAMPLE_TOKEN
 
@@ -111,7 +111,7 @@ EXAMPLE_TOKEN
 
 
 home o3s
-secret / EXAMPLE_TOKEN / Set a value
+home / secret / EXAMPLE_TOKEN / Set a value
 
 Value for EXAMPLE_TOKEN
 ❯
@@ -122,7 +122,7 @@ enter continue · esc cancel
 
 
 home o3s
-secret / OTHER_TOKEN
+home / secret / OTHER_TOKEN
 
 OTHER_TOKEN
 
@@ -139,7 +139,7 @@ OTHER_TOKEN
 
 
 home o3s
-secret / OTHER_TOKEN / Replace the value
+home / secret / OTHER_TOKEN / Replace the value
 
 Value for OTHER_TOKEN
 ❯
@@ -150,7 +150,7 @@ enter continue · esc cancel
 
 
 home o3s
-secret / OTHER_TOKEN / Replace the value / ***
+home / secret / OTHER_TOKEN / Replace the value / ***
 
 ~ OTHER_TOKEN: value replaced
 
@@ -165,7 +165,7 @@ Apply?
 
 
 home o3s
-secret / OTHER_TOKEN / Remove
+home / secret / OTHER_TOKEN / Remove
 
 - OTHER_TOKEN
 

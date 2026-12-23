@@ -2,7 +2,7 @@
 
 
 ~/o3s
-
+home
 
 What do you want to do?
 ❯ cage       VM, stack and cage · unfinished
@@ -18,7 +18,7 @@ What do you want to do?
 
 
 ~/o3s
-cage
+home / cage
 
 Cage
 
@@ -33,7 +33,7 @@ Cage
 
 
 ~/o3s
-cage / Remove
+home / cage / Remove
 
 - the VM and its disks, with the projects inside
 - the home's files

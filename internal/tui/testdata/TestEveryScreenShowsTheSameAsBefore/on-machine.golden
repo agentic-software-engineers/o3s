@@ -2,7 +2,7 @@
 
 
 ~/o3s
-
+home
 
 What do you want to do?
 ❯ feature    tools in the cage · 2 installed
@@ -17,7 +17,7 @@ What do you want to do?
 
 
 ~/o3s
-update
+home / update
 
 Newer versions, all chosen.
 ╭────────────────────────────────────────────────────────────────────────────╮
@@ -32,7 +32,7 @@ Newer versions, all chosen.
 
 
 ~/o3s
-update / 1 marked
+home / update / 1 marked
 
 ~ tool   1 -> 2
 
