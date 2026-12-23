@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / firewall / example.net / Change ports
+
+Change example.net?
+The cage reaches the host this way from its next request.
+
+  Host    example.net
+  Ports   22, 443
+
+❯ Apply   changes the host in the firewall
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a apply · esc back

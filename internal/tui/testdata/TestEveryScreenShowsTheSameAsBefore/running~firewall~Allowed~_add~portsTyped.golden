@@ -1,7 +1,7 @@
 
 
 ~/o3s
-…ewall / Allow a host / new.example.net *.example.org / Type ports
+home / firewall / Allow a host
 
 Ports
 Ports from 1 to 65535, separated by commas.

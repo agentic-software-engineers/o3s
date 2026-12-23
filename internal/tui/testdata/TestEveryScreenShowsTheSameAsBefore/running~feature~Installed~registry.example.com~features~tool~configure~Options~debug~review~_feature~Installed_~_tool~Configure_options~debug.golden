@@ -1,0 +1,24 @@
+
+
+~/o3s
+home / feature / Installed / tool / Configure options / debug
+
+Set debug of tool?
+The cage takes the value on its next rebuild.
+
+  Feature   tool
+  debug     false
+
+❯ Apply     sets the option
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a apply · esc back

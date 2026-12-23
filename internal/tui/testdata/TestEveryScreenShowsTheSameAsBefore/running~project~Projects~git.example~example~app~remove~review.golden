@@ -7,8 +7,9 @@ Remove example/app?
 o3s deletes the folder with every uncommitted change, and removes the project
 from the workspace.
 
-❯ Project   example/app
+  Project   example/app
   Folder    /home/ubuntu/projects/git.example/example/app
+❯ Name      example/app
 
   Remove    deletes the folder
 
@@ -20,5 +21,4 @@ from the workspace.
 
 
 
-
-↑/↓ move · r remove · esc back
+enter remove · esc back

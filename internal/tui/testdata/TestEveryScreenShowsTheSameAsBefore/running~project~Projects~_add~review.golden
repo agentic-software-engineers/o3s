@@ -1,7 +1,7 @@
 
 
 ~/o3s
-home / project / Add a project / git.example/example/app
+home / project / Add a project
 
 Add git.example/example/app?
 o3s clones the repository into the workspace.
