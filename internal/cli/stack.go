@@ -10,28 +10,31 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // The states a part of the stack on this machine is in.
 const (
-	running = "running"
-	stopped = "stopped"
-	unknown = "unknown"
+	running = status.Running
+	stopped = status.Stopped
+	unknown = status.Unknown
 )
 
 // part is one part of the home's stack on this machine, by its compose service, where it stands, and why it ended where
 // the engine tells, such as OOMKilled.
 type part struct {
-	name, state, reason string
+	name   string
+	state  status.Word
+	reason string
 }
 
 // shown is where the part stands, with the reason it ended where it has one.
 func (p part) shown() string {
 	// Name the state alone for a part without a reason
 	if p.reason == "" {
-		return p.state
+		return string(p.state)
 	}
-	return p.state + " (" + p.reason + ")"
+	return string(p.state) + " (" + p.reason + ")"
 }
 
 // ended names why the cage ended, empty where it runs or ended in the ordinary way.
@@ -71,7 +74,7 @@ func homeStack(ctx context.Context, r homes.Record) stack {
 }
 
 // hostState reads whether the host process of a home answers.
-func hostState(ctx context.Context, r homes.Record) string {
+func hostState(ctx context.Context, r homes.Record) status.Word {
 	// Name a host process that answers as running
 	if _, err := hostd.GetInfo(ctx, hostd.Place{Sockets: paths.Sockets(r.Name)}.Control()); err == nil {
 		return running
@@ -89,12 +92,18 @@ func (s stack) up() bool {
 	return slices.ContainsFunc(s, func(p part) bool { return p.state == running })
 }
 
-// facts are the stack's parts as the menu shows them, each by its name.
+// facts are the stack's parts as the menu shows them, each by its name with its state, and why a part ended where
+// the engine tells.
 func (s stack) facts() []menu.Fact {
-	out := make([]menu.Fact, len(s))
+	var out []menu.Fact
 	// Name every part with where it stands
-	for i, p := range s {
-		out[i] = menu.Fact{Label: strings.ToUpper(p.name[:1]) + p.name[1:], Value: p.shown()}
+	for _, p := range s {
+		name := strings.ToUpper(p.name[:1]) + p.name[1:]
+		out = append(out, menu.Fact{Label: name, State: p.state})
+		// Name why the part ended
+		if p.reason != "" {
+			out = append(out, menu.Fact{Label: name + " ended", Value: p.reason})
+		}
 	}
 	return out
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -69,10 +70,10 @@ func offerRows(h Home, store string, catalog []Offer) []Option {
 	out := make([]Option, 0, len(catalog))
 	// Show every feature of the store
 	for _, f := range catalog {
-		o := Option{Value: store + "/" + f.ID, Label: f.ID, Detail: words.Or(f.Description, f.Name), Columns: []string{path.Base(path.Dir(store))}}
-		// Note a feature the cage installs already
+		o := Option{Value: store + "/" + f.ID, Label: f.ID, Detail: words.Or(f.Description, f.Name), Columns: []Cell{{Value: path.Base(path.Dir(store))}}}
+		// Mark a feature the cage installs already
 		if slices.Contains(packages(h), o.Value) {
-			o.Note = "installed"
+			o.State = status.Installed
 		}
 		out = append(out, o)
 	}
@@ -528,7 +529,7 @@ var InstalledHeader = []string{"FEATURE", "TAG", "STORE", "HOSTS"}
 
 // InstalledRow is how an installed feature shows in a row after its name, piped or in the feature view: its tag, its
 // store and the hosts it needs.
-func InstalledRow(f Installed, hosts []config.Host) []string {
+func InstalledRow(f Installed, hosts []config.Host) []Cell {
 	var needs []string
 	// Take every host that names the feature among its reasons
 	for _, h := range hosts {
@@ -537,22 +538,22 @@ func InstalledRow(f Installed, hosts []config.Host) []string {
 			needs = append(needs, name)
 		}
 	}
-	return []string{f.Tag, path.Dir(f.Package), strings.Join(needs, ", ")}
+	return []Cell{{Value: f.Tag}, {Value: path.Dir(f.Package)}, {Value: words.Or(strings.Join(needs, ", "), none)}}
 }
 
 // OptionHeader labels a feature option's row, piped and in the options view.
 var OptionHeader = []string{"OPTION", "VALUE", "DEFAULT"}
 
 // OptionRow is how a feature option shows in a row after its name, piped or in the options view: the value the
-// feature sets, a dash where it leaves the value empty, and the one the option falls back to.
-func OptionRow(o FeatureOption, value string) []string {
-	return []string{words.Or(value, "–"), o.Default}
+// feature sets, none where it leaves the value empty, and the one the option falls back to.
+func OptionRow(o FeatureOption, value string) []Cell {
+	return []Cell{{Value: words.Or(value, none)}, {Value: words.Or(o.Default, none)}}
 }
 
-// storeFacts name how many features a store offers, a dash while its catalog is on its way, and how many of them the
-// cage installs.
+// storeFacts name how many features a store offers, loading while its catalog is on its way, and how many of them
+// the cage installs.
 func storeFacts(h Home, store string) []Fact {
-	offered := "–"
+	offered := "loading"
 	// Count the features of a catalog read already
 	if catalog, read, err := h.Lookup.Peek(store); read && err == nil {
 		offered = strconv.Itoa(len(catalog))

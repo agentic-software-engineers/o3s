@@ -56,7 +56,7 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 		if holdsValue(h, name) {
 			actions = []Option{{Value: replaceValue, Label: "Replace the value"}, {Value: remove, Label: "Remove"}}
 		}
-		facts := []Fact{{Label: "Value", Value: SecretState(!waits(h, name))}, {Label: "Hosts", Value: words.Or(strings.Join(carrying(h, name), ", "), "none")}}
+		facts := []Fact{{Label: "Value", State: SecretState(!waits(h, name))}, {Label: "Hosts", Value: words.Or(strings.Join(carrying(h, name), ", "), none)}}
 		return detail(name, facts, actions...), false
 	}
 	// Follow what the user chose
@@ -169,7 +169,7 @@ func valueKey(name string) string {
 
 // valueQuestion asks a secret's value, an empty line leaving the secret waiting for one.
 func valueQuestion(name string) Question {
-	return Question{Key: valueKey(name), Kind: Hidden, Title: "Value for " + name, Role: "Value", About: "Empty leaves it waiting, echo \"$TOKEN\" | o3s secret add " + name + " sets it later."}
+	return Question{Key: valueKey(name), Kind: Hidden, Title: "Value for " + name, Role: "Value", About: "Enter alone leaves it waiting, echo \"$TOKEN\" | o3s secret add " + name + " sets it later."}
 }
 
 // storeValue stores the value the user gave a secret, and stays idle where the user left the secret waiting.

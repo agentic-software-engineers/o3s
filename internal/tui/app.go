@@ -15,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // state is what the app shows.
@@ -457,7 +458,7 @@ func (m model) finish() (tea.Model, tea.Cmd) {
 		// Name the success of commands that ran
 		if m.ran > 0 {
 			m.out.add("")
-			m.out.add(added.Render("✓ done"))
+			m.out.add(stateView(status.Done))
 		}
 		m.state = done
 		return m, nil
@@ -480,7 +481,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 		m.out.add("error: " + end.err.Error())
 	}
 	m.out.add("")
-	m.out.add(warning.Render("✗ failed"))
+	m.out.add(stateView(status.Failed))
 	m.queue, m.failed, m.state = nil, true, done
 	return m, nil
 }

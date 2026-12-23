@@ -264,12 +264,12 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 	// Line every column up with the same column of the other rows
 	for c, col := range o.Columns {
 		b.WriteString("   ")
-		b.WriteString(pad(col, columns[c]))
+		b.WriteString(pad(cellView(col), columns[c]))
 	}
-	// Put the note beside the option
-	if o.Note != "" {
+	// Put the note and the state beside the option
+	if aside := noteView(o); aside != "" {
 		b.WriteString("   ")
-		b.WriteString(dim.Render(o.Note))
+		b.WriteString(aside)
 	}
 	lines := []string{cut(strings.TrimRight(b.String(), " "), width)}
 	// Say below the highlighted option what it is
@@ -334,10 +334,27 @@ func widths(options []menu.Option, header []string) (int, []int) {
 			for len(columns) <= c {
 				columns = append(columns, 0)
 			}
-			columns[c] = max(columns[c], ansi.StringWidth(col))
+			columns[c] = max(columns[c], ansi.StringWidth(cellView(col)))
 		}
 	}
 	return label, columns
+}
+
+// noteView draws what an option says beside it: its note dim, then its state.
+func noteView(o menu.Option) string {
+	// Draw nothing beside an option without a note or a state
+	if o.Note == "" && o.State == "" {
+		return ""
+	}
+	// Draw the state alone beside an option without a note
+	if o.Note == "" {
+		return stateView(o.State)
+	}
+	// Draw the note with its state after it
+	if o.State != "" {
+		return dim.Render(o.Note+" · ") + stateView(o.State)
+	}
+	return dim.Render(o.Note)
 }
 
 // pad fills a value with spaces to a width.
