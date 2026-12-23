@@ -581,10 +581,10 @@ func OptionRow(o FeatureOption, value string) []Cell {
 // storeFacts name how many features a store offers, loading while its catalog is on its way, and how many of them
 // the cage installs.
 func storeFacts(h Home, store string) []Fact {
-	offered := "loading"
+	offered := Fact{Label: "Features", State: status.Loading}
 	// Count the features of a catalog read already
 	if catalog, read, err := h.Lookup.Peek(store); read && err == nil {
-		offered = strconv.Itoa(len(catalog))
+		offered = Fact{Label: "Features", Value: strconv.Itoa(len(catalog))}
 	}
 	installed := 0
 	// Count every installed feature the store offers
@@ -594,5 +594,5 @@ func storeFacts(h Home, store string) []Fact {
 			installed++
 		}
 	}
-	return []Fact{{Label: "Features", Value: offered}, {Label: "Installed from it", Value: strconv.Itoa(installed)}}
+	return []Fact{offered, {Label: "Installed from it", Value: strconv.Itoa(installed)}}
 }

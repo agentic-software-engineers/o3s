@@ -28,9 +28,7 @@ var instant = map[string]string{
 
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
-var knownBreaks = map[string]string{
-	"state: ✓ without its word: a text field's check": "a text field's check reads ✓ with what the line reads as, which waits for the word the anatomy gives it",
-}
+var knownBreaks = map[string]string{}
 
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
 type rule struct {

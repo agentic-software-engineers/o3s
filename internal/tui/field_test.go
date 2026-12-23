@@ -226,7 +226,7 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	good, taken := press(newText(q, true), keys(fixture.Host, enter)...)
 
 	// Require the bad line held with its rule named, and the good one taken with its reading
-	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, paneLines)), "✗ \"bad!\" is not a host name") {
+	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, paneLines)), "✗ invalid · \"bad!\" is not a host name") {
 		t.Errorf("bad line = %v, view:\n%s", held, stripped(bad.View(usualWidth, paneLines)))
 	}
 	// Require the good line taken
@@ -239,7 +239,7 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	}
 	reading, _ := press(newText(q, true), keys(fixture.Host)...)
 	// Require the reading named while the line holds
-	if view := stripped(reading.View(usualWidth, paneLines)); !strings.Contains(view, "✓ 1 host") {
+	if view := stripped(reading.View(usualWidth, paneLines)); !strings.Contains(view, "✓ valid · 1 host") {
 		t.Errorf("view lacks the reading:\n%s", view)
 	}
 }

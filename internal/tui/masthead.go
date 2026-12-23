@@ -24,8 +24,8 @@ var wordmark = rowsOf(wordmarkArt)
 // to deep ocean, blended across the columns on a dark screen, and the accent text of brand/style/tokens.json on a
 // light one.
 var (
-	tide     = lipgloss.Blend1D(len(wordmark[0]), lipgloss.Color("#4bdfcb"), lipgloss.Color("#27bbe5"), lipgloss.Color("#3b6fe0"))
-	lightInk = lipgloss.Color("#3b6fe0")
+	tide     = lipgloss.Blend1D(len(wordmark[0]), lipgloss.Color("#4bdfcb"), accentDark, accentLight)
+	lightInk = accentLight
 )
 
 // mastheadGap is the space between the wordmark and what stands beside it.

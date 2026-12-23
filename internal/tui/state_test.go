@@ -73,3 +73,31 @@ func TestTheSpinnerTurnsInTheAccent(t *testing.T) {
 		t.Errorf("working() = %q, want it to start with %q", shown, want)
 	}
 }
+
+// A loading state turns the spinner in the accent beside its word.
+func TestALoadingStateTurnsTheSpinnerBesideItsWord(t *testing.T) {
+	m := newModel(Config{Background: LightBackground})
+	m.state, m.q = asking, menu.Question{Kind: menu.Select, Title: fixture.Message, Facts: []menu.Fact{{Label: fixture.Message, State: status.Loading}}}
+	m.field = newField(m.q, m.dark)
+
+	content := strings.Join(m.page().content, "\n")
+
+	// Require the spinner's frame in the accent, then the word
+	if want := accentText(false).Render(strings.TrimSpace(m.spin.Spinner.Frames[0])) + " " + dim.Render("loading"); !strings.Contains(content, want) {
+		t.Errorf("content = %q, want it to hold %q", content, want)
+	}
+}
+
+// A screen that shows a loading state keeps the spinner turning.
+func TestAScreenThatLoadsKeepsTheSpinnerTurning(t *testing.T) {
+	m := newModel(Config{})
+	m.state, m.q = asking, menu.Question{Kind: menu.Select, Title: fixture.Message, Facts: []menu.Fact{{Label: fixture.Message, State: status.Loading}}}
+	m.field = newField(m.q, m.dark)
+
+	next, cmd := m.Update(m.spin.Tick())
+
+	// Require the next frame asked for
+	if cmd == nil || next.(model).spin.View() == m.spin.View() {
+		t.Errorf("spinner stopped on a loading screen")
+	}
+}

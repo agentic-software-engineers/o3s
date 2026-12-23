@@ -19,10 +19,16 @@ var (
 	tabOn     = lipgloss.NewStyle().Foreground(lipgloss.Color("0")).Background(accent).Bold(true)
 )
 
-// accentText is the accent text of artwork's brand/style/tokens.json, its dark theme's on a dark screen and its light
-// theme's on a light one.
+// The accent text of artwork's brand/style/tokens.json: deep ocean in its light theme and current cyan in its dark
+// one, the same two colors brand/colors/tokens.json names.
+var (
+	accentLight = lipgloss.Color("#3b6fe0")
+	accentDark  = lipgloss.Color("#27bbe5")
+)
+
+// accentText is the accent text in the color for the screen's background.
 func accentText(dark bool) lipgloss.Style {
-	return lipgloss.NewStyle().Foreground(lipgloss.LightDark(dark)(lipgloss.Color("#3b6fe0"), lipgloss.Color("#27bbe5")))
+	return lipgloss.NewStyle().Foreground(lipgloss.LightDark(dark)(accentLight, accentDark))
 }
 
 // Background is the shade of the screen the app draws on.

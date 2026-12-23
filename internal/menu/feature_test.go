@@ -8,6 +8,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // The fake store's features by their packages, and the hosts its previews name with their ports.
@@ -260,6 +261,19 @@ func TestTheFeatureViewOpensBeforeTheStoresAnswer(t *testing.T) {
 	// Require the installed feature in place and Discover on its way
 	if len(installed.Options) != 1 || !discover.Loading || discover.Empty != "Loading the stores' features…" || !q.Pending() {
 		t.Errorf("view = %+v, pending %v", q.Tabs, q.Pending())
+	}
+}
+
+// A store whose catalog is on its way shows its count of features as loading.
+func TestAStoresCountLoadsWhileItsCatalogComesIn(t *testing.T) {
+	h := aHomeWithTheTool()
+	h.Lookup = lateLookup{}
+
+	q, _ := Next(h, Answers{}.With("do", []string{"feature"}).With("view", []string{storesTab, fixture.Store}))
+
+	// Require the count as loading
+	if q.Facts[0] != (Fact{Label: "Features", State: status.Loading}) {
+		t.Errorf("facts = %v", q.Facts)
 	}
 }
 
