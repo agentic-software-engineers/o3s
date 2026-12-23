@@ -352,13 +352,13 @@ func secretRow(h Home, a Answers) Row {
 	return Row{Label: "Secret", Value: s + " " + carriedHow(a), State: valueState(held), Edit: "secret"}
 }
 
-// valueState names whether a secret holds a value, marked, or waits for one.
-func valueState(held bool) string {
-	// Mark a secret that holds a value
+// valueState names whether a secret holds a value or waits for one.
+func valueState(held bool) status.Word {
+	// Name a secret that holds a value
 	if held {
-		return "✓ set"
+		return status.Set
 	}
-	return "waiting"
+	return status.Waiting
 }
 
 // removeReview names the host that goes with its ports and its secret, or the features that keep it open.

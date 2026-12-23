@@ -6,7 +6,6 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
@@ -161,7 +160,7 @@ func (r review) View(width, _ int) string {
 		line := r.mark(i) + label + "   " + value
 		// Line up the state after the values
 		if row.State != "" {
-			line += strings.Repeat(" ", values-ansi.StringWidth(row.Value)) + "   " + stateStyle(row.State).Render(row.State)
+			line += strings.Repeat(" ", values-ansi.StringWidth(row.Value)) + "   " + stateView(row.State)
 		}
 		lines = append(lines, cut(line, width))
 	}
@@ -186,11 +185,11 @@ func (r review) View(width, _ int) string {
 	return strings.Join(append(lines, cut(mark+verb+"   "+dim.Render(r.q.Action.Note), width)), "\n")
 }
 
-// nameView draws the name typed back within the width, the name the action asks for dimmed while it is empty.
+// nameView draws the name typed back within the width, and while it is empty a line that says what to type.
 func (r review) nameView(width int) string {
-	// Show the name to type while the line is empty
+	// Say what to type while the line is empty
 	if r.name.Value() == "" {
-		return dim.Render(r.q.Action.Typed)
+		return dim.Render("type " + r.q.Action.Typed + " to " + strings.ToLower(r.q.Action.Verb))
 	}
 	r.name.SetWidth(max(width, minFieldWidth))
 	return r.name.View()
@@ -203,15 +202,6 @@ func (r review) mark(i int) string {
 		return pointer.Render("❯ ")
 	}
 	return "  "
-}
-
-// stateStyle colors a state by its mark, a value that holds kept apart from one that waits.
-func stateStyle(state string) lipgloss.Style {
-	// Color a value that holds
-	if strings.HasPrefix(state, "✓") {
-		return added
-	}
-	return warning
 }
 
 // Keys are the keys of a review: moving where a row edits, Enter on a row that edits, the action's key, and Esc, or

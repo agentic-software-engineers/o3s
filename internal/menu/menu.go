@@ -163,9 +163,11 @@ type Question struct {
 	Action Action
 }
 
-// Row is one value a review shows: its label, the value, and the state it is in, such as "✓ set".
+// Row is one value a review shows: its label, the value, and the state it is in.
 type Row struct {
-	Label, Value, State string
+	Label, Value string
+	// State is the state the value is in, such as a secret that holds its value, and empty for none.
+	State status.Word
 	// Edit names the question whose answer the row shows, which the review asks again from that answer, and stays
 	// empty for a value the flow fixes.
 	Edit string
