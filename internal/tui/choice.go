@@ -65,7 +65,12 @@ func (c choice) filters() bool {
 	return !c.numbered && len(c.q.Facts) == 0
 }
 
-// View draws the title, the facts of a detail, the filter once typed, and the options.
+// Head is the choice's title and description.
+func (c choice) Head() page {
+	return heading(c.q)
+}
+
+// View draws the facts of a detail, the filter once typed, and the options.
 func (c choice) View(width, height int) string {
 	lines := c.above(width)
 	lines = append(lines, c.view(width, height-len(lines))...)
@@ -78,12 +83,11 @@ func (c choice) Fit(width, height int) field {
 	return c
 }
 
-// above draws the title, the facts of a detail and the filter once typed, the lines above the options.
+// above draws the facts of a detail and the filter once typed, the lines above the options.
 func (c choice) above(width int) []string {
-	lines := heading(c.q, width)
+	var lines []string
 	// Show a detail's facts above what the user can do
 	if len(c.q.Facts) > 0 {
-		lines = append(lines, "")
 		lines = append(lines, facts(c.q.Facts, width)...)
 		lines = append(lines, "")
 	}
@@ -96,7 +100,7 @@ func (c choice) above(width int) []string {
 
 // Keys are the keys of a choice.
 func (c choice) Keys() []key.Binding {
-	keys := []key.Binding{keyNavigate}
+	keys := []key.Binding{keyMove}
 	// Name the digits of numbered options, and typing to filter where it filters
 	switch {
 	case c.numbered:
@@ -104,10 +108,5 @@ func (c choice) Keys() []key.Binding {
 	case c.filters():
 		keys = append(keys, keyType)
 	}
-	keys = append(keys, keySelect, keyBack)
-	// Name Esc as clearing a filter the user typed
-	if c.filter != "" {
-		keys[len(keys)-1] = keyClear
-	}
-	return keys
+	return append(keys, keySelect, keyBack)
 }

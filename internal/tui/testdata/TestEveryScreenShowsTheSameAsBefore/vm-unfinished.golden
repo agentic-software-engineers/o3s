@@ -12,7 +12,17 @@ What do you want to do?
   secret     values the proxy injects · 1 set · 1 waiting
   update     the cli, the stack and the features
 
-↑/↓ navigate · type to search · enter select · esc quit
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · type to search · enter select · esc quit
 
 ──── action
 
@@ -21,13 +31,24 @@ What do you want to do?
 cage
 
 Cage
-
   VM   unfinished
 
 ❯ Finish making the VM
   Remove
 
-↑/↓ navigate · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back
 
 ──── apply
 
@@ -35,13 +56,23 @@ Cage
 ~/o3s
 cage / Remove
 
+Apply?
 - the VM and its disks, with the projects inside
 - the home's files
 
 Removes the cage
-Apply?
   1. Yes
 ❯ 2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 

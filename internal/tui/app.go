@@ -677,9 +677,15 @@ func label(options []menu.Option, value string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(options[i].Shown(), "+ "), "…")
 }
 
-// paneHeight is the room the output has below the header and the trail, above the footer.
+// frame is the layout the screen draws through, at the terminal's size, with the header naming the home's place and
+// the trail.
+func (m model) frame() frame {
+	return frame{width: m.width, height: m.height, dark: m.dark, version: m.cfg.Version, place: cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), trail: m.trail()}
+}
+
+// paneHeight is the room the output has below the header, above the key hints.
 func (m model) paneHeight() int {
-	return m.height - m.chromeLines()
+	return m.frame().room(page{})
 }
 
 // previewLines are the lines a question shows above it, broken to the width.
@@ -701,14 +707,19 @@ func (m model) summaryLines() []string {
 	return wrapped(m.q.Summary, m.width)
 }
 
-// fieldView draws the field in the room the screen leaves it.
+// fieldView draws the field's content in the room the screen leaves it.
 func (m model) fieldView() string {
 	return m.field.View(m.width, m.fieldRoom())
 }
 
-// fieldRoom is the room the screen leaves the field below the summary and the start of a preview.
+// questionRoom is the room the frame leaves the question's content below its heading.
+func (m model) questionRoom() int {
+	return m.frame().room(m.field.Head())
+}
+
+// fieldRoom is the room the screen leaves the field's content below the start of a preview and the summary.
 func (m model) fieldRoom() int {
-	room := m.height - m.chromeLines() - len(m.summaryLines())
+	room := m.questionRoom() - len(m.summaryLines())
 	// Keep room for the start of a preview and the gap below it
 	if len(m.q.Preview) > 0 {
 		room -= min(len(m.previewLines()), minPaneLines) + 1
@@ -716,10 +727,10 @@ func (m model) fieldRoom() int {
 	return max(room, minPaneLines)
 }
 
-// previewRoom is how many lines the preview gets beside the summary, the question and its answers.
+// previewRoom is how many lines the preview gets beside the summary and the answers.
 func (m model) previewRoom() int {
 	field := strings.Count(m.fieldView(), "\n") + 1
-	return max(m.height-m.chromeLines()-field-len(m.summaryLines())-1, minPaneLines)
+	return max(m.questionRoom()-field-len(m.summaryLines())-1, minPaneLines)
 }
 
 // previewOverflows reports whether a question's preview runs longer than its room.
@@ -727,8 +738,9 @@ func (m model) previewOverflows() bool {
 	return len(m.previewLines()) > m.previewRoom()
 }
 
-// question draws the preview in the room it has, then the summary, the question and its answers, which stay in view.
-func (m model) question() string {
+// question is the page of the question: its heading, then the preview in the room it has, the summary and the
+// answers, which stay in view.
+func (m model) question() page {
 	lines := m.previewLines()
 	// Show the part of a long preview the user paged to
 	if m.previewOverflows() {
@@ -742,7 +754,10 @@ func (m model) question() string {
 		out = append(out, "")
 	}
 	out = append(out, m.summaryLines()...)
-	return strings.Join(append(out, m.fieldView()), "\n")
+	out = append(out, m.fieldView())
+	p := m.field.Head()
+	p.content = out
+	return p
 }
 
 // step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and the earlier
@@ -770,48 +785,43 @@ func (m model) crumbs() []string {
 	return out
 }
 
-// chromeLines are the lines the top, the gaps and the hint take around the body.
-func (m model) chromeLines() int {
-	return topLines(m.width, m.height) + gapLines
-}
-
 // trail is the path of the dialog so far.
 func (m model) trail() string {
 	return strings.Join(m.crumbs(), separator)
 }
 
-// keys are the keys the screen takes now, as the footer names them.
+// keys are the keys the screen takes now, as the hints name them.
 func (m model) keys() []key.Binding {
 	// Name the keys of the state the app is in
 	switch m.state {
 	case asking:
-		keys := m.field.Keys()
-		// Name Esc as leaving on the screen the menu opened at
-		if len(m.answers) <= len(m.cfg.Start) {
+		keys := slices.Clone(m.field.Keys())
+		// Name Esc as leaving where it steps back from the screen the menu opened at
+		if _, r, _ := m.field.Update(tea.KeyPressMsg{Code: tea.KeyEscape}); r.outcome == back && len(m.answers) <= len(m.cfg.Start) {
 			// Swap the step back for leaving
 			for i, k := range keys {
 				// Take the binding of Esc
-				if k.Help().Key == "esc" && k.Help().Desc == "back" {
+				if k.Help().Key == "esc" {
 					keys[i] = keyQuit
 				}
 			}
 		}
 		// Name the keys that page a long preview
 		if m.previewOverflows() {
-			keys = append([]key.Binding{bind("pgup/pgdn", "scroll", "pgup", "pgdown")}, keys...)
+			keys = append(keys, keyPage)
 		}
 		return keys
 	case running:
 		// Name scrolling where the output runs longer than the screen
 		if m.out.overflows() {
-			return []key.Binding{keyScroll}
+			return []key.Binding{keyMove, keyPage, keyLeave}
 		}
-		return nil
+		return []key.Binding{keyLeave}
 	case done:
 		var keys []key.Binding
 		// Name scrolling where the output runs longer than the screen
 		if m.out.overflows() {
-			keys = append(keys, keyScroll)
+			keys = append(keys, keyMove, keyPage)
 		}
 		back, esc := bind("enter", "back to the menu", "enter"), keyQuit
 		// Name the group Enter goes back to
@@ -825,7 +835,7 @@ func (m model) keys() []key.Binding {
 		return append(keys, back, esc)
 	case loading:
 	}
-	return nil
+	return []key.Binding{keyLeave}
 }
 
 // newModel is the app before it reads the home, opening where the configuration says.
@@ -838,24 +848,27 @@ func (m model) working() string {
 	return m.spin.View() + dim.Render("Working…")
 }
 
-// View draws the whole screen from the state: header, trail, body, footer.
-func (m model) View() tea.View {
-	top := screenTop(m.width, m.height, m.dark, m.cfg.Version, cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), m.trail()) + "\n\n"
-	var body string
-	// Draw the body of the state
+// page is what the screen shows in the frame's slots in the state the app is in.
+func (m model) page() page {
+	p := page{content: []string{m.working()}}
+	// Fill the slots of the state
 	switch m.state {
 	case asking:
-		body = m.question()
-	case loading:
-		body = m.working()
+		p = m.question()
 	case running, done:
-		body = m.out.View()
-		// Show that the app works where its output stays off the screen
-		if m.busy() {
-			body = m.working()
+		// Show the output where it reaches the screen
+		if !m.busy() {
+			p.content = []string{m.out.View()}
 		}
+	case loading:
 	}
-	v := tea.NewView(top + body + "\n\n" + footer(m.width, m.keys()))
+	p.keys = m.keys()
+	return p
+}
+
+// View draws the whole screen through the frame.
+func (m model) View() tea.View {
+	v := tea.NewView(m.frame().draw(m.page()))
 	v.AltScreen = true
 	return v
 }

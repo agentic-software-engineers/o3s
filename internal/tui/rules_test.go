@@ -59,7 +59,7 @@ var anatomy = []rule{
 	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks, off: "lists still explain some options and leave others bare"},
-	{name: "state", check: stateBreaks, off: "needs and secrets still show their state by colour or a bare mark"},
+	{name: "state", check: stateBreaks, off: "needs and secrets still show their state by color or a bare mark"},
 	{name: "review", check: reviewBreaks, off: "changing flows still end on Apply? or a typed confirm"},
 	{name: "key hints", check: hintBreaks},
 }

@@ -12,7 +12,17 @@ What do you want to do?
   secret     values the proxy injects · 1 set · 1 waiting
   update     the cli, the stack and the features
 
-↑/↓ navigate · type to search · enter select · esc quit
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · type to search · enter select · esc quit
 
 ──── action
 
@@ -21,7 +31,6 @@ What do you want to do?
 cage
 
 Cage
-
   Cage   stopped
   Host   stopped
 
@@ -30,5 +39,14 @@ Cage
   Start
   Remove
 
-↑/↓ navigate · enter select · esc back
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back
 

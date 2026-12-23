@@ -12,7 +12,17 @@ What do you want to do?
   secret     values the proxy injects · 0 set · 0 waiting
   update     the cli, the stack and the features
 
-↑/↓ navigate · type to search · enter select · esc quit
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · type to search · enter select · esc quit
 
 ──── view
 
@@ -21,10 +31,22 @@ What do you want to do?
 feature
 
 Feature   Installed    Discover    Stores
-
 Installed in this order on every rebuild. Pick one up with m to move it.
 
 No features yet. Mark the ones you want on the Discover tab.
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ←/→ switch · esc back
 
@@ -35,13 +57,24 @@ No features yet. Mark the ones you want on the Discover tab.
 firewall
 
 The cage reaches only these hosts.
+
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
   HOST              PORTS   CLOSES   SECRET   NEEDED BY
 ❯ + Allow a host…
 
-↑/↓ navigate · / search · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · / search · enter select · esc back
 
 ──── secret
 
@@ -53,7 +86,21 @@ Secret the proxy injects
 ❯ 1. None
   2. New secret…
 
-↑/↓ navigate · 1-2 choose · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · enter select · esc back
 
 ──── apply
 
@@ -61,15 +108,25 @@ Secret the proxy injects
 ~/o3s
 …mple.net *.example.org / 443 / For good / NEW_TOKEN / *** / query
 
+Apply?
 + new.example.net:443   NEW_TOKEN in query
 + *.example.org:443     NEW_TOKEN in query
 
 Allows new.example.net and every name below example.org for good
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
 
@@ -77,15 +134,25 @@ Apply?
 ~/o3s
 …ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / body
 
+Apply?
 + new.example.net:443   NEW_TOKEN in body
 + *.example.org:443     NEW_TOKEN in body
 
 Allows new.example.net and every name below example.org for good
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
 
@@ -93,15 +160,25 @@ Apply?
 ~/o3s
 …ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / cert
 
+Apply?
 + new.example.net:443   NEW_TOKEN as the client certificate
 + *.example.org:443     NEW_TOKEN as the client certificate
 
 Allows new.example.net and every name below example.org for good
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
 
@@ -109,15 +186,25 @@ Apply?
 ~/o3s
 …rg / 443 / For good / NEW_TOKEN / *** / header, query, body, cert
 
+Apply?
 + new.example.net:443   NEW_TOKEN as the client certificate
 + *.example.org:443     NEW_TOKEN as the client certificate
 
 Allows new.example.net and every name below example.org for good
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── secret
 
@@ -129,7 +216,21 @@ Secret the proxy injects
 ❯ 1. None
   2. New secret…
 
-↑/↓ navigate · 1-2 choose · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · enter select · esc back
 
 ──── secret
 
@@ -141,7 +242,21 @@ Secret the proxy injects
 ❯ 1. None
   2. New secret…
 
-↑/↓ navigate · 1-2 choose · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · enter select · esc back
 
 ──── secret
 
@@ -153,7 +268,21 @@ Secret the proxy injects
 ❯ 1. None
   2. New secret…
 
-↑/↓ navigate · 1-2 choose · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · enter select · esc back
 
 ──── secret
 
@@ -165,7 +294,21 @@ Secret the proxy injects
 ❯ 1. None
   2. New secret…
 
-↑/↓ navigate · 1-2 choose · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · enter select · esc back
 
 ──── secret
 
@@ -177,7 +320,21 @@ Secret the proxy injects
 ❯ 1. None
   2. New secret…
 
-↑/↓ navigate · 1-2 choose · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · enter select · esc back
 
 ──── view
 
@@ -186,6 +343,7 @@ Secret the proxy injects
 project
 
 Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
+
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
@@ -193,7 +351,16 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 ❯ + Add a project…
   + Create a project…
 
-↑/↓ navigate · / search · enter select · esc back
+
+
+
+
+
+
+
+
+
+↑/↓ move · / search · enter select · esc back
 
 ──── view
 
@@ -202,13 +369,24 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 secret
 
 Values the proxy injects. The cage never sees them.
+
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
   NAME              VALUE   HOSTS
 ❯ + Add a secret…
 
-↑/↓ navigate · / search · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · / search · enter select · esc back
 
 ──── view
 
@@ -217,6 +395,7 @@ Values the proxy injects. The cage never sees them.
 update
 
 Newer versions, all chosen.
+
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
@@ -224,7 +403,16 @@ Newer versions, all chosen.
 ❯ [x] cli     1.0.0 -> 2.0.0
   [x] stack   1 file, 2 images
 
-↑/↓ navigate · space toggle · / search · enter apply · esc back
+
+
+
+
+
+
+
+
+
+↑/↓ move · space toggle · / search · enter select · esc back
 
 ──── apply
 
@@ -232,15 +420,25 @@ Newer versions, all chosen.
 ~/o3s
 update / 2 marked
 
+Apply?
 ~ cli   1.0.0 -> 2.0.0
 ~ stack   1 file, 2 images
 
 Updates 2 parts
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
 
@@ -248,14 +446,25 @@ Apply?
 ~/o3s
 update / unmarks 1
 
+Apply?
 ~ stack   1 file, 2 images
 
 Updates 1 part
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
 
@@ -263,12 +472,23 @@ Apply?
 ~/o3s
 update / unmarks 1
 
+Apply?
 ~ cli   1.0.0 -> 2.0.0
 
 Updates 1 part
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 

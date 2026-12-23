@@ -107,10 +107,14 @@ func (c checklist) rows() [][2]int {
 	return rows
 }
 
-// View draws the title, the options with the focused one's needs, and the line that says what the row under the
-// cursor is.
+// Head is the checklist's title and description.
+func (c checklist) Head() page {
+	return heading(c.q)
+}
+
+// View draws the options with the focused one's needs, and the line that says what the row under the cursor is.
 func (c checklist) View(width, _ int) string {
-	lines := heading(c.q, width)
+	var lines []string
 	// Draw every row in view
 	for _, r := range c.rows() {
 		focused := r == [2]int{c.option, c.need}
@@ -181,5 +185,5 @@ func (c checklist) Fit(_, _ int) field {
 
 // Keys are the keys of a checklist.
 func (c checklist) Keys() []key.Binding {
-	return []key.Binding{keyNavigate, keySelect, keyBack}
+	return []key.Binding{keyMove, keySelect, keyBack}
 }

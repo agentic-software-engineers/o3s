@@ -8,7 +8,21 @@ What do you want to do?
 ❯ init     make this folder a home
   secret   values the proxy injects · 1 set · 1 waiting
 
-↑/↓ navigate · type to search · enter select · esc quit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · type to search · enter select · esc quit
 
 ──── homeName
 
@@ -18,9 +32,23 @@ init
 
 Name
 The name the home goes by. It starts as this folder's name.
+
 ❯ o3s
 
-enter continue · esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter select · esc back
 
 ──── where
 
@@ -35,7 +63,18 @@ Where does the home run?
 
   The browser home keeps the home's files to try the menu on.
 
-↑/↓ navigate · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back
 
 ──── apply
 
@@ -43,12 +82,25 @@ Where does the home run?
 home o3s
 init / dev / Browser home
 
-Creates the o3s home dev, its files kept here and its VM left to a machine home
 Apply?
+Creates the o3s home dev, its files kept here and its VM left to a machine home
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── view
 
@@ -57,6 +109,7 @@ home o3s
 secret
 
 Values the proxy injects. The cage never sees them.
+
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
@@ -65,7 +118,15 @@ Values the proxy injects. The cage never sees them.
   EXAMPLE_TOKEN     empty
   OTHER_TOKEN       set
 
-↑/↓ navigate · / search · enter select · esc back
+
+
+
+
+
+
+
+
+↑/↓ move · / search · enter select · esc back
 
 ──── name
 
@@ -75,10 +136,23 @@ secret / Add a secret
 
 Name
 An uppercase env name, the way the proxy reads it.
+
 e.g. GH_TOKEN
 ❯
 
-enter continue · esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+enter select · esc back
 
 ──── value
 
@@ -89,7 +163,22 @@ secret / Add a secret / NEW_TOKEN
 Value for NEW_TOKEN
 ❯
 
-enter continue · esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter select · esc back
 
 ──── action
 
@@ -98,14 +187,24 @@ home o3s
 secret / EXAMPLE_TOKEN
 
 EXAMPLE_TOKEN
-
   Value   empty
   Hosts   none
 
 ❯ Set a value
   Back
 
-↑/↓ navigate · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back
 
 ──── value
 
@@ -116,7 +215,22 @@ secret / EXAMPLE_TOKEN / Set a value
 Value for EXAMPLE_TOKEN
 ❯
 
-enter continue · esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter select · esc back
 
 ──── action
 
@@ -125,7 +239,6 @@ home o3s
 secret / OTHER_TOKEN
 
 OTHER_TOKEN
-
   Value   set
   Hosts   none
 
@@ -133,7 +246,17 @@ OTHER_TOKEN
   Remove
   Back
 
-↑/↓ navigate · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back
 
 ──── value
 
@@ -144,7 +267,22 @@ secret / OTHER_TOKEN / Replace the value
 Value for OTHER_TOKEN
 ❯
 
-enter continue · esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter select · esc back
 
 ──── apply
 
@@ -152,14 +290,25 @@ enter continue · esc cancel
 home o3s
 secret / OTHER_TOKEN / Replace the value / ***
 
+Apply?
 ~ OTHER_TOKEN: value replaced
 
 Replaces the value of OTHER_TOKEN
-Apply?
 ❯ 1. Yes
   2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 
 ──── apply
 
@@ -167,12 +316,23 @@ Apply?
 home o3s
 secret / OTHER_TOKEN / Remove
 
+Apply?
 - OTHER_TOKEN
 
 Removes the value of OTHER_TOKEN
-Apply?
   1. Yes
 ❯ 2. No
 
-↑/↓ navigate · 1-2 choose · y/n answer · enter select · esc back
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
 

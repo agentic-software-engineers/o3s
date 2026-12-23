@@ -189,20 +189,34 @@ func (v view) carry(k tea.KeyPressMsg, l *list) (field, result, tea.Cmd) {
 	return v, result{}, nil
 }
 
-// View draws the tabs, what the tab in view holds, the search box and the rows, or what the tab says while it is
-// empty.
+// Head is the view's title with its tabs where it has several, and what the tab in view holds.
+func (v view) Head() page {
+	t, _ := v.current()
+	p := page{description: t.About, tab: v.tab}
+	// Name the view and its tabs where it has several
+	if len(v.q.Tabs) > 1 {
+		p.title = v.q.Title
+		// Name every tab
+		for _, tab := range v.q.Tabs {
+			p.tabs = append(p.tabs, tab.Name)
+		}
+	}
+	return p
+}
+
+// View draws the search box and the rows of the tab in view, or what the tab says while it is empty.
 func (v view) View(width, height int) string {
 	t, l := v.current()
-	lines := v.above(width)
 	// Say what the tab holds while it is empty
 	if len(t.Options) == 0 {
-		return strings.Join(append(lines, "", t.Empty), "\n")
+		return t.Empty
 	}
+	lines := v.above(width)
 	lines = append(lines, l.view(width, height-lipgloss.Height(strings.Join(lines, "\n")))...)
 	return strings.Join(lines, "\n")
 }
 
-// Fit keeps the window of the tab in view where the user scrolled it, within the room below the lines above its rows.
+// Fit keeps the window of the tab in view where the user scrolled it, within the room below the search box.
 func (v view) Fit(width, height int) field {
 	v.lists = slices.Clone(v.lists)
 	_, l := v.current()
@@ -210,38 +224,10 @@ func (v view) Fit(width, height int) field {
 	return v
 }
 
-// above draws the tabs, what the tab in view holds and the search box, the lines above its rows, and leaves the
-// search box out of a tab without rows.
+// above draws the search box, the lines above the rows of a tab that has them.
 func (v view) above(width int) []string {
-	t, l := v.current()
-	var lines []string
-	// Draw the tab bar where the view has several tabs
-	if len(v.q.Tabs) > 1 {
-		var bar strings.Builder
-		bar.WriteString(title.Render(v.q.Title))
-		// Draw every tab, the one in view highlighted
-		for i, tab := range v.q.Tabs {
-			name := " " + tab.Name + " "
-			// Highlight the tab in view
-			if i == v.tab {
-				name = tabOn.Render(name)
-			} else {
-				name = dim.Render(name)
-			}
-			bar.WriteString("  ")
-			bar.WriteString(name)
-		}
-		lines = append(lines, cut(bar.String(), width), "")
-	}
-	// Say what the tab holds
-	if t.About != "" {
-		lines = append(lines, dim.Render(cut(t.About, width)))
-	}
-	// Frame the search above the rows of a tab that has them
-	if len(t.Options) > 0 {
-		lines = append(lines, v.search(l, width))
-	}
-	return lines
+	_, l := v.current()
+	return []string{v.search(l, width)}
 }
 
 // search draws the framed search box, with what the user typed or the hint to search.
@@ -263,16 +249,16 @@ func (v view) Keys() []key.Binding {
 	t, l := v.current()
 	// Name the keys that carry a row while the user holds one
 	if l.before != nil {
-		return []key.Binding{keyCarry, keyDrop, keyCancel}
+		return []key.Binding{keyCarry, keySelect, keyBack}
 	}
 	// Name the keys of the search while it takes keys
 	if v.searching {
-		return []key.Binding{keyType, keyNavigate, keyContinue, keyClear}
+		return []key.Binding{keyMove, keyType, keySelect, keyBack}
 	}
 	var keys []key.Binding
 	// Name moving through the rows where there are any
 	if len(t.Options) > 0 {
-		keys = append(keys, keyNavigate)
+		keys = append(keys, keyMove)
 	}
 	// Name switching where the view has several tabs
 	if len(v.q.Tabs) > 1 {
@@ -294,16 +280,9 @@ func (v view) Keys() []key.Binding {
 	if len(t.Options) > 0 {
 		keys = append(keys, keySearch)
 	}
-	// Name what Enter does on the tab
-	switch {
-	case t.Multi && len(t.Options) > 0:
-		keys = append(keys, keyApply)
-	case len(t.Options) > 0:
+	// Name Enter where the tab has rows to take
+	if len(t.Options) > 0 {
 		keys = append(keys, keySelect)
-	}
-	// Name Esc as clearing a search the user left
-	if l.filter != "" {
-		return append(keys, keyClear)
 	}
 	return append(keys, keyBack)
 }

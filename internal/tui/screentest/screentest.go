@@ -17,9 +17,9 @@ var signedURL = regexp.MustCompile(`https?://[^\s"]+\?[^\s"]*=`)
 var logLine = regexp.MustCompile(`^\s*\[\d{4}-\d\d-\d\dT`)
 
 // footer reports whether a line is the footer: key bindings from the screen's left edge, joined by a middle dot, or
-// the binding to go back alone.
+// the binding to go back or to leave alone.
 func footer(line string) bool {
-	return !strings.HasPrefix(line, " ") && (strings.Contains(line, " · ") || strings.HasPrefix(line, "esc "))
+	return !strings.HasPrefix(line, " ") && (strings.Contains(line, " · ") || strings.HasPrefix(line, "esc ") || strings.HasPrefix(line, "ctrl+c "))
 }
 
 // Breaks are the rules the lines of a screen of the width and height given break: a line wider than the screen, more
