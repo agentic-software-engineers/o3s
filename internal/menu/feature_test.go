@@ -203,8 +203,8 @@ func TestOptionsAskFromTheValueTheyHold(t *testing.T) {
 	if debug.Kind != Select || debug.Default[0] != "false" || debug.About != "Log every step" {
 		t.Errorf("debug = %+v", debug)
 	}
-	// Require a choice from the value the feature holds, badged current
-	if mode.Kind != Select || mode.Default[0] != "loose" || mode.Options[1].Badge != "current" {
+	// Require a choice from the value the feature holds, tagged current
+	if mode.Kind != Select || mode.Default[0] != "loose" || mode.Options[1].Tag != "current" {
 		t.Errorf("mode = %+v", mode)
 	}
 	// Require a line of text with its proposals as the example and the values it completes to

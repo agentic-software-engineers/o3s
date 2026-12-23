@@ -446,6 +446,18 @@ func TestListShowsABadgeBesideTheLabel(t *testing.T) {
 	}
 }
 
+// A list shows an option's tag as a dim word beside its label, apart from the lit badge.
+func TestListShowsATagAsADimWord(t *testing.T) {
+	q := menu.Question{Key: "option:mode", Kind: menu.Select, Title: "mode", Options: []menu.Option{{Value: fixture.Feature}, {Value: fixture.OtherFeature, Tag: "current"}}}
+
+	view := newChoice(q).View(usualWidth, usualHeight)
+
+	// Require the tag dim beside its label, and no badge
+	if !strings.Contains(view, fixture.OtherFeature+"  "+dim.Render("current")) || strings.Contains(view, tabOn.Render(" current ")) {
+		t.Errorf("view:\n%q", view)
+	}
+}
+
 // A line of text completes what the user typed to a value the question suggests on Tab.
 func TestTextCompletesToASuggestion(t *testing.T) {
 	q := menu.Question{Key: "option:version", Kind: menu.Input, Title: "version", Suggestions: []string{fixture.MinorTag, fixture.FloatingTag}}
