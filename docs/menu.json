@@ -870,7 +870,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -919,32 +920,6 @@
           }
         ],
         "opens": "machine"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
       },
       "update/Update/stack/apply": {
         "kind": "confirm",
@@ -3055,7 +3030,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -3085,32 +3061,6 @@
         "title": "Done",
         "commands": [
           "o3s update \u003cfeature\u003e --yes"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
         ],
         "options": [
           {
@@ -6213,7 +6163,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -6285,32 +6236,6 @@
           }
         ],
         "opens": "machine"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
       },
       "update/Update/stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -8614,7 +8539,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -8686,32 +8612,6 @@
           }
         ],
         "opens": "machine"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
       },
       "update/Update/stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -10979,7 +10879,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -11051,32 +10952,6 @@
           }
         ],
         "opens": "machine"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
       },
       "update/Update/stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -13334,7 +13209,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -13406,32 +13282,6 @@
           }
         ],
         "opens": "machine"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
       },
       "update/Update/stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",
@@ -15689,7 +15539,8 @@
               "SPACE",
               "ENTER"
             ],
-            "next": "update/Update/none/done"
+            "next": "update",
+            "back": true
           }
         ]
       },
@@ -15761,32 +15612,6 @@
           }
         ],
         "opens": "machine"
-      },
-      "update/Update/none/done": {
-        "kind": "command",
-        "title": "Done",
-        "commands": [
-          "(Everything is up to date.)"
-        ],
-        "options": [
-          {
-            "label": "enter",
-            "keys": [
-              "ENTER"
-            ],
-            "next": "update",
-            "back": true
-          },
-          {
-            "label": "esc",
-            "keys": [
-              "ESC"
-            ],
-            "next": "main",
-            "back": true
-          }
-        ],
-        "opens": "runs"
       },
       "update/Update/stack,\u003cfeature\u003e/apply": {
         "kind": "confirm",

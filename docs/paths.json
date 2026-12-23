@@ -2066,19 +2066,6 @@
       "opens": "machine"
     }
   ],
-  "update/Update/none/done": [
-    {
-      "path": [
-        {
-          "key": "do",
-          "values": [
-            "update"
-          ]
-        }
-      ],
-      "opens": "runs"
-    }
-  ],
   "update/Update/stack,\u003cfeature\u003e/apply": [
     {
       "path": [

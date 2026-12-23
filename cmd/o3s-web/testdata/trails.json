@@ -79,6 +79,5 @@
   "secret/Secrets/\u003csecret\u003e/set/value": "secret / EXAMPLE_TOKEN / Set a value",
   "update": "update",
   "update/Update/\u003cfeature\u003e/apply": "update / 1 marked",
-  "update/Update/\u003cfeature\u003e/done": "update / 1 marked / yes",
-  "update/Update/none/done": "update / unmarks 1"
+  "update/Update/\u003cfeature\u003e/done": "update / 1 marked / yes"
 }

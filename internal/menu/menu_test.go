@@ -407,10 +407,10 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Args: []string{"update", "stack", "--yes"}}},
 		},
 		{
-			"an update with nothing marked",
+			"an update with nothing marked, which goes back to the view and runs nothing",
 			[][]string{{"update"}, {"Update"}},
 			[]string{"do", "view"},
-			[]Command{{Note: "Everything is up to date."}},
+			nil,
 		},
 	}.check(t, aHome)
 
