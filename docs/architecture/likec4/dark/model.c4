@@ -61,7 +61,7 @@ model {
         technology 'Go'
       }
       driver = component 'home driver' {
-        description 'builds and starts the cage and the gate and runs a VM home\'s VM'
+        description 'builds and starts the cage and runs a VM home\'s VM'
         technology 'Go'
       }
     }
@@ -69,7 +69,7 @@ model {
       description 'serves one home from the host and keeps its rules and secrets there'
       technology 'Go'
       relay = component 'relay' {
-        description 'takes the gate\'s connections over the home\'s transport'
+        description 'takes the cage\'s connections over the home\'s transport'
         technology 'Go'
       }
       proxy = component 'proxy' {
@@ -86,39 +86,27 @@ model {
       }
     }
     forward = container 'o3s-forward' {
-      description 'carries the gate\'s sockets out of the VM'
+      description 'carries the cage\'s proxy and DNS sockets out of the VM'
       technology 'Go, systemd'
     }
-    gate = container 'gate' {
-      description 'turns the cage\'s packets into flows the host decides on, with no network of its own'
-      technology 'Go, runc'
-      netstack = component 'netstack' {
-        description 'reads tun0 and opens one flow for each connection'
-        technology 'gVisor'
-      }
-      gatedns = component 'DNS' {
-        description 'answers names inside the cage with fake IPs from the host\'s answer'
-        technology 'Go'
-      }
-    }
     cage = container 'cage' {
-      description 'holds the dev container where agents work, with tun0 as its only network device'
-      technology 'Sysbox'
-      features = component 'features' {
-        description 'the agents and tools the home installs'
-        technology 'Dev Container Features'
+      description 'holds the dev container where agents work, with the loopback as its only network'
+      technology 'Sysbox or runc'
+      bridge = component 'o3s-bridge' {
+        description 'carries the proxy port 3128 and the DNS port 53 to the host\'s sockets'
+        technology 'Go'
       }
       docker = component 'inner Docker' {
         description 'runs the containers and clusters agents start'
         technology 'Docker Engine'
       }
-      handoff = component 'o3s-bridge' {
-        description 'creates tun0 in the cage\'s network and hands it over once'
-        technology 'Go'
+      features = component 'features' {
+        description 'the agents and tools the home installs'
+        technology 'Dev Container Features'
       }
-      tun = component 'tun0' {
-        description 'the cage\'s only way out'
-        technology 'Linux TUN'
+      nri = component 'o3s-nri' {
+        description 'hands every container inside the cage\'s CA bundle'
+        technology 'NRI'
       }
     }
   }
@@ -140,9 +128,6 @@ model {
   o3s.cli.driver -[control]-> o3s.cage 'builds and starts' {
     technology 'Docker Compose'
   }
-  o3s.cli.driver -[control]-> o3s.gate 'starts' {
-    technology 'Docker Compose'
-  }
   o3s.cli.driver -[control]-> o3s.host.relay 'starts the host process of' {
     technology 'process'
   }
@@ -152,34 +137,22 @@ model {
   editor -[traffic]-> o3s.host.sshproxy 'reaches a VM home through' {
     technology 'SSH'
   }
-  o3s.cage.features -[traffic]-> o3s.cage.tun 'sends every connection through' {
-    technology 'IP'
+  o3s.cage.features -[traffic]-> o3s.cage.bridge 'sends web traffic and names through' {
+    technology 'HTTP proxy, DNS'
   }
-  o3s.cage.docker -[traffic]-> o3s.cage.tun 'routes its containers through' {
-    technology 'IP'
+  o3s.cage.docker -[traffic]-> o3s.cage.bridge 'redirects its containers\' connections and names to' {
+    technology 'iptables'
   }
-  o3s.cage.handoff -[control]-> o3s.gate.netstack 'hands tun0\'s fd once to' {
-    technology 'SCM_RIGHTS'
+  o3s.cage.docker -[control]-> o3s.cage.nri 'runs for every container' {
+    technology 'NRI'
   }
-  o3s.gate.netstack -[traffic]-> o3s.cage.tun 'reads and writes the packets of' {
-    technology 'TUN fd'
+  o3s.cage.bridge -[traffic]-> o3s.host.relay 'carries each connection and name through' {
+    technology 'CONNECT, DNS over Unix socket'
   }
-  o3s.gate.netstack -[traffic]-> o3s.gate.gatedns 'passes port 53 to' {
-    technology 'Go'
+  o3s.cage.bridge -[traffic]-> o3s.forward 'carries each connection and name through' {
+    technology 'CONNECT, DNS over Unix socket'
   }
-  o3s.gate.netstack -[traffic]-> o3s.host.relay 'opens each flow through' {
-    technology 'CONNECT, connect-udp'
-  }
-  o3s.gate.gatedns -[traffic]-> o3s.host.relay 'asks every name through' {
-    technology 'DNS over Unix socket'
-  }
-  o3s.gate.netstack -[traffic]-> o3s.forward 'opens each flow through' {
-    technology 'CONNECT, connect-udp'
-  }
-  o3s.gate.gatedns -[traffic]-> o3s.forward 'asks every name through' {
-    technology 'DNS over Unix socket'
-  }
-  o3s.forward -[traffic]-> o3s.host.relay 'carries the gate\'s sockets to' {
+  o3s.forward -[traffic]-> o3s.host.relay 'carries the cage\'s sockets to' {
     technology 'vsock'
   }
   o3s.host.relay -[traffic]-> o3s.host.proxy 'hands flows to' {
@@ -207,15 +180,10 @@ deployment {
       engine = node 'Docker' {
         description 'the host\'s Docker runs the home'
         technology 'Docker Engine'
-        sysbox = node 'Sysbox' {
-          description 'gives the cage its own users and inner Docker'
-          technology 'sysbox-runc'
+        runtime = node 'Sysbox or runc' {
+          description 'confines the cage, with Sysbox where Docker offers it and runc under AppArmor elsewhere'
+          technology 'sysbox-runc, runc'
           cage = instanceOf o3s.cage
-        }
-        runc = node 'runc' {
-          description 'runs the gate with no network and no capabilities'
-          technology 'runc'
-          gate = instanceOf o3s.gate
         }
       }
     }
@@ -248,11 +216,6 @@ deployment {
             technology 'sysbox-runc'
             cage = instanceOf o3s.cage
           }
-          runc = node 'runc' {
-            description 'runs the gate with no network and no capabilities'
-            technology 'runc'
-            gate = instanceOf o3s.gate
-          }
         }
       }
     }
@@ -273,7 +236,7 @@ deployment {
 views {
   view container of o3s {
     title 'Container diagram for o3s'
-    include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.gate, o3s.forward, o3s.host
+    include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.forward, o3s.host
     include developer -> editor with {
       title 'works in'
       technology 'GUI'
@@ -288,12 +251,6 @@ views {
     }
     include o3s.cli -> o3s.cage with {
       title 'builds and starts'
-      technology 'Docker Compose'
-      color ase-plain
-      line dashed
-    }
-    include o3s.cli -> o3s.gate with {
-      title 'starts'
       technology 'Docker Compose'
       color ase-plain
       line dashed
@@ -317,30 +274,24 @@ through'
       color ase-traffic
       line solid
     }
-    include o3s.cage -> o3s.gate with {
-      title 'hands tun0\'s fd once to'
-      technology 'SCM_RIGHTS'
-      color ase-plain
-      line dashed
-    }
-    include o3s.gate -> o3s.host with {
-      title 'opens each flow through,
-asks every name through'
-      technology 'CONNECT, connect-udp,
-DNS over Unix socket'
+    include o3s.cage -> o3s.host with {
+      title 'carries each connection
+and name through'
+      technology 'CONNECT, DNS over Unix
+socket'
       color ase-traffic
       line solid
     }
-    include o3s.gate -> o3s.forward with {
-      title 'opens each flow through,
-asks every name through'
-      technology 'CONNECT, connect-udp,
-DNS over Unix socket'
+    include o3s.cage -> o3s.forward with {
+      title 'carries each connection
+and name through'
+      technology 'CONNECT, DNS over Unix
+socket'
       color ase-traffic
       line solid
     }
     include o3s.forward -> o3s.host with {
-      title 'carries the gate\'s sockets
+      title 'carries the cage\'s sockets
 to'
       technology 'vsock'
       color ase-traffic
@@ -354,7 +305,6 @@ names of'
       color ase-traffic
       line solid
     }
-    exclude o3s.gate.netstack -> o3s.cage.tun
     style * {
       size sm
       textSize xs
@@ -401,15 +351,9 @@ names of'
   }
   deployment view process {
     title 'Deployment diagram for process home'
-    include process.machine, process.net, process.machine.editor, process.machine.cli, process.machine.engine, process.machine.host, process.net.internet, process.machine.engine.sysbox, process.machine.engine.runc, process.machine.engine.sysbox.cage, process.machine.engine.runc.gate
-    include process.machine.cli -> process.machine.engine.sysbox.cage with {
+    include process.machine, process.net, process.machine.editor, process.machine.cli, process.machine.engine, process.machine.host, process.net.internet, process.machine.engine.runtime, process.machine.engine.runtime.cage
+    include process.machine.cli -> process.machine.engine.runtime.cage with {
       title 'builds and starts'
-      technology 'Docker Compose'
-      color ase-plain
-      line dashed
-    }
-    include process.machine.cli -> process.machine.engine.runc.gate with {
-      title 'starts'
       technology 'Docker Compose'
       color ase-plain
       line dashed
@@ -420,23 +364,17 @@ names of'
       color ase-plain
       line dashed
     }
-    include process.machine.editor -> process.machine.engine.sysbox.cage with {
+    include process.machine.editor -> process.machine.engine.runtime.cage with {
       title 'attaches to'
       technology 'Dev Containers'
       color ase-traffic
       line solid
     }
-    include process.machine.engine.sysbox.cage -> process.machine.engine.runc.gate with {
-      title 'hands tun0\'s fd once to'
-      technology 'SCM_RIGHTS'
-      color ase-plain
-      line dashed
-    }
-    include process.machine.engine.runc.gate -> process.machine.host with {
-      title 'opens each flow through,
-asks every name through'
-      technology 'CONNECT, connect-udp,
-DNS over Unix socket'
+    include process.machine.engine.runtime.cage -> process.machine.host with {
+      title 'carries each connection
+and name through'
+      technology 'CONNECT, DNS over Unix
+socket'
       color ase-traffic
       line solid
     }
@@ -448,7 +386,6 @@ names of'
       color ase-traffic
       line solid
     }
-    exclude o3s.gate.netstack -> o3s.cage.tun
     exclude editor -> o3s.host.sshproxy
     style * {
       size sm
@@ -466,18 +403,14 @@ names of'
       color ase-boundary
       opacity 10%
     }
-    style process.machine.engine.sysbox {
-      color ase-boundary
-      opacity 14%
-    }
-    style process.machine.engine.runc {
+    style process.machine.engine.runtime {
       color ase-boundary
       opacity 14%
     }
   }
   deployment view vm {
     title 'Deployment diagram for VM home'
-    include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.runc, vm.machine.vm.engine.sysbox.cage, vm.machine.vm.engine.runc.gate
+    include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.sysbox.cage
     include vm.machine.cli -> vm.machine.host with {
       title 'starts the host process of'
       technology 'process'
@@ -497,22 +430,16 @@ through'
       color ase-traffic
       line solid
     }
-    include vm.machine.vm.engine.sysbox.cage -> vm.machine.vm.engine.runc.gate with {
-      title 'hands tun0\'s fd once to'
-      technology 'SCM_RIGHTS'
-      color ase-plain
-      line dashed
-    }
-    include vm.machine.vm.engine.runc.gate -> vm.machine.vm.forward with {
-      title 'opens each flow through,
-asks every name through'
-      technology 'CONNECT, connect-udp,
-DNS over Unix socket'
+    include vm.machine.vm.engine.sysbox.cage -> vm.machine.vm.forward with {
+      title 'carries each connection
+and name through'
+      technology 'CONNECT, DNS over Unix
+socket'
       color ase-traffic
       line solid
     }
     include vm.machine.vm.forward -> vm.machine.host with {
-      title 'carries the gate\'s sockets
+      title 'carries the cage\'s sockets
 to'
       technology 'vsock'
       color ase-traffic
@@ -538,11 +465,8 @@ names of'
       color ase-traffic
       line solid
     }
-    exclude o3s.gate.netstack -> o3s.cage.tun
-    exclude o3s.gate.netstack -> o3s.host.relay
-    exclude o3s.gate.gatedns -> o3s.host.relay
+    exclude o3s.cage.bridge -> o3s.host.relay
     exclude o3s.cli.driver -> o3s.cage
-    exclude o3s.cli.driver -> o3s.gate
     style * {
       size sm
       textSize xs
@@ -564,10 +488,6 @@ names of'
       opacity 14%
     }
     style vm.machine.vm.engine.sysbox {
-      color ase-boundary
-      opacity 18%
-    }
-    style vm.machine.vm.engine.runc {
       color ase-boundary
       opacity 18%
     }
