@@ -124,6 +124,8 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		return errors.Join(err, <-served)
 	}
 	defer os.Remove(p.Control())
+	// Name the current boot before the control socket answers, so an answer marks the boot as taken
+	first := firstInBoot(p.Boot(), o.Boot)
 	info := Info{Version: o.Version, PID: os.Getpid(), Home: p.Home}
 	wg.Go(func() { _ = ServeControl(ctx, l, info, controls, o.Log) })
 	// Log the system's out-of-memory kills while the process runs, where the options ask for it
@@ -131,7 +133,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		wg.Go(func() { watchOOM(ctx, o.OOM, o.Log) })
 	}
 	// Bring the home up on the process's first start since the machine booted, where the options ask for it
-	if firstInBoot(p.Boot(), o.Boot) && o.Start != nil {
+	if first && o.Start != nil {
 		wg.Go(func() { startAtBoot(ctx, o.Start, o.Log) })
 	}
 	o.Log.Info("serving", "home", p.Home, "sockets", p.Sockets, "version", o.Version)
