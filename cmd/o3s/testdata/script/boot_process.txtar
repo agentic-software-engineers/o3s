@@ -11,6 +11,15 @@ exec o3s host start
 waitgrep '^up --workspace-folder \S+ --log-format json --expect-existing-container$' $WORK/devcontainer.log
 waitgrep 'started the home at boot' $WORK/.local/state/o3s/homes/o3s/host.log
 
+# A start at boot waits for an engine out of reach, and starts the cage once it answers
+rm $WORK/devcontainer.log
+exec sh -c 'touch $WORK/engine-down'
+rm $WORK/.local/state/o3s/homes/o3s/boot
+exec o3s host start
+waitgrep 'the home waits for its engine' $WORK/.local/state/o3s/homes/o3s/host.log
+exec sh -c 'rm $WORK/engine-down'
+waitgrep '^up --workspace-folder \S+ --log-format json --expect-existing-container$' $WORK/devcontainer.log
+
 # A cage made from an earlier stack waits for its rebuild, which the host process names
 exec sh -c 'echo $STACK_DIGEST > $WORK/cage-digest'
 rm $WORK/.local/state/o3s/homes/o3s/boot

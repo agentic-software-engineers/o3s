@@ -5,6 +5,7 @@ package hostd_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync/atomic"
@@ -103,5 +104,68 @@ func TestServeLogsAStartThatFails(t *testing.T) {
 	// Require the failure in the log, with its cause
 	if got := log.String(); !strings.Contains(got, `"level":"ERROR"`) || !strings.Contains(got, fixture.Message) {
 		t.Errorf("log = %s, want an error naming %q", got, fixture.Message)
+	}
+}
+
+// flaky is a start that finds the engine out of reach on its first tries, and succeeds after them.
+type flaky struct {
+	tries, fails atomic.Int32
+	started      chan struct{}
+}
+
+// start fails as an engine out of reach while tries remain, and reports the start that succeeds.
+func (f *flaky) start(context.Context) error {
+	// Find the engine out of reach on the first tries
+	if f.tries.Add(1) <= f.fails.Load() {
+		return fmt.Errorf("%w: %s", hostd.ErrNotReady, fixture.Message)
+	}
+	close(f.started)
+	return nil
+}
+
+// A start that finds the engine out of reach tries again until the engine answers, and starts the home once.
+func TestServeRetriesAStartUntilTheEngineAnswers(t *testing.T) {
+	p := aPlace(t)
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	f := &flaky{started: make(chan struct{})}
+	f.fails.Store(2)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	go func() {
+		defer close(done)
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{Version: fixture.Version, Log: slog.New(slog.DiscardHandler), Boot: fixture.BootID, Start: f.start})
+	}()
+
+	// Require the start once the engine answers, after both tries that found it out of reach
+	select {
+	case <-f.started:
+		// Report tries beyond the two failures and the start
+		if got := f.tries.Load(); got != 3 {
+			t.Errorf("tries = %d, want 3", got)
+		}
+	case <-time.After(time.Minute):
+		t.Errorf("no start after %d tries, want one after 2 failures", f.tries.Load())
+	}
+}
+
+// A start that fails for a cause other than an engine out of reach stays at its one try.
+func TestServeTriesAFinalFailureOnce(t *testing.T) {
+	p := aPlace(t)
+	var tries atomic.Int32
+	final := func(context.Context) error {
+		tries.Add(1)
+		return errors.New(fixture.Message)
+	}
+
+	served(t, p, hostd.ServeOptions{Boot: fixture.BootID, Start: final})
+
+	// Require one try
+	if got := tries.Load(); got != 1 {
+		t.Errorf("tries = %d, want 1", got)
 	}
 }

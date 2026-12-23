@@ -28,7 +28,7 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 
 // fakeDocker stands in for the container engine, so a script sees which containers and stacks run, how the cage last
 // ended, the stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
-// runtimes it offers and which limits it enforces.
+// runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
@@ -40,7 +40,8 @@ case "$*" in
   inspect*) [ -f "$WORK/cage-up" ] && echo true || echo false ;;
   compose\ ls*) cat "$WORK/stacks" 2>/dev/null || echo '[]' ;;
   compose\ version*) cat "$WORK/compose-version" 2>/dev/null || echo 5.8.1 ;;
-  version*) cat "$WORK/engine-version" 2>/dev/null || echo 29.9.3 ;;
+  version*) [ -f "$WORK/engine-down" ] && { echo "Cannot connect to the Docker daemon" >&2; exit 1; }
+    cat "$WORK/engine-version" 2>/dev/null || echo 29.9.3 ;;
   info*Runtimes*) [ -f "$WORK/sysbox" ] && echo '{"runc":{"path":"runc"},"sysbox-runc":{"path":"/usr/bin/sysbox-runc"}}' || echo '{"runc":{"path":"runc"}}' ;;
   info*MemoryLimit*) [ -f "$WORK/no-limits" ] && echo '{"cpus":false,"memory":false,"pids":false}' || echo '{"cpus":true,"memory":true,"pids":true}' ;;
   info*) [ -f "$WORK/no-apparmor" ] && echo '["name=seccomp,profile=builtin","name=cgroupns"]' || echo '["name=apparmor","name=seccomp,profile=builtin","name=cgroupns"]' ;;
