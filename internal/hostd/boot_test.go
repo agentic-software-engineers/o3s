@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -62,6 +63,30 @@ func TestServeStartsTheHomeOnItsFirstStartInABoot(t *testing.T) {
 	// Require one start
 	if got := c.n.Load(); got != 1 {
 		t.Errorf("starts = %d, want 1", got)
+	}
+}
+
+// A process names the boot it starts in by the time it answers, so a later process of the same boot finds it named.
+func TestServeNamesTheBootBeforeItAnswers(t *testing.T) {
+	p := aPlace(t)
+	t.Setenv("O3S_SECRETS_DIR", sockettest.Dir(t))
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	go func() {
+		defer close(done)
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{Version: fixture.Version, Log: slog.New(slog.DiscardHandler), Boot: fixture.BootID})
+	}()
+
+	_ = answering(t, p)
+
+	got, err := os.ReadFile(p.Boot())
+	// Require the boot named in the place's boot file
+	if err != nil || strings.TrimSpace(string(got)) != fixture.BootID {
+		t.Errorf("boot file = %q, %v, want %q", got, err, fixture.BootID)
 	}
 }
 
