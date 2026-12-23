@@ -1,0 +1,57 @@
+package tui
+
+import (
+	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+)
+
+// The start screen names itself home in the trail beside the wordmark.
+func TestTheStartScreenNamesHomeInTheTrail(t *testing.T) {
+	m, _ := onHome(t, menu.Home{Dir: fixture.HomeDir, Exists: true}, usualWidth, usualHeight)
+
+	got := screen(m)
+
+	// Require home beside the wordmark's foot
+	if got[len(wordmark)-1] != "home" {
+		t.Errorf("trail = %q, want home", got[len(wordmark)-1])
+	}
+}
+
+// A step adds its answer to the trail after home.
+func TestAStepAddsItsAnswerAfterHome(t *testing.T) {
+	m, _ := onHome(t, menu.Home{Dir: fixture.HomeDir, Exists: true}, usualWidth, usualHeight)
+
+	m, _ = drive(m, keys("sec", enter)...)
+
+	// Require the answer after home
+	if got := screen(m)[len(wordmark)-1]; got != "home / secret" {
+		t.Errorf("trail = %q, want home / secret", got)
+	}
+}
+
+// The small header names the start screen home on its second line.
+func TestTheSmallHeaderNamesHomeInTheTrail(t *testing.T) {
+	m, _ := onHome(t, menu.Home{Dir: fixture.HomeDir, Exists: true}, mastheadMinWidth-1, mastheadMinHeight)
+
+	got := screen(m)
+
+	// Require home on the header's second line
+	if got[1] != "home" {
+		t.Errorf("trail = %q, want home", got[1])
+	}
+}
+
+// A menu that opens at a group's view starts its trail with home, as a walk there does.
+func TestAMenuOpenedAtAGroupStartsItsTrailWithHome(t *testing.T) {
+	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Start: menu.Open("secret")})
+	m.width, m.height = usualWidth, usualHeight
+
+	m, _ = settle(m, m.Init())
+
+	// Require home before the group the menu opened at
+	if got := stripped(m.trail()); got != "home / secret" {
+		t.Errorf("trail = %q, want home / secret", got)
+	}
+}
