@@ -15,7 +15,7 @@ func TestFlowMainMenuSearches(t *testing.T) {
 	m, quit := drive(m, esc)
 
 	// Require every group back
-	requireLines(t, m, "❯ cage       VM, stack and cage · running", "  update     the cli, the stack and the features")
+	requireLines(t, m, "❯ cage       VM, stack and cage · ● running", "  update     the cli, the stack and the features")
 	// Report a menu that left on clearing the search
 	if quit {
 		t.Error("esc on a search left the menu")

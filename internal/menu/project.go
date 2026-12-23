@@ -23,7 +23,7 @@ func projectView(h Home) Question {
 			t.Options = append(t.Options, Option{Value: p})
 			continue
 		}
-		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []string{r.Host}})
+		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []Cell{{Value: r.Host}}})
 	}
 	return Question{Key: "view", Kind: View, Title: "Project", Role: "Project", Tabs: []Tab{t}}
 }
@@ -44,7 +44,7 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add:
 		return openFirst(h, a)
 	case picked[0] == create:
-		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "example/app", Check: checkRepos})
+		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos})
 	}
 	// Ask what to do with the project
 	if !a.has("action") {

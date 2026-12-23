@@ -49,7 +49,7 @@ func TestSayColorsEachLineBySign(t *testing.T) {
 	say(&out, changeLines)
 
 	got := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
-	want := map[int]string{0: "\x1b[32m", 1: "\x1b[31m", 3: "\x1b[33m"}
+	want := map[int]string{0: "\x1b[32m", 1: "\x1b[31m", 3: "\x1b[31m"}
 	// Check every line for its color
 	for i, line := range got {
 		code, colored := want[i]

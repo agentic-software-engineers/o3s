@@ -6,6 +6,8 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // nonBreakingHyphen holds a hyphenated word together while its line breaks, and nonBreakingSpace two words.
@@ -120,12 +122,15 @@ func longestWord(line string) int {
 	return widest
 }
 
-// Colored marks the lines that add, remove, change or warn with the theme's colors.
+// Colored marks the lines that add, remove, change, warn or fail with the theme's colors, an error in the color of
+// a failed run.
 func Colored(line string) string {
 	trimmed := strings.TrimLeft(line, " ")
 	// Color a line by the sign it starts with
 	switch {
-	case strings.HasPrefix(trimmed, "warning:"), strings.HasPrefix(trimmed, "error:"):
+	case strings.HasPrefix(trimmed, "error:"):
+		return looks[status.Failed].color.Render(line)
+	case strings.HasPrefix(trimmed, "warning:"):
 		return warning.Render(line)
 	case strings.HasPrefix(trimmed, "+ "):
 		return added.Render(line)

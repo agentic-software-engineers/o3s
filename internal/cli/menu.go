@@ -343,7 +343,7 @@ func vmFacts(ctx context.Context, r homes.Record) (vmstate.State, []menu.Fact) {
 			state = s
 		}
 	}
-	return state, []menu.Fact{{Label: "VM", Value: string(state)}}
+	return state, []menu.Fact{{Label: "VM", State: state.Word()}}
 }
 
 // installed lists the features the config installs from a store, in the order the cage installs them, each with its
