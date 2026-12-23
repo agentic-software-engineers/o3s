@@ -34,12 +34,12 @@ func TestFlowFeatureRowMovesBack(t *testing.T) {
 	m, _ = drive(m, keys("feat", enter, "m", down)...)
 
 	// Require the row carried below the other
-	requireLines(t, m, "  "+fixture.OtherFeature+"     "+fixture.Major+"     "+fixture.Store, "↕ "+fixture.Feature+"      "+fixture.Major+"     "+fixture.Store+"   "+fixture.OtherHost)
+	requireLines(t, m, "  "+fixture.OtherFeature+"     "+fixture.Major+"     "+fixture.Store+"   none", "↕ "+fixture.Feature+"      "+fixture.Major+"     "+fixture.Store+"   "+fixture.OtherHost)
 
 	m, _ = drive(m, esc)
 
 	// Require the first order back
-	requireLines(t, m, "❯ "+fixture.Feature+"      "+fixture.Major+"     "+fixture.Store+"   "+fixture.OtherHost, "  "+fixture.OtherFeature+"     "+fixture.Major+"     "+fixture.Store)
+	requireLines(t, m, "❯ "+fixture.Feature+"      "+fixture.Major+"     "+fixture.Store+"   "+fixture.OtherHost, "  "+fixture.OtherFeature+"     "+fixture.Major+"     "+fixture.Store+"   none")
 	// Report a command run for a row put back
 	if len(*ran) != 0 {
 		t.Errorf("ran %v, want nothing", *ran)

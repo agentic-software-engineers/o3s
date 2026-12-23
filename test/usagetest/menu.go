@@ -72,7 +72,11 @@ func row(o menu.Option) *regexp.Regexp {
 	pattern.WriteString(`(?m)^[❯↕] (\d+\. )?(\[.\] )?` + regexp.QuoteMeta(o.Shown()))
 	// Follow the label with every column
 	for _, c := range o.Columns {
-		pattern.WriteString(`\s+` + regexp.QuoteMeta(c))
+		pattern.WriteString(`\s+` + regexp.QuoteMeta(c.Value))
+		// Follow a value with its state's symbol and word
+		if c.State != "" {
+			pattern.WriteString(`\s*\S ` + regexp.QuoteMeta(string(c.State)))
+		}
 	}
 	return regexp.MustCompile(pattern.String() + `(\s|$)`)
 }

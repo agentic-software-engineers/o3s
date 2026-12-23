@@ -135,7 +135,7 @@ func TestReviewTypesTheVerbsKeyIntoTheName(t *testing.T) {
 
 // A removal that loses data names Enter as taking its verb, and Esc.
 func TestReviewNamesTheKeysOfATypedRemoval(t *testing.T) {
-	got := footer(usualWidth, newReview(projectRemoval).Keys())
+	got := footer(usualWidth, true, newReview(projectRemoval).Keys())
 
 	// Require Enter and Esc alone
 	if want := "enter remove · esc back"; stripped(got) != want {
@@ -147,7 +147,7 @@ func TestReviewNamesTheKeysOfATypedRemoval(t *testing.T) {
 func TestReviewNamesItsKeys(t *testing.T) {
 	onRow, _ := press(newReview(allowReview), up)
 
-	got := footer(usualWidth, onRow.Keys())
+	got := footer(usualWidth, true, onRow.Keys())
 
 	// Require the review's hints
 	if want := "↑/↓ move · enter edit · a allow · esc back"; stripped(got) != want {

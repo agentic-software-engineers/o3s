@@ -1,6 +1,9 @@
 package menu
 
-import "github.com/agentic-software-engineers/o3s/internal/vmstate"
+import (
+	"github.com/agentic-software-engineers/o3s/internal/status"
+	"github.com/agentic-software-engineers/o3s/internal/vmstate"
+)
 
 // Values the cage view answers with.
 const (
@@ -59,7 +62,7 @@ func cageActions(h Home) []Option {
 		out = []Option{{Value: start, Label: "Start"}}
 	case h.VM == vmstate.Running:
 		out = []Option{{Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
-	case stackState(h) == "running":
+	case stackState(h) == status.Running:
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
 	default:
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: start, Label: "Start"}}

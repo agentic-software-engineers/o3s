@@ -15,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // state is what the app shows.
@@ -194,8 +195,8 @@ func (m model) plan() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Turn the spinner while the app works, and let it stop once the app asks or shows a result
 	if tick, isTick := msg.(spinner.TickMsg); isTick {
-		// Stop turning once the work is over
-		if !m.busy() {
+		// Stop turning once the work is over and nothing on the screen loads
+		if !m.turns() {
 			m.spinning = false
 			return m, nil
 		}
@@ -205,12 +206,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	next, cmd := m.update(msg)
 	n, _ := next.(model)
-	// Start turning the spinner where the app begins to work
-	if n.busy() && !n.spinning {
+	// Start turning the spinner where the app begins to work or the screen shows something loading
+	if n.turns() && !n.spinning {
 		n.spinning = true
 		return n, tea.Batch(cmd, n.spin.Tick)
 	}
 	return next, cmd
+}
+
+// turns reports whether the spinner turns: while the app works, and while the question shows something loading.
+func (m model) turns() bool {
+	return m.busy() || m.state == asking && loads(m.q)
 }
 
 // busy reports whether the app works with its result still to come: reading the home, asking the menu, planning, or
@@ -553,7 +559,7 @@ func (m model) finish() (tea.Model, tea.Cmd) {
 		// Name the success of commands that ran
 		if m.ran > 0 {
 			m.out.add("")
-			m.out.add(added.Render("✓ done"))
+			m.out.add(stateView(status.Done))
 		}
 		m.state = done
 		return m, nil
@@ -576,7 +582,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 		m.out.add("error: " + end.err.Error())
 	}
 	m.out.add("")
-	m.out.add(warning.Render("✗ failed"))
+	m.out.add(stateView(status.Failed))
 	m.queue, m.failed, m.state = nil, true, done
 	return m, nil
 }
@@ -924,9 +930,11 @@ func newModel(cfg Config) model {
 	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
-// working says that the app works, beside the spinner that turns while it does.
+// working says that the app works, beside the spinner that turns in the accent text while it does.
 func (m model) working() string {
-	return m.spin.View() + dim.Render("Working…")
+	spin := m.spin
+	spin.Style = accentText(m.dark)
+	return spin.View() + dim.Render("Working…")
 }
 
 // page is what the screen shows in the frame's slots in the state the app is in.
@@ -944,6 +952,13 @@ func (m model) page() page {
 	case loading:
 	}
 	p.keys = m.keys()
+	frame := accentText(m.dark).Render(strings.TrimSpace(m.spin.View()))
+	content := make([]string, len(p.content))
+	// Draw the spinner's current frame in every place a loading state holds for it
+	for i, line := range p.content {
+		content[i] = strings.ReplaceAll(line, turningMark, frame)
+	}
+	p.content = content
 	return p
 }
 

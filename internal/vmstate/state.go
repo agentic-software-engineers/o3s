@@ -2,6 +2,8 @@
 // it on any platform.
 package vmstate
 
+import "github.com/agentic-software-engineers/o3s/internal/status"
+
 // State is where a home's VM stands, as every command that shows or takes the VM reads it.
 type State string
 
@@ -16,3 +18,19 @@ const (
 	// Running is a finished VM that runs.
 	Running State = "running"
 )
+
+// Word is the state a VM is in as every screen names it.
+func (s State) Word() status.Word {
+	// Name each state of the VM by its word
+	switch s {
+	case Absent:
+		return status.Absent
+	case Unfinished:
+		return status.Unfinished
+	case Stopped:
+		return status.Stopped
+	case Running:
+		return status.Running
+	}
+	return status.Unknown
+}

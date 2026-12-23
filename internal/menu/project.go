@@ -23,7 +23,7 @@ func projectView(h Home) Question {
 			t.Options = append(t.Options, Option{Value: p})
 			continue
 		}
-		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []string{r.Host}})
+		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []Cell{{Value: r.Host}}})
 	}
 	return Question{Key: "view", Kind: View, Title: "Project", Role: "Project", Tabs: []Tab{t}}
 }
@@ -44,10 +44,10 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add:
 		return ask(a, addReview(h, a))
 	case picked[0] == create && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "example/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos}, false
 	case picked[0] == create:
 		repo := strings.TrimSpace(a.get("repos"))
-		return ask(a, review("Create "+repo+"?", "o3s creates the empty repository on its host and clones it into the workspace.", []Row{{Label: "Repository", Value: repo, Edit: "repos"}}, Action{Verb: "Create", Note: "creates the repository"}))
+		return ask(a, review("Create "+repo+"?", "o3s creates the repository on its host, without commits, and clones it into the workspace.", []Row{{Label: "Repository", Value: repo, Edit: "repos"}}, Action{Verb: "Create", Note: "creates the repository"}))
 	}
 	// Ask what to do with the project
 	if !a.has("action") {
