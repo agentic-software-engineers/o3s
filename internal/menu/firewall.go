@@ -115,9 +115,9 @@ func portsQuestion(_ Home, a Answers) (Question, bool) {
 	// Ask the ports first
 	if !a.has("ports") {
 		return Question{Key: "ports", Kind: Select, Title: "Ports", Role: "Ports", Numbered: true, Options: []Option{
-			{Value: strconv.Itoa(443), Label: "443", Note: "HTTPS (recommended)"},
+			{Value: strconv.Itoa(443), Label: "443", Badge: "recommended", Note: "HTTPS"},
 			{Value: "22,443", Label: "22, 443", Note: "SSH and HTTPS"},
-			{Value: typed, Label: "Type ports…"},
+			{Value: typed, Label: "Type ports…", Note: "e.g. 8443 or 22, 8443"},
 		}}, true
 	}
 	// Ask for the ports the user types
@@ -136,9 +136,14 @@ func forQuestion(forGood bool) func(Home, Answers) (Question, bool) {
 			q := Question{Key: "for", Kind: Select, Title: "For how long", Role: "Duration", Numbered: true}
 			// Offer to keep the hosts open for good where they may
 			if forGood {
-				q.Options = append(q.Options, Option{Value: always, Label: "For good"})
+				q.Options = append(q.Options, Option{Value: always, Label: "For good", Note: "stays open until you remove it"})
 			}
-			q.Options = append(q.Options, Option{Value: "1h", Label: "1 hour"}, Option{Value: "8h", Label: "8 hours"}, Option{Value: "24h", Label: "1 day"}, Option{Value: typed, Label: "Type a duration…", Note: "e.g. 90m, 2h30m"})
+			q.Options = append(q.Options,
+				Option{Value: "1h", Label: "1 hour", Note: "closes on its own in an hour"},
+				Option{Value: "8h", Label: "8 hours", Note: "closes on its own in 8 hours"},
+				Option{Value: "24h", Label: "1 day", Note: "closes on its own in a day"},
+				Option{Value: typed, Label: "Type a duration…", Note: "e.g. 90m or 2h30m"},
+			)
 			return q, true
 		}
 		// Ask for the time the user types
@@ -158,13 +163,13 @@ func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
 			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Role: "Secret", Numbered: true}
 			// Offer the empty choice where hosts may go bare
 			if withNone {
-				q.Options = append(q.Options, Option{Value: none, Label: "None"})
+				q.Options = append(q.Options, Option{Value: none, Label: "None", Note: "requests go as they are"})
 			}
 			// Offer every secret the home knows
 			for _, s := range h.Secrets {
 				q.Options = append(q.Options, Option{Value: s.Name, Note: SecretState(s.Set)})
 			}
-			q.Options = append(q.Options, Option{Value: fresh, Label: "New secret…"})
+			q.Options = append(q.Options, Option{Value: fresh, Label: "New secret…", Note: "name one and set its value"})
 			return q, true
 		}
 		// Ask for the name of a new secret

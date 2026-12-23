@@ -103,7 +103,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		q := Question{Key: "host", Kind: Select, Title: "Host", Role: "Host"}
 		// Offer every allowed host
 		for _, host := range h.Hosts {
-			q.Options = append(q.Options, Option{Value: host.Name, Note: strings.TrimSpace(host.Secret + "   " + config.Until(host.Expires, h.Now))})
+			q.Options = append(q.Options, Option{Value: host.Name, Columns: []string{words.Or(host.Secret, "no secret"), words.Or(config.Until(host.Expires, h.Now), "for good")}})
 		}
 		return q, false
 	}
