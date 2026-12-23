@@ -18,9 +18,16 @@ const (
 	InBrowser = "browser"
 )
 
-// initDialog asks where a new home runs, each place showing what this machine has for it, then its name, then whether
-// it starts at boot where the machine starts homes so, then to confirm.
+// initDialog asks init's questions on init's own trail, which stops at init.
 func initDialog(h Home, a Answers) (Question, bool) {
+	q, done := initQuestion(h, a)
+	q.OffTrail = true
+	return q, done
+}
+
+// initQuestion asks where a new home runs, each place showing what this machine has for it, then its name, then whether
+// it starts at boot where the machine starts homes so, then to confirm.
+func initQuestion(h Home, a Answers) (Question, bool) {
 	// Ask where the home runs first
 	if !a.has("where") {
 		return whereQuestion(h), false

@@ -179,7 +179,7 @@ func (m model) askOpened() tea.Cmd {
 			// Give the answer the step its question takes
 			if s.opened {
 				q, _ := menu.Next(h, a[:i])
-				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, completes: q.Completes}
+				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, completes: q.Completes, offTrail: q.OffTrail}
 			}
 		}
 		q, done := menu.Next(h, a)
@@ -410,7 +410,7 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	switch r.outcome {
 	case answered:
 		m.answers = m.answers.With(m.q.Key, r.values)
-		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, completes: m.q.Completes})
+		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, completes: m.q.Completes, offTrail: m.q.OffTrail})
 		m.state = loading
 		return m, m.ask()
 	case editRow:
@@ -893,6 +893,8 @@ type step struct {
 	completes string
 	// opened marks the step of an answer the menu opened at, whose question the dialog asks for its crumb and kind.
 	opened bool
+	// offTrail marks an answer the trail leaves out.
+	offTrail bool
 }
 
 // crumbs are the crumbs of the trail, each answer once, an answer a later one finishes left out for the one that
@@ -901,8 +903,8 @@ func (m model) crumbs() []string {
 	var out []string
 	// Take every step a later step leaves standing
 	for i, s := range m.steps {
-		// Leave out a step a later answer finishes
-		if slices.ContainsFunc(m.steps[i+1:], func(later step) bool { return later.completes == m.answers[i].Key }) {
+		// Leave out a step the trail leaves out, and one a later answer finishes
+		if s.offTrail || slices.ContainsFunc(m.steps[i+1:], func(later step) bool { return later.completes == m.answers[i].Key }) {
 			continue
 		}
 		out = append(out, s.crumb)

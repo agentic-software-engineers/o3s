@@ -161,6 +161,8 @@ type Question struct {
 	// Rows are the values a review shows, and Action what it does once the user takes it.
 	Rows   []Row
 	Action Action
+	// OffTrail keeps the answer out of the trail, for a flow whose trail stops at the group it runs in.
+	OffTrail bool
 }
 
 // Row is one value a review shows: its label, the value, and the state it is in, such as "✓ set".

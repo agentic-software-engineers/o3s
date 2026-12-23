@@ -5,16 +5,16 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // checklist takes one of a question's options whose needs the machine meets. Every option shows its needs below it,
-// each a mark, its name and what the machine has or what to do on a row of its own, so the rows read the same without
-// color, and the line below the list says what the option under the cursor is.
+// each on a row of its own with its name, what the machine has and its state, or its state and what to do, so the rows
+// read the same without color, and the line below the list says what the option under the cursor is.
 type checklist struct {
 	q menu.Question
 	// option is the option the cursor rests on.
@@ -93,7 +93,8 @@ func (c checklist) View(width, height int) string {
 	return strings.Join(lines[at[top]:min(len(lines), at[top]+height)], "\n")
 }
 
-// rows draws an option with its badge, and below it every need, its words broken under them where they run long.
+// rows draws an option with its badge, and below it every need on a row of its own: its name, then what the machine has
+// and its state where met, or its state and what to do where missing, the words broken under them where they run long.
 func (c checklist) rows(i, width int) []string {
 	o := c.q.Options[i]
 	lead := "  "
@@ -102,53 +103,45 @@ func (c checklist) rows(i, width int) []string {
 		lead = pointer.Render("❯ ")
 	}
 	rows := []string{cut(lead+shown(o.Shown(), i == c.option)+badge(o.Badge), width)}
-	names := c.nameWidth()
+	names, has := c.widths()
 	// Draw every need on a row of its own
 	for _, n := range o.Needs {
-		row := "    " + mark(n.Met) + " " + n.Name + strings.Repeat(" ", names-ansi.StringWidth(n.Name)) + needGap
-		hang := ansi.StringWidth(row)
+		row := "    " + pad(n.Name, names) + needGap
+		// Keep a met need on one row, what the machine has before its state
+		if n.Met {
+			rows = append(rows, cut(row+dim.Render(pad(n.Says, has))+needGap+stateView(status.Installed), width))
+			continue
+		}
+		lead := stateView(status.Missing) + " · "
+		hang := ansi.StringWidth(row) + ansi.StringWidth(lead)
 		says := strings.Split(ansi.Wrap(n.Says, max(width-hang, 1), ""), "\n")
-		// Set every line of the words under the first
+		// Set every further line of what to do under its first
 		for j, l := range says {
-			// Hang a further line under the words
+			// Hang a further line under what to do
 			if j > 0 {
-				row = strings.Repeat(" ", hang)
+				row, lead = strings.Repeat(" ", hang), ""
 			}
-			rows = append(rows, cut(row+needWords(n.Met).Render(l), width))
+			rows = append(rows, cut(row+lead+l, width))
 		}
 	}
 	return rows
 }
 
-// nameWidth is the width of the longest need's name across every option, so the words line up below one another.
-func (c checklist) nameWidth() int {
-	widest := 0
+// widths are the width of the longest need's name and of the longest thing the machine has across every option, so the
+// words and the states line up below one another.
+func (c checklist) widths() (names, has int) {
 	// Measure every need of every option
 	for _, o := range c.q.Options {
-		// Measure every need's name
+		// Measure every need's name, and what the machine has for a met one
 		for _, n := range o.Needs {
-			widest = max(widest, ansi.StringWidth(n.Name))
+			names = max(names, ansi.StringWidth(n.Name))
+			// Measure what the machine has for a met need
+			if n.Met {
+				has = max(has, ansi.StringWidth(n.Says))
+			}
 		}
 	}
-	return widest
-}
-
-// mark is a need's state: a tick where met and a cross where missing, colored to match.
-func mark(met bool) string {
-	// Tick a met need
-	if met {
-		return added.Render("✓")
-	}
-	return warning.Render("✗")
-}
-
-// needWords are the style of what a need says: dim where the machine has it, the warning's color for what to do.
-func needWords(met bool) lipgloss.Style {
-	// Dim what the machine has
-	if met {
-		return dim
-	}
-	return warning
+	return names, has
 }
 
 // shown is a row's name, marked where the cursor rests on it.

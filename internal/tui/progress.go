@@ -4,7 +4,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // progress is where a command in steps stands: the step it runs, and whether it failed there or finished them all.
@@ -40,27 +43,32 @@ func (p progress) title() string {
 	return p.Title
 }
 
-// rows draws every step as a mark and its words: ticked off before the one that runs, the spinner and the note beside
-// the one that runs, a cross where it failed, and a dot on the ones that wait.
+// rows draws every step as its name and its state: done before the one that runs, the spinner with running and the
+// note beside the one that runs, failed where it failed, and waiting on the ones after it.
 func (p progress) rows(spin string, width int) []string {
+	names := 0
+	// Measure the longest step's name, so the states line up
+	for _, s := range p.Steps {
+		names = max(names, ansi.StringWidth(s.Name))
+	}
 	rows := make([]string, len(p.Steps))
 	// Draw every step by where it stands
 	for i, s := range p.Steps {
-		mark, words := dim.Render("·"), dim.Render(s.Name)
-		// Mark the step by where it stands against the one that runs
+		state := stateView(status.Waiting)
+		// Name the step's state by where it stands against the one that runs
 		switch {
 		case p.finished || i < p.at:
-			mark, words = added.Render("✓"), s.Name
+			state = stateView(status.Done)
 		case i == p.at && p.failed:
-			mark, words = warning.Render("✗"), s.Name
+			state = stateView(status.Failed)
 		case i == p.at:
-			mark, words = strings.TrimSpace(spin), s.Name
+			state = strings.TrimSpace(spin) + " " + looks[status.Running].color.Render(string(status.Running))
 			// Say what the running step takes beside it
 			if s.Note != "" {
-				words += "  " + dim.Render(s.Note)
+				state += "  " + dim.Render(s.Note)
 			}
 		}
-		rows[i] = cut("  "+mark+" "+words, width)
+		rows[i] = cut("  "+pad(s.Name, names)+needGap+state, width)
 	}
 	return rows
 }
