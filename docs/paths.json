@@ -1,5 +1,7 @@
 {
   "cage": [{"path":[{"key":"do","values":["cage"]}],"opens":"machine"}],
+  "cage/autostart/done": [{"path":[{"key":"do","values":["cage"]},{"key":"action","values":["autostart"]}],"opens":"machine"}],
+  "cage/autostart/review": [{"path":[{"key":"do","values":["cage"]},{"key":"action","values":["autostart"]}],"opens":"machine"}],
   "cage/finish/done": [{"path":[{"key":"do","values":["cage"]}],"opens":"machine"}],
   "cage/ide/done": [{"path":[{"key":"do","values":["cage"]}],"opens":"machine"}],
   "cage/remove/done": [{"path":[{"key":"do","values":["cage"]},{"key":"action","values":["remove"]}],"opens":"machine"}],
