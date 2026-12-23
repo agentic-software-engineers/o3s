@@ -171,7 +171,7 @@ update / Update [stack, tool] / yes → o3s update stack registry.example.com/fe
 update / Update [stack, tool] / no → back
 update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # stopped, 160 paths
 cage / Open in VS Code → o3s cage ide
@@ -333,7 +333,7 @@ update / Update [stack, tool] / yes → o3s update stack registry.example.com/fe
 update / Update [stack, tool] / no → back
 update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # empty, 30 paths
 cage / Open in VS Code → o3s cage ide
@@ -365,7 +365,7 @@ update / Update [cli, stack] / no → back
 update / Update [stack] / yes → o3s update stack --yes
 update / Update [stack] / no → back
 update / Update [cli] / yes → o3s update cli --yes [restart]
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # vm-unfinished, 158 paths
 cage / Finish making the VM → o3s init --yes
@@ -525,7 +525,7 @@ update / Update [stack, tool] / yes → o3s update stack registry.example.com/fe
 update / Update [stack, tool] / no → back
 update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # vm-stopped, 158 paths
 cage / Start → o3s cage start
@@ -685,7 +685,7 @@ update / Update [stack, tool] / yes → o3s update stack registry.example.com/fe
 update / Update [stack, tool] / no → back
 update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # vm-running, 159 paths
 cage / Open a shell → o3s cage shell [terminal]
@@ -846,7 +846,7 @@ update / Update [stack, tool] / yes → o3s update stack registry.example.com/fe
 update / Update [stack, tool] / no → back
 update / Update [cli, tool] / yes → o3s update cli registry.example.com/features/tool --yes [restart]
 update / Update [cli, stack] / yes → o3s update cli stack --yes [restart]
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # on-machine, 151 paths
 feature / Installed tool / Configure options / Options debug / true → o3s feature configure registry.example.com/features/tool --option debug=true [quiet]
@@ -999,7 +999,7 @@ secret / Secrets OTHER_TOKEN / Remove / no → back
 secret / Secrets OTHER_TOKEN / Back → back
 update / Update [tool] / yes → o3s update registry.example.com/features/tool --yes
 update / Update [tool] / no → back
-update / Update [] → (Everything is up to date.)
+update / Update [] → back
 
 # on-machine-outside, 10 paths
 init / dev / Browser home / yes → o3s init --yes --name dev; (home dev)
