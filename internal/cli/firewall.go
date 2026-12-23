@@ -230,7 +230,7 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 		_, set := store.Value(h.Secret)
 		waits := h.Secret != "" && !set
 		waiting, expired = waiting || waits, expired || h.Expired(now)
-		fmt.Fprintln(w, strings.Join(append([]string{h.Name}, menu.HostRow(h, waits, now)...), "\t"))
+		fmt.Fprintln(w, strings.Join(append([]string{h.Name}, menu.Plain(menu.HostRow(h, waits, now))...), "\t"))
 	}
 	// Hand back a table that fails to write
 	if err := w.Flush(); err != nil {
@@ -240,9 +240,9 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	if waiting || expired {
 		fmt.Fprintln(out)
 	}
-	// Explain the mark below a table that carries it
+	// Point the waiting secrets at the command that gives them their value
 	if waiting {
-		fmt.Fprintln(out, "! waits for its value: echo \"$TOKEN\" | o3s secret add <name>")
+		fmt.Fprintln(out, "waiting: without its value yet, give it one with echo \"$TOKEN\" | o3s secret add <name>")
 	}
 	// Point the expired hosts at the command that removes them
 	if expired {

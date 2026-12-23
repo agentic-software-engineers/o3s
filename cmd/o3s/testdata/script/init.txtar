@@ -92,8 +92,8 @@ exists $WORK/o3s-other/o3s.json
 services: {}
 -- firewall.txt --
 HOST                                  PORTS  CLOSES    SECRET  NEEDED BY
-ghcr.io                               443    for good          o3s (build)
-pkg-containers.githubusercontent.com  443    for good          o3s (build)
+ghcr.io                               443    for good  none    o3s (build)
+pkg-containers.githubusercontent.com  443    for good  none    o3s (build)
 -- want.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",

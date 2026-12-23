@@ -230,9 +230,9 @@ func TestTheOptionsViewShowsEveryOption(t *testing.T) {
 
 	// Require one row per option with its value, default and description
 	want := []Option{
-		{Value: "debug", Columns: []string{"–", "false"}, Detail: "Log every step"},
-		{Value: "mode", Columns: []string{"loose", "strict"}},
-		{Value: "version", Columns: []string{"–", fixture.FloatingTag}},
+		{Value: "debug", Columns: []Cell{{Value: none}, {Value: "false"}}, Detail: "Log every step"},
+		{Value: "mode", Columns: []Cell{{Value: "loose"}, {Value: "strict"}}},
+		{Value: "version", Columns: []Cell{{Value: none}, {Value: fixture.FloatingTag}}},
 	}
 	// Report a view that differs
 	if diff := cmp.Diff(want, got.Tabs[0].Options); got.Kind != View || diff != "" {

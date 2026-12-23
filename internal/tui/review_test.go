@@ -94,7 +94,7 @@ func TestReviewStartsARemovalOffItsAction(t *testing.T) {
 func TestReviewNamesItsKeys(t *testing.T) {
 	onRow, _ := press(newReview(allowReview), up)
 
-	got := footer(usualWidth, onRow.Keys())
+	got := footer(usualWidth, true, onRow.Keys())
 
 	// Require the review's hints
 	if want := "↑/↓ move · enter edit · a allow · esc back"; stripped(got) != want {

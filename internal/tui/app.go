@@ -15,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // state is what the app shows.
@@ -565,7 +566,7 @@ func (m model) finish() (tea.Model, tea.Cmd) {
 		// Name the success of commands that ran
 		if m.ran > 0 {
 			m.out.add("")
-			m.out.add(added.Render("✓ done"))
+			m.out.add(stateView(status.Done))
 		}
 		m.state = done
 		return m, nil
@@ -596,7 +597,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.out.add("")
-	m.out.add(warning.Render("✗ failed"))
+	m.out.add(stateView(status.Failed))
 	return m, nil
 }
 
@@ -965,9 +966,11 @@ func newModel(cfg Config) model {
 	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
-// working says that the app works, beside the spinner that turns while it does.
+// working says that the app works, beside the spinner that turns in the accent text while it does.
 func (m model) working() string {
-	return m.spin.View() + dim.Render("Working…")
+	spin := m.spin
+	spin.Style = accentText(m.dark)
+	return spin.View() + dim.Render("Working…")
 }
 
 // page is what the screen shows in the frame's slots in the state the app is in.

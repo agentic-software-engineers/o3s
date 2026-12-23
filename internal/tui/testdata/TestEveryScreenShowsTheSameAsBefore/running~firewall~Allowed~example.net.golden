@@ -5,7 +5,7 @@ home / firewall / example.net
 
 example.net
   Ports       443
-  Closes      expired
+  Closes      ! expired
   Secret      none
   Needed by   user
 

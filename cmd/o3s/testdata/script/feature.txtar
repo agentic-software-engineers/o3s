@@ -4,7 +4,7 @@ stdout '^FEATURE +TAG +STORE +HOSTS$'
 stdout '^tool +2 +registry\.example\.com/features +example\.com, api\.example\.com$'
 
 # A feature without a tag follows the store's newest release
-stdout '^other +latest +registry\.example\.com/features *$'
+stdout '^other +latest +registry\.example\.com/features +none$'
 
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [

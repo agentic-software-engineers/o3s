@@ -4,10 +4,12 @@ package menu
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -182,9 +184,36 @@ func (q Question) Pending() bool {
 	return slices.ContainsFunc(q.Tabs, func(t Tab) bool { return t.Loading })
 }
 
-// Fact is one labeled fact a detail shows.
+// Fact is one labeled fact a detail shows: a value, the state it is in, or both.
 type Fact struct {
 	Label, Value string
+	State        status.Word
+}
+
+// Cell is the fact's value and state as one cell.
+func (f Fact) Cell() Cell {
+	return Cell{Value: f.Value, State: f.State}
+}
+
+// Cell is one value of a row, the state it is in, or both, the state after the value.
+type Cell struct {
+	Value string
+	State status.Word
+}
+
+// Plain is how a cell reads without a screen, as a piped table writes it: the value, then the state's word.
+func (c Cell) Plain() string {
+	return strings.TrimSpace(c.Value + " " + string(c.State))
+}
+
+// Plain is how a row of cells reads without a screen, each cell by its plain words.
+func Plain(cells []Cell) []string {
+	out := make([]string, len(cells))
+	// Write every cell in its plain words
+	for i, c := range cells {
+		out[i] = c.Plain()
+	}
+	return out
 }
 
 // Tab is one tab of a view: what it holds, what it says while it is empty, how its rows answer, and the labels of its
@@ -218,7 +247,9 @@ type Option struct {
 	Label string
 	Note  string
 	// Columns line up beside the label across the rows of a list.
-	Columns []string
+	Columns []Cell
+	// State is the state the option is in, shown after its note.
+	State status.Word
 	// Detail says in a line below the option what it is.
 	Detail string
 	// Badge marks the option beside its label, lit.
@@ -334,7 +365,7 @@ func Open(path ...string) Answers {
 func mainMenu(h Home) Question {
 	entries := []Option{
 		{Value: "init", Note: "make this folder a home"},
-		{Value: "cage", Note: "VM, stack and cage · " + stackState(h)},
+		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
 		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
@@ -368,16 +399,16 @@ func works(h Home, group string) bool {
 	return h.Exists
 }
 
-// stackState names in a word whether the cage runs, or the VM of a home that lives in one.
-func stackState(h Home) string {
+// stackState is whether the cage runs, or the VM of a home that lives in one.
+func stackState(h Home) status.Word {
 	// Read the cage's own part of the stack, or the VM
 	for _, f := range h.Stack {
-		// Name the state of the cage or the VM
+		// Take the state of the cage or the VM
 		if f.Label == "Cage" || f.Label == "VM" {
-			return f.Value
+			return f.State
 		}
 	}
-	return "stopped"
+	return status.Stopped
 }
 
 // next hands back the question a dialog asks next, or reports that it is done asking.
