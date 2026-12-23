@@ -53,6 +53,21 @@ func TestTheImageCapturesWithTheGuestsO3s(t *testing.T) {
 	}
 }
 
+// The VM's image follows the host's clock with the o3s the host runs inside the VM, with the right to set the clock
+// alone.
+func TestTheImageFollowsTheHostsClockWithTheGuestsO3s(t *testing.T) {
+	got := unit(t, "o3s-clock.service")
+
+	want := []string{"ExecStart=" + vm.GuestO3S + " host clock\n", "AmbientCapabilities=CAP_SYS_TIME\n", "CapabilityBoundingSet=CAP_SYS_TIME\n"}
+	// Require the clock run by the guest's o3s, with the right to set the clock alone
+	for _, w := range want {
+		// Report a line the unit lacks
+		if !strings.Contains(got, "\n"+w) {
+			t.Errorf("o3s-clock.service lacks %q:\n%s", w, got)
+		}
+	}
+}
+
 // The VM's image makes the link the capture's rules take every outbound flow by, under the name the rules know it by.
 func TestTheImageMakesTheCapturesLink(t *testing.T) {
 	want := "\nName=" + capture.Link + "\n"

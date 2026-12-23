@@ -41,6 +41,18 @@ const (
 // freed is the size of the file a trim hands back to the host once the guest deletes it.
 const freed = 1 << 28
 
+// The guest's clock as it follows the host's.
+const (
+	// clockSkew is how far the test sets the guest's clock back.
+	clockSkew = time.Hour
+	// clockTolerance is how far the guest's clock may stand from the host's once it follows it again.
+	clockTolerance = time.Second
+	// clockSettle is how long the guest's clock may take to come back to the host's, a few of the host's samples.
+	clockSettle = 45 * time.Second
+	// clockPoll is how long to wait between two looks at the guest's clock.
+	clockPoll = 2 * time.Second
+)
+
 // bootTimes reads how long each stage of the guest's last boot took, as systemd sums them up.
 func bootTimes(t *testing.T, d vm.Driver, name string) string {
 	t.Helper()
@@ -53,8 +65,9 @@ func bootTimes(t *testing.T, d vm.Driver, name string) string {
 }
 
 // A VM boots with vsock as its one link and a balloon that hands its free memory back, tells the host it is up, runs
-// commands over SSH on vsock against the host key the host pinned before its first boot, reaches the listed host
-// through the host's proxy, stops, boots again at a new size and goes with every file it had.
+// commands over SSH on vsock against the host key the host pinned before its first boot, brings its clock back to the
+// host's once it is set off, reaches the listed host through the host's proxy, stops, boots again at a new size and
+// goes with every file it had.
 func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
 	if os.Getenv("O3S_VM_IMAGE") == "" {
@@ -88,6 +101,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	user, userErr := guest(t, d, name, "id", "-un")
 	links, linkErr := guest(t, d, name, "sh", "-c", "ip -o link && ls -d /sys/class/net/*/device 2>/dev/null || true")
 	balloon, balloonErr := guest(t, d, name, "ls", "/sys/bus/virtio/drivers/virtio_balloon")
+	off, clockErr := followsTheHostsClock(t, d, name)
 	stopped := time.Now()
 	stopErr := d.Stop(t.Context(), name)
 	t.Logf("stop: %s", time.Since(stopped).Round(time.Second))
@@ -124,6 +138,10 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	// Require the balloon's driver bound to its device in the guest
 	if balloonErr != nil || !strings.Contains(balloon, "virtio") {
 		t.Errorf("ls /sys/bus/virtio/drivers/virtio_balloon = %v\n%s\nwant a device bound", balloonErr, balloon)
+	}
+	// Require the guest's clock back beside the host's once it was set off
+	if clockErr != nil || off.Abs() > clockTolerance {
+		t.Errorf("the guest's clock %v off the host's, %v, want within %v", off, clockErr, clockTolerance)
 	}
 	// Require the processors the VM was resized to after its restart
 	if resizeErr != nil || cpusErr != nil || strings.TrimSpace(cpus) != strconv.Itoa(grown.CPUs) {
@@ -165,6 +183,43 @@ func allocated(t *testing.T, path string) int64 {
 		t.Fatalf("stat %s: %v", path, err)
 	}
 	return info.Sys().(*syscall.Stat_t).Blocks * 512
+}
+
+// followsTheHostsClock sets the guest's clock back and hands back how far it stands from the host's once it comes back
+// within the tolerance, or once the time to settle runs out.
+func followsTheHostsClock(t *testing.T, d vm.Driver, name string) (time.Duration, error) {
+	t.Helper()
+	back := strconv.FormatInt(time.Now().Add(-clockSkew).Unix(), 10)
+	// Hand back a clock the guest fails to set
+	if out, err := guest(t, d, name, "sudo", "date", "-s", "@"+back); err != nil {
+		return 0, fmt.Errorf("%w: %s", err, out)
+	}
+	settled := time.Now().Add(clockSettle)
+	off, err := clockOffset(t, d, name)
+	// Look again until the guest's clock comes back or the time to settle runs out
+	for (err != nil || off.Abs() > clockTolerance) && time.Now().Before(settled) {
+		time.Sleep(clockPoll)
+		off, err = clockOffset(t, d, name)
+	}
+	return off, err
+}
+
+// clockOffset reads the guest's clock and hands back how far it stands from the host's at the middle of the read.
+func clockOffset(t *testing.T, d vm.Driver, name string) (time.Duration, error) {
+	t.Helper()
+	before := time.Now()
+	out, err := guest(t, d, name, "date", "+%s%N")
+	after := time.Now()
+	// Hand back a clock the guest fails to read
+	if err != nil {
+		return 0, fmt.Errorf("%w: %s", err, out)
+	}
+	nsec, err := strconv.ParseInt(strings.TrimSpace(out), 10, 64)
+	// Hand back a reading that names no time
+	if err != nil {
+		return 0, err
+	}
+	return time.Unix(0, nsec).Sub(before.Add(after.Sub(before) / 2)), nil
 }
 
 // number runs a command in the VM that prints one number, and hands it back.

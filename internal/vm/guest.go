@@ -11,3 +11,7 @@ const (
 	// TrustUnit is the image's unit that installs the received CA certificate into the system's trust store.
 	TrustUnit = "o3s-trust.service"
 )
+
+// GuestClockPort is the vsock port on which a VM takes the host's wall clock, numbered after the ports the host serves
+// the VM on.
+const GuestClockPort uint32 = 2416

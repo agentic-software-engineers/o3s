@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0-rc.2](https://github.com/agentic-software-engineers/o3s/compare/v0.9.0-rc.1...v0.9.0-rc.2) (2026-12-23)
+
+
+### Features
+
+* **cli:** ask a new home's name and where it runs in init ([#776](https://github.com/agentic-software-engineers/o3s/issues/776)) ([@hansehart](https://github.com/hansehart)) ([0bb1f35](https://github.com/agentic-software-engineers/o3s/commit/0bb1f351f9e17d01950aecaa83711129c7bdea1f))
+* **cli:** draw the menu's header as the o3s wordmark ([#777](https://github.com/agentic-software-engineers/o3s/issues/777)) ([@hansehart](https://github.com/hansehart)) ([9a0b968](https://github.com/agentic-software-engineers/o3s/commit/9a0b96832ea60167b76d6feee3323fd3301591c2))
+* **cli:** list every home with o3s list ([#774](https://github.com/agentic-software-engineers/o3s/issues/774)) ([@hansehart](https://github.com/hansehart)) ([3cd1239](https://github.com/agentic-software-engineers/o3s/commit/3cd12398f35bf86e6b79597a3689f4dc47c09e57))
+* **proxy:** show a secret as the client certificate of mTLS hosts ([#780](https://github.com/agentic-software-engineers/o3s/issues/780)) ([@hansehart](https://github.com/hansehart)) ([c2b9069](https://github.com/agentic-software-engineers/o3s/commit/c2b9069e075b3928751056c0fbc9640c835426a8))
+* **vm:** keep a VM home's clock on the host's under VZ ([#792](https://github.com/agentic-software-engineers/o3s/issues/792)) ([@hansehart](https://github.com/hansehart)) ([8447f69](https://github.com/agentic-software-engineers/o3s/commit/8447f69515596ae51227f7fe9d7873e5248637a2))
+
+
+### Bug Fixes
+
+* **deps:** update o3s-cage image to v2026.12.19.180514 ([#640](https://github.com/agentic-software-engineers/o3s/issues/640)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([3f8bf4c](https://github.com/agentic-software-engineers/o3s/commit/3f8bf4c0774f7ca44a788d345aa4653183b59943))
+* **proxy:** keep a quoted secret's quotes and name the session rule ([#784](https://github.com/agentic-software-engineers/o3s/issues/784)) ([@hansehart](https://github.com/hansehart)) ([3e0dff6](https://github.com/agentic-software-engineers/o3s/commit/3e0dff6cb0bc3fcdb3e3b153e261cc26c9b98a2f))
+* **vm:** expect ttyAMA0 as the arm64 image's serial console ([#782](https://github.com/agentic-software-engineers/o3s/issues/782)) ([@hansehart](https://github.com/hansehart)) ([0cc6b2c](https://github.com/agentic-software-engineers/o3s/commit/0cc6b2c7937d53dc2dddeb72f29211a0b90d8638))
+* **vm:** offer TimeSync to a VM home under HCS ([#787](https://github.com/agentic-software-engineers/o3s/issues/787)) ([@hansehart](https://github.com/hansehart)) ([ed90435](https://github.com/agentic-software-engineers/o3s/commit/ed90435661390e89dc8ef6e6d1ffe1bbe06dd4dd))
+
 ## [0.9.0-rc.1](https://github.com/agentic-software-engineers/o3s/compare/v0.8.2...v0.9.0-rc.1) (2026-12-22)
 
 

@@ -73,7 +73,7 @@ func newHost() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHostCapture(), newHostForward(), newHostInstall(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), newHostWatch())
+	c.AddCommand(newHostCapture(), newHostClock(), newHostForward(), newHostInstall(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), newHostWatch())
 	return c
 }
 

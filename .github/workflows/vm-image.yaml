@@ -7,6 +7,7 @@ on:
       - images/bridge/**
       - images/nri/**
       - internal/atomicfile/**
+      - internal/clock/**
       - internal/fetch/**
       - internal/relay/**
       - internal/sshproxy/**
