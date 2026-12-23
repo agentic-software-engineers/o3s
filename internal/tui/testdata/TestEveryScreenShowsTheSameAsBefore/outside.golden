@@ -48,7 +48,7 @@ The name the home goes by. It starts as this folder's name.
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── where
 
@@ -59,6 +59,7 @@ init / dev
 Where does the home run?
 ❯ VM home   recommended
     ● /dev/kvm
+    ● Service manager
   Process home
 
   The VM home runs the cage on a kernel of its own.
@@ -73,17 +74,42 @@ Where does the home run?
 
 
 
-
 ↑/↓ move · enter select · esc back
 
-──── apply
+──── boot
 
 
 ~/o3s
 init / dev / VM home
 
+Start this home at boot?
+The machine starts the home's cage once it boots, before anyone logs in.
+
+  1. Yes
+❯ 2. No
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+
+
+~/o3s
+init / dev / VM home / yes
+
 Apply?
-Creates the o3s home dev, inside its own VM
+Creates the o3s home dev, inside its own VM, started at boot
 ❯ 1. Yes
   2. No
 
@@ -106,10 +132,62 @@ Creates the o3s home dev, inside its own VM
 
 
 ~/o3s
-init / dev / Process home
+init / dev / VM home / no
 
 Apply?
-Creates the o3s home dev, on this machine's kernel
+Creates the o3s home dev, inside its own VM
+❯ 1. Yes
+  2. No
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
+
+──── boot
+
+
+~/o3s
+init / dev / Process home
+
+Start this home at boot?
+The machine starts the home's cage once it boots, before anyone logs in.
+
+  1. Yes
+❯ 2. No
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · 1-2 choose · y/n answer · enter select · esc back
+
+──── apply
+
+
+~/o3s
+init / dev / Process home / yes
+
+Apply?
+Creates the o3s home dev, on this machine's kernel, started at boot
 ❯ 1. Yes
   2. No
 
@@ -178,7 +256,7 @@ e.g. GH_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── value
 
@@ -204,7 +282,7 @@ Value for NEW_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── action
 
@@ -256,7 +334,7 @@ Value for EXAMPLE_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── action
 
@@ -308,7 +386,7 @@ Value for OTHER_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── apply
 

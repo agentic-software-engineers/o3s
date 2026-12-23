@@ -48,7 +48,7 @@ The name the home goes by. It starts as this folder's name.
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── where
 
@@ -152,7 +152,7 @@ e.g. GH_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── value
 
@@ -178,7 +178,7 @@ Value for NEW_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── action
 
@@ -230,7 +230,7 @@ Value for EXAMPLE_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── action
 
@@ -282,7 +282,7 @@ Value for OTHER_TOKEN
 
 
 
-enter select · esc back
+enter confirm · esc back
 
 ──── apply
 

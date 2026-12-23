@@ -91,9 +91,9 @@ func (t text) View(width, _ int) string {
 func (t text) Keys() []key.Binding {
 	// Name completing where the question suggests values
 	if len(t.q.Suggestions) > 0 {
-		return []key.Binding{keyComplete, keySelect, keyBack}
+		return []key.Binding{keyComplete, keyConfirm, keyBack}
 	}
-	return []key.Binding{keySelect, keyBack}
+	return []key.Binding{keyConfirm, keyBack}
 }
 
 // Fit leaves the field as it is, since it shows every line it has.

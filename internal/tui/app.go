@@ -366,17 +366,9 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.field = m.field.Fit(m.width, m.fieldRoom())
 		return m.follow(r, cmd)
 	case done:
-		// Go back to the group's view on Enter
-		if k.String() == "enter" {
+		// Go back to the group's view on Esc, and on Enter alike
+		if k.String() == "esc" || k.String() == "enter" {
 			m.resume, m.carry = m.group(), m.place()
-			return m, m.reload()
-		}
-		// Leave the menu opened at a group on Esc, and go back to the main menu otherwise
-		if k.String() == "esc" {
-			// Leave a menu that opened at a group's view
-			if len(m.cfg.Start) > 0 {
-				return m, tea.Quit
-			}
 			return m, m.reload()
 		}
 		m.out.scroll(k)
@@ -823,16 +815,7 @@ func (m model) keys() []key.Binding {
 		if m.out.overflows() {
 			keys = append(keys, keyMove, keyPage)
 		}
-		back, esc := bind("enter", "back to the menu", "enter"), keyQuit
-		// Name the group Enter goes back to
-		if g := m.group(); len(g) > 0 {
-			back = bind("enter", "back to "+g[0].Values[0], "enter")
-		}
-		// Name the main menu Esc goes back to where the menu started there
-		if len(m.cfg.Start) == 0 {
-			esc = keyMenu
-		}
-		return append(keys, back, esc)
+		return append(keys, keyBack)
 	case loading:
 	}
 	return []key.Binding{keyLeave}

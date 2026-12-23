@@ -31,7 +31,7 @@ What do you want to do?
 feature
 
 Feature   Installed    Discover    Stores
-Installed in this order on every rebuild. Pick one up with m to move it.
+Installed in this order on every rebuild. Pick one up with m to reorder it.
 
 No features yet. Mark the ones you want on the Discover tab.
 
@@ -106,7 +106,7 @@ Secret the proxy injects
 
 
 ~/o3s
-…mple.net *.example.org / 443 / For good / NEW_TOKEN / *** / query
+…e.org / 443 / For good / NEW_TOKEN / *** / In the request / query
 
 Apply?
 + new.example.net:443   NEW_TOKEN in query
@@ -132,7 +132,7 @@ Allows new.example.net and every name below example.org for good
 
 
 ~/o3s
-…ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / body
+…le.org / 443 / For good / NEW_TOKEN / *** / In the request / body
 
 Apply?
 + new.example.net:443   NEW_TOKEN in body
@@ -158,11 +158,11 @@ Allows new.example.net and every name below example.org for good
 
 
 ~/o3s
-…ample.net *.example.org / 443 / For good / NEW_TOKEN / *** / cert
+…For good / NEW_TOKEN / *** / In the request / header, query, body
 
 Apply?
-+ new.example.net:443   NEW_TOKEN as the client certificate
-+ *.example.org:443     NEW_TOKEN as the client certificate
++ new.example.net:443   NEW_TOKEN in header, query, body
++ *.example.org:443     NEW_TOKEN in header, query, body
 
 Allows new.example.net and every name below example.org for good
 ❯ 1. Yes
@@ -184,7 +184,7 @@ Allows new.example.net and every name below example.org for good
 
 
 ~/o3s
-…rg / 443 / For good / NEW_TOKEN / *** / header, query, body, cert
+…rg / 443 / For good / NEW_TOKEN / *** / As the client certificate
 
 Apply?
 + new.example.net:443   NEW_TOKEN as the client certificate
