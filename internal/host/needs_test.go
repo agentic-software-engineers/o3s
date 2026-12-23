@@ -50,20 +50,20 @@ func TestProcessNeedsReadDocker(t *testing.T) {
 		want                              []need.Need
 	}{
 		{"a Linux Docker with AppArmor", "29.9.3", "5.8.1", "Ubuntu 24.04 LTS", runc, appArmor, []need.Need{
-			{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-			{Name: "Compose", Met: true, Says: "Compose 5.8.1"},
+			{Name: "Docker Engine", Met: true, Says: "29.9.3"},
+			{Name: "Compose", Met: true, Says: "5.8.1"},
 			{Name: "Confinement", Met: true, Says: "runc with AppArmor"},
 			answering,
 		}},
 		{"a Docker with Sysbox", "29.9.3", "5.8.1", "Ubuntu 24.04 LTS", sysbox, seccomp, []need.Need{
-			{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-			{Name: "Compose", Met: true, Says: "Compose 5.8.1"},
+			{Name: "Docker Engine", Met: true, Says: "29.9.3"},
+			{Name: "Compose", Met: true, Says: "5.8.1"},
 			{Name: "Confinement", Met: true, Says: "Sysbox runtime"},
 			answering,
 		}},
 		{"Docker Desktop", "29.9.3", "v5.1.3-desktop.1", "Docker Desktop", runc, seccomp, []need.Need{
-			{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-			{Name: "Compose", Met: true, Says: "Compose 5.1.3"},
+			{Name: "Docker Engine", Met: true, Says: "29.9.3"},
+			{Name: "Compose", Met: true, Says: "5.1.3"},
 			{Name: "Confinement", Says: "needs AppArmor or Sysbox: Docker Desktop has neither, use a VM home"},
 			answering,
 		}},

@@ -31,11 +31,17 @@ exec o3s init
 ! stdout 'Wrote|Next steps|Starting'
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
 
-# A home under a name of its own gets a VM named after it, and points at --home
+# A home under a name of its own gets a VM named after it, and points at --home, its steps left unnamed
 exec o3s init --name dev
 stdout 'o3s --home dev cage ide'
+! stdout '::step::'
 grep '^start o3s-dev$' $WORK/vm.log
 grep '^exec o3s-dev /home/ubuntu/\.local/bin/o3s --home dev init$' $WORK/vm.log
+
+# Asked for its steps, init names each step of a home in its VM on a line of its own as it starts it, the start at boot
+# last
+exec o3s init --yes --name stepped --steps --start-at-boot
+stdout '(?s)^::step::files\n.*::step::vm\n.*::step::host\n.*::step::stack\n.*::step::boot\n'
 
 # A machine that lacks what runs the VM stops before anything is written or downloads
 cp $WORK/token $WORK/no-engine

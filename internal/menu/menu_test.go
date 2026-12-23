@@ -417,21 +417,21 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	// Check the dialogs outside a home
 	dialogs{
 		{
-			"a new home inside its VM, after its name and its confirmation",
-			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {yes}},
-			[]string{"do", "homeName", "where", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}, {Home: fixture.HomeName}},
+			"a new home inside its VM, its place first, then its name and its confirmation, ticking off its steps",
+			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {yes}},
+			[]string{"do", "where", "homeName", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: making(false)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, on the real terminal",
-			[][]string{{"init"}, {fixture.HomeName}, {InProcess}, {yes}},
-			[]string{"do", "homeName", "where", "apply"},
+			[][]string{{"init"}, {InProcess}, {fixture.HomeName}, {yes}},
+			[]string{"do", "where", "homeName", "apply"},
 			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName}, Terminal: true}, {Home: fixture.HomeName}},
 		},
 		{
 			"declining a new home",
-			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {"no"}},
-			[]string{"do", "homeName", "where", "apply"},
+			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {"no"}},
+			[]string{"do", "where", "homeName", "apply"},
 			nil,
 		},
 	}.check(t, Home{Dir: aHome.Dir})
@@ -440,23 +440,56 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
 		{
 			"a new home inside its VM, started at boot",
-			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {yes}, {yes}},
-			[]string{"do", "homeName", "where", "boot", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, "--start-at-boot"}}, {Home: fixture.HomeName}},
+			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {yes}, {yes}},
+			[]string{"do", "where", "homeName", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag, "--start-at-boot"}, Progress: making(true)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, started at boot",
-			[][]string{{"init"}, {fixture.HomeName}, {InProcess}, {yes}, {yes}},
-			[]string{"do", "homeName", "where", "boot", "apply"},
+			[][]string{{"init"}, {InProcess}, {fixture.HomeName}, {yes}, {yes}},
+			[]string{"do", "where", "homeName", "boot", "apply"},
 			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName, "--start-at-boot"}, Terminal: true}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home inside its VM, left to the user's start",
-			[][]string{{"init"}, {fixture.HomeName}, {InVM}, {"no"}, {yes}},
-			[]string{"do", "homeName", "where", "boot", "apply"},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}}, {Home: fixture.HomeName}},
+			[][]string{{"init"}, {InVM}, {fixture.HomeName}, {"no"}, {yes}},
+			[]string{"do", "where", "homeName", "boot", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: making(false)}, {Home: fixture.HomeName}},
 		},
 	}.check(t, Home{Dir: aHome.Dir, Boots: true})
+
+	// Check the dialog where the menu runs in the browser
+	dialogs{
+		{
+			"a new home whose files alone live here, writing them as its one step",
+			[][]string{{"init"}, {InBrowser}, {fixture.HomeName}, {yes}},
+			[]string{"do", "where", "homeName", "apply"},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: &Progress{
+				Title: "Creating the o3s home " + fixture.HomeName, Done: "Created the o3s home " + fixture.HomeName,
+				Steps: []Step{{Key: StepFiles, Name: "Write the home's files"}},
+			}}, {Home: fixture.HomeName}},
+		},
+	}.check(t, Home{Dir: aHome.Dir, OnMachine: true})
+}
+
+// making is the progress of a new home made inside its VM, started at boot where asked, which offers its cage next.
+func making(atBoot bool) *Progress {
+	p := &Progress{
+		Title: "Creating the o3s home " + fixture.HomeName,
+		Done:  "Created the o3s home " + fixture.HomeName,
+		Steps: []Step{
+			{Key: StepFiles, Name: "Write the home's files"},
+			{Key: StepVM, Name: "Make the VM", Note: "its first start downloads its image and takes a few minutes"},
+			{Key: StepHost, Name: "Start the host process"},
+			{Key: StepStack, Name: "Ready the stack"},
+		},
+		Next: &Next{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
+	}
+	// Name the start at boot as the last step where the user chose it
+	if atBoot {
+		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot"})
+	}
+	return p
 }
 
 // The update's view marks every part with a newer version, each with what changes.
@@ -692,12 +725,12 @@ func TestAllowLinesNameTheClientCertificate(t *testing.T) {
 	}
 }
 
-// A new home's name starts as the one the menu offers, and turns away a name outside the rules or one a home on this
-// machine goes by.
+// A new home's name, asked once its place is taken, starts as the one the menu offers, and turns away a name outside
+// the rules or one a home on this machine goes by.
 func TestInitAsksANewHomesName(t *testing.T) {
 	h := Home{Name: fixture.HomeName, Homes: []string{homes.Default}}
 
-	q, _ := Next(h, Answers{}.With("do", []string{"init"}))
+	q, _ := Next(h, Answers{}.With("do", []string{"init"}).With("where", []string{InVM}))
 
 	// Require the offered name
 	if q.Key != "homeName" || q.Kind != Input || !slices.Equal(q.Default, []string{fixture.HomeName}) {
@@ -717,8 +750,8 @@ func TestInitAsksANewHomesName(t *testing.T) {
 	}
 }
 
-// Where a new home runs is offered with what this machine has for each place, the VM recommended, and the browser home
-// recommended where the menu runs in the browser.
+// Where a new home runs is asked first, offered with what this machine has for each place, the VM recommended, and the
+// browser home recommended where the menu runs in the browser.
 func TestInitOffersWhereANewHomeRuns(t *testing.T) {
 	vm := []need.Need{{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}}
 	tests := []struct {
@@ -732,7 +765,7 @@ func TestInitOffersWhereANewHomeRuns(t *testing.T) {
 	}
 	// Check every place the menu runs in
 	for _, tt := range tests {
-		q, _ := Next(tt.h, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}))
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"init"}))
 
 		var values, badged []string
 		// Gather every place and the one the badge marks
@@ -770,8 +803,8 @@ func TestTheMenuAsksWhichHomeAmongSeveral(t *testing.T) {
 		t.Errorf("after the pick = %v, plan %+v, want done switching to %s", done, Plan(h, a), fixture.HomeName)
 	}
 	// Require a dialog that starts at a group to skip the question
-	if q, _ := Next(h, Open("init")); q.Key != "homeName" {
-		t.Errorf("init among several asks %q first, want homeName", q.Key)
+	if q, _ := Next(h, Open("init")); q.Key != "where" {
+		t.Errorf("init among several asks %q first, want where", q.Key)
 	}
 }
 
@@ -784,7 +817,7 @@ func TestInitNamesWhereTheNewHomeRuns(t *testing.T) {
 	}
 	// Check every place
 	for where, summary := range want {
-		q, _ := Next(Home{Name: homes.Default}, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{where}))
+		q, _ := Next(Home{Name: homes.Default}, Answers{}.With("do", []string{"init"}).With("where", []string{where}).With("homeName", []string{fixture.HomeName}))
 
 		// Report a summary that differs
 		if q.Summary != summary {
@@ -797,7 +830,7 @@ func TestInitNamesWhereTheNewHomeRuns(t *testing.T) {
 func TestInitAsksWhetherANewHomeStartsAtBoot(t *testing.T) {
 	h := Home{Name: fixture.HomeName, Boots: true}
 
-	q, _ := Next(h, Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{InVM}))
+	q, _ := Next(h, Answers{}.With("do", []string{"init"}).With("where", []string{InVM}).With("homeName", []string{fixture.HomeName}))
 
 	// Require the question, its answer left at no
 	if q.Key != "boot" || q.Kind != Confirm || q.Title != "Start this home at boot?" || !slices.Equal(q.Default, []string{"no"}) {
@@ -807,7 +840,7 @@ func TestInitAsksWhetherANewHomeStartsAtBoot(t *testing.T) {
 
 // The confirmation names a new home's start at boot.
 func TestInitNamesTheStartAtBoot(t *testing.T) {
-	a := Answers{}.With("do", []string{"init"}).With("homeName", []string{fixture.HomeName}).With("where", []string{InVM}).With("boot", []string{yes})
+	a := Answers{}.With("do", []string{"init"}).With("where", []string{InVM}).With("homeName", []string{fixture.HomeName}).With("boot", []string{yes})
 
 	q, _ := Next(Home{Name: homes.Default, Boots: true}, a)
 
@@ -829,5 +862,18 @@ func TestAHomeOnAMachineOffersNoCage(t *testing.T) {
 		if o.Value == "cage" {
 			t.Errorf("main menu = %v, want no cage", q.Options)
 		}
+	}
+}
+
+// The line a command prints as it starts a step reads back as that step, and any other line as none.
+func TestAStepsLineReadsBackAsItsStep(t *testing.T) {
+	line := StepLine(StepVM)
+
+	key, isStep := StepOf(line)
+	_, otherIsStep := StepOf(fixture.Message)
+
+	// Require the step back from its line alone
+	if !isStep || key != StepVM || otherIsStep {
+		t.Errorf("StepOf(%q) = %q %v, StepOf(%q) = %v, want %q true and false", line, key, isStep, fixture.Message, otherIsStep, StepVM)
 	}
 }

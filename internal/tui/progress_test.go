@@ -1,0 +1,95 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
+)
+
+// making is the progress of a home made in three steps, which offers its cage next.
+var making = menu.Progress{
+	Title: "Creating the o3s home " + fixture.HomeName,
+	Done:  "Created the o3s home " + fixture.HomeName,
+	Steps: []menu.Step{
+		{Key: menu.StepFiles, Name: "Write the home's files"},
+		{Key: menu.StepVM, Name: "Make the VM", Note: "its first start downloads its image and takes a few minutes"},
+		{Key: menu.StepHost, Name: "Start the host process"},
+	},
+	Next: &menu.Next{Label: "o3s cage ide", Note: "opens it in the cage", Command: menu.Command{Args: []string{"cage", "ide"}}},
+}
+
+// makingLine is the command line that makes the home in steps.
+const makingLine = "init " + menu.StepsFlag
+
+// stepsScript prints the line of every step given, then the message, and ends with the status given.
+func stepsScript(status string, keys ...string) string {
+	var lines []string
+	// Print the line of every step
+	for _, k := range keys {
+		lines = append(lines, "echo '"+menu.StepLine(k)+"'")
+	}
+	return strings.Join(append(lines, "echo '"+fixture.Message+"'", "exit "+status), "; ")
+}
+
+// makingHome runs the command that makes the home in steps on an app whose runner answers it with the script given.
+func makingHome(t *testing.T, script string) model {
+	t.Helper()
+	m, _ := anApp(t, map[string]string{makingLine: script})
+	p := making
+	m, _ = drive(m, plannedMsg{{Args: strings.Fields(makingLine), Progress: &p}})
+	return m
+}
+
+// A step that starts ticks off every step before it, turns beside its note while it runs, and leaves the steps after
+// it waiting.
+func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
+	p := newProgress(making)
+
+	p = p.started(menu.StepVM)
+
+	// Require the first step ticked off, the second turning with its note and the third waiting
+	want := "" +
+		"  ✓ Write the home's files\n" +
+		"  ⣾ Make the VM  its first start downloads its image and takes a few minutes\n" +
+		"  · Start the host process"
+	if diff := cmp.Diff(want, stripped(strings.Join(p.rows("⣾ ", usualWidth), "\n"))); diff != "" {
+		t.Errorf("rows differ (-want +got):\n%s", diff)
+	}
+}
+
+// A command that runs in steps shows its steps in place of its output, and once it succeeds every step ticked off
+// under the title of what it did, with the one next step on a row Enter picks and Esc alone in the hints.
+func TestACommandInStepsEndsOnItsStepsAndTheNextStep(t *testing.T) {
+	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
+
+	// Require the title, every step ticked off and the next step, the output left out
+	requireLines(t, m, "Created the o3s home "+fixture.HomeName, "  ✓ Write the home's files", "  ✓ Make the VM", "  ✓ Start the host process", "", "❯ Next: o3s cage ide  opens it in the cage")
+	lacksLine(t, m, fixture.Message)
+	// Require Esc alone in the hints
+	if last := screen(m)[len(screen(m))-1]; last != "esc back" {
+		t.Errorf("hints = %q, want esc back", last)
+	}
+}
+
+// Enter on the done screen of a command in steps runs the next step it offers.
+func TestEnterRunsTheNextStepOfACommandInSteps(t *testing.T) {
+	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
+
+	m, _ = drive(m, enter)
+
+	// Require the next step's output
+	requireLines(t, m, "ran cage ide")
+}
+
+// A command in steps that fails marks the step it failed at, leaves the steps after it waiting, and shows its output
+// below them.
+func TestACommandInStepsThatFailsMarksTheStepItFailedAt(t *testing.T) {
+	m := makingHome(t, stepsScript("3", menu.StepFiles, menu.StepVM))
+
+	// Require the step it failed at marked, the next one waiting, and the output below them
+	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  ✓ Write the home's files", "  ✗ Make the VM", "  · Start the host process", "", fixture.Message)
+}
