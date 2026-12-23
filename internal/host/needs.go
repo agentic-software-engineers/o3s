@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
 // ErrNoConfinement reports a Docker that confines the cage with neither AppArmor nor Sysbox.
@@ -14,10 +15,10 @@ var ErrNoConfinement = errors.New("the cage needs AppArmor or Sysbox")
 // errAway marks a stack this machine leaves to one with Docker.
 var errAway = errors.New("the stack runs with the o3s CLI on a machine with Docker")
 
-// ProcessNeeds names what a home whose stack runs on this machine's kernel needs from its Docker: an Engine and a
-// Compose recent enough, and a runtime that confines the cage.
+// ProcessNeeds names what a home whose stack runs on this machine's kernel needs: from its Docker an Engine and a
+// Compose recent enough and a runtime that confines the cage, and the user's service manager for its host process.
 func ProcessNeeds(ctx context.Context) []need.Need {
-	return append(engineNeeds(ctx), Confinement(ctx))
+	return append(engineNeeds(ctx), Confinement(ctx), ServiceManager(ctx))
 }
 
 // AwayNeeds names what a home whose stack runs on this machine's kernel needs, where this machine leaves the stack to
@@ -27,6 +28,23 @@ func AwayNeeds() []need.Need {
 		{Name: "Docker Engine", Says: "needs Docker Engine " + minEngine + " or later: install o3s on a machine with Docker", Err: errAway},
 		{Name: "Compose", Says: "needs Compose " + minCompose + " or later: install o3s on a machine with Docker", Err: errAway},
 		{Name: "Confinement", Says: "needs AppArmor or Sysbox: install o3s on a Linux machine with Docker", Err: errAway},
+		{Name: "Service manager", Says: "needs the user's service manager: install o3s on a machine with Docker", Err: errAway},
+	}
+}
+
+// ServiceManager names the user's service manager, which runs a home's host process, and the step that brings it up
+// where it stays out of reach. It asks the manager alone and leaves what the manager holds as it is.
+func ServiceManager(ctx context.Context) need.Need {
+	err := supervise.Reach(ctx)
+	var out *supervise.Unreachable
+	// Name the step that brings up a manager out of reach, and the systems that run one elsewhere
+	switch {
+	case err == nil:
+		return need.Need{Name: "Service manager", Met: true, Says: "your service manager answers"}
+	case errors.As(err, &out):
+		return need.Need{Name: "Service manager", Says: "fix: " + out.Step, Err: err}
+	default:
+		return need.Need{Name: "Service manager", Says: "needs the user's service manager: install o3s on Linux, macOS or Windows", Err: err}
 	}
 }
 
