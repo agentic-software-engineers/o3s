@@ -317,7 +317,7 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	h := menu.Home{
 		Name: cmp.Or(homeName, homes.NameFrom(filepath.Base(dir)), homes.Default), Dir: dir, Lookup: lookup, Now: now,
 		OnMachine: leftToMachine(native.Engine()) != nil, ProcessNeeds: host.AwayNeeds(),
-		VMNeeds: append(native.Needs(), host.ServiceManager(ctx)),
+		VMNeeds: host.VMNeeds(ctx, native.Needs()),
 	}
 	// Read what this machine's Docker has where the stack may run on it
 	if !h.OnMachine {

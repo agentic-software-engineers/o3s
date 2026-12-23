@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
@@ -19,6 +20,12 @@ var errAway = errors.New("the stack runs with the o3s CLI on a machine with Dock
 // Compose recent enough and a runtime that confines the cage, and the user's service manager for its host process.
 func ProcessNeeds(ctx context.Context) []need.Need {
 	return append(engineNeeds(ctx), Confinement(ctx), ServiceManager(ctx))
+}
+
+// VMNeeds names what a home whose stack runs in its VM needs: what the VM's hypervisor needs, and the user's service
+// manager for its host process.
+func VMNeeds(ctx context.Context, hypervisor []need.Need) []need.Need {
+	return append(slices.Clone(hypervisor), ServiceManager(ctx))
 }
 
 // AwayNeeds names what a home whose stack runs on this machine's kernel needs, where this machine leaves the stack to
