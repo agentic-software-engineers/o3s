@@ -27,7 +27,12 @@ var ApprovalHeader = []string{"ID", "KIND", "OPENS", "FOR", "STATE"}
 // ApprovalRow is how an entry shows in a row of the queue, piped or in its view: its kind, what it opens, for how
 // long, and its state.
 func ApprovalRow(e approval.Entry) []Cell {
-	return []Cell{{Value: string(e.Kind())}, {Value: e.Opens()}, {Value: spoken(e.For)}, {State: e.State}}
+	return []Cell{{Value: string(e.Kind())}, {Value: e.Opens()}, {Value: ApprovalSpan(e)}, {State: e.State}}
+}
+
+// ApprovalSpan says how long an entry opens for, the way a sentence says it.
+func ApprovalSpan(e approval.Entry) string {
+	return spoken(e.For)
 }
 
 // approvalView shows the queue of what waits for the user's answer, and the latest answers.
@@ -94,7 +99,7 @@ func spanQuestion(e approval.Entry) func(Home, Answers) (Question, bool) {
 }
 
 // allowEntryReview shows what allowing an entry opens: a window with its span, which the user edits, or a job with
-// its commit, plan hash and whole policy, the shared review of a job's policy.
+// its commit, plan hash, span and whole policy field by field, the shared review of a job's policy.
 func allowEntryReview(e approval.Entry, a Answers) Question {
 	rows := entryRows(e)
 	// Show a window's span on a row the user edits
@@ -111,11 +116,13 @@ func allowEntryReview(e approval.Entry, a Answers) Question {
 		rows = append(rows, Row{Label: "Closes", Value: closes, Edit: "for"})
 		return review("Allow "+e.Opens()+"?", "The key signs here until the window closes.", rows, Action{Verb: "Allow", Note: "opens the window"})
 	}
+	rows = append(rows, Row{Label: "Runs for", Value: spoken(e.For)})
+	rows = append(rows, policyRows(e.Job.Policy)...)
 	return review("Allow "+e.Opens()+"?", "The job runs once on the host with exactly this policy and plan.", rows, Action{Verb: "Allow", Note: "runs the job"})
 }
 
 // entryRows are the rows that name what an entry opens: a window's key and its destination or namespace, or a job's
-// name, commit, plan hash, span and policy field by field.
+// name, commit and plan hash.
 func entryRows(e approval.Entry) []Row {
 	// Name the key and where it signs for a window
 	if w := e.Window; w != nil {
@@ -127,8 +134,7 @@ func entryRows(e approval.Entry) []Row {
 		return append(rows, Row{Label: "Destination", Value: w.Destination})
 	}
 	j := e.Job
-	rows := []Row{{Label: "Job", Value: j.Name}, {Label: "Commit", Value: j.Commit}, {Label: "Plan hash", Value: j.PlanHash}, {Label: "Runs for", Value: spoken(e.For)}}
-	return append(rows, policyRows(j.Policy)...)
+	return []Row{{Label: "Job", Value: j.Name}, {Label: "Commit", Value: j.Commit}, {Label: "Plan hash", Value: j.PlanHash}}
 }
 
 // policyRows shows each field of a job's policy on a row of its own, sorted by name, its value as compact JSON.
@@ -154,16 +160,12 @@ func policyRows(policy json.RawMessage) []Row {
 
 // approvalFacts are the facts an entry's detail shows.
 func approvalFacts(e approval.Entry) []Fact {
-	facts := []Fact{{Label: "Kind", Value: string(e.Kind())}}
+	var facts []Fact
 	// Name what the entry opens, row by row
 	for _, r := range entryRows(e) {
 		facts = append(facts, Fact{Label: r.Label, Value: r.Value})
 	}
-	// Name a window's span, which a job's rows name already
-	if e.Kind() == approval.KindWindow {
-		facts = append(facts, Fact{Label: "For", Value: spoken(e.For)})
-	}
-	return append(facts, Fact{Label: "Asked", Value: e.Asked.Local().Format(time.DateTime)}, Fact{Label: "State", State: e.State})
+	return append(facts, Fact{Label: "For", Value: spoken(e.For)}, Fact{Label: "Asked", Value: e.Asked.Local().Format(time.DateTime)}, Fact{Label: "State", State: e.State})
 }
 
 // chosenSpan is the span the user picked or typed for a window, and empty where they kept the one it asked for.
