@@ -110,3 +110,21 @@ func entry(raw json.RawMessage, depth int, indent string) string {
 	}
 	return "{\n" + strings.Join(lines, ",\n") + "\n" + indent + "}"
 }
+
+// RequireFile requires a file to hold the content given, and writes it afresh where the run asks for it with -update.
+func RequireFile(t *testing.T, file, want string) {
+	t.Helper()
+	// Write the file afresh where the run asks for it
+	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
+		// Stop where the file fails to write
+		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(file)
+
+	// Require the file to hold the content
+	if err != nil || string(got) != want {
+		t.Errorf("%s differs, run %s with -update: %v", file, t.Name(), err)
+	}
+}

@@ -84,3 +84,17 @@ func TestJSONSetsEveryEntryOnALineOfItsOwn(t *testing.T) {
 		t.Errorf("JSON() =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// Writing a file afresh leaves it holding the content given, so the run that follows passes on it.
+func TestUpdatingWritesTheFileAfresh(t *testing.T) {
+	file := filepath.Join(t.TempDir(), File(fixture.Feature)+".json")
+	update(t)
+
+	RequireFile(t, file, fixture.Message)
+
+	got, err := os.ReadFile(file)
+	// Require the file to hold the content
+	if err != nil || string(got) != fixture.Message {
+		t.Errorf("%s = %q, %v, want %q", file, got, err, fixture.Message)
+	}
+}
