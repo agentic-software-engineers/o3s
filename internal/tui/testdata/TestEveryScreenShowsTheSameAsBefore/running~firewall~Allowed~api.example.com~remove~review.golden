@@ -1,0 +1,24 @@
+
+~/o3s
+home / firewall / api.example.com / Remove
+
+Remove api.example.com?
+The cage stops reaching the host.
+
+  Host     api.example.com
+  Ports    443
+  Secret   EXAMPLE_TOKEN stops being injected
+
+❯ Remove   takes the host off the firewall
+
+
+
+
+
+
+
+
+
+
+
+r remove · esc back

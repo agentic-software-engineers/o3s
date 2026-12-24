@@ -91,7 +91,7 @@ func newName(taken []string) func(string) (string, error) {
 // sudo to load the cage's AppArmor profile.
 func initPlan(a Answers) []Command {
 	// Leave the machine as it was where the user declines
-	if !confirmed(a) {
+	if a.get("apply") != yes {
 		return nil
 	}
 	name := a.get("homeName")

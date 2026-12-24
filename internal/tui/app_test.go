@@ -102,7 +102,7 @@ func drive(m model, msgs ...tea.Msg) (model, bool) {
 // allowLine is the command line allowing the fixture host on the HTTPS port for good ends in.
 var allowLine = "firewall add " + fixture.Host + " --port " + port + " --yes"
 
-// allowing allows the fixture host on the HTTPS port for good, from the main menu to the confirmation.
+// allowing allows the fixture host on the HTTPS port for good, from the main menu to the review.
 func allowing(t *testing.T, m model) model {
 	t.Helper()
 	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host, enter, "1", "1", "1")...)
@@ -179,15 +179,14 @@ func TestAppOpenedAtAGroupStaysThere(t *testing.T) {
 	}
 }
 
-// A declined change goes straight back to the view it came from, with every command held back, the way a
-// declined confirmation stays silent.
-func TestAppGoesBackOnADeclinedChange(t *testing.T) {
+// Esc on a review steps back to the question before it, every command held back.
+func TestAppStepsBackFromAReview(t *testing.T) {
 	m, _ := anApp(t, nil)
 
-	m, _ = drive(allowing(t, m), typed("n")...)
+	m, _ = drive(allowing(t, m), esc)
 
-	// Require the firewall's view again, every command held back
-	if view := stripped(m.View().Content); m.state != asking || m.q.Key != "view" || strings.Contains(view, "$ o3s") {
+	// Require the secret's question again, every command held back
+	if view := stripped(m.View().Content); m.state != asking || m.q.Key != "secret" || strings.Contains(view, "$ o3s") {
 		t.Errorf("state %v on %q, view:\n%s", m.state, m.q.Key, view)
 	}
 }
@@ -276,12 +275,12 @@ func TestAppKeepsTheEndOfALongTrail(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.width = narrow
 
-	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host+" "+fixture.Subdomain+" "+fixture.OtherHost, enter, "1")...)
+	m, _ = drive(chosen(t, m, "firewall"), enter)
 
 	row := strings.Split(stripped(m.View().Content), "\n")[len(wordmark)-1]
 	trail := besideWordmark([]string{row})[0]
-	// Require the trail within the width, its start cut and its end, the last answer, in view
-	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, port) {
+	// Require the trail within the width, its start cut and its end, the action, in view
+	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, "Allow a host") {
 		t.Errorf("trail = %q, want its end within %d columns", trail, narrow)
 	}
 }
@@ -595,24 +594,6 @@ func TestCrumbNamesWhatMarksChange(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("crumb(%v from %v) = %q, want %q", tt.values, tt.marked, got, tt.want)
 		}
-	}
-}
-
-// A typed answer shows in the trail in place of the choice that asked for it, and stepping back shows the choice again.
-func TestTrailShowsATypedAnswerInPlaceOfItsChoice(t *testing.T) {
-	m, _ := anApp(t, nil)
-	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host, enter, "1", "5", fixture.Duration, enter)...)
-
-	typed := strings.Join(m.crumbs(), " / ")
-	back, _ := drive(m, esc)
-
-	// Require the duration in place of its choice, and the choice back on a step back
-	if want := "firewall / Allow a host / " + fixture.Host + " / " + port + " / " + fixture.Duration; typed != want {
-		t.Errorf("trail = %q, want %q", typed, want)
-	}
-	// Require the choice in the trail once the step back leaves the typed answer
-	if got, want := strings.Join(back.crumbs(), " / "), "firewall / Allow a host / "+fixture.Host+" / "+port+" / Type a duration"; got != want {
-		t.Errorf("trail after esc = %q, want %q", got, want)
 	}
 }
 

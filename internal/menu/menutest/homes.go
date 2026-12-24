@@ -145,7 +145,7 @@ func (l Lookup) Peek(store string) ([]menu.Offer, bool, error) {
 
 // Add shows what a feature brings, the tool with the options it offers.
 func (Lookup) Add(id string) (menu.Preview, error) {
-	pv := menu.Preview{Lines: []string{id + ":" + fixture.Major, "+ " + fixture.NewHost + ":" + strconv.Itoa(fixture.Port)}, Waiting: []string{fixture.Secret}, Features: 1, Hosts: 1}
+	pv := menu.Preview{Hosts: []string{fixture.NewHost + ":" + strconv.Itoa(fixture.Port)}, Waiting: []string{fixture.Secret}}
 	// Offer the tool's options alone
 	if id == Tool {
 		pv.Options = []menu.FeatureOption{
@@ -158,8 +158,8 @@ func (Lookup) Add(id string) (menu.Preview, error) {
 }
 
 // Remove shows what leaves with a feature.
-func (Lookup) Remove(pkg string) (menu.Preview, error) {
-	return menu.Preview{Lines: []string{"- " + pkg, "- " + fixture.OtherHost + ":" + strconv.Itoa(fixture.Port)}, Features: 1, Hosts: 1}, nil
+func (Lookup) Remove(string) (menu.Preview, error) {
+	return menu.Preview{Hosts: []string{fixture.OtherHost + ":" + strconv.Itoa(fixture.Port)}}, nil
 }
 
 // Updates lists newer versions of the cli, the stack and the tool where the home installs it.

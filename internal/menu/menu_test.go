@@ -12,6 +12,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
@@ -164,13 +165,13 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 		{
 			"a new host on the HTTPS port for good",
 			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost}, {port}, {always}, {none}, {yes}},
-			[]string{"do", "view", "hosts", "ports", "for", "secret", "apply"},
+			[]string{"do", "view", "hosts", "ports", "for", "secret", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.NewHost, "--port", port, "--yes"}}},
 		},
 		{
 			"two hosts on typed ports for a typed time with a new secret, its value given, in two sites",
 			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost + " " + fixture.NextHost}, {typed}, {strconv.Itoa(fixture.OtherPort) + ", " + port}, {typed}, {fixture.Duration}, {fresh}, {fixture.NewSecret}, {value}, {request}, {"header", "body"}, {yes}},
-			[]string{"do", "view", "hosts", "ports", "portsTyped", "for", "forTyped", "secret", "secretName", "value:" + fixture.NewSecret, "carry", "inject", "apply"},
+			[]string{"do", "view", "hosts", "ports", "portsTyped", "for", "forTyped", "secret", "secretName", "value:" + fixture.NewSecret, "carry", "inject", ReviewKey},
 			[]Command{
 				{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value},
 				{Args: []string{"firewall", "add", fixture.NewHost, fixture.NextHost, "--port", bothPorts, "--for", fixture.Duration, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}},
@@ -179,56 +180,50 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 		{
 			"a host with a new secret left waiting",
 			[][]string{{"firewall"}, {"Allowed", add}, {fixture.NewHost}, {port}, {always}, {fresh}, {fixture.NewSecret}, {""}, {request}, {"header"}, {yes}},
-			[]string{"do", "view", "hosts", "ports", "for", "secret", "secretName", "value:" + fixture.NewSecret, "carry", "inject", "apply"},
+			[]string{"do", "view", "hosts", "ports", "for", "secret", "secretName", "value:" + fixture.NewSecret, "carry", "inject", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.NewHost, "--port", port, "--secret", fixture.NewSecret, "--inject", "header", "--yes"}}},
 		},
 		{
 			"a host's ports",
 			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changePorts}, {port}, {yes}},
-			[]string{"do", "view", "action", "ports", "apply"},
+			[]string{"do", "view", "action", "ports", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--port", port, "--yes"}}},
 		},
 		{
 			"a host's end",
 			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeEnd}, {"8h"}, {yes}},
-			[]string{"do", "view", "action", "for", "apply"},
+			[]string{"do", "view", "action", "for", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--for", "8h", "--yes"}}},
 		},
 		{
 			"a host opened for good again",
 			[][]string{{"firewall"}, {"Allowed", fixture.ThirdHost}, {changeEnd}, {always}, {yes}},
-			[]string{"do", "view", "action", "for", "apply"},
+			[]string{"do", "view", "action", "for", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.ThirdHost, "--for", config.OpenForGood, "--yes"}}},
 		},
 		{
 			"a host's secret taken off",
 			[][]string{{"firewall"}, {"Allowed", fixture.Subdomain}, {changeSecret}, {none}, {yes}},
-			[]string{"do", "view", "action", "secret", "apply"},
+			[]string{"do", "view", "action", "secret", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.Subdomain, "--secret", config.WithoutSecret, "--yes"}}},
 		},
 		{
 			"a host's secret",
 			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {request}, {"header"}, {yes}},
-			[]string{"do", "view", "action", "secret", "carry", "inject", "apply"},
+			[]string{"do", "view", "action", "secret", "carry", "inject", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.OtherSecret, "--inject", "header", "--yes"}}},
 		},
 		{
 			"a host's secret shown as the client certificate, which asks no sites of a request",
 			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {changeSecret}, {fixture.OtherSecret}, {config.Cert}, {yes}},
-			[]string{"do", "view", "action", "secret", "carry", "apply"},
+			[]string{"do", "view", "action", "secret", "carry", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.OtherSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
 			"removing a host",
 			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {remove}, {yes}},
-			[]string{"do", "view", "action", "apply"},
+			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"firewall", "rm", fixture.Host, "--yes"}}},
-		},
-		{
-			"declining the removal",
-			[][]string{{"firewall"}, {"Allowed", fixture.Host}, {remove}, {"no"}},
-			[]string{"do", "view", "action", "apply"},
-			nil,
 		},
 		{
 			"stepping back from a host",
@@ -239,7 +234,7 @@ func TestEveryFirewallDialogEndsInItsCommand(t *testing.T) {
 		{
 			"pruning the expired hosts",
 			[][]string{{"firewall"}, {"Allowed", prune}, {yes}},
-			[]string{"do", "view", "apply"},
+			[]string{"do", "view", ReviewKey},
 			[]Command{{Args: []string{"firewall", "prune", "--yes"}}},
 		},
 	}.check(t, aHome)
@@ -262,11 +257,51 @@ func TestAHostsDetailShowsItsFacts(t *testing.T) {
 
 // Removing a host a feature still needs names the feature that keeps it open.
 func TestRemovingAHostNamesWhoKeepsItOpen(t *testing.T) {
-	asked, _ := walk(t, aHome, []string{"firewall"}, []string{"Allowed", fixture.OtherHost}, []string{remove}, []string{"no"})
+	asked, _ := walk(t, aHome, []string{"firewall"}, []string{"Allowed", fixture.OtherHost}, []string{remove}, []string{yes})
 
 	// Require the feature named
-	if want := "~ " + fixture.OtherHost + " stays open, still needed by " + fixture.Store + "/" + fixture.Feature; asked[3].Preview[0] != want {
-		t.Errorf("preview = %v, want %q", asked[3].Preview, want)
+	if want := (Row{Label: "Needed by", Value: fixture.Store + "/" + fixture.Feature}); !slices.Contains(asked[3].Rows, want) {
+		t.Errorf("rows = %v, want %v among them", asked[3].Rows, want)
+	}
+}
+
+// Changing a host's secret starts at the secret it carries and the way it carries it, the client certificate
+// included.
+func TestChangingASecretStartsAtTheHostsWay(t *testing.T) {
+	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, Secret: fixture.OtherSecret, Inject: []string{config.Cert}})
+
+	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{changeSecret}, []string{fixture.OtherSecret}, []string{config.Cert}, []string{yes})
+
+	// Require the secret and the client certificate as the starts
+	if secret, carry := asked[3], asked[4]; !cmp.Equal([]string{fixture.OtherSecret}, secret.Default) || !cmp.Equal([]string{config.Cert}, carry.Default) {
+		t.Errorf("starts = %v, %v, want %s and %s", secret.Default, carry.Default, fixture.OtherSecret, config.Cert)
+	}
+}
+
+// Changing a host's secret starts at the sites of a request it carries the secret in.
+func TestChangingASecretStartsAtTheHostsSites(t *testing.T) {
+	asked, _ := walk(t, aHome, []string{"firewall"}, []string{"Allowed", fixture.Subdomain}, []string{changeSecret}, []string{fixture.Secret}, []string{request}, []string{"header"}, []string{yes})
+
+	// Require the request and the host's sites as the starts
+	if carry, sites := asked[4], asked[5]; !cmp.Equal([]string{request}, carry.Default) || !cmp.Equal([]string{"header", "body"}, sites.Default) {
+		t.Errorf("starts = %v, %v, want %s and the header and body", carry.Default, sites.Default, request)
+	}
+}
+
+// Changing a host's ports starts at the ports it opens, typed where the usual ones miss them.
+func TestChangingPortsStartsAtTheHostsPorts(t *testing.T) {
+	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.OtherPort}})
+
+	usual, _ := walk(t, aHome, []string{"firewall"}, []string{"Allowed", fixture.Host}, []string{changePorts}, []string{port}, []string{yes})
+	other, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{changePorts}, []string{typed}, []string{port}, []string{yes})
+
+	// Require the usual ports the host opens as the start
+	if !cmp.Equal([]string{bothPorts}, usual[3].Default) {
+		t.Errorf("usual start = %v, want %s", usual[3].Default, bothPorts)
+	}
+	// Require the typed ports with the host's own as the start
+	if !cmp.Equal([]string{typed}, other[3].Default) || !cmp.Equal([]string{strconv.Itoa(fixture.OtherPort)}, other[4].Default) {
+		t.Errorf("typed start = %v, %v, want typing from %d", other[3].Default, other[4].Default, fixture.OtherPort)
 	}
 }
 
@@ -281,15 +316,15 @@ func aHomeWith(host config.Host) Home {
 func TestAHostO3sNeedsOffersItsRemoval(t *testing.T) {
 	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{"o3s"}}})
 
-	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{remove}, []string{"no"})
+	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{remove}, []string{yes})
 
 	// Require the removal among the actions, and Back last
 	if got := asked[2].Options; len(got) != 5 || got[3].Value != remove || got[4].Value != back {
 		t.Errorf("actions = %v", got)
 	}
-	// Require the host named as gone
-	if want := "- " + fixture.NewHost + ":" + port; asked[3].Preview[0] != want {
-		t.Errorf("preview = %v, want %q", asked[3].Preview, want)
+	// Require the host named as gone with its ports, started off the action
+	if want := []Row{{Label: "Host", Value: fixture.NewHost}, {Label: "Ports", Value: port}}; !cmp.Equal(want, asked[3].Rows) || asked[3].Action.Verb != "Remove" {
+		t.Errorf("rows = %v, action %+v, want %v and a removal", asked[3].Rows, asked[3].Action, want)
 	}
 }
 
@@ -298,11 +333,11 @@ func TestRemovingAHostO3sSharesNamesTheFeature(t *testing.T) {
 	feature := fixture.Store + "/" + fixture.Feature
 	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{feature, "o3s"}}})
 
-	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{remove}, []string{"no"})
+	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{remove}, []string{yes})
 
 	// Require the feature named for the build
-	if want := "~ " + fixture.NewHost + " stays open, still needed by " + feature + " (build)"; asked[3].Preview[0] != want {
-		t.Errorf("preview = %v, want %q", asked[3].Preview, want)
+	if want := (Row{Label: "Needed by", Value: feature + " (build)"}); !slices.Contains(asked[3].Rows, want) {
+		t.Errorf("rows = %v, want %v among them", asked[3].Rows, want)
 	}
 }
 
@@ -314,80 +349,68 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		{
 			"a new secret bound to a host, into the sites chosen",
 			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {request}, {"header", "body"}, {yes}},
-			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", "apply"},
+			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}}},
 		},
 		{
 			"a new secret bound to a host as the client certificate",
 			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert}, {yes}},
-			[]string{"do", "view", "name", "value", "bind", "host", "carry", "apply"},
+			[]string{"do", "view", "name", "value", "bind", "host", "carry", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
-			"a new secret stored and its binding declined",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Subdomain}, {request}, {"header"}, {"no"}},
-			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", "apply"},
-			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}},
-		},
-		{
 			"a new secret bound later",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {notNow}},
-			[]string{"do", "view", "name", "value", "bind"},
+			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {notNow}, {yes}},
+			[]string{"do", "view", "name", "value", "bind", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
-			"a value replacing the one a secret holds, confirmed",
+			"a value replacing the one a secret holds",
 			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
-			[]string{"do", "view", "action", "value", "apply"},
+			[]string{"do", "view", "action", "value", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.OtherSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
-			"a value replacing the one a secret holds, declined",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {"no"}},
-			[]string{"do", "view", "action", "value", "apply"},
-			nil,
-		},
-		{
 			"a value for a secret a host carries",
-			[][]string{{"secret"}, {"Secrets", fixture.Secret}, {setValue}, {value}},
-			[]string{"do", "view", "action", "value"},
+			[][]string{{"secret"}, {"Secrets", fixture.Secret}, {setValue}, {value}, {yes}},
+			[]string{"do", "view", "action", "value", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.Secret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"removing a secret's value",
 			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {remove}, {yes}},
-			[]string{"do", "view", "action", "apply"},
+			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"secret", "rm", fixture.OtherSecret, "--yes"}}},
 		},
 		{
 			"two projects, the firewall opened first for the one it blocks",
 			[][]string{{"project"}, {"Projects", add}, {fixture.Repo + " " + fixture.NestedRepo}, {yes}},
-			[]string{"do", "view", "repos", "apply"},
+			[]string{"do", "view", "repos", ReviewKey},
 			[]Command{{Args: []string{"firewall", "add", "github.com", "--port", strconv.Itoa(fixture.OtherPort), "--yes"}}, {Args: []string{"project", "add", fixture.Repo, fixture.NestedRepo}}},
 		},
 		{
-			"a project the firewall blocks, its opening declined",
-			[][]string{{"project"}, {"Projects", add}, {fixture.Repo}, {"no"}},
-			[]string{"do", "view", "repos", "apply"},
-			nil,
-		},
-		{
 			"a project the firewall lets through",
-			[][]string{{"project"}, {"Projects", add}, {fixture.NestedRepo}},
-			[]string{"do", "view", "repos"},
+			[][]string{{"project"}, {"Projects", add}, {fixture.NestedRepo}, {yes}},
+			[]string{"do", "view", "repos", ReviewKey},
 			[]Command{{Args: []string{"project", "add", fixture.NestedRepo}}},
 		},
 		{
 			"a new project",
-			[][]string{{"project"}, {"Projects", create}, {fixture.Repo}},
-			[]string{"do", "view", "repos"},
+			[][]string{{"project"}, {"Projects", create}, {fixture.Repo}, {yes}},
+			[]string{"do", "view", "repos", ReviewKey},
 			[]Command{{Args: []string{"project", "create", fixture.Repo}}},
 		},
 		{
-			"removing a project once its name is typed",
-			[][]string{{"project"}, {"Projects", "github.com/" + fixture.Repo}, {remove}, {fixture.Repo}},
-			[]string{"do", "view", "action", "typed"},
+			"removing a project once its name is typed back",
+			[][]string{{"project"}, {"Projects", "github.com/" + fixture.Repo}, {remove}, {yes, fixture.Repo}},
+			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"project", "rm", "github.com/" + fixture.Repo, "--yes"}}},
+		},
+		{
+			"keeping a project whose name is typed back wrong",
+			[][]string{{"project"}, {"Projects", "github.com/" + fixture.Repo}, {remove}, {yes, fixture.OtherRepo}},
+			[]string{"do", "view", "action", ReviewKey},
+			nil,
 		},
 		{
 			"the shell, on the real terminal",
@@ -398,13 +421,13 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		{
 			"the marked parts of an update, the cli among them, opening the menu again on the new binary",
 			[][]string{{"update"}, {"Update", CLI, "stack"}, {yes}},
-			[]string{"do", "view", "apply"},
+			[]string{"do", "view", ReviewKey},
 			[]Command{{Args: []string{"update", CLI, "stack", "--yes"}, Restart: true}},
 		},
 		{
 			"the marked parts of an update without the cli",
 			[][]string{{"update"}, {"Update", "stack"}, {yes}},
-			[]string{"do", "view", "apply"},
+			[]string{"do", "view", ReviewKey},
 			[]Command{{Args: []string{"update", "stack", "--yes"}}},
 		},
 		{
@@ -485,17 +508,19 @@ func TestABrowserHomesUpdateOffersItsFeaturesAlone(t *testing.T) {
 	}
 }
 
-// A project's removal holds the name typed back to the project's owner/name.
-func TestAProjectsRemovalChecksTheTypedName(t *testing.T) {
-	asked, cmds := walk(t, aHome, []string{"project"}, []string{"Projects", "github.com/" + fixture.Repo}, []string{remove}, []string{fixture.OtherRepo})
+// A project's removal names the project and the folder that goes, and asks for the name typed back.
+func TestAProjectsRemovalNamesWhatGoes(t *testing.T) {
+	asked, _ := walk(t, aHome, []string{"project"}, []string{"Projects", "github.com/" + fixture.Repo}, []string{remove}, []string{yes, fixture.Repo})
 
-	// Require the name checked as it is typed
-	if _, err := asked[3].Check(fixture.OtherRepo); err == nil {
-		t.Errorf("Check(%s) = nil, want the name named", fixture.OtherRepo)
+	got := asked[3]
+
+	// Require the project and its folder
+	if want := []Row{{Label: "Project", Value: fixture.Repo}, {Label: "Folder", Value: project.Dir + "/github.com/" + fixture.Repo}}; !cmp.Equal(want, got.Rows) {
+		t.Errorf("rows = %v, want %v", got.Rows, want)
 	}
-	// Require every project kept for a name that differs
-	if len(cmds) != 0 {
-		t.Errorf("commands = %v, want none", cmds)
+	// Require the removal to ask for the name typed back
+	if got.Action.Verb != "Remove" || got.Action.Typed != fixture.Repo {
+		t.Errorf("action = %+v, want a removal that asks for %s", got.Action, fixture.Repo)
 	}
 }
 
@@ -508,7 +533,7 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 		want    []Cell
 	}{
 		{aHome.Hosts[0], false, []Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}},
-		{aHome.Hosts[1], true, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: status.Waiting}, {Value: "user"}}},
+		{aHome.Hosts[1], true, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: "waiting"}, {Value: "user"}}},
 		{aHome.Hosts[2], false, []Cell{{Value: port}, {State: status.Expired}, {Value: none}, {Value: "user"}}},
 		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, false, []Cell{{Value: port}, {Value: "in 1h"}, {Value: none}, {Value: "user"}}},
 	}
@@ -606,7 +631,7 @@ func TestSecretRowShowsNoneForASecretNoHostCarries(t *testing.T) {
 
 // A cell reads without a screen as its value, then its state's word.
 func TestACellReadsPlainAsItsValueThenItsWord(t *testing.T) {
-	cells := []Cell{{Value: fixture.Secret, State: status.Waiting}, {State: status.Set}, {Value: none}}
+	cells := []Cell{{Value: fixture.Secret, State: "waiting"}, {State: status.Set}, {Value: none}}
 
 	plain := Plain(cells)
 
@@ -618,23 +643,27 @@ func TestACellReadsPlainAsItsValueThenItsWord(t *testing.T) {
 
 // aVMHome is a home whose stack runs in its VM, the VM in the state given, its files kept on this machine.
 func aVMHome(state vmstate.State) Home {
-	return Home{Dir: aHome.Dir, Exists: true, VM: state, Stack: []Fact{{Label: "VM", State: state.Word()}}, Lookup: fakeLookup{}}
+	return Home{Dir: aHome.Dir, Name: fixture.HomeName, Exists: true, VM: state, Stack: []Fact{{Label: "VM", State: state.Word()}}, Lookup: fakeLookup{}}
 }
 
 // Every cage dialog ends in its command: the start, the stop, and the removal once confirmed, a shell in a running VM
 // on the real terminal, and init for a VM it has yet to finish.
 func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
-		{"starting", [][]string{{"cage"}, {start}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "start"}}}},
-		{"removing", [][]string{{"cage"}, {remove}, {yes}}, []string{"do", "action", "apply"}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
-		{"declining the removal", [][]string{{"cage"}, {remove}, {"no"}}, []string{"do", "action", "apply"}, nil},
+		{"starting", [][]string{{"cage"}, {start}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "start"}}}},
+		{"removing", [][]string{{"cage"}, {remove}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
 	}.check(t, aHome)
 
 	// Check the dialogs of a home whose VM runs
 	dialogs{
 		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {shell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
-		{"stopping the VM", [][]string{{"cage"}, {stop}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "stop"}}}},
+		{"stopping the VM", [][]string{{"cage"}, {stop}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "stop"}}}},
 	}.check(t, aVMHome(vmstate.Running))
+
+	// Check the removal of a home whose VM holds the projects, which takes the home's name typed back
+	dialogs{
+		{"removing the VM", [][]string{{"cage"}, {remove}, {yes, fixture.HomeName}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
+	}.check(t, aVMHome(vmstate.Stopped))
 
 	// Check the dialogs of a home whose VM is yet to finish
 	dialogs{
@@ -673,13 +702,78 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 	}
 }
 
+// A removal that loses data asks for the name of what goes typed back, the VM's projects with the home's name, and a
+// removal that loses nothing takes its action alone.
+func TestARemovalThatLosesDataAsksForTheNameTypedBack(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"the cage of a home in its VM", aVMHome(vmstate.Stopped), fixture.HomeName},
+		{"the cage of a home on this machine", aHome, ""},
+	}
+	// Check every home
+	for _, tt := range tests {
+		asked, _ := walk(t, tt.h, []string{"cage"}, []string{remove}, []string{yes, tt.want})
+
+		// Require the name typed back where the removal loses data, and none where it loses nothing
+		if got := asked[2].Action.Typed; got != tt.want {
+			t.Errorf("%s: typed = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// A removal takes its action alone where it loses nothing, and the name typed back besides where it loses data.
+func TestARemovalRunsOnItsActionAndTheNameItLoses(t *testing.T) {
+	tests := []struct {
+		name   string
+		review []string
+		lost   string
+		want   bool
+	}{
+		{"a removal that loses nothing, taken", []string{yes}, "", true},
+		{"a removal that loses nothing, left", nil, "", false},
+		{"a removal that loses data, taken with the name", []string{yes, fixture.HomeName}, fixture.HomeName, true},
+		{"a removal that loses data, taken alone", []string{yes}, fixture.HomeName, false},
+		{"a removal that loses data, taken with another name", []string{yes, fixture.OtherHomeName}, fixture.HomeName, false},
+	}
+	// Check every removal
+	for _, tt := range tests {
+		var a Answers
+		// Take the review where the user answered it
+		if tt.review != nil {
+			a = a.With(ReviewKey, tt.review)
+		}
+
+		// Require the removal taken as the name it loses says
+		if got := removes(a, tt.lost); got != tt.want {
+			t.Errorf("%s: removes = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// A removal that loses data holds its command until the name typed back matches.
+func TestARemovalThatLosesDataHoldsUntilTheNameMatches(t *testing.T) {
+	h := aVMHome(vmstate.Stopped)
+	// Check the action alone and a name that differs
+	for _, typed := range [][]string{{yes}, {yes, fixture.OtherHomeName}} {
+		a := Answers{}.With("do", []string{"cage"}).With("action", []string{remove}).With(ReviewKey, typed)
+
+		// Require no command
+		if got := Plan(h, a); got != nil {
+			t.Errorf("plan with %v = %v, want none", typed, got)
+		}
+	}
+}
+
 // Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,
 // the projects among them. The removal names the VM's disks and the home's files.
 func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	h := aVMHome(vmstate.Running)
 
 	q, _ := Next(h, nil)
-	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{"no"})
+	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{yes, fixture.HomeName})
 
 	var got []string
 	// Take every group offered
@@ -694,22 +788,29 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	if q.Options[0].State != status.Running {
 		t.Errorf("cage state = %q", q.Options[0].State)
 	}
-	want := []string{"- the VM and its disks, with the projects inside", "- the home's files"}
+	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	// Require the removal to name the VM's disks and the home's files
-	if diff := cmp.Diff(want, asked[2].Preview[:2]); diff != "" {
+	if diff := cmp.Diff(want, asked[2].Rows); diff != "" {
 		t.Errorf("removal (-want +got):\n%s", diff)
 	}
 }
 
-// Allowing several hosts lines up what each gets after its name and ports, so the preview reads as columns.
-func TestAllowLinesLineUp(t *testing.T) {
-	a := Answers{}.With("ports", []string{port}).With("for", []string{"1h"}).With("secret", []string{fixture.Secret}).With("inject", []string{"header"})
+// Allowing hosts reviews each value on its own row, each row editing the question that gave it.
+func TestAllowingHostsReviewsEachValueOnItsRow(t *testing.T) {
+	a := Answers{}.With("ports", []string{port}).With("for", []string{"1h"}).With("secret", []string{fixture.Secret}).With("carry", []string{request}).With("inject", []string{"header"})
 
-	lines := allowLines(aHome, a, []string{fixture.NewHost, fixture.OtherWildcard})
+	q := allowReview(aHome, a, []string{fixture.NewHost, fixture.OtherWildcard})
 
-	// Require what follows each host to start at the same column
-	if at := strings.Index(lines[0], "   closes"); at < 0 || at != strings.Index(lines[1], "   closes") {
-		t.Errorf("allowLines =\n%s", strings.Join(lines, "\n"))
+	// Require the hosts, the ports, the time and the secret on their rows
+	want := []Row{
+		{Label: "Hosts", Value: fixture.NewHost + ", " + fixture.OtherWildcard, Edit: "hosts"},
+		{Label: "Ports", Value: port, Edit: "ports"},
+		{Label: "Closes", Value: "in 1 hour", Edit: "for"},
+		{Label: "Secret", Value: fixture.Secret + " in the header", State: status.Waiting, Edit: "secret"},
+	}
+	// Report rows that differ
+	if diff := cmp.Diff(want, q.Rows); diff != "" || q.Action.Verb != "Allow" {
+		t.Errorf("rows (-want +got):\n%s\naction %+v", diff, q.Action)
 	}
 }
 
@@ -728,14 +829,14 @@ func TestTheSitesOfARequestLeaveTheClientCertificateOut(t *testing.T) {
 
 // Allowing a host whose secret goes as the client certificate names it so, as the certificate fills no site of a
 // request.
-func TestAllowLinesNameTheClientCertificate(t *testing.T) {
+func TestAllowingNamesTheClientCertificate(t *testing.T) {
 	a := Answers{}.With("ports", []string{port}).With("secret", []string{fixture.Secret}).With("carry", []string{config.Cert})
 
-	lines := allowLines(aHome, a, []string{fixture.NewHost})
+	q := allowReview(aHome, a, []string{fixture.NewHost})
 
 	// Require the secret named as the client certificate
-	if !strings.HasSuffix(lines[0], fixture.Secret+" as the client certificate") {
-		t.Errorf("allowLines = %q, want it to end in %q", lines[0], fixture.Secret+" as the client certificate")
+	if got := q.Rows[3].Value; got != fixture.Secret+" as the client certificate" {
+		t.Errorf("secret row = %q, want %q", got, fixture.Secret+" as the client certificate")
 	}
 }
 

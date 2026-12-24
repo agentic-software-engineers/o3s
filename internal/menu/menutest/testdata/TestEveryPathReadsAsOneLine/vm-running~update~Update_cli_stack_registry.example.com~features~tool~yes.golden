@@ -1,1 +1,1 @@
-update / Update [cli, stack, tool] / yes → o3s update cli stack registry.example.com/features/tool --yes [restart]
+update / Update [cli, stack, tool] / Update → o3s update cli stack registry.example.com/features/tool --yes [restart]

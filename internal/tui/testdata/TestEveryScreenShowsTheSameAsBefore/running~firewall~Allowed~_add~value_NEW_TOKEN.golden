@@ -1,6 +1,6 @@
 
 ~/o3s
-…ew.example.net *.example.org / 443 / For good / NEW_TOKEN
+home / firewall / Allow a host
 
 Value for NEW_TOKEN
 Enter alone leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it

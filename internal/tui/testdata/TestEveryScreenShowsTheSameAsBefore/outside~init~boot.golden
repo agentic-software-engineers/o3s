@@ -1,6 +1,6 @@
 
 ~/o3s
-home / init / dev / VM home
+home / init
 
 Start this home at boot?
 The machine starts the home's cage once it boots, before anyone logs in.

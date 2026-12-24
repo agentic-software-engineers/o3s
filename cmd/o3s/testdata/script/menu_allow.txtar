@@ -15,8 +15,8 @@ screen 'For how long'
 keys 1
 screen 'Secret the proxy injects'
 keys 1
-screen 'Allows '${NEW_HOST@R}' for good'
-keys y
+screen 'Allow '${NEW_HOST@R}'\?'
+keys a
 screen '✓ done'
 keys esc esc esc
 ptywait

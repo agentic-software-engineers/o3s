@@ -24,7 +24,6 @@ func TestChecksReadWhatHoldsAndNameWhatBreaks(t *testing.T) {
 		{"secret name", checkSecretName, fixture.Secret, "reads as $" + fixture.Secret, []string{"lower_case"}},
 		{"store", checkStore, fixture.Store, "reads as a store", []string{"Registry.example.com/Features"}},
 		{"repositories", checkRepos, fixture.Repo, "git@github.com:" + fixture.Repo + ".git", []string{"", "not a repo"}},
-		{"typed name", checkName(fixture.Repo), fixture.Repo, "matches", []string{fixture.OtherRepo}},
 	}
 	// Check every check
 	for _, tt := range tests {

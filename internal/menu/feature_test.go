@@ -11,13 +11,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
-// The fake store's features by their packages, and the lines its previews show for the hosts they bring or take.
+// The fake store's features by their packages, and the hosts its previews name with their ports.
 var (
-	toolPkg       = fixture.Store + "/" + fixture.Feature
-	otherPkg      = fixture.Store + "/" + fixture.OtherFeature
-	hostLine      = fmt.Sprintf("  + %s:%d  %s !", fixture.Host, fixture.Port, fixture.Secret)
-	otherHostLine = fmt.Sprintf("  + %s:%d  %s !", fixture.OtherHost, fixture.Port, fixture.OtherSecret)
-	goneLine      = fmt.Sprintf("  - %s:%d", fixture.Host, fixture.Port)
+	toolPkg   = fixture.Store + "/" + fixture.Feature
+	otherPkg  = fixture.Store + "/" + fixture.OtherFeature
+	hostPort  = fmt.Sprintf("%s:%d", fixture.Host, fixture.Port)
+	otherPort = fmt.Sprintf("%s:%d", fixture.OtherHost, fixture.Port)
 )
 
 // fakeLookup is a store that offers the tool and another feature, the tool needing two secrets still waiting for
@@ -41,7 +40,7 @@ func (l fakeLookup) Peek(store string) ([]Offer, bool, error) {
 
 // Add shows what a feature brings, the tool with the options it offers.
 func (fakeLookup) Add(id string) (Preview, error) {
-	pv := Preview{Lines: []string{id + ":" + fixture.Major, hostLine, otherHostLine}, Waiting: []string{fixture.Secret, fixture.OtherSecret}, Features: 1, Hosts: 2}
+	pv := Preview{Hosts: []string{hostPort, otherPort}, Waiting: []string{fixture.Secret, fixture.OtherSecret}}
 	// Offer the tool's options alone
 	if id == toolPkg {
 		pv.Options = []FeatureOption{
@@ -54,8 +53,8 @@ func (fakeLookup) Add(id string) (Preview, error) {
 }
 
 // Remove shows what leaves with a feature.
-func (fakeLookup) Remove(pkg string) (Preview, error) {
-	return Preview{Lines: []string{pkg, goneLine}, Features: 1, Hosts: 1}, nil
+func (fakeLookup) Remove(string) (Preview, error) {
+	return Preview{Hosts: []string{hostPort}}, nil
 }
 
 // Updates lists newer versions of the cli, the stack and the tool.
@@ -90,26 +89,26 @@ func TestTheFeatureViewShowsInstalledDiscoverAndStores(t *testing.T) {
 	}
 }
 
-// Every feature dialog ends in the command lines the CLI runs for it, its confirmation last.
+// Every feature dialog ends in the command lines the CLI runs for it, its review last.
 func TestEveryFeatureDialogEndsInItsCommand(t *testing.T) {
 	value := fixture.SecretValue
 	dialogs{
 		{
 			"setting one option of the tool, quietly",
-			[][]string{{"feature"}, {installedTab, toolPkg}, {configure}, {"Options", "debug"}, {"true"}},
-			[]string{"do", "view", "action", "options", "option:debug"},
+			[][]string{{"feature"}, {installedTab, toolPkg}, {configure}, {"Options", "debug"}, {"true"}, {yes}},
+			[]string{"do", "view", "action", "options", "option:debug", ReviewKey},
 			[]Command{{Args: []string{"feature", "configure", toolPkg, "--option", "debug=true"}, Quiet: true}},
 		},
 		{
 			"keeping the value an option holds",
-			[][]string{{"feature"}, {installedTab, toolPkg}, {configure}, {"Options", "mode"}, {"loose"}},
-			[]string{"do", "view", "action", "options", "option:mode"},
+			[][]string{{"feature"}, {installedTab, toolPkg}, {configure}, {"Options", "mode"}, {"loose"}, {yes}},
+			[]string{"do", "view", "action", "options", "option:mode", ReviewKey},
 			nil,
 		},
 		{
 			"removing the tool",
 			[][]string{{"feature"}, {installedTab, toolPkg}, {remove}, {yes}},
-			[]string{"do", "view", "action", "apply"},
+			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"feature", "rm", toolPkg, "--no-preview", "--yes"}}},
 		},
 		{
@@ -121,7 +120,7 @@ func TestEveryFeatureDialogEndsInItsCommand(t *testing.T) {
 		{
 			"marking the other feature and unmarking the tool, a waiting secret given and one skipped",
 			[][]string{{"feature"}, {discoverTab, otherPkg}, {value}, {""}, {yes}},
-			[]string{"do", "view", "value:" + fixture.Secret, "value:" + fixture.OtherSecret, "apply"},
+			[]string{"do", "view", "value:" + fixture.Secret, "value:" + fixture.OtherSecret, ReviewKey},
 			[]Command{
 				{Args: []string{"secret", "add", fixture.Secret, "--no-bind-hint"}, Stdin: &value},
 				{Args: []string{"feature", "add", otherPkg, "--no-preview"}},
@@ -131,7 +130,7 @@ func TestEveryFeatureDialogEndsInItsCommand(t *testing.T) {
 		{
 			"every mark taken off, removing the installed feature",
 			[][]string{{"feature"}, {discoverTab}, {yes}},
-			[]string{"do", "view", "apply"},
+			[]string{"do", "view", ReviewKey},
 			[]Command{{Args: []string{"feature", "rm", toolPkg, "--no-preview", "--yes"}}},
 		},
 		{
@@ -142,14 +141,14 @@ func TestEveryFeatureDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"adding a store",
-			[][]string{{"feature"}, {storesTab, add}, {fixture.AbsentStore}},
-			[]string{"do", "view", "store"},
+			[][]string{{"feature"}, {storesTab, add}, {fixture.AbsentStore}, {yes}},
+			[]string{"do", "view", "store", ReviewKey},
 			[]Command{{Args: []string{"feature", "store", "add", fixture.AbsentStore}}},
 		},
 		{
 			"removing a store",
 			[][]string{{"feature"}, {storesTab, fixture.Store}, {remove}, {yes}},
-			[]string{"do", "view", "action", "apply"},
+			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"feature", "store", "rm", fixture.Store, "--yes"}}},
 		},
 	}.check(t, aHomeWithTheTool())
@@ -174,19 +173,30 @@ func TestOrderingFeaturesRunsOneQuietOrder(t *testing.T) {
 	}
 }
 
-// The confirmation of marks shows what the new features bring and what leaves with the unmarked ones, summed up, and
-// starts on the refusal where something leaves.
-func TestMarkingFeaturesConfirmsTheWholeChange(t *testing.T) {
-	asked, _ := walk(t, aHomeWithTheTool(), []string{"feature"}, []string{discoverTab, otherPkg}, []string{""}, []string{""}, []string{"no"})
+// The review of marks shows what the new features bring and what leaves with the unmarked ones, each on its row, the
+// values of the secrets the new ones wait for on rows the user edits.
+func TestMarkingFeaturesReviewsTheWholeChange(t *testing.T) {
+	asked, _ := walk(t, aHomeWithTheTool(), []string{"feature"}, []string{discoverTab, otherPkg}, []string{fixture.SecretValue}, []string{""}, []string{yes})
 
 	got := asked[4]
-	// Require the lines of both changes
-	if diff := cmp.Diff([]string{otherPkg + ":" + fixture.Major, hostLine, otherHostLine, toolPkg, goneLine}, got.Preview); diff != "" {
-		t.Errorf("preview (-want +got):\n%s", diff)
+
+	// Require the rows of both changes and of the secrets
+	want := []Row{
+		{Label: "Adds", Value: fixture.OtherFeature},
+		{Label: "Removes", Value: fixture.Feature},
+		{Label: "Opens", Value: hostPort},
+		{Label: "Opens", Value: otherPort},
+		{Label: "Closes", Value: hostPort},
+		{Label: "Secret", Value: fixture.Secret, State: status.Set, Edit: "value:" + fixture.Secret},
+		{Label: "Secret", Value: fixture.OtherSecret, State: status.Waiting, Edit: "value:" + fixture.OtherSecret},
 	}
-	// Require the summary of both, and the refusal as the start
-	if want := "Adds " + fixture.OtherFeature + " with 2 hosts, 2 secrets wait for a value, removes 1 feature"; got.Summary != want || got.Default[0] != "no" {
-		t.Errorf("summary = %q, default %v, want %q and no", got.Summary, got.Default, want)
+	// Report rows that differ
+	if diff := cmp.Diff(want, got.Rows); diff != "" {
+		t.Errorf("rows (-want +got):\n%s", diff)
+	}
+	// Require the action that applies both
+	if got.Action != (Action{Verb: "Apply", Note: "installs and removes the features"}) {
+		t.Errorf("action = %+v", got.Action)
 	}
 }
 

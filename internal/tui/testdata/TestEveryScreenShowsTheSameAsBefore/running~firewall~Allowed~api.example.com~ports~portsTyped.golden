@@ -1,13 +1,13 @@
 
 ~/o3s
-… / firewall / api.example.com / Change ports / Type ports
+home / firewall / api.example.com / Change ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
 
 e.g. 22, 443, 8443
-❯
-
+❯ 443
+✓ valid · ports 443
 
 
 

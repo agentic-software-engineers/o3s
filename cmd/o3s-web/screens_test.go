@@ -182,22 +182,41 @@ func (term *terminal) card() string {
 	return screentest.Card(fixture.TerminalColumns, fixture.TerminalRows, term.drawn)
 }
 
-// reached waits for the screen that shows the trail given once the screen before it changed, with no work under way,
-// and hands back the screen and whether it came in time.
+// reached waits for the screen that shows the trail given once the question before it changed, with no work under
+// way, and hands back the screen and whether it came in time. The screens of one action share their trail, so a new
+// question shows by its trail, its title or its keys, and a key typed on the way leaves all three as they were.
 func (term *terminal) reached(before, trail string) (string, bool) {
 	const patience, every = 10 * time.Second, 20 * time.Millisecond
 	now := ""
+	was := question(strings.Split(ansi.Strip(before), "\n"))
 	// Look at the screen until it shows the trail
 	for start := time.Now(); time.Since(start) < patience; time.Sleep(every) {
 		now = term.card()
 		lines := strings.Split(ansi.Strip(now), "\n")
-		// Hand back a new screen that shows the trail with no work under way
-		if now != before && showsTrail(trailOf(lines), trail) && !strings.Contains(now, "Working…") {
+		// Hand back a new question that shows the trail with no work under way
+		if question(lines) != was && showsTrail(trailOf(lines), trail) && !strings.Contains(now, "Working…") {
 			return now, true
 		}
 	}
 	return now, false
 }
+
+// question tells a screen's question apart from the one before it: its trail, its title and the keys it names.
+func question(lines []string) [3]string {
+	var keys string
+	// Take the keys from the last line that holds any
+	for i := len(lines) - 1; i >= 0 && keys == ""; i-- {
+		keys = strings.TrimSpace(lines[i])
+	}
+	// Take only the keys from a screen too short to hold a title
+	if len(lines) <= titleRow {
+		return [3]string{"", "", keys}
+	}
+	return [3]string{trailOf(lines), strings.TrimSpace(lines[titleRow]), keys}
+}
+
+// titleRow is the row of the question's title, past the gap below the masthead.
+const titleRow = trailRow + 2
 
 // trailRow is the row of the masthead that carries the trail beside the wordmark's foot.
 const trailRow = 2
@@ -327,7 +346,7 @@ func pressed(k string) string {
 // keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "typed": "<name>"} {
+	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
 		lines, _ := menutest.Typed(key)
 		typedFor[word] = lines[0]
 	}

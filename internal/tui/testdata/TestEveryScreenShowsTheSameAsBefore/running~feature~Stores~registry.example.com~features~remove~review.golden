@@ -1,0 +1,24 @@
+
+~/o3s
+…feature / Stores / registry.example.com/features / Remove
+
+Remove registry.example.com/features?
+The features installed from the store stay.
+
+  Store               registry.example.com/features
+  Features            2
+  Installed from it   2
+
+❯ Remove              takes the store off the home
+
+
+
+
+
+
+
+
+
+
+
+r remove · esc back

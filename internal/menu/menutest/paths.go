@@ -34,7 +34,6 @@ var typed = map[string][]string{
 	"name":       {fixture.NewSecret},
 	"store":      {fixture.AbsentStore},
 	"repos":      {fixture.HostedRepo},
-	"typed":      {fixture.Repo},
 }
 
 // Walk follows the menu on a home from the main menu until it covers every answer of every question at least once,
@@ -144,6 +143,12 @@ func Answers(q menu.Question) ([][]string, error) {
 		}
 	case menu.Confirm:
 		out = [][]string{{"yes"}, {"no"}}
+	case menu.Review:
+		out = [][]string{{"yes"}}
+		// Type the name back for a removal that asks for it
+		if q.Action.Typed != "" {
+			out = [][]string{{"yes", q.Action.Typed}}
+		}
 	case menu.Hidden:
 		out = [][]string{{fixture.SecretValue}}
 	case menu.Input:
@@ -313,8 +318,8 @@ func marks(c menu.Command) string {
 	return " [" + strings.Join(out, ", ") + "]"
 }
 
-// Label is how an answer shows: an option by its label, a view's pick by its tab and row, a hidden value hidden, and
-// any other value as typed.
+// Label is how an answer shows: an option by its label, a view's pick by its tab and row, a hidden value hidden, a
+// review's action by its verb, and any other value as typed.
 func Label(q menu.Question, values []string) string {
 	// Show the answer by the kind of question
 	switch q.Kind {
@@ -324,6 +329,8 @@ func Label(q menu.Question, values []string) string {
 		return "***"
 	case menu.Input, menu.Confirm:
 		return strings.Join(values, ", ")
+	case menu.Review:
+		return q.Action.Verb
 	case menu.View:
 		i := slices.IndexFunc(q.Tabs, func(t menu.Tab) bool { return len(values) > 0 && t.Name == values[0] })
 		// Show a pick on a tab the view lacks as typed

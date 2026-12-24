@@ -87,6 +87,8 @@ type model struct {
 	stale bool
 	// resume are the answers the next reading of the home opens at, such as the view a change came from.
 	resume menu.Answers
+	// revisit is the review the user edits a row of, which the dialog returns to once the row is answered again.
+	revisit *revisit
 	// spin turns while the app works, and spinning marks a turn on its way.
 	spin     spinner.Model
 	spinning bool
@@ -175,7 +177,7 @@ func (m model) askOpened() tea.Cmd {
 			// Give the answer the step its question takes
 			if s.opened {
 				q, _ := menu.Next(h, a[:i])
-				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, completes: q.Completes}
+				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, picks: menu.Picks(q)}
 			}
 		}
 		q, done := menu.Next(h, a)
@@ -241,10 +243,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.resume != nil {
 			start, m.resume = m.resume, nil
 		}
-		m.home, m.answers, m.steps, m.stale = menu.Home(msg), nil, nil, false
+		m.home, m.answers, m.steps, m.stale, m.revisit = menu.Home(msg), nil, nil, false, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
-			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, opened: true}
+			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, picks: true, opened: true}
 			// Keep the step the dialog took for an answer it gave before
 			if i < len(steps) {
 				s = steps[i]
@@ -301,12 +303,22 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	}
 	// Plan the commands once the dialog is done asking
 	if msg.done {
+		m.revisit = nil
 		return m, m.plan()
 	}
 	// Read a home that changed beside the menu once the dialog is back at a view or the main menu
 	if m.stale && len(m.answers) <= len(m.group()) {
 		m.stale, m.resume, m.carry = false, m.group(), m.place()
 		return m, m.reload()
+	}
+	// Return to the review past the answers the edit leaves as they were
+	if m.revisit != nil {
+		next, again := m.revisited(msg.q)
+		// Give the next answer the edit leaves as it was
+		if again {
+			return next, next.ask()
+		}
+		m = next
 	}
 	q := msg.q
 	// Offer the answer the user stepped back from
@@ -391,10 +403,18 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	switch r.outcome {
 	case answered:
 		m.answers = m.answers.With(m.q.Key, r.values)
-		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, completes: m.q.Completes})
+		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, picks: menu.Picks(m.q)})
 		m.state = loading
 		return m, m.ask()
+	case editRow:
+		return m.edit(r.values[0])
 	case back:
+		// Return to the review unchanged from the row the user edits
+		if m.revisit != nil && len(m.answers) == m.revisit.at {
+			m.answers, m.steps, m.carry, m.revisit = m.revisit.answers, m.revisit.steps, []string{m.revisit.key}, nil
+			m.state = loading
+			return m, m.ask()
+		}
 		// Leave from the screen the menu opened at
 		if len(m.answers) <= len(m.cfg.Start) {
 			return m, tea.Quit
@@ -411,6 +431,95 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	case open:
 	}
 	return m, cmd
+}
+
+// revisit is a review the user edits a row of: the answers and steps it stood on, where the edited answer stands among
+// them or joins them, the question it edits, and the questions its rows show, whose answers the edit leaves as they
+// were.
+type revisit struct {
+	answers menu.Answers
+	steps   []step
+	at      int
+	key     string
+	rows    []string
+}
+
+// edit asks again the question a review's row shows, starting from its answer, or the question the dialog went past
+// from its default, and keeps the review to return to.
+func (m model) edit(key string) (tea.Model, tea.Cmd) {
+	rows := make([]string, 0, len(m.q.Rows))
+	var unasked *menu.Question
+	// Take the question of every row the user edits, and the one the edited row asks where the dialog went past it
+	for _, row := range m.q.Rows {
+		// Take a row the user edits
+		if row.Edit != "" {
+			rows = append(rows, row.Edit)
+		}
+		// Take the question of the edited row
+		if row.Edit == key && row.Question != nil {
+			unasked = row.Question
+		}
+	}
+	at := slices.IndexFunc(m.answers, func(a menu.Answer) bool { return a.Key == key })
+	// Ask the question the dialog went past from its default, the answer joining the others
+	if at < 0 && unasked != nil {
+		m.revisit = &revisit{answers: m.answers, steps: m.steps, at: len(m.answers), key: key, rows: rows}
+		m.q, m.field, m.previewTop = *unasked, newField(*unasked, m.dark), 0
+		return m, nil
+	}
+	// Keep the review where its row names neither an answer nor a question
+	if at < 0 {
+		return m, nil
+	}
+	m.revisit = &revisit{answers: m.answers, steps: m.steps, at: at, key: key, rows: rows}
+	// Start the question from its answer, a hidden one left out
+	if m.steps[at].kind != menu.Hidden {
+		m.carry = m.answers[at].Values
+	}
+	m.answers, m.steps = slices.Clone(m.answers[:at]), slices.Clone(m.steps[:at])
+	m.state = loading
+	return m, m.ask()
+}
+
+// revisited follows the next question while the user edits a review's row: the review itself shows with its cursor on
+// the edited row once every row the dialog went past holds its answer again, another row's question takes its answer as
+// it was, and a question between them starts from its answer. It reports whether it gave an answer itself, which then
+// asks for the question after it.
+func (m model) revisited(q menu.Question) (model, bool) {
+	r := m.revisit
+	// Show the review on the row the user edited, once the rows the dialog went past hold their answers again
+	if q.Kind == menu.Review {
+		kept, after := false, min(r.at+1, len(r.answers))
+		// Give every row the dialog went past its answer as it was
+		for i, a := range r.answers[after:] {
+			// Keep the answer of a row's question the dialog went past
+			if slices.Contains(r.rows, a.Key) && !slices.ContainsFunc(m.answers, func(b menu.Answer) bool { return b.Key == a.Key }) {
+				m.answers, m.steps, kept = m.answers.With(a.Key, a.Values), append(m.steps, r.steps[after+i]), true
+			}
+		}
+		// Ask for the review again where it gained answers, which shows its rows from them
+		if kept {
+			return m, true
+		}
+		m.carry, m.revisit = []string{r.key}, nil
+		return m, false
+	}
+	i := slices.IndexFunc(r.answers[r.at+1:], func(a menu.Answer) bool { return a.Key == q.Key })
+	// Ask a question the review stood without as it is
+	if i < 0 {
+		return m, false
+	}
+	i += r.at + 1
+	// Give another row's question its answer as it was
+	if slices.Contains(r.rows, q.Key) {
+		m.answers, m.steps = m.answers.With(q.Key, r.answers[i].Values), append(m.steps, r.steps[i])
+		return m, true
+	}
+	// Start a question between the rows from its answer, a hidden one left out
+	if m.carry == nil && r.steps[i].kind != menu.Hidden {
+		m.carry = r.answers[i].Values
+	}
+	return m, false
 }
 
 // runNext runs the next command of the dialog, shows a note in its place, or ends once the commands run out.
@@ -583,8 +692,8 @@ func echoed(args []string) string {
 	return b.String()
 }
 
-// crumb is how an answer shows in the trail of the dialog: a hidden value hidden, a view's tab with the row picked,
-// and a row by its label.
+// crumb is how an answer shows in the trail of the dialog: a hidden value hidden, a view's tab with the row picked, and
+// a row by its label.
 func crumb(q menu.Question, values []string) string {
 	// Show what the user picked by how it shows
 	switch {
@@ -758,27 +867,26 @@ func (m model) question() page {
 	return p
 }
 
-// step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and the earlier
-// question that answer finishes, where it finishes one.
+// step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and whether the
+// answer picked the dialog that follows.
 type step struct {
-	crumb     string
-	kind      menu.Kind
-	completes string
+	crumb string
+	kind  menu.Kind
+	picks bool
 	// opened marks the step of an answer the menu opened at, whose question the dialog asks for its crumb and kind.
 	opened bool
 }
 
-// crumbs are the crumbs of the trail, each answer once, an answer a later one finishes left out for the one that
-// finishes it.
+// crumbs are the crumbs of the trail, which stops at the action: every answer that picked the dialog that follows,
+// the values the dialog takes left to the screens that show them.
 func (m model) crumbs() []string {
 	var out []string
-	// Take every step a later step leaves standing
-	for i, s := range m.steps {
-		// Leave out a step a later answer finishes
-		if slices.ContainsFunc(m.steps[i+1:], func(later step) bool { return later.completes == m.answers[i].Key }) {
-			continue
+	// Take every step that picked the dialog
+	for _, s := range m.steps {
+		// Take a step that picked the dialog
+		if s.picks {
+			out = append(out, s.crumb)
 		}
-		out = append(out, s.crumb)
 	}
 	return out
 }

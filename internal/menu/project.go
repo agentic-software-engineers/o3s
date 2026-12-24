@@ -42,41 +42,45 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add && !a.has("repos"):
 		return Question{Key: "repos", Kind: Input, Title: "Repositories", Role: "New project", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "example/app  git.example/example/app", Check: checkRepos}, false
 	case picked[0] == add:
-		return openFirst(h, a)
+		return ask(a, addReview(h, a))
+	case picked[0] == create && !a.has("repos"):
+		return Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos}, false
 	case picked[0] == create:
-		return ask(a, Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos})
+		repo := strings.TrimSpace(a.get("repos"))
+		return ask(a, review("Create "+repo+"?", "o3s creates the repository on its host, without commits, and clones it into the workspace.", []Row{{Label: "Repository", Value: repo, Edit: "repos"}}, Action{Verb: "Create", Note: "creates the repository"}))
 	}
 	// Ask what to do with the project
 	if !a.has("action") {
 		return detail(picked[0], []Fact{{Label: "Path", Value: project.Dir + "/" + picked[0]}}, Option{Value: remove, Label: "Remove"}), false
 	}
-	// Ask for the name typed back before anything is deleted
+	// Name the folder that goes, and ask for the name typed back before anything is deleted
 	if a.get("action") == remove {
-		name := fullName(picked[0])
-		return ask(a, Question{Key: "typed", Kind: Input, Title: "Type " + name + " to confirm", Role: "Confirmation", About: "Deletes projects/" + picked[0] + " with every uncommitted change, and removes it from the workspace.", Check: checkName(name)})
+		return ask(a, projectRemoval(picked[0]))
 	}
 	return Question{}, true
 }
 
-// openFirst asks to open the firewall for the hosts the new projects clone from where it blocks them, and stays
-// quiet where it lets every clone through.
-func openFirst(h Home, a Answers) (Question, bool) {
-	opens := opening(h, a, add)
-	// Stay quiet where the firewall lets every clone through
-	if len(opens) == 0 {
-		return Question{}, true
+// projectRemoval names the project and the folder that goes. The folder holds every uncommitted change, so the
+// removal asks for the project's name typed back, the name its plan takes it on.
+func projectRemoval(p string) Question {
+	rows := []Row{{Label: "Project", Value: fullName(p)}, {Label: "Folder", Value: project.Dir + "/" + p}}
+	return removal("Remove "+fullName(p)+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, "deletes the folder", fullName(p))
+}
+
+// addReview shows the repositories to clone, and the hosts the firewall opens first where it blocks a clone.
+func addReview(h Home, a Answers) Question {
+	repos := strings.Fields(a.get("repos"))
+	label, about := "Repository", "o3s clones the repository into the workspace."
+	// Speak of several repositories
+	if len(repos) > 1 {
+		label, about = "Repositories", "o3s clones the repositories into the workspace."
 	}
-	var lines, hosts []string
-	// Show every host the firewall opens, with the ports it keeps
-	for _, o := range opens {
-		sign := "+"
-		// Mark a host the allowlist holds already
-		if o.known {
-			sign = "~"
-		}
-		lines, hosts = append(lines, sign+" "+o.host+":"+o.ports), append(hosts, o.host)
+	rows := []Row{{Label: label, Value: strings.Join(repos, ", "), Edit: "repos"}}
+	// Name every host the firewall opens, with the ports it keeps
+	for _, o := range opening(h, a, add) {
+		rows = append(rows, Row{Label: "Opens", Value: o.host + ":" + o.ports})
 	}
-	return ask(a, apply(lines, "Opens "+words.JoinAnd(hosts)+" so the clone reaches it", false))
+	return review("Add "+words.JoinAnd(repos)+"?", about, rows, Action{Verb: "Add", Note: "clones into the workspace"})
 }
 
 // open is a host the firewall opens for a clone, with the ports it keeps open and whether the allowlist holds it.
@@ -134,19 +138,19 @@ func projectPlan(h Home, a Answers) []Command {
 		if picked[0] == create {
 			verb = "create"
 		}
+		// Leave everything as it was where the user steps back
+		if !confirmed(a) {
+			return nil
+		}
 		var cmds []Command
-		// Open the firewall first for every host a clone needs and it blocks, where the user agreed
+		// Open the firewall first for every host a clone needs and it blocks
 		for _, o := range opening(h, a, picked[0]) {
-			// Leave everything as it was where the user declines
-			if !confirmed(a) {
-				return nil
-			}
 			cmds = append(cmds, Command{Args: []string{"firewall", "add", o.host, "--port", o.ports, "--yes"}})
 		}
 		return append(cmds, Command{Args: append([]string{"project", verb}, strings.Fields(a.get("repos"))...)})
 	}
-	// Leave the project where the typed name differs
-	if strings.TrimSpace(a.get("typed")) != fullName(picked[0]) {
+	// Leave the project where the user steps back or types another name back
+	if !removes(a, fullName(picked[0])) {
 		return nil
 	}
 	return []Command{{Args: []string{"project", "rm", picked[0], "--yes"}}}

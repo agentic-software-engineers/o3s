@@ -1,1 +1,1 @@
-firewall / Allowed + Allow a host… / new.example.net *.example.org / 22, 443 / For good / None / yes → o3s firewall add new.example.net *.example.org --port 22,443 --yes
+firewall / Allowed + Allow a host… / new.example.net *.example.org / 22, 443 / For good / None / Allow → o3s firewall add new.example.net *.example.org --port 22,443 --yes

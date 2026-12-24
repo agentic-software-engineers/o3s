@@ -1,7 +1,6 @@
 package menu
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,21 +57,21 @@ func firewallDialog(h Home, a Answers) (Question, bool) {
 		}
 		return allowDialog(h, a, strings.Fields(a.get("hosts")))
 	case picked[0] == prune:
-		return ask(a, apply(pruneLines(h), "Removes "+words.Count(len(expiredHosts(h)), "expired host", "expired hosts"), true))
+		return ask(a, pruneReview(h))
 	}
 	return hostDialog(h, a, picked[0])
 }
 
-// allowDialog asks the ports, the time, the secret and its sites of the hosts to allow, then the confirmation.
+// allowDialog asks the ports, the time, the secret and its sites of the hosts to allow, then the review.
 func allowDialog(h Home, a Answers, hosts []string) (Question, bool) {
 	// Ask the ports, the time and the secret in turn
-	for _, step := range []func(Home, Answers) (Question, bool){portsQuestion, forQuestion(true), secretQuestion(true)} {
+	for _, step := range []func(Home, Answers) (Question, bool){portsQuestion(nil), forQuestion(true, nil), secretQuestion(true, nil)} {
 		// Ask a question awaiting an answer
 		if q, open := step(h, a); open {
 			return q, false
 		}
 	}
-	return ask(a, apply(allowLines(h, a, hosts), allowSummary(a, hosts), false))
+	return ask(a, allowReview(h, a, hosts))
 }
 
 // hostDialog asks what to do with an allowed host, then what the change needs.
@@ -87,54 +86,74 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 		}
 		return detail(name, hostFacts(h, host), actions...), false
 	}
-	var steps []func(Home, Answers) (Question, bool)
-	// Ask what the chosen change needs
+	var step func(Home, Answers) (Question, bool)
+	// Ask what the chosen change needs, starting from the value the host holds
 	switch a.get("action") {
 	case changePorts:
-		steps = []func(Home, Answers) (Question, bool){portsQuestion}
+		step = portsQuestion(&host)
 	case changeEnd:
-		steps = []func(Home, Answers) (Question, bool){forQuestion(true)}
+		step = forQuestion(true, &host)
 	case changeSecret:
-		steps = []func(Home, Answers) (Question, bool){secretQuestion(true)}
+		step = secretQuestion(true, &host)
 	case remove:
-		return ask(a, apply(removeLines(h, name), "Removes "+name, true))
+		return ask(a, removeReview(h, name))
 	default:
 		return Question{}, true
 	}
-	// Ask every step the change needs
-	for _, step := range steps {
-		// Ask a step awaiting an answer
-		if q, open := step(h, a); open {
-			return q, false
-		}
+	// Ask the step while it awaits an answer
+	if q, open := step(h, a); open {
+		return q, false
 	}
-	return ask(a, apply(allowLines(h, a, []string{name}), "Changes "+name, false))
+	return ask(a, changeReview(h, a, host))
 }
 
-// portsQuestion asks the ports, offering the usual ones numbered and a way to type others, and reports whether it asks.
-func portsQuestion(_ Home, a Answers) (Question, bool) {
-	// Ask the ports first
-	if !a.has("ports") {
-		return Question{Key: "ports", Kind: Select, Title: "Ports", Role: "Ports", Numbered: true, Options: []Option{
+// portsQuestion asks the ports, offering the usual ones numbered and a way to type others, starting from the ports a
+// host opens where it changes one, and reports whether it asks.
+func portsQuestion(host *config.Host) func(Home, Answers) (Question, bool) {
+	return func(_ Home, a Answers) (Question, bool) {
+		q := Question{Key: "ports", Kind: Select, Title: "Ports", Role: "Ports", Numbered: true, Options: []Option{
 			{Value: strconv.Itoa(443), Label: "443", Badge: "recommended", Note: "HTTPS"},
 			{Value: "22,443", Label: "22, 443", Note: "SSH and HTTPS"},
 			{Value: typed, Label: "Type ports…", Note: "e.g. 8443 or 22, 8443"},
-		}}, true
+		}}
+		current := ""
+		// Start from the ports the host opens, typed where the usual ones miss them
+		if host != nil {
+			current = config.JoinPorts(host.Ports)
+			q.Default = []string{typed}
+			// Start on the usual ports that match the host's
+			if slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == current }) {
+				q.Default = []string{current}
+			}
+		}
+		// Ask the ports first
+		if !a.has("ports") {
+			return q, true
+		}
+		// Ask for the ports the user types
+		if a.get("ports") == typed && !a.has("portsTyped") {
+			typedQ := Question{Key: "portsTyped", Completes: "ports", Kind: Input, Title: "Ports", Role: "Ports", About: "Ports from 1 to 65535, separated by commas.", Example: "22, 443, 8443", Check: checkPorts}
+			// Start the typing from the host's ports
+			if current != "" {
+				typedQ.Default = []string{strings.ReplaceAll(current, ",", ", ")}
+			}
+			return typedQ, true
+		}
+		return Question{}, false
 	}
-	// Ask for the ports the user types
-	if a.get("ports") == typed && !a.has("portsTyped") {
-		return Question{Key: "portsTyped", Completes: "ports", Kind: Input, Title: "Ports", Role: "Ports", About: "Ports from 1 to 65535, separated by commas.", Example: "22, 443, 8443", Check: checkPorts}, true
-	}
-	return Question{}, false
 }
 
 // forQuestion asks how long hosts stay open, offering the usual times numbered and a way to type another, and for good
-// where the hosts may stay open, and reports whether it asks.
-func forQuestion(forGood bool) func(Home, Answers) (Question, bool) {
+// where the hosts may stay open, starting at for good for a host that stays open for good, and reports whether it asks.
+func forQuestion(forGood bool, host *config.Host) func(Home, Answers) (Question, bool) {
 	return func(_ Home, a Answers) (Question, bool) {
 		// Ask how long first
 		if !a.has("for") {
 			q := Question{Key: "for", Kind: Select, Title: "For how long", Role: "Duration", Numbered: true}
+			// Start at for good where the host stays open for good
+			if host != nil && host.Expires == "" {
+				q.Default = []string{always}
+			}
 			// Offer to keep the hosts open for good where they may
 			if forGood {
 				q.Options = append(q.Options, Option{Value: always, Label: "For good", Note: "stays open until you remove it"})
@@ -156,12 +175,17 @@ func forQuestion(forGood bool) func(Home, Answers) (Question, bool) {
 }
 
 // secretQuestion asks the secret the proxy injects and where it goes, offering an empty choice where hosts may go
-// bare, and reports whether it asks.
-func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
+// bare, starting from the secret a host carries and the way it carries it where it changes one, and reports whether it
+// asks.
+func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Question, bool) {
 	return func(h Home, a Answers) (Question, bool) {
 		// Ask the secret first
 		if !a.has("secret") {
 			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Role: "Secret", Numbered: true}
+			// Start at the secret the host carries, or at none for a bare host
+			if host != nil {
+				q.Default = []string{words.Or(host.Secret, none)}
+			}
 			// Offer the empty choice where hosts may go bare
 			if withNone {
 				q.Options = append(q.Options, Option{Value: none, Label: "None", Note: "requests go as they are"})
@@ -181,9 +205,14 @@ func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
 		if name := chosenSecret(a); a.get("secret") == fresh && !a.has(valueKey(name)) {
 			return valueQuestion(name), true
 		}
-		// Ask how the secret goes, once the secret is known
+		// Ask how the secret goes, once the secret is known, from the way the host carries its secret
 		if chosenSecret(a) != "" {
-			return injectQuestion(a)
+			var current []string
+			// Start from the way of a host that carries a secret
+			if host != nil && host.Secret != "" {
+				current = host.Inject
+			}
+			return injectQuestion(a, current)
 		}
 		return Question{}, false
 	}
@@ -196,8 +225,13 @@ func firewallPlan(_ Home, a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
+	if picked[0] == prune || a.get("action") == remove {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user declines
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	var cmds []Command
@@ -274,93 +308,96 @@ func chosenSecret(a Answers) string {
 	return s
 }
 
-// allowLines shows what allowing or changing hosts does: each host with its ports, when it closes and its secret, lined
-// up as columns.
-func allowLines(h Home, a Answers, hosts []string) []string {
-	var heads, lines []string
-	// Show every host the change reaches
-	for _, name := range hosts {
-		current, known := (&config.Config{Hosts: h.Hosts}).Find(name)
-		sign, ports := "+", chosenPorts(a)
-		// Mark a host the allowlist holds already, keeping its ports where the change leaves them empty
-		if known {
-			sign = "~"
-			// Keep the ports the host opens where the change leaves them
-			if ports == "" {
-				ports = config.JoinPorts(current.Ports)
-			}
-		}
-		heads = append(heads, fmt.Sprintf("%s %s:%s", sign, name, words.Or(ports, "443")))
-		line := ""
-		d, err := config.ParseFor(chosenFor(a))
-		// Name when the host closes, or that it stays open for good where its end time changes
-		switch {
-		case err == nil:
-			line += "   closes at " + config.ClosesAt(config.EndTime(h.Now.Add(d)), h.Now)
-		case chosenFor(a) == always && a.get("action") == changeEnd:
-			line += "   open for good"
-		}
-		// Name the secret the host carries, or that it goes bare where its secret changes
-		switch s := chosenSecret(a); {
-		case s != "":
-			line += "   " + carries(s, a)
-		case a.get("secret") == none && a.get("action") == changeSecret:
-			line += "   no secret"
-		}
-		lines = append(lines, line)
+// allowReview shows the hosts to allow with the ports, the time and the secret the user chose, each on a row the user
+// edits.
+func allowReview(h Home, a Answers, hosts []string) Question {
+	label, about, note := "Host", "The cage reaches the host on its next request.", "adds the host to the firewall"
+	// Speak of several hosts
+	if len(hosts) > 1 {
+		label, about, note = "Hosts", "The cage reaches the hosts on their next request.", "adds the hosts to the firewall"
 	}
-	width := 0
-	// Measure the widest host with its ports
-	for _, head := range heads {
-		width = max(width, len(head))
-	}
-	// Put every host's ports and what follows them in line
-	for i, head := range heads {
-		lines[i] = strings.TrimRight(head+strings.Repeat(" ", width-len(head))+lines[i], " ")
-	}
-	return lines
+	rows := []Row{{Label: label, Value: strings.Join(hosts, ", "), Edit: "hosts"}}
+	rows = append(rows, portsRow(a), forRow(a), secretRow(h, a))
+	return review("Allow "+words.JoinAnd(hosts)+"?", about, rows, Action{Verb: "Allow", Note: note})
 }
 
-// allowSummary sums up in one line what the change allows, each host by what it covers, and for how long.
-func allowSummary(a Answers, hosts []string) string {
-	readings := make([]string, len(hosts))
-	// Read what every host covers
-	for i, h := range hosts {
-		readings[i] = config.Reading(h)
+// changeReview shows the host with the value the user changes on its row, which the user edits.
+func changeReview(h Home, a Answers, host config.Host) Question {
+	rows := []Row{{Label: "Host", Value: host.Name}}
+	// Show the value the user changes
+	switch a.get("action") {
+	case changePorts:
+		rows = append(rows, portsRow(a))
+	case changeEnd:
+		rows = append(rows, forRow(a))
+	case changeSecret:
+		rows = append(rows, secretRow(h, a))
 	}
-	line := "Allows " + words.JoinAnd(readings)
-	// Name how long the hosts stay open
+	return review("Change "+host.Name+"?", "The cage reaches the host this way from its next request.", rows, Action{Verb: "Apply", Note: "changes the host in the firewall"})
+}
+
+// portsRow shows the ports the user picked or typed.
+func portsRow(a Answers) Row {
+	return Row{Label: "Ports", Value: strings.ReplaceAll(chosenPorts(a), ",", ", "), Edit: "ports"}
+}
+
+// forRow shows how long the hosts stay open: for good, or for the time the user picked or typed.
+func forRow(a Answers) Row {
+	closes := "for good"
+	// Name the time the hosts stay open
 	if d, err := config.ParseFor(chosenFor(a)); err == nil {
-		return line + " for " + spoken(d)
+		closes = "in " + spoken(d)
 	}
-	return line + " for good"
+	return Row{Label: "Closes", Value: closes, Edit: "for"}
 }
 
-// removeLines names what removing a host does, and who keeps it open where features still need it.
-func removeLines(h Home, name string) []string {
+// secretRow shows the secret the hosts carry and how, with whether it holds a value, or none.
+func secretRow(h Home, a Answers) Row {
+	s := chosenSecret(a)
+	// Show a host that goes bare
+	if s == "" {
+		return Row{Label: "Secret", Value: none, Edit: "secret"}
+	}
+	held := holdsValue(h, s) || a.get("secret") == fresh && a.get(valueKey(s)) != ""
+	return Row{Label: "Secret", Value: s + " " + carriedHow(a), State: valueState(held), Edit: "secret"}
+}
+
+// valueState names whether a secret holds a value or waits for one.
+func valueState(held bool) status.Word {
+	// Name a secret that holds a value
+	if held {
+		return status.Set
+	}
+	return status.Waiting
+}
+
+// removeReview names the host that goes with its ports and its secret, or the features that keep it open.
+func removeReview(h Home, name string) Question {
 	c := config.Config{Hosts: slices.Clone(h.Hosts)}
 	host, _ := c.Find(name)
 	_, _ = c.Remove(name)
+	rows := []Row{{Label: "Host", Value: name}, {Label: "Ports", Value: strings.ReplaceAll(config.JoinPorts(host.Ports), ",", ", ")}}
+	about := "The cage stops reaching the host."
 	// Name the features that keep the host open, by the host as the removal leaves it
 	if kept, ok := c.Find(name); ok {
-		return []string{fmt.Sprintf("~ %s stays open, still needed by %s", name, words.JoinAnd(NeededBy(kept)))}
+		rows = append(rows, Row{Label: "Needed by", Value: words.JoinAnd(NeededBy(kept))})
+		about = "The host stays open, since features still need it."
 	}
-	line := fmt.Sprintf("- %s:%s", name, config.JoinPorts(host.Ports))
 	// Name the secret that stops being injected
 	if host.Secret != "" {
-		line += ", " + host.Secret + " stops being injected"
+		rows = append(rows, Row{Label: "Secret", Value: host.Secret + " stops being injected"})
 	}
-	return []string{line}
+	return removal("Remove "+name+"?", about, rows, "takes the host off the firewall", "")
 }
 
-// pruneLines names every expired host the prune removes and when it expired.
-func pruneLines(h Home) []string {
-	var lines []string
+// pruneReview names every expired host the prune removes and when it expired.
+func pruneReview(h Home) Question {
+	var rows []Row
 	// Name every expired host
 	for _, host := range expiredHosts(h) {
-		lines = append(lines, "- "+host.Name+"   expired "+config.ClosesAt(host.Expires, h.Now))
+		rows = append(rows, Row{Label: "Host", Value: host.Name + ", expired " + config.ClosesAt(host.Expires, h.Now)})
 	}
-	return lines
+	return removal("Remove the expired hosts?", "The cage stops reaching them.", rows, "takes "+words.Count(len(rows), "expired host", "expired hosts")+" off the firewall", "")
 }
 
 // expiredHosts lists the hosts whose end time has come.
@@ -484,22 +521,30 @@ func chosenInject(a Answers) []string {
 	return a.all("inject")
 }
 
-// carries says how a host carries the secret: in the sites of a request, or as the client certificate.
-func carries(secret string, a Answers) string {
+// carriedHow says how a host carries the secret: in the sites of a request, or as the client certificate.
+func carriedHow(a Answers) string {
 	sites := chosenInject(a)
 	// Name the client certificate, which fills no site of a request
 	if slices.Contains(sites, config.Cert) {
-		return secret + " as the client certificate"
+		return "as the client certificate"
 	}
-	return secret + " in " + strings.Join(sites, ", ")
+	return "in the " + words.JoinAnd(sites)
 }
 
 // injectQuestion asks how the proxy hands a host the secret, in the request or as the client certificate, then the
-// sites of a request, the header from the start, and reports whether it asks.
-func injectQuestion(a Answers) (Question, bool) {
+// sites of a request, each starting from the way given or else the header, and reports whether it asks.
+func injectQuestion(a Answers, current []string) (Question, bool) {
+	way, sites := request, []string{"header"}
+	// Start from the way given: the client certificate, or its sites of a request
+	switch {
+	case slices.Contains(current, config.Cert):
+		way = config.Cert
+	case len(current) > 0:
+		sites = current
+	}
 	// Ask how the secret goes first
 	if !a.has("carry") {
-		return Question{Key: "carry", Kind: Select, Title: "How the secret goes", Role: "Injection", Numbered: true, Options: []Option{
+		return Question{Key: "carry", Kind: Select, Title: "How the secret goes", Role: "Injection", Numbered: true, Default: []string{way}, Options: []Option{
 			{Value: request, Label: "In the request", Detail: "In a header, the query or the body of each request."},
 			{Value: config.Cert, Label: "As the client certificate", Detail: "From a secret that holds the certificate with its key in PEM form."},
 		}}, true
@@ -510,7 +555,7 @@ func injectQuestion(a Answers) (Question, bool) {
 			{Value: "header", Detail: "In a request header."},
 			{Value: "query", Detail: "In the query of the address."},
 			{Value: "body", Detail: "In the request body."},
-		}, Default: []string{"header"}}, true
+		}, Default: sites}, true
 	}
 	return Question{}, false
 }

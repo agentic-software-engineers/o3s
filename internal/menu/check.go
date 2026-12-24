@@ -100,14 +100,3 @@ func checkRepos(line string) (string, error) {
 	}
 	return strings.Join(paths, ", "), nil
 }
-
-// checkName holds a typed name to the one it must match.
-func checkName(want string) func(string) (string, error) {
-	return func(line string) (string, error) {
-		// Name a name that differs
-		if strings.TrimSpace(line) != want {
-			return "", fmt.Errorf("type %s", want)
-		}
-		return "matches", nil
-	}
-}

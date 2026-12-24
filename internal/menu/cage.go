@@ -14,23 +14,49 @@ const (
 	finish = "finish"
 )
 
-// cageDialog shows where the VM or the stack stands and offers what applies there, then the confirmation of a
-// removal.
+// cageDialog shows where the VM or the stack stands and offers what applies there, then the review of a start, a stop
+// or a removal.
 func cageDialog(h Home, a Answers) (Question, bool) {
 	// Ask what to do with the cage first
 	if !a.has("action") {
 		return Question{Key: "action", Kind: Select, Title: "Cage", Role: "Cage", Facts: h.Stack, Options: cageActions(h)}, false
 	}
-	// Confirm a removal, naming what goes
-	if a.get("action") == remove {
-		lines := []string{"- the stack's containers", "= the home's files and the projects volume stay"}
-		// Name the VM and its disks, which hold the projects, and the home's files, which go with it
-		if h.VM != "" {
-			lines = []string{"- the VM and its disks, with the projects inside", "- the home's files"}
-		}
-		return ask(a, apply(lines, "Removes the cage", true))
+	part := "cage"
+	// Name the VM of a home that lives in one
+	if h.VM != "" {
+		part = "VM"
+	}
+	// Review a start, a stop or a removal, naming what goes
+	switch a.get("action") {
+	case start:
+		return ask(a, review("Start the "+part+"?", "The "+part+" runs until you stop it.", []Row{{Label: "Home", Value: h.Name}}, Action{Verb: "Start", Note: "starts the " + part}))
+	case stop:
+		return ask(a, review("Stop the "+part+"?", "The "+part+" stops, and the home's files and projects stay.", []Row{{Label: "Home", Value: h.Name}}, Action{Verb: "Stop", Note: "stops the " + part}))
+	case remove:
+		return ask(a, cageRemoval(h))
 	}
 	return Question{}, true
+}
+
+// cageRemoval names what goes with the cage and what stays: the stack's containers, or the VM with its disks and the
+// home's files.
+func cageRemoval(h Home) Question {
+	rows := []Row{{Label: "Goes", Value: "the stack's containers"}, {Label: "Stays", Value: "the home's files and the projects volume"}}
+	// Name the VM and its disks, which hold the projects, and the home's files, which go with it
+	if h.VM != "" {
+		rows = []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
+	}
+	return removal("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, "removes the cage", cageLost(h))
+}
+
+// cageLost is the name a cage's removal asks typed back: the home's, where the VM's disks hold the projects, and none
+// where the projects volume stays.
+func cageLost(h Home) string {
+	// Ask for the home's name where the VM goes with the projects
+	if h.VM != "" {
+		return h.Name
+	}
+	return ""
 }
 
 // cageActions offers what applies where the cage stands: a VM init has yet to finish is finished, a stopped one
@@ -56,17 +82,23 @@ func cageActions(h Home) []Option {
 
 // cagePlan runs what the user chose: a shell on the real terminal, init for a VM it has yet to finish, the cage's
 // start, stop or removal, or VS Code.
-func cagePlan(a Answers) []Command {
+func cagePlan(h Home, a Answers) []Command {
 	// Run what the user chose
 	switch action := a.get("action"); action {
 	case finish:
 		return []Command{{Args: []string{"init", "--yes"}}}
 	case remove:
-		// Leave the cage as it was where the user declines
-		if !confirmed(a) {
+		// Leave the cage as it was where the user steps back or types another name back
+		if !removes(a, cageLost(h)) {
 			return nil
 		}
 		return []Command{{Args: []string{"cage", "rm", "--yes"}}}
+	case start, stop:
+		// Leave the cage as it was where the user steps back
+		if !confirmed(a) {
+			return nil
+		}
+		return []Command{{Args: []string{"cage", action}}}
 	default:
 		return []Command{{Args: []string{"cage", action}, Terminal: action == shell}}
 	}

@@ -1,1 +1,1 @@
-firewall / Allowed example.com / Remove / yes → o3s firewall rm example.com --yes
+firewall / Allowed example.com / Remove / Remove → o3s firewall rm example.com --yes
