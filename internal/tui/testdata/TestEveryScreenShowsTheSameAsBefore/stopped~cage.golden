@@ -3,15 +3,15 @@
 home / cage
 
 Cage
-  Cage   ● stopped
-  Host   ● stopped
+  Cage     ● stopped
+  Host     ● stopped
+  Starts   at boot
 
 ❯ Open in VS Code
   Open a shell
   Start
+  Start by hand
   Remove
-
-
 
 
 
