@@ -314,7 +314,9 @@ var TypedWords = map[string]string{
 	"file":         "file",
 	"forTyped":     "duration",
 	"hosts":        "host",
+	"jobName":      "job",
 	"keyName":      "key",
+	"policy":       "policy",
 	"portsTyped":   "port",
 	"repos":        "repo",
 	"secretName":   "secret",
@@ -450,7 +452,7 @@ func ShownAt(h menu.Home, a menu.Answers) string {
 }
 
 // rowKinds are the words that stand for rows of a home, the ones a replay finds among the home's own.
-var rowKinds = []string{"feature", "held-secret", "host", "repo", "secret", "store"}
+var rowKinds = []string{"feature", "held-secret", "host", "job", "repo", "secret", "store"}
 
 // rowWords are the placeholders that stand for rows of a home.
 func rowWords(words menu.Words) menu.Words {

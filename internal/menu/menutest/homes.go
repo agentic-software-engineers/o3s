@@ -86,7 +86,7 @@ var (
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
 // end, secrets set and waiting, keys an agent holds with a window open and one no agent holds, a store, both its
-// features installed, the tool with an option set, and a project.
+// features installed, the tool with an option set, a project and a job.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -105,6 +105,7 @@ func full() menu.Home {
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
 		Projects:  []string{fixture.HostedRepo},
+		Jobs:      []config.Job{job()},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
 		Approvals: approvals(),
 	}
@@ -127,6 +128,28 @@ func keys() []menu.BoundKey {
 		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 		{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
 		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown, Recipient: fixture.AgeRecipient},
+	}
+}
+
+// job is a job that plans on main and applies the approved plan, reaching one host with a secret in each phase.
+func job() config.Job {
+	return config.Job{
+		Name:     fixture.Job,
+		From:     config.FromMain,
+		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
+		Features: []string{fixture.Feature},
+		Plan:     []string{fixture.InitStep, fixture.PlanStep},
+		PlanFile: fixture.PlanFile,
+		Apply:    []string{fixture.InitStep, fixture.ApplyStep},
+		Limits:   config.JobLimits{Time: fixture.JobTime, CPUs: fixture.JobCPUs, Memory: fixture.JobMemory, PIDs: fixture.JobPIDs},
+		Keys:     []config.JobKey{{Name: fixture.AgeKey, Decrypts: []string{fixture.SecretsFile}}},
+		Secrets: []config.JobSecret{
+			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Host: fixture.Subdomain, Phases: []string{config.PlanPhase}},
+			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Host: fixture.Subdomain, Phases: []string{config.ApplyPhase}},
+		},
+		Plain:   []string{fixture.PlainName},
+		Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
+		Returns: []string{fixture.StateFile, config.ReturnLog},
 	}
 }
 

@@ -7,6 +7,7 @@ What do you want to do?
   cage       VM, stack and cage · ! unfinished
   feature    tools in the cage · 2 installed
   firewall   hosts the cage reaches · 4 allowed
+  job        work the host runs for the cage · 1
   key        Keys the home holds · 3 bound
   project    repositories in the workspace · 1
   secret     values the proxy injects · 1 set · 1 waiting
@@ -20,5 +21,4 @@ What do you want to do?
 
 
 
-
-↑/↓ move · enter select · esc quit
+↑/↓ move · type to search · enter select · esc quit

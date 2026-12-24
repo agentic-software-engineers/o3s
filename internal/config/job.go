@@ -118,6 +118,11 @@ type JobHost struct {
 	Ports []int  `json:"ports"`
 }
 
+// IsJobName reports whether a name reads as a job's, lowercase words joined by dashes.
+func IsJobName(name string) bool {
+	return jobName.MatchString(name)
+}
+
 // In reports whether a job's binding holds in a phase.
 func (s JobSecret) In(phase string) bool {
 	return len(s.Phases) == 0 || slices.Contains(s.Phases, phase)
