@@ -509,8 +509,8 @@ func TestProxyRefusesAHostItCannotTrust(t *testing.T) {
 		CA:       &ca,
 		Roots:    x509.NewCertPool(),
 		Marker:   fixture.Marker,
-		Secrets: func(string) (proxy.Secret, bool) {
-			return proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, true
+		Secrets: func(string) []proxy.Secret {
+			return []proxy.Secret{{Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
