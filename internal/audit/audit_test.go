@@ -89,6 +89,12 @@ var decisions = map[string]func(r *audit.Recorder){
 	"signature in a namespace denied": func(r *audit.Recorder) {
 		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Namespace: fixture.OtherNamespace, Rule: audit.Elsewhere})
 	},
+	"signature of a login to an unbound session denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, User: fixture.SSHUser, Rule: audit.UnboundSession})
+	},
+	"signature of an unread request denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Rule: audit.Unknown})
+	},
 	"build query allowed": func(r *audit.Recorder) {
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
 	},
