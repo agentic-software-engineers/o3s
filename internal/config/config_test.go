@@ -31,7 +31,7 @@ func anUnorderedConfig() config.Config {
 		Jobs: []config.Job{aPullRequestJob(), aJob()},
 		OAuth: []config.OAuth{
 			{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{fixture.Feature}},
-			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, NeededBy: []string{fixture.Feature}},
+			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}, NeededBy: []string{fixture.Feature}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 	}

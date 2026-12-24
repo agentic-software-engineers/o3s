@@ -257,6 +257,12 @@ const (
 	RevokeEndpoint = "https://example.com/oauth/revoke"
 	// EndpointPath is the path of TokenEndpoint.
 	EndpointPath = "/oauth/token"
+	// KeyEndpoint is the address where a sign-in mints a long-lived key.
+	KeyEndpoint = "https://example.com/api/keys"
+	// KeyPath is the path of KeyEndpoint.
+	KeyPath = "/api/keys"
+	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
+	KeyField = "raw_key"
 )
 
 // The rules a secret's binding carries.
@@ -624,6 +630,9 @@ func Env() map[string]string {
 		"TOKEN_ENDPOINT":             TokenEndpoint,
 		"REVOKE_ENDPOINT":            RevokeEndpoint,
 		"ENDPOINT_PATH":              EndpointPath,
+		"KEY_ENDPOINT":               KeyEndpoint,
+		"KEY_PATH":                   KeyPath,
+		"KEY_FIELD":                  KeyField,
 		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
 		"TOKEN_PREFIX":               TokenPrefix,
 		"METHOD":                     Method,

@@ -117,6 +117,7 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 		"sign-ins":         {"oauth": []any{aSignIn()}, "run": []any{aHost()}},
 		"verified sign-in": {"oauth": []any{with(aSignIn(), "standins", false)}},
 		"revoked sign-in":  {"oauth": []any{with(aSignIn(), "revoke", fixture.RevokeEndpoint)}},
+		"minting sign-in":  {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": fixture.KeyEndpoint, "field": fixture.KeyField}})}},
 		"run alone":        {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
 			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}, "username": fixture.HelperUser},
@@ -177,6 +178,8 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"sign-in token on its own port":   {"oauth": []any{with(aSignIn(), "token", "https://"+fixture.Host+":8443"+fixture.EndpointPath)}},
 		"sign-in stand-ins as text":       {"oauth": []any{with(aSignIn(), "standins", "no")}},
 		"sign-in passing tokens through":  {"oauth": []any{with(aSignIn(), "passthrough", true)}},
+		"sign-in key in a nested field":   {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": fixture.KeyEndpoint, "field": "data.raw_key"}})}},
+		"sign-in key over plain HTTP":     {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": "http://" + fixture.Host + fixture.KeyPath, "field": fixture.KeyField}})}},
 		"sign-in revoked over plain HTTP": {"oauth": []any{with(aSignIn(), "revoke", "http://"+fixture.Host+"/oauth/revoke")}},
 		"key of an unknown kind":          {"keys": []any{with(aKey(), "kind", "gpg")}},
 		"key without a kind":              {"keys": []any{with(aKey(), "kind", nil)}},

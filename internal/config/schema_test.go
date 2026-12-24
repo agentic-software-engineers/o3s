@@ -430,6 +430,11 @@ func TestTheSchemaAgreesOnSignIns(t *testing.T) {
 		"stand-ins as text":     fmt.Sprintf(`{"name": %q, "token": %q, "standins": "no", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
 		"passthrough as text":   fmt.Sprintf(`{"name": %q, "token": %q, "passthrough": "yes", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
 		"revoked":               fmt.Sprintf(`{"name": %q, "token": %q, "revoke": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.Feature),
+		"minting a key":         fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.Feature),
+		"key over plain HTTP":   fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": "http://%s%s", "field": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Host, fixture.KeyPath, fixture.KeyField, fixture.Feature),
+		"key in a nested field": fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": "data.raw_key"}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.Feature),
+		"key without a field":   fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.Feature),
+		"key with another key":  fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": %q, "extra": true}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.Feature),
 		"revoked with a query":  fmt.Sprintf(`{"name": %q, "token": %q, "revoke": "%s?token=x", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.Feature),
 	}
 	// Hand every sign-in to o3s and to the schema

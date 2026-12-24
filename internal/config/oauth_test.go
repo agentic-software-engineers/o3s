@@ -62,6 +62,9 @@ func TestNeedOAuthTurnsAwayASignInOutsideTheRules(t *testing.T) {
 		"token on its own port":  {Name: fixture.SignIn, Token: "https://" + fixture.Host + ":8443" + fixture.EndpointPath},
 		"revoke over plain HTTP": {Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: "http://" + fixture.Host + "/oauth/revoke"},
 		"other token, one name":  {Name: fixture.SignIn, Token: "https://" + fixture.OtherHost + fixture.EndpointPath},
+		"key over plain HTTP":    {Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: []config.KeyEndpoint{{URL: "http://" + fixture.Host + fixture.KeyPath, Field: fixture.KeyField}}},
+		"key in a nested field":  {Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: "data.raw_key"}}},
+		"key without a field":    {Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint}}},
 	}
 	// Hand every sign-in to settings that hold the fixture's sign-in
 	for name, o := range entries {
@@ -247,5 +250,20 @@ func TestLoadTurnsAwayASignInBoundOutsideTheHeader(t *testing.T) {
 				t.Errorf("Load() = %v, want ErrMalformed naming %s, %s and %s", err, fixture.SignIn, fixture.Host, site)
 			}
 		})
+	}
+}
+
+// A sign-in keeps the endpoints that mint a key from it, as its feature names them now.
+func TestNeedOAuthKeepsTheEndpointsThatMintKeys(t *testing.T) {
+	var c config.Config
+	_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint})
+	keys := []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}
+
+	err := c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: keys})
+
+	want := []config.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: keys, NeededBy: []string{fixture.Feature}}}
+	// Require the key endpoint on the sign-in
+	if diff := cmp.Diff(want, c.OAuth); err != nil || diff != "" {
+		t.Errorf("NeedOAuth() = %v, OAuth (-want +got):\n%s", err, diff)
 	}
 }
