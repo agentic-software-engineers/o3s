@@ -186,3 +186,21 @@ func TestProxySwapsInTheSecretWhoseRulesAllowTheRequest(t *testing.T) {
 		t.Errorf("host read (-want +got):\n%s", diff)
 	}
 }
+
+// One binding that names several headers and a path glob swaps the marker in whichever of its headers carries it on
+// a path inside the glob, and turns the marker away on a path outside it.
+func TestProxySwapsTheMarkerInEachHeaderOneBindingNames(t *testing.T) {
+	in := bound(t, proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:X-Goog-Api-Key"}, Paths: []string{"/inference/**"}})
+
+	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL("/inference/anthropic/v1/messages"), http.Header{fixture.OtherHeaderName: {fixture.Marker}}, "")
+	outside, _, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.OutsidePath), http.Header{"X-Goog-Api-Key": {fixture.Marker}}, "")
+
+	// Require the secret in the header that carried the marker inside the glob
+	if got := first(t, in.got).Header.Get(fixture.OtherHeaderName); got != fixture.TokenValue {
+		t.Errorf("host read %s %q, want %q", fixture.OtherHeaderName, got, fixture.TokenValue)
+	}
+	// Require the marker outside the glob turned away
+	if outside != http.StatusForbidden || len(in.got) != 0 {
+		t.Errorf("%s %s = %d with %d at the host, want %d and none", fixture.OtherMethod, fixture.OutsidePath, outside, len(in.got), http.StatusForbidden)
+	}
+}

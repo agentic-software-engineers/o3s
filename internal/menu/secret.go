@@ -108,7 +108,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		q := Question{Key: "host", Kind: Select, Title: "Host", Role: "Host"}
 		// Offer every allowed host
 		for _, host := range h.Hosts {
-			q.Options = append(q.Options, Option{Value: host.Name, Columns: []Cell{secretCell(host, waits(h, bound(host).Name)), closing(host, h.Now)}})
+			q.Options = append(q.Options, Option{Value: host.Name, Columns: []Cell{secretCell(host, anyWaits(h, host)), closing(host, h.Now)}})
 		}
 		return q, false
 	}

@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -43,24 +45,34 @@ func newFirewallAdd() *cobra.Command {
 			if build {
 				ch.Phase = config.Build
 			}
+			ruled := b.Name != "" || b.Username != "" || len(b.Inject)+len(b.Methods)+len(b.Paths)+len(b.Helper) > 0
 			// Take the hosts' secrets off where the command passes "none" as the secret, or bind the one it names
 			switch {
 			case b.Name == config.WithoutSecret:
 				ch.NoSecret = true
-			case b.Name != "" || len(b.Inject) > 0:
+			case ruled:
 				ch.Secrets = []config.Binding{b}
 			}
-			// Open the hosts for good, or give them the end time their duration reaches
-			switch {
-			case forValue == config.OpenForGood:
-				ch.ForGood = true
-			case forValue != "":
+			var end string
+			// Read the end the duration reaches, or for good
+			if forValue != "" && forValue != config.OpenForGood {
 				d, err := parseFor(forValue)
 				// Hand back a duration that reads as zero time
 				if err != nil {
 					return err
 				}
-				ch.Expires = config.EndTime(now.Add(d))
+				end = config.EndTime(now.Add(d))
+			}
+			// End the secret where the command binds one, and the hosts otherwise, for good meaning with the host
+			switch {
+			case ruled && b.Name != config.WithoutSecret && forValue == config.OpenForGood:
+				ch.SecretsWithHost = true
+			case ruled && b.Name != config.WithoutSecret:
+				ch.Secrets[0].Expires = end
+			case forValue == config.OpenForGood:
+				ch.ForGood = true
+			default:
+				ch.Expires = end
 			}
 			c, err := homeConfig()
 			// Hand back a home that fails to load
@@ -106,7 +118,7 @@ func newFirewallAdd() *cobra.Command {
 						// Show every changed field with its value before and after
 						for _, d := range diffs {
 							// Show end times as the local clock time they close at
-							if d.Field == "expires" {
+							if d.Field == "expires" || strings.HasSuffix(d.Field, ".expires") {
 								d.Old, d.New = config.ClosesAtOrNone(d.Old, now), config.ClosesAt(d.New, now)
 							}
 							say(out, fmt.Sprintf("  ~ %s %s -> %s", d.Field, words.Or(d.Old, "none"), words.Or(d.New, "none")))
@@ -130,11 +142,15 @@ func newFirewallAdd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&build, "build", false, "allow the hosts for the builds that make the cage's image, in place of the cage")
-	cmd.Flags().StringVar(&forValue, "for", "", "keep the hosts open this long, as seconds or a duration like 20m or 1h, or good to open them for good (default for good)")
+	cmd.Flags().StringVar(&forValue, "for", "", "keep the hosts open this long, as seconds or a duration like 20m or 1h, or good to open them for good (default for good); with --secret, how long the secret stays bound, good ending it with the host")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "close a host sooner without asking")
 	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port to allow, 1-65535, repeatable (default 443)")
 	cmd.Flags().StringVar(&b.Name, "secret", "", "the name of the secret the proxy injects for these hosts, or none to take it off")
-	cmd.Flags().StringSliceVar(&b.Inject, "inject", nil, "where the secret goes: header, query or body, repeatable, or cert alone (default header)")
+	cmd.Flags().StringSliceVar(&b.Inject, "inject", nil, "where the secret goes: header, header:<name>, query or body, repeatable, or cert alone (default header)")
+	cmd.Flags().StringSliceVar(&b.Methods, "method", nil, "an HTTP method the secret may go with, repeatable (default every method)")
+	cmd.Flags().StringArrayVar(&b.Paths, "path", nil, "a path glob the secret may go to, * within a segment and ** across segments, repeatable (default every path)")
+	cmd.Flags().StringVar(&b.Username, "username", "", "the name the helpers answer beside the secret's marker (default "+config.DefaultUsername+")")
+	cmd.Flags().StringSliceVar(&b.Helper, "helper", nil, "a credential helper that hands out the secret's marker: "+strings.Join(config.Helpers, ", ")+", repeatable")
 	return cmd
 }
 
@@ -235,11 +251,16 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 			_, set := store.Value(name)
 			return !set
 		})
-		waiting, expired = waiting || waits, expired || h.Expired(now)
+		waiting = waiting || waits
+		expired = expired || h.Expired(now) || slices.ContainsFunc(h.Secrets, func(b config.Binding) bool { return b.Expired(now) })
 		fmt.Fprintln(w, strings.Join(append([]string{h.Name}, menu.Plain(menu.HostRow(h, waits, now))...), "\t"))
 	}
 	// Hand back a table that fails to write
 	if err := w.Flush(); err != nil {
+		return err
+	}
+	// Write a row per secret binding below the hosts, where any host binds one
+	if err := writeBindings(out, c, store, now); err != nil {
 		return err
 	}
 	// Leave a line between the table and the notes below it
@@ -255,6 +276,27 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 		fmt.Fprintln(out, "expired: past its end time, remove these with o3s firewall prune")
 	}
 	return nil
+}
+
+// writeBindings writes a row per secret a host binds, with its rules and its end, after a line that sets the table
+// apart.
+func writeBindings(out io.Writer, c config.Config, store secrets.Store, now time.Time) error {
+	// Write nothing where no host binds a secret
+	if !slices.ContainsFunc(c.Hosts, func(h config.Host) bool { return len(h.Secrets) > 0 }) {
+		return nil
+	}
+	fmt.Fprintln(out)
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, strings.Join(menu.BindingHeader, "\t"))
+	// Write every binding of every host, in the order the file holds them
+	for _, h := range c.Hosts {
+		// Write each binding with whether its secret holds a value
+		for _, b := range h.Secrets {
+			_, set := store.Value(b.Name)
+			fmt.Fprintln(w, strings.Join(append([]string{b.Name}, menu.Plain(menu.BindingRow(h, b, !set, now))...), "\t"))
+		}
+	}
+	return w.Flush()
 }
 
 // newFirewallPrune builds the command that takes every expired host off the allowlist, once the user agrees.
@@ -277,17 +319,15 @@ func newFirewallPrune() *cobra.Command {
 			}
 			now := time.Now()
 			out := cmd.OutOrStdout()
-			var names []string
-			// Name every expired host
-			for _, h := range c.Expired(now) {
-				names = append(names, h.Name)
-			}
+			dry := c
+			dry.Hosts = slices.Clone(c.Hosts)
+			names := dry.Prune(now)
 			// Say that the expired list is empty
 			if len(names) == 0 {
 				fmt.Fprintln(out, "No expired host")
 				return nil
 			}
-			fmt.Fprintf(out, "Removes the expired hosts %s from %s.\n", strings.Join(names, ", "), config.File)
+			fmt.Fprintf(out, "Removes the expired entries %s from %s.\n", strings.Join(names, ", "), config.File)
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "prune")
 			// Hand back an answer that fails to arrive
 			if err != nil {
@@ -314,18 +354,18 @@ func newFirewallPrune() *cobra.Command {
 // writeFirewallJSON writes the allowed hosts as one JSON document.
 func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
 	type allowedRow struct {
-		Host     string          `json:"host"`
-		Ports    []int           `json:"ports"`
-		Expires  string          `json:"expires,omitempty"`
-		Secret   string          `json:"secret,omitempty"`
-		NeededBy config.NeededBy `json:"neededBy"`
+		Host     string           `json:"host"`
+		Ports    []int            `json:"ports"`
+		Expires  string           `json:"expires,omitempty"`
+		Secrets  []config.Binding `json:"secrets,omitempty"`
+		NeededBy config.NeededBy  `json:"neededBy"`
 	}
 	doc := struct {
 		Allowed []allowedRow `json:"allowed"`
 	}{Allowed: []allowedRow{}}
 	// Take every allowed host
 	for _, h := range c.Hosts {
-		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secret: strings.Join(h.SecretNames(), ","), NeededBy: h.NeededBy})
+		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secrets: h.Secrets, NeededBy: h.NeededBy})
 	}
 	enc := json.NewEncoder(cmd.OutOrStdout())
 	enc.SetIndent("", "  ")
@@ -393,14 +433,9 @@ func allowed(h config.Host, now time.Time) string {
 		line += " for the builds"
 	}
 	var with strings.Builder
-	// Add every secret and where it goes, the client certificate standing alone
+	// Add every secret with where it goes, its rules and its end
 	for _, b := range h.Secrets {
-		// Name the client certificate apart from the sites of a request
-		if slices.Contains(b.Inject, config.Cert) {
-			fmt.Fprintf(&with, ", with %s as the client certificate", b.Name)
-			continue
-		}
-		fmt.Fprintf(&with, ", with %s in %s", b.Name, words.JoinAnd(b.Inject))
+		fmt.Fprintf(&with, ", with %s %s", b.Name, menu.BindingReading(h, b, now))
 	}
 	line += with.String()
 	// Add when a host with an end closes, or that its end has come

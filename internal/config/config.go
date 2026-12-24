@@ -147,6 +147,8 @@ type Binding struct {
 	Paths []string `json:"paths,omitempty"`
 	// Helper lists the credential helpers that hand the secret's marker to the tools in the cage.
 	Helper []string `json:"helper,omitempty"`
+	// Username is the name the helpers answer beside the marker, o3s where it is empty.
+	Username string `json:"username,omitempty"`
 	// Expires is when the binding ends, in UTC with whole seconds, and empty for a binding that ends with its host.
 	Expires string `json:"expires,omitempty"`
 }

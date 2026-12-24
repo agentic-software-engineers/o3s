@@ -79,11 +79,11 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 	var out []proxy.Secret
 	// Hand over every binding the entry holds while it lasts
 	for _, b := range h.Secrets {
-		until, _ := time.Parse(config.EndTimeLayout, b.Expires)
 		// Leave out a binding whose end has come
-		if b.Expires != "" && !now.Before(until) {
+		if b.Expired(now) {
 			continue
 		}
+		until, _ := time.Parse(config.EndTimeLayout, b.Expires)
 		value, _ := s.store.Value(b.Name)
 		sites := b.Inject
 		// Swap the secret into the header while the binding leaves its sites empty

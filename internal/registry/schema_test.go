@@ -104,7 +104,7 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 		"nothing":     {},
 		"run alone":   {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
-			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}},
+			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}, "username": fixture.HelperUser},
 			map[string]any{"name": fixture.OtherSecret},
 		})}},
 		"variables alone": {"env": []any{aVariable()}},
