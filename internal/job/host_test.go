@@ -14,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/job"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // fakeCLI writes a script that records its arguments and the folder it runs in to a file, and prints what it is given.
@@ -80,7 +81,7 @@ func TestHostBuildsTheImageFromItsFiles(t *testing.T) {
 
 // The host offers a job's proxy and DNS as proxy.sock and dns.sock in a folder of their own, each to its handler.
 func TestHostOffersTheProxyAndDNSAsSockets(t *testing.T) {
-	h := job.Host{Sockets: shortTemp(t)}
+	h := job.Host{Sockets: sockettest.Dir(t)}
 	answer := func(word string) func(context.Context, net.Conn) {
 		return func(_ context.Context, c net.Conn) { _, _ = c.Write([]byte(word)) }
 	}
@@ -94,7 +95,8 @@ func TestHostOffersTheProxyAndDNSAsSockets(t *testing.T) {
 	defer func() { _ = stop() }()
 	// Require each socket to reach its own handler
 	for _, name := range []string{"proxy", "dns"} {
-		c, err := net.Dial("unix", filepath.Join(dir, name+".sock"))
+		var d net.Dialer
+		c, err := d.DialContext(t.Context(), "unix", filepath.Join(dir, name+".sock"))
 		// Name a socket that fails to answer
 		if err != nil {
 			t.Errorf("dial %s.sock = %v", name, err)
@@ -111,7 +113,7 @@ func TestHostOffersTheProxyAndDNSAsSockets(t *testing.T) {
 
 // Stopping the sockets takes their folder away.
 func TestHostTakesTheSocketsAwayOnStop(t *testing.T) {
-	h := job.Host{Sockets: shortTemp(t)}
+	h := job.Host{Sockets: sockettest.Dir(t)}
 	dir, stop, err := h.Listen(t.Context(), func(context.Context, net.Conn) {}, func(context.Context, net.Conn) {})
 	// Stop when the sockets fail to open
 	if err != nil {
@@ -136,16 +138,4 @@ func TestHostSharesAFolderWhereItLies(t *testing.T) {
 	if err != nil || got != dir {
 		t.Errorf("Share(%s) = %q, %v, want the folder and nil", dir, got, err)
 	}
-}
-
-// shortTemp makes a folder with a path short enough for a socket inside it.
-func shortTemp(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "job")
-	// Stop when the folder stays unmade
-	if err != nil {
-		t.Fatalf("Setup: MkdirTemp = %v", err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
 }

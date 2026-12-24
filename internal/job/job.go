@@ -37,6 +37,8 @@ type Transport interface {
 	// Listen offers the proxy and DNS to a job's container as the sockets proxy.sock and dns.sock in one folder on
 	// that Docker's side, and hands back the folder with what stops offering them. Each connection goes to its handler.
 	Listen(ctx context.Context, proxy, dns relay.Handler) (string, func() error, error)
+	// Share offers a folder of the host read-only on that Docker's side, and hands back where it lies there.
+	Share(ctx context.Context, dir string) (string, error)
 }
 
 // Providers readies the providers a job's checkout names, from a cache on the host that holds each verified against
@@ -49,8 +51,9 @@ type Providers interface {
 
 // Decrypter decrypts an encrypted file of the checkout on the host with a key that stays there.
 type Decrypter interface {
-	// Decrypt decrypts the file with the key the name gives, and hands back its values by their names.
-	Decrypt(ctx context.Context, key string, file []byte) (map[string]string, error)
+	// Decrypt decrypts the file with the key the name gives, and hands back its values by their names. The file's name
+	// is its path in the checkout, whose extension names its format.
+	Decrypt(ctx context.Context, key string, name string, file []byte) (map[string]string, error)
 }
 
 // Plan is a plan a job's plan steps wrote, kept on the host between the job's two containers.
