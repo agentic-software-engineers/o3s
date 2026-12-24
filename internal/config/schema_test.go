@@ -125,6 +125,8 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		"binding end malformed":  {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Expires: "tomorrow"}}},
 		"cert as the secret":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}}}},
 		"cert beside a site":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert", "header"}}}},
+		"binding ports":          {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{fixture.Port}}}},
+		"binding port zero":      {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{0}}}},
 	}
 	// Hand every change to o3s and to the schema
 	for name, ch := range changes {

@@ -321,7 +321,7 @@ func TestSnapshotKeepsEachPhaseToItsOwnHosts(t *testing.T) {
 // so the proxy turns its marker away.
 func TestSnapshotHandsOverEveryBindingWithItsRules(t *testing.T) {
 	host := config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{
-		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.FarAheadText},
+		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Ports: []int{fixture.Port}, Expires: fixture.FarAheadText},
 		{Name: fixture.OtherSecret, Expires: fixture.LongAgoText},
 		{Name: fixture.NewSecret, Inject: []string{proxy.Query}},
 	}}
@@ -330,7 +330,7 @@ func TestSnapshotHandsOverEveryBindingWithItsRules(t *testing.T) {
 	got := service.Load(h.files, h.logger()).Secrets(config.Run, fixture.Host)
 
 	want := []proxy.Secret{
-		{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Until: fixture.FarAhead},
+		{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Ports: []int{fixture.Port}, Until: fixture.FarAhead},
 		{Name: fixture.OtherSecret, Sites: []string{proxy.Header}, Until: fixture.LongAgo},
 		{Name: fixture.NewSecret, Sites: []string{proxy.Query}},
 	}

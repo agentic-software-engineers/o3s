@@ -216,3 +216,24 @@ func TestPruneTakesAnEndedBindingOff(t *testing.T) {
 		t.Errorf("Prune() (-want +got):\n%s", diff)
 	}
 }
+
+// A binding takes ports of its host alone, each once in order, and a port its host leaves closed is turned away.
+func TestAllowHoldsABindingToPortsOfItsHost(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port, fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	_, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{fixture.OtherPort, fixture.Port, fixture.OtherPort}}}})
+	_, closed := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.OtherSecret, Ports: []int{fixture.ServerPort}}}})
+
+	// Stop when the binding is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the ports each once in order
+	if diff := cmp.Diff([]int{fixture.OtherPort, fixture.Port}, c.Hosts[0].Secrets[0].Ports); diff != "" {
+		t.Errorf("ports (-want +got):\n%s", diff)
+	}
+	// Require a port the host leaves closed turned away
+	if !errors.Is(closed, config.ErrInvalid) {
+		t.Errorf("Allow(a port the host leaves closed) = %v, want ErrInvalid", closed)
+	}
+}
