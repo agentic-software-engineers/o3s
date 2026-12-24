@@ -29,9 +29,10 @@ type credentials struct {
 }
 
 // Docker answers one action of the docker credential helper protocol: a get for a registry whose binding names docker
-// with the marker as the secret and every other get with the fixed not-found error, a store of that same marker or of
-// a stand-in for a token the registry handed back with silence and a store of any other credential with a failure that names how o3s keeps it on the host, an erase with
-// silence, as the cage keeps no credential, and a list with the registries it answers.
+// with the marker as the secret and every other get with the fixed not-found error, a store of that same marker or of a
+// stand-in for a token the registry handed back with silence and a store of any other credential with a failure that
+// names how o3s keeps it on the host, an erase with silence, as the cage keeps no credential, and a list with the
+// registries it answers.
 func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 	// Carry out the action the protocol names
 	switch action {
