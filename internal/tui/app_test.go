@@ -673,8 +673,8 @@ func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 
 	_, err := Run(t.Context(), cfg)
 
-	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
-	if err != nil || !strings.Contains(stripped(out.String()), "o3s") {
+	// Require a clean leave on ctrl+c from the input, the frame drawn to the output with the trail every screen shows
+	if err != nil || !strings.Contains(stripped(out.String()), home) {
 		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
 	}
 }
