@@ -62,9 +62,9 @@ func TestTheFirewallShowsASignInByItsState(t *testing.T) {
 	if diff := cmp.Diff([]status.Word{status.SignedIn, status.Off}, states); diff != "" {
 		t.Errorf("binding states (-want +got):\n%s", diff)
 	}
-	// Require the host's secrets to wait for no value
-	if got := q.Tabs[0].Options[1].Columns[2].State; got == status.Waiting {
-		t.Errorf("host's secrets = %q, want no waiting", got)
+	// Require the host that binds sign-ins alone to show no value's state
+	if got := q.Tabs[0].Options[1].Columns[2].State; got != "" {
+		t.Errorf("host's secrets = %q, want no value's state", got)
 	}
 }
 

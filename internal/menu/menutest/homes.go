@@ -92,9 +92,9 @@ func full() menu.Home {
 		Now:    fixture.Now,
 		Hosts: []config.Host{
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}, {Name: fixture.SignIn, Inject: []string{"header"}}, {Name: fixture.VerifiedSignIn, Inject: []string{"header"}}}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
+			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.VerifiedSignIn, Inject: []string{"header"}}}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
 		Secrets:   secrets(),
 		SignIns:   signIns(),
