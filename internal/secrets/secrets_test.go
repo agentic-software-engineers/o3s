@@ -248,15 +248,31 @@ func TestFilledListsTheNamesThatHoldAValue(t *testing.T) {
 	}
 }
 
-// The list beside a home's allowlist names every secret that holds a value, one per line, and none of the values.
+// The list beside a home's allowlist names every bound secret that holds a value, one per line, and none of the
+// values.
 func TestWriteFilledNamesTheSecretsWithoutTheirValues(t *testing.T) {
 	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=%s\n%s=\n", fixture.Secret, fixture.SecretValue, fixture.NewSecret)))
 	home := t.TempDir()
 
-	err := secrets.WriteFilled(home, s)
+	err := secrets.WriteFilled(home, s, []string{fixture.Secret, fixture.NewSecret})
 
 	data, _ := os.ReadFile(filepath.Join(home, secrets.FilledFile))
 	// Require the name that holds a value alone, without its value
+	if err != nil || string(data) != fixture.Secret+"\n" {
+		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, fixture.Secret+"\n")
+	}
+}
+
+// A secret that holds a value stays off the list where the home binds it nowhere, so the cage learns nothing of the
+// secrets other homes use.
+func TestWriteFilledLeavesOutTheSecretsTheHomeLeavesUnbound(t *testing.T) {
+	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=%s\n%s=%s\n", fixture.Secret, fixture.SecretValue, fixture.OtherSecret, fixture.SecretValue)))
+	home := t.TempDir()
+
+	err := secrets.WriteFilled(home, s, []string{fixture.Secret})
+
+	data, _ := os.ReadFile(filepath.Join(home, secrets.FilledFile))
+	// Require the bound name alone
 	if err != nil || string(data) != fixture.Secret+"\n" {
 		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, fixture.Secret+"\n")
 	}
@@ -271,7 +287,7 @@ func TestWriteFilledEmptiesTheListOnceNoSecretHoldsAValue(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	err := secrets.WriteFilled(home, secrets.Store{})
+	err := secrets.WriteFilled(home, secrets.Store{}, []string{fixture.Secret})
 
 	data, readErr := os.ReadFile(path)
 	// Require an empty list in place
