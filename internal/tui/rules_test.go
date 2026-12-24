@@ -30,8 +30,7 @@ var instant = map[string]string{
 // Fixing one removes its entry, and a new break fails the test.
 var knownBreaks = map[string]string{
 	"review: confirm in place of the review":                                "owned by #817",
-	"state: ● without its word: init / dev":                                 "the init checklist marks a need by color alone, which #817 moves onto the shared state",
-	"state: ● without its word: init / o3s":                                 "the init checklist marks a need by color alone, which #817 moves onto the shared state",
+	"state: ● without its word: init":                                       "the init checklist marks a need by color alone, which #817 moves onto the shared state",
 	"unreviewed: o3s init --dangerously-skip-vm --name dev --start-at-boot": "owned by #817",
 }
 
