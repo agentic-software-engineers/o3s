@@ -220,8 +220,13 @@ func firewallPlan(_ Home, a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
+	if picked[0] == prune || a.get("action") == remove {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user declines
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	var cmds []Command

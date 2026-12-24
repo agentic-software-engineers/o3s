@@ -135,8 +135,13 @@ func secretPlan(a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal on the check every removal shares
+	if a.get("action") == remove {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user steps back
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	value := a.get("value")

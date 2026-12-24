@@ -313,12 +313,18 @@ func featurePlan(h Home, a Answers) []Command {
 	if tab == installedTab && picked[0] == Order && len(picked) > 1 {
 		return orderPlan(h, picked[2:])
 	}
+	added, removed := changes(h, picked)
 	// Stay idle where the marks leave the features as they are
-	if added, removed := changes(h, picked); tab == discoverTab && len(added) == 0 && len(removed) == 0 {
+	if tab == discoverTab && len(added) == 0 && len(removed) == 0 {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
+	if a.get("action") == remove || tab == discoverTab && len(added) == 0 {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user steps back
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	// Add the store the user typed

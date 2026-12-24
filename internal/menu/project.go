@@ -61,7 +61,7 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 }
 
 // projectRemoval names the project and the folder that goes. The folder holds every uncommitted change, so the
-// removal asks for the project's name typed back.
+// removal asks for the project's name typed back, the name its plan takes it on.
 func projectRemoval(p string) Question {
 	rows := []Row{{Label: "Project", Value: fullName(p)}, {Label: "Folder", Value: project.Dir + "/" + p}}
 	return removal("Remove "+fullName(p)+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, "deletes the folder", fullName(p))
@@ -150,7 +150,7 @@ func projectPlan(h Home, a Answers) []Command {
 		return append(cmds, Command{Args: append([]string{"project", verb}, strings.Fields(a.get("repos"))...)})
 	}
 	// Leave the project where the user steps back or types another name back
-	if !removes(a, projectRemoval(picked[0])) {
+	if !removes(a, fullName(picked[0])) {
 		return nil
 	}
 	return []Command{{Args: []string{"project", "rm", picked[0], "--yes"}}}

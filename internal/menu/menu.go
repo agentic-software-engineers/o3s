@@ -511,14 +511,15 @@ func removal(title, about string, rows []Row, note, lost string) Question {
 	return review(title, about, rows, Action{Verb: "Remove", Note: note, Typed: lost})
 }
 
-// removes reports whether the user took a removal: its action, and the name typed back where the removal loses data.
-func removes(a Answers, q Question) bool {
+// removes reports whether the user took a removal: its action, and where the removal loses data, lost, the name of
+// what goes, typed back. Every removal's plan asks it, with the same lost its review names.
+func removes(a Answers, lost string) bool {
 	v := a.all(ReviewKey)
 	// Take a removal that loses nothing on its action alone
-	if q.Action.Typed == "" {
+	if lost == "" {
 		return confirmed(a)
 	}
-	return confirmed(a) && len(v) > 1 && strings.TrimSpace(v[1]) == q.Action.Typed
+	return confirmed(a) && len(v) > 1 && strings.TrimSpace(v[1]) == lost
 }
 
 // review shows the values a change takes on their rows below the question it asks and the sentence that says what
