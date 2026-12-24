@@ -3,7 +3,7 @@
 …A256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ / Remove
 
 Remove SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ?
-The cage stops signing with it. The key stays in your agent.
+The home stops using it. The key itself stays where it is.
 
   Key            SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ
   Destinations   none

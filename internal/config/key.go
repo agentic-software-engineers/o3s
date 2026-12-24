@@ -13,20 +13,34 @@ import (
 // ErrUnknownKey marks a key the home binds nowhere.
 var ErrUnknownKey = errors.New("unknown key")
 
-// Key is a key in the user's SSH agent that the cage may sign with, bound to the destinations it logs in to and the
-// signature namespaces it signs in.
+// KeyKind is the kind of a key the home holds.
+type KeyKind string
+
+// The kinds of key a home holds.
+const (
+	// KeySSH is a key in the user's SSH agent that the cage signs with.
+	KeySSH KeyKind = "ssh"
+	// KeyAge is an age key on this machine that decrypts the home's secrets.
+	KeyAge KeyKind = "age"
+)
+
+// Key is a key the home holds. An SSH key is bound to the destinations it logs in to and the signature namespaces it
+// signs in.
 type Key struct {
-	// Name is the key's comment or its SHA256 fingerprint in the user's agent.
+	// Name is the key's name. An SSH key goes by its comment or its SHA256 fingerprint in the user's agent.
 	Name string `json:"name"`
+	// Kind is the key's kind, ssh or age.
+	Kind KeyKind `json:"kind"`
 	// Destinations are the hosts the key logs in to, each by the name the host's known_hosts files list it under.
 	Destinations []string `json:"destinations,omitempty"`
 	// Namespaces are the signature namespaces the key signs in, such as git for commits.
 	Namespaces []string `json:"namespaces,omitempty"`
 }
 
-// Binding names a key and what to bind it to.
+// Binding names a key, its kind and what to bind it to.
 type Binding struct {
 	Name         string
+	Kind         KeyKind
 	Destinations []string
 	Namespaces   []string
 }
@@ -64,15 +78,27 @@ func CheckNamespace(ns string) error {
 	return nil
 }
 
-// checkKey holds a key's name, destinations and namespaces to their forms.
+// checkKey holds a key's name, kind, destinations and namespaces to their forms.
 func checkKey(k Key) error {
 	// Turn away a key without a name
 	if strings.TrimSpace(k.Name) == "" {
 		return fmt.Errorf("%w key: name it by its comment or its SHA256 fingerprint", ErrInvalid)
 	}
-	// Turn away a key bound to nothing
-	if len(k.Destinations) == 0 && len(k.Namespaces) == 0 {
-		return fmt.Errorf("%w key %s: bind it to a host with --host or a namespace with --sign", ErrInvalid, k.Name)
+	// Hold each kind to what it binds
+	switch k.Kind {
+	case KeyAge:
+		// Turn away an age key bound to a host or a namespace
+		if len(k.Destinations) > 0 || len(k.Namespaces) > 0 {
+			return fmt.Errorf("%w key %s: it is an age key, and hosts and namespaces bind SSH keys alone", ErrInvalid, k.Name)
+		}
+		return nil
+	case KeySSH:
+		// Turn away an SSH key bound to nothing
+		if len(k.Destinations) == 0 && len(k.Namespaces) == 0 {
+			return fmt.Errorf("%w key %s: bind it to a host with --host or a namespace with --sign", ErrInvalid, k.Name)
+		}
+	default:
+		return fmt.Errorf("%w key %s: name its kind, ssh or age", ErrInvalid, k.Name)
 	}
 	// Check every destination
 	for _, d := range k.Destinations {
@@ -92,13 +118,17 @@ func checkKey(k Key) error {
 }
 
 // BindKey binds a key to more destinations and namespaces, adding the key where the home lacks it, and reports
-// whether the key is new.
+// whether the key is new. A known key keeps its kind.
 func (c *Config) BindKey(b Binding) (bool, error) {
-	k, added := Key{Name: b.Name}, true
+	k, added := Key{Name: b.Name, Kind: b.Kind}, true
 	i := slices.IndexFunc(c.Keys, func(k Key) bool { return k.Name == b.Name })
 	// Start from the key the home binds already
 	if i >= 0 {
 		k, added = c.Keys[i], false
+	}
+	// Turn away a binding of another kind than the key's
+	if k.Kind != b.Kind {
+		return false, fmt.Errorf("%w key %s: it is an %s key, and the binding is for an %s key", ErrInvalid, k.Name, k.Kind, b.Kind)
 	}
 	k.Destinations = merged(k.Destinations, b.Destinations)
 	k.Namespaces = merged(k.Namespaces, b.Namespaces)
@@ -141,4 +171,17 @@ func (c *Config) FindKey(name string) (Key, bool) {
 		return Key{}, false
 	}
 	return c.Keys[i], true
+}
+
+// KeysOfKind lists the keys of one kind, in their order.
+func KeysOfKind(keys []Key, kind KeyKind) []Key {
+	var out []Key
+	// Keep every key of the kind
+	for _, k := range keys {
+		// Take a key of the kind asked for
+		if k.Kind == kind {
+			out = append(out, k)
+		}
+	}
+	return out
 }

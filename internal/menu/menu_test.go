@@ -109,7 +109,7 @@ func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
 		{Value: "cage", Note: "VM, stack and cage", State: status.Running},
 		{Value: "feature", Note: "tools in the cage · 0 installed"},
 		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
-		{Value: "key", Note: "SSH keys the cage signs with · 0 bound"},
+		{Value: "key", Note: "Keys the home holds · 0 bound"},
 		{Value: "project", Note: "repositories in the workspace · 1"},
 		{Value: "secret", Note: "values the proxy injects · 1 set · 1 waiting"},
 		{Value: "update", Note: "the cli, the stack and the features"},

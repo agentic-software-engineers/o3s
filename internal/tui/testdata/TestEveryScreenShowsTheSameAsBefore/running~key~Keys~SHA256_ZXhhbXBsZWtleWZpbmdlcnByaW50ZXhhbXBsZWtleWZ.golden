@@ -3,6 +3,7 @@
 … key / SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ
 
 SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ
+  Kind           ssh
   Agent          ✗ missing
   Destinations   none
   Namespaces     git
@@ -11,7 +12,6 @@ SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ
 ❯ Open a window…
   Remove
   Back
-
 
 
 

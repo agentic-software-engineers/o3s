@@ -2,6 +2,7 @@ package menu
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,12 +37,13 @@ type KeyWindow struct {
 }
 
 // KeyHeader labels a key's row, piped and in the key view.
-var KeyHeader = []string{"NAME", "AGENT", "DESTINATIONS", "NAMESPACES", "OPEN"}
+var KeyHeader = []string{"NAME", "KIND", "AGENT", "DESTINATIONS", "NAMESPACES", "OPEN"}
 
-// KeyRow is how a key shows in a row, piped or in the key view: whether an agent holds it, the destinations it logs in
-// to, the namespaces it signs in, and the windows open for it.
+// KeyRow is how a key shows in a row, piped or in the key view: its kind, whether an agent holds it, the destinations
+// it logs in to, the namespaces it signs in, and the windows open for it.
 func KeyRow(k BoundKey, now time.Time) []Cell {
 	return []Cell{
+		{Value: string(k.Kind)},
 		{State: k.Agent},
 		{Value: words.Or(strings.Join(k.Destinations, ", "), none)},
 		{Value: words.Or(strings.Join(k.Namespaces, ", "), none)},
@@ -59,9 +61,9 @@ func openWindows(open []KeyWindow, now time.Time) string {
 	return strings.Join(out, ", ")
 }
 
-// keyView shows the keys the cage signs with, each with its agent, destinations, namespaces and open windows.
+// keyView shows the keys the home holds, each with its kind, agent, destinations, namespaces and open windows.
 func keyView(h Home) Question {
-	t := Tab{Name: "Keys", About: "Keys in your SSH agent the cage signs with. They stay on this machine.", Header: KeyHeader, Options: []Option{{Value: add, Label: "+ Bind a key…"}}}
+	t := Tab{Name: "Keys", About: "Keys the home holds. They stay on this machine.", Header: KeyHeader, Options: []Option{{Value: add, Label: "+ Bind a key…"}}}
 	// Show every key with its state and its windows
 	for _, k := range h.Keys {
 		t.Options = append(t.Options, Option{Value: k.Name, Columns: KeyRow(k, h.Now)})
@@ -88,12 +90,18 @@ func keyDialog(h Home, a Answers) (Question, bool) {
 	// Show the key's facts and what the user can do with it
 	if !a.has("action") {
 		facts := []Fact{
+			{Label: "Kind", Value: string(k.Kind)},
 			{Label: "Agent", State: k.Agent},
 			{Label: "Destinations", Value: words.Or(strings.Join(k.Destinations, ", "), none)},
 			{Label: "Namespaces", Value: words.Or(strings.Join(k.Namespaces, ", "), none)},
 			{Label: "Open", Value: words.Or(openWindows(k.Open, h.Now), none)},
 		}
-		return detail(k.Name, facts, Option{Value: openWindow, Label: "Open a window…"}, Option{Value: remove, Label: "Remove"}), false
+		actions := []Option{{Value: remove, Label: "Remove"}}
+		// Offer a window for an SSH key, which signs in them
+		if k.Kind == config.KeySSH {
+			actions = slices.Insert(actions, 0, Option{Value: openWindow, Label: "Open a window…"})
+		}
+		return detail(k.Name, facts, actions...), false
 	}
 	// Follow what the user chose
 	switch a.get("action") {
@@ -101,7 +109,7 @@ func keyDialog(h Home, a Answers) (Question, bool) {
 		return openDialog(k, a)
 	case remove:
 		rows := []Row{{Label: "Key", Value: k.Name}, {Label: "Destinations", Value: words.Or(words.JoinAnd(k.Destinations), none)}, {Label: "Namespaces", Value: words.Or(words.JoinAnd(k.Namespaces), none)}}
-		return ask(a, removal("Remove "+k.Name+"?", "The cage stops signing with it. The key stays in your agent.", rows, "takes the key off the home", ""))
+		return ask(a, removal("Remove "+k.Name+"?", "The home stops using it. The key itself stays where it is.", rows, "takes the key off the home", ""))
 	}
 	return Question{}, true
 }

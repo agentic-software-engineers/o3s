@@ -33,10 +33,10 @@ const reportWait = time.Second
 // errNoUserAgent reports a shell whose SSH agent stays out of reach.
 var errNoUserAgent = errors.New("no SSH agent in this shell, start one or connect with ssh -A, then add the key with ssh-add")
 
-// newKey builds the commands that show, bind, open and take off the SSH keys the cage signs with.
+// newKey builds the commands that show, bind, open and take off the keys the home holds.
 func newKey() *cobra.Command {
 	var asJSON bool
-	k := group("key", "Show, bind, open or remove the SSH keys the cage signs with", func(cmd *cobra.Command) error {
+	k := group("key", "Show, bind, open or remove the keys the home holds", func(cmd *cobra.Command) error {
 		return showKeys(cmd, asJSON)
 	})
 	k.Flags().BoolVar(&asJSON, "json", false, "write the keys as JSON")
@@ -47,7 +47,7 @@ func newKey() *cobra.Command {
 // newKeyAdd builds the command that binds a key in the user's agent to the hosts it logs in to and the namespaces it
 // signs in.
 func newKeyAdd() *cobra.Command {
-	var b config.Binding
+	b := config.Binding{Kind: config.KeySSH}
 	cmd := &cobra.Command{
 		Use:   "add <name>",
 		Short: "Bind a key in your SSH agent, by its comment or SHA256 fingerprint, to hosts and namespaces",
@@ -57,6 +57,10 @@ func newKeyAdd() *cobra.Command {
 			// Turn away a key bound to nothing
 			if len(b.Destinations) == 0 && len(b.Namespaces) == 0 {
 				return fmt.Errorf("%w: bind %s to a host with --host or a namespace with --sign", ErrUsage, b.Name)
+			}
+			// Turn away a key of another kind under the name
+			if err := sshKey(b.Name, "--host and --sign bind"); err != nil {
+				return err
 			}
 			// Turn away a key the user's agent lacks, or a comment several of its keys share
 			if err := inUserAgent(cmd.Context(), b.Name); err != nil {
@@ -93,8 +97,27 @@ func newKeyAdd() *cobra.Command {
 	return cmd
 }
 
-// reach says where a key logs in and what it signs.
+// sshKey turns away a name the home holds an age key under, naming what binds SSH keys alone.
+func sshKey(name, what string) error {
+	c, err := homeConfig()
+	// Hand back a home that fails to load
+	if err != nil {
+		return err
+	}
+	k, ok := c.FindKey(name)
+	// Name the age key the action leaves alone
+	if ok && k.Kind != config.KeySSH {
+		return fmt.Errorf("%s is an %s key, and %s SSH keys alone", name, k.Kind, what)
+	}
+	return nil
+}
+
+// reach says where a key logs in and what it signs, or names its kind for a key other than an SSH key.
 func reach(k config.Key) string {
+	// Name a key that binds no hosts or namespaces by its kind
+	if k.Kind != config.KeySSH {
+		return "an " + string(k.Kind) + " key"
+	}
 	var parts []string
 	// Name the hosts the key logs in to
 	if len(k.Destinations) > 0 {
@@ -156,7 +179,7 @@ func newKeyRm() *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
 		Use:   "rm <name>",
-		Short: "Take a key off the home, leaving it in your SSH agent",
+		Short: "Take a key off the home, leaving the key itself where it is",
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
@@ -207,6 +230,10 @@ func newKeyOpen() *cobra.Command {
 			// Turn away a window toward both a host and a namespace, or neither
 			if (host == "") == (ns == "") {
 				return fmt.Errorf("%w: open %s toward one host with --host or in one namespace with --sign", ErrUsage, args[0])
+			}
+			// Turn away a key of another kind under the name
+			if err := sshKey(args[0], "windows open for"); err != nil {
+				return err
 			}
 			span, err := parseFor(forValue)
 			// Hand back a span that fails to read

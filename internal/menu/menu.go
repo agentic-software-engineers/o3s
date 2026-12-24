@@ -379,7 +379,7 @@ func mainMenu(h Home) Question {
 		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
-		{Value: "key", Note: fmt.Sprintf("SSH keys the cage signs with · %d bound", len(h.Keys))},
+		{Value: "key", Note: fmt.Sprintf("Keys the home holds · %d bound", len(h.Keys))},
 		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
 		{Value: "secret", Note: "values the proxy injects · " + secretCounts(h.Secrets)},
 		{Value: "update", Note: "the cli, the stack and the features"},

@@ -99,9 +99,10 @@ type session struct {
 	broken bool
 }
 
-// bound finds the binding the home holds for a key the user's agent lists, by its fingerprint or its comment.
+// bound finds the binding the home holds for a key the user's agent lists, by its fingerprint or its comment, among
+// the home's SSH keys.
 func (s *Server) bound(k *agent.Key, fingerprint string) (config.Key, bool) {
-	keys := s.o.Keys()
+	keys := config.KeysOfKind(s.o.Keys(), config.KeySSH)
 	i := slices.IndexFunc(keys, func(b config.Key) bool { return b.Name == fingerprint })
 	// Fall back on the comment where no binding names the fingerprint
 	if i < 0 {

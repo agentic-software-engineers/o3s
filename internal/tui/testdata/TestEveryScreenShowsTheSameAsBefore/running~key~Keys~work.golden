@@ -3,6 +3,7 @@
 home / key / work
 
 work
+  Kind           ssh
   Agent          ✓ ready
   Destinations   remote.example
   Namespaces     git
@@ -11,7 +12,6 @@ work
 ❯ Open a window…
   Remove
   Back
-
 
 
 

@@ -94,13 +94,13 @@ func handleKeys(mux *http.ServeMux, version string, k Keys) {
 	})
 }
 
-// states are the keys the home binds, each with whether an agent holds it and its open windows.
+// states are the SSH keys the home binds, each with whether an agent holds it and its open windows.
 func (k Keys) states(ctx context.Context) []KeyState {
 	held := k.Agents.Names(ctx)
 	open := k.Windows.List()
 	out := []KeyState{}
 	// Tell each key's state
-	for _, key := range k.Bound() {
+	for _, key := range config.KeysOfKind(k.Bound(), config.KeySSH) {
 		s := KeyState{Key: key, Held: held[key.Name], Windows: []sshagent.Open{}}
 		// Take the windows open for the key
 		for _, o := range open {
@@ -125,12 +125,13 @@ func (k Keys) open(o opening) (sshagent.Open, int, error) {
 	if (o.Destination == "") == (o.Namespace == "") {
 		return sshagent.Open{}, http.StatusBadRequest, fmt.Errorf("%w: a window opens toward one destination or in one namespace", approval.ErrInvalid)
 	}
-	i := slices.IndexFunc(k.Bound(), func(b config.Key) bool { return b.Name == o.Key })
-	// Turn away a key the home binds nowhere
+	bound := config.KeysOfKind(k.Bound(), config.KeySSH)
+	i := slices.IndexFunc(bound, func(b config.Key) bool { return b.Name == o.Key })
+	// Turn away a key the home binds nowhere among its SSH keys
 	if i < 0 {
 		return sshagent.Open{}, http.StatusNotFound, fmt.Errorf("%w %s", config.ErrUnknownKey, o.Key)
 	}
-	b := k.Bound()[i]
+	b := bound[i]
 	// Turn away a destination or namespace the binding leaves out
 	if o.Destination != "" && !slices.Contains(b.Destinations, o.Destination) || o.Namespace != "" && !slices.Contains(b.Namespaces, o.Namespace) {
 		return sshagent.Open{}, http.StatusUnprocessableEntity, fmt.Errorf("%s %s: %w, bind it with o3s key add", o.Key, strings.TrimSpace(o.Destination+" "+o.Namespace), ErrOutsideBinding)
