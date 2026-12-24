@@ -109,6 +109,7 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 		"nothing":          {},
 		"sign-ins":         {"oauth": []any{aSignIn()}, "run": []any{aHost()}},
 		"verified sign-in": {"oauth": []any{with(aSignIn(), "standins", false)}},
+		"revoked sign-in":  {"oauth": []any{with(aSignIn(), "revoke", fixture.RevokeEndpoint)}},
 		"run alone":        {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
 			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}, "username": fixture.HelperUser},
@@ -169,6 +170,7 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"sign-in token on its own port":   {"oauth": []any{with(aSignIn(), "token", "https://"+fixture.Host+":8443"+fixture.EndpointPath)}},
 		"sign-in stand-ins as text":       {"oauth": []any{with(aSignIn(), "standins", "no")}},
 		"sign-in passing tokens through":  {"oauth": []any{with(aSignIn(), "passthrough", true)}},
+		"sign-in revoked over plain HTTP": {"oauth": []any{with(aSignIn(), "revoke", "http://"+fixture.Host+"/oauth/revoke")}},
 	}
 	// Check every metadata against the schema
 	for name, o3s := range metadata {

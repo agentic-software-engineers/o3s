@@ -416,14 +416,21 @@ func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
 func TestTheSchemaAgreesOnSignIns(t *testing.T) {
 	schema := theShippedSchema(t)
 	entries := map[string]string{
-		"a sign-in":            fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
-		"lowercase name":       fmt.Sprintf(`{"name": "example_signin", "token": %q, "neededBy": [%q]}`, fixture.TokenEndpoint, fixture.Feature),
-		"plain HTTP":           fmt.Sprintf(`{"name": %q, "token": "http://%s%s", "neededBy": [%q]}`, fixture.SignIn, fixture.Host, fixture.EndpointPath, fixture.Feature),
-		"token with a query":   fmt.Sprintf(`{"name": %q, "token": "%s?grant=code", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
-		"without who needs it": fmt.Sprintf(`{"name": %q, "token": %q}`, fixture.SignIn, fixture.TokenEndpoint),
-		"nobody needs it":      fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": []}`, fixture.SignIn, fixture.TokenEndpoint),
-		"with a description":   fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q], "description": "Sign-in"}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
-		"without a token":      fmt.Sprintf(`{"name": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.Feature),
+		"a sign-in":             fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"lowercase name":        fmt.Sprintf(`{"name": "example_signin", "token": %q, "neededBy": [%q]}`, fixture.TokenEndpoint, fixture.Feature),
+		"plain HTTP":            fmt.Sprintf(`{"name": %q, "token": "http://%s%s", "neededBy": [%q]}`, fixture.SignIn, fixture.Host, fixture.EndpointPath, fixture.Feature),
+		"token with a query":    fmt.Sprintf(`{"name": %q, "token": "%s?grant=code", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"without who needs it":  fmt.Sprintf(`{"name": %q, "token": %q}`, fixture.SignIn, fixture.TokenEndpoint),
+		"nobody needs it":       fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": []}`, fixture.SignIn, fixture.TokenEndpoint),
+		"with a description":    fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q], "description": "Sign-in"}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"without a token":       fmt.Sprintf(`{"name": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.Feature),
+		"token on its own port": fmt.Sprintf(`{"name": %q, "token": "https://%s:8443%s", "neededBy": [%q]}`, fixture.SignIn, fixture.Host, fixture.EndpointPath, fixture.Feature),
+		"verified":              fmt.Sprintf(`{"name": %q, "token": %q, "standins": false, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"passing through":       fmt.Sprintf(`{"name": %q, "token": %q, "passthrough": true, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"stand-ins as text":     fmt.Sprintf(`{"name": %q, "token": %q, "standins": "no", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"passthrough as text":   fmt.Sprintf(`{"name": %q, "token": %q, "passthrough": "yes", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"revoked":               fmt.Sprintf(`{"name": %q, "token": %q, "revoke": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.Feature),
+		"revoked with a query":  fmt.Sprintf(`{"name": %q, "token": %q, "revoke": "%s?token=x", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.Feature),
 	}
 	// Hand every sign-in to o3s and to the schema
 	for name, entry := range entries {

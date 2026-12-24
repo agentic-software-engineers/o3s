@@ -75,7 +75,7 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
 		},
 		Env:   []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
-		OAuth: []registry.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint}, {Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false)}},
+		OAuth: []registry.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint}, {Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false)}},
 	}}
 	// Report metadata that differs from the published one
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -100,10 +100,10 @@ var aTool = fmt.Sprintf(`{
       "build": [{"name": %q, "ports": [%d], "description": "Releases"}],
       "run": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q], "methods": [%q], "paths": [%q], "helper": [%q]}], "description": "API"}],
       "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}],
-      "oauth": [{"name": %q, "token": %q, "description": "Sign-in"}, {"name": %q, "token": %q, "standins": false, "description": "Sign-in that checks its tokens"}]
+      "oauth": [{"name": %q, "token": %q, "revoke": %q, "description": "Sign-in"}, {"name": %q, "token": %q, "standins": false, "description": "Sign-in that checks its tokens"}]
     }
   }
-}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper, fixture.SignIn, fixture.TokenEndpoint, fixture.VerifiedSignIn, fixture.TokenEndpoint)
+}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.VerifiedSignIn, fixture.TokenEndpoint)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.

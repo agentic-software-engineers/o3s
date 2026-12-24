@@ -67,6 +67,7 @@
     {
       "name": "EXAMPLE_SIGNIN",
       "token": "https://example.com/oauth/token",
+      "revoke": "https://example.com/oauth/revoke",
       "neededBy": ["tool"]
     },
     {

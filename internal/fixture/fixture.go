@@ -237,12 +237,24 @@ const (
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
+	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
+	SignedToken = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.c2lnbmF0dXJlLW9mLXRoZS1pc3N1ZXI"
+	// SignedTokenParts is the header and the claims of SignedToken, which its stand-in keeps.
+	SignedTokenParts = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ."
+	// PrefixedToken is a token whose kind its first segments name, which a tool checks with its length.
+	PrefixedToken = "ex-tok01-Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_"
+	// TokenPrefix is the kind PrefixedToken's first segments name.
+	TokenPrefix = "ex-tok01-"
 	// SignIn is a sign-in whose tokens the proxy keeps on the host.
 	SignIn = "EXAMPLE_SIGNIN"
 	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
 	VerifiedSignIn = "VERIFIED_SIGNIN"
 	// TokenEndpoint is the address a sign-in's tokens come from.
 	TokenEndpoint = "https://" + Host + EndpointPath
+	// RevokeEndpoint is the address a sign-in's tokens are revoked at.
+	RevokeEndpoint = "https://" + Host + "/oauth/revoke"
 	// EndpointPath is the path of TokenEndpoint.
 	EndpointPath = "/oauth/token"
 )
@@ -552,9 +564,13 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"STAND_IN":                   StandIn,
+		"SIGNED_TOKEN":               SignedToken,
+		"PREFIXED_TOKEN":             PrefixedToken,
 		"SIGN_IN":                    SignIn,
 		"VERIFIED_SIGN_IN":           VerifiedSignIn,
 		"TOKEN_ENDPOINT":             TokenEndpoint,
+		"REVOKE_ENDPOINT":            RevokeEndpoint,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,

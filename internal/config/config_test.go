@@ -30,7 +30,7 @@ func anUnorderedConfig() config.Config {
 		},
 		OAuth: []config.OAuth{
 			{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{fixture.Feature}},
-			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, NeededBy: []string{fixture.Feature}},
+			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, NeededBy: []string{fixture.Feature}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 	}

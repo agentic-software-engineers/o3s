@@ -51,15 +51,16 @@ func TestNeedOAuthSharesOneEntry(t *testing.T) {
 // A sign-in that breaks a rule of its fields, or names another token endpoint under a name in use, is turned away.
 func TestNeedOAuthTurnsAwayASignInOutsideTheRules(t *testing.T) {
 	entries := map[string]config.OAuth{
-		"lowercase name":        {Name: "example_signin", Token: fixture.TokenEndpoint},
-		"empty name":            {Token: fixture.TokenEndpoint},
-		"plain HTTP":            {Name: fixture.SignIn, Token: "http://" + fixture.Host + fixture.EndpointPath},
-		"token with a query":    {Name: fixture.SignIn, Token: fixture.TokenEndpoint + "?grant=code"},
-		"token with a fragment": {Name: fixture.SignIn, Token: fixture.TokenEndpoint + "#top"},
-		"token with a user":     {Name: fixture.SignIn, Token: "https://user@" + fixture.Host + fixture.EndpointPath},
-		"token without a host":  {Name: fixture.SignIn, Token: "https://" + fixture.EndpointPath},
-		"token on its own port": {Name: fixture.SignIn, Token: "https://" + fixture.Host + ":8443" + fixture.EndpointPath},
-		"other token, one name": {Name: fixture.SignIn, Token: "https://" + fixture.OtherHost + fixture.EndpointPath},
+		"lowercase name":         {Name: "example_signin", Token: fixture.TokenEndpoint},
+		"empty name":             {Token: fixture.TokenEndpoint},
+		"plain HTTP":             {Name: fixture.SignIn, Token: "http://" + fixture.Host + fixture.EndpointPath},
+		"token with a query":     {Name: fixture.SignIn, Token: fixture.TokenEndpoint + "?grant=code"},
+		"token with a fragment":  {Name: fixture.SignIn, Token: fixture.TokenEndpoint + "#top"},
+		"token with a user":      {Name: fixture.SignIn, Token: "https://user@" + fixture.Host + fixture.EndpointPath},
+		"token without a host":   {Name: fixture.SignIn, Token: "https://" + fixture.EndpointPath},
+		"token on its own port":  {Name: fixture.SignIn, Token: "https://" + fixture.Host + ":8443" + fixture.EndpointPath},
+		"revoke over plain HTTP": {Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: "http://" + fixture.Host + "/oauth/revoke"},
+		"other token, one name":  {Name: fixture.SignIn, Token: "https://" + fixture.OtherHost + fixture.EndpointPath},
 	}
 	// Hand every sign-in to settings that hold the fixture's sign-in
 	for name, o := range entries {
