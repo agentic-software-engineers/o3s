@@ -10,12 +10,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // File is the name of the secrets file.
 const File = "secrets.env"
+
+// FilledFile is the name of the list in a home's folder, beside its allowlist, that names the secrets holding a value,
+// one per line, so the cage exports a marker for those alone.
+const FilledFile = "secrets.filled"
 
 var (
 	// ErrInvalid marks a name or value the proxy would refuse.
@@ -83,6 +88,30 @@ func (s Store) Names() []string {
 	}
 	slices.Sort(names)
 	return names
+}
+
+// Filled lists every name that holds a value, sorted.
+func (s Store) Filled() []string {
+	return slices.DeleteFunc(s.Names(), func(name string) bool {
+		_, ok := s.Value(name)
+		return !ok
+	})
+}
+
+// WriteFilled keeps the list of the secrets that hold a value in a home's folder, names alone, and leaves a list that
+// already reads so as it is.
+func WriteFilled(home string, s Store) error {
+	var list strings.Builder
+	// Name every secret that holds a value on a line of its own
+	for _, name := range s.Filled() {
+		list.WriteString(name + "\n")
+	}
+	path := filepath.Join(home, FilledFile)
+	// Keep a list that already reads so, so the home's watchers see no change
+	if held, err := os.ReadFile(path); err == nil && string(held) == list.String() {
+		return nil
+	}
+	return atomicfile.Write(path, []byte(list.String()), 0o644)
 }
 
 // Set stores a secret so it outranks every older value, and reports whether it replaced one.

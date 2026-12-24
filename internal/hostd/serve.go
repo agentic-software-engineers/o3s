@@ -49,10 +49,11 @@ var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Sec
 
 // Serve runs the home's host process until the context ends or a shutdown arrives: it holds the home, makes the proxy's
 // CA where the machine lacks one, as on the first start of a home moved from the browser, serves the cage's
-// connections from the home's files, pushes those files into the home's VM on every change where the options ask for
-// it, and answers on the control socket once every socket of the cage and the builds listens. Its first start since
-// the machine booted brings the home up then, where the options ask for it. It holds the home's approval queue, whose
-// every answer lands in the audit beside the service's decisions.
+// connections from the home's files, keeps the list of the secrets that hold a value in the home's folder, pushes
+// those files into the home's VM on every change where the options ask for it, and answers on the control socket once
+// every socket of the cage and the builds listens. Its first start since the machine booted brings the home up then,
+// where the options ask for it. It holds the home's approval queue, whose every answer lands in the audit beside the
+// service's decisions.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	lock, err := TryLock(p.Lock())
 	// Turn away a second process for the home
@@ -92,6 +93,9 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	live := service.NewLive(files, o.Log)
 	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
 	controls := Controls{Stop: stop, Approvals: approval.New(approval.Options{Answered: rec.Approval})}
+	// List the secrets that hold a value beside the allowlist before the cage's sockets listen, and keep it current
+	list := listFilled(p.Home, secretsFile, o.Log)
+	wg.Go(func() { list.run(ctx) })
 	// Push the home's files into its VM on every change and when asked, where the options ask for it
 	if o.Push != nil {
 		watch, err := homeview.NewWatch(p.Home)
