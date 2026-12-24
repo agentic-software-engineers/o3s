@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+#
+# NAME
+#        job.sh — run one phase of a host job in its fresh container
+#
+# DESCRIPTION
+#        The command of a job's container. It takes the checkout of the approved commit and the
+#        job's own files as a tar stream on stdin, carries the proxy and DNS ports to the host's
+#        sockets, runs the phase's steps in order in the checkout, and hands the files the host
+#        asks for back as a tar stream on stdout. Every step writes to stderr, the job's log. It
+#        exits with the code of the first step that fails, and zero once every step succeeds.
+#
+# FILES
+#        o3s/env      the job's variables, as NAME=value entries each ended by a NUL
+#        o3s/steps    the phase's steps, each ended by a NUL
+#        o3s/returns  the paths in the checkout to hand back, each ended by a NUL
+#        o3s/ca.crt   the proxy's CA, trusted on top of the system's
+#        src/         the checkout of the approved commit
+
+set -euo pipefail
+
+# Keep stdout for the files handed back, and send everything else to the log
+exec 3>&1 1>&2
+
+# Work in a scratch folder of the job's own, which goes with the container
+SCRATCH="$HOME/job"
+mkdir -p "$SCRATCH"
+cd "$SCRATCH"
+
+# Take the checkout and the job's own files
+tar -x -f -
+
+# Trust the proxy's CA on top of the system's, in the bundle the job's variables name
+cat /etc/ssl/certs/ca-certificates.crt o3s/ca.crt > o3s/ca.pem
+
+# Export the job's variables
+while IFS= read -r -d '' entry; do
+  export "${entry?}"
+done < o3s/env
+
+# Carry the proxy and DNS ports to the host's sockets for as long as the job runs
+/opt/o3s/o3s-bridge serve -sockets /run/o3s -proxy 127.0.0.1:3128 -dns 127.0.0.53:53 -transparent 127.0.0.1:3129 &
+
+# Wait for the bridge to answer on the proxy port and on the DNS port, the last it opens
+for _ in $(seq 100); do
+  if (exec 4<>/dev/tcp/127.0.0.1/3128 && exec 5<>/dev/tcp/127.0.0.53/53) 2>/dev/null; then
+    break
+  fi
+  sleep 0.1
+done
+
+# Run each step in the checkout in turn, stopping at the first that fails
+code=0
+while IFS= read -r -d '' step; do
+  echo "[o3s] \$ $step"
+  (cd src && bash -c "$step") || {
+    code=$?
+    break
+  }
+done < o3s/steps
+
+# Hand back each asked-for file the checkout holds, whatever the steps' outcome
+while IFS= read -r -d '' path; do
+  if [ -f "src/$path" ] && [ ! -L "src/$path" ]; then
+    printf '%s\0' "$path"
+  fi
+done < o3s/returns | tar -c -f - -C src --null -T - >&3
+
+exit "$code"
