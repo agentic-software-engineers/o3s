@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / Allow a host
 
@@ -12,6 +11,7 @@ The cage reaches the hosts on their next request.
   Secret   EXAMPLE_TOKEN in the body        ! waiting
 
 ❯ Allow    adds the hosts to the firewall
+
 
 
 

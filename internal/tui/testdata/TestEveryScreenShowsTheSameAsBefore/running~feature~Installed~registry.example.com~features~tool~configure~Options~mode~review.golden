@@ -1,7 +1,6 @@
 
-
 ~/o3s
-home / feature / Installed / tool / Configure options / mode
+…e / feature / Installed / tool / Configure options / mode
 
 Set mode of tool?
 The cage takes the value on its next rebuild.
@@ -10,6 +9,7 @@ The cage takes the value on its next rebuild.
   mode      strict
 
 ❯ Apply     sets the option
+
 
 
 

@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / api.example.com / Remove
 
@@ -11,6 +10,7 @@ The cage stops reaching the host.
   Secret   EXAMPLE_TOKEN stops being injected
 
 ❯ Remove   takes the host off the firewall
+
 
 
 

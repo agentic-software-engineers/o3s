@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / project / Create a project
 
@@ -10,6 +9,7 @@ workspace.
   Repository   git.example/example/app
 
 ❯ Create       creates the repository
+
 
 
 

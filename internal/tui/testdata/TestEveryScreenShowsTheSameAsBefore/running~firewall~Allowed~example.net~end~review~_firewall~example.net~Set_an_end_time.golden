@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / example.net / Set an end time
 
@@ -10,6 +9,7 @@ The cage reaches the host this way from its next request.
   Closes   in 1 hour
 
 ❯ Apply    changes the host in the firewall
+
 
 
 
