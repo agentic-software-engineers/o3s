@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
@@ -44,5 +45,21 @@ func TestRunCopiesTheBridgeIntoTheFolder(t *testing.T) {
 	// Require the bridge in the folder
 	if err != nil || statErr != nil {
 		t.Errorf("run(copy) = %v, copy = %v, want the bridge in %s", err, statErr, dir)
+	}
+}
+
+// The bridge links each credential helper's name to its copy, the names the helpers' protocols look for.
+func TestRunLinksTheCredentialHelpersToTheCopy(t *testing.T) {
+	dir := t.TempDir()
+
+	err := run(t.Context(), []string{"copy", dir}, strings.NewReader(""), io.Discard, io.Discard)
+
+	// Require every helper's name in the folder
+	for _, name := range []string{broker.GitProgram, broker.DockerProgram} {
+		_, linkErr := os.Readlink(filepath.Join(dir, name))
+		// Report a helper the folder lacks
+		if err != nil || linkErr != nil {
+			t.Errorf("run(copy) = %v, %s = %v, want a link to the bridge", err, name, linkErr)
+		}
 	}
 }

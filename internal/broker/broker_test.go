@@ -1,0 +1,312 @@
+package broker_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/agentic-software-engineers/o3s/internal/broker"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// home builds the allowlist of a home whose cage reaches the hosts given.
+func home(hosts ...config.Host) config.Config {
+	return config.Config{Hosts: hosts}
+}
+
+// bound builds a host the cage reaches on its usual port, which binds the secret for the helpers given.
+func bound(name string, helpers ...string) config.Host {
+	return config.Host{Name: name, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Helper: helpers}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+}
+
+// git runs the git helper's action on a request, and hands back what it answers.
+func git(t *testing.T, b broker.Broker, action, request string) string {
+	t.Helper()
+	var out bytes.Buffer
+	// Stop when the helper fails, which git reads as a broken helper
+	if err := b.Git(action, strings.NewReader(request), &out); err != nil {
+		t.Fatalf("Git(%s) = %v, want no failure", action, err)
+	}
+	return out.String()
+}
+
+// A bound host's binding that names the helper hands out the marker, and every other host none.
+func TestHandsTheMarkerForABindingThatNamesTheHelper(t *testing.T) {
+	tests := map[string]struct {
+		host config.Host
+		want bool
+	}{
+		"a binding that names the helper":     {bound(fixture.Host, fixture.Helper), true},
+		"a binding that names another helper": {bound(fixture.Host, fixture.OtherHelper), false},
+		"a binding that names no helper":      {bound(fixture.Host), false},
+		"a host without a secret":             {config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}, false},
+	}
+	// Ask about each host on its own
+	for label, tt := range tests {
+		t.Run(label, func(t *testing.T) {
+			b := broker.New(home(tt.host), fixture.Marker, fixture.Now)
+
+			got := b.Hands(fixture.Helper, fixture.Host, fixture.Port)
+
+			// Require the marker for the helper the binding names alone
+			if got != tt.want {
+				t.Errorf("Hands(%s, %s) = %t, want %t", fixture.Helper, fixture.Host, got, tt.want)
+			}
+		})
+	}
+}
+
+// A host the cage leaves out hands out nothing: one the builds alone need, one past its end, one whose binding has
+// ended, and one on another port.
+func TestHandsNothingForAHostTheCageLeavesOut(t *testing.T) {
+	builds := bound(fixture.Host, fixture.Helper)
+	builds.NeededBy = config.NeededBy{Build: []string{"user"}}
+	closed := bound(fixture.Host, fixture.Helper)
+	closed.Expires = fixture.NowText
+	ended := bound(fixture.Host, fixture.Helper)
+	ended.Secrets[0].Expires = fixture.NowText
+	tests := map[string]struct {
+		host config.Host
+		port int
+	}{
+		"a host the builds alone need": {builds, fixture.Port},
+		"a host past its end":          {closed, fixture.Port},
+		"a binding past its end":       {ended, fixture.Port},
+		"a port the host keeps shut":   {bound(fixture.Host, fixture.Helper), fixture.OtherPort},
+	}
+	// Ask about each host on its own
+	for label, tt := range tests {
+		t.Run(label, func(t *testing.T) {
+			b := broker.New(home(tt.host), fixture.Marker, fixture.Now)
+
+			got := b.Hands(fixture.Helper, fixture.Host, tt.port)
+
+			// Require no marker
+			if got {
+				t.Errorf("Hands(%s, %s:%d) = true, want false", fixture.Helper, fixture.Host, tt.port)
+			}
+		})
+	}
+}
+
+// A name below a wildcard takes the wildcard's binding, as the proxy reads it.
+func TestHandsTheMarkerForANameBelowABoundWildcard(t *testing.T) {
+	b := broker.New(home(bound(fixture.OtherWildcard, fixture.Helper)), fixture.Marker, fixture.Now)
+
+	got := b.Hands(fixture.Helper, "api."+fixture.OtherHost, fixture.Port)
+
+	// Require the wildcard's marker
+	if !got {
+		t.Errorf("Hands below %s = false, want true", fixture.OtherWildcard)
+	}
+}
+
+// A home without a marker hands out nothing, as the cage then lacks one to send.
+func TestHandsNothingWithoutAMarker(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, fixture.Helper)), "", fixture.Now)
+
+	got := b.Hands(fixture.Helper, fixture.Host, fixture.Port)
+
+	// Require no marker
+	if got {
+		t.Error("Hands without a marker = true, want false")
+	}
+}
+
+// git's helper answers a bound host with a username and the marker, by the git credential protocol.
+func TestGitAnswersABoundHostWithTheMarker(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Git)), fixture.Marker, fixture.Now)
+
+	got := git(t, b, "get", "protocol=https\nhost="+fixture.Host+"\npath="+fixture.Repo+".git\n\n")
+
+	// Require the username and the marker as the password
+	if want := "username=" + broker.Username + "\npassword=" + fixture.Marker + "\n"; got != want {
+		t.Errorf("git get = %q, want %q", got, want)
+	}
+}
+
+// git's helper keeps the username the request already names, and answers the marker alone.
+func TestGitKeepsTheUsernameTheRequestNames(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Git)), fixture.Marker, fixture.Now)
+
+	got := git(t, b, "get", "protocol=https\nhost="+fixture.Host+"\nusername="+fixture.GuestUser+"\n")
+
+	// Require the marker alone
+	if want := "password=" + fixture.Marker + "\n"; got != want {
+		t.Errorf("git get = %q, want %q", got, want)
+	}
+}
+
+// git's helper reads the port the host names, and the port the protocol implies where it names none.
+func TestGitReadsThePortOfTheHost(t *testing.T) {
+	h := bound(fixture.Host, broker.Git)
+	h.Ports = []int{fixture.OtherPort}
+	b := broker.New(home(h), fixture.Marker, fixture.Now)
+
+	named := git(t, b, "get", "protocol=https\nhost="+fixture.Host+":"+strconv.Itoa(fixture.OtherPort)+"\n")
+	implied := git(t, b, "get", "protocol=https\nhost="+fixture.Host+"\n")
+
+	// Require the marker on the port the host names alone
+	if !strings.Contains(named, fixture.Marker) || implied != "" {
+		t.Errorf("git get on port %d = %q, on the implied port = %q, want the marker on the named port alone", fixture.OtherPort, named, implied)
+	}
+}
+
+// git's helper answers no values for an unbound host, a host whose binding names another helper, or a protocol the
+// proxy reads no header of.
+func TestGitAnswersNoValuesElsewhere(t *testing.T) {
+	tests := map[string]struct {
+		host    config.Host
+		request string
+	}{
+		"an unbound host":                  {bound(fixture.OtherHost, broker.Git), "protocol=https\nhost=" + fixture.Host + "\n"},
+		"a binding naming another helper":  {bound(fixture.Host, broker.Docker), "protocol=https\nhost=" + fixture.Host + "\n"},
+		"a protocol without HTTP headers":  {bound(fixture.Host, broker.Git), "protocol=ssh\nhost=" + fixture.Host + "\n"},
+		"a request that names no host":     {bound(fixture.Host, broker.Git), "protocol=https\n"},
+		"a request in a broken line shape": {bound(fixture.Host, broker.Git), "protocol\n"},
+	}
+	// Ask about each request on its own
+	for label, tt := range tests {
+		t.Run(label, func(t *testing.T) {
+			b := broker.New(home(tt.host), fixture.Marker, fixture.Now)
+
+			got := git(t, b, "get", tt.request)
+
+			// Require no values
+			if got != "" {
+				t.Errorf("git get = %q, want no values", got)
+			}
+		})
+	}
+}
+
+// git's helper keeps nothing a store or an erase hands it, and ignores an action it lacks.
+func TestGitIgnoresEveryOtherAction(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Git)), fixture.Marker, fixture.Now)
+	// Try each action on its own
+	for _, action := range []string{"store", "erase", "capability", "unknown"} {
+		got := git(t, b, action, "protocol=https\nhost="+fixture.Host+"\nusername="+broker.Username+"\npassword="+fixture.SecretValue+"\n")
+
+		// Require no answer
+		if got != "" {
+			t.Errorf("git %s = %q, want no answer", action, got)
+		}
+	}
+}
+
+// docker's helper answers a bound registry with the username and the marker, by the docker credential helper protocol.
+func TestDockerAnswersABoundRegistryWithTheMarker(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Docker)), fixture.Marker, fixture.Now)
+	// Ask with each form a server address takes
+	for _, server := range []string{fixture.Host, "https://" + fixture.Host + "/v1/"} {
+		var out bytes.Buffer
+
+		err := b.Docker("get", strings.NewReader(server+"\n"), &out)
+
+		var got struct{ ServerURL, Username, Secret string }
+		// Require the server, the username and the marker as the secret
+		if jsonErr := json.Unmarshal(out.Bytes(), &got); err != nil || jsonErr != nil || got.ServerURL != server || got.Username != broker.Username || got.Secret != fixture.Marker {
+			t.Errorf("docker get %s = %v, %q, want the marker for %s", server, err, out.String(), server)
+		}
+	}
+}
+
+// docker's helper answers an unbound registry, or one whose binding names another helper, with its fixed not-found
+// error.
+func TestDockerAnswersNotFoundElsewhere(t *testing.T) {
+	tests := map[string]config.Host{
+		"an unbound registry":             bound(fixture.OtherHost, broker.Docker),
+		"a binding naming another helper": bound(fixture.Host, broker.Git),
+	}
+	// Ask about each registry on its own
+	for label, h := range tests {
+		t.Run(label, func(t *testing.T) {
+			b := broker.New(home(h), fixture.Marker, fixture.Now)
+			var out bytes.Buffer
+
+			err := b.Docker("get", strings.NewReader(fixture.Host), &out)
+
+			// Require the fixed not-found error and no credential
+			if !errors.Is(err, broker.ErrNotFound) || err.Error() != "credentials not found in native keychain" || out.Len() != 0 {
+				t.Errorf("docker get = %v, %q, want the not-found error alone", err, out.String())
+			}
+		})
+	}
+}
+
+// docker's helper keeps nothing a store or an erase hands it, and lists the registries it answers.
+func TestDockerKeepsNothingAndListsItsRegistries(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Docker), bound(fixture.OtherHost, broker.Git)), fixture.Marker, fixture.Now)
+	store := `{"ServerURL":"` + fixture.Host + `","Username":"` + broker.Username + `","Secret":"` + fixture.SecretValue + `"}`
+	var stored, erased, listed bytes.Buffer
+
+	storeErr := b.Docker("store", strings.NewReader(store), &stored)
+	eraseErr := b.Docker("erase", strings.NewReader(fixture.Host), &erased)
+	listErr := b.Docker("list", strings.NewReader(""), &listed)
+
+	var list map[string]string
+	// Require a store and an erase that succeed without a word
+	if storeErr != nil || eraseErr != nil || stored.Len()+erased.Len() != 0 {
+		t.Errorf("docker store = %v, erase = %v, output %q, want both silent", storeErr, eraseErr, stored.String()+erased.String())
+	}
+	// Require the bound registry alone in the list
+	if err := json.Unmarshal(listed.Bytes(), &list); listErr != nil || err != nil || len(list) != 1 || list[fixture.Host] != broker.Username {
+		t.Errorf("docker list = %v, %q, want %s alone", listErr, listed.String(), fixture.Host)
+	}
+}
+
+// docker's helper turns away a get without a server and an action it lacks, as its protocol names them.
+func TestDockerTurnsAwayABrokenRequest(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Docker)), fixture.Marker, fixture.Now)
+
+	missing := b.Docker("get", strings.NewReader("\n"), &bytes.Buffer{})
+	unknown := b.Docker("open", strings.NewReader(""), &bytes.Buffer{})
+
+	// Require the protocol's own messages
+	if missing == nil || missing.Error() != "no credentials server URL" || unknown == nil || !strings.Contains(unknown.Error(), "unknown action: open") {
+		t.Errorf("docker get without a server = %v, docker open = %v, want the protocol's errors", missing, unknown)
+	}
+}
+
+// npm's config carries the marker as the token of each registry whose binding names npm, on its own port.
+func TestNpmrcCarriesTheMarkerForEachBoundRegistry(t *testing.T) {
+	other := bound(fixture.ThirdHost, broker.Npm)
+	other.Ports = []int{fixture.Port, fixture.OtherPort}
+	b := broker.New(home(bound(fixture.Host, broker.Npm), bound(fixture.OtherHost, broker.Pip), other, bound(fixture.OtherWildcard, broker.Npm)), fixture.Marker, fixture.Now)
+
+	got := string(b.Npmrc())
+
+	want := "//" + fixture.Host + "/:_authToken=" + fixture.Marker + "\n" +
+		"//" + fixture.ThirdHost + "/:_authToken=" + fixture.Marker + "\n" +
+		"//" + fixture.ThirdHost + ":" + strconv.Itoa(fixture.OtherPort) + "/:_authToken=" + fixture.Marker + "\n"
+	// Require one line per bound registry and port
+	if got != want {
+		t.Errorf("npmrc = %q, want %q", got, want)
+	}
+}
+
+// pip's netrc carries the username and the marker for each index host whose binding names pip.
+func TestNetrcCarriesTheMarkerForEachBoundIndex(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Pip), bound(fixture.OtherHost, broker.Npm), bound(fixture.OtherWildcard, broker.Pip)), fixture.Marker, fixture.Now)
+
+	got := string(b.Netrc())
+
+	// Require the bound index host alone
+	if want := "machine " + fixture.Host + " login " + broker.Username + " password " + fixture.Marker + "\n"; got != want {
+		t.Errorf("netrc = %q, want %q", got, want)
+	}
+}
+
+// The helpers' names are the ones the allowlist lets a binding name.
+func TestTheHelpersAreTheOnesABindingNames(t *testing.T) {
+	got := []string{broker.Docker, broker.Git, broker.Npm, broker.Pip}
+
+	// Require the allowlist's own list
+	if strings.Join(got, ",") != strings.Join(config.Helpers, ",") {
+		t.Errorf("helpers = %v, want %v", got, config.Helpers)
+	}
+}
