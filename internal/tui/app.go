@@ -494,12 +494,25 @@ func (m model) edit(key string) (tea.Model, tea.Cmd) {
 }
 
 // revisited follows the next question while the user edits a review's row: the review itself shows with its cursor
-// on the edited row, another row's question takes its answer as it was, and a question between them starts from its
+// on the edited row once every row the dialog went past holds its answer again, another row's question takes its
+// answer as it was, and a question between them starts from its
 // answer. It reports whether it gave an answer, which asks for the next question.
 func (m model) revisited(q menu.Question) (model, bool) {
 	r := m.revisit
-	// Show the review on the row the user edited
+	// Show the review on the row the user edited, once the rows the dialog went past hold their answers again
 	if q.Kind == menu.Review {
+		kept, after := false, min(r.at+1, len(r.answers))
+		// Give every row the dialog went past its answer as it was
+		for i, a := range r.answers[after:] {
+			// Keep the answer of a row's question the dialog went past
+			if slices.Contains(r.rows, a.Key) && !slices.ContainsFunc(m.answers, func(b menu.Answer) bool { return b.Key == a.Key }) {
+				m.answers, m.steps, kept = m.answers.With(a.Key, a.Values), append(m.steps, r.steps[after+i]), true
+			}
+		}
+		// Ask for the review again where it gained answers, which shows its rows from them
+		if kept {
+			return m, true
+		}
 		m.carry, m.revisit = []string{r.key}, nil
 		return m, false
 	}

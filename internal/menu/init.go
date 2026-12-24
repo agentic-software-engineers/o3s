@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 )
@@ -18,49 +19,52 @@ const (
 	InBrowser = "browser"
 )
 
-// initDialog asks init's questions on init's own trail, which stops at init.
-func initDialog(h Home, a Answers) (Question, bool) {
-	q, done := initQuestion(h, a)
-	q.OffTrail = true
-	return q, done
-}
-
-// initQuestion asks where a new home runs, each place showing what this machine has for it, then its name, then whether
-// it starts at boot where the machine starts homes so, then to confirm.
+// initQuestion asks where a new home runs, each place showing what this machine has for it, then reviews the home
+// right away, its name and its start at boot on rows that hold their defaults.
 func initQuestion(h Home, a Answers) (Question, bool) {
 	// Ask where the home runs first
 	if !a.has("where") {
 		return whereQuestion(h), false
 	}
-	// Ask the name, the folder's name offered
-	if !a.has("homeName") {
-		return Question{Key: "homeName", Kind: Input, Title: "What is the home called?", Role: "Name", About: "The home goes by this name, which starts as this folder's name.", Default: []string{h.Name}, Check: newName(h.Homes)}, false
-	}
-	// Ask whether the home starts at boot, where the machine starts homes so, the user's own start offered first
-	if h.Boots && a.get("where") != InBrowser && !a.has("boot") {
-		return Question{Key: "boot", Kind: Confirm, Title: "Start this home at boot?", Role: "Boot", About: "The machine starts the home's cage once it boots, before anyone logs in.", Default: []string{"no"}}, false
-	}
 	return ask(a, initReview(h, a))
+}
+
+// newHomeName is the new home's name: the one the user gave, or the folder's.
+func newHomeName(h Home, a Answers) string {
+	// Take the name the user gave
+	if a.has("homeName") {
+		return a.get("homeName")
+	}
+	return h.Name
+}
+
+// asksBoot reports whether the review offers to start the new home at boot: where the machine starts homes so, for a
+// home that runs on it.
+func asksBoot(h Home, a Answers) bool {
+	return h.Boots && a.get("where") != InBrowser
 }
 
 // atBoot reports whether the user chose to start the new home at boot.
 func atBoot(a Answers) bool {
-	return a.get("boot") == yes
+	return a.get("where") != InBrowser && a.get("boot") == yes
 }
 
-// initReview shows the new home's isolation, its name and its start at boot, where the machine asked it, each on a row
-// the user edits, and creates the home.
+// initReview shows the new home's isolation, its name and its start at boot, where the machine starts homes so, each
+// on a row the user edits, and creates the home. The name and the start at boot hold their defaults until the user
+// edits them, each row asking its question then.
 func initReview(h Home, a Answers) Question {
-	name := a.get("homeName")
-	rows := []Row{{Label: "Isolation", Value: placeName(h, a.get("where")), Edit: "where"}, {Label: "Name", Value: name, Edit: "homeName"}}
-	// Show the start at boot where the dialog asked it
-	if a.has("boot") {
+	name := newHomeName(h, a)
+	nameQ := Question{Key: "homeName", Kind: Input, Title: "What is the home called?", Role: "Name", About: "The home goes by this name, which starts as this folder's name.", Default: []string{name}, Check: newName(h.Homes)}
+	rows := []Row{{Label: "Isolation", Value: placeName(h, a.get("where")), Edit: "where"}, {Label: "Name", Value: name, Edit: "homeName", Question: &nameQ}}
+	// Show the start at boot where the machine starts homes so
+	if asksBoot(h, a) {
 		boot := "No"
 		// Name a start at boot the user chose
 		if atBoot(a) {
 			boot = "Yes"
 		}
-		rows = append(rows, Row{Label: "Start at boot", Value: boot, Edit: "boot"})
+		bootQ := Question{Key: "boot", Kind: Confirm, Title: "Start this home at boot?", Role: "Boot", About: "The machine starts the home's cage once it boots, before anyone logs in.", Default: []string{strings.ToLower(boot)}}
+		rows = append(rows, Row{Label: "Start at boot", Value: boot, Edit: "boot", Question: &bootQ})
 	}
 	return review("Create the o3s home "+name+"?", places[a.get("where")], rows, Action{Verb: "Create", Note: "makes the home"})
 }
@@ -116,16 +120,16 @@ func newName(taken []string) func(string) (string, error) {
 	}
 }
 
-// initPlan makes the home where the user chose under the name the user gave, once the user confirms, handing the
+// initPlan makes the home where the user chose under the name its review holds, once the user confirms, handing the
 // answers on so init is done asking, and then works on the new home. A home on this machine's kernel runs on the real
 // terminal, where init asks for sudo to load the cage's AppArmor profile. Any other home ticks off its steps on the
 // menu's screen.
-func initPlan(a Answers) []Command {
+func initPlan(h Home, a Answers) []Command {
 	// Leave the machine as it was where the user declines
 	if !confirmed(a) {
 		return nil
 	}
-	name, where := a.get("homeName"), a.get("where")
+	name, where := newHomeName(h, a), a.get("where")
 	made := Command{Args: []string{"init", "--yes", "--name", name, StepsFlag}, Progress: making(name, where, atBoot(a))}
 	// Make the home on this machine's kernel on the real terminal
 	if where == InProcess {

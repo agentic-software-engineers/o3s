@@ -161,8 +161,6 @@ type Question struct {
 	// Rows are the values a review shows, and Action what it does once the user takes it.
 	Rows   []Row
 	Action Action
-	// OffTrail keeps the answer out of the trail, for a flow whose trail stops at the group it runs in.
-	OffTrail bool
 }
 
 // Row is one value a review shows: its label, the value, and the state it is in.
@@ -431,7 +429,7 @@ func next(h Home, a Answers) (Question, bool) {
 	// Follow the dialog of the group
 	switch a.get("do") {
 	case "init":
-		return initDialog(h, a)
+		return initQuestion(h, a)
 	case "cage":
 		return cageDialog(h, a)
 	case "feature":
@@ -467,7 +465,7 @@ func plan(h Home, a Answers) []Command {
 	// Build the commands of the group's dialog
 	switch a.get("do") {
 	case "init":
-		return initPlan(a)
+		return initPlan(h, a)
 	case "cage":
 		return cagePlan(a)
 	case "feature":
