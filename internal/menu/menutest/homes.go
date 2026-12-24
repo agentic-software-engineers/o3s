@@ -3,10 +3,13 @@
 package menutest
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
+	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -103,6 +106,17 @@ func full() menu.Home {
 		Stack:     stack(status.Running),
 		Projects:  []string{fixture.HostedRepo},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
+		Approvals: approvals(),
+	}
+}
+
+// approvals are a window to a host and a job waiting for the user's answer, and a signing window the user allowed.
+func approvals() []approval.Entry {
+	policy := json.RawMessage(`{"name":"` + fixture.Job + `","hosts":[{"name":"` + fixture.Host + `","ports":[443]}],"run":["make apply"]}`)
+	return []approval.Entry{
+		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed},
 	}
 }
 

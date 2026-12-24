@@ -205,6 +205,7 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	maps.Copy(cmds, hostCmds)
 	maps.Copy(cmds, ptyCmds)
 	maps.Copy(cmds, keyCmds)
+	cmds["approvals"] = cmdApprovals
 	cmds["home"] = homeCmd
 	cmds["viewof"] = viewOfCmd
 	return cmds

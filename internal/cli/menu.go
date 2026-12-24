@@ -16,11 +16,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
@@ -318,7 +320,23 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		}
 	}
 	h.Secrets = menuSecrets(h.Hosts)
+	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
 	return h
+}
+
+// approvalQueue is the approval queue of a home's host process, and empty where the process runs elsewhere or stays silent.
+func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approval.Entry {
+	// Leave the queue to the machine whose host process holds it
+	if onMachine {
+		return nil
+	}
+	p, err := placeOf(r)
+	// Show an empty queue for a home whose place fails to settle
+	if err != nil {
+		return nil
+	}
+	entries, _ := hostd.Approvals(ctx, p.Control())
+	return entries
 }
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
