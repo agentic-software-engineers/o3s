@@ -20,9 +20,8 @@ die() { echo "[o3s] ERROR: $*" >&2; exit 1; }
 CONFIG_FILE="${O3S_CONFIG_FILE:-/home/ubuntu/o3s/o3s.json}"
 PROFILE_FILE="${O3S_PROFILE_FILE:-/etc/profile.d/o3s-secrets.sh}"
 
-# Collect the name of every secret each credential-inject host binds for the cage's own traffic, each once, apart from
-# the sign-ins, whose tokens the host keeps
-ROWS="$(yq -p=json -o=tsv '(.oauth // [] | map(.name)) as $signins | [ .hosts[] | select((.neededBy.run // []) | length > 0) | .secrets // [] | .[] | .name | select(. as $n | $signins | any_c(. == $n) | not) ] | unique | .[] | [.]' "$CONFIG_FILE")" \
+# Collect the name of every secret each credential-inject host binds for the cage's own traffic, each once
+ROWS="$(yq -p=json -o=tsv '[ .hosts[] | select((.neededBy.run // []) | length > 0) | .secrets // [] | .[] | .name ] | unique | .[] | [.]' "$CONFIG_FILE")" \
   || die "$CONFIG_FILE is not valid JSON, markers not updated"
 SECRETS="$(printf '%s\n' "$ROWS" | grep -v '^$' || true)"
 
