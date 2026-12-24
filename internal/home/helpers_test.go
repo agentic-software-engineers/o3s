@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -64,59 +65,66 @@ func TestTheCagesGitAsksO3sAlone(t *testing.T) {
 	}
 }
 
-// The helpers' file points npm and pip at the files the cage's script writes, in the folder it writes them to.
-func TestTheHelpersFilePointsNpmAndPipAtTheCredentialsFolder(t *testing.T) {
+// The helpers' file points npm, pip and docker at the bridge's credentials folder, where the bridge keeps npm's and
+// pip's files and the cage's script writes docker's config, out of reach of the user's own docker config.
+func TestTheHelpersFilePointsTheToolsAtTheCredentialsFolder(t *testing.T) {
 	set := assignments(t, "helpers.env")
 
 	data := stackFile(t, "cage/helpers.sh")
 
-	// Require both files in the folder the script hands the bridge
-	for _, name := range []string{"NETRC", "NPM_CONFIG_GLOBALCONFIG"} {
-		// Report a file outside the script's folder
-		if dir := filepath.Dir(set[name]); set[name] == "" || !strings.Contains(data, `"${O3S_CREDENTIALS_DIR:-`+dir+`}"`) {
-			t.Errorf("%s = %q, want a file in the folder helpers.sh writes", name, set[name])
+	want := map[string]string{"NETRC": path.Join(broker.Dir, broker.NetrcFile), "NPM_CONFIG_GLOBALCONFIG": path.Join(broker.Dir, broker.NpmrcFile), "DOCKER_CONFIG": path.Join(broker.Dir, "docker")}
+	// Require each variable on its file in the folder
+	for name, file := range want {
+		// Report a variable that points elsewhere
+		if set[name] != file {
+			t.Errorf("%s = %q, want %q", name, set[name], file)
 		}
+	}
+	// Require the script to write docker's config where the variable points
+	if !strings.Contains(data, `"${O3S_DOCKER_DIR:-`+want["DOCKER_CONFIG"]+`}"`) {
+		t.Errorf("helpers.sh writes docker's config outside %s", want["DOCKER_CONFIG"])
 	}
 }
 
-// The cage's script links the helpers onto the path, writes npm's and pip's files, and names o3s as docker's
-// credential store while it keeps the rest of docker's config.
+// writeJSON writes a JSON file, making its folder.
+func writeJSON(t *testing.T, file, data string) {
+	t.Helper()
+	// Stop when the file stays unwritten
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil || os.WriteFile(file, []byte(data), 0o600) != nil {
+		t.Fatalf("Setup: write %s = %v", file, err)
+	}
+}
+
+// The cage's script links the helpers onto the path, and writes docker's config with o3s as its credential store,
+// keeping every other key of the user's config and of the config docker kept so far, and leaving every other helper
+// out.
 func TestTheHelpersScriptHandsTheToolsO3sHelpers(t *testing.T) {
 	// Skip where the JSON reader the cage ships is out of reach
 	if _, err := exec.LookPath("yq"); err != nil {
 		t.Skip("yq is out of reach")
 	}
 	dir := t.TempDir()
-	tools, bin, credentials := filepath.Join(dir, "tools"), filepath.Join(dir, "bin"), filepath.Join(dir, "credentials")
-	// Stop when the folders stay unmade
-	for _, d := range []string{tools, bin} {
-		// Make each folder the script reads or writes
-		if err := os.MkdirAll(d, 0o750); err != nil {
-			t.Fatalf("Setup: %v", err)
-		}
+	tools, bin, docker := filepath.Join(dir, "tools"), filepath.Join(dir, "bin"), filepath.Join(dir, "docker")
+	// Stop when the path stays unmade
+	if err := os.MkdirAll(bin, 0o750); err != nil {
+		t.Fatalf("Setup: %v", err)
 	}
-	script(t, tools, "o3s-bridge", `mkdir -p "$2" && echo "$1" > "$2/ran"`+"\n")
-	docker := filepath.Join(dir, ".docker", "config.json")
-	// Stop when docker's own config stays unwritten
-	if err := os.MkdirAll(filepath.Dir(docker), 0o750); err != nil || os.WriteFile(docker, []byte(`{"auths":{}}`), 0o600) != nil {
-		t.Fatalf("Setup: write docker's config = %v", err)
-	}
+	user := filepath.Join(dir, ".docker", "config.json")
+	writeJSON(t, user, `{"auths":{"`+fixture.Host+`":{}},"credsStore":"other","credHelpers":{"`+fixture.OtherHost+`":"other"}}`)
+	writeJSON(t, filepath.Join(docker, "config.json"), `{"currentContext":"`+fixture.Feature+`"}`)
 	cmd := exec.CommandContext(t.Context(), "bash", helpersScript)
-	cmd.Env = append(os.Environ(), "O3S_TOOLS_DIR="+tools, "O3S_BIN_DIR="+bin, "O3S_CREDENTIALS_DIR="+credentials, "O3S_DOCKER_CONFIG="+docker)
+	cmd.Env = append(os.Environ(), "O3S_TOOLS_DIR="+tools, "O3S_BIN_DIR="+bin, "O3S_DOCKER_DIR="+docker, "O3S_USER_DOCKER_CONFIG="+user)
 
 	out, err := cmd.CombinedOutput()
 
-	ran, _ := os.ReadFile(filepath.Join(credentials, "ran"))
-	data, _ := os.ReadFile(docker)
+	data, _ := os.ReadFile(filepath.Join(docker, "config.json"))
 	var got map[string]any
 	_ = json.Unmarshal(data, &got)
-	// Require the bridge asked for the credentials files
-	if err != nil || strings.TrimSpace(string(ran)) != "credentials" {
-		t.Errorf("helpers.sh = %v\n%s\nthe bridge ran %q, want credentials", err, out, ran)
-	}
-	// Require o3s as docker's store beside the config it held
-	if _, kept := got["auths"]; got["credsStore"] != "o3s" || !kept {
-		t.Errorf("docker config = %s, want credsStore o3s beside auths", data)
+	_, auths := got["auths"]
+	_, helpers := got["credHelpers"]
+	// Require o3s as docker's store beside the keys both configs held, and no other helper
+	if err != nil || got["credsStore"] != "o3s" || !auths || got["currentContext"] != fixture.Feature || helpers {
+		t.Errorf("helpers.sh = %v\n%s\ndocker config = %s, want credsStore o3s beside auths and currentContext alone", err, out, data)
 	}
 	// Require each helper on the path, leading to the tool volume
 	for _, name := range []string{broker.GitProgram, broker.DockerProgram} {

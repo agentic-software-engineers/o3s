@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -61,5 +63,28 @@ func TestRunLinksTheCredentialHelpersToTheCopy(t *testing.T) {
 		if err != nil || linkErr != nil {
 			t.Errorf("run(copy) = %v, %s = %v, want a link to the bridge", err, name, linkErr)
 		}
+	}
+}
+
+// The bridge keeps npm's and pip's credentials in the folder it names from the moment it serves, before the host's
+// sockets answer.
+func TestServeKeepsTheCredentialsFromItsStart(t *testing.T) {
+	dir, credentials := t.TempDir(), filepath.Join(t.TempDir(), "credentials")
+	config := filepath.Join(dir, "o3s.json")
+	// Stop when the allowlist stays unwritten
+	if err := os.WriteFile(config, []byte(`{"stores": [], "hosts": [{"name": "`+fixture.Host+`", "ports": [443], "secrets": [{"name": "`+fixture.Secret+`", "helper": ["npm"]}], "neededBy": {"run": ["user"]}}]}`), 0o600); err != nil {
+		t.Fatalf("Setup: write the allowlist = %v", err)
+	}
+	t.Setenv(broker.ConfigVariable, config)
+	t.Setenv(broker.MarkerVariable, fixture.Marker)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+
+	_ = run(ctx, []string{"serve", "-sockets", filepath.Join(dir, "absent"), "-credentials", credentials}, strings.NewReader(""), io.Discard, io.Discard)
+
+	got, err := os.ReadFile(filepath.Join(credentials, broker.NpmrcFile))
+	// Require npm's file with the bound registry
+	if err != nil || !strings.Contains(string(got), fixture.Host) {
+		t.Errorf("npmrc = %q, %v, want %s in it", got, err, fixture.Host)
 	}
 }
