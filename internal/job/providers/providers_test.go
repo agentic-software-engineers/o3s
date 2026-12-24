@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing/object"
 	"golang.org/x/mod/sumdb/dirhash"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -126,23 +130,39 @@ func (d *docker) Share(_ context.Context, dir string) (string, error) {
 	return dir, nil
 }
 
-// checkout is the approved commit's tree, by the paths of its files.
-type checkout struct {
-	job.Repos
-	files map[string][]byte
-}
-
-// Files hands back the files of the tree whose paths match the glob.
-func (c checkout) Files(_ context.Context, _ job.Source, glob string) (map[string][]byte, error) {
-	out := map[string][]byte{}
-	// Keep each file whose path the glob matches
-	for p, data := range c.files {
-		// Keep a matching file
-		if config.MatchPath(glob, p) {
-			out[p] = data
+// commitFiles makes a repository in a folder of its own with one commit of the files beside a file of the stack, and
+// hands back the source of that commit.
+func commitFiles(t *testing.T, files map[string][]byte) job.Source {
+	t.Helper()
+	dir := t.TempDir()
+	repo, err := git.PlainInit(dir, false)
+	// Stop when the repository stays unmade
+	if err != nil {
+		t.Fatalf("Setup: PlainInit = %v", err)
+	}
+	wt, _ := repo.Worktree()
+	all := map[string][]byte{fixture.StateFile: []byte(fixture.Message)}
+	maps.Copy(all, files)
+	// Write and stage every file
+	for name, content := range all {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		_ = os.MkdirAll(filepath.Dir(p), 0o750)
+		// Stop when a file stays unwritten
+		if err := os.WriteFile(p, content, 0o600); err != nil {
+			t.Fatalf("Setup: WriteFile = %v", err)
+		}
+		// Stop when a file stays unstaged
+		if _, err := wt.Add(name); err != nil {
+			t.Fatalf("Setup: Add(%s) = %v", name, err)
 		}
 	}
-	return out, nil
+	sig := &object.Signature{Name: fixture.CageUser, When: time.Unix(0, 0)}
+	h, err := wt.Commit(fixture.Job, &git.CommitOptions{Author: sig, Committer: sig})
+	// Stop when the commit stays unmade
+	if err != nil {
+		t.Fatalf("Setup: Commit = %v", err)
+	}
+	return job.Source{Repo: dir, Commit: h.String()}
 }
 
 // fileName is the name the registry protocol gives a provider's package for a version on the platform.
@@ -212,8 +232,8 @@ func lockFile(version string, hashes ...string) []byte {
 	return []byte(b.String())
 }
 
-// setup readies a cache that reaches the registry through a proxy allowing the hosts, for the checkout's files.
-func setup(t *testing.T, r *registry, files map[string][]byte, hosts ...config.Host) (*providers.Cache, *docker) {
+// setup readies a cache that reaches the registry through a proxy allowing the hosts, and a commit of the files.
+func setup(t *testing.T, r *registry, files map[string][]byte, hosts ...config.Host) (*providers.Cache, *docker, job.Source) {
 	t.Helper()
 	inet := internet{registry: r.srv.Listener.Addr().String()}
 	p := proxy.New(proxy.Options{
@@ -226,12 +246,12 @@ func setup(t *testing.T, r *registry, files map[string][]byte, hosts ...config.H
 	c := providers.New(providers.Options{
 		Dir:       t.TempDir(),
 		Transport: d,
-		Repos:     checkout{files: files},
+		Repos:     job.Git{},
 		Proxy:     p.Handle,
 		Roots:     r.roots(),
 		Platform:  fixture.ProviderPlatform,
 	})
-	return c, d
+	return c, d, commitFiles(t, files)
 }
 
 // registryHost lets the registry's host through on the HTTPS port.
@@ -248,9 +268,9 @@ func mirrored(dir, version string) ([]byte, error) {
 func TestMirrorHoldsTheProviderALockFilePins(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package in its place in the mirror
@@ -263,9 +283,9 @@ func TestMirrorHoldsTheProviderALockFilePins(t *testing.T) {
 func TestMirrorReadsALockFileAtTheRoot(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{filepath.Base(fixture.ProviderLockFile): lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{filepath.Base(fixture.ProviderLockFile): lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package in its place in the mirror
@@ -277,9 +297,9 @@ func TestMirrorReadsALockFileAtTheRoot(t *testing.T) {
 // The mirror's folder is the one the transport offers to the job's Docker.
 func TestMirrorOffersItsFolderThroughTheTransport(t *testing.T) {
 	r := newRegistry(t, nil)
-	c, d := setup(t, r, nil, registryHost())
+	c, d, src := setup(t, r, nil, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	// Require the folder the transport shared
 	if err != nil || len(d.shared) != 1 || d.shared[0] != dir {
@@ -290,9 +310,9 @@ func TestMirrorOffersItsFolderThroughTheTransport(t *testing.T) {
 // The mirror's CLI config points OpenTofu at the mirror alone, so init reaches no registry.
 func TestMirrorPointsOpenTofuAtTheMirrorAlone(t *testing.T) {
 	r := newRegistry(t, nil)
-	c, _ := setup(t, r, nil, registryHost())
+	c, _, src := setup(t, r, nil, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	got, readErr := os.ReadFile(filepath.Join(dir, job.ProvidersConfig))
 	want := "provider_installation {\n  filesystem_mirror {\n    path = \"" + job.ProvidersDir + "/mirror\"\n  }\n}\n"
@@ -305,9 +325,9 @@ func TestMirrorPointsOpenTofuAtTheMirrorAlone(t *testing.T) {
 // A source without a lock file gets a mirror that holds no provider, and reaches no registry.
 func TestMirrorHoldsNothingWhereTheSourceNamesNoProvider(t *testing.T) {
 	r := newRegistry(t, nil)
-	c, _ := setup(t, r, nil, registryHost())
+	c, _, src := setup(t, r, nil, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	entries, readErr := os.ReadDir(filepath.Join(dir, "mirror"))
 	// Require an empty mirror and a registry left alone
@@ -320,9 +340,9 @@ func TestMirrorHoldsNothingWhereTheSourceNamesNoProvider(t *testing.T) {
 func TestMirrorRefusesAPackageTheLockFileLacks(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, d := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pack(t, fixture.Reply)))}, registryHost())
+	c, d, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pack(t, fixture.Reply)))}, registryHost())
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal before anything is shared
 	if err == nil || len(d.shared) != 0 {
@@ -335,9 +355,9 @@ func TestMirrorRefusesADownloadThatDiffersFromItsChecksum(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	r.swapped = pack(t, fixture.Reply)
-	c, d := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, d, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal before anything is shared
 	if err == nil || len(d.shared) != 0 {
@@ -349,9 +369,9 @@ func TestMirrorRefusesADownloadThatDiffersFromItsChecksum(t *testing.T) {
 func TestMirrorVerifiesAPackageByItsH1Hash(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pkg))}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pkg))}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package in the mirror
@@ -364,9 +384,9 @@ func TestMirrorVerifiesAPackageByItsH1Hash(t *testing.T) {
 func TestMirrorRefusesAPackageThatDiffersFromItsH1Hash(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pack(t, fixture.Reply)))}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pack(t, fixture.Reply)))}, registryHost())
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal
 	if err == nil {
@@ -378,9 +398,9 @@ func TestMirrorRefusesAPackageThatDiffersFromItsH1Hash(t *testing.T) {
 func TestMirrorRefusesALockFileEntryWithoutHashes(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion)}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion)}, registryHost())
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal before the registry is asked
 	if err == nil || r.answered.Load() != 0 {
@@ -392,9 +412,9 @@ func TestMirrorRefusesALockFileEntryWithoutHashes(t *testing.T) {
 func TestMirrorRefusesAnAddressThatClimbsOut(t *testing.T) {
 	r := newRegistry(t, nil)
 	lock := []byte("provider \"" + fixture.Host + "/../" + fixture.ProviderType + "\" {\n  version = \"" + fixture.ProviderVersion + "\"\n  hashes = [\"zh:" + sum(nil) + "\"]\n}\n")
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lock}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lock}, registryHost())
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal before the registry is asked
 	if err == nil || r.answered.Load() != 0 {
@@ -405,9 +425,9 @@ func TestMirrorRefusesAnAddressThatClimbsOut(t *testing.T) {
 // A lock file that fails to parse is turned away.
 func TestMirrorRefusesALockFileThatFailsToParse(t *testing.T) {
 	r := newRegistry(t, nil)
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: []byte("provider {")}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: []byte("provider {")}, registryHost())
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal
 	if err == nil {
@@ -419,14 +439,14 @@ func TestMirrorRefusesALockFileThatFailsToParse(t *testing.T) {
 func TestMirrorTakesACachedProviderWithoutTheRegistry(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 	// Stop when the first mirror fails
-	if _, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit}); err != nil {
+	if _, err := c.Mirror(t.Context(), src); err != nil {
 		t.Fatalf("Setup: Mirror = %v", err)
 	}
 	r.srv.Close()
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package from the cache
@@ -439,12 +459,12 @@ func TestMirrorTakesACachedProviderWithoutTheRegistry(t *testing.T) {
 func TestMirrorHoldsTheProvidersOfEveryLockFile(t *testing.T) {
 	pkg, other := pack(t, fixture.Message), pack(t, fixture.Reply)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg, fileName(fixture.OtherProviderVersion): other})
-	c, _ := setup(t, r, map[string][]byte{
+	c, _, src := setup(t, r, map[string][]byte{
 		fixture.ProviderLockFile:      lockFile(fixture.ProviderVersion, "zh:"+sum(pkg)),
 		fixture.OtherProviderLockFile: lockFile(fixture.OtherProviderVersion, "zh:"+sum(other)),
 	}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	dir, err := c.Mirror(t.Context(), src)
 
 	first, firstErr := mirrored(dir, fixture.ProviderVersion)
 	second, secondErr := mirrored(dir, fixture.OtherProviderVersion)
@@ -458,9 +478,9 @@ func TestMirrorHoldsTheProvidersOfEveryLockFile(t *testing.T) {
 func TestMirrorReachesTheRegistryThroughTheProxyAlone(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))})
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))})
 
-	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
+	_, err := c.Mirror(t.Context(), src)
 
 	// Require a refusal with the registry left alone
 	if err == nil || r.answered.Load() != 0 {
