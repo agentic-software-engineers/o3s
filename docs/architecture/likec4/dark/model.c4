@@ -247,7 +247,7 @@ deployment {
 views {
   view container of o3s {
     title 'Container diagram for o3s'
-    include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.forward, o3s.host
+    include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.capture, o3s.forward, o3s.host
     include developer -> editor with {
       title 'works in'
       technology 'GUI'
@@ -304,6 +304,13 @@ socket'
     include o3s.forward -> o3s.host with {
       title 'carries the cage\'s sockets
 to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include o3s.capture -> o3s.host with {
+      title 'carries each flow and
+name of the VM to'
       technology 'vsock'
       color ase-traffic
       line solid
