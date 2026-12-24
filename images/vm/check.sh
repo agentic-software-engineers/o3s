@@ -202,6 +202,8 @@ check "o3s is on every command's path" guest o3s --version
 check "every command reads the system's trust store" guest 'test "${NODE_EXTRA_CA_CERTS}" = /etc/ssl/certs/ca-certificates.crt'
 check "the image installs the proxy's CA into the trust store" guest systemctl cat o3s-trust.service
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock
+check "a host job's sockets wait for it" guest test -S /run/o3s-job/proxy.sock -a -S /run/o3s-job/dns.sock
+check "the host jobs' shares lie on the data disk for the VM's user" guest test -O /var/lib/o3s-data/jobs
 check "the capture runs" guest systemctl is-active o3s-capture.service
 check "the guest waits for the host's clock" guest systemctl is-active o3s-clock.service
 check "the capture's rules are loaded" guest sudo nft list table ip o3s_capture

@@ -12,6 +12,6 @@ const (
 	TrustUnit = "o3s-trust.service"
 )
 
-// GuestClockPort is the vsock port on which a VM takes the host's wall clock, numbered after the ports the host serves
-// the VM on.
+// GuestClockPort is the vsock port on which a VM takes the host's wall clock, numbered apart from the ports the host
+// serves the VM on.
 const GuestClockPort uint32 = 2416
