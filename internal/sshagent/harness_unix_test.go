@@ -43,12 +43,13 @@ func needTools(t *testing.T, tools ...string) {
 	}
 }
 
-// userAgent is the user's own SSH agent on the host, holding one key.
+// userAgent is the user's own SSH agent on the host and one key it holds.
 type userAgent struct {
 	sock string
 	// pubFile holds the public half of the key, which ssh-keygen signs by through an agent.
-	pubFile string
-	pub     ssh.PublicKey
+	pubFile     string
+	pub         ssh.PublicKey
+	fingerprint string
 }
 
 // aUserAgent starts ssh-agent holding a fresh key under the fixture's comment, the way the user's session holds one.
@@ -56,7 +57,7 @@ func aUserAgent(t *testing.T) userAgent {
 	t.Helper()
 	needTools(t, "ssh-agent", "ssh-keygen", "ssh-add")
 	dir := sockettest.Dir(t)
-	sock, key := filepath.Join(dir, "agent.sock"), filepath.Join(dir, "id_ed25519")
+	sock := filepath.Join(dir, "agent.sock")
 	run := exec.CommandContext(context.WithoutCancel(t.Context()), "ssh-agent", "-D", "-a", sock)
 	// Stop when the agent fails to start
 	if err := run.Start(); err != nil {
@@ -64,6 +65,21 @@ func aUserAgent(t *testing.T) userAgent {
 	}
 	t.Cleanup(func() { _ = run.Process.Kill(); _ = run.Wait() })
 	waitForSocket(t, sock)
+	return addKey(t, sock, dir)
+}
+
+// another adds a second key to the user's agent under the same comment, the way ssh-keygen names every key of a
+// machine alike.
+func (u userAgent) another(t *testing.T) userAgent {
+	t.Helper()
+	return addKey(t, u.sock, sockettest.Dir(t))
+}
+
+// addKey makes a fresh key under the fixture's comment in the folder and adds it to the agent on the socket, keeping
+// the private half in the agent alone.
+func addKey(t *testing.T, sock, dir string) userAgent {
+	t.Helper()
+	key := filepath.Join(dir, "id_ed25519")
 	// Stop when the key fails to appear
 	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", fixture.Key, "-f", key).CombinedOutput(); err != nil {
 		t.Fatalf("Setup: ssh-keygen: %v\n%s", err, out)
@@ -84,7 +100,7 @@ func aUserAgent(t *testing.T) userAgent {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	return userAgent{sock: sock, pubFile: key + ".pub", pub: pub}
+	return userAgent{sock: sock, pubFile: key + ".pub", pub: pub, fingerprint: ssh.FingerprintSHA256(pub)}
 }
 
 // waitForSocket waits until a socket appears.
@@ -101,19 +117,43 @@ func waitForSocket(t *testing.T, path string) {
 	t.Fatalf("Setup: %s never appeared", path)
 }
 
-// asker stands in for the approval queue, answering every request alike and counting them.
+// asker stands in for the approval queue, answering every request alike and counting them. With a hold it answers
+// once the hold closes, or hands back the context's end first.
 type asker struct {
 	mu    sync.Mutex
 	state status.Word
+	hold  chan struct{}
 	asked []approval.Request
 }
 
 // Ask records the request and answers it as the asker was told to.
-func (a *asker) Ask(_ context.Context, r approval.Request, _ time.Duration) (approval.Entry, error) {
+func (a *asker) Ask(ctx context.Context, r approval.Request, _ time.Duration) (approval.Entry, error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	a.asked = append(a.asked, r)
+	a.mu.Unlock()
+	// Wait for the hold to close, where the asker holds its answer
+	if a.hold != nil {
+		select {
+		case <-a.hold:
+		case <-ctx.Done():
+			return approval.Entry{}, ctx.Err()
+		}
+	}
 	return approval.Entry{Request: r, ID: fixture.ApprovalID, Asked: time.Now(), Answered: time.Now(), State: a.state}, nil
+}
+
+// waitAsked waits until the asker took a request.
+func (a *asker) waitAsked(t *testing.T) {
+	t.Helper()
+	// Look for a request until one arrives or the wait runs out
+	for range 500 {
+		// Return once a request arrived
+		if len(a.requests()) > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("Setup: no request arrived")
 }
 
 // requests are the requests the asker took.
@@ -159,7 +199,7 @@ func aCageAgent(t *testing.T, user userAgent, keys []config.Key, answer status.W
 	}))})
 	agents := sshagent.NewAgents(user.sock)
 	c := cageAgent{sock: filepath.Join(sockettest.Dir(t), "cage.sock"), windows: sshagent.NewWindows(nil), asker: &asker{state: answer}, log: log}
-	s := sshagent.New(sshagent.Options{
+	s := sshagent.New(t.Context(), sshagent.Options{
 		Keys: func() []config.Key { return keys }, Agents: agents, Windows: c.windows, Asker: c.asker, Audit: rec,
 		KnownHosts: []string{knownHosts},
 	})
@@ -185,6 +225,23 @@ func aCageAgent(t *testing.T, user userAgent, keys []config.Key, answer status.W
 		}
 	}()
 	return c
+}
+
+// aServer makes the cage's agent over the user's agent with the keys bound and the asker, recording nothing.
+func aServer(t *testing.T, user userAgent, keys []config.Key, ask *asker) *sshagent.Server {
+	t.Helper()
+	return sshagent.New(t.Context(), sshagent.Options{
+		Keys: func() []config.Key { return keys }, Agents: sshagent.NewAgents(user.sock), Windows: sshagent.NewWindows(nil), Asker: ask,
+	})
+}
+
+// pipeClient reaches the agent over a connection of its own, served under the context given.
+func pipeClient(ctx context.Context, t *testing.T, s *sshagent.Server) agent.ExtendedAgent {
+	t.Helper()
+	cage, served := net.Pipe()
+	t.Cleanup(func() { _ = cage.Close(); _ = served.Close() })
+	go s.Handle(ctx, served)
+	return agent.NewClient(cage)
 }
 
 // sshServer is an SSH server on the loopback that takes the one key the user's agent holds.
@@ -270,16 +327,16 @@ func knownHosts(t *testing.T, name string, s sshServer) string {
 	return path
 }
 
-// login runs the real ssh client from the cage to the server, as the name the host key file lists, through the cage's
-// agent, and hands back how it went.
-func login(t *testing.T, cage cageAgent, s sshServer, name, hosts string) error {
+// login runs the real ssh client from the cage to the server, as the name the host key file lists and as the user,
+// through the cage's agent, and hands back how it went.
+func login(t *testing.T, cage cageAgent, s sshServer, name, hosts, user string) error {
 	t.Helper()
 	needTools(t, "ssh")
 	//nolint:gosec // the test runs ssh against its own server
 	cmd := exec.CommandContext(t.Context(), "ssh", "-F", "/dev/null", "-p", s.port,
 		"-o", "BatchMode=yes", "-o", "IdentityAgent="+cage.sock, "-o", "PasswordAuthentication=no",
 		"-o", "StrictHostKeyChecking=yes", "-o", "UserKnownHostsFile="+hosts, "-o", "GlobalKnownHostsFile=/dev/null",
-		"-o", "HostKeyAlias="+name, "-l", fixture.SSHUser, "127.0.0.1", "true")
+		"-o", "HostKeyAlias="+name, "-l", user, "127.0.0.1", "true")
 	out, err := cmd.CombinedOutput()
 	// Name what the client printed where it failed
 	if err != nil {

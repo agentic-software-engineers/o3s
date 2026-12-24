@@ -32,6 +32,7 @@
     {
       "name": "work",
       "kind": "ssh",
+      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
       "destinations": ["remote.example"],
       "namespaces": ["git"]
     }

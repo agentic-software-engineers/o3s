@@ -17,7 +17,7 @@ import (
 func aKeyHome() Home {
 	h := aHome
 	h.Keys = []BoundKey{
-		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready},
+		{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready},
 		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
 	}
 	return h
@@ -63,6 +63,16 @@ func TestEveryKeyDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Args: []string{"key", "rm", fixture.AgeKey, "--yes"}}},
 		},
 	}.check(t, aKeyHome())
+}
+
+// An SSH key's detail names the fingerprint the binding takes the key by.
+func TestAKeysDetailNamesItsFingerprint(t *testing.T) {
+	asked, _ := walk(t, aKeyHome(), []string{"key"}, []string{"Keys", fixture.Key}, []string{back})
+
+	// Require the fingerprint among the facts
+	if !slices.Contains(asked[2].Facts, Fact{Label: "Fingerprint", Value: fixture.Fingerprint}) {
+		t.Errorf("facts = %v, want the fingerprint %s", asked[2].Facts, fixture.Fingerprint)
+	}
 }
 
 // An age key's detail names its kind and offers no window, which SSH keys alone open.

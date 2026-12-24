@@ -16,8 +16,9 @@ import (
 
 // keyCmds are the script commands that give the user's shell an SSH agent and this machine the host keys it knows.
 var keyCmds = map[string]func(ts *testscript.TestScript, neg bool, args []string){
-	"useragent": cmdUserAgent,
+	"addkey":    cmdAddKey,
 	"knownhost": cmdKnownHost,
+	"useragent": cmdUserAgent,
 }
 
 // cmdUserAgent starts ssh-agent for the script, holding a fresh key under the comment, and points the script's
@@ -30,7 +31,7 @@ func cmdUserAgent(ts *testscript.TestScript, _ bool, args []string) {
 	dir, err := os.MkdirTemp("/tmp", "o3s")
 	ts.Check(err)
 	ts.Defer(func() { _ = os.RemoveAll(dir) })
-	sock, key := filepath.Join(dir, "agent.sock"), filepath.Join(dir, "id_ed25519")
+	sock := filepath.Join(dir, "agent.sock")
 	run := exec.CommandContext(context.Background(), "ssh-agent", "-D", "-a", sock)
 	ts.Check(run.Start())
 	ts.Defer(func() { _ = run.Process.Kill(); _ = run.Wait() })
@@ -46,7 +47,26 @@ func cmdUserAgent(ts *testscript.TestScript, _ bool, args []string) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	out, err := exec.CommandContext(context.Background(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", args[0], "-f", key).CombinedOutput() //nolint:gosec // the script names the key's comment
+	addKey(ts, sock, args[0])
+	ts.Setenv("SSH_AUTH_SOCK", sock)
+}
+
+// cmdAddKey adds another fresh key under the comment to the agent the script's SSH_AUTH_SOCK names: addkey COMMENT.
+func cmdAddKey(ts *testscript.TestScript, _ bool, args []string) {
+	// Turn away a call other than a comment
+	if len(args) != 1 {
+		ts.Fatalf("usage: addkey COMMENT")
+	}
+	addKey(ts, ts.Getenv("SSH_AUTH_SOCK"), args[0])
+}
+
+// addKey makes a fresh key under the comment and adds it to the agent on the socket.
+func addKey(ts *testscript.TestScript, sock, comment string) {
+	dir, err := os.MkdirTemp("", "o3s-key")
+	ts.Check(err)
+	ts.Defer(func() { _ = os.RemoveAll(dir) })
+	key := filepath.Join(dir, "id_ed25519")
+	out, err := exec.CommandContext(context.Background(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", key).CombinedOutput()
 	// Stop when the key fails to appear
 	if err != nil {
 		ts.Fatalf("ssh-keygen: %v\n%s", err, out)
@@ -57,7 +77,6 @@ func cmdUserAgent(ts *testscript.TestScript, _ bool, args []string) {
 	if out, err := add.CombinedOutput(); err != nil {
 		ts.Fatalf("ssh-add: %v\n%s", err, out)
 	}
-	ts.Setenv("SSH_AUTH_SOCK", sock)
 }
 
 // cmdKnownHost lists a fresh host key for the name in the user's known_hosts: knownhost NAME.

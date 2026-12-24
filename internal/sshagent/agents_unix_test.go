@@ -44,3 +44,15 @@ func TestTheNewestAgentThatAnswersLists(t *testing.T) {
 		t.Errorf("Keys() = %v, want the key of the agent that answers", keys)
 	}
 }
+
+// The agents name the keys they hold by their fingerprints alone, the one name a binding takes a key by.
+func TestTheAgentsNameTheirKeysByFingerprint(t *testing.T) {
+	user := aUserAgent(t)
+
+	got := sshagent.NewAgents(user.sock).Fingerprints(t.Context())
+
+	// Require the key's fingerprint and not its comment
+	if !got[user.fingerprint] || got[fixture.Key] {
+		t.Errorf("Fingerprints() = %v, want %s alone", got, user.fingerprint)
+	}
+}

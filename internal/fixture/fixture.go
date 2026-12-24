@@ -259,8 +259,14 @@ const (
 
 // The keys the cage's agent signs with, and where.
 const (
-	// Fingerprint is a key in the user's SSH agent, by its SHA256 fingerprint.
+	// Fingerprint is the SHA256 fingerprint of the key Key names.
 	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
+	// OtherFingerprint is a second key in the user's SSH agent, bound by its SHA256 fingerprint.
+	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
+	// OtherSSHUser is a user apart from the one a key logs in as.
+	OtherSSHUser = "admin"
+	// UserDestination is a destination that names the user a key logs in as.
+	UserDestination = "git@remote.example"
 	// OtherSSHHost is a second host a key logs in to over SSH.
 	OtherSSHHost = "other.remote.example"
 	// SSHUser is the user a key logs in as.
@@ -577,6 +583,9 @@ func Env() map[string]string {
 		"PLAN_HASH":                  PlanHash,
 		"AGE_KEY":                    AgeKey,
 		"FINGERPRINT":                Fingerprint,
+		"OTHER_FINGERPRINT":          OtherFingerprint,
+		"USER_DESTINATION":           UserDestination,
+		"OTHER_SSH_USER":             OtherSSHUser,
 		"OTHER_SSH_HOST":             OtherSSHHost,
 		"SSH_USER":                   SSHUser,
 		"OTHER_NAMESPACE":            OtherNamespace,

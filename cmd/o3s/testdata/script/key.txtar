@@ -29,7 +29,7 @@ stderr 'unknown command "nosuch" for "o3s key"'
   "hosts": [],
   "keys": [
     {"name": "store", "kind": "age"},
-    {"name": "work", "kind": "ssh", "destinations": ["remote.example"], "namespaces": ["git"]}
+    {"name": "work", "kind": "ssh", "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ", "destinations": ["remote.example"], "namespaces": ["git"]}
   ]
 }
 -- want.txt --
