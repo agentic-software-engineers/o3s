@@ -15,6 +15,9 @@ type OAuth struct {
 	Name string `json:"name"`
 	// Token is the token endpoint's address, whose answers the proxy keeps the tokens of.
 	Token string `json:"token"`
+	// Revoke is the revocation endpoint's address, where the host answers a revoke itself and drops the grant, empty
+	// for a sign-in that names none.
+	Revoke string `json:"revoke,omitempty"`
 	// Standins is false for a tool that checks its tokens, which a stand-in fails, so it runs only while its tokens pass
 	// through. Empty takes stand-ins.
 	Standins *bool `json:"standins,omitempty"`
@@ -61,6 +64,10 @@ func validateOAuth(o OAuth) error {
 	if !tokenEndpoint.MatchString(o.Token) {
 		return fmt.Errorf("%w token endpoint %q of %s, want an address like https://example.com/oauth/token", ErrInvalid, o.Token, o.Name)
 	}
+	// Require a revocation endpoint, where the sign-in names one, in the token endpoint's form
+	if o.Revoke != "" && !tokenEndpoint.MatchString(o.Revoke) {
+		return fmt.Errorf("%w revocation endpoint %q of %s, want an address like https://example.com/oauth/revoke", ErrInvalid, o.Revoke, o.Name)
+	}
 	return nil
 }
 
@@ -79,7 +86,7 @@ func (c *Config) NeedOAuth(by string, o OAuth) error {
 	}
 	// Add a sign-in the settings lack
 	if i < 0 {
-		c.OAuth = append(c.OAuth, OAuth{Name: o.Name, Token: o.Token, Standins: standins, NeededBy: []string{by}})
+		c.OAuth = append(c.OAuth, OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Standins: standins, NeededBy: []string{by}})
 		c.order()
 		return nil
 	}
@@ -87,7 +94,7 @@ func (c *Config) NeedOAuth(by string, o OAuth) error {
 	if c.OAuth[i].Token != o.Token {
 		return fmt.Errorf("%w sign-in %s at %s, the settings hold it at %s", ErrInvalid, o.Name, o.Token, c.OAuth[i].Token)
 	}
-	c.OAuth[i].Standins = standins
+	c.OAuth[i].Standins, c.OAuth[i].Revoke = standins, o.Revoke
 	// Keep a reason the sign-in lists already
 	if !slices.Contains(c.OAuth[i].NeededBy, by) {
 		c.OAuth[i].NeededBy = append(slices.Clone(c.OAuth[i].NeededBy), by)

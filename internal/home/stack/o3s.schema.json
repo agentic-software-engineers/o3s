@@ -144,6 +144,13 @@
           "examples": ["https://example.com/oauth/token"],
           "x-refused-examples": ["http://example.com/oauth/token", "https://example.com:8443/oauth/token", "https://example.com/oauth/token?grant=code"]
         },
+        "revoke": {
+          "description": "The revocation endpoint's address, in the token endpoint's form. The host answers a revoke from the cage itself and drops the grant at once, without revoking upstream, as a provider's revoke may end the account's other sessions.",
+          "type": "string",
+          "pattern": "^https://[A-Za-z0-9.-]+/[^?#\\s]*$",
+          "examples": ["https://example.com/oauth/revoke"],
+          "x-refused-examples": ["http://example.com/oauth/revoke", "https://example.com/oauth/revoke?token=x"]
+        },
         "standins": {
           "description": "Set to false for a tool that checks its tokens, which a stand-in fails. Such a sign-in stays off, its token host closed, until the user lets its real tokens pass into the cage with o3s secret passthrough.",
           "type": "boolean",

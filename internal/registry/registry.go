@@ -104,6 +104,8 @@ type Env struct {
 type OAuth struct {
 	Name  string `json:"name"`
 	Token string `json:"token"`
+	// Revoke is the revocation endpoint's address, empty for a sign-in that names none.
+	Revoke string `json:"revoke"`
 	// Standins is false for a tool that checks its tokens, and empty for one that takes stand-ins.
 	Standins *bool `json:"standins"`
 }
