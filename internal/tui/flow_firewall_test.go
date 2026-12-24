@@ -17,5 +17,5 @@ func TestFlowFirewallHoldsAnUnreadableHost(t *testing.T) {
 	m, _ = drive(m, keys(clearAll, fixture.NewHost, enter)...)
 
 	// Require the ports next
-	requireLines(t, m, "Ports")
+	requireLines(t, m, "Which ports?")
 }

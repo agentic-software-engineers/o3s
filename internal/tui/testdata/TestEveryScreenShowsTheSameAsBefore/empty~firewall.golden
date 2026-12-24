@@ -2,11 +2,11 @@
 ~/o3s
 home / firewall
 
+Which host?
 The cage reaches only these hosts.
 
   HOST              PORTS   CLOSES   SECRET   NEEDED BY
 ❯ + Allow a host…
-
 
 
 

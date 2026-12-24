@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall / example.com
 
-example.com
+What do you want to do?
   Ports       22,443
   Closes      for good
   Secret      none

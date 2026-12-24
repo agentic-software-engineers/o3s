@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall / api.example.com
 
-api.example.com
+What do you want to do?
   Ports       443
   Closes      in 1h
   Secret      EXAMPLE_TOKEN, in the header ! waiting

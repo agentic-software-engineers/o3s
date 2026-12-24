@@ -533,8 +533,8 @@ func review(title, about string, rows []Row, action Action) Question {
 }
 
 // detail asks what to do with one row of a view, showing its facts above its actions.
-func detail(title string, facts []Fact, actions ...Option) Question {
-	return Question{Key: "action", Kind: Select, Title: title, Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
+func detail(facts []Fact, actions ...Option) Question {
+	return Question{Key: "action", Kind: Select, Title: "What do you want to do?", Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
 }
 
 // ask hands back a question until it is answered, and then ends the dialog.

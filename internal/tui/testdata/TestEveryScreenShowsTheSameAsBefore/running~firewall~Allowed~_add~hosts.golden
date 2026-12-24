@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall / Allow a host
 
-Hosts
+Which hosts?
 A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by
 spaces.
 

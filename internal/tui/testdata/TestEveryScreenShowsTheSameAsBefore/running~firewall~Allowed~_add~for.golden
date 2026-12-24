@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall / Allow a host
 
-For how long
+For how long?
 ❯ 1. For good           stays open until you remove it
   2. 1 hour             closes on its own in an hour
   3. 8 hours            closes on its own in 8 hours
