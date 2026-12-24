@@ -211,6 +211,9 @@ func cells(m model) []menu.Cell {
 // action named by its verb, and Esc.
 var reviewHints = regexp.MustCompile(`^(↑/↓ move · )?(enter edit · )?(\S+) ([a-z]+) · esc (back|quit)$`)
 
+// escOnly are the hints of a review that waits for the name typed back: Esc alone.
+var escOnly = regexp.MustCompile(`^esc (back|quit)$`)
+
 // reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, and
 // a review whose hints name other keys than moving, editing, its action by its verb, and Esc.
 func reviewBreaks(m model, lines []string) []string {
@@ -224,6 +227,15 @@ func reviewBreaks(m model, lines []string) []string {
 	}
 	// Look at the hints of a review
 	if m.q.Kind != menu.Review {
+		return nil
+	}
+	r, _ := m.field.(review)
+	// Note a removal that names a key beside Esc while the name typed back differs
+	if r.typing() && !r.matches() {
+		// Take only Esc while Enter takes nothing
+		if !escOnly.MatchString(lines[len(lines)-1]) {
+			return []string{"review hints: " + lines[len(lines)-1]}
+		}
 		return nil
 	}
 	got := reviewHints.FindStringSubmatch(lines[len(lines)-1])

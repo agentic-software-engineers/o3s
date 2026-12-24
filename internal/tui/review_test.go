@@ -158,13 +158,30 @@ func TestReviewTypesTheVerbsKeyIntoTheName(t *testing.T) {
 	}
 }
 
-// A removal that loses data names Enter as taking its verb, and Esc.
-func TestReviewNamesTheKeysOfATypedRemoval(t *testing.T) {
-	got := footer(usualWidth, true, newReview(projectRemoval).Keys())
+// A removal that loses data names only Esc while the name typed back differs, since Enter takes nothing yet.
+func TestReviewHoldsBackItsVerbUntilTheNameMatches(t *testing.T) {
+	// Check the hints with the name empty and with a name that differs
+	for _, name := range []string{"", fixture.OtherRepo} {
+		r, _ := press(newReview(projectRemoval), typed(name)...)
 
-	// Require Enter and Esc alone
-	if want := "enter remove · esc back"; stripped(got) != want {
-		t.Errorf("hints = %q, want %q", stripped(got), want)
+		got := stripped(footer(usualWidth, true, r.Keys()))
+
+		// Require Esc alone
+		if want := "esc back"; got != want {
+			t.Errorf("hints with %q = %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A removal that loses data names Enter as taking its verb once the name typed back matches, and Esc.
+func TestReviewNamesTheKeysOfATypedRemoval(t *testing.T) {
+	r, _ := press(newReview(projectRemoval), typed(fixture.Repo)...)
+
+	got := stripped(footer(usualWidth, true, r.Keys()))
+
+	// Require Enter by the verb and Esc
+	if want := "enter remove · esc back"; got != want {
+		t.Errorf("hints = %q, want %q", got, want)
 	}
 }
 
