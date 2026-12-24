@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -21,10 +22,15 @@ var exchanging = answering(`{"token":"` + fixture.ExchangedToken + `","access_to
 
 // answering answers a request for a token with the JSON body, and every other request with its status alone.
 func answering(body string) http.HandlerFunc {
+	return answeringAs("application/json", body)
+}
+
+// answeringAs answers a request for a token with the body of the type, and every other request with its status alone.
+func answeringAs(contentType, body string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Answer a request for a token with the body
 		if r.URL.Path == tokenPath {
-			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Type", contentType)
 			_, _ = io.WriteString(w, body)
 		}
 	}
@@ -156,5 +162,108 @@ func TestProxyKeepsTheStandInOutOfTheQuery(t *testing.T) {
 	// Require the host to read the stand-in as sent
 	if got, want := first(t, in.got).Query, "token="+answer["token"].(string); got != want {
 		t.Errorf("host read query %q, want %q", got, want)
+	}
+}
+
+// echoPath is where the host echoes a token back.
+const echoPath = "/echo"
+
+// A token the host bought for the secret reaches the cage masked wherever a later answer echoes it.
+func TestProxyMasksALiveTokenTheHostEchoes(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, func(w http.ResponseWriter, r *http.Request) {
+		// Echo the token everywhere an answer carries text
+		if r.URL.Path == echoPath {
+			w.Header().Set("Location", hostURL("/?t="+fixture.ExchangedToken))
+			w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token", token="`+fixture.ExchangedToken+`"`)
+			_, _ = io.WriteString(w, fixture.ExchangedToken)
+			return
+		}
+		exchanging(w, r)
+	})
+	exchanged(t, in, basicMarker())
+
+	_, header, body := send(t, in.client, http.MethodGet, hostURL(echoPath), nil, "")
+
+	got := []string{header.Get("Location"), header.Get("WWW-Authenticate"), body}
+	// Require the token nowhere in the answer
+	if strings.Contains(strings.Join(got, " "), fixture.ExchangedToken) {
+		t.Errorf("cage read %q, want the token masked", got)
+	}
+}
+
+// A token a host hands back in a form-encoded answer reaches the cage as a stand-in.
+func TestProxyKeepsAFormEncodedTokenOnTheHost(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answeringAs("application/x-www-form-urlencoded", "access_token="+fixture.ExchangedToken+"&expires_in=300"))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	values, err := url.ParseQuery(body)
+	// Require a form that holds a stand-in in place of the token
+	if err != nil || values.Get("access_token") == "" || strings.Contains(body, fixture.ExchangedToken) {
+		t.Errorf("cage read %q = %v, want a stand-in in place of the token", body, err)
+	}
+}
+
+// A token a host hands back at any depth, under any spelling of a token's name, reaches the cage as a stand-in.
+func TestProxyKeepsANestedTokenOnTheHost(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"data":{"accessToken":"`+fixture.ExchangedToken+`"},"list":[{"ID_TOKEN":"`+fixture.ExchangedToken+`"}]}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the token nowhere in the answer
+	if strings.Contains(body, fixture.ExchangedToken) || !json.Valid([]byte(body)) {
+		t.Errorf("cage read %q, want valid JSON without the token", body)
+	}
+}
+
+// Every number in a token answer reaches the cage in the text the host wrote it in.
+func TestProxyKeepsTheTextOfEveryNumber(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"token":"`+fixture.ExchangedToken+`","expires_in":300,"ratio":1.50,"big":12345678901234567890}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require each number as written
+	if !strings.Contains(body, `"ratio":1.50`) || !strings.Contains(body, `"big":12345678901234567890`) {
+		t.Errorf("cage read %q, want every number as written", body)
+	}
+}
+
+// largeAnswer is longer than any limit on a body read whole.
+const largeAnswer = 4 << 20
+
+// A token answer of any size reaches the cage whole, with a stand-in in place of its token.
+func TestProxyStreamsALargeTokenAnswer(t *testing.T) {
+	pad := strings.Repeat("a", largeAnswer)
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"token":"`+fixture.ExchangedToken+`","pad":"`+pad+`"}`))
+
+	status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the whole answer without the token
+	if status != http.StatusOK || !strings.Contains(body, pad) || strings.Contains(body, fixture.ExchangedToken) {
+		t.Errorf("cage read %d and %d bytes, want %d, the padding whole and no token", status, len(body), http.StatusOK)
+	}
+}
+
+// A token answer that breaks after the cage read part of it ends the connection, so the cage reads no clean end.
+func TestProxyEndsATokenAnswerThatBreaksLate(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"pad":"`+strings.Repeat("a", largeAnswer)+`","token":}`))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, hostURL(tokenPath), nil)
+	// Stop when the request fails to build
+	if err != nil {
+		t.Fatalf("Setup: NewRequest = %v", err)
+	}
+	req.Header = basicMarker()
+
+	resp, err := in.client.Do(req)
+
+	// Require the answer to start
+	if err != nil {
+		t.Fatalf("GET %s = %v, want an answer", tokenPath, err)
+	}
+	defer resp.Body.Close()
+	_, err = io.ReadAll(resp.Body)
+	// Require the answer to start well and end broken
+	if resp.StatusCode != http.StatusOK || err == nil {
+		t.Errorf("cage read %d with read error %v, want %d and a broken end", resp.StatusCode, err, http.StatusOK)
 	}
 }
