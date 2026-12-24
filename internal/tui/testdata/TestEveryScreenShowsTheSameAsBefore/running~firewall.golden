@@ -4,9 +4,6 @@ home / firewall
 
 The cage reaches only these hosts.
 
-╭────────────────────────────────────────────────────────────────────────────╮
-│ ⌕ Search…                                                                  │
-╰────────────────────────────────────────────────────────────────────────────╯
   HOST              PORTS    CLOSES      SECRET                    NEEDED BY
 ❯ + Allow a host…
   example.com       22,443   for good    none                      user
@@ -21,4 +18,7 @@ The cage reaches only these hosts.
 
 
 
-↑/↓ move · p prune expired · / search · enter select · esc back
+
+
+
+↑/↓ move · p prune expired · enter select · esc back

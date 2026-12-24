@@ -152,8 +152,6 @@ type Question struct {
 	Check func(string) (string, error)
 	// Numbered numbers the options, so a digit picks one.
 	Numbered bool
-	// Filterable lets the user narrow a long list of marks by typing.
-	Filterable bool
 	// Tabs are the tabs a view shows. A view's default names the tab it opens at and the row it starts on.
 	Tabs []Tab
 }
@@ -233,6 +231,8 @@ type Option struct {
 	Detail string
 	// Badge marks the option beside its label, lit.
 	Badge string
+	// Tag names the option's state beside its label in a dim word.
+	Tag string
 	// Needs are what the machine needs for the option, each met or missing, which a checklist unfolds below it.
 	Needs []need.Need
 }

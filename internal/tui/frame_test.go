@@ -64,3 +64,16 @@ func TestTheFrameLeavesTheContentTheRoomBelowTheHeading(t *testing.T) {
 		t.Errorf("room() = %d, want %d", room, want)
 	}
 }
+
+// A list needs search from the first row past the room the smallest screen leaves below a title and a one-line
+// description.
+func TestAListNeedsSearchPastTheSmallestScreen(t *testing.T) {
+	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout}
+
+	room := frame{width: 60, height: 16}.room(p)
+
+	// Require search from the row past the room
+	if room+1 != searchRows {
+		t.Errorf("room() = %d on the smallest screen, want search from row %d", room, room+1)
+	}
+}

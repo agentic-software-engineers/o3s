@@ -10,7 +10,7 @@ import (
 func TestFlowProjectHoldsAWrongName(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(m, keys("proj", enter, down, down, enter, enter, fixture.OtherRepo, enter)...)
+	m, _ = drive(chosen(t, m, "project"), keys(down, down, enter, enter, fixture.OtherRepo, enter)...)
 
 	// Require the name held
 	requireLines(t, m, "Type "+fixture.Repo+" to confirm", "❯ "+fixture.OtherRepo)
