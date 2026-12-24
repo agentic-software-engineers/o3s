@@ -27,9 +27,10 @@ type filled struct {
 func listFilled(home, secretsFile string, log *slog.Logger) *filled {
 	f := &filled{home: home, config: filepath.Join(home, config.File), secrets: secretsFile, log: log}
 	w, err := watchFolders(filepath.Dir(f.config), filepath.Dir(f.secrets))
-	// Log a folder that refuses a watch, the list then following the start alone
+	// Ask for a restart where a folder refuses a watch, the list then following the start alone
 	if err != nil {
-		log.Warn("watch the secrets file and the allowlist", "home", home, "file", secretsFile, "err", err)
+		log.Error("the list of filled secrets follows no change, restart the host process with o3s host stop and o3s host start",
+			"home", home, "file", secretsFile, "err", err)
 	}
 	f.w = w
 	f.write()
@@ -108,7 +109,7 @@ func (f *filled) write() {
 	c, err := config.Load(f.home)
 	// Log an allowlist that fails to read, which binds no secret while the service refuses every host
 	if err != nil {
-		f.log.Error("allowlist unreadable, listing no filled secret", "err", err)
+		f.log.Error("allowlist unreadable, the list of filled secrets is empty until it reads again", "err", err)
 	}
 	// Log a list that fails to appear
 	if err := secrets.WriteFilled(f.home, store, c.BoundSecrets(config.Run)); err != nil {
