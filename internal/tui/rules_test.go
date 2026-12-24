@@ -152,12 +152,18 @@ func contentBreaks(m model, _ []string) []string {
 }
 
 // stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of
-// a state or of none, a blank cell, and a state's word drawn as plain text.
+// a state or of none, a blank cell, a state's word drawn as plain text, and a raw warning on a done screen the menu
+// draws itself.
 func stateBreaks(m model, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
-	// Look at every line for a symbol and a stand-in
+	drawn := m.state == done && m.progress != nil && !m.progress.failed
+	// Look at every line for a symbol, a stand-in and a raw warning
 	for _, l := range lines {
+		// Note a raw warning on a screen whose states the menu draws
+		if drawn && strings.HasPrefix(strings.TrimSpace(l), "warning:") {
+			out = append(out, "warning without its state: "+trail)
+		}
 		// Note a symbol followed by other than the word of a state it marks
 		for _, mark := range stateMark.FindAllStringSubmatch(l, -1) {
 			// Leave out a word cut at the edge
