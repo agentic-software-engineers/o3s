@@ -280,7 +280,8 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		h.Pick = errors.Is(err, errSeveralHomes)
 		return h
 	}
-	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil, Boots: bootsHomes() && !r.Guest, AtBoot: r.Boot}
+	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil, AtBoot: r.Boot}
+	h.Boots, h.LingerStep = bootsHomes(ctx, r)
 	// Show the folder of a home the user's own folder holds, and keep the one o3s keeps a VM home's files in out of view
 	if !r.Driven() {
 		h.Dir = r.Path
@@ -336,7 +337,7 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	if !h.OnMachine {
 		h.ProcessNeeds = host.ProcessNeeds(ctx)
 	}
-	h.Boots = bootsHomes()
+	h.Boots, _ = bootsHomes(ctx, homes.Record{})
 	// Keep every home this machine keeps apart from the new one's name
 	for _, r := range homes.List() {
 		h.Homes = append(h.Homes, r.Name)
@@ -344,10 +345,19 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	return h
 }
 
-// bootsHomes reports whether this machine starts homes at boot, before anyone logs in.
-func bootsHomes() bool {
-	_, err := supervise.NewLinger()
-	return err == nil
+// bootsHomes reports whether this machine starts the home at boot, before anyone logs in, which a home inside its VM
+// leaves to its host, and names the administrator's step the user's manager waits on where it runs from login.
+func bootsHomes(ctx context.Context, r homes.Record) (bool, string) {
+	l, err := supervise.NewLinger()
+	// Leave the start at boot out where the system starts homes at login alone, or the host starts the home
+	if err != nil || r.Guest {
+		return false, ""
+	}
+	// Name the administrator's step where the user's manager runs from login
+	if !l.Enabled(ctx) {
+		return true, l.Step()
+	}
+	return true, ""
 }
 
 // vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it.

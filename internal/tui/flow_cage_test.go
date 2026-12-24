@@ -31,14 +31,14 @@ const lingerStep = "sudo loginctl enable-linger " + fixture.HostUser
 func TestFlowCageOffersTheAdministratorsStepAfterTheStartAtBoot(t *testing.T) {
 	h := homeNamed(t, "running")
 	h.LingerStep = lingerStep
-	m, ran := onHome(t, h, usualWidth, usualHeight)
+	m, ran := onHome(t, h, 100, usualHeight)
 	m, _ = drive(m, keys("cage", enter, down, down, down, enter, "e")...)
 
 	// Require the trail at the action, the start waiting and the step next, Enter opening it
 	requireLines(t, m, "home / cage / Start at boot", "  Start at boot   ! waiting  the user's manager runs from login", "", "❯ Next: "+lingerStep+"  lets the home start before anyone logs in", "enter open · esc back")
 	lacksLine(t, m, "ran autostart")
 
-	m, _ = drive(m, enter)
+	drive(m, enter)
 
 	// Require the start at boot run again, this time on the real terminal
 	if want := [][]string{{"autostart", "enable"}, {"autostart", "enable"}}; !slices.EqualFunc(want, *ran, slices.Equal) {

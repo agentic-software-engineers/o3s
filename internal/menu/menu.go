@@ -49,7 +49,10 @@ type Home struct {
 	Boots bool
 	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
 	AtBoot bool
-	Lookup Lookup
+	// LingerStep is the administrator's step that keeps the user's manager running from boot, and empty where it runs
+	// from boot already.
+	LingerStep string
+	Lookup     Lookup
 }
 
 // Installed is a feature the cage installs, with the tag it follows and the options it sets.

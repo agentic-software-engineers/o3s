@@ -1,1 +1,1 @@
-cage / Start at boot / Enable → o3s autostart enable
+cage / Start at boot / Enable → o3s autostart enable [quiet]

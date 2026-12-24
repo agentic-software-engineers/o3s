@@ -176,8 +176,7 @@
     },
     "running": {
       "cage": {"kind":"select","title":"Cage","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"Open in VS Code","keys":["ENTER"],"next":"cage/ide/done"},{"label":"Open a shell","keys":["DOWN","ENTER"],"next":"cage","back":true},{"label":"Stop","keys":["DOWN","DOWN","ENTER"],"next":"cage/stop/review"},{"label":"Start at boot","keys":["DOWN","DOWN","DOWN","ENTER"],"next":"cage/autostart/review"},{"label":"Remove","keys":["DOWN","DOWN","DOWN","DOWN","ENTER"],"next":"cage/remove/review"}],"opens":"machine"},
-      "cage/autostart/done": {"kind":"command","title":"Done","commands":["o3s autostart enable"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
-      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage/autostart/done"}],"opens":"machine"},
+      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage","back":true}],"opens":"machine"},
       "cage/ide/done": {"kind":"command","title":"Done","commands":["o3s cage ide"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/done": {"kind":"command","title":"Done","commands":["o3s cage rm --yes"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/review": {"kind":"review","title":"Review","options":[{"label":"remove","keys":["r"],"next":"cage/remove/done"}],"opens":"machine"},
@@ -276,8 +275,7 @@
     },
     "stopped": {
       "cage": {"kind":"select","title":"Cage","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"Open in VS Code","keys":["ENTER"],"next":"cage/ide/done"},{"label":"Open a shell","keys":["DOWN","ENTER"],"next":"cage","back":true},{"label":"Start","keys":["DOWN","DOWN","ENTER"],"next":"cage/start/review"},{"label":"Start by hand","keys":["DOWN","DOWN","DOWN","ENTER"],"next":"cage/autostart/review"},{"label":"Remove","keys":["DOWN","DOWN","DOWN","DOWN","ENTER"],"next":"cage/remove/review"}],"opens":"machine"},
-      "cage/autostart/done": {"kind":"command","title":"Done","commands":["o3s autostart disable"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
-      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"disable","keys":["d"],"next":"cage/autostart/done"}],"opens":"machine"},
+      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"disable","keys":["d"],"next":"cage","back":true}],"opens":"machine"},
       "cage/ide/done": {"kind":"command","title":"Done","commands":["o3s cage ide"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/done": {"kind":"command","title":"Done","commands":["o3s cage rm --yes"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/review": {"kind":"review","title":"Review","options":[{"label":"remove","keys":["r"],"next":"cage/remove/done"}],"opens":"machine"},
@@ -376,8 +374,7 @@
     },
     "vm-running": {
       "cage": {"kind":"select","title":"Cage","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"Open a shell","keys":["ENTER"],"next":"cage","back":true},{"label":"Stop","keys":["DOWN","ENTER"],"next":"cage/stop/review"},{"label":"Start at boot","keys":["DOWN","DOWN","ENTER"],"next":"cage/autostart/review"},{"label":"Remove","keys":["DOWN","DOWN","DOWN","ENTER"],"next":"cage/remove/review"}],"opens":"machine"},
-      "cage/autostart/done": {"kind":"command","title":"Done","commands":["o3s autostart enable"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
-      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage/autostart/done"}],"opens":"machine"},
+      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage","back":true}],"opens":"machine"},
       "cage/remove/done": {"kind":"command","title":"Done","commands":["o3s cage rm --yes"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/review": {"kind":"review","title":"Review","options":[{"label":"remove","keys":["o3s","ENTER"],"next":"cage/remove/done"}],"opens":"machine"},
       "cage/stop/done": {"kind":"command","title":"Done","commands":["o3s cage stop"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
@@ -475,8 +472,7 @@
     },
     "vm-stopped": {
       "cage": {"kind":"select","title":"Cage","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"Start","keys":["ENTER"],"next":"cage/start/review"},{"label":"Start at boot","keys":["DOWN","ENTER"],"next":"cage/autostart/review"},{"label":"Remove","keys":["DOWN","DOWN","ENTER"],"next":"cage/remove/review"}],"opens":"machine"},
-      "cage/autostart/done": {"kind":"command","title":"Done","commands":["o3s autostart enable"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
-      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage/autostart/done"}],"opens":"machine"},
+      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage","back":true}],"opens":"machine"},
       "cage/remove/done": {"kind":"command","title":"Done","commands":["o3s cage rm --yes"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/review": {"kind":"review","title":"Review","options":[{"label":"remove","keys":["o3s","ENTER"],"next":"cage/remove/done"}],"opens":"machine"},
       "cage/start/done": {"kind":"command","title":"Done","commands":["o3s cage start"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
@@ -574,8 +570,7 @@
     },
     "vm-unfinished": {
       "cage": {"kind":"select","title":"Cage","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"Finish making the VM","keys":["ENTER"],"next":"cage/finish/done"},{"label":"Start at boot","keys":["DOWN","ENTER"],"next":"cage/autostart/review"},{"label":"Remove","keys":["DOWN","DOWN","ENTER"],"next":"cage/remove/review"}],"opens":"machine"},
-      "cage/autostart/done": {"kind":"command","title":"Done","commands":["o3s autostart enable"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
-      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage/autostart/done"}],"opens":"machine"},
+      "cage/autostart/review": {"kind":"review","title":"Review","options":[{"label":"enable","keys":["e"],"next":"cage","back":true}],"opens":"machine"},
       "cage/finish/done": {"kind":"command","title":"Done","commands":["o3s init --yes"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/done": {"kind":"command","title":"Done","commands":["o3s cage rm --yes"],"options":[{"label":"enter","keys":["ENTER"],"next":"cage","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"machine"},
       "cage/remove/review": {"kind":"review","title":"Review","options":[{"label":"remove","keys":["o3s","ENTER"],"next":"cage/remove/done"}],"opens":"machine"},

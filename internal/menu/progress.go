@@ -1,6 +1,10 @@
 package menu
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/status"
+)
 
 // Progress is how a command that runs in steps shows itself in place of its output: the title of the change while it
 // runs and once it succeeded, the steps it ticks off, and the one step it offers next.
@@ -15,6 +19,10 @@ type Progress struct {
 // shows while it runs.
 type Step struct {
 	Key, Name, Note string
+	// Ends is the state the step ends in once the command succeeded where it falls short of done, and Why says beside
+	// it what keeps it there.
+	Ends status.Word
+	Why  string
 }
 
 // NextStep is the step a change offers next: the command line its row shows, what it does, and the command it runs.

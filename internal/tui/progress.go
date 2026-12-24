@@ -43,7 +43,8 @@ func (p progress) title() string {
 }
 
 // rows draws every step as its name and its state: done before the one that runs, working with its note beside the
-// one that runs, failed where it failed, and pending on the ones after it.
+// one that runs, failed where it failed, and pending on the ones after it. A step that falls short of done once every
+// step ran shows the state it ends in and what keeps it there.
 func (p progress) rows(width int) []string {
 	names := 0
 	// Measure the longest step's name, so the states line up
@@ -56,6 +57,8 @@ func (p progress) rows(width int) []string {
 		state := stateView(status.Pending)
 		// Name the step's state by where it stands against the one that runs
 		switch {
+		case p.finished && s.Ends != "":
+			state = stateView(s.Ends) + "  " + dim.Render(s.Why)
 		case p.finished || i < p.at:
 			state = stateView(status.Done)
 		case i == p.at && p.failed:

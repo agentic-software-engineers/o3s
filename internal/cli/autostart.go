@@ -67,8 +67,8 @@ func newAutostartDisable() *cobra.Command {
 	}
 }
 
-// startAtBoot records a home's start at boot, logind keeping the user's manager running from boot, and names the
-// administrator's step that does so where logind leaves it to one.
+// startAtBoot records a home's start at boot, logind keeping the user's manager running from boot. Where logind leaves
+// that to an administrator, it takes the administrator's step on a terminal and names it otherwise.
 func startAtBoot(cmd *cobra.Command, r homes.Record) error {
 	// Turn away a home inside its VM, which its host starts
 	if r.Guest {
@@ -80,6 +80,10 @@ func startAtBoot(cmd *cobra.Command, r homes.Record) error {
 		return err
 	}
 	step := l.Enable(cmd.Context())
+	// Take the administrator's step on a terminal, where sudo asks for the password
+	if step != "" && isTerminal(cmd.InOrStdin()) && l.Grant(cmd.Context()) == nil {
+		step = ""
+	}
 	r.Boot = true
 	// Hand back a choice that stays unrecorded
 	if err := homes.Save(r); err != nil {

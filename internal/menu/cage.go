@@ -100,6 +100,20 @@ func startSwitch(h Home) Question {
 	return review(next.Title, next.About, rows, Action{Verb: next.Verb, Note: next.Note})
 }
 
+// startCommand switches the home's start in one step, quiet as its step shows the outcome. A start at boot waits on
+// the user's manager where it runs from login, and offers the administrator's step next, on the real terminal where
+// sudo asks for the password.
+func startCommand(h Home) Command {
+	_, next := starts(h)
+	p := &Progress{Title: "Switching the home's start", Done: "Switched the home's start", Steps: []Step{{Name: next.Label}}}
+	// Wait on the user's manager and offer the administrator's step where the manager runs from login
+	if next == startAtBoot && h.LingerStep != "" {
+		p.Steps[0].Ends, p.Steps[0].Why = status.Waiting, "the user's manager runs from login"
+		p.Next = &NextStep{Label: h.LingerStep, Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", next.Command}, Terminal: true}}
+	}
+	return Command{Args: []string{"autostart", next.Command}, Quiet: true, Progress: p}
+}
+
 // cageFacts are where the VM or the stack stands, and how the home starts where the machine starts homes at boot.
 func cageFacts(h Home) []Fact {
 	// Name the stack alone where the machine starts homes at the user's login alone
@@ -154,8 +168,7 @@ func cagePlan(h Home, a Answers) []Command {
 		if !confirmed(a) {
 			return nil
 		}
-		_, next := starts(h)
-		return []Command{{Args: []string{"autostart", next.Command}}}
+		return []Command{startCommand(h)}
 	case start, stop:
 		// Leave the cage as it was where the user steps back
 		if !confirmed(a) {
