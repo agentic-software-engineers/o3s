@@ -61,6 +61,14 @@ stdout '^  ~ secrets\.'$SECRET'\.methods '$METHOD','$OTHER_METHOD' -> '$METHOD'$
 stdout '^  ~ secrets\.'$SECRET'\.expires '
 stdout ', with '$SECRET' in the '$HEADER_SITE', for '$METHOD', on '
 
+# Any method and any path widen a binding back to every request
+exec o3s firewall add $NEW_HOST --secret $SECRET --method any --path any
+stdout '^  ~ secrets\.'$SECRET'\.methods '$METHOD' -> any$'
+stdout '^  ~ secrets\.'$SECRET'\.paths '${PATH_GLOB@R}','${SEGMENT_GLOB@R}' -> any$'
+stdout ', with '$SECRET' in the '$HEADER_SITE', through '
+! exec o3s firewall add $NEW_HOST --secret $SECRET --method any --method $METHOD
+stderr 'any stands alone'
+
 # A secret that would outlive its host is turned away
 exec o3s firewall add $NEW_HOST --for 1h --yes
 ! exec o3s firewall add $NEW_HOST --secret $SECRET --for 2h

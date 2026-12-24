@@ -180,3 +180,8 @@ func (c checklist) Fit(_, _ int) field {
 func (c checklist) Keys() []key.Binding {
 	return []key.Binding{keyMove, keySelect, keyBack}
 }
+
+// Escape steps back.
+func (checklist) Escape() outcome {
+	return back
+}

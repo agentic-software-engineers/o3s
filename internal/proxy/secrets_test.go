@@ -88,6 +88,13 @@ func interceptingFor(t *testing.T, s *httptest.Server, got <-chan received, valu
 // the cage that trusts the proxy's CA.
 func interceptingAll(t *testing.T, s *httptest.Server, got <-chan received, secrets ...proxy.Secret) intercept {
 	t.Helper()
+	return interceptingNow(t, s, got, func() []proxy.Secret { return secrets })
+}
+
+// interceptingNow starts a proxy whose listed host binds the secrets the function hands back at each read, with the
+// test server as the host, and a client in the cage that trusts the proxy's CA.
+func interceptingNow(t *testing.T, s *httptest.Server, got <-chan received, secrets func() []proxy.Secret) intercept {
+	t.Helper()
 	ca, roots := certtest.CA(t)
 	upstreamRoots := x509.NewCertPool()
 	upstreamRoots.AddCert(s.Certificate())
@@ -110,7 +117,7 @@ func interceptingAll(t *testing.T, s *httptest.Server, got <-chan received, secr
 			if rule != fixture.Host {
 				return nil
 			}
-			return secrets
+			return secrets()
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })

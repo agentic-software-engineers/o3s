@@ -257,12 +257,20 @@ const (
 	InsidePath = "/v4/zones/records"
 	// OutsidePath is a path outside PathGlob.
 	OutsidePath = "/v3/zones"
+	// EmptySegmentPath is a path whose segment SegmentGlob's wildcard leaves empty.
+	EmptySegmentPath = "/v4//records"
+	// EncodedSlashPath is a path that hides a slash inside the segment SegmentGlob's wildcard takes.
+	EncodedSlashPath = "/v4/zones%2Fone/records"
+	// EncodedBackslashPath is a path that hides a backslash inside the segment SegmentGlob's wildcard takes.
+	EncodedBackslashPath = "/v4/zones%5Cone/records"
 	// HeaderName is the one header a binding swaps its secret in.
 	HeaderName = "Authorization"
 	// HeaderSite is the inject site that swaps a secret in HeaderName alone.
 	HeaderSite = "header:Authorization"
 	// OtherHeaderName is a header outside HeaderName's binding.
 	OtherHeaderName = "X-Api-Key"
+	// ThirdHeaderName is a third header a binding names.
+	ThirdHeaderName = "X-Api-Token"
 	// Helper is a credential helper a binding names.
 	Helper = "git"
 	// OtherHelper is a second credential helper.
@@ -271,6 +279,24 @@ const (
 	HelperUser = "__token__"
 	// UnknownHelper is a helper o3s lacks.
 	UnknownHelper = "shell"
+)
+
+// What waits in the approval queue for the user's answer.
+const (
+	// ApprovalID is the ID the queue gives its first entry.
+	ApprovalID = "1"
+	// OtherApprovalID is the ID the queue gives its second entry.
+	OtherApprovalID = "2"
+	// ThirdApprovalID is the ID the queue gives its third entry.
+	ThirdApprovalID = "3"
+	// Key is a key in the user's SSH agent, by its comment.
+	Key = "work"
+	// Namespace is the signature namespace commit signing signs in.
+	Namespace = "git"
+	// Job is a host job the cage asks to run.
+	Job = "apply-example"
+	// PlanHash is the hash of the plan a job applies.
+	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
 )
 
 // Stores and the features they offer.
@@ -545,14 +571,25 @@ func Env() map[string]string {
 		"SEGMENT_GLOB":               SegmentGlob,
 		"INSIDE_PATH":                InsidePath,
 		"OUTSIDE_PATH":               OutsidePath,
+		"EMPTY_SEGMENT_PATH":         EmptySegmentPath,
+		"ENCODED_SLASH_PATH":         EncodedSlashPath,
+		"ENCODED_BACKSLASH_PATH":     EncodedBackslashPath,
 		"HEADER_NAME":                HeaderName,
 		"HEADER_SITE":                HeaderSite,
 		"BROKEN_GLOB":                BrokenGlob,
 		"OTHER_HEADER_NAME":          OtherHeaderName,
+		"THIRD_HEADER_NAME":          ThirdHeaderName,
 		"HELPER":                     Helper,
 		"OTHER_HELPER":               OtherHelper,
 		"UNKNOWN_HELPER":             UnknownHelper,
 		"HELPER_USER":                HelperUser,
+		"APPROVAL_ID":                ApprovalID,
+		"OTHER_APPROVAL_ID":          OtherApprovalID,
+		"THIRD_APPROVAL_ID":          ThirdApprovalID,
+		"KEY":                        Key,
+		"NAMESPACE":                  Namespace,
+		"JOB":                        Job,
+		"PLAN_HASH":                  PlanHash,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
