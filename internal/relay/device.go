@@ -29,16 +29,11 @@ type Device interface {
 
 // Serve lays a VM's vsock device out on the host's Unix sockets the way Cloud Hypervisor lays out its own, until the
 // context ends. A connection on the VM's socket asks for a port in the guest and reaches it once the device takes it,
-// and a connection the guest opens to a service's port reaches the socket beside the VM's for that port.
+// and a connection the guest opens to a service's port reaches the socket beside the VM's for that port. Every
+// service's port listens before the VM's socket does, so once that socket answers the guest finds each port open.
 func (v VsockHost) Serve(ctx context.Context, d Device) error {
-	host, err := Listen(v.Socket)
-	// Hand back a socket that fails to appear
-	if err != nil {
-		return err
-	}
-	listeners := []net.Listener{host}
+	listeners := make([]net.Listener, 0, len(services)+1)
 	var wg sync.WaitGroup
-	wg.Go(func() { accept(host, func(c net.Conn) { reach(ctx, c, d) }) })
 	// Carry the guest's connections on every service's port to the host's socket for that port
 	for _, s := range services {
 		port := vsockPorts[s]
@@ -52,6 +47,15 @@ func (v VsockHost) Serve(ctx context.Context, d Device) error {
 		listeners = append(listeners, l)
 		wg.Go(func() { accept(l, func(c net.Conn) { deliver(ctx, c, v.portPath(port)) }) })
 	}
+	host, err := Listen(v.Socket)
+	// Hand back a socket that fails to appear, ending what serves already
+	if err != nil {
+		closeAll(listeners)
+		wg.Wait()
+		return err
+	}
+	listeners = append(listeners, host)
+	wg.Go(func() { accept(host, func(c net.Conn) { reach(ctx, c, d) }) })
 	<-ctx.Done()
 	closeAll(listeners)
 	wg.Wait()
