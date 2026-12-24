@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / init
 
@@ -7,6 +6,7 @@ Apply?
 Creates the o3s home dev, inside its own VM, started at boot
 ❯ 1. Yes
   2. No
+
 
 
 

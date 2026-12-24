@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / feature / Installed / tool / Configure options
 
@@ -13,6 +12,7 @@ Changes apply on the next rebuild.
     Log every step
   mode      loose   strict
   version   none    latest
+
 
 
 

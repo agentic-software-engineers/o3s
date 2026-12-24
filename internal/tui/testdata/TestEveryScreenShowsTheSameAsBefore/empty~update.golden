@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / update
 
@@ -11,6 +10,7 @@ Newer versions, all chosen.
       PART    CHANGE
 ❯ [x] cli     1.0.0 -> 2.0.0
   [x] stack   1 file, 2 images
+
 
 
 
