@@ -58,6 +58,8 @@ type Config struct {
 	Hosts           []Host `json:"hosts"`
 	// Isolation names where the stack runs, the home's VM where it is empty.
 	Isolation string `json:"isolation,omitempty"`
+	// Jobs are the policies of the jobs the cage may ask the host to run.
+	Jobs []Job `json:"jobs,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
 	OCSF bool `json:"ocsf,omitempty"`
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
@@ -375,6 +377,19 @@ func (c Config) check() error {
 			return fmt.Errorf("host %s lacks a port or a reason, lists a phase without one, or is listed twice", h.Name)
 		}
 		hosts[spelling(h.Name)] = true
+	}
+	jobs := map[string]bool{}
+	// Check every job
+	for _, j := range c.Jobs {
+		// Name a job that breaks a rule of a job
+		if err := validateJob(spelledJob(j)); err != nil {
+			return err
+		}
+		// Name a job listed twice
+		if jobs[j.Name] {
+			return fmt.Errorf("job %s is listed twice", j.Name)
+		}
+		jobs[j.Name] = true
 	}
 	return nil
 }
