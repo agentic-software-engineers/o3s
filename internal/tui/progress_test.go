@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,16 +64,41 @@ func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 }
 
 // A command that runs in steps shows its steps in place of its output, and once it succeeds every step ticked off
-// under the title of what it did, with the one next step on a row Enter picks and Esc alone in the hints.
+// under the title of what it did, with the one next step on a row Enter opens, named in the hints beside Esc.
 func TestACommandInStepsEndsOnItsStepsAndTheNextStep(t *testing.T) {
 	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
 
 	// Require the title, every step ticked off and the next step, the output left out
 	requireLines(t, m, "Created the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✓ done", "  Start the host process   ✓ done", "", "❯ Next: o3s cage ide  opens it in the cage")
 	lacksLine(t, m, fixture.Message)
+	// Require Enter opening the next step, then Esc, in the hints
+	if last := screen(m)[len(screen(m))-1]; last != "enter open · esc back" {
+		t.Errorf("hints = %q, want enter open · esc back", last)
+	}
+}
+
+// A command in steps without a next step ends on its steps with Esc alone in the hints.
+func TestACommandInStepsWithoutANextStepEndsOnEscAlone(t *testing.T) {
+	m, _ := anApp(t, map[string]string{makingLine: stepsScript("0", menu.StepFiles)})
+	p := making
+	p.Next = nil
+	m, _ = drive(m, plannedMsg{{Args: strings.Fields(makingLine), Progress: &p}})
+
 	// Require Esc alone in the hints
 	if last := screen(m)[len(screen(m))-1]; last != "esc back" {
 		t.Errorf("hints = %q, want esc back", last)
+	}
+}
+
+// The hint rule holds a done screen that offers a next step to naming Enter as opening it.
+func TestTheHintRuleRequiresEnterBesideANextStep(t *testing.T) {
+	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
+	lines := screen(m)
+	lost := append(slices.Clone(lines[:len(lines)-1]), "esc back")
+
+	// Require the screen as it shows within the rule, and one without Enter breaking it
+	if shown, without := hintBreaks(m, lines), hintBreaks(m, lost); len(shown) != 0 || len(without) == 0 {
+		t.Errorf("breaks = %v as shown and %v without Enter, want none and one", shown, without)
 	}
 }
 
