@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -148,6 +149,102 @@ func TestASignInIsActiveWithStandInsOrPassingThrough(t *testing.T) {
 			// Require the sign-in to run exactly where it takes stand-ins or passes its tokens
 			if got != e.want {
 				t.Errorf("Active() = %v, want %v", got, e.want)
+			}
+		})
+	}
+}
+
+// Passthrough turns on and off for a sign-in the settings hold, its other fields kept.
+func TestSetPassthroughLetsASignInsTokensPassAndKeepsThemAgain(t *testing.T) {
+	var c config.Config
+	_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint})
+
+	on := c.SetPassthrough(fixture.SignIn, true)
+	passing := c.OAuth[0].Passthrough
+	off := c.SetPassthrough(fixture.SignIn, false)
+
+	// Require passthrough on after the first call and off after the second
+	if on != nil || off != nil || !passing || c.OAuth[0].Passthrough {
+		t.Errorf("SetPassthrough() = %v then %v, passthrough %v then %v, want on then off", on, off, passing, c.OAuth[0].Passthrough)
+	}
+}
+
+// Passthrough turns away a name the settings hold no sign-in under, a secret's name among them.
+func TestSetPassthroughTurnsAwayANameWithoutASignIn(t *testing.T) {
+	var c config.Config
+	_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint})
+
+	err := c.SetPassthrough(fixture.Secret, true)
+
+	// Require the name turned away as no sign-in
+	if !errors.Is(err, config.ErrUnknownSignIn) {
+		t.Errorf("SetPassthrough(%s) = %v, want ErrUnknownSignIn", fixture.Secret, err)
+	}
+}
+
+// A host's binding of a sign-in places its tokens in a header alone, so the body, the query and a client certificate
+// are turned away with the sign-in named.
+func TestAllowHoldsASignInsBindingToTheHeader(t *testing.T) {
+	sites := map[string]struct {
+		inject []string
+		ok     bool
+	}{
+		"header":       {[]string{config.HeaderSite}, true},
+		"named header": {[]string{config.HeaderSite + ":Authorization"}, true},
+		"default":      {nil, true},
+		"body":         {[]string{config.BodySite}, false},
+		"query":        {[]string{config.QuerySite}, false},
+		"cert":         {[]string{config.Cert}, false},
+		"header, body": {[]string{config.HeaderSite, config.BodySite}, false},
+	}
+	// Bind the sign-in in every way
+	for name, s := range sites {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+			_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint})
+
+			_, err := c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: s.inject}}})
+
+			// Require a header taken, and any other site turned away as invalid with the sign-in named
+			if s.ok && err != nil || !s.ok && (!errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), fixture.SignIn)) {
+				t.Errorf("Allow(%v) = %v, want ok %v", s.inject, err, s.ok)
+			}
+		})
+	}
+}
+
+// A feature's host that binds a sign-in outside the header is turned away, whichever of the two lands first.
+func TestFeaturesHoldASignInsBindingToTheHeader(t *testing.T) {
+	signIn := config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint}
+	host := config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{config.BodySite}}}}
+	var signInFirst, hostFirst config.Config
+	_ = signInFirst.NeedOAuth(fixture.Feature, signIn)
+	_ = hostFirst.Need(fixture.Feature, host)
+
+	afterSignIn := signInFirst.Need(fixture.Feature, host)
+	afterHost := hostFirst.NeedOAuth(fixture.Feature, signIn)
+
+	// Require both orders turned away as invalid
+	if !errors.Is(afterSignIn, config.ErrInvalid) || !errors.Is(afterHost, config.ErrInvalid) {
+		t.Errorf("Need() = %v, NeedOAuth() = %v, want ErrInvalid from both", afterSignIn, afterHost)
+	}
+}
+
+// Settings whose host binds a sign-in in the body or the query fail to load, naming the sign-in, the host and the site.
+func TestLoadTurnsAwayASignInBoundOutsideTheHeader(t *testing.T) {
+	// Load settings that bind the sign-in at every site outside a header
+	for _, site := range []string{config.BodySite, config.QuerySite} {
+		t.Run(site, func(t *testing.T) {
+			home := t.TempDir()
+			signIn := fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature)
+			host := fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn, site)
+			_ = os.WriteFile(filepath.Join(home, config.File), []byte(`{"stores": [], "hosts": [`+host+`], "oauth": [`+signIn+`]}`), 0o600)
+
+			_, err := config.Load(home)
+
+			// Require the settings turned away with the sign-in, the host and the site named
+			if msg := fmt.Sprint(err); !errors.Is(err, config.ErrMalformed) || !strings.Contains(msg, fixture.SignIn) || !strings.Contains(msg, fixture.Host) || !strings.Contains(msg, site) {
+				t.Errorf("Load() = %v, want ErrMalformed naming %s, %s and %s", err, fixture.SignIn, fixture.Host, site)
 			}
 		})
 	}

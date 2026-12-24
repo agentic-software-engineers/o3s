@@ -32,6 +32,8 @@ type Home struct {
 	Now     time.Time
 	Hosts   []config.Host
 	Secrets []Secret
+	// SignIns are the home's sign-ins, which hold no value, as the host keeps their tokens.
+	SignIns []SignIn
 	Stores  []string
 	// Installed are the features the cage installs, in the order it installs them.
 	Installed []Installed
@@ -492,7 +494,7 @@ func plan(h Home, a Answers) []Command {
 	case "project":
 		return projectPlan(h, a)
 	case "secret":
-		return secretPlan(a)
+		return secretPlan(h, a)
 	case "update":
 		return updatePlan(h, a)
 	}

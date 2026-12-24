@@ -85,8 +85,8 @@ var (
 )
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
-// end, secrets set and waiting, a store, both its features installed, the tool with an option set, a project, a job,
-// and a machine that starts homes at boot.
+// end, secrets set and waiting, a sign-in signed in and one passing through, a store, both its features installed,
+// the tool with an option set, a project, a job, and a machine that starts homes at boot.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -96,10 +96,11 @@ func full() menu.Home {
 		Hosts: []config.Host{
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
+			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.VerifiedSignIn, Inject: []string{"header"}}}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
 		Secrets:   secrets(),
+		SignIns:   signIns(),
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
@@ -146,6 +147,11 @@ func job() config.Job {
 // secrets are a secret waiting for its value and one that holds it.
 func secrets() []menu.Secret {
 	return []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true}}
+}
+
+// signIns are a sign-in that holds a grant and one whose tool checks its tokens, which the user lets pass through.
+func signIns() []menu.SignIn {
+	return []menu.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true}, {Name: fixture.VerifiedSignIn, Passthrough: true}}
 }
 
 // stack is where every part of the stack stands, all in the same state.

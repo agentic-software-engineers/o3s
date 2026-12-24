@@ -479,8 +479,8 @@ func addLines(s registry.Setup, store secrets.Store) ([]string, []string) {
 		// Name every secret, and warn while one waits for its value
 		for _, b := range h.Secrets {
 			named.WriteString("  " + b.Name)
-			// Warn about a secret that lacks a value
-			if _, ok := store.Value(b.Name); !ok {
+			// Warn about a secret that lacks a value, leaving out the sign-ins, which hold none
+			if _, ok := store.Value(b.Name); !ok && !slices.ContainsFunc(s.OAuth, func(o registry.OAuth) bool { return o.Name == b.Name }) {
 				named.WriteString(" !")
 				waiting = append(waiting, b.Name)
 			}
