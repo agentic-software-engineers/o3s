@@ -1,0 +1,33 @@
+# Allowing a window as it asked opens it for its own span, and the producer hears the grant
+approvals window job signing
+exec o3s approval allow ${APPROVAL_ID}
+stdout '^Allowed '${APPROVAL_ID}', '${KEY}' to '${SSH_HOST@R}' for 1 hour$'
+waitgrep '^'${APPROVAL_ID}' allowed 1h0m0s$' answers.log
+
+# The answer writes one event to the host's log
+waitgrep 'AUTHZ:ASSIGN ALLOWED window '${KEY}' to '${SSH_HOST@R}' for 1h0m0s \[approval:'${APPROVAL_ID}'\]' .local/state/o3s/homes/o3s/host.log
+
+# A job runs for the span its policy asks, so --for on a job is a usage error and the job keeps waiting
+! exec o3s approval allow ${OTHER_APPROVAL_ID} --for 2h
+stderr 'a job runs for the span its policy asks'
+exec o3s approval
+stdout '^'${OTHER_APPROVAL_ID}' +job .+pending$'
+
+# Allowing a job opens it for the span its policy asks
+exec o3s approval allow ${OTHER_APPROVAL_ID}
+stdout '^Allowed '${OTHER_APPROVAL_ID}', '${JOB}' at 0123456789ab for 10 minutes$'
+waitgrep '^'${OTHER_APPROVAL_ID}' allowed 10m0s$' answers.log
+
+# --for gives a window the user's own span
+exec o3s approval allow ${THIRD_APPROVAL_ID} --for ${DURATION}
+stdout '^Allowed '${THIRD_APPROVAL_ID}', '${KEY}' signs '${NAMESPACE}' for 90 minutes$'
+waitgrep '^'${THIRD_APPROVAL_ID}' allowed 1h30m0s$' answers.log
+
+# An entry takes one answer, and a span that fails to read is a usage error
+! exec o3s approval allow ${APPROVAL_ID}
+stderr 'approval already answered: '${APPROVAL_ID}' is allowed'
+! exec o3s approval allow ${APPROVAL_ID} --for soon
+stderr 'invalid duration "soon"'
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
