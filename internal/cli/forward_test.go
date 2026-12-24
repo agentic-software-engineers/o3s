@@ -48,13 +48,13 @@ func farEnd(t *testing.T) (string, <-chan string) {
 
 // forwarding runs the forward over the cage's folder with the dial until the test ends, and hands back the services the
 // dial was asked for.
-func forwarding(t *testing.T, cageDir string, dial func(context.Context) (net.Conn, error)) <-chan relay.Service {
+func forwarding(t *testing.T, cageDir string, routes map[relay.Service]relay.Service, dial func(context.Context) (net.Conn, error)) <-chan relay.Service {
 	t.Helper()
 	asked := make(chan relay.Service, 4)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- forward(ctx, cageDir, func(ctx context.Context, s relay.Service) (net.Conn, error) {
+		done <- forward(ctx, cageDir, routes, func(ctx context.Context, s relay.Service) (net.Conn, error) {
 			asked <- s
 			return dial(ctx)
 		})
@@ -99,7 +99,7 @@ func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
 		t.Run(string(s), func(t *testing.T) {
 			path, got := farEnd(t)
 			cageDir := sockettest.Dir(t)
-			asked := forwarding(t, cageDir, func(ctx context.Context) (net.Conn, error) {
+			asked := forwarding(t, cageDir, cageRoutes, func(ctx context.Context) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", path)
 			})
@@ -124,7 +124,7 @@ func TestForwardCarriesTheCagesSocketsToTheHost(t *testing.T) {
 // A connection whose host stays out of reach ends at once, so the cage asks again.
 func TestForwardEndsAConnectionTheHostRefuses(t *testing.T) {
 	dir := sockettest.Dir(t)
-	forwarding(t, dir, func(context.Context) (net.Conn, error) { return nil, errors.New(fixture.Reply) })
+	forwarding(t, dir, cageRoutes, func(context.Context) (net.Conn, error) { return nil, errors.New(fixture.Reply) })
 	c := cageConn(t, dir, relay.Proxy)
 
 	_, err := c.Read(make([]byte, 1))
@@ -132,5 +132,34 @@ func TestForwardEndsAConnectionTheHostRefuses(t *testing.T) {
 	// Require the connection to end rather than wait
 	if !errors.Is(err, io.EOF) {
 		t.Errorf("read on a refused connection = %v, want EOF", err)
+	}
+}
+
+// A connection on each of a host job's sockets, named as the cage's are, reaches the job's own service on the host.
+func TestForwardCarriesAJobsSocketsToTheJobsServices(t *testing.T) {
+	// Check each of the job's sockets on its own
+	for s, want := range map[relay.Service]relay.Service{relay.DNS: relay.JobDNS, relay.Proxy: relay.JobProxy} {
+		t.Run(string(s), func(t *testing.T) {
+			path, got := farEnd(t)
+			dir := sockettest.Dir(t)
+			asked := forwarding(t, dir, jobRoutes, func(ctx context.Context) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, "unix", path)
+			})
+			c := cageConn(t, dir, s)
+
+			_, _ = io.WriteString(c, fixture.Host)
+			_ = c.(*net.UnixConn).CloseWrite()
+			answer, err := io.ReadAll(c)
+
+			// Require the host to have read the job's bytes on the job's service
+			if sent, service := <-got, <-asked; sent != fixture.Host || service != want {
+				t.Errorf("host read %q on %s, want %q on %s", sent, service, fixture.Host, want)
+			}
+			// Require the host's answer back on the job's connection
+			if err != nil || string(answer) != fixture.Reply {
+				t.Errorf("job read %q, %v, want %q", answer, err, fixture.Reply)
+			}
+		})
 	}
 }
