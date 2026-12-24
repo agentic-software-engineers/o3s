@@ -90,6 +90,10 @@
           "description": "What the feature reaches the host for.",
           "type": "string",
           "minLength": 1
+        },
+        "secrets": {
+          "description": "The secrets the proxy injects for this host, which stay bound for as long as the feature is installed.",
+          "items": { "properties": { "expires": false } }
         }
       }
     }

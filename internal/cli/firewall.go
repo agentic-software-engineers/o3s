@@ -29,6 +29,7 @@ func newFirewall() *cobra.Command {
 // newFirewallAdd builds the command that allows hosts, or updates the ones it names.
 func newFirewallAdd() *cobra.Command {
 	var ch config.Change
+	var b config.Binding
 	var build bool
 	var forValue string
 	var yes bool
@@ -42,9 +43,12 @@ func newFirewallAdd() *cobra.Command {
 			if build {
 				ch.Phase = config.Build
 			}
-			// Take the hosts' secret off where the command passes "none" as the secret
-			if ch.Secret == config.WithoutSecret {
-				ch.Secret, ch.NoSecret = "", true
+			// Take the hosts' secrets off where the command passes "none" as the secret, or bind the one it names
+			switch {
+			case b.Name == config.WithoutSecret:
+				ch.NoSecret = true
+			case b.Name != "" || len(b.Inject) > 0:
+				ch.Secrets = []config.Binding{b}
 			}
 			// Open the hosts for good, or give them the end time their duration reaches
 			switch {
@@ -129,8 +133,8 @@ func newFirewallAdd() *cobra.Command {
 	cmd.Flags().StringVar(&forValue, "for", "", "keep the hosts open this long, as seconds or a duration like 20m or 1h, or good to open them for good (default for good)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "close a host sooner without asking")
 	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port to allow, 1-65535, repeatable (default 443)")
-	cmd.Flags().StringVar(&ch.Secret, "secret", "", "the name of the secret the proxy injects for these hosts, or none to take it off")
-	cmd.Flags().StringSliceVar(&ch.Inject, "inject", nil, "where the secret goes: header, query or body, repeatable, or cert alone (default header)")
+	cmd.Flags().StringVar(&b.Name, "secret", "", "the name of the secret the proxy injects for these hosts, or none to take it off")
+	cmd.Flags().StringSliceVar(&b.Inject, "inject", nil, "where the secret goes: header, query or body, repeatable, or cert alone (default header)")
 	return cmd
 }
 
@@ -227,8 +231,10 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	waiting, expired := false, false
 	// Write a row per host, in the order the file holds them
 	for _, h := range c.Hosts {
-		_, set := store.Value(h.Secret)
-		waits := h.Secret != "" && !set
+		waits := slices.ContainsFunc(h.SecretNames(), func(name string) bool {
+			_, set := store.Value(name)
+			return !set
+		})
 		waiting, expired = waiting || waits, expired || h.Expired(now)
 		fmt.Fprintln(w, strings.Join(append([]string{h.Name}, menu.Plain(menu.HostRow(h, waits, now))...), "\t"))
 	}
@@ -319,7 +325,7 @@ func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
 	}{Allowed: []allowedRow{}}
 	// Take every allowed host
 	for _, h := range c.Hosts {
-		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secret: h.Secret, NeededBy: h.NeededBy})
+		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secret: strings.Join(h.SecretNames(), ","), NeededBy: h.NeededBy})
 	}
 	enc := json.NewEncoder(cmd.OutOrStdout())
 	enc.SetIndent("", "  ")
@@ -386,13 +392,17 @@ func allowed(h config.Host, now time.Time) string {
 	case h.Needed(config.Build):
 		line += " for the builds"
 	}
-	// Add the secret and where it goes, the client certificate standing alone
-	switch {
-	case h.Secret != "" && slices.Contains(h.Inject, config.Cert):
-		line += fmt.Sprintf(", with %s as the client certificate", h.Secret)
-	case h.Secret != "":
-		line += fmt.Sprintf(", with %s in %s", h.Secret, words.JoinAnd(h.Inject))
+	var with strings.Builder
+	// Add every secret and where it goes, the client certificate standing alone
+	for _, b := range h.Secrets {
+		// Name the client certificate apart from the sites of a request
+		if slices.Contains(b.Inject, config.Cert) {
+			fmt.Fprintf(&with, ", with %s as the client certificate", b.Name)
+			continue
+		}
+		fmt.Fprintf(&with, ", with %s in %s", b.Name, words.JoinAnd(b.Inject))
 	}
+	line += with.String()
 	// Add when a host with an end closes, or that its end has come
 	switch {
 	case h.Expired(now):

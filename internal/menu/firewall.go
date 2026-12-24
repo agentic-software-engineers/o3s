@@ -29,7 +29,7 @@ func firewallView(h Home) Question {
 	expired := false
 	// Show every host with its ports, when it closes, its secret and who needs it
 	for _, host := range h.Hosts {
-		allowed.Options = append(allowed.Options, Option{Value: host.Name, Columns: HostRow(host, waits(h, host.Secret), h.Now)})
+		allowed.Options = append(allowed.Options, Option{Value: host.Name, Columns: HostRow(host, waits(h, bound(host).Name), h.Now)})
 		expired = expired || host.Expired(h.Now)
 	}
 	// Offer to prune where a host has expired
@@ -184,7 +184,7 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Role: "Secret", Numbered: true}
 			// Start at the secret the host carries, or at none for a bare host
 			if host != nil {
-				q.Default = []string{words.Or(host.Secret, none)}
+				q.Default = []string{words.Or(bound(*host).Name, none)}
 			}
 			// Offer the empty choice where hosts may go bare
 			if withNone {
@@ -209,8 +209,8 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 		if chosenSecret(a) != "" {
 			var current []string
 			// Start from the way of a host that carries a secret
-			if host != nil && host.Secret != "" {
-				current = host.Inject
+			if host != nil && bound(*host).Name != "" {
+				current = bound(*host).Inject
 			}
 			return injectQuestion(a, current)
 		}
@@ -384,8 +384,8 @@ func removeReview(h Home, name string) Question {
 		about = "The host stays open, since features still need it."
 	}
 	// Name the secret that stops being injected
-	if host.Secret != "" {
-		rows = append(rows, Row{Label: "Secret", Value: host.Secret + " stops being injected"})
+	if bound(host).Name != "" {
+		rows = append(rows, Row{Label: "Secret", Value: bound(host).Name + " stops being injected"})
 	}
 	return removal("Remove "+name+"?", about, rows, "takes the host off the firewall", "")
 }
@@ -409,8 +409,8 @@ func expiredHosts(h Home) []config.Host {
 func hostFacts(h Home, host config.Host) []Fact {
 	secret := Fact{Label: "Secret", Value: none}
 	// Name the secret, where it goes, and whether it holds its value
-	if host.Secret != "" {
-		secret = Fact{Label: "Secret", Value: host.Secret + ", in the " + strings.Join(host.Inject, ", "), State: SecretState(!waits(h, host.Secret))}
+	if bound(host).Name != "" {
+		secret = Fact{Label: "Secret", Value: bound(host).Name + ", in the " + strings.Join(bound(host).Inject, ", "), State: SecretState(!waits(h, bound(host).Name))}
 	}
 	closes := closing(host, h.Now)
 	return []Fact{
@@ -447,10 +447,10 @@ func HostRow(host config.Host, waiting bool, now time.Time) []Cell {
 // secretCell is the secret a host carries with whether it holds its value, or none.
 func secretCell(host config.Host, waiting bool) Cell {
 	// Name a host that carries no secret
-	if host.Secret == "" {
+	if bound(host).Name == "" {
 		return Cell{Value: none}
 	}
-	return Cell{Value: host.Secret, State: SecretState(!waiting)}
+	return Cell{Value: bound(host).Name, State: SecretState(!waiting)}
 }
 
 // closing is when a host closes: for good, in a while, or expired once its end has come.
@@ -558,4 +558,13 @@ func injectQuestion(a Answers, current []string) (Question, bool) {
 		}, Default: sites}, true
 	}
 	return Question{}, false
+}
+
+// bound hands back the first secret a host binds, and an empty binding for a host that binds none.
+func bound(host config.Host) config.Binding {
+	// Hand back an empty binding for a host that binds none
+	if len(host.Secrets) == 0 {
+		return config.Binding{}
+	}
+	return host.Secrets[0]
 }

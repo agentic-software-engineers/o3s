@@ -98,11 +98,15 @@ func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 	schema := theFeatureSchema(t)
 	metadata := map[string]map[string]any{
-		"build alone":     {"build": []any{aHost()}},
-		"every list":      {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
-		"files alone":     {"files": []any{aFile()}},
-		"nothing":         {},
-		"run alone":       {"run": []any{aHost()}},
+		"build alone": {"build": []any{aHost()}},
+		"every list":  {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
+		"files alone": {"files": []any{aFile()}},
+		"nothing":     {},
+		"run alone":   {"run": []any{aHost()}},
+		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
+			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}},
+			map[string]any{"name": fixture.OtherSecret},
+		})}},
 		"variables alone": {"env": []any{aVariable()}},
 	}
 	// Hand every metadata to the registry and to the schema
@@ -140,6 +144,10 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"port zero":                       {"run": []any{with(aHost(), "ports", []int{0})}},
 		"relative target":                 {"files": []any{with(aFile(), "target", strings.TrimPrefix(fixture.ManagedTarget, "/"))}},
 		"target in the state dir":         {"files": []any{with(aFile(), "target", fixture.StateDirTarget)}},
+		"secret with an end":              {"run": []any{with(aHost(), "secrets", []any{map[string]any{"name": fixture.Secret, "expires": fixture.InAnHourText}})}},
+		"secret with a lowercase name":    {"run": []any{with(aHost(), "secrets", []any{map[string]any{"name": "example_token"}})}},
+		"secret with an unknown helper":   {"run": []any{with(aHost(), "secrets", []any{map[string]any{"name": fixture.Secret, "helper": []string{fixture.UnknownHelper}}})}},
+		"secret beside the host":          {"run": []any{with(aHost(), "secret", fixture.Secret)}},
 		"unknown key in a file":           {"files": []any{with(aFile(), "extra", true)}},
 		"unknown key in a host":           {"run": []any{with(aHost(), "extra", true)}},
 		"unknown key in a variable":       {"env": []any{with(aVariable(), "extra", true)}},

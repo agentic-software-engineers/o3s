@@ -523,13 +523,16 @@ func waiting(errOut io.Writer, dir string) {
 		return
 	}
 	named := map[string]bool{}
-	// Look at every host's secret
+	// Look at every host's secrets
 	for _, h := range c.Hosts {
-		_, set := store.Value(h.Secret)
-		// Name a secret once while it waits for its value
-		if h.Secret != "" && !set && !named[h.Secret] {
-			named[h.Secret] = true
-			warn(errOut, "%s waits for its value: echo \"$TOKEN\" | o3s secret add %s", h.Secret, h.Secret)
+		// Look at every secret the host carries
+		for _, name := range h.SecretNames() {
+			_, set := store.Value(name)
+			// Name a secret once while it waits for its value
+			if !set && !named[name] {
+				named[name] = true
+				warn(errOut, "%s waits for its value: echo \"$TOKEN\" | o3s secret add %s", name, name)
+			}
 		}
 	}
 }
