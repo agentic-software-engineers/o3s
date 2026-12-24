@@ -204,3 +204,32 @@ func TestProxySwapsTheMarkerInEachHeaderOneBindingNames(t *testing.T) {
 		t.Errorf("%s %s = %d with %d at the host, want %d and none", fixture.OtherMethod, fixture.OutsidePath, outside, len(in.got), http.StatusForbidden)
 	}
 }
+
+// The marker on a port the binding names reaches the host as its secret.
+func TestProxySwapsTheMarkerOnAPortTheBindingNames(t *testing.T) {
+	sec := aBinding(nil, nil)
+	sec.Ports = []int{fixture.Port}
+	in := bound(t, sec)
+
+	status, _, _ := send(t, in.client, fixture.Method, hostURL(fixture.InsidePath), bearer(), "")
+
+	// Require the host to read its secret where the marker was
+	if got, want := first(t, in.got).Header.Get("Authorization"), "Bearer "+fixture.TokenValue; status != http.StatusOK || got != want {
+		t.Errorf("%s on port %d = %d, host read %q, want %d and %q", fixture.Method, fixture.Port, status, got, http.StatusOK, want)
+	}
+}
+
+// The marker on a port outside the binding gets 403 Forbidden naming the rule, and the host reads nothing.
+func TestProxyTurnsAwayAPortOutsideTheBinding(t *testing.T) {
+	sec := aBinding(nil, nil)
+	sec.Ports = []int{fixture.OtherPort}
+	in := bound(t, sec)
+
+	status, _, body := send(t, in.client, fixture.Method, hostURL(fixture.InsidePath), bearer(), "")
+
+	rule := "secrets." + fixture.Secret + ".ports"
+	// Require 403 Forbidden naming the rule, and nothing at the host
+	if status != http.StatusForbidden || !strings.Contains(body, rule) || len(in.got) != 0 {
+		t.Errorf("%s on port %d = %d %q with %d requests at the host, want %d naming %s and none", fixture.Method, fixture.Port, status, body, len(in.got), http.StatusForbidden, rule)
+	}
+}
