@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
@@ -85,5 +86,18 @@ func TestPlaceKeepsTheBuildSocketsApart(t *testing.T) {
 	// Require the builds' folder inside the sockets folder, standing, apart from the cage's
 	if err != nil || statErr != nil || !info.IsDir() || filepath.Dir(p.Build) != p.Sockets || p.Build == p.Cage {
 		t.Errorf("PlaceOf = %+v, %v, build folder %v, want a folder of its own inside %q", p, err, statErr, p.Sockets)
+	}
+}
+
+// A home's grants go into its own state folder on the host, apart from the home's files the cage reads.
+func TestPlaceKeepsTheGrantsInTheStateFolder(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+
+	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
+
+	want := filepath.Join(paths.Home(fixture.HomeName), grants.File)
+	// Require the grants file in the state folder, outside the home's files
+	if err != nil || p.Grants() != want || strings.HasPrefix(p.Grants(), p.Home+string(filepath.Separator)) {
+		t.Errorf("Grants() = %q, %v, want %q", p.Grants(), err, want)
 	}
 }
