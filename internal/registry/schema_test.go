@@ -52,6 +52,11 @@ func aFile() map[string]any {
 	return map[string]any{"name": fixture.ManagedFile, "target": fixture.ManagedTarget, "contentFile": fixture.ManagedContent, "description": fixture.FeatureAbout}
 }
 
+// aKey is a key with every field a key requires.
+func aKey() map[string]any {
+	return map[string]any{"name": fixture.AgeKey, "kind": fixture.KeyKind}
+}
+
 // with hands back the entry with one field set to the value, or left out for nil.
 func with(entry map[string]any, key string, value any) map[string]any {
 	entry[key] = value
@@ -101,6 +106,8 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 		"build alone": {"build": []any{aHost()}},
 		"every list":  {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
 		"files alone": {"files": []any{aFile()}},
+		"job alone":   {"job": []any{aHost()}},
+		"keys alone":  {"keys": []any{aKey()}},
 		"nothing":     {},
 		"run alone":   {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
@@ -152,6 +159,11 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"unknown key in a host":           {"run": []any{with(aHost(), "extra", true)}},
 		"unknown key in a variable":       {"env": []any{with(aVariable(), "extra", true)}},
 		"unknown key on top":              {"extra": true},
+		"key of an unknown kind":          {"keys": []any{with(aKey(), "kind", "gpg")}},
+		"key without a kind":              {"keys": []any{with(aKey(), "kind", nil)}},
+		"key named in upper case":         {"keys": []any{with(aKey(), "name", "EXAMPLE_AGE")}},
+		"unknown key in a key":            {"keys": []any{with(aKey(), "extra", true)}},
+		"job host without ports":          {"job": []any{with(aHost(), "ports", nil)}},
 	}
 	// Check every metadata against the schema
 	for name, o3s := range metadata {
