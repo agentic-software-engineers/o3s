@@ -12,7 +12,7 @@ import (
 // needs unfolded, then whether it starts at boot, then the confirmation, and Esc steps back through each.
 func TestFlowInitAsksTheNameThenWhereTheHomeRuns(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter)...)
+	m = chosen(t, m, "init")
 
 	// Require the name, offered as the home's
 	requireLines(t, m, "Name", "The name the home goes by. It starts as this folder's name.", "❯ o3s")

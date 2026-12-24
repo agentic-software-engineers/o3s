@@ -121,7 +121,7 @@ func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	case "right", "tab":
 		v.tab = (v.tab + 1) % max(len(v.q.Tabs), 1)
 	case "/":
-		v.searching = len(t.Options) > 0
+		v.searching = l.searchable()
 	case "space":
 		// Mark or unmark a row where the tab takes marks
 		if t.Multi {
@@ -224,9 +224,13 @@ func (v view) Fit(width, height int) field {
 	return v
 }
 
-// above draws the search box, the lines above the rows of a tab that has them.
+// above draws the search box, the lines above the rows of a tab long enough to need it.
 func (v view) above(width int) []string {
 	_, l := v.current()
+	// Leave the search box out of a tab whose rows fit without it
+	if !l.searchable() {
+		return nil
+	}
 	return []string{v.search(l, width)}
 }
 
@@ -276,8 +280,8 @@ func (v view) Keys() []key.Binding {
 	for _, tk := range t.Keys {
 		keys = append(keys, bind(tk.Key, tk.Help, tk.Key))
 	}
-	// Name searching where there are rows to search
-	if len(t.Options) > 0 {
+	// Name searching where the tab holds enough rows to need it
+	if l.searchable() {
 		keys = append(keys, keySearch)
 	}
 	// Name Enter where the tab has rows to take

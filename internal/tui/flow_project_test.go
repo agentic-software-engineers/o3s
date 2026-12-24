@@ -6,14 +6,18 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// removingTheProject are the keys that open the review of the project's removal.
-var removingTheProject = keys("proj", enter, down, down, enter, enter)
+// removingTheProject opens the review of the project's removal, from the main menu.
+func removingTheProject(t *testing.T, m model) model {
+	t.Helper()
+	m, _ = drive(chosen(t, m, "project"), down, down, enter, enter)
+	return m
+}
 
 // A project's removal holds a name typed back wrong, so the folder stays.
 func TestFlowProjectHoldsAWrongName(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(m, append(removingTheProject, keys(fixture.OtherRepo, enter)...)...)
+	m, _ = drive(removingTheProject(t, m), keys(fixture.OtherRepo, enter)...)
 
 	// Require the review with the name held
 	requireLines(t, m, "Remove "+fixture.Repo+"?")
@@ -27,7 +31,7 @@ func TestFlowProjectHoldsAWrongName(t *testing.T) {
 func TestFlowProjectRemovesOnTheName(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	_, _ = drive(m, append(removingTheProject, keys(fixture.Repo, enter)...)...)
+	_, _ = drive(removingTheProject(t, m), keys(fixture.Repo, enter)...)
 
 	// Require the removal run
 	if len(*ran) != 1 || (*ran)[0][1] != "rm" {

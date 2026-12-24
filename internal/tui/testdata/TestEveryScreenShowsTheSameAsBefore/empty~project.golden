@@ -4,9 +4,6 @@ home / project
 
 Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 
-╭────────────────────────────────────────────────────────────────────────────╮
-│ ⌕ Search…                                                                  │
-╰────────────────────────────────────────────────────────────────────────────╯
   NAME                  HOST
 ❯ + Add a project…
   + Create a project…
@@ -21,4 +18,7 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 
 
 
-↑/↓ move · / search · enter select · esc back
+
+
+
+↑/↓ move · enter select · esc back
