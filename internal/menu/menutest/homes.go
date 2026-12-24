@@ -125,7 +125,7 @@ func approvals() []approval.Entry {
 // signing with a window open there, in the order o3s.json keeps them, by name.
 func keys() []menu.BoundKey {
 	return []menu.BoundKey{
-		{Name: fixture.OtherFingerprint, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
+		{Name: fixture.OtherKey, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
 		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
 		{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 	}

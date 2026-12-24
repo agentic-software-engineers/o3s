@@ -261,8 +261,10 @@ const (
 const (
 	// Fingerprint is the SHA256 fingerprint of the key Key names.
 	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
-	// OtherFingerprint is a second key in the user's SSH agent, bound by its SHA256 fingerprint.
+	// OtherFingerprint is the SHA256 fingerprint of a second key in the user's SSH agent.
 	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
+	// OtherKey is the name a second key is bound under.
+	OtherKey = "deploy"
 	// OtherSSHUser is a user apart from the one a key logs in as.
 	OtherSSHUser = "admin"
 	// UserDestination is a destination that names the user a key logs in as.
@@ -592,6 +594,7 @@ func Env() map[string]string {
 		"AGE_KEY":                    AgeKey,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_FINGERPRINT":          OtherFingerprint,
+		"OTHER_KEY":                  OtherKey,
 		"USER_DESTINATION":           UserDestination,
 		"OTHER_SSH_USER":             OtherSSHUser,
 		"OTHER_SSH_HOST":             OtherSSHHost,

@@ -4,7 +4,7 @@ exec o3s init --guest
 cd $WORK/o3s
 pty o3s
 screen '❯ approval'
-keys down down down enter
+keys down down down down enter
 screen 'The cage reaches only these hosts'
 keys enter
 screen 'A name, a wildcard, an IPv4 address or an IPv4 range'
