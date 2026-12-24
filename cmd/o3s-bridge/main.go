@@ -1,9 +1,13 @@
 // Command o3s-bridge runs inside the cage: it carries the cage's proxy and DNS ports to the host's sockets, tunnels the
 // connections the packet filter redirects from the containers inside to the hosts they name, and opens the tunnels ssh
-// asks for through the proxy.
+// asks for through the proxy. Under the names of git's and docker's credential helpers it answers them with the home's
+// marker, and while it serves it keeps npm's and pip's credentials in step with the allowlist.
 //
-//	o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] [-transparent ADDR]
+//	o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] [-transparent ADDR] [-credentials DIR]
 //	o3s-bridge connect HOST PORT [-sockets DIR]
+//	o3s-bridge copy DIR
+//	git-credential-o3s get|store|erase
+//	docker-credential-o3s get|store|erase|list|version
 package main
 
 import (
@@ -19,7 +23,9 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/selfcopy"
 )
@@ -40,7 +46,7 @@ const (
 const proxyName = "proxy.o3s.internal"
 
 // errUsage reports a command line outside the bridge's commands.
-var errUsage = errors.New("usage: o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] | o3s-bridge connect HOST PORT [-sockets DIR] | o3s-bridge copy DIR")
+var errUsage = errors.New("usage: o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] [-credentials DIR] | o3s-bridge connect HOST PORT [-sockets DIR] | o3s-bridge copy DIR")
 
 func main() {
 	os.Exit(realMain())
@@ -50,6 +56,13 @@ func main() {
 func realMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Answer as the credential helper the program runs as, by the name it was started under
+	switch filepath.Base(os.Args[0]) {
+	case broker.GitProgram:
+		return helper(broker.Broker.Git, false)
+	case broker.DockerProgram:
+		return helper(broker.Broker.Docker, true)
+	}
 	// Report a failure with a failing status
 	if err := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "o3s-bridge:", err)
@@ -70,6 +83,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	proxyAddrs := fs.String("proxy", defaultProxy, "the addresses the proxy port listens on")
 	dnsAddrs := fs.String("dns", defaultDNS, "the addresses the DNS port listens on")
 	transparentAddr := fs.String("transparent", defaultTransparent, "the address the redirected connections arrive on")
+	credentials := fs.String("credentials", broker.Dir, "the folder that holds npm's and pip's credentials")
 	// Hand back flags that fail to parse
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -77,19 +91,53 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	// Carry out the command the arguments name
 	switch {
 	case args[0] == "serve" && fs.NArg() == 0:
-		return serve(ctx, *sockets, strings.Split(*proxyAddrs, ","), strings.Split(*dnsAddrs, ","), *transparentAddr, errOut)
+		return serve(ctx, *sockets, strings.Split(*proxyAddrs, ","), strings.Split(*dnsAddrs, ","), *transparentAddr, *credentials, errOut)
 	case args[0] == "connect" && fs.NArg() == 2:
 		return cagebridge.Connect(ctx, filepath.Join(*sockets, "proxy.sock"), fs.Arg(0), fs.Arg(1), in, out)
 	case args[0] == "copy" && fs.NArg() == 1:
-		return selfcopy.Into(fs.Arg(0))
+		return selfcopy.Into(fs.Arg(0), broker.GitProgram, broker.DockerProgram)
 	}
 	return errUsage
 }
 
-// serve waits for the host's sockets, then carries the proxy and DNS ports and the redirected connections to them until
-// the context ends.
-func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, transparentAddr string, errOut io.Writer) error {
+// helper answers the action the command line names as a credential helper does, and hands back the exit status. A
+// helper whose protocol reads failures from its output writes them there, and every other one writes them to stderr.
+func helper(answer func(broker.Broker, string, io.Reader, io.Writer) error, failOnStdout bool) int {
+	action := ""
+	// Take the action the command line names
+	if len(os.Args) > 1 {
+		action = os.Args[1]
+	}
+	b, err := broker.FromEnv()
+	// Answer from the allowlist where it reads, and as a store without credentials elsewhere
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "o3s:", err)
+	}
+	err = answer(b, action, os.Stdin, os.Stdout)
+	// Report a failure where the helper's protocol reads it
+	if err != nil {
+		out := os.Stderr
+		// Write the failure to the output the protocol reads it from
+		if failOnStdout {
+			out = os.Stdout
+		}
+		fmt.Fprintln(out, err)
+		return 1
+	}
+	return 0
+}
+
+// serve keeps the tools' credentials in step with the allowlist, waits for the host's sockets, then carries the proxy
+// and DNS ports and the redirected connections to them until the context ends.
+func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, transparentAddr, credentials string, errOut io.Writer) error {
 	proxySock, dnsSock := filepath.Join(sockets, "proxy.sock"), filepath.Join(sockets, "dns.sock")
+	keepCtx, stopKeeping := context.WithCancel(ctx)
+	var kept sync.WaitGroup
+	defer kept.Wait()
+	defer stopKeeping()
+	kept.Go(func() {
+		broker.Keep(keepCtx, credentials, time.Second, broker.FromEnv, func(err error) { fmt.Fprintln(errOut, "o3s-bridge: credentials kept as they were:", err) })
+	})
 	// Hand back a wait the context ends first
 	if err := cagebridge.WaitFor(ctx, proxySock, dnsSock); err != nil {
 		return err
