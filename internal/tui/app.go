@@ -634,7 +634,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 
 // offersNext reports whether the screen shows a change in steps that succeeded and offers a next step.
 func (m model) offersNext() bool {
-	return m.progress != nil && m.progress.finished && m.progress.Next != nil
+	return m.state == done && m.progress != nil && m.progress.finished && m.progress.Next != nil
 }
 
 // runAfter runs a command after a change that succeeded, as a plan of its own.
@@ -975,6 +975,10 @@ func (m model) keys() []key.Binding {
 		return []key.Binding{keyLeave}
 	case done:
 		var keys []key.Binding
+		// Name opening the next step where a change in steps offers one
+		if m.offersNext() {
+			return []key.Binding{keyOpen, keyBack}
+		}
 		// Name going back alone where a change in steps succeeded
 		if m.progress != nil && m.progress.finished {
 			return []key.Binding{keyBack}

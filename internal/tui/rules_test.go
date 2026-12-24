@@ -261,6 +261,10 @@ func hintBreaks(m model, lines []string) []string {
 	if len(lines) != m.height || len(hints(lines)) == 0 {
 		out = append(out, "off the last line: "+strings.Join(m.crumbs(), " / "))
 	}
+	// Note a done screen that offers a next step without naming Enter as opening it
+	if m.offersNext() && !slices.Contains(hints(lines), [2]string{"enter", "open"}) {
+		out = append(out, "next step without enter open")
+	}
 	// Check every key the hints name
 	for _, h := range hints(lines) {
 		want, shared := hintLabels[h[0]]
@@ -275,6 +279,10 @@ func hintBreaks(m model, lines []string) []string {
 			if r.q.Action.Typed != "" {
 				want = strings.ToLower(r.q.Action.Verb)
 			}
+		}
+		// Name Enter as opening the next step a done screen offers
+		if m.offersNext() && h[0] == "enter" {
+			want = "open"
 		}
 		// Name Esc as leaving on the screen the menu opened at
 		if h[0] == "esc" && opening(m) && h[1] == "quit" {

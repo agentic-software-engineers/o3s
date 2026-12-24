@@ -18,6 +18,7 @@ func bind(keyHelp, desc string, keys ...string) key.Binding {
 // The keys the fields and the screens take, each with the help the hints show for it, one label per key.
 var (
 	keyMove     = bind("↑/↓", "move", "up", "down")
+	keyOpen     = bind("enter", "open", "enter")
 	keySwitch   = bind("←/→", "switch", "left", "right", "tab", "shift+tab")
 	keyType     = bind("type", "to search", "")
 	keySearch   = bind("/", "search", "/")
