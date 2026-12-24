@@ -205,7 +205,7 @@ func (p *Proxy) injector(t tunnelTo, secs []Secret) (http.Handler, func()) {
 			http.Error(w, "o3s carries this tunnel to "+t.host+" alone", http.StatusMisdirectedRequest)
 			return
 		}
-		c, err := p.inject(r, t.rule, secs)
+		c, err := p.inject(r, t.rule, t.port, secs)
 		// Turn away a request too large to carry the secret
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
