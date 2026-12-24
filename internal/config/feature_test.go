@@ -83,9 +83,11 @@ func TestNeedBindsASecondSecret(t *testing.T) {
 }
 
 // A secret the host and the feature both bind widens to what either lets through, a rule left empty letting
-// everything through, and ends with the host.
-func TestNeedWidensABindingTheHostCarries(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InTwoHoursText, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"query"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.InAnHourText}}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+// A binding the user set stays exactly as it stands, its rules and its end, and the feature only joins the host's
+// reasons, so a feature never loosens a binding.
+func TestNeedKeepsABindingTheUserSet(t *testing.T) {
+	user := config.Binding{Name: fixture.Secret, Inject: []string{"query"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.InAnHourText}
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InTwoHoursText, Secrets: []config.Binding{user}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
 	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.OtherMethod}, Helper: []string{fixture.Helper}}}})
 
@@ -93,10 +95,48 @@ func TestNeedWidensABindingTheHostCarries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite, "query"}, Methods: []string{fixture.Method, fixture.OtherMethod}, Helper: []string{fixture.Helper}}}
-	// Require the joined binding
+	// Require the user's binding as it stood
+	if diff := cmp.Diff([]config.Binding{user}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+	// Require the feature among the host's reasons
+	if diff := cmp.Diff([]string{"user", tool}, c.Hosts[0].NeededBy.Run); diff != "" {
+		t.Errorf("reasons (-want +got):\n%s", diff)
+	}
+}
+
+// A binding that ends with its host keeps the end it had once a feature opens the host for good.
+func TestNeedKeepsTheEndABindingTookFromItsHost(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Expires: fixture.InAnHourText}}
+	// Require the binding to end when its host would have
 	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
 		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// Releasing a feature drops its reason alone, and the binding the user set stays as it stands.
+func TestReleaseKeepsABindingTheUserSet(t *testing.T) {
+	user := config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Methods: []string{fixture.Method}}
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{user}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	// Stop when the feature's host is turned away
+	if err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}}); err != nil {
+		t.Fatalf("Setup: Need(%s) = %v", fixture.Host, err)
+	}
+
+	c.Release(tool)
+
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{user}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	// Require the host as the user left it
+	if diff := cmp.Diff(want, c.Hosts); diff != "" {
+		t.Errorf("hosts (-want +got):\n%s", diff)
 	}
 }
 
@@ -156,7 +196,7 @@ func TestReleaseDropsWhatTheFeatureAloneNeeds(t *testing.T) {
 // A feature binds one secret to several headers at once, with paths that cover every one of them, as one binding.
 func TestNeedBindsASecretToSeveralHeaders(t *testing.T) {
 	var c config.Config
-	binding := config.Binding{Name: fixture.Secret, Inject: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:X-Goog-Api-Key"}, Paths: []string{"/inference/**"}}
+	binding := config.Binding{Name: fixture.Secret, Inject: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:" + fixture.ThirdHeaderName}, Paths: []string{fixture.PathGlob}}
 
 	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{binding}})
 

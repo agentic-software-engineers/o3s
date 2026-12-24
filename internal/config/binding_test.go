@@ -57,6 +57,30 @@ func TestAllowBindsASecondSecretBesideTheFirst(t *testing.T) {
 	}
 }
 
+// A change that asks for any method and any path clears both rules of the binding, and reports each.
+func TestAllowClearsTheRulesAChangeOpens(t *testing.T) {
+	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}}))
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret}}, AnyMethod: true, AnyPath: true})
+
+	// Stop when the change is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the binding without rules
+	if diff := cmp.Diff([]config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+	wantDiffs := []config.Diff{
+		{Field: "secrets." + fixture.Secret + ".methods", Old: fixture.Method},
+		{Field: "secrets." + fixture.Secret + ".paths", Old: fixture.PathGlob},
+	}
+	// Require each cleared rule in the report
+	if diff := cmp.Diff(wantDiffs, diffs); diff != "" {
+		t.Errorf("diffs (-want +got):\n%s", diff)
+	}
+}
+
 // Changing a binding replaces the rules the change names, keeps the rest, and reports each one.
 func TestAllowReplacesTheRulesABindingNames(t *testing.T) {
 	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Methods: []string{fixture.OtherMethod}, Helper: []string{fixture.Helper}}))

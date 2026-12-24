@@ -7,7 +7,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// A path glob matches * within one segment and ** across any number of segments, and nothing beyond.
+// A path glob matches * with at least one character within one segment and ** across any number of segments, and
+// nothing beyond.
 func TestMatchPathReadsSegments(t *testing.T) {
 	tests := []struct {
 		glob, path string
@@ -22,7 +23,8 @@ func TestMatchPathReadsSegments(t *testing.T) {
 		{"/v4/zone-*", "/v4/zone-one", true},
 		{"/v4/zone-*", "/v4/zone-one/records", false},
 		{"/**/records", fixture.InsidePath, true},
-		{"/v4/*/records", "/v4//records", true},
+		{fixture.SegmentGlob, fixture.EmptySegmentPath, false},
+		{"/v4/zone-*", "/v4/zone-", false},
 		{fixture.InsidePath, fixture.InsidePath, true},
 		{fixture.InsidePath, fixture.InsidePath + "/", false},
 		{"/v4/[a]", "/v4/[a]", true},
