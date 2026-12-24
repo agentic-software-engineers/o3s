@@ -61,6 +61,24 @@
       }
     }
   ],
+  "oauth": [
+    {
+      "name": "EXAMPLE_SIGNIN",
+      "token": "https://example.com/oauth/token",
+      "neededBy": [
+        "tool"
+      ]
+    },
+    {
+      "name": "VERIFIED_SIGNIN",
+      "token": "https://example.com/oauth/token",
+      "standins": false,
+      "passthrough": true,
+      "neededBy": [
+        "tool"
+      ]
+    }
+  ],
   "resources": {
     "cpus": 2,
     "memory": "2GiB"

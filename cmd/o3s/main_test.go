@@ -192,6 +192,7 @@ const tool = `{
   },
   "customizations": {"o3s": {
     "run": [{"name": "example.com", "ports": [443], "secrets": [{"name": "EXAMPLE_TOKEN"}], "description": "API"}],
+    "oauth": [{"name": "EXAMPLE_SIGNIN", "token": "https://example.com/oauth/token", "description": "Sign-in"}],
     "env": [
       {"name": "EXAMPLE_MODE", "value": "strict", "description": "Mode"},
       {"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Data"}

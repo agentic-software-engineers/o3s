@@ -52,6 +52,11 @@ func aFile() map[string]any {
 	return map[string]any{"name": fixture.ManagedFile, "target": fixture.ManagedTarget, "contentFile": fixture.ManagedContent, "description": fixture.FeatureAbout}
 }
 
+// aSignIn is a sign-in with every field a sign-in requires.
+func aSignIn() map[string]any {
+	return map[string]any{"name": fixture.SignIn, "token": fixture.TokenEndpoint, "description": fixture.FeatureAbout}
+}
+
 // with hands back the entry with one field set to the value, or left out for nil.
 func with(entry map[string]any, key string, value any) map[string]any {
 	entry[key] = value
@@ -98,11 +103,13 @@ func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 	schema := theFeatureSchema(t)
 	metadata := map[string]map[string]any{
-		"build alone": {"build": []any{aHost()}},
-		"every list":  {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
-		"files alone": {"files": []any{aFile()}},
-		"nothing":     {},
-		"run alone":   {"run": []any{aHost()}},
+		"build alone":      {"build": []any{aHost()}},
+		"every list":       {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
+		"files alone":      {"files": []any{aFile()}},
+		"nothing":          {},
+		"sign-ins":         {"oauth": []any{aSignIn()}, "run": []any{aHost()}},
+		"verified sign-in": {"oauth": []any{with(aSignIn(), "standins", false)}},
+		"run alone":        {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
 			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}, "username": fixture.HelperUser},
 			map[string]any{"name": fixture.OtherSecret},
@@ -152,6 +159,16 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"unknown key in a host":           {"run": []any{with(aHost(), "extra", true)}},
 		"unknown key in a variable":       {"env": []any{with(aVariable(), "extra", true)}},
 		"unknown key on top":              {"extra": true},
+		"sign-in without a description":   {"oauth": []any{with(aSignIn(), "description", nil)}},
+		"sign-in without a token":         {"oauth": []any{with(aSignIn(), "token", nil)}},
+		"sign-in with a lowercase name":   {"oauth": []any{with(aSignIn(), "name", "example_signin")}},
+		"sign-in over plain HTTP":         {"oauth": []any{with(aSignIn(), "token", "http://"+fixture.Host+fixture.EndpointPath)}},
+		"sign-in token with a query":      {"oauth": []any{with(aSignIn(), "token", fixture.TokenEndpoint+"?grant=code")}},
+		"sign-in with who needs it":       {"oauth": []any{with(aSignIn(), "neededBy", []string{fixture.Feature})}},
+		"unknown key in a sign-in":        {"oauth": []any{with(aSignIn(), "extra", true)}},
+		"sign-in token on its own port":   {"oauth": []any{with(aSignIn(), "token", "https://"+fixture.Host+":8443"+fixture.EndpointPath)}},
+		"sign-in stand-ins as text":       {"oauth": []any{with(aSignIn(), "standins", "no")}},
+		"sign-in passing tokens through":  {"oauth": []any{with(aSignIn(), "passthrough", true)}},
 	}
 	// Check every metadata against the schema
 	for name, o3s := range metadata {

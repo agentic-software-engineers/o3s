@@ -49,7 +49,8 @@ func TestResolveWorksOutWhatAFeatureSetsUp(t *testing.T) {
 			{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Helper: []string{fixture.Helper}}}},
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
 		},
-		Env: []registry.Env{{Name: "EXAMPLE_HOME", Value: dir}},
+		Env:   []registry.Env{{Name: "EXAMPLE_HOME", Value: dir}},
+		OAuth: []registry.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint}, {Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false)}},
 	}
 	// Report a setup that differs
 	if diff := cmp.Diff(want, got); diff != "" {

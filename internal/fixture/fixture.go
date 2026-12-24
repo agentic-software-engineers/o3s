@@ -237,6 +237,14 @@ const (
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// SignIn is a sign-in whose tokens the proxy keeps on the host.
+	SignIn = "EXAMPLE_SIGNIN"
+	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
+	VerifiedSignIn = "VERIFIED_SIGNIN"
+	// TokenEndpoint is the address a sign-in's tokens come from.
+	TokenEndpoint = "https://" + Host + EndpointPath
+	// EndpointPath is the path of TokenEndpoint.
+	EndpointPath = "/oauth/token"
 )
 
 // The rules a secret's binding carries.
@@ -544,6 +552,9 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"SIGN_IN":                    SignIn,
+		"VERIFIED_SIGN_IN":           VerifiedSignIn,
+		"TOKEN_ENDPOINT":             TokenEndpoint,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
