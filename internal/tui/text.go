@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // text takes a line, shown or hidden, starting from the question's default where it is shown, and reads it as the
@@ -80,9 +81,9 @@ func (t text) View(width, _ int) string {
 	// Say how the question reads the line, or the rule it breaks
 	switch {
 	case err != nil:
-		lines = append(lines, warning.Render(cut("✗ "+err.Error(), width)))
+		lines = append(lines, cut(stateView(status.Invalid)+" · "+err.Error(), width))
 	case reading != "":
-		lines = append(lines, added.Render(cut("✓ "+reading, width)))
+		lines = append(lines, cut(stateView(status.Valid)+" · "+reading, width))
 	}
 	return strings.Join(lines, "\n")
 }

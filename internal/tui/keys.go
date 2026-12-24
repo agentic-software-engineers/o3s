@@ -62,14 +62,14 @@ func digits(n int) key.Binding {
 	return bind("1-"+strconv.Itoa(n), "choose", keys...)
 }
 
-// footer draws the keys that apply now in the order of the hints, cut at the width with an ellipsis where they run
-// longer.
-func footer(width int, bindings []key.Binding) string {
+// footer draws the keys that apply now in the order of the hints, each key in the accent text of the screen's
+// background and its action dim, cut at the width with an ellipsis where they run longer.
+func footer(width int, dark bool, bindings []key.Binding) string {
 	bindings = slices.Clone(bindings)
 	slices.SortStableFunc(bindings, func(a, b key.Binding) int { return rank(a) - rank(b) })
 	h := help.New()
 	h.ShortSeparator = " · "
-	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator, h.Styles.Ellipsis = dim, dim, dim, dim
+	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator, h.Styles.Ellipsis = accentText(dark), dim, dim, dim
 	h.SetWidth(width)
 	line := h.ShortHelpView(bindings)
 	// Leave out the last key until the line fits, since help keeps one key too many where the ellipsis lacks room

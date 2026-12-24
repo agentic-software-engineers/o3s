@@ -47,7 +47,7 @@ func (f frame) draw(p page) string {
 	}
 	last := max(f.height, len(lines)+hintLines) - 1
 	lines = append(lines, make([]string, last-len(lines))...)
-	return strings.Join(append(lines, footer(f.width, p.keys)), "\n")
+	return strings.Join(append(lines, footer(f.width, f.dark, p.keys)), "\n")
 }
 
 // heading draws the title with the tabs beside it, the description broken to the width, and the gap that sets a

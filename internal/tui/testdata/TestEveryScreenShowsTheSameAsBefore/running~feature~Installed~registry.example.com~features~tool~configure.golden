@@ -8,10 +8,10 @@ Changes apply on the next rebuild.
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
   OPTION    VALUE   DEFAULT
-❯ debug     –       false
+❯ debug     none    false
     Log every step
   mode      loose   strict
-  version   –       latest
+  version   none    latest
 
 
 

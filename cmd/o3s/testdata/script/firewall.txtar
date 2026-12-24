@@ -1,4 +1,4 @@
-# Piped, the firewall lists every host with its ports, secret and who needs it, and explains its marks
+# Piped, the firewall lists every host with its ports, secret and who needs it, and explains its states
 exec o3s firewall
 cmp stdout want.txt
 ! stderr .
@@ -23,9 +23,9 @@ stderr 'unknown command "nosuch" for "o3s firewall"'
   ]
 }
 -- want.txt --
-HOST             PORTS   CLOSES    SECRET           NEEDED BY
-example.com      22,443  expired                    user
-api.example.com  443     for good  EXAMPLE_TOKEN !  registry.example.com/features/tool
+HOST             PORTS   CLOSES    SECRET                 NEEDED BY
+example.com      22,443  expired   none                   user
+api.example.com  443     for good  EXAMPLE_TOKEN waiting  registry.example.com/features/tool
 
-! waits for its value: echo "$TOKEN" | o3s secret add <name>
+waiting: without its value yet, give it one with echo "$TOKEN" | o3s secret add <name>
 expired: past its end time, remove these with o3s firewall prune
