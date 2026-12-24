@@ -47,7 +47,7 @@ func newKey() *cobra.Command {
 // newKeyAdd builds the command that binds a key in the user's agent to the hosts it logs in to and the namespaces it
 // signs in.
 func newKeyAdd() *cobra.Command {
-	b := config.Binding{Kind: config.KeySSH}
+	b := config.KeyBinding{Kind: config.KeySSH}
 	cmd := &cobra.Command{
 		Use:   "add <name>",
 		Short: "Bind a key in your SSH agent, by its comment or SHA256 fingerprint, to hosts and namespaces",

@@ -37,8 +37,8 @@ type Key struct {
 	Namespaces []string `json:"namespaces,omitempty"`
 }
 
-// Binding names a key, its kind and what to bind it to.
-type Binding struct {
+// KeyBinding names a key, its kind and what to bind it to.
+type KeyBinding struct {
 	Name         string
 	Kind         KeyKind
 	Destinations []string
@@ -119,7 +119,7 @@ func checkKey(k Key) error {
 
 // BindKey binds a key to more destinations and namespaces, adding the key where the home lacks it, and reports
 // whether the key is new. A known key keeps its kind.
-func (c *Config) BindKey(b Binding) (bool, error) {
+func (c *Config) BindKey(b KeyBinding) (bool, error) {
 	k, added := Key{Name: b.Name, Kind: b.Kind}, true
 	i := slices.IndexFunc(c.Keys, func(k Key) bool { return k.Name == b.Name })
 	// Start from the key the home binds already

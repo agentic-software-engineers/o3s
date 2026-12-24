@@ -15,7 +15,7 @@ import (
 func TestBindKeyAddsANewKey(t *testing.T) {
 	var c config.Config
 
-	added, err := c.BindKey(config.Binding{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}})
+	added, err := c.BindKey(config.KeyBinding{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}})
 
 	// Stop when the key is turned away
 	if err != nil || !added {
@@ -32,7 +32,7 @@ func TestBindKeyAddsANewKey(t *testing.T) {
 func TestBindKeyWidensAKnownKey(t *testing.T) {
 	c := config.Config{Keys: []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}}}}
 
-	added, err := c.BindKey(config.Binding{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost, fixture.OtherSSHHost}, Namespaces: []string{fixture.Namespace}})
+	added, err := c.BindKey(config.KeyBinding{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost, fixture.OtherSSHHost}, Namespaces: []string{fixture.Namespace}})
 
 	// Stop when the binding is turned away
 	if err != nil || added {
@@ -48,7 +48,7 @@ func TestBindKeyWidensAKnownKey(t *testing.T) {
 // A binding that names no key, binds the key to nothing, or names a destination or namespace in another form is
 // turned away and leaves the keys as they were.
 func TestBindKeyTurnsAwayABrokenBinding(t *testing.T) {
-	cases := map[string]config.Binding{
+	cases := map[string]config.KeyBinding{
 		"no name":                {Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}},
 		"no kind":                {Name: fixture.Key, Destinations: []string{fixture.SSHHost}},
 		"another kind":           {Name: fixture.Key, Kind: "gpg", Destinations: []string{fixture.SSHHost}},
@@ -78,7 +78,7 @@ func TestBindKeyTurnsAwayABrokenBinding(t *testing.T) {
 func TestBindKeyAddsAnAgeKey(t *testing.T) {
 	var c config.Config
 
-	added, err := c.BindKey(config.Binding{Name: fixture.AgeKey, Kind: config.KeyAge})
+	added, err := c.BindKey(config.KeyBinding{Name: fixture.AgeKey, Kind: config.KeyAge})
 
 	want := []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}}
 	// Require the age key bound as asked
@@ -90,7 +90,7 @@ func TestBindKeyAddsAnAgeKey(t *testing.T) {
 // A binding of another kind than the key the home holds under the name is turned away and leaves the key as it was.
 func TestBindKeyKeepsAKeyToItsKind(t *testing.T) {
 	keys := []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}, {Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}
-	cases := map[string]config.Binding{
+	cases := map[string]config.KeyBinding{
 		"a host for an age key":   {Name: fixture.AgeKey, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}},
 		"an ssh key bound as age": {Name: fixture.Key, Kind: config.KeyAge},
 	}
