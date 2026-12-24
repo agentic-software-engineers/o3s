@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / example.net / Change ports
+home / firewall / Allowed / example.net / Change ports
 
 Ports
 ❯ 1. 443   recommended    HTTPS
