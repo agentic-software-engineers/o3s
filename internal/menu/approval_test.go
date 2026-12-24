@@ -21,7 +21,7 @@ func aHomeAsking() Home {
 	h.Approvals = []approval.Entry{
 		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
 		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
-		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed},
+		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser},
 	}
 	return h
 }
@@ -104,9 +104,9 @@ func TestAnAnsweredEntryOffersNoAnswer(t *testing.T) {
 	if len(got.Options) != 1 || got.Options[0].Value != back {
 		t.Errorf("actions = %v, want Back alone", got.Options)
 	}
-	// Require the state among the facts
-	if !slices.Contains(got.Facts, Fact{Label: "State", State: status.Allowed}) {
-		t.Errorf("facts = %v, want the state allowed", got.Facts)
+	// Require the state and who settled it among the facts
+	if !slices.Contains(got.Facts, Fact{Label: "State", State: status.Allowed}) || !slices.Contains(got.Facts, Fact{Label: "By", Value: "user"}) {
+		t.Errorf("facts = %v, want the state allowed by the user", got.Facts)
 	}
 }
 
