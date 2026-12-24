@@ -144,12 +144,10 @@ func showSecrets(cmd *cobra.Command) error {
 	c, _ := homeConfig()
 	// Add the names the home's hosts carry, stored or missing
 	for _, h := range c.Hosts {
-		// Add a name the file is yet to hold
-		if h.Secret != "" && !slices.Contains(names, h.Secret) {
-			names = append(names, h.Secret)
-		}
+		names = append(names, h.SecretNames()...)
 	}
 	slices.Sort(names)
+	names = slices.Compact(names)
 	w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(menu.SecretHeader, "\t"))
 	// Write a row per name
@@ -192,7 +190,7 @@ func hostsNaming(name string) []string {
 	// Collect every host that carries the name
 	for _, h := range c.Hosts {
 		// Keep a host that carries the name
-		if h.Secret == name {
+		if h.Carries(name) {
 			hosts = append(hosts, h.Name)
 		}
 	}

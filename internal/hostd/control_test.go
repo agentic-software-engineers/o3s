@@ -54,13 +54,13 @@ func aPlace(t *testing.T) hostd.Place {
 // the test ends or a shutdown arrives, and hands back a channel that closes once it stops.
 func controlled(t *testing.T, p hostd.Place, info hostd.Info) <-chan struct{} {
 	t.Helper()
-	return serveControl(t, p, info, true, nil, nil)
+	return serveControl(t, p, info, true, nil, hostd.Controls{})
 }
 
 // serveControl stands in for a host process: it holds the place's home and serves the control socket with the info and
-// the push given until the test ends, a shutdown arrives where it obeys one, or ends closes, and hands back a channel
+// the controls given until the test ends, a shutdown arrives where it obeys one, or ends closes, and hands back a channel
 // that closes once it stops. It lets go of the home right after, the way a process that ends does.
-func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends <-chan struct{}, push func(context.Context) error) <-chan struct{} {
+func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends <-chan struct{}, c hostd.Controls) <-chan struct{} {
 	t.Helper()
 	lock, err := hostd.TryLock(p.Lock())
 	// Stop when the home stays held
@@ -73,10 +73,10 @@ func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends 
 		t.Fatalf("Setup: Listen = %v", err)
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	onShutdown := stop
+	c.Stop = stop
 	// Take a shutdown and stay where the server ignores it
 	if !obey {
-		onShutdown = func() {}
+		c.Stop = func() {}
 	}
 	// End with the process the stand-in names, where it names one
 	if ends != nil {
@@ -89,7 +89,7 @@ func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends 
 	go func() {
 		defer func() { _ = lock.Release() }()
 		defer close(done)
-		_ = hostd.ServeControl(ctx, l, info, hostd.Controls{Stop: onShutdown, Push: push}, slog.New(slog.DiscardHandler))
+		_ = hostd.ServeControl(ctx, l, info, c, slog.New(slog.DiscardHandler))
 	}()
 	t.Cleanup(func() {
 		stop()
@@ -138,11 +138,11 @@ func TestControlPushesTheHomesFiles(t *testing.T) {
 	pushes := 0
 	results := []error{nil, fail}
 	pushing := aPlace(t)
-	serveControl(t, pushing, hostd.Info{Version: fixture.Version}, true, nil, func(context.Context) error {
+	serveControl(t, pushing, hostd.Info{Version: fixture.Version}, true, nil, hostd.Controls{Push: func(context.Context) error {
 		err := results[pushes]
 		pushes++
 		return err
-	})
+	}})
 	idle := aPlace(t)
 	controlled(t, idle, hostd.Info{Version: fixture.Version})
 

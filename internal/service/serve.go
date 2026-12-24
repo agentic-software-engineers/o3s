@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -20,8 +19,8 @@ import (
 
 // Options are what the service serves the cage with.
 type Options struct {
-	// Files are the home's allowlist and secrets.
-	Files Files
+	// Live is the live view of the home's allowlist and secrets.
+	Live *Live
 	// CA is the file that holds the proxy's CA, its key and then its cert.
 	CA string
 	// Marker is the placeholder the cage sends in place of every secret.
@@ -31,12 +30,10 @@ type Options struct {
 	// Build carries the connections of the builds that make the cage's image, and the builds go unserved while it is
 	// empty.
 	Build relay.Transport
-	// Log takes the service's log lines, a short line for every decision among them.
+	// Log takes the service's log lines.
 	Log *slog.Logger
-	// Audit takes every decision as an OCSF event while the home's settings ask for it.
-	Audit io.Writer
-	// Version is the o3s version the decisions name.
-	Version string
+	// Audit records every decision, its start and its stop, and the service records nothing while it is empty.
+	Audit *audit.Recorder
 	// Resolver finds the addresses of a listed name, and the system's does where it is empty.
 	Resolver proxy.Resolver
 	// Roots are the CAs the proxy trusts a host's certificate by, and the system's where it is empty.
@@ -49,7 +46,7 @@ type Options struct {
 	Listening func()
 }
 
-// Serve runs the proxy and the DNS behind the relay with a live view of the home's files, until the context ends. A
+// Serve runs the proxy and the DNS behind the relay with the live view of the home's files, until the context ends. A
 // socket that fails to listen at the start ends it with that failure.
 func Serve(ctx context.Context, o Options) error {
 	// Discard the log lines while the options leave the log empty
@@ -60,8 +57,7 @@ func Serve(ctx context.Context, o Options) error {
 	if o.Upstream == nil {
 		o.Upstream = dns.System()
 	}
-	live := NewLive(o.Files, o.Log)
-	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
+	live, rec := o.Live, o.Audit
 	rec.Start()
 	defer rec.Stop()
 	ca, err := loadCA(o.CA)
@@ -107,7 +103,7 @@ func Serve(ctx context.Context, o Options) error {
 func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
-		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secret,
+		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets,
 	})
 	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log, Audit: trail})
 	r := relay.New(t)

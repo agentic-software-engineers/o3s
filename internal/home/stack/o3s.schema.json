@@ -59,6 +59,11 @@
       "enum": ["process", "vm"],
       "default": "vm"
     },
+    "jobs": {
+      "description": "The jobs the cage may ask the host to run, each in fresh containers on the stack's engine, from the cage image with only its features, under its limits, reaching only its hosts. The user approves every run. Keys stay on the host, and the cage receives only what a job returns.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/job" }
+    },
     "ocsf": {
       "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
       "type": "boolean"
@@ -100,18 +105,10 @@
   },
   "$defs": {
     "hostFields": {
-      "description": "The fields every host on the allowlist carries, wherever it is named: the name it goes by, its ports and the secret the proxy injects there.",
+      "description": "The fields every host on the allowlist carries, wherever it is named: the name it goes by, its ports and the secrets the proxy injects there.",
       "type": "object",
       "required": ["name", "ports"],
       "properties": {
-        "inject": {
-          "description": "Where in a request the proxy places the secret, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form.",
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "enum": ["body", "cert", "header", "query"] },
-          "if": { "contains": { "const": "cert" } },
-          "then": { "maxItems": 1 }
-        },
         "name": {
           "description": "A domain, a wildcard that covers every subdomain, an IPv4 address, or an IPv4 range that covers every address in it. An address takes the narrowest range that holds it, and a name never matches by address. o3s turns away an address or range that reaches loopback, link-local, the cloud metadata servers or the range of addresses o3s stands in for names with, which stay closed under every rule. A private or special-use network opens to an address or range inside it alone, and stays closed under a wider range and to a name that resolves into it.",
           "type": "string",
@@ -129,18 +126,250 @@
           "uniqueItems": true,
           "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
         },
-        "secret": {
-          "description": "The name of the secret the proxy injects for this host, whose value lives outside the cage.",
-          "type": "string",
-          "pattern": "^[A-Z_][A-Z0-9_]*$",
-          "examples": ["EXAMPLE_TOKEN"]
+        "secrets": {
+          "description": "The secrets the proxy injects for this host, each bound with the rules it travels under.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/binding" }
         },
         "udp": {
           "description": "Opens the host's ports to UDP as well, such as for QUIC, which the proxy carries as CONNECT-UDP.",
           "type": "boolean"
         }
-      },
-      "dependentRequired": { "inject": ["secret"] }
+      }
+    },
+    "binding": {
+      "description": "One secret a host carries, with where the proxy places it and the rules it travels under. A request that carries the secret's marker and breaks a rule gets a 403 that names the rule and never leaves the proxy. A rule left out lets every request through.",
+      "type": "object",
+      "$ref": "#/$defs/bindingFields",
+      "unevaluatedProperties": false
+    },
+    "bindingFields": {
+      "description": "The fields every secret binding carries, wherever it is named: the secret, where the proxy places it, and the rules it travels under.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "expires": {
+          "description": "When the binding ends, in UTC with whole seconds, at or before its host closes. A binding left without one ends with its host.",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "examples": ["2006-01-02T16:04:05Z"]
+        },
+        "helper": {
+          "description": "The credential helpers that hand the secret's marker to the tools in the cage.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["docker", "git", "npm", "pip"] }
+        },
+        "inject": {
+          "description": "Where in a request the proxy places the secret: header, every header, header:<name>, that header alone, query or body, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form. The header by default.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              { "enum": ["body", "cert", "header", "query"] },
+              { "type": "string", "pattern": "^header:[A-Za-z0-9!#$%&'*+.^_`|~-]+$", "examples": ["header:Authorization"] }
+            ]
+          },
+          "if": { "contains": { "const": "cert" } },
+          "then": { "maxItems": 1 }
+        },
+        "methods": {
+          "description": "The HTTP methods a request with the secret may use, every method where left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Z]+(-[A-Z]+)*$", "examples": ["GET"] }
+        },
+        "name": {
+          "description": "The name of the secret, whose value lives outside the cage.",
+          "type": "string",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "examples": ["EXAMPLE_TOKEN"]
+        },
+        "paths": {
+          "description": "The paths a request with the secret may reach, every path where left out. A glob reads the path without its query, * within one segment and ** across segments.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^/[^?#\\s]*$",
+            "not": { "pattern": "([^/]\\*\\*|\\*\\*[^/])" },
+            "examples": ["/v4/**", "/v4/*/records"],
+            "x-refused-examples": ["/v4/a**"]
+          }
+        },
+        "username": {
+          "description": "The name the helpers answer beside the secret's marker, o3s where left out.",
+          "type": "string",
+          "pattern": "^[^:\\s]+$",
+          "examples": ["__token__"]
+        }
+      }
+    },
+    "checkoutPath": {
+      "description": "A file inside a job's checkout, relative to its root, that never climbs out of it.",
+      "type": "string",
+      "pattern": "^[^/]",
+      "examples": ["deploy/example.plan", "deploy/state.json", "secrets/example.yaml"],
+      "not": { "pattern": "(^|/)\\.{1,2}(/|$)|//|/$" },
+      "x-refused-examples": ["../deploy/example.plan"]
+    },
+    "job": {
+      "description": "A job's policy: what it runs, from which ref, with which features and limits, and what it reaches, decrypts and hands back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approve", "from", "limits", "name", "plan", "planFile"],
+      "properties": {
+        "apply": {
+          "description": "The commands that apply the approved plan, run in order in a second fresh container that receives exactly that plan file. A job on a pull request leaves them out.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" }
+        },
+        "approve": {
+          "description": "What the user approves before the job runs: its policy, and the plan, which a job that applies approves.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["plan", "policy"] }
+        },
+        "features": {
+          "description": "The dev container features the job's image installs over the cage image, and nothing else of the cage.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\S+$", "examples": ["tool"] }
+        },
+        "from": {
+          "description": "The ref the job runs from, which the host checks against the repository's origin: main, or the head of a pull request for a job that plans alone.",
+          "enum": ["main", "pull-request"]
+        },
+        "hosts": {
+          "description": "Every host the job may reach through its own proxy, every other destination blocked.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/$defs/hostFields",
+            "unevaluatedProperties": false,
+            "properties": { "secrets": false, "udp": false }
+          }
+        },
+        "keys": {
+          "description": "The keys on the host that decrypt files of the checkout for the job. A key never enters the job.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["decrypts", "name"],
+            "properties": {
+              "decrypts": {
+                "description": "The files the key decrypts on the host.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/checkoutPath" }
+              },
+              "name": {
+                "description": "The key's name on the host.",
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "examples": ["example-age"]
+              }
+            }
+          }
+        },
+        "limits": {
+          "description": "The bounds of each of the job's containers.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpus", "memory", "pids", "time"],
+          "properties": {
+            "cpus": {
+              "description": "The processors a container may use.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "memory": {
+              "description": "The memory a container may use, in whole MiB or GiB.",
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(MiB|GiB)$",
+              "examples": ["1GiB"]
+            },
+            "pids": {
+              "description": "The processes a container may hold at once.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "time": {
+              "description": "How long a container may run before its deadline stops it, as a duration above zero.",
+              "type": "string",
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "examples": ["10m"]
+            }
+          }
+        },
+        "name": {
+          "description": "The name the cage asks for the job by.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "examples": ["apply-example"]
+        },
+        "plain": {
+          "description": "The values the job receives in plain form, each named apart from the secrets, which reach no host.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "examples": ["EXAMPLE_PASSPHRASE"] }
+        },
+        "plan": {
+          "description": "The commands that write the plan, run in order in one fresh container. The host hashes the plan file they write.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/step" }
+        },
+        "planFile": {
+          "description": "Where the plan steps write the plan. It stays on the host between the containers and never reaches the cage.",
+          "$ref": "#/$defs/checkoutPath"
+        },
+        "returns": {
+          "description": "What the job hands back to the cage: files from the checkout of its last container, and log for its redacted log.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "anyOf": [{ "const": "log" }, { "$ref": "#/$defs/checkoutPath" }] }
+        },
+        "secrets": {
+          "description": "The secrets the proxy swaps in for the job, each toward one of its hosts under the rules of a binding, in the phases it names.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/jobSecret" }
+        }
+      }
+    },
+    "jobSecret": {
+      "description": "A secret the proxy swaps in for a job toward one host. It ends with the job, and no credential helper serves it.",
+      "type": "object",
+      "$ref": "#/$defs/bindingFields",
+      "unevaluatedProperties": false,
+      "required": ["host", "name"],
+      "properties": {
+        "expires": false,
+        "helper": false,
+        "host": {
+          "description": "The host the secret travels to, one of the job's hosts.",
+          "$ref": "#/$defs/hostFields/properties/name"
+        },
+        "phases": {
+          "description": "The phases the binding holds in, both where left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["apply", "plan"] }
+        },
+        "ports": {
+          "description": "The ports the secret travels to, every port of its host where left out.",
+          "$ref": "#/$defs/hostFields/properties/ports"
+        }
+      }
+    },
+    "step": {
+      "description": "One command of a job's phase, run in its checkout.",
+      "type": "string",
+      "pattern": "\\S",
+      "examples": ["tool init"]
     }
   }
 }

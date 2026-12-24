@@ -7,7 +7,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// A stand-in counts under the entry that bought its token alone, and only while that entry carries the same secret.
+// A stand-in counts under the entry that bought its token alone, and for the secret that bought it.
 func TestExchangesKeepAStandInWithItsEntryAndSecret(t *testing.T) {
 	e := newExchanges(time.Now)
 	marker, err := e.add(fixture.Host, fixture.TokenValue, fixture.ExchangedToken, time.Time{})
@@ -24,11 +24,11 @@ func TestExchangesKeepAStandInWithItsEntryAndSecret(t *testing.T) {
 	}
 }
 
-// A stand-in bought with a secret the entry changed since stays gone once the secret comes back.
+// A stand-in bought with a secret the entry no longer binds stays gone once the secret comes back.
 func TestExchangesDropTheStandInsOfAChangedSecret(t *testing.T) {
 	e := newExchanges(time.Now)
 	_, _ = e.add(fixture.Host, fixture.TokenValue, fixture.ExchangedToken, time.Time{})
-	e.live(fixture.Host, fixture.SecretValue)
+	e.keep(fixture.Host, []string{fixture.SecretValue})
 
 	got := e.live(fixture.Host, fixture.TokenValue)
 
@@ -67,5 +67,21 @@ func TestExchangesEndAStandInWithItsToken(t *testing.T) {
 	// Require no stand-in left
 	if len(got) != 0 {
 		t.Errorf("live = %q, want none", got)
+	}
+}
+
+// The stand-ins of every secret an entry still binds stay, whichever secret a request reads them for.
+func TestExchangesKeepTheStandInsOfEverySecretTheEntryBinds(t *testing.T) {
+	e := newExchanges(time.Now)
+	_, _ = e.add(fixture.Host, fixture.TokenValue, fixture.ExchangedToken, time.Time{})
+	_, _ = e.add(fixture.Host, fixture.SecretValue, fixture.RefreshToken, time.Time{})
+	e.keep(fixture.Host, []string{fixture.TokenValue, fixture.SecretValue})
+	e.live(fixture.Host, fixture.SecretValue)
+
+	got := e.live(fixture.Host, fixture.TokenValue)
+
+	// Require the first secret's stand-in still in place
+	if len(got) != 2 || got[1] != fixture.ExchangedToken {
+		t.Errorf("live = %q, want the stand-in of %s", got, fixture.ExchangedToken)
 	}
 }

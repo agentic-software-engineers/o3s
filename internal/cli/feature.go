@@ -467,16 +467,18 @@ func addLines(s registry.Setup, store secrets.Store) ([]string, []string) {
 	// Show every host the feature opens, and the secret it carries
 	for _, h := range s.Hosts {
 		line := fmt.Sprintf("  + %s:%s", h.Name, config.JoinPorts(registry.PortsOf(h))) + buildNote(h)
-		// Name the secret, and warn while it waits for its value
-		if h.Secret != "" {
-			line += "  " + h.Secret
+		var named strings.Builder
+		named.WriteString(line)
+		// Name every secret, and warn while one waits for its value
+		for _, b := range h.Secrets {
+			named.WriteString("  " + b.Name)
 			// Warn about a secret that lacks a value
-			if _, ok := store.Value(h.Secret); !ok {
-				line += " !"
-				waiting = append(waiting, h.Secret)
+			if _, ok := store.Value(b.Name); !ok {
+				named.WriteString(" !")
+				waiting = append(waiting, b.Name)
 			}
 		}
-		lines = append(lines, line)
+		lines = append(lines, named.String())
 	}
 	// Show every variable the feature sets
 	for _, e := range s.Env {

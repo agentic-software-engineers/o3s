@@ -141,8 +141,8 @@ func TestAppStepsBackWithTheAnswer(t *testing.T) {
 		t.Errorf("after esc = %q, view:\n%s", m.q.Key, view)
 	}
 	// Require the trail free of the host
-	if strings.Join(m.crumbs(), " / ") != "firewall / Allow a host" {
-		t.Errorf("trail = %q, want firewall / Allow a host", strings.Join(m.crumbs(), " / "))
+	if strings.Join(m.crumbs(), " / ") != "firewall / Allowed / Allow a host" {
+		t.Errorf("trail = %q, want firewall / Allowed / Allow a host", strings.Join(m.crumbs(), " / "))
 	}
 }
 

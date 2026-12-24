@@ -25,6 +25,10 @@ const (
 	BuildProxy Service = "build-proxy"
 	// DNS carries the cage's name lookups.
 	DNS Service = "dns"
+	// JobDNS carries the name lookups of a host job that runs in a VM.
+	JobDNS Service = "job-dns"
+	// JobProxy carries the web traffic of a host job that runs in a VM to the job's own proxy.
+	JobProxy Service = "job-proxy"
 	// Proxy carries the cage's web traffic to the allow-list proxy.
 	Proxy Service = "proxy"
 	// Ready carries a VM's word to the host that it is up.
@@ -43,7 +47,7 @@ func SocketName(s Service) string {
 }
 
 // services lists every service the relay knows.
-var services = []Service{BuildDNS, BuildProxy, DNS, Proxy, Ready, SSH}
+var services = []Service{BuildDNS, BuildProxy, DNS, JobDNS, JobProxy, Proxy, Ready, SSH}
 
 var (
 	// ErrUnknownService reports a service outside the relay's set.

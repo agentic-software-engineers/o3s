@@ -17,13 +17,13 @@ const tool = fixture.Store + "/" + fixture.Feature
 func TestNeedAddsAHostForAFeature(t *testing.T) {
 	var c config.Config
 
-	err := c.Need(tool, config.Change{Name: fixture.Host, Secret: fixture.Secret})
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
 
 	// Stop when the host is turned away
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{tool}}}}
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{tool}}}}
 	// Require the host with its defaults and the feature as its reason
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("hosts (-want +got):\n%s", diff)
@@ -34,13 +34,13 @@ func TestNeedAddsAHostForAFeature(t *testing.T) {
 func TestNeedJoinsAHostTheUserAllows(t *testing.T) {
 	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
-	err := c.Need(tool, config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"body"}})
+	err := c.Need(tool, config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"body"}}}})
 
 	// Stop when the host is turned away
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secret: fixture.Secret, Inject: []string{"body"}, NeededBy: config.NeededBy{Run: []string{"user", tool}}}}
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"body"}}}, NeededBy: config.NeededBy{Run: []string{"user", tool}}}}
 	// Require the joined host
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("hosts (-want +got):\n%s", diff)
@@ -65,12 +65,47 @@ func TestNeedListsAFeatureOnce(t *testing.T) {
 	}
 }
 
-// A host that already carries another secret is turned away and stays as it was.
-func TestNeedTurnsAwayASecondSecret(t *testing.T) {
-	host := config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+// A host that already carries another secret binds the feature's beside it.
+func TestNeedBindsASecondSecret(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.OtherSecret, Methods: []string{fixture.Method}}}})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}, {Name: fixture.OtherSecret, Inject: []string{"header"}, Methods: []string{fixture.Method}}}
+	// Require both bindings, the feature's after the user's
+	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// A secret the host and the feature both bind widens to what either lets through, a rule left empty letting
+// everything through, and ends with the host.
+func TestNeedWidensABindingTheHostCarries(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InTwoHoursText, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"query"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.InAnHourText}}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.OtherMethod}, Helper: []string{fixture.Helper}}}})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite, "query"}, Methods: []string{fixture.Method, fixture.OtherMethod}, Helper: []string{fixture.Helper}}}
+	// Require the joined binding
+	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// A feature's secret that would show a second client certificate is turned away, and the host stays as it was.
+func TestNeedTurnsAwayASecondCertificate(t *testing.T) {
+	host := config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{config.Cert}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
 	c := aConfigThatAllows(host)
 
-	err := c.Need(tool, config.Change{Name: fixture.Host, Secret: fixture.OtherSecret})
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.OtherSecret, Inject: []string{config.Cert}}}})
 
 	// Require the error that marks a broken rule
 	if !errors.Is(err, config.ErrInvalid) {
@@ -115,5 +150,22 @@ func TestReleaseDropsWhatTheFeatureAloneNeeds(t *testing.T) {
 	// Require the dropped host to be named
 	if diff := cmp.Diff([]string{fixture.Host}, dropped); diff != "" {
 		t.Errorf("Release() (-want +got):\n%s", diff)
+	}
+}
+
+// A feature binds one secret to several headers at once, with paths that cover every one of them, as one binding.
+func TestNeedBindsASecretToSeveralHeaders(t *testing.T) {
+	var c config.Config
+	binding := config.Binding{Name: fixture.Secret, Inject: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:X-Goog-Api-Key"}, Paths: []string{"/inference/**"}}
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{binding}})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	// Require the one binding with every header
+	if diff := cmp.Diff([]config.Binding{binding}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
 	}
 }

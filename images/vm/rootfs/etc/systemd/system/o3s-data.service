@@ -1,4 +1,5 @@
-# Lay out the data disk's folders for the engine's, the runtime's and the home's data, once the disk is mounted and grown
+# Lay out the data disk's folders for the engine's, the runtime's and the home's data and for the host jobs' shares,
+# once the disk is mounted and grown
 [Unit]
 Description=Lay out the home's data disk
 DefaultDependencies=no
@@ -13,3 +14,4 @@ RemainAfterExit=yes
 ExecStart=/usr/bin/install -d -m 0711 /var/lib/o3s-data/containerd
 ExecStart=/usr/bin/install -d -m 0710 /var/lib/o3s-data/docker /var/lib/o3s-data/sysbox
 ExecStart=/usr/bin/install -d -o ubuntu -g ubuntu /var/lib/o3s-data/home
+ExecStart=/usr/bin/install -d -o ubuntu -g ubuntu /var/lib/o3s-data/jobs

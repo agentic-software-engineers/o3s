@@ -91,6 +91,14 @@ func BuildSockets(name string) string {
 // names it.
 const GuestCageSockets = "/run/o3s-cage"
 
+// GuestJobSockets is the folder in a home's VM where the VM's forward offers a host job its sockets, as the VM's image
+// names it.
+const GuestJobSockets = "/run/o3s-job"
+
+// GuestJobShares is the folder on a home's VM's data disk that holds the folders of the host each host job reaches
+// there, as the VM's image names it.
+const GuestJobShares = "/var/lib/o3s-data/jobs"
+
 // CageSockets is the subfolder of a home's sockets that its cage reaches, apart from the sockets that control the host
 // process.
 func CageSockets(name string) string {
