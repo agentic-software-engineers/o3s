@@ -165,10 +165,19 @@ func (f *fakeDocker) run(ctx context.Context, args []string, in io.Reader, out, 
 	phase := c.list("o3s/steps")[0]
 	files, code := f.do[phase](ctx, c, errOut)
 	tw := tar.NewWriter(out)
-	// Hand back every file the behavior wrote
+	// Hand back every entry the behavior wrote, a folder by its closing slash and a link by its target
 	for name, data := range files {
-		_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), Typeflag: tar.TypeReg})
-		_, _ = tw.Write(data)
+		target, isLink := strings.CutPrefix(string(data), linkTo)
+		// Write each kind of entry in its own way
+		switch {
+		case strings.HasSuffix(name, "/"):
+			_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Typeflag: tar.TypeDir})
+		case isLink:
+			_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o777, Typeflag: tar.TypeSymlink, Linkname: target})
+		default:
+			_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), Typeflag: tar.TypeReg})
+			_, _ = tw.Write(data)
+		}
 	}
 	_ = tw.Close()
 	// Report the container's code
@@ -195,6 +204,9 @@ type fakeProviders struct{ dir string }
 
 // Mirror hands back the folder.
 func (p fakeProviders) Mirror(context.Context, job.Source) (string, error) { return p.dir, nil }
+
+// linkTo starts the content of an entry a fake container hands back as a link, followed by the link's target.
+const linkTo = "link:"
 
 // The plan's file and the state the apply writes.
 const (
@@ -609,5 +621,37 @@ func TestRunTurnsAwayADockerThatLeavesALimitUnenforced(t *testing.T) {
 	// Require the limit named, and no container
 	if !errors.Is(err, job.ErrUnbounded) || !strings.Contains(err.Error(), "memory") || len(s.fake.runs) != 0 {
 		t.Errorf("Plan = %v with %d containers, want %v naming memory and none", err, len(s.fake.runs), job.ErrUnbounded)
+	}
+}
+
+// A return that turns out to be a folder fails the job, naming it, and nothing is handed back.
+func TestApplyTurnsAwayAReturnThatIsAFolder(t *testing.T) {
+	folder := func(context.Context, container, io.Writer) (map[string][]byte, int) {
+		return map[string][]byte{fixture.EncryptedState + "/": nil}, 0
+	}
+	s := newSetup(t, withSteps(plans, folder))
+	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+
+	// Require a failure that names the return, and nothing back
+	if !errors.Is(err, job.ErrNotAFile) || !strings.Contains(err.Error(), fixture.EncryptedState) || len(returns) != 0 {
+		t.Errorf("Apply = %v, %v, want %v naming %s and nothing back", returns, err, job.ErrNotAFile, fixture.EncryptedState)
+	}
+}
+
+// A return that turns out to be a link fails the job, naming it, and nothing is handed back.
+func TestApplyTurnsAwayAReturnThatIsALink(t *testing.T) {
+	link := func(context.Context, container, io.Writer) (map[string][]byte, int) {
+		return map[string][]byte{fixture.EncryptedState: []byte(linkTo + fixture.SecretsFile)}, 0
+	}
+	s := newSetup(t, withSteps(plans, link))
+	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+
+	// Require a failure that names the return, and nothing back
+	if !errors.Is(err, job.ErrNotAFile) || !strings.Contains(err.Error(), fixture.EncryptedState) || len(returns) != 0 {
+		t.Errorf("Apply = %v, %v, want %v naming %s and nothing back", returns, err, job.ErrNotAFile, fixture.EncryptedState)
 	}
 }
