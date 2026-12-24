@@ -233,6 +233,8 @@ const (
 	TokenValue = "tok-0123456789abcdef0123456789abcdef"
 	// ExchangedToken is a token a host hands back in exchange for a secret.
 	ExchangedToken = "xtk-fedcba9876543210fedcba9876543210"
+	// RefreshToken is a token a host hands back beside ExchangedToken, which buys further tokens.
+	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
 )
@@ -500,6 +502,7 @@ func Env() map[string]string {
 		"SECRET_VALUE":               SecretValue,
 		"TOKEN_VALUE":                TokenValue,
 		"EXCHANGED_TOKEN":            ExchangedToken,
+		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,

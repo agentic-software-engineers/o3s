@@ -68,29 +68,30 @@ type Options struct {
 
 // Proxy serves the cage's connections one by one, as the relay hands them over.
 type Proxy struct {
-	policy   Policy
-	dial     func(ctx context.Context, network, addr string) (net.Conn, error)
-	raw      func(ctx context.Context, network, addr string) (net.Conn, error)
-	resolver Resolver
-	log      *slog.Logger
-	audit    audit.Trail
-	ctx      context.Context
-	stop     context.CancelFunc
-	conns    *handed
-	srv      *http.Server
-	fwd      *httputil.ReverseProxy
-	marker   string
-	secrets  func(rule string) (Secret, bool)
-	certs    *certs
-	secure   *http.Transport
-	upgrade  *http.Transport
-	declined *declined
+	policy    Policy
+	dial      func(ctx context.Context, network, addr string) (net.Conn, error)
+	raw       func(ctx context.Context, network, addr string) (net.Conn, error)
+	resolver  Resolver
+	log       *slog.Logger
+	audit     audit.Trail
+	ctx       context.Context
+	stop      context.CancelFunc
+	conns     *handed
+	srv       *http.Server
+	fwd       *httputil.ReverseProxy
+	marker    string
+	secrets   func(rule string) (Secret, bool)
+	certs     *certs
+	secure    *http.Transport
+	upgrade   *http.Transport
+	declined  *declined
+	exchanged *exchanges
 }
 
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now)}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now)}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}

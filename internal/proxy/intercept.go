@@ -57,7 +57,12 @@ func (p *Proxy) secretOf(rule string) (Secret, bool) {
 	if p.secrets == nil || p.certs == nil {
 		return Secret{}, false
 	}
-	return p.secrets(rule)
+	sec, ok := p.secrets(rule)
+	// Let go of the tokens bought with a secret the entry no longer carries
+	if !ok {
+		p.exchanged.drop(rule)
+	}
+	return sec, ok
 }
 
 // tunnelTo is a tunnel the policy let through: its host and port, the entry that let it through, and the source that
@@ -160,9 +165,16 @@ func (p *Proxy) injector(t tunnelTo, sec Secret) (http.Handler, func()) {
 			// Let the proxy pick the compression, so it reads every answer it masks
 			pr.Out.Header.Del("Accept-Encoding")
 		},
-		Transport:      transport,
-		ModifyResponse: func(resp *http.Response) error { return p.mask(resp, t.host, forms) },
-		ErrorHandler:   p.unreachable,
+		Transport: transport,
+		ModifyResponse: func(resp *http.Response) error {
+			// Keep the tokens the host hands back for the secret before the cage reads the answer
+			if err := p.exchange(resp, t.rule, sec.Value); err != nil {
+				p.log.Warn("unread exchange", "host", t.host, "err", err)
+				return err
+			}
+			return p.mask(resp, t.host, forms)
+		},
+		ErrorHandler: p.unreachable,
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		named, _, err := target(r.Host, t.port)
@@ -172,20 +184,36 @@ func (p *Proxy) injector(t tunnelTo, sec Secret) (http.Handler, func()) {
 			http.Error(w, "o3s carries this tunnel to "+t.host+" alone", http.StatusMisdirectedRequest)
 			return
 		}
-		sites, err := swap(r, p.marker, sec)
+		sites, err := swap(r, sec.Sites, []string{p.marker, sec.Value})
+		// Swap in the tokens the host handed back for the secret, once the secret itself went in
+		if err == nil {
+			var bought []string
+			bought, err = swap(r, standInSites(sec.Sites), p.exchanged.live(t.rule, sec.Value))
+			// Name each site the stand-ins went to once, after the sites of the secret itself
+			for _, site := range bought {
+				// Add a site the secret left out
+				if !slices.Contains(sites, site) {
+					sites = append(sites, site)
+				}
+			}
+		}
 		// Turn away a request too large to carry the secret
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 			return
 		}
 		var in *audit.Injection
-		// Name the secret where the request carried its marker
+		// Name the secret where the request carried its marker or a stand-in
 		if len(sites) > 0 {
 			in = &audit.Injection{Secret: sec.Name, Sites: sites}
 		}
 		// Name the secret on every request where it goes as the client certificate
 		if slices.Contains(sec.Sites, Cert) {
 			in = &audit.Injection{Secret: sec.Name, Sites: append(sites, Cert)}
+		}
+		// Mark a request that carries the secret, so the tokens its answer hands back stay on the host
+		if in != nil {
+			r = markCarried(r)
 		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)
