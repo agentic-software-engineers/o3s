@@ -6,8 +6,9 @@ import (
 )
 
 // Need opens a host for a feature and lists the feature among the host's reasons in the change's phase. A host the
-// allowlist holds keeps its ports and gains the feature's, and a secret it carries already widens to the feature's
-// sites and rules.
+// allowlist holds keeps its ports and gains the feature's, and a binding it holds already stays exactly as it stands,
+// its rules and its end, so a feature never loosens what the user set. The feature's own rules shape a binding it
+// adds.
 func (c *Config) Need(by string, ch Change) error {
 	ch.Secrets = spelled(ch.Secrets)
 	// Turn away a host that breaks a rule of a single field
@@ -35,12 +36,14 @@ func (c *Config) Need(by string, ch Change) error {
 	h := c.Hosts[i]
 	h.Ports = normalPorts(append(slices.Clone(h.Ports), want.Ports...))
 	h.Secrets = slices.Clone(h.Secrets)
-	// Take each of the feature's secrets, widening one the host carries already
+	// Keep the end every binding took from its host, as the host now stays open for good
+	for j := range h.Secrets {
+		h.Secrets[j].Expires = cmp.Or(h.Secrets[j].Expires, h.Expires)
+	}
+	// Add each of the feature's secrets the host lacks, keeping every binding it holds as it stands
 	for _, b := range want.Secrets {
-		// Widen a binding the host carries, or add the feature's own
-		if j, ok := h.bindingOf(b.Name); ok {
-			h.Secrets[j] = widen(h.Secrets[j], b)
-		} else {
+		// Add a binding the host lacks
+		if _, ok := h.bindingOf(b.Name); !ok {
 			h.Secrets = append(h.Secrets, b)
 		}
 	}
@@ -57,27 +60,6 @@ func (c *Config) Need(by string, ch Change) error {
 	}
 	c.Hosts[i] = h
 	return nil
-}
-
-// widen joins two bindings of one secret, so each request either lets through goes through: their sites and helpers
-// together, and their rules together, a rule left empty letting everything through.
-func widen(a, b Binding) Binding {
-	a.Inject = normalInject(append(slices.Clone(a.Inject), b.Inject...))
-	a.Methods = either(a.Methods, b.Methods)
-	a.Paths = either(a.Paths, b.Paths)
-	a.Helper = sortedOnce(append(slices.Clone(a.Helper), b.Helper...))
-	a.Username = cmp.Or(a.Username, b.Username)
-	a.Expires = ""
-	return a
-}
-
-// either joins two rules, a rule left empty letting everything through.
-func either(a, b []string) []string {
-	// Let everything through where either rule does
-	if len(a) == 0 || len(b) == 0 {
-		return nil
-	}
-	return sortedOnce(append(slices.Clone(a), b...))
 }
 
 // Release takes a feature off every host in every phase and hands back the hosts it drops once they are left unneeded.

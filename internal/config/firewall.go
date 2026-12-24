@@ -177,23 +177,35 @@ func bindAll(h Host, ch Change) (Host, []Diff) {
 			continue
 		}
 		var changed []Diff
-		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch.SecretsWithHost)
+		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch)
 		diffs = append(diffs, changed...)
 	}
 	return h, diffs
 }
 
-// rebind replaces the rules a change names on a binding, ending it with its host where the change asks, and reports
-// each field it changed.
-func rebind(b, ch Binding, withHost bool) (Binding, []Diff) {
+// rebind replaces the rules a binding of the change names, clears the rules the change opens to every request, ends
+// the binding with its host where the change asks, and reports each field it changed.
+func rebind(b, n Binding, ch Change) (Binding, []Diff) {
 	var diffs []Diff
 	field := "secrets." + b.Name + "."
+	// Clear each rule the change opens to every request
+	for _, rule := range []struct {
+		name string
+		have *[]string
+		open bool
+	}{{"methods", &b.Methods, ch.AnyMethod}, {"paths", &b.Paths, ch.AnyPath}} {
+		// Clear a rule the change opens where the binding holds one
+		if rule.open && len(*rule.have) > 0 {
+			diffs = append(diffs, Diff{Field: field + rule.name, Old: strings.Join(*rule.have, ",")})
+			*rule.have = nil
+		}
+	}
 	// Replace each list of rules the change names
 	for _, rule := range []struct {
 		name string
 		have *[]string
 		want []string
-	}{{"inject", &b.Inject, ch.Inject}, {"methods", &b.Methods, ch.Methods}, {"paths", &b.Paths, ch.Paths}, {"helper", &b.Helper, ch.Helper}} {
+	}{{"inject", &b.Inject, n.Inject}, {"methods", &b.Methods, n.Methods}, {"paths", &b.Paths, n.Paths}, {"helper", &b.Helper, n.Helper}} {
 		// Replace a list the change names with other entries
 		if len(rule.want) > 0 && !slices.Equal(*rule.have, rule.want) {
 			diffs = append(diffs, Diff{Field: field + rule.name, Old: strings.Join(*rule.have, ","), New: strings.Join(rule.want, ",")})
@@ -201,19 +213,19 @@ func rebind(b, ch Binding, withHost bool) (Binding, []Diff) {
 		}
 	}
 	// Take a new username, reporting the one it replaces
-	if ch.Username != "" && ch.Username != b.Username {
-		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: ch.Username})
-		b.Username = ch.Username
+	if n.Username != "" && n.Username != b.Username {
+		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: n.Username})
+		b.Username = n.Username
 	}
 	// End the binding with its host where the change asks, reporting the end time it takes off
-	if withHost && b.Expires != "" {
+	if ch.SecretsWithHost && b.Expires != "" {
 		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires})
 		b.Expires = ""
 	}
 	// Take a new end time, reporting the one it replaces
-	if ch.Expires != "" && ch.Expires != b.Expires {
-		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires, New: ch.Expires})
-		b.Expires = ch.Expires
+	if n.Expires != "" && n.Expires != b.Expires {
+		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires, New: n.Expires})
+		b.Expires = n.Expires
 	}
 	return b, diffs
 }

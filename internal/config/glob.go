@@ -5,8 +5,8 @@ import "strings"
 // globStar is the segment of a path glob that stands for any number of segments.
 const globStar = "**"
 
-// MatchPath reports whether a path matches a glob, * matching within one segment and ** across any number of whole
-// segments. The path comes without its query.
+// MatchPath reports whether a path matches a glob, * matching at least one character within one segment and ** across
+// any number of whole segments. The path comes without its query.
 func MatchPath(glob, path string) bool {
 	return matchSegments(strings.Split(glob, "/"), strings.Split(path, "/"))
 }
@@ -35,27 +35,24 @@ func matchSegments(glob, path []string) bool {
 	return len(path) == 0
 }
 
-// matchSegment reports whether one segment of a path matches a glob's, each * taking any run of characters.
+// matchSegment reports whether one segment of a path matches a glob's, each * taking a run of at least one character.
 func matchSegment(glob, seg string) bool {
-	parts := strings.Split(glob, "*")
+	star := strings.IndexByte(glob, '*')
 	// Match a segment without a star as it stands
-	if len(parts) == 1 {
+	if star < 0 {
 		return glob == seg
 	}
-	// Require the text before the first star at the start
-	if !strings.HasPrefix(seg, parts[0]) {
+	// Require the text before the star at the start
+	if !strings.HasPrefix(seg, glob[:star]) {
 		return false
 	}
-	seg = seg[len(parts[0]):]
-	last := parts[len(parts)-1]
-	// Find each middle part in order, each after the one before
-	for _, part := range parts[1 : len(parts)-1] {
-		i := strings.Index(seg, part)
-		// Turn away a segment that lacks the part
-		if i < 0 {
-			return false
+	rest := seg[star:]
+	// Let the star take each run of one character or more, and match the rest of the glob after it
+	for i := 1; i <= len(rest); i++ {
+		// Report the first run after which the rest matches
+		if matchSegment(glob[star+1:], rest[i:]) {
+			return true
 		}
-		seg = seg[i+len(part):]
 	}
-	return len(seg) >= len(last) && strings.HasSuffix(seg, last)
+	return false
 }

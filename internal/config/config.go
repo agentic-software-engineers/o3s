@@ -176,6 +176,10 @@ type Change struct {
 	SecretsWithHost bool
 	// NoSecret takes every secret off the host.
 	NoSecret bool
+	// AnyMethod clears the methods rule of every binding the change names, so it goes with every method again.
+	AnyMethod bool
+	// AnyPath clears the paths rule of every binding the change names, so it goes to every path again.
+	AnyPath bool
 	// Phase is when the host is needed, the run where it is empty.
 	Phase Phase
 }

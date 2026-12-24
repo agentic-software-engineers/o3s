@@ -37,6 +37,9 @@ var (
 // DefaultUsername is the name the helpers answer beside the marker where a binding names none.
 const DefaultUsername = "o3s"
 
+// AnyRule stands for a methods or paths rule left open to every request.
+const AnyRule = "any"
+
 // HeaderOf reads the header a site names, and reports whether the site places the secret in one header alone.
 func HeaderOf(site string) (string, bool) {
 	return strings.CutPrefix(site, HeaderSite+":")
