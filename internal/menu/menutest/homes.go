@@ -120,13 +120,13 @@ func approvals() []approval.Entry {
 	}
 }
 
-// keys are a key an agent holds, bound to a host and commit signing with a window open there, and a key no agent holds
-// that signs alone.
+// keys are a key no agent holds that signs alone, an age key, and a key an agent holds, bound to a host and commit
+// signing with a window open there, in the order o3s.json keeps them, by name.
 func keys() []menu.BoundKey {
 	return []menu.BoundKey{
-		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 		{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
 		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
+		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 	}
 }
 
