@@ -15,22 +15,18 @@ const (
 	notNow       = "+later"
 )
 
-// secretView shows the secrets the proxy injects, each with whether it holds a value and the hosts that carry it.
-func secretView(h Home) Question {
-	t := Tab{Name: "Secrets", About: "Values the proxy injects. The cage never sees them.", Header: SecretHeader, Options: []Option{{Value: add, Label: "+ Add a secret…"}}}
+// secretTab shows the secrets the proxy injects, each with whether it holds a value and the hosts that carry it.
+func secretTab(h Home) Tab {
+	t := Tab{Name: secretsTab, About: "Values the proxy injects. The cage never sees them.", Header: SecretHeader, Options: []Option{{Value: add, Label: "+ Add a secret…"}}}
 	// Show every secret with its state and its hosts
 	for _, s := range h.Secrets {
 		t.Options = append(t.Options, Option{Value: s.Name, Columns: SecretRow(s.Set, carrying(h, s.Name))})
 	}
-	return Question{Key: "view", Kind: View, Title: "Secret", Role: "Secret", Tabs: []Tab{t}}
+	return t
 }
 
-// secretDialog asks what adding, setting or removing a secret needs, starting at the secret view.
+// secretDialog asks what adding, setting or removing a secret needs, once the user picked in the secrets' tab.
 func secretDialog(h Home, a Answers) (Question, bool) {
-	// Show the view first
-	if !a.has("view") {
-		return secretView(h), false
-	}
 	_, picked := view(a)
 	// End an empty pick
 	if len(picked) == 0 {

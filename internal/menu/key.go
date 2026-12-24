@@ -61,22 +61,18 @@ func openWindows(open []KeyWindow, now time.Time) string {
 	return strings.Join(out, ", ")
 }
 
-// keyView shows the keys the home holds, each with its kind, agent, destinations, namespaces and open windows.
-func keyView(h Home) Question {
-	t := Tab{Name: "Keys", About: "Keys the home holds. They stay on this machine.", Header: KeyHeader, Options: []Option{{Value: add, Label: "+ Bind a key…"}}}
+// keyTab shows the keys the home holds, each with its kind, agent, destinations, namespaces and open windows.
+func keyTab(h Home) Tab {
+	t := Tab{Name: keysTab, About: "Keys the home holds. They stay on this machine.", Header: KeyHeader, Options: []Option{{Value: add, Label: "+ Bind a key…"}}}
 	// Show every key with its state and its windows
 	for _, k := range h.Keys {
 		t.Options = append(t.Options, Option{Value: k.Name, Columns: KeyRow(k, h.Now)})
 	}
-	return Question{Key: "view", Kind: View, Title: "Key", Role: "Key", Tabs: []Tab{t}}
+	return t
 }
 
-// keyDialog asks what binding, opening or removing a key needs, starting at the key view.
+// keyDialog asks what binding, opening or removing a key needs, once the user picked in the keys' tab.
 func keyDialog(h Home, a Answers) (Question, bool) {
-	// Show the view first
-	if !a.has("view") {
-		return keyView(h), false
-	}
 	_, picked := view(a)
 	// End an empty pick
 	if len(picked) == 0 {
