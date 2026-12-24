@@ -1,0 +1,70 @@
+// Package job runs a home's host jobs: each phase of a job in a fresh container of its own, made from the pinned cage
+// image with only the job's features, bounded by the job's limits, on a checkout of the approved commit, reaching only
+// the job's hosts through a proxy and DNS of its own, with keys and decryption kept on the host.
+package job
+
+import (
+	"context"
+	"io"
+
+	"github.com/agentic-software-engineers/o3s/internal/relay"
+)
+
+// Source is the approved commit a job checks out, in a read-only copy of the repository on the host.
+type Source struct {
+	// Repo is the folder of the read-only copy of the repository on the host.
+	Repo string
+	// Commit is the full hash of the approved commit.
+	Commit string
+}
+
+// Image is what a job's image is made from: the files of the folder the devcontainer CLI builds, and the tag the
+// image takes, a hash of every input.
+type Image struct {
+	// Tag names the image, a hash of everything it is made from, so an image with the tag is the one these files make.
+	Tag string
+	// Files are the files of the folder the image is built from, by their slash-separated paths in it.
+	Files map[string][]byte
+}
+
+// Transport is the Docker a home's jobs run on, the host's own for a home on the host and the VM's for a home in a VM,
+// with the way the job's containers reach the host's proxy and DNS for them.
+type Transport interface {
+	// Docker runs the docker CLI with the arguments and streams given on that Docker, and hands back its failure.
+	Docker(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error
+	// Build builds the image from its files with the devcontainer CLI on that Docker, its log going to the writer.
+	Build(ctx context.Context, image Image, log io.Writer) error
+	// Listen offers the proxy and DNS to a job's container as the sockets proxy.sock and dns.sock in one folder on
+	// that Docker's side, and hands back the folder with what stops offering them. Each connection goes to its handler.
+	Listen(ctx context.Context, proxy, dns relay.Handler) (string, func() error, error)
+}
+
+// Providers readies the providers a job's checkout names, from a cache on the host that holds each verified against
+// the checksums of the checkout's lock files.
+type Providers interface {
+	// Mirror readies the providers the lock files of the source name, and hands back the folder on the transport's
+	// Docker that holds them as a read-only mirror, empty where the source names none.
+	Mirror(ctx context.Context, src Source) (string, error)
+}
+
+// Decrypter decrypts an encrypted file of the checkout on the host with a key that stays there.
+type Decrypter interface {
+	// Decrypt decrypts the file with the key the name gives, and hands back its values by their names.
+	Decrypt(ctx context.Context, key string, file []byte) (map[string]string, error)
+}
+
+// Plan is a plan a job's plan steps wrote, kept on the host between the job's two containers.
+type Plan struct {
+	// Path is where the plan file lies on the host.
+	Path string
+	// Hash is the plan file's hash, as sha256:<hex>, which the user approves and the apply checks again.
+	Hash string
+}
+
+// Return is a file a job hands back to the cage, by its path in the checkout.
+type Return struct {
+	// Path is where the file lies in the checkout, slash-separated.
+	Path string
+	// Data is the file's content.
+	Data []byte
+}
