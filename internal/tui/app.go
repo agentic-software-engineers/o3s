@@ -493,10 +493,10 @@ func (m model) edit(key string) (tea.Model, tea.Cmd) {
 	return m, m.ask()
 }
 
-// revisited follows the next question while the user edits a review's row: the review itself shows with its cursor
-// on the edited row once every row the dialog went past holds its answer again, another row's question takes its
-// answer as it was, and a question between them starts from its
-// answer. It reports whether it gave an answer, which asks for the next question.
+// revisited follows the next question while the user edits a review's row: the review itself shows with its cursor on
+// the edited row once every row the dialog went past holds its answer again, another row's question takes its answer as
+// it was, and a question between them starts from its answer. It reports whether it gave an answer itself, which then
+// asks for the question after it.
 func (m model) revisited(q menu.Question) (model, bool) {
 	r := m.revisit
 	// Show the review on the row the user edited, once the rows the dialog went past hold their answers again
