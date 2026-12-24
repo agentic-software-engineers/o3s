@@ -347,7 +347,7 @@ func showFeatures(cmd *cobra.Command) error {
 	fmt.Fprintln(w, strings.Join(menu.InstalledHeader, "\t"))
 	// Write one row per feature, in the order the cage installs them
 	for _, f := range installed(dc) {
-		fmt.Fprintln(w, strings.Join(append([]string{path.Base(f.Package)}, menu.InstalledRow(f, c.Hosts)...), "\t"))
+		fmt.Fprintln(w, strings.Join(append([]string{path.Base(f.Package)}, menu.Plain(menu.InstalledRow(f, c.Hosts))...), "\t"))
 	}
 	return w.Flush()
 }
@@ -432,7 +432,7 @@ func showOptions(out io.Writer, offered []registry.Option, had map[string]any) e
 		if v, ok := had[o.Name]; ok {
 			value = fmt.Sprint(v)
 		}
-		fmt.Fprintln(w, strings.Join(append([]string{o.Name}, menu.OptionRow(o, value)...), "\t"))
+		fmt.Fprintln(w, strings.Join(append([]string{o.Name}, menu.Plain(menu.OptionRow(o, value))...), "\t"))
 	}
 	return w.Flush()
 }

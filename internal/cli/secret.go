@@ -155,7 +155,7 @@ func showSecrets(cmd *cobra.Command) error {
 	// Write a row per name
 	for _, name := range names {
 		_, set := store.Value(name)
-		fmt.Fprintln(w, strings.Join(append([]string{name}, menu.SecretRow(set, hostsNaming(name))...), "\t"))
+		fmt.Fprintln(w, strings.Join(append([]string{name}, menu.Plain(menu.SecretRow(set, hostsNaming(name)))...), "\t"))
 	}
 	return w.Flush()
 }

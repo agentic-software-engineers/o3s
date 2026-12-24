@@ -12,7 +12,7 @@ func TestFlowFirewallHoldsAnUnreadableHost(t *testing.T) {
 	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.NewHost+" bad_name", enter)...)
 
 	// Require the line held with its rule
-	requireLines(t, m, "❯ "+fixture.NewHost+" bad_name", `✗ "bad_name" is not a host name`)
+	requireLines(t, m, "❯ "+fixture.NewHost+" bad_name", `✗ invalid · "bad_name" is not a host name`)
 
 	m, _ = drive(m, keys(clearAll, fixture.NewHost, enter)...)
 

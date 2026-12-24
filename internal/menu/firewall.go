@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -167,7 +168,7 @@ func secretQuestion(withNone bool) func(Home, Answers) (Question, bool) {
 			}
 			// Offer every secret the home knows
 			for _, s := range h.Secrets {
-				q.Options = append(q.Options, Option{Value: s.Name, Note: SecretState(s.Set)})
+				q.Options = append(q.Options, Option{Value: s.Name, State: SecretState(s.Set)})
 			}
 			q.Options = append(q.Options, Option{Value: fresh, Label: "New secret…", Note: "name one and set its value"})
 			return q, true
@@ -369,15 +370,16 @@ func expiredHosts(h Home) []config.Host {
 
 // hostFacts are the facts a host's detail shows.
 func hostFacts(h Home, host config.Host) []Fact {
-	secret := "none"
-	// Name the secret and where it goes
+	secret := Fact{Label: "Secret", Value: none}
+	// Name the secret, where it goes, and whether it holds its value
 	if host.Secret != "" {
-		secret = host.Secret + ", in the " + strings.Join(host.Inject, ", ")
+		secret = Fact{Label: "Secret", Value: host.Secret + ", in the " + strings.Join(host.Inject, ", "), State: SecretState(!waits(h, host.Secret))}
 	}
+	closes := closing(host, h.Now)
 	return []Fact{
 		{Label: "Ports", Value: config.JoinPorts(host.Ports)},
-		{Label: "Closes", Value: words.Or(config.Until(host.Expires, h.Now), "for good")},
-		{Label: "Secret", Value: secret},
+		{Label: "Closes", Value: closes.Value, State: closes.State},
+		secret,
 		{Label: "Needed by", Value: words.JoinAnd(NeededBy(host))},
 	}
 }
@@ -400,14 +402,23 @@ func spoken(d time.Duration) string {
 var HostHeader = []string{"HOST", "PORTS", "CLOSES", "SECRET", "NEEDED BY"}
 
 // HostRow is how a host shows in a row of the firewall, piped or in its view: its ports, when it closes, its secret
-// marked while it waits for a value, and who needs it.
-func HostRow(host config.Host, waiting bool, now time.Time) []string {
-	secret := host.Secret
-	// Mark a secret that waits for its value
-	if waiting {
-		secret += " !"
+// with whether it holds its value, and who needs it.
+func HostRow(host config.Host, waiting bool, now time.Time) []Cell {
+	secret := Cell{Value: none}
+	// Name the secret with whether it holds its value
+	if host.Secret != "" {
+		secret = Cell{Value: host.Secret, State: SecretState(!waiting)}
 	}
-	return []string{config.JoinPorts(host.Ports), words.Or(config.Until(host.Expires, now), "for good"), secret, strings.Join(NeededBy(host), ", ")}
+	return []Cell{{Value: config.JoinPorts(host.Ports)}, closing(host, now), secret, {Value: strings.Join(NeededBy(host), ", ")}}
+}
+
+// closing is when a host closes: for good, in a while, or expired once its end has come.
+func closing(host config.Host, now time.Time) Cell {
+	// Name a host whose end has come as expired
+	if host.Expired(now) {
+		return Cell{State: status.Expired}
+	}
+	return Cell{Value: words.Or(config.Until(host.Expires, now), "for good")}
 }
 
 // buildMark follows a reason that needs a host while features build the cage's image.
@@ -442,17 +453,17 @@ var SecretHeader = []string{"NAME", "VALUE", "HOSTS"}
 
 // SecretRow is how a secret shows in a row, piped or in the secret view: whether it holds a value, and the hosts that
 // carry it.
-func SecretRow(set bool, hosts []string) []string {
-	return []string{SecretState(set), strings.Join(hosts, ", ")}
+func SecretRow(set bool, hosts []string) []Cell {
+	return []Cell{{State: SecretState(set)}, {Value: words.Or(strings.Join(hosts, ", "), none)}}
 }
 
-// SecretState is how a secret's value shows: set, or empty while it waits for one.
-func SecretState(set bool) string {
+// SecretState is the state of a secret's value: set, or waiting for one.
+func SecretState(set bool) status.Word {
 	// Name a secret that holds a value
 	if set {
-		return "set"
+		return status.Set
 	}
-	return "empty"
+	return status.Waiting
 }
 
 // waits reports whether a host's secret waits for its value.

@@ -127,7 +127,7 @@ func TestAShortListOffersNoSearch(t *testing.T) {
 
 	// Check every kind of list
 	for _, f := range fields {
-		hints := stripped(footer(usualWidth, f.Keys()))
+		hints := stripped(footer(usualWidth, true, f.Keys()))
 		filter := searched(f)
 
 		// Require an empty filter and hints free of search
@@ -143,7 +143,7 @@ func TestALongListOffersSearch(t *testing.T) {
 
 	// Check every kind of list
 	for _, f := range fields {
-		hints := stripped(footer(usualWidth, f.Keys()))
+		hints := stripped(footer(usualWidth, true, f.Keys()))
 		filter := searched(f)
 
 		// Require the filter typed and the hints naming search
@@ -187,7 +187,7 @@ func TestMultiTakesTheHighlightedOptionOrTheDefaults(t *testing.T) {
 func TestTextNamesEnterAsConfirming(t *testing.T) {
 	f := newText(menu.Question{Key: "ports", Kind: menu.Input, Title: "Ports"}, true)
 
-	got := stripped(footer(usualWidth, f.Keys()))
+	got := stripped(footer(usualWidth, true, f.Keys()))
 
 	// Require Enter named as confirming
 	if want := "enter confirm · esc back"; got != want {
@@ -279,7 +279,7 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	good, taken := press(newText(q, true), keys(fixture.Host, enter)...)
 
 	// Require the bad line held with its rule named, and the good one taken with its reading
-	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, paneLines)), "✗ \"bad!\" is not a host name") {
+	if held.outcome != open || !strings.Contains(stripped(bad.View(usualWidth, paneLines)), "✗ invalid · \"bad!\" is not a host name") {
 		t.Errorf("bad line = %v, view:\n%s", held, stripped(bad.View(usualWidth, paneLines)))
 	}
 	// Require the good line taken
@@ -292,14 +292,14 @@ func TestTextChecksTheLineAsItIsTyped(t *testing.T) {
 	}
 	reading, _ := press(newText(q, true), keys(fixture.Host)...)
 	// Require the reading named while the line holds
-	if view := stripped(reading.View(usualWidth, paneLines)); !strings.Contains(view, "✓ 1 host") {
+	if view := stripped(reading.View(usualWidth, paneLines)); !strings.Contains(view, "✓ valid · 1 host") {
 		t.Errorf("view lacks the reading:\n%s", view)
 	}
 }
 
 // aView is a view of two tabs: hosts past the smallest screen the user picks from with a key that acts, and features the user marks.
 var aView = menu.Question{Key: "view", Kind: menu.View, Title: "Firewall", Tabs: []menu.Tab{
-	{Name: "Allowed", About: "The cage reaches only these hosts.", Options: longer([]menu.Option{{Value: "+add", Label: "+ Allow a host…"}, {Value: fixture.Host, Columns: []string{port}}, {Value: fixture.OtherHost, Columns: []string{bothPorts}}}), Keys: []menu.Key{{Key: "p", Help: "prune expired", Value: "+prune"}}},
+	{Name: "Allowed", About: "The cage reaches only these hosts.", Options: longer([]menu.Option{{Value: "+add", Label: "+ Allow a host…"}, {Value: fixture.Host, Columns: []menu.Cell{{Value: port}}}, {Value: fixture.OtherHost, Columns: []menu.Cell{{Value: bothPorts}}}}), Keys: []menu.Key{{Key: "p", Help: "prune expired", Value: "+prune"}}},
 	{Name: "Discover", Multi: true, Options: []menu.Option{{Value: fixture.Feature}, {Value: fixture.OtherFeature}}, Marked: []string{fixture.OtherFeature}, Empty: "No store offers a feature."},
 }}
 
@@ -353,7 +353,7 @@ func TestViewCarriesARowAndDropsIt(t *testing.T) {
 		t.Errorf("outcome %v, view:\n%s", r.outcome, view)
 	}
 	// Require the footer of a held row
-	if help := stripped(footer(usualWidth, f.Keys())); help != "↑/↓ move · enter select · esc back" {
+	if help := stripped(footer(usualWidth, true, f.Keys())); help != "↑/↓ move · enter select · esc back" {
 		t.Errorf("keys = %q", help)
 	}
 
@@ -494,7 +494,7 @@ func TestViewLabelsItsColumns(t *testing.T) {
 	q := aView
 	q.Tabs = []menu.Tab{
 		{Name: "Allowed", Header: []string{"HOST", "PORTS"}, Options: aView.Tabs[0].Options[1:]},
-		{Name: "Discover", Header: []string{"FEATURE", "STORE"}, Multi: true, Options: []menu.Option{{Value: fixture.Feature, Columns: []string{fixture.Store}}}},
+		{Name: "Discover", Header: []string{"FEATURE", "STORE"}, Multi: true, Options: []menu.Option{{Value: fixture.Feature, Columns: []menu.Cell{{Value: fixture.Store}}}}},
 	}
 	f := newView(q)
 	marked, _ := press(f, right)

@@ -29,7 +29,7 @@ func newList() *cobra.Command {
 					if m, err := managed(r); err == nil {
 						// Take the state the driver names
 						if s, err := m.state(cmd.Context()); err == nil {
-							state = string(s)
+							state = s.Word()
 						}
 					}
 				} else if homeStack(cmd.Context(), r).caged() {
