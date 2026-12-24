@@ -50,26 +50,26 @@ func TestProcessNeedsReadDocker(t *testing.T) {
 		want                              []need.Need
 	}{
 		{"a Linux Docker with AppArmor", "29.9.3", "5.8.1", "Ubuntu 24.04 LTS", runc, appArmor, []need.Need{
-			{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-			{Name: "Compose", Met: true, Says: "Compose 5.8.1"},
+			{Name: "Docker Engine", Software: true, Met: true, Says: "29.9.3"},
+			{Name: "Compose", Software: true, Met: true, Says: "5.8.1"},
 			{Name: "Confinement", Met: true, Says: "runc with AppArmor"},
 			answering,
 		}},
 		{"a Docker with Sysbox", "29.9.3", "5.8.1", "Ubuntu 24.04 LTS", sysbox, seccomp, []need.Need{
-			{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-			{Name: "Compose", Met: true, Says: "Compose 5.8.1"},
+			{Name: "Docker Engine", Software: true, Met: true, Says: "29.9.3"},
+			{Name: "Compose", Software: true, Met: true, Says: "5.8.1"},
 			{Name: "Confinement", Met: true, Says: "Sysbox runtime"},
 			answering,
 		}},
 		{"Docker Desktop", "29.9.3", "v5.1.3-desktop.1", "Docker Desktop", runc, seccomp, []need.Need{
-			{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-			{Name: "Compose", Met: true, Says: "Compose 5.1.3"},
+			{Name: "Docker Engine", Software: true, Met: true, Says: "29.9.3"},
+			{Name: "Compose", Software: true, Met: true, Says: "5.1.3"},
 			{Name: "Confinement", Says: "needs AppArmor or Sysbox: Docker Desktop has neither, use a VM home"},
 			answering,
 		}},
 		{"an old Docker without AppArmor", "27.5.1", "2.38.2", "Debian GNU/Linux 12", runc, seccomp, []need.Need{
-			{Name: "Docker Engine", Says: "fix: update Docker Engine 27.5.1 to 28.0.0 or later"},
-			{Name: "Compose", Says: "fix: update the Docker Compose plugin 2.38.2 to 5.1.0 or later"},
+			{Name: "Docker Engine", Software: true, Says: "fix: update Docker Engine 27.5.1 to 28.0.0 or later"},
+			{Name: "Compose", Software: true, Says: "fix: update the Docker Compose plugin 2.38.2 to 5.1.0 or later"},
 			{Name: "Confinement", Says: "needs AppArmor or Sysbox: enable AppArmor in Docker, or install Sysbox"},
 			answering,
 		}},
@@ -149,8 +149,8 @@ func TestServiceManagerNamesTheStepThatBringsItUp(t *testing.T) {
 // Where the stack runs on a machine of its own, every need is missing and names that machine.
 func TestAwayNeedsNameAMachineWithDocker(t *testing.T) {
 	want := []need.Need{
-		{Name: "Docker Engine", Says: "needs Docker Engine 28.0.0 or later: install o3s on a machine with Docker"},
-		{Name: "Compose", Says: "needs Compose 5.1.0 or later: install o3s on a machine with Docker"},
+		{Name: "Docker Engine", Software: true, Says: "needs Docker Engine 28.0.0 or later: install o3s on a machine with Docker"},
+		{Name: "Compose", Software: true, Says: "needs Compose 5.1.0 or later: install o3s on a machine with Docker"},
 		{Name: "Confinement", Says: "needs AppArmor or Sysbox: install o3s on a Linux machine with Docker"},
 		{Name: "Service manager", Says: "needs the user's service manager: install o3s on a machine with Docker"},
 	}

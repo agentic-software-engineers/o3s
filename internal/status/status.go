@@ -22,6 +22,10 @@ const (
 	Loading Word = "loading"
 	// Missing is something the machine needs and lacks.
 	Missing Word = "missing"
+	// Pending is a step of a run yet to start.
+	Pending Word = "pending"
+	// Ready is something the machine needs and has, other than a program it installs.
+	Ready Word = "ready"
 	// Running is a part of the stack, or a VM, that runs.
 	Running Word = "running"
 	// Set is a secret that holds its value.
@@ -36,7 +40,9 @@ const (
 	Valid Word = "valid"
 	// Waiting is a secret that waits for its value.
 	Waiting Word = "waiting"
+	// Working is the step of a run in progress.
+	Working Word = "working"
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Done, Expired, Failed, Installed, Invalid, Loading, Missing, Running, Set, Stopped, Unfinished, Unknown, Valid, Waiting}
+var All = []Word{Absent, Done, Expired, Failed, Installed, Invalid, Loading, Missing, Pending, Ready, Running, Set, Stopped, Unfinished, Unknown, Valid, Waiting, Working}

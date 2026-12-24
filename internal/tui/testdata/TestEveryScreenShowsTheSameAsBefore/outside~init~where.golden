@@ -2,19 +2,19 @@
 ~/o3s
 home / init
 
-Where does the home run?
-❯ VM home   recommended
-    ● /dev/kvm
-    ● Service manager
-  Process home
+Which isolation does the home run in?
+The new home runs its cage in the isolation you pick.
 
-  The VM home runs the cage on a kernel of its own.
+❯ VM   recommended
+    /dev/kvm          KVM open to you                ✓ ready
+    Service manager   your service manager answers   ✓ ready
+  Process
+    Docker Engine     29.9.3                         ✓ installed
+    Compose           5.8.1                          ✓ installed
+    Confinement       runc with AppArmor             ✓ ready
+    Service manager   your service manager answers   ✓ ready
 
-
-
-
-
-
+  The cage runs on a kernel of its own, inside the home's VM.
 
 
 

@@ -8,6 +8,8 @@ type Need struct {
 	Name string
 	// Met marks a need the machine meets.
 	Met bool
+	// Software marks a program the machine installs, which a met need names as installed and any other as ready.
+	Software bool
 	// Says names what the machine has where the need is met, and what to do where it is missing.
 	Says string
 	// Err is what a step that needs it hands back where it is missing.

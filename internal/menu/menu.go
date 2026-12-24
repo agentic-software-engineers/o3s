@@ -325,6 +325,8 @@ type Command struct {
 	Restart bool
 	// Home names the home the menu works on from now on, which the menu switches to in place of running a command.
 	Home string
+	// Progress shows a command that names its steps as its steps ticking off, in place of its output.
+	Progress *Progress
 }
 
 // Values a dialog answers with beside the rows it shows.
@@ -427,7 +429,7 @@ func next(h Home, a Answers) (Question, bool) {
 	// Follow the dialog of the group
 	switch a.get("do") {
 	case "init":
-		return initDialog(h, a)
+		return initQuestion(h, a)
 	case "cage":
 		return cageDialog(h, a)
 	case "feature":
@@ -463,7 +465,7 @@ func plan(h Home, a Answers) []Command {
 	// Build the commands of the group's dialog
 	switch a.get("do") {
 	case "init":
-		return initPlan(a)
+		return initPlan(h, a)
 	case "cage":
 		return cagePlan(h, a)
 	case "feature":

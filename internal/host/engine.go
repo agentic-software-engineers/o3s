@@ -45,14 +45,14 @@ func engineNeeds(ctx context.Context) []need.Need {
 		// Name the step that brings a part whose version stays out of reach
 		switch {
 		case err != nil:
-			needs[i] = need.Need{Name: part.name, Says: fmt.Sprintf("fix: %s %s or later", part.absent, part.minimum), Err: err}
+			needs[i] = need.Need{Name: part.name, Software: true, Says: fmt.Sprintf("fix: %s %s or later", part.absent, part.minimum), Err: err}
 		case semver.Compare("v"+have, "v"+part.minimum) < 0:
 			needs[i] = need.Need{
-				Name: part.name, Says: fmt.Sprintf("fix: %s %s to %s or later", part.older, have, part.minimum),
+				Name: part.name, Software: true, Says: fmt.Sprintf("fix: %s %s to %s or later", part.older, have, part.minimum),
 				Err: fmt.Errorf("%w: it runs on %s %s or later, but Docker reports %s", ErrOldEngine, part.name, part.minimum, have),
 			}
 		default:
-			needs[i] = need.Need{Name: part.name, Met: true, Says: part.name + " " + have}
+			needs[i] = need.Need{Name: part.name, Software: true, Met: true, Says: have}
 		}
 	}
 	return needs
