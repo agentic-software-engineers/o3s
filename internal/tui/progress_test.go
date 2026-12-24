@@ -120,3 +120,28 @@ func TestACommandInStepsThatFailsMarksTheStepItFailedAt(t *testing.T) {
 	// Require the step it failed at marked, the next one waiting, and the output below them
 	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✗ failed", "  Start the host process   · pending", "", fixture.Message)
 }
+
+// A step that ends short of done once the command succeeded shows the state it ends in and what keeps it there.
+func TestAStepThatEndsShortOfDoneShowsWhatKeepsIt(t *testing.T) {
+	p := newProgress(menu.Progress{Steps: []menu.Step{{Name: "Start at boot", Ends: status.Waiting, Why: fixture.Message}}})
+	p.finished = true
+
+	row := stripped(strings.Join(p.rows(100), "\n"))
+
+	// Require the state it ends in and what keeps it there
+	if want := "  Start at boot   ! waiting  " + fixture.Message; row != want {
+		t.Errorf("row = %q, want %q", row, want)
+	}
+}
+
+// The state rule holds a done screen the menu draws itself to showing no raw warning line.
+func TestTheStateRuleTurnsAwayARawWarningOnTheStepsScreen(t *testing.T) {
+	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
+	lines := screen(m)
+	warned := append(slices.Clone(lines[:len(lines)-1]), "warning: "+fixture.Message, lines[len(lines)-1])
+
+	// Require the screen as it shows within the rule, and one with a raw warning breaking it
+	if shown, with := stateBreaks(m, lines), stateBreaks(m, warned); len(shown) != 0 || len(with) == 0 {
+		t.Errorf("breaks = %v as shown and %v with a warning, want none and one", shown, with)
+	}
+}

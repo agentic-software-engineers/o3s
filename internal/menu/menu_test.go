@@ -871,17 +871,57 @@ func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *test
 	}
 }
 
-// Switching the start at boot ends in autostart once the review is taken, enable for a home started by hand and
-// disable for one started at boot.
-func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
-	dialogs{
-		{"starting at boot", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"autostart", "enable"}}}},
-	}.check(t, aBootHome(false))
+// lingerStep is the administrator's step that keeps the test's user's manager running from boot.
+const lingerStep = "sudo loginctl enable-linger " + fixture.HostUser
 
-	// Check the dialogs of a home started at boot
-	dialogs{
-		{"starting by hand", [][]string{{"cage"}, {autostart}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"autostart", "disable"}}}},
-	}.check(t, aBootHome(true))
+// switched is the one command switching a home's start leads to once its review is taken.
+func switched(t *testing.T, h Home) Command {
+	t.Helper()
+	plan := Plan(h, Answers{}.With("do", []string{"cage"}).With("action", []string{autostart}).With(ReviewKey, []string{yes}))
+	// Stop at a plan other than one command in steps
+	if len(plan) != 1 || plan[0].Progress == nil || len(plan[0].Progress.Steps) != 1 {
+		t.Fatalf("plan = %+v, want one command in one step", plan)
+	}
+	return plan[0]
+}
+
+// Switching the start ends in autostart once the review is taken, quiet and ticking off the start it turns to: enable
+// for a home started by hand and disable for one started at boot.
+func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		args []string
+		step string
+	}{
+		{"starting at boot", aBootHome(false), []string{"autostart", "enable"}, "Start at boot"},
+		{"starting by hand", aBootHome(true), []string{"autostart", "disable"}, "Start by hand"},
+	}
+	// Check both switches
+	for _, tt := range tests {
+		c := switched(t, tt.h)
+
+		// Require the command, quiet, with the start it turns to as its step, ending done
+		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress.Steps[0] != (Step{Name: tt.step}) || c.Progress.Next != nil {
+			t.Errorf("%s: command = %+v, progress %+v", tt.name, c, *c.Progress)
+		}
+	}
+}
+
+// Starting at boot where the user's manager runs from login leaves the start waiting on it and offers the
+// administrator's step next, on the real terminal.
+func TestStartingAtBootOffersTheAdministratorsStepWhereTheManagerRunsFromLogin(t *testing.T) {
+	h := aBootHome(false)
+	h.LingerStep = lingerStep
+
+	c := switched(t, h)
+
+	wantStep := Step{Name: "Start at boot", Ends: status.Waiting, Why: "the user's manager runs from login"}
+	wantNext := NextStep{Label: lingerStep, Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
+	// Require the start waiting on the manager, and the administrator's step next
+	if diff := cmp.Diff([]any{wantStep, &wantNext}, []any{c.Progress.Steps[0], c.Progress.Next}); diff != "" {
+		t.Errorf("progress (-want +got):\n%s", diff)
+	}
 }
 
 // Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,

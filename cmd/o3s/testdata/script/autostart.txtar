@@ -26,6 +26,12 @@ exec o3s autostart enable
 stdout '^The home o3s starts at boot$'
 stderr 'sudo loginctl enable-linger \S+'
 grep '"boot": true' $WORK/.local/state/o3s/homes/o3s/home.json
+! exists $WORK/sudo.log
+
+# On a terminal, enable takes the administrator's step where logind leaves the lingering to one
+[unix] pty o3s autostart enable
+[unix] ptywait
+[unix] grep '^loginctl enable-linger \S+$' $WORK/sudo.log
 exec sh -c 'rm $WORK/linger-refused'
 
 # init records the start at boot of a new home whose user asks for it
