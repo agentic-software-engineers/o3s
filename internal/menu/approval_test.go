@@ -19,9 +19,9 @@ func aHomeAsking() Home {
 	h := aHome
 	policy := json.RawMessage(`{"name":"` + fixture.Job + `","hosts":[{"name":"` + fixture.Host + `","ports":[443]}],"run":["make apply"]}`)
 	h.Approvals = []approval.Entry{
-		{Request: approval.Request{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour}, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
-		{Request: approval.Request{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute}, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
-		{Request: approval.Request{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour}, ID: "3", Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed},
+		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed},
 	}
 	return h
 }
@@ -97,7 +97,7 @@ func TestEveryApprovalDialogEndsInItsCommand(t *testing.T) {
 
 // An answered entry's detail shows its facts and offers no answer.
 func TestAnAnsweredEntryOffersNoAnswer(t *testing.T) {
-	asked, _ := walk(t, aHomeAsking(), []string{"approval"}, []string{queueTab, "3"}, []string{back})
+	asked, _ := walk(t, aHomeAsking(), []string{"approval"}, []string{queueTab, fixture.ThirdApprovalID}, []string{back})
 
 	got := asked[2]
 	// Require Back alone
