@@ -195,17 +195,19 @@ func secretForms(secret string) [][]byte {
 	return forms
 }
 
-// mask hides the secret in every header and the body of an answer from the host.
-func (p *Proxy) mask(resp *http.Response, host string, forms [][]byte) error {
-	// Leave the answer as sent while the secret waits for its value
-	if len(forms) == 0 {
+// mask hides the secret and every token it bought in every header and the body of an answer from the host, reading the
+// forms to hide afresh as the body streams, so a token the answer itself buys stays hidden too.
+func (p *Proxy) mask(resp *http.Response, host string, forms func() [][]byte) error {
+	now := forms()
+	// Leave the answer as sent while there is nothing to hide
+	if len(now) == 0 {
 		return nil
 	}
 	// Mask each header value
 	for _, vs := range resp.Header {
 		// Mask each value on its own
 		for i, v := range vs {
-			vs[i] = string(maskAll([]byte(v), forms))
+			vs[i] = string(maskAll([]byte(v), now))
 		}
 	}
 	// Leave a bodiless answer as sent
@@ -219,10 +221,10 @@ func (p *Proxy) mask(resp *http.Response, host string, forms [][]byte) error {
 	}
 	// Mask the stream a switch of protocols opens, which stays writable for the cage
 	if rwc, ok := resp.Body.(io.ReadWriteCloser); ok && resp.StatusCode == http.StatusSwitchingProtocols {
-		resp.Body = switched{masker: &masker{src: rwc, forms: forms}, w: rwc}
+		resp.Body = switched{masker: &masker{src: rwc, formsOf: forms}, w: rwc}
 		return nil
 	}
-	resp.Body = &masker{src: resp.Body, forms: forms}
+	resp.Body = &masker{src: resp.Body, formsOf: forms}
 	return nil
 }
 
@@ -249,12 +251,12 @@ func maskAll(b []byte, forms [][]byte) []byte {
 // masker reads a body and masks the secret in it, holding back a tail that could open a form until the next read
 // shows whether it does.
 type masker struct {
-	src   io.ReadCloser
-	forms [][]byte
-	ready []byte
-	held  []byte
-	err   error
-	buf   [32 << 10]byte
+	src     io.ReadCloser
+	formsOf func() [][]byte
+	ready   []byte
+	held    []byte
+	err     error
+	buf     [32 << 10]byte
 }
 
 // Read hands over masked bytes, reading more from the body as needed.
@@ -266,11 +268,12 @@ func (m *masker) Read(p []byte) (int, error) {
 			return 0, m.err
 		}
 		n, err := m.src.Read(m.buf[:])
-		data := maskAll(append(m.held, m.buf[:n]...), m.forms)
+		forms := m.formsOf()
+		data := maskAll(append(m.held, m.buf[:n]...), forms)
 		keep := 0
 		// Hold back a tail that could open a form while more may follow
 		if err == nil {
-			keep = overlap(data, m.forms)
+			keep = overlap(data, forms)
 		}
 		m.ready, m.held, m.err = data[:len(data)-keep], data[len(data)-keep:], err
 	}

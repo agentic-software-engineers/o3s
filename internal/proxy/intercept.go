@@ -155,7 +155,16 @@ func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, sec Secret) {
 // hands back what lets go of the connections the tunnel's own transports keep.
 func (p *Proxy) injector(t tunnelTo, sec Secret) (http.Handler, func()) {
 	addr := net.JoinHostPort(t.host, strconv.Itoa(t.port))
-	forms := secretForms(sec.Value)
+	own := secretForms(sec.Value)
+	// forms are the secret's own forms and those of every token the entry holds for it now
+	forms := func() [][]byte {
+		all := slices.Clone(own)
+		// Add the forms of each live token
+		for _, token := range p.exchanged.tokens(t.rule, sec.Value) {
+			all = append(all, secretForms(token)...)
+		}
+		return all
+	}
 	transport, closeIdle := p.transportFor(sec)
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
