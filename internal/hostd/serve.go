@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -54,7 +55,8 @@ var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Sec
 // it, and answers on the control socket once every socket of the cage and the builds listens. Its first start since
 // the machine booted brings the home up then, where the options ask for it. It holds the home's approval queue, whose
 // every answer lands in the audit beside the service's decisions, and serves the cage its SSH agent, which relays to the
-// user's agents the service manager names and the user's shells report.
+// user's agents the service manager names and the user's shells report. The standard log's lines reach its logger as
+// debug lines.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	lock, err := TryLock(p.Lock())
 	// Turn away a second process for the home
@@ -62,6 +64,8 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	log.SetFlags(0)
+	log.SetOutput(debugLines(o.Log))
 	made, err := host.CA(paths.Proxy())
 	// Hand back a CA that fails to appear, which the proxy and the cage need before the first connection
 	if err != nil {
@@ -95,7 +99,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
 	queue := approval.New(approval.Options{Answered: rec.Approval})
 	keys := Keys{Bound: live.Keys, Agents: sshagent.NewAgents(os.Getenv("SSH_AUTH_SOCK")), Windows: sshagent.NewWindows(nil)}
-	signer := sshagent.New(sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})
+	signer := sshagent.New(ctx, sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})
 	controls := Controls{Stop: stop, Approvals: queue, Keys: &keys}
 	// Push the home's files into its VM on every change and when asked, where the options ask for it
 	if o.Push != nil {

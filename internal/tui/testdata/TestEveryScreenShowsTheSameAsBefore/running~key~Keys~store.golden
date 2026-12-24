@@ -4,6 +4,7 @@ home / key / store
 
 store
   Kind           age
+  Fingerprint    none
   Agent          ! unknown
   Destinations   none
   Namespaces     none
@@ -11,7 +12,6 @@ store
 
 ❯ Remove
   Back
-
 
 
 

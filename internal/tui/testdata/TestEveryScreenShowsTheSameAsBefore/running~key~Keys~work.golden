@@ -4,6 +4,7 @@ home / key / work
 
 work
   Kind           ssh
+  Fingerprint    SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ
   Agent          ✓ ready
   Destinations   remote.example
   Namespaces     git
@@ -12,7 +13,6 @@ work
 ❯ Open a window…
   Remove
   Back
-
 
 
 

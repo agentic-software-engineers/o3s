@@ -83,12 +83,19 @@ type upstream struct {
 	keys []*agent.Key
 }
 
-// open dials the agent at the path and lists its keys, forgetting a reported socket that fails to answer.
+// open dials the agent at the path and lists its keys, forgetting a reported socket that fails to answer or whose
+// peer runs as another user.
 func (a *Agents) open(ctx context.Context, path string) (*upstream, error) {
 	d := net.Dialer{Timeout: dialTimeout}
 	c, err := d.DialContext(ctx, "unix", path)
 	// Forget a socket that is gone
 	if err != nil {
+		a.drop(path)
+		return nil, err
+	}
+	// Forget a socket that another user serves
+	if err := peerOwned(c); err != nil {
+		_ = c.Close()
 		a.drop(path)
 		return nil, err
 	}
@@ -110,19 +117,14 @@ func (u *upstream) close() {
 	_ = u.conn.Close()
 }
 
-// holding finds the key in the agent, with its comment.
-func (u *upstream) holding(key ssh.PublicKey) (*agent.Key, bool) {
+// holding reports whether the agent holds the key.
+func (u *upstream) holding(key ssh.PublicKey) bool {
 	blob := key.Marshal()
-	i := slices.IndexFunc(u.keys, func(k *agent.Key) bool { return bytes.Equal(k.Blob, blob) })
-	// Report a key the agent lacks
-	if i < 0 {
-		return nil, false
-	}
-	return u.keys[i], true
+	return slices.ContainsFunc(u.keys, func(k *agent.Key) bool { return bytes.Equal(k.Blob, blob) })
 }
 
-// find opens the newest of the user's agents that holds the key, and hands back the key as it lists it.
-func (a *Agents) find(ctx context.Context, key ssh.PublicKey) (*upstream, *agent.Key, error) {
+// find opens the newest of the user's agents that holds the key.
+func (a *Agents) find(ctx context.Context, key ssh.PublicKey) (*upstream, error) {
 	// Try each agent, the newest first
 	for _, path := range a.candidates() {
 		u, err := a.open(ctx, path)
@@ -131,12 +133,12 @@ func (a *Agents) find(ctx context.Context, key ssh.PublicKey) (*upstream, *agent
 			continue
 		}
 		// Take the first agent that holds the key
-		if k, ok := u.holding(key); ok {
-			return u, k, nil
+		if u.holding(key) {
+			return u, nil
 		}
 		u.close()
 	}
-	return nil, nil, ErrNoAgent
+	return nil, ErrNoAgent
 }
 
 // Keys lists every key the user's agents hold, each once, in the order the newest agent lists them.
@@ -161,13 +163,12 @@ func (a *Agents) Keys(ctx context.Context) []*agent.Key {
 	return out
 }
 
-// Names are the comments and fingerprints of every key the user's agents hold, the names a binding takes a key by.
-func (a *Agents) Names(ctx context.Context) map[string]bool {
+// Fingerprints are the fingerprints of every key the user's agents hold, the one name a binding takes a key by.
+func (a *Agents) Fingerprints(ctx context.Context) map[string]bool {
 	out := map[string]bool{}
-	// Name each key by its comment and its fingerprint
+	// Name each key that reads by its fingerprint
 	for _, k := range a.Keys(ctx) {
-		out[k.Comment] = true
-		// Name a key that reads by its fingerprint too
+		// Name a key that reads
 		if pub, err := ssh.ParsePublicKey(k.Blob); err == nil {
 			out[ssh.FingerprintSHA256(pub)] = true
 		}

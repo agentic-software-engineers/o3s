@@ -52,8 +52,10 @@ type Options struct {
 	Wait time.Duration
 }
 
-// Server serves the cage's agent connections, one session of bindings for each.
+// Server serves the cage's agent connections, one session of bindings for each, and asks for windows under its own
+// context, which outlives each connection.
 type Server struct {
+	ctx    context.Context
 	o      Options
 	mu     sync.Mutex
 	flying map[approval.Window]*flight
@@ -65,8 +67,8 @@ type flight struct {
 	ok   bool
 }
 
-// New makes the agent with the options, filling the ones left empty.
-func New(o Options) *Server {
+// New makes the agent with the options, filling the ones left empty. Its asks for windows run until the context ends.
+func New(ctx context.Context, o Options) *Server {
 	// Read OpenSSH's default host key files where the options name none
 	if o.KnownHosts == nil {
 		o.KnownHosts = KnownHostsFiles()
@@ -83,7 +85,7 @@ func New(o Options) *Server {
 	if o.Keys == nil {
 		o.Keys = func() []config.Key { return nil }
 	}
-	return &Server{o: o, flying: map[approval.Window]*flight{}}
+	return &Server{ctx: ctx, o: o, flying: map[approval.Window]*flight{}}
 }
 
 // Handle serves one agent connection from the cage until it ends.
@@ -99,15 +101,10 @@ type session struct {
 	broken bool
 }
 
-// bound finds the binding the home holds for a key the user's agent lists, by its fingerprint or its comment, among
-// the home's SSH keys.
-func (s *Server) bound(k *agent.Key, fingerprint string) (config.Key, bool) {
+// bound finds the binding the home holds for a key by its fingerprint alone, among the home's SSH keys.
+func (s *Server) bound(fingerprint string) (config.Key, bool) {
 	keys := config.KeysOfKind(s.o.Keys(), config.KeySSH)
-	i := slices.IndexFunc(keys, func(b config.Key) bool { return b.Name == fingerprint })
-	// Fall back on the comment where no binding names the fingerprint
-	if i < 0 {
-		i = slices.IndexFunc(keys, func(b config.Key) bool { return b.Name == k.Comment })
-	}
+	i := slices.IndexFunc(keys, func(b config.Key) bool { return b.Fingerprint == fingerprint })
 	// Report a key the home binds nowhere
 	if i < 0 {
 		return config.Key{}, false
@@ -124,7 +121,7 @@ func (ss *session) List() ([]*agent.Key, error) {
 		// Keep a key that reads, which the home binds
 		if err == nil {
 			// Keep a key the home binds
-			if _, ok := ss.s.bound(k, ssh.FingerprintSHA256(pub)); ok {
+			if _, ok := ss.s.bound(ssh.FingerprintSHA256(pub)); ok {
 				out = append(out, k)
 			}
 		}
@@ -150,14 +147,14 @@ func (ss *session) SignWithFlags(key ssh.PublicKey, data []byte, flags agent.Sig
 
 // sign decides the signature and relays it, filling the record as it learns what the signature is for.
 func (ss *session) sign(key ssh.PublicKey, data []byte, flags agent.SignatureFlags, rec *audit.Signature) (*ssh.Signature, error) {
-	up, listed, err := ss.s.o.Agents.find(ss.ctx, key)
+	up, err := ss.s.o.Agents.find(ss.ctx, key)
 	// Refuse a key none of the user's agents holds
 	if err != nil {
 		rec.Rule = audit.NoAgent
 		return nil, err
 	}
 	defer up.close()
-	binding, ok := ss.s.bound(listed, rec.Fingerprint)
+	binding, ok := ss.s.bound(rec.Fingerprint)
 	// Refuse a key the home binds nowhere
 	if !ok {
 		rec.Rule = audit.Unbound
@@ -194,7 +191,7 @@ func (ss *session) window(binding config.Key, key ssh.PublicKey, data []byte, re
 		if !slices.Contains(binding.Namespaces, ns) {
 			return approval.Window{}, audit.Elsewhere
 		}
-		return approval.Window{Key: binding.Name, Namespace: ns}, ""
+		return approval.Window{Key: binding.Fingerprint, Namespace: ns}, ""
 	}
 	l, err := parseLogin(data, key)
 	// Refuse data that is neither a login nor an SSH signature
@@ -207,13 +204,36 @@ func (ss *session) window(binding config.Key, key ssh.PublicKey, data []byte, re
 	if !ok {
 		return approval.Window{}, audit.UnboundSession
 	}
-	i := slices.IndexFunc(binding.Destinations, func(d string) bool { return matches(ss.s.o.KnownHosts, d, host) })
-	// Refuse a login to a host outside the key's binding
-	if i < 0 {
+	d, ok := destination(binding.Destinations, l.user, func(d string) bool { return matches(ss.s.o.KnownHosts, d, host) })
+	// Refuse a login to a host or as a user outside the key's binding
+	if !ok {
 		return approval.Window{}, audit.Elsewhere
 	}
-	rec.Destination = binding.Destinations[i]
-	return approval.Window{Key: binding.Name, Destination: binding.Destinations[i]}, ""
+	rec.Destination = d
+	return approval.Window{Key: binding.Fingerprint, Destination: d}, ""
+}
+
+// destination finds the destination a login as the user to the host goes to: one that names the user first, and a
+// bare host, which allows any user, after it.
+func destination(destinations []string, user string, host func(string) bool) (string, bool) {
+	bare := ""
+	// Look at each destination of the binding
+	for _, d := range destinations {
+		named, _ := config.SplitDestination(d)
+		// Pass over a destination of another user or another host
+		if named != "" && named != user || !host(d) {
+			continue
+		}
+		// Take a destination that names the user at once
+		if named != "" {
+			return d, true
+		}
+		// Keep the first bare host for a login no named user claims
+		if bare == "" {
+			bare = d
+		}
+	}
+	return bare, bare != ""
 }
 
 // boundTo finds the host key a login goes to: the one the client bound the connection to for this session, the way
@@ -236,7 +256,7 @@ func (ss *session) boundTo(l login) (ssh.PublicKey, bool) {
 }
 
 // open reports whether the window is open, asking the user once for every signature that waits on it where it is
-// closed.
+// closed. Each signature waits until the answer or its own context's end, and the ask runs under the server's context.
 func (s *Server) open(ctx context.Context, win approval.Window) bool {
 	// Let a signature through on a window open already
 	if s.o.Windows.Holds(win) {
@@ -252,16 +272,21 @@ func (s *Server) open(ctx context.Context, win approval.Window) bool {
 	if !waiting {
 		f = &flight{done: make(chan struct{})}
 		s.flying[win] = f
-		go s.ask(ctx, win, f)
+		go s.ask(win, f)
 	}
 	s.mu.Unlock()
-	<-f.done
-	return f.ok
+	// Wait for the answer, or stop waiting once the signature's own context ends
+	select {
+	case <-f.done:
+		return f.ok
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // ask asks the user for the window, opens it once the user allows it, and wakes every signature that waits on it.
-func (s *Server) ask(ctx context.Context, win approval.Window, f *flight) {
-	e, err := s.o.Asker.Ask(ctx, approval.Request{Window: &win, For: s.o.Span}, s.o.Wait)
+func (s *Server) ask(win approval.Window, f *flight) {
+	e, err := s.o.Asker.Ask(s.ctx, approval.Request{Window: &win, For: s.o.Span}, s.o.Wait)
 	// Open the window the user allowed, for the span the user gave it
 	if err == nil && e.State == status.Allowed {
 		s.o.Windows.Open(win, e.Until())

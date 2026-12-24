@@ -8,6 +8,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // KnownHostsFiles are the files OpenSSH's client reads host keys from by default, the user's own and the system's.
@@ -37,8 +39,10 @@ func hostKeys(files []string) (ssh.HostKeyCallback, error) {
 	return knownhosts.New(present...)
 }
 
-// address is the form the host key files look a destination up by, with SSH's own port where it names none.
+// address is the form the host key files look a destination up by, its host with SSH's own port where it names none,
+// and without the user it names.
 func address(destination string) string {
+	_, destination = config.SplitDestination(destination)
 	// Keep a destination that names its port
 	if _, _, err := net.SplitHostPort(destination); err == nil {
 		return destination

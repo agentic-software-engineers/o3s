@@ -46,6 +46,11 @@ type opening struct {
 	For string `json:"for"`
 }
 
+// closing is the body of a close of a key's windows, by the key's fingerprint.
+type closing struct {
+	Fingerprint string `json:"fingerprint"`
+}
+
 // reportBody is the body of a report of one of the user's agents.
 type reportBody struct {
 	Path string `json:"path"`
@@ -77,6 +82,17 @@ func handleKeys(mux *http.ServeMux, version string, k Keys) {
 		}
 		writeJSON(w, open)
 	})
+	mux.HandleFunc("POST /v1/keys/close", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(versionHeader, version)
+		var c closing
+		// Turn away a body that fails to read as a close, or names no fingerprint
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&c); err != nil || c.Fingerprint == "" {
+			http.Error(w, "name the key's fingerprint", http.StatusBadRequest)
+			return
+		}
+		k.Windows.Close(c.Fingerprint)
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("POST /v1/agents", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(versionHeader, version)
 		var b reportBody
@@ -96,16 +112,16 @@ func handleKeys(mux *http.ServeMux, version string, k Keys) {
 
 // states are the SSH keys the home binds, each with whether an agent holds it and its open windows.
 func (k Keys) states(ctx context.Context) []KeyState {
-	held := k.Agents.Names(ctx)
+	held := k.Agents.Fingerprints(ctx)
 	open := k.Windows.List()
 	out := []KeyState{}
 	// Tell each key's state
 	for _, key := range config.KeysOfKind(k.Bound(), config.KeySSH) {
-		s := KeyState{Key: key, Held: held[key.Name], Windows: []sshagent.Open{}}
+		s := KeyState{Key: key, Held: held[key.Fingerprint], Windows: []sshagent.Open{}}
 		// Take the windows open for the key
 		for _, o := range open {
-			// Take a window of this key
-			if o.Key == key.Name {
+			// Take a window of this key's fingerprint
+			if o.Key == key.Fingerprint {
 				s.Windows = append(s.Windows, o)
 			}
 		}
@@ -114,7 +130,8 @@ func (k Keys) states(ctx context.Context) []KeyState {
 	return out
 }
 
-// open opens a window ahead of time where the key's binding covers it, and names the status of a refusal.
+// open opens a window ahead of time for the key the opening names, by its fingerprint, where the key's binding covers
+// it, and names the status of a refusal.
 func (k Keys) open(o opening) (sshagent.Open, int, error) {
 	span, err := config.ParseFor(o.For)
 	// Turn away a span that fails to read
@@ -137,8 +154,9 @@ func (k Keys) open(o opening) (sshagent.Open, int, error) {
 		return sshagent.Open{}, http.StatusUnprocessableEntity, fmt.Errorf("%s %s: %w, bind it with o3s key add", o.Key, strings.TrimSpace(o.Destination+" "+o.Namespace), ErrOutsideBinding)
 	}
 	until := k.Now().Add(span)
-	k.Windows.Open(o.Window, until)
-	return sshagent.Open{Window: o.Window, Until: until}, http.StatusOK, nil
+	win := approval.Window{Key: b.Fingerprint, Destination: o.Destination, Namespace: o.Namespace}
+	k.Windows.Open(win, until)
+	return sshagent.Open{Window: win, Until: until}, http.StatusOK, nil
 }
 
 // KeyStates asks the process on the control socket for the keys the home binds, with whether an agent holds each and
@@ -149,12 +167,19 @@ func KeyStates(ctx context.Context, path string) ([]KeyState, error) {
 	return out, err
 }
 
-// OpenWindow asks the process on the control socket to open a window for the span, and hands back the window open.
+// OpenWindow asks the process on the control socket to open a window for the span, for the key the window names by
+// its binding's name, and hands back the window open, keyed by the key's fingerprint.
 func OpenWindow(ctx context.Context, path string, w approval.Window, span time.Duration) (sshagent.Open, error) {
 	body, _ := json.Marshal(opening{Window: w, For: span.String()})
 	var out sshagent.Open
 	err := keysCall(ctx, path, http.MethodPost, "/v1/keys/open", body, &out)
 	return out, err
+}
+
+// CloseWindows asks the process on the control socket to close every window of the key with the fingerprint.
+func CloseWindows(ctx context.Context, path, fingerprint string) error {
+	body, _ := json.Marshal(closing{Fingerprint: fingerprint})
+	return keysCall(ctx, path, http.MethodPost, "/v1/keys/close", body, nil)
 }
 
 // ReportAgent tells the process on the control socket of an agent of the user, at the path a shell names.

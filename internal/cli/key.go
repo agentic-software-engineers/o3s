@@ -58,13 +58,23 @@ func newKeyAdd() *cobra.Command {
 			if len(b.Destinations) == 0 && len(b.Namespaces) == 0 {
 				return fmt.Errorf("%w: bind %s to a host with --host or a namespace with --sign", ErrUsage, b.Name)
 			}
-			// Turn away a key of another kind under the name
-			if err := sshKey(b.Name, "--host and --sign bind"); err != nil {
+			c, err := homeConfig()
+			// Hand back a home that fails to load
+			if err != nil {
 				return err
 			}
-			// Turn away a key the user's agent lacks, or a comment several of its keys share
-			if err := inUserAgent(cmd.Context(), b.Name); err != nil {
-				return err
+			known, bound := c.FindKey(b.Name)
+			// Turn away a key of another kind under the name
+			if bound && known.Kind != config.KeySSH {
+				return fmt.Errorf("%s is an %s key, and --host and --sign bind SSH keys alone", b.Name, known.Kind)
+			}
+			// Find the one key a new name stands for in the user's agent, which the binding keeps by its fingerprint
+			if !bound {
+				b.Fingerprint, err = inUserAgent(cmd.Context(), b.Name)
+				// Turn away a key the user's agent lacks, or a comment several of its keys share
+				if err != nil {
+					return err
+				}
 			}
 			files := sshagent.KnownHostsFiles()
 			// Turn away a host whose key this machine has never seen
@@ -92,7 +102,7 @@ func newKeyAdd() *cobra.Command {
 			})
 		},
 	}
-	cmd.Flags().StringSliceVar(&b.Destinations, "host", nil, "a host the key logs in to, as known_hosts lists it, repeatable")
+	cmd.Flags().StringSliceVar(&b.Destinations, "host", nil, "a host the key logs in to as any user, as known_hosts lists it, or user@host for that user alone, repeatable")
 	cmd.Flags().StringSliceVar(&b.Namespaces, "sign", nil, "a namespace the key signs in, git for commits, repeatable")
 	return cmd
 }
@@ -130,30 +140,36 @@ func reach(k config.Key) string {
 	return strings.Join(parts, ", ")
 }
 
-// inUserAgent checks that the shell's agent holds exactly one key by the name, its comment or its fingerprint.
-func inUserAgent(ctx context.Context, name string) error {
+// inUserAgent finds the one key the shell's agent holds by the name, its comment or its fingerprint, and hands back
+// its fingerprint.
+func inUserAgent(ctx context.Context, name string) (string, error) {
 	keys, err := userAgentKeys(ctx)
 	// Hand back an agent out of reach
 	if err != nil {
-		return err
+		return "", err
 	}
-	n := 0
-	// Count the keys the name fits
+	var found []string
+	// Take the fingerprint of every key the name fits
 	for _, k := range keys {
 		pub, err := ssh.ParsePublicKey(k.Blob)
-		// Count a key whose comment or fingerprint is the name
-		if k.Comment == name || err == nil && ssh.FingerprintSHA256(pub) == name {
-			n++
+		// Pass over a key that fails to read
+		if err != nil {
+			continue
+		}
+		fp := ssh.FingerprintSHA256(pub)
+		// Take a key whose comment or fingerprint is the name, once
+		if (k.Comment == name || fp == name) && !slices.Contains(found, fp) {
+			found = append(found, fp)
 		}
 	}
 	// Name a key the agent lacks, and a comment several keys share
 	switch {
-	case n == 0:
-		return fmt.Errorf("%w %s in your SSH agent, list its keys with ssh-add -l", config.ErrUnknownKey, name)
-	case n > 1:
-		return fmt.Errorf("several keys in your SSH agent go by %s, name one by its SHA256 fingerprint from ssh-add -l", name)
+	case len(found) == 0:
+		return "", fmt.Errorf("%w %s in your SSH agent, list its keys with ssh-add -l", config.ErrUnknownKey, name)
+	case len(found) > 1:
+		return "", fmt.Errorf("several keys in your SSH agent go by %s, name one by its SHA256 fingerprint from ssh-add -l", name)
 	}
-	return nil
+	return found[0], nil
 }
 
 // userAgentKeys lists the keys of the agent the shell names.
@@ -205,7 +221,7 @@ func newKeyRm() *cobra.Command {
 				fmt.Fprintln(out, "Left the keys as they were")
 				return nil
 			}
-			return change(cmd, config.Load, func(c *config.Config) error {
+			err = change(cmd, config.Load, func(c *config.Config) error {
 				// Hand back a key gone meanwhile
 				if err := c.UnbindKey(name); err != nil {
 					return err
@@ -213,6 +229,11 @@ func newKeyRm() *cobra.Command {
 				fmt.Fprintf(out, "Removed %s\n", name)
 				return nil
 			})
+			// Close the key's windows in the host process, where the key is gone and it runs
+			if err == nil && k.Fingerprint != "" {
+				closeWindows(cmd.Context(), k.Fingerprint)
+			}
+			return err
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "remove without asking")
@@ -264,6 +285,19 @@ func newKeyOpen() *cobra.Command {
 	cmd.Flags().StringVar(&ns, "sign", "", "the namespace the key signs in without asking, git for commits")
 	cmd.Flags().StringVar(&forValue, "for", "1h", "how long the window stays open, as seconds or a duration like 20m or 1h")
 	return cmd
+}
+
+// closeWindows asks the home's host process to close every window of the key with the fingerprint. A host process
+// that is down holds no windows, since they live in its memory alone.
+func closeWindows(ctx context.Context, fingerprint string) {
+	r, err := currentHome()
+	// Leave the windows to a home that stays unknown
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, reportWait)
+	defer cancel()
+	_ = hostd.CloseWindows(ctx, controlOf(r), fingerprint)
 }
 
 // controlOf is the control socket of the home's host process.

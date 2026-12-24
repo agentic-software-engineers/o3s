@@ -91,6 +91,7 @@ func keyDialog(h Home, a Answers) (Question, bool) {
 	if !a.has("action") {
 		facts := []Fact{
 			{Label: "Kind", Value: string(k.Kind)},
+			{Label: "Fingerprint", Value: words.Or(k.Fingerprint, none)},
 			{Label: "Agent", State: k.Agent},
 			{Label: "Destinations", Value: words.Or(strings.Join(k.Destinations, ", "), none)},
 			{Label: "Namespaces", Value: words.Or(strings.Join(k.Namespaces, ", "), none)},
@@ -122,7 +123,7 @@ func bindKeyDialog(a Answers) (Question, bool) {
 	}
 	// Ask the hosts it logs in to
 	if !a.has("destinations") {
-		return Question{Key: "destinations", Kind: Input, Title: "Hosts", Role: "Destinations", About: "The hosts it logs in to, as known_hosts lists them. Several, separated by spaces, or none.", Example: "remote.example  remote.example:2222", Check: checkDestinations}, false
+		return Question{Key: "destinations", Kind: Input, Title: "Hosts", Role: "Destinations", About: "The hosts it logs in to, as known_hosts lists them. A bare host allows any user, user@host that user alone. Several, separated by spaces, or none.", Example: "remote.example  remote.example:2222", Check: checkDestinations}, false
 	}
 	// Ask whether it signs commits
 	if !a.has("sign") {
