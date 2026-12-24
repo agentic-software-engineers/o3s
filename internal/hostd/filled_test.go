@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,5 +134,65 @@ func TestServeFollowsTheAllowlistsBindings(t *testing.T) {
 	// Require the newly bound secret listed and the let-go one gone
 	if afterBind != fixture.Secret+"\n"+fixture.OtherSecret+"\n" || afterUnbind != fixture.OtherSecret+"\n" {
 		t.Errorf("list after binding %q, after letting go %q, want both names then %s alone", afterBind, afterUnbind, fixture.OtherSecret)
+	}
+}
+
+// servingLogged runs the host process for the place until the test ends, waiting for it to answer, and hands back its
+// log.
+func servingLogged(t *testing.T, p hostd.Place) *lockedBuffer {
+	t.Helper()
+	log := &lockedBuffer{}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	go func() {
+		defer close(done)
+		_ = hostd.Serve(ctx, p, hostd.ServeOptions{Version: fixture.Version, Log: slog.New(slog.NewJSONHandler(log, nil))})
+	}()
+	_ = answering(t, p)
+	return log
+}
+
+// An allowlist that fails to read empties the list, and the log says the list is empty now.
+func TestServeEmptiesTheListOfAnUnreadableAllowlist(t *testing.T) {
+	p := aPlace(t)
+	_, _ = aSecretsStore(t)
+	// Stop when the broken allowlist stays unwritten
+	if err := os.WriteFile(filepath.Join(p.Home, config.File), []byte("{"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	log := servingLogged(t, p)
+
+	data, err := os.ReadFile(filepath.Join(p.Home, secrets.FilledFile))
+	// Require an empty list and a log line that names it empty
+	if err != nil || len(data) != 0 || !strings.Contains(log.String(), "the list of filled secrets is empty") {
+		t.Errorf("list = %q, %v, log = %s, want an empty list and a line naming it empty", data, err, log.String())
+	}
+}
+
+// A secrets folder that refuses a watch tells the user to restart the host process, so the list follows changes again.
+func TestServeAsksForARestartWhereTheWatchFails(t *testing.T) {
+	p := aPlace(t)
+	blocker := filepath.Join(sockettest.Dir(t), "file")
+	// Stop when the file that blocks the secrets folder stays unwritten
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("O3S_SECRETS_DIR", filepath.Join(blocker, "secrets"))
+
+	log := servingLogged(t, p)
+
+	asks := false
+	// Look for an error line that asks for a restart of the host process
+	for line := range strings.Lines(log.String()) {
+		asks = asks || strings.Contains(line, `"level":"ERROR"`) && strings.Contains(line, "restart the host process")
+	}
+	// Require an error line that asks for a restart of the host process
+	if !asks {
+		t.Errorf("log = %s, want an error that asks to restart the host process", log.String())
 	}
 }
