@@ -404,12 +404,16 @@ var HostHeader = []string{"HOST", "PORTS", "CLOSES", "SECRET", "NEEDED BY"}
 // HostRow is how a host shows in a row of the firewall, piped or in its view: its ports, when it closes, its secret
 // with whether it holds its value, and who needs it.
 func HostRow(host config.Host, waiting bool, now time.Time) []Cell {
-	secret := Cell{Value: none}
-	// Name the secret with whether it holds its value
-	if host.Secret != "" {
-		secret = Cell{Value: host.Secret, State: SecretState(!waiting)}
+	return []Cell{{Value: config.JoinPorts(host.Ports)}, closing(host, now), secretCell(host, waiting), {Value: strings.Join(NeededBy(host), ", ")}}
+}
+
+// secretCell is the secret a host carries with whether it holds its value, or none.
+func secretCell(host config.Host, waiting bool) Cell {
+	// Name a host that carries no secret
+	if host.Secret == "" {
+		return Cell{Value: none}
 	}
-	return []Cell{{Value: config.JoinPorts(host.Ports)}, closing(host, now), secret, {Value: strings.Join(NeededBy(host), ", ")}}
+	return Cell{Value: host.Secret, State: SecretState(!waiting)}
 }
 
 // closing is when a host closes: for good, in a while, or expired once its end has come.
