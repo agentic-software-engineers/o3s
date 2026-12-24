@@ -3,6 +3,7 @@ package secrets_test
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -232,6 +233,50 @@ func TestNamesListsEveryName(t *testing.T) {
 	// Require both names, sorted
 	if diff := cmp.Diff([]string{fixture.Secret, fixture.OtherSecret}, got); diff != "" {
 		t.Errorf("Names() (-want +got):\n%s", diff)
+	}
+}
+
+// Filled lists the names that hold a value, sorted, and leaves out the names whose value is empty.
+func TestFilledListsTheNamesThatHoldAValue(t *testing.T) {
+	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=b\n%s=\n%s=a\n", fixture.OtherSecret, fixture.NewSecret, fixture.Secret)))
+
+	got := s.Filled()
+
+	// Require the names that hold a value, sorted
+	if diff := cmp.Diff([]string{fixture.Secret, fixture.OtherSecret}, got); diff != "" {
+		t.Errorf("Filled() (-want +got):\n%s", diff)
+	}
+}
+
+// The list beside a home's allowlist names every secret that holds a value, one per line, and none of the values.
+func TestWriteFilledNamesTheSecretsWithoutTheirValues(t *testing.T) {
+	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=%s\n%s=\n", fixture.Secret, fixture.SecretValue, fixture.NewSecret)))
+	home := t.TempDir()
+
+	err := secrets.WriteFilled(home, s)
+
+	data, _ := os.ReadFile(filepath.Join(home, secrets.FilledFile))
+	// Require the name that holds a value alone, without its value
+	if err != nil || string(data) != fixture.Secret+"\n" {
+		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, fixture.Secret+"\n")
+	}
+}
+
+// A store without a value leaves the list empty, so the cage exposes no marker.
+func TestWriteFilledEmptiesTheListOnceNoSecretHoldsAValue(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, secrets.FilledFile)
+	// Stop when the earlier list stays unwritten
+	if err := os.WriteFile(path, []byte(fixture.Secret+"\n"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	err := secrets.WriteFilled(home, secrets.Store{})
+
+	data, readErr := os.ReadFile(path)
+	// Require an empty list in place
+	if err != nil || readErr != nil || len(data) != 0 {
+		t.Errorf("WriteFilled = %v, file %q, %v, want an empty file", err, data, readErr)
 	}
 }
 
