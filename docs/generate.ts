@@ -1,6 +1,7 @@
 // Writes docs/content/configuration.mdx from the schemas of a home's settings and of a feature's o3s metadata, one
-// section per property at every depth with its rules in a small table. The docs site runs it before copying
-// docs/content.
+// section per property at every depth with its rules in a small table, and docs/content/cli/commands.mdx from the
+// command tree in docs/commands.json, one section per command with its usage and flags. The docs site runs it before
+// copying docs/content.
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
@@ -33,6 +34,8 @@ const home = "internal/home/stack/o3s.schema.json"
 const feature = "internal/registry/feature.schema.json"
 const example = "internal/config/testdata/example/o3s.json"
 const out = "docs/content/configuration.mdx"
+const commands = "docs/commands.json"
+const commandsOut = "docs/content/cli/commands.mdx"
 
 // text in a table cell: MDX reads braces and angle brackets, tables split on pipes
 const text = (s = "") => s.replace(/[{}|]/g, "\\$&").replace(/</g, "&lt;")
@@ -182,3 +185,40 @@ const page = [
 ]
 
 writeFileSync(out, `${page.join("\n").trimEnd()}\n`)
+
+type Flag = { name: string; shorthand?: string; type: string; default?: string; usage: string; global?: boolean }
+type Command = { usage: string; short: string; flags?: Flag[] }
+
+// flag writes one flag as a list item: its names, its type, what it does, and its default and reach where it has them
+function flag(f: Flag): string {
+  const names = [`--${f.name}`, ...(f.shorthand ? [`-${f.shorthand}`] : [])].map(code).join(", ")
+  const facts = [
+    ...(f.default ? [`Default ${code(f.default)}.`] : []),
+    ...(f.global ? ["Every command takes it."] : []),
+  ]
+  return [`- ${names} (${f.type}): ${text(f.usage)}.`, ...facts].join(" ")
+}
+
+const tree: Record<string, Command> = JSON.parse(readFileSync(commands, "utf8")).commands
+const commandsPage = [
+  "---",
+  "title: Commands",
+  "description: Every o3s command with its flags.",
+  "---",
+  "",
+  "Each section here names one command, the line that runs it and the flags it takes. Run any of them with `--help` to see the same at your terminal.",
+  // Give every command a section of its own, in the order of its path
+  ...Object.entries(tree).flatMap(([path, c]) => [
+    "",
+    `## ${code(path)}`,
+    "",
+    `${text(c.short)}.`,
+    "",
+    "```text",
+    c.usage,
+    "```",
+    ...(c.flags?.length ? ["", ...c.flags.map(flag)] : []),
+  ]),
+]
+
+writeFileSync(commandsOut, `${commandsPage.join("\n").trimEnd()}\n`)

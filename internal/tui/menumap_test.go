@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"flag"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -101,24 +99,10 @@ func TestTheDocsDrawTheMenu(t *testing.T) {
 }
 
 // requireDocs requires a file of the docs to hold the value as JSON, each screen at the depth given on a line of its
-// own, and writes it afresh where the run asks for it with -update.
+// own.
 func requireDocs(t *testing.T, file string, v any, depth int) {
 	t.Helper()
-	want := goldentest.JSON(v, depth)
-
-	// Write the file afresh where the run asks for it
-	if f := flag.Lookup("update"); f != nil && f.Value.String() == "true" {
-		// Stop where the file fails to write
-		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, err := os.ReadFile(file)
-
-	// Require the file to hold the value
-	if err != nil || string(got) != want {
-		t.Errorf("%s differs from the menu, run go test ./internal/tui -run %s -update: %v", file, t.Name(), err)
-	}
+	goldentest.RequireFile(t, file, goldentest.JSON(v, depth))
 }
 
 // typedFor is the line a replay types for a placeholder.
