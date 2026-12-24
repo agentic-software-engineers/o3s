@@ -73,6 +73,11 @@ linters:
         linters:
           - gosec
         text: "G101"
+      # Let the fixture hold test values in the shapes of real tokens, which the tests read alone
+      - path: ^internal/fixture/
+        linters:
+          - gosec
+        text: "G101"
 
 # Format with gofmt, which keeps the blank lines between a test's blocks, and group own imports apart
 formatters:
