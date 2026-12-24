@@ -16,9 +16,28 @@
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
+    },
+    {
+      "description": "Commits of other repositories that a workflow checks out, pinned by hash with the branch they follow in the comment, which Renovate moves to the branch's newest commit.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "repository: (?<depName>[\\w.-]+/[\\w.-]+)\\s+ref: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>\\S+)"
+      ],
+      "packageNameTemplate": "https://github.com/{{{depName}}}",
+      "datasourceTemplate": "git-refs"
     }
   ],
   "packageRules": [
+    {
+      "description": "artwork's grid, which the ase-grid check compares with the TUI's, moves in a pull request of its own, so a changed grid holds no other digest back.",
+      "matchDepNames": [
+        "agentic-software-engineers/artwork"
+      ],
+      "groupName": "artwork"
+    },
     {
       "description": "The packages that draw the architecture pictures and LikeC4 exports, which no user runs, so a bump releases nothing and its pull request shows the redrawn files.",
       "matchFileNames": [

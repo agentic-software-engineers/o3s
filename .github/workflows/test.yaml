@@ -61,6 +61,36 @@ jobs:
             exit 1
           }
 
+  ase-grid:
+    # compare the TUI's ASE grid with artwork's grid at the commit pinned here, which Renovate moves along artwork's
+    # main, and fail where they differ
+    runs-on: ubuntu-latest
+    steps:
+      # check out the TUI's grid
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: internal/tui/ase-grid.txt
+          sparse-checkout-cone-mode: false
+
+      # check out artwork's grid at the pinned commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agentic-software-engineers/artwork
+          ref: 9861634c5a837a7bb2cee15243994975fa8c627f # main
+          path: .artwork
+          persist-credentials: false
+          sparse-checkout: brand/ase/logo/lettering/grid.txt
+          sparse-checkout-cone-mode: false
+
+      # compare both grids byte for byte and show each difference
+      - name: Check for drift
+        run: |
+          diff -u .artwork/brand/ase/logo/lettering/grid.txt internal/tui/ase-grid.txt || {
+            echo "::error::internal/tui/ase-grid.txt differs from artwork's brand/ase/logo/lettering/grid.txt at the pinned commit, copy that grid over"
+            exit 1
+          }
+
   golangci-lint:
     # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
     strategy:
