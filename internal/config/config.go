@@ -58,6 +58,8 @@ type Config struct {
 	Hosts           []Host `json:"hosts"`
 	// Isolation names where the stack runs, the home's VM where it is empty.
 	Isolation string `json:"isolation,omitempty"`
+	// OAuth lists the sign-ins whose tokens the proxy keeps on the host.
+	OAuth []OAuth `json:"oauth,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
 	OCSF bool `json:"ocsf,omitempty"`
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
@@ -293,6 +295,13 @@ func (c *Config) leaveDefaultsOut() {
 	if c.Isolation == VM {
 		c.Isolation = ""
 	}
+	// Read a sign-in that takes stand-ins as one that leaves the mark out
+	for i := range c.OAuth {
+		// Leave out the mark that holds its default
+		if c.OAuth[i].StandIns() {
+			c.OAuth[i].Standins = nil
+		}
+	}
 }
 
 // stored is the settings file as o3s reads it, whose hosts may still name who needs them the way an earlier o3s wrote.
@@ -384,7 +393,7 @@ func (c Config) check() error {
 		}
 		hosts[spelling(h.Name)] = true
 	}
-	return nil
+	return c.checkOAuth()
 }
 
 // Save writes the settings in one stable shape and replaces the file in a single step.

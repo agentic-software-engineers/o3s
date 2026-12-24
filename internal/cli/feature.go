@@ -61,7 +61,14 @@ func newFeatureAdd() *cobra.Command {
 						return fmt.Errorf("%s needs %s: %s", pkg, h.Name, err.Error())
 					}
 				}
-				hosts = hosts || len(s.Hosts) > 0
+				// Keep the tokens of every sign-in the feature runs on the host
+				for _, o := range s.OAuth {
+					// Name the sign-in that breaks a rule, the files left as they were
+					if err := c.NeedOAuth(pkg, config.OAuth{Name: o.Name, Token: o.Token, Standins: o.Standins}); err != nil {
+						return fmt.Errorf("%s signs in with %s: %s", pkg, o.Name, err.Error())
+					}
+				}
+				hosts = hosts || len(s.Hosts) > 0 || len(s.OAuth) > 0
 				dc.SetFeature(pkg, s.Ref.String(), s.Options)
 				// Set every variable the feature brings
 				for _, e := range s.Env {

@@ -104,6 +104,7 @@ func change(c config.Config, dc *devcontainer.Config, tag string, s registry.Set
 	before := neededBy(c, pkg)
 	after := c
 	after.Hosts = slices.Clone(c.Hosts)
+	after.OAuth = slices.Clone(c.OAuth)
 	dropped := after.Release(pkg)
 	// Open every host the feature now needs, leaving a host that breaks a rule to the apply
 	for _, h := range s.Hosts {
@@ -120,7 +121,11 @@ func change(c config.Config, dc *devcontainer.Config, tag string, s registry.Set
 			fc.HostsDropped = append(fc.HostsDropped, name)
 		}
 	}
-	fc.hosts = !sameHosts(c.Hosts, after.Hosts)
+	// Keep the tokens of every sign-in the feature now runs on the host, leaving one that breaks a rule to the apply
+	for _, o := range s.OAuth {
+		_ = after.NeedOAuth(pkg, config.OAuth{Name: o.Name, Token: o.Token, Standins: o.Standins})
+	}
+	fc.hosts = !sameHosts(c.Hosts, after.Hosts) || !slices.EqualFunc(c.OAuth, after.OAuth, sameOAuth)
 	// Compare every variable the feature sets with the config's
 	for _, e := range s.Env {
 		old, ok := dc.Env(e.Name)
@@ -172,6 +177,13 @@ func (p Plan) Apply(dir string) (bool, error) {
 				return false, fmt.Errorf("%s needs %s: %s", fc.Package, h.Name, err.Error())
 			}
 		}
+		// Keep the tokens of every sign-in the feature now runs on the host
+		for _, o := range fc.setup.OAuth {
+			// Name the sign-in that breaks a rule, the files left as they were
+			if err := c.NeedOAuth(fc.Package, config.OAuth{Name: o.Name, Token: o.Token, Standins: o.Standins}); err != nil {
+				return false, fmt.Errorf("%s signs in with %s: %s", fc.Package, o.Name, err.Error())
+			}
+		}
 	}
 	// Hand back a config that fails to save
 	if err := dc.Save(dir); err != nil {
@@ -212,4 +224,9 @@ func sameHosts(a, b []config.Host) bool {
 // isMajor reports whether a tag names a major version alone.
 func isMajor(tag string) bool {
 	return tag != "" && strings.Trim(tag, "0123456789") == ""
+}
+
+// sameOAuth reports whether two sign-ins match in every field.
+func sameOAuth(a, b config.OAuth) bool {
+	return a.Name == b.Name && a.Token == b.Token && a.StandIns() == b.StandIns() && a.Passthrough == b.Passthrough && slices.Equal(a.NeededBy, b.NeededBy)
 }

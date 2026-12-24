@@ -45,6 +45,8 @@ type Feature struct {
 	Options           []Option
 	Hosts             []Host
 	Env               []Env
+	// OAuth are the sign-ins whose tokens the proxy keeps on the host.
+	OAuth []OAuth
 	// After are the features this one installs after, as store/id: the ones it depends on and the ones it
 	// names to follow.
 	After []string
@@ -96,6 +98,14 @@ func (h Host) Change() config.Change {
 type Env struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
+}
+
+// OAuth is a sign-in a feature's tool runs, by the name its hosts bind it under and its token endpoint.
+type OAuth struct {
+	Name  string `json:"name"`
+	Token string `json:"token"`
+	// Standins is false for a tool that checks its tokens, and empty for one that takes stand-ins.
+	Standins *bool `json:"standins"`
 }
 
 // Collection fetches a store's collection with the user's registry logins, or reads it from the page's snapshot of
@@ -160,9 +170,10 @@ func decode(r io.Reader) ([]Feature, error) {
 			DependsOn      map[string]any        `json:"dependsOn"`
 			Customizations struct {
 				O3S struct {
-					Build []Host `json:"build"`
-					Env   []Env  `json:"env"`
-					Run   []Host `json:"run"`
+					Build []Host  `json:"build"`
+					Env   []Env   `json:"env"`
+					OAuth []OAuth `json:"oauth"`
+					Run   []Host  `json:"run"`
 				} `json:"o3s"`
 			} `json:"customizations"`
 		} `json:"features"`
@@ -175,7 +186,7 @@ func decode(r io.Reader) ([]Feature, error) {
 	// Take what every feature tells
 	for i, f := range c.Features {
 		o := f.Customizations.O3S
-		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env}
+		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env, OAuth: o.OAuth}
 		// Take the hosts the feature needs while it builds, marked for the build
 		for _, h := range o.Build {
 			h.Build = true
