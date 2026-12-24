@@ -115,6 +115,10 @@ func (r *Runner) prepare(ctx context.Context, j config.Job, src Source, log io.W
 	if err != nil {
 		return prepared{}, err
 	}
+	// Hand back a Docker that leaves a limit of the job unenforced
+	if err := bounded(ctx, r.o.Transport); err != nil {
+		return prepared{}, err
+	}
 	values, err := r.values(ctx, j, src)
 	// Hand back values that fail to decrypt
 	if err != nil {
