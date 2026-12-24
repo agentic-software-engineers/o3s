@@ -74,7 +74,7 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 		list := map[string]string{}
 		// Name each registry the helper serves
 		for _, h := range b.registries(Docker) {
-			list[h.Name], _ = usernameOf(h, Docker)
+			list[h.Name], _ = usernameOf(h, names(Docker))
 		}
 		return json.NewEncoder(out).Encode(list)
 	case "version":

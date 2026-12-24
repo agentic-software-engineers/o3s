@@ -82,7 +82,7 @@ func FromEnv() (Broker, error) {
 }
 
 // Hands reports whether a helper hands out the marker for a host on a port: the entry that lets the host through holds
-// a binding that names the helper.
+// a binding that names the helper and takes the port.
 func (b Broker) Hands(helper, host string, port int) bool {
 	_, ok := b.username(helper, host, port)
 	return ok
@@ -101,14 +101,26 @@ func (b Broker) username(helper, host string, port int) (string, bool) {
 		return "", false
 	}
 	h, _ := b.open.Find(rule)
-	return usernameOf(h, helper)
+	return usernameOf(h, namesOn(helper, port))
 }
 
-// usernameOf hands back the username of a host's first binding that names a helper, o3s's own where it names none,
-// and reports whether a binding names the helper.
-func usernameOf(h config.Host, helper string) (string, bool) {
-	i := slices.IndexFunc(h.Secrets, func(s config.Binding) bool { return slices.Contains(s.Helper, helper) })
-	// Report a host without a binding for the helper
+// names matches the bindings that name a helper.
+func names(helper string) func(config.Binding) bool {
+	return func(s config.Binding) bool { return slices.Contains(s.Helper, helper) }
+}
+
+// namesOn matches the bindings that name a helper and take a port, each port of the host where they name none.
+func namesOn(helper string, port int) func(config.Binding) bool {
+	return func(s config.Binding) bool {
+		return slices.Contains(s.Helper, helper) && (len(s.Ports) == 0 || slices.Contains(s.Ports, port))
+	}
+}
+
+// usernameOf hands back the username of a host's first binding that matches, o3s's own where it names none, and
+// reports whether a binding matches.
+func usernameOf(h config.Host, match func(config.Binding) bool) (string, bool) {
+	i := slices.IndexFunc(h.Secrets, match)
+	// Report a host without a matching binding
 	if i < 0 {
 		return "", false
 	}
@@ -126,7 +138,7 @@ func (b Broker) registries(helper string) []config.Host {
 	// Take each host that binds a secret for the helper
 	for _, h := range b.open.Hosts {
 		_, isRange := config.Range(h.Name)
-		_, serves := usernameOf(h, helper)
+		_, serves := usernameOf(h, names(helper))
 		// Take a host by its own name
 		if serves && !strings.HasPrefix(h.Name, "*") && !isRange {
 			out = append(out, h)
@@ -162,7 +174,8 @@ func impliedPort(scheme string) int {
 	return 0
 }
 
-// Npmrc writes npm's config, the marker as the token of each registry whose binding names npm on each of its ports.
+// Npmrc writes npm's config, the marker as the token of each registry whose binding names npm on each port the binding
+// takes.
 func (b Broker) Npmrc() []byte {
 	var out strings.Builder
 	// Write each registry the helper serves
@@ -170,6 +183,10 @@ func (b Broker) Npmrc() []byte {
 		var seen []string
 		// Write one line for each address the registry answers on
 		for _, port := range h.Ports {
+			// Leave out a port the binding leaves out
+			if _, ok := usernameOf(h, namesOn(Npm, port)); !ok {
+				continue
+			}
 			key := "//" + h.Name + "/"
 			// Name a port other than the ones a scheme implies
 			if port != impliedPort("https") && port != impliedPort("http") {
@@ -190,7 +207,7 @@ func (b Broker) Netrc() []byte {
 	var out strings.Builder
 	// Write each index host the helper serves
 	for _, h := range b.registries(Pip) {
-		user, _ := usernameOf(h, Pip)
+		user, _ := usernameOf(h, names(Pip))
 		fmt.Fprintf(&out, "machine %s login %s password %s\n", h.Name, user, b.marker)
 	}
 	return []byte(out.String())
