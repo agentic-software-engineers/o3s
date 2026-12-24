@@ -141,7 +141,7 @@ func commitFiles(t *testing.T, files map[string][]byte) job.Source {
 		t.Fatalf("Setup: PlainInit = %v", err)
 	}
 	wt, _ := repo.Worktree()
-	all := map[string][]byte{fixture.StateFile: []byte(fixture.Message)}
+	all := map[string][]byte{fixture.EncryptedState: []byte(fixture.Message)}
 	maps.Copy(all, files)
 	// Write and stage every file
 	for name, content := range all {
