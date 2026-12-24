@@ -10,7 +10,7 @@ import (
 // Enter and Esc after a command both go back to the cage's view on the action it ran.
 func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("cage", enter, down, down, enter, "s")...)
+	m, _ = drive(chosen(t, m, "cage"), keys(down, down, enter, "s")...)
 
 	// Require the stop's output and the ways back
 	requireLines(t, m, "$ o3s cage stop", "ran cage stop", "✓ done")

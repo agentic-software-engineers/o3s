@@ -546,6 +546,30 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 	}
 }
 
+// Binding a new secret offers every host with the secret it carries, with whether it holds its value, and when it
+// closes.
+func TestBindingASecretShowsEachHostsSecretAndClosing(t *testing.T) {
+	a := Answers{}.With("do", []string{"secret"}).With("view", []string{"Secrets", add}).With("name", []string{fixture.NewSecret}).With("value", []string{fixture.SecretValue}).With("bind", []string{yes})
+
+	q, _ := Next(aHome, a)
+
+	want := [][]Cell{
+		{{Value: none}, {Value: "for good"}},
+		{{Value: fixture.Secret, State: status.Waiting}, {Value: "for good"}},
+		{{Value: none}, {State: status.Expired}},
+		{{Value: none}, {Value: "for good"}},
+	}
+	got := make([][]Cell, len(q.Options))
+	// Take the cells of every host offered
+	for i, o := range q.Options {
+		got[i] = o.Columns
+	}
+	// Require the secret, then the closing, of every host
+	if diff := cmp.Diff(want, got); q.Key != "host" || diff != "" {
+		t.Errorf("%s cells (-want +got):\n%s", q.Key, diff)
+	}
+}
+
 // An installed feature shows the same row piped and in its view: its tag free of a colon, its store, and the hosts
 // that name it among their reasons, or none.
 func TestInstalledRowShowsAFeatureTheSameEverywhere(t *testing.T) {

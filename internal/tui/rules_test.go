@@ -47,7 +47,7 @@ var anatomy = []rule{
 	{name: "header", check: headerBreaks, off: "the trail shows a hidden value as ***"},
 	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
-	{name: "content", check: contentBreaks, off: "lists still explain some options and leave others bare"},
+	{name: "content", check: contentBreaks},
 	{name: "state", check: stateBreaks},
 	{name: "review", check: reviewBreaks},
 	{name: "key hints", check: hintBreaks},
@@ -128,21 +128,31 @@ func descriptionBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// contentBreaks are the content's breaks: a list that explains some options and leaves others bare.
+// contentBreaks are the content's breaks: a list that explains some options and leaves others bare, and a note that
+// says recommended in place of the badge.
 func contentBreaks(m model, _ []string) []string {
+	// Leave out every screen but a list to pick from
+	if !asked(m) || m.q.Kind != menu.Select && m.q.Kind != menu.Multi {
+		return nil
+	}
+	var out []string
 	noted := 0
-	// Count the options a note explains
+	// Count the options a note or a state explains
 	for _, o := range m.q.Options {
-		// Count an option with a note
-		if o.Note != "" {
+		// Count an option with a note or a state beside it
+		if o.Note != "" || o.State != "" {
 			noted++
+		}
+		// Note a note that recommends in words
+		if strings.Contains(o.Note, "(recommended)") {
+			out = append(out, "recommended as a note: "+m.q.Key)
 		}
 	}
 	// Note a list explained in part
-	if asked(m) && noted > 0 && noted < len(m.q.Options) {
-		return []string{"options explained in part"}
+	if noted > 0 && noted < len(m.q.Options) {
+		out = append(out, "options explained in part: "+m.q.Key)
 	}
-	return nil
+	return out
 }
 
 // stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of

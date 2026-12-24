@@ -198,18 +198,22 @@ func TestReviewNamesItsKeys(t *testing.T) {
 	}
 }
 
-// reviewing are the keys that allow the new host on the HTTPS port for good with no secret, up to the review.
-var reviewing = keys("fir", enter, enter, fixture.NewHost, enter, "1", "1", "1")
+// reviewing allows the new host on the HTTPS port for good with no secret, from the main menu up to the review.
+func reviewing(t *testing.T, m model) model {
+	t.Helper()
+	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.NewHost, enter, "1", "1", "1")...)
+	return m
+}
 
 // Enter on a review's row asks the row's question again, starting from the answer it holds, and answering it returns
 // to the review with the new value on its row.
 func TestFlowReviewEditsARowInPlace(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, reviewing...)
+	m = reviewing(t, m)
 	m, _ = drive(m, up, up, up, enter)
 
 	// Require the ports asked from the answer they hold
-	requireLines(t, m, "Ports", "❯ 1. 443           HTTPS (recommended)")
+	requireLines(t, m, "Ports", "❯ 1. 443   recommended    HTTPS")
 
 	m, _ = drive(m, typed("2")...)
 
@@ -220,7 +224,7 @@ func TestFlowReviewEditsARowInPlace(t *testing.T) {
 // Esc on the question a review's row asks again returns to the review as it was.
 func TestFlowReviewKeepsTheValueOnEsc(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, reviewing...)
+	m = reviewing(t, m)
 	m, _ = drive(m, up, up, up, enter, down, esc)
 
 	// Require the review with the ports as they were
@@ -230,7 +234,7 @@ func TestFlowReviewKeepsTheValueOnEsc(t *testing.T) {
 // Taking a review's action runs the change.
 func TestFlowReviewRunsTheChangeOnItsAction(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, reviewing...)
+	m = reviewing(t, m)
 
 	_, _ = drive(m, typed("a")...)
 
@@ -243,7 +247,7 @@ func TestFlowReviewRunsTheChangeOnItsAction(t *testing.T) {
 // The trail stops at the action, the answers left to the review's rows, on the review and after it alike.
 func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, reviewing...)
+	m = reviewing(t, m)
 	onReview := stripped(m.trail())
 
 	m, _ = drive(m, typed("a")...)
@@ -254,15 +258,19 @@ func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	}
 }
 
-// changingPorts are the keys that change the first host's ports to the HTTPS port, up to the review.
-var changingPorts = keys("fir", enter, down, enter, enter, "1")
+// changingPorts changes the first host's ports to the HTTPS port, from the main menu up to the review.
+func changingPorts(t *testing.T, m model) model {
+	t.Helper()
+	m, _ = drive(chosen(t, m, "firewall"), keys(down, enter, enter, "1")...)
+	return m
+}
 
 // onUnaskedRow is the app on the review of a host's ports with one more row, whose question the dialog went past with
 // its default, the cursor on that row.
 func onUnaskedRow(t *testing.T) model {
 	t.Helper()
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(m, changingPorts...)
+	m = changingPorts(t, m)
 	closes := menu.Question{Key: "for", Kind: menu.Select, Title: "For how long", Numbered: true, Default: []string{"8h"}, Options: []menu.Option{{Value: "1h", Label: "1 hour"}, {Value: "8h", Label: "8 hours"}}}
 	m.q.Rows = append(m.q.Rows, menu.Row{Label: "Closes", Value: "in 8 hours", Edit: "for", Question: &closes})
 	m.field = newReview(m.q)

@@ -4,12 +4,12 @@ exec o3s init --guest
 cd $WORK/o3s
 pty o3s
 screen '❯ cage'
-keys fir enter
+keys down down enter
 screen 'The cage reaches only these hosts'
 keys enter
 screen 'A name, a wildcard, an IPv4 address or an IPv4 range'
 keys $NEW_HOST enter
-screen '1\. 443 +HTTPS \(recommended\)'
+screen '1\. 443 +recommended +HTTPS'
 keys 1
 screen 'For how long'
 keys 1

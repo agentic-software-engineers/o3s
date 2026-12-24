@@ -11,6 +11,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
+// searchRows is the fewest rows a list offers search at. The smallest screen, 60 by 16, holds eight rows below the
+// two-line header, a title and a one-line description, so a list starts to scroll and needs search at the ninth.
+const searchRows = 9
+
 // list is the options, the filter, the cursor and the marks that a choice, a multi-select and a view's tab share.
 type list struct {
 	options []menu.Option
@@ -55,6 +59,11 @@ func (l *list) putBack() {
 	o, _ := l.highlighted()
 	l.options, l.before = l.before, nil
 	l.cursor = max(slices.IndexFunc(l.options, func(p menu.Option) bool { return p.Value == o.Value }), 0)
+}
+
+// searchable reports whether the list holds enough rows to need search.
+func (l list) searchable() bool {
+	return len(l.options) >= searchRows
 }
 
 // shown lists the options the filter keeps, in their order.
@@ -233,8 +242,22 @@ func lineOf(shows bool) int {
 	return 0
 }
 
-// row draws one option: the pointer where the cursor is, its number, its mark, its label and columns lined up, its
-// note, and its detail below where the list shows it.
+// badged is how an option shows in a list, its badge and its tag beside its label.
+func badged(o menu.Option) string {
+	return o.Shown() + badge(o.Badge) + tag(o.Tag)
+}
+
+// tag is an option's state as a dim word beside its label, and empty for an option without one.
+func tag(text string) string {
+	// Leave out an absent tag
+	if text == "" {
+		return ""
+	}
+	return "  " + dim.Render(text)
+}
+
+// row draws one option: the pointer where the cursor is, its number, its mark, its label, badge and tag and columns
+// lined up, its note, and its detail below where the list shows it.
 func (l list) row(o menu.Option, i int, current, detailed bool, label int, columns []int, width int) []string {
 	var b strings.Builder
 	b.WriteString("  ")
@@ -260,7 +283,7 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 		}
 		b.WriteString(box)
 	}
-	b.WriteString(pad(o.Shown(), label))
+	b.WriteString(pad(badged(o), label))
 	// Line every column up with the same column of the other rows
 	for c, col := range o.Columns {
 		b.WriteString("   ")
@@ -327,7 +350,7 @@ func widths(options []menu.Option, header []string) (int, []int) {
 	}
 	// Measure every option
 	for _, o := range options {
-		label = max(label, ansi.StringWidth(o.Shown()))
+		label = max(label, ansi.StringWidth(badged(o)))
 		// Measure every column of the option
 		for c, col := range o.Columns {
 			// Grow the columns to the number this option has

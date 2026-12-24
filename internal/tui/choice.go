@@ -59,10 +59,10 @@ func (c choice) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	return c, result{}, nil
 }
 
-// filters reports whether typing filters the options: everywhere but the numbered ones a digit picks and the actions
-// of a detail.
+// filters reports whether typing filters the options: in a list long enough to need search, but the numbered ones a
+// digit picks and the actions of a detail.
 func (c choice) filters() bool {
-	return !c.numbered && len(c.q.Facts) == 0
+	return c.searchable() && !c.numbered && len(c.q.Facts) == 0
 }
 
 // Head is the choice's title and description.
