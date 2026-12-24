@@ -120,3 +120,59 @@ func TestACommandInStepsThatFailsMarksTheStepItFailedAt(t *testing.T) {
 	// Require the step it failed at marked, the next one waiting, and the output below them
 	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✗ failed", "  Start the host process   · pending", "", fixture.Message)
 }
+
+// lingerStep is the administrator's step that keeps the test's user's manager running from boot.
+const lingerStep = "sudo loginctl enable-linger " + fixture.HostUser
+
+// booting is the progress of a start at boot, which offers the administrator's step where the start waits.
+var booting = menu.Progress{
+	Title: fixture.Message,
+	Done:  fixture.Message,
+	Steps: []menu.Step{{Key: menu.StepBoot, Name: "Start at boot", Why: "the user's manager runs from login"}},
+	Wait:  &menu.NextStep{Note: "lets the home start before anyone logs in", Command: menu.Command{Args: []string{"autostart", "enable"}, Terminal: true}},
+}
+
+// bootingLine is the command line that starts the home at boot in steps.
+const bootingLine = "autostart enable " + menu.StepsFlag
+
+// A step the command reports waiting ends waiting beside what it waits on, and the done screen offers the step the
+// command named, Enter opening it.
+func TestAStepTheCommandReportsWaitingOffersItsStep(t *testing.T) {
+	script := "echo '" + menu.StepLine(menu.StepBoot) + "'; echo '" + menu.WaitLine(menu.StepBoot, lingerStep) + "'"
+	m, handed := anApp(t, map[string]string{bootingLine: script})
+	m.width = 100
+	p := booting
+
+	m, _ = drive(m, plannedMsg{{Args: strings.Fields(bootingLine), Quiet: true, Progress: &p}})
+	drive(m, enter)
+
+	// Require the step waiting, the administrator's step next, and Enter opening it
+	requireLines(t, m, "  Start at boot   ! waiting  the user's manager runs from login", "", "❯ Next: "+lingerStep+"  lets the home start before anyone logs in", "enter open · esc back")
+	// Require Enter handing the start at boot to the real terminal
+	if len(*handed) != 1 || !strings.HasSuffix((*handed)[0], "ran autostart enable") {
+		t.Errorf("handed %v, want autostart enable", *handed)
+	}
+}
+
+// A step the command leaves unreported as waiting ends done, with nothing offered next.
+func TestAStepTheCommandLeavesUnreportedEndsDone(t *testing.T) {
+	m, _ := anApp(t, map[string]string{bootingLine: "echo '" + menu.StepLine(menu.StepBoot) + "'"})
+	p := booting
+
+	m, _ = drive(m, plannedMsg{{Args: strings.Fields(bootingLine), Quiet: true, Progress: &p}})
+
+	// Require the step done and Esc alone
+	requireLines(t, m, "  Start at boot   ✓ done", "esc back")
+}
+
+// The state rule holds a done screen the menu draws itself to showing no raw warning line.
+func TestTheStateRuleTurnsAwayARawWarningOnTheStepsScreen(t *testing.T) {
+	m := makingHome(t, stepsScript("0", menu.StepFiles, menu.StepVM, menu.StepHost))
+	lines := screen(m)
+	warned := append(slices.Clone(lines[:len(lines)-1]), "warning: "+fixture.Message, lines[len(lines)-1])
+
+	// Require the screen as it shows within the rule, and one with a raw warning breaking it
+	if shown, with := stateBreaks(m, lines), stateBreaks(m, warned); len(shown) != 0 || len(with) == 0 {
+		t.Errorf("breaks = %v as shown and %v with a warning, want none and one", shown, with)
+	}
+}

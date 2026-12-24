@@ -54,6 +54,7 @@ type Event struct {
 	TypeUID        int         `json:"type_uid"`
 	Time           int64       `json:"time"`
 	SeverityID     int         `json:"severity_id"`
+	StatusDetail   string      `json:"status_detail,omitempty"`
 	Metadata       Metadata    `json:"metadata"`
 	ActionID       int         `json:"action_id,omitempty"`
 	DispositionID  int         `json:"disposition_id,omitempty"`

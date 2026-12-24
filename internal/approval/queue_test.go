@@ -113,8 +113,8 @@ func TestAllowHandsTheProducerItsGrant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Allow = %v", err)
 	}
-	// Report a producer that heard other than the grant
-	if got.err != nil || got.e.State != status.Allowed || got.e.For != time.Hour || !got.e.Until().Equal(fixture.InAnHour) {
+	// Report a producer that heard other than the user's grant
+	if got.err != nil || got.e.State != status.Allowed || got.e.By != approval.ByUser || got.e.For != time.Hour || !got.e.Until().Equal(fixture.InAnHour) {
 		t.Errorf("Ask = %+v, %v, want allowed for an hour", got.e, got.err)
 	}
 	// Report an answer other than the one allow
@@ -162,8 +162,8 @@ func TestDenyRefusesTheProducer(t *testing.T) {
 	_, err := q.Deny(fixture.ApprovalID)
 	got := answer(t, ch)
 
-	// Report a producer that heard other than the refusal
-	if err != nil || got.err != nil || got.e.State != status.Denied {
+	// Report a producer that heard other than the user's refusal
+	if err != nil || got.err != nil || got.e.State != status.Denied || got.e.By != approval.ByUser {
 		t.Errorf("Ask = %+v, %v after Deny = %v, want denied", got.e, got.err, err)
 	}
 	// Report an answer other than the one deny
@@ -178,8 +178,8 @@ func TestAnUnansweredEntryIsDeniedAtItsTimeout(t *testing.T) {
 
 	e, err := q.Ask(t.Context(), aWindow(), time.Millisecond)
 
-	// Report a producer that heard other than the refusal
-	if err != nil || e.State != status.Denied {
+	// Report a producer that heard other than the timeout's refusal
+	if err != nil || e.State != status.Denied || e.By != approval.ByTimeout {
 		t.Errorf("Ask = %+v, %v, want denied", e, err)
 	}
 	// Report a queue that keeps it waiting, or an answer left unreported
@@ -198,7 +198,7 @@ func TestAnEntryWhoseProducerLeavesIsDenied(t *testing.T) {
 	got := answer(t, ch)
 
 	// Report a producer that heard other than its context's end
-	if !errors.Is(got.err, context.Canceled) || got.e.State != status.Denied {
+	if !errors.Is(got.err, context.Canceled) || got.e.State != status.Denied || got.e.By != approval.ByCancel {
 		t.Errorf("Ask = %+v, %v, want denied with %v", got.e, got.err, context.Canceled)
 	}
 	// Report a queue that keeps it waiting
@@ -249,7 +249,7 @@ func TestTheQueueKeepsItsLatestAnswers(t *testing.T) {
 
 	// Ask more than the queue keeps, each left unanswered until its timeout
 	for range approval.Kept + 1 {
-		_, _ = q.Ask(t.Context(), aWindow(), 0)
+		_, _ = q.Ask(t.Context(), aWindow(), time.Nanosecond)
 	}
 
 	got := q.List()
@@ -279,5 +279,31 @@ func TestTheQueueListsARunOutGrantAsEnded(t *testing.T) {
 	// Report a grant that outlasts its span
 	if got := q.List()[0].State; got != status.Ended {
 		t.Errorf("state = %s, want %s", got, status.Ended)
+	}
+}
+
+// A request with no time to wait is filed nowhere.
+func TestAnAskWithoutATimeoutIsFiledNowhere(t *testing.T) {
+	q, _ := aQueue()
+
+	_, zero := q.Ask(t.Context(), aWindow(), 0)
+	_, negative := q.Ask(t.Context(), aWindow(), -time.Second)
+
+	// Report an ask taken, or a queue that holds it
+	if !errors.Is(zero, approval.ErrInvalid) || !errors.Is(negative, approval.ErrInvalid) || len(q.List()) != 0 {
+		t.Errorf("Ask(no timeout) = %v, %v with %d entries, want %v and none", zero, negative, len(q.List()), approval.ErrInvalid)
+	}
+}
+
+// A span below zero is turned away, and the entry keeps waiting.
+func TestAllowTurnsAwayANegativeSpan(t *testing.T) {
+	q, a := aQueue()
+	_ = asking(t.Context(), t, q, aWindow())
+
+	_, err := q.Allow(fixture.ApprovalID, -time.Hour)
+
+	// Report a span taken, or an entry that stopped waiting
+	if !errors.Is(err, approval.ErrInvalid) || q.List()[0].State != status.Pending || len(a.all()) != 0 {
+		t.Errorf("Allow(negative) = %v, entry %+v, want %v and the entry pending", err, q.List()[0], approval.ErrInvalid)
 	}
 }
