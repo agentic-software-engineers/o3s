@@ -248,7 +248,7 @@ func mirrored(dir, version string) ([]byte, error) {
 func TestMirrorHoldsTheProviderALockFilePins(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
 	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -263,7 +263,7 @@ func TestMirrorHoldsTheProviderALockFilePins(t *testing.T) {
 func TestMirrorReadsALockFileAtTheRoot(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{filepath.Base(fixture.LockFile): lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{filepath.Base(fixture.ProviderLockFile): lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
 	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -320,7 +320,7 @@ func TestMirrorHoldsNothingWhereTheSourceNamesNoProvider(t *testing.T) {
 func TestMirrorRefusesAPackageTheLockFileLacks(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, d := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pack(t, fixture.Reply)))}, registryHost())
+	c, d := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pack(t, fixture.Reply)))}, registryHost())
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -335,7 +335,7 @@ func TestMirrorRefusesADownloadThatDiffersFromItsChecksum(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	r.swapped = pack(t, fixture.Reply)
-	c, d := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, d := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -349,7 +349,7 @@ func TestMirrorRefusesADownloadThatDiffersFromItsChecksum(t *testing.T) {
 func TestMirrorVerifiesAPackageByItsH1Hash(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, h1(t, pkg))}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pkg))}, registryHost())
 
 	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -364,7 +364,7 @@ func TestMirrorVerifiesAPackageByItsH1Hash(t *testing.T) {
 func TestMirrorRefusesAPackageThatDiffersFromItsH1Hash(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, h1(t, pack(t, fixture.Reply)))}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pack(t, fixture.Reply)))}, registryHost())
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -378,7 +378,7 @@ func TestMirrorRefusesAPackageThatDiffersFromItsH1Hash(t *testing.T) {
 func TestMirrorRefusesALockFileEntryWithoutHashes(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion)}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion)}, registryHost())
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -392,7 +392,7 @@ func TestMirrorRefusesALockFileEntryWithoutHashes(t *testing.T) {
 func TestMirrorRefusesAnAddressThatClimbsOut(t *testing.T) {
 	r := newRegistry(t, nil)
 	lock := []byte("provider \"" + fixture.Host + "/../" + fixture.ProviderType + "\" {\n  version = \"" + fixture.ProviderVersion + "\"\n  hashes = [\"zh:" + sum(nil) + "\"]\n}\n")
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lock}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lock}, registryHost())
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -405,7 +405,7 @@ func TestMirrorRefusesAnAddressThatClimbsOut(t *testing.T) {
 // A lock file that fails to parse is turned away.
 func TestMirrorRefusesALockFileThatFailsToParse(t *testing.T) {
 	r := newRegistry(t, nil)
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: []byte("provider {")}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: []byte("provider {")}, registryHost())
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 
@@ -419,7 +419,7 @@ func TestMirrorRefusesALockFileThatFailsToParse(t *testing.T) {
 func TestMirrorTakesACachedProviderWithoutTheRegistry(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 	// Stop when the first mirror fails
 	if _, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit}); err != nil {
 		t.Fatalf("Setup: Mirror = %v", err)
@@ -440,8 +440,8 @@ func TestMirrorHoldsTheProvidersOfEveryLockFile(t *testing.T) {
 	pkg, other := pack(t, fixture.Message), pack(t, fixture.Reply)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg, fileName(fixture.OtherProviderVersion): other})
 	c, _ := setup(t, r, map[string][]byte{
-		fixture.LockFile:      lockFile(fixture.ProviderVersion, "zh:"+sum(pkg)),
-		fixture.OtherLockFile: lockFile(fixture.OtherProviderVersion, "zh:"+sum(other)),
+		fixture.ProviderLockFile:      lockFile(fixture.ProviderVersion, "zh:"+sum(pkg)),
+		fixture.OtherProviderLockFile: lockFile(fixture.OtherProviderVersion, "zh:"+sum(other)),
 	}, registryHost())
 
 	dir, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
@@ -458,7 +458,7 @@ func TestMirrorHoldsTheProvidersOfEveryLockFile(t *testing.T) {
 func TestMirrorReachesTheRegistryThroughTheProxyAlone(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
-	c, _ := setup(t, r, map[string][]byte{fixture.LockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))})
+	c, _ := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))})
 
 	_, err := c.Mirror(t.Context(), job.Source{Commit: fixture.Commit})
 

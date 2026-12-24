@@ -1,0 +1,316 @@
+package job
+
+import (
+	"archive/tar"
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"strings"
+
+	"github.com/go-git/go-git/v5"
+	gitconfig "github.com/go-git/go-git/v5/config"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/filemode"
+	"github.com/go-git/go-git/v5/plumbing/format/packfile"
+	"github.com/go-git/go-git/v5/plumbing/object"
+	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
+	"github.com/go-git/go-git/v5/storage/memory"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+)
+
+var (
+	// ErrBundle marks input that fails to read as a git bundle the copy can take.
+	ErrBundle = errors.New("not a git bundle the copy can take")
+	// ErrRemote marks a remote the reader keeps away from.
+	ErrRemote = errors.New("remote out of the reader's reach")
+)
+
+// The first lines of the bundle formats the reader takes, as gitformat-bundle names them.
+const (
+	bundleV2 = "# v2 git bundle"
+	bundleV3 = "# v3 git bundle"
+)
+
+// maxHeaderLine is the longest line of a bundle's header the reader takes.
+const maxHeaderLine = 4096
+
+// Git reads the read-only copies of repositories on the host in Go, so the host needs no git.
+type Git struct {
+	// Roots are the CAs in PEM form a remote's certificate is trusted by, on top of the system's.
+	Roots []byte
+}
+
+// commit opens the copy in the source's folder and finds the source's commit in it.
+func commit(src Source) (*object.Commit, error) {
+	repo, err := git.PlainOpen(src.Repo)
+	// Hand back a folder that holds no repository
+	if err != nil {
+		return nil, fmt.Errorf("open the copy in %s: %w", src.Repo, err)
+	}
+	// Turn away a commit named other than by its full hash
+	if !fullHash(src.Commit) {
+		return nil, fmt.Errorf("%w commit %q, want its full hash", config.ErrInvalid, src.Commit)
+	}
+	c, err := repo.CommitObject(plumbing.NewHash(src.Commit))
+	// Name a commit the copy lacks
+	if err != nil {
+		return nil, fmt.Errorf("commit %s in %s: %w", src.Commit, src.Repo, err)
+	}
+	return c, nil
+}
+
+// Files hands back the files of the source's commit whose paths match the glob.
+func (Git) Files(ctx context.Context, src Source, glob string) (map[string][]byte, error) {
+	c, err := commit(src)
+	// Hand back a commit that fails to read
+	if err != nil {
+		return nil, err
+	}
+	tree, err := c.Tree()
+	// Hand back a tree that fails to read
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	err = tree.Files().ForEach(func(f *object.File) error {
+		// Stop once the caller gives up
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Pass over a path the glob leaves out
+		if !config.MatchPath(glob, f.Name) {
+			return nil
+		}
+		data, err := readBlob(f)
+		out[f.Name] = data
+		return err
+	})
+	return out, err
+}
+
+// Archive writes the tree of the source's commit as a tar stream, every path below the prefix, each file with the
+// commit's time.
+func (Git) Archive(ctx context.Context, src Source, prefix string, w io.Writer) error {
+	c, err := commit(src)
+	// Hand back a commit that fails to read
+	if err != nil {
+		return err
+	}
+	tree, err := c.Tree()
+	// Hand back a tree that fails to read
+	if err != nil {
+		return err
+	}
+	tw := tar.NewWriter(w)
+	err = tree.Files().ForEach(func(f *object.File) error {
+		// Stop once the caller gives up
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		data, err := readBlob(f)
+		// Hand back a file that fails to read
+		if err != nil {
+			return err
+		}
+		h := &tar.Header{Name: prefix + f.Name, ModTime: c.Committer.When, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(data))}
+		// Write a link as a link to its target
+		if f.Mode == filemode.Symlink {
+			h.Typeflag, h.Linkname, h.Mode, h.Size, data = tar.TypeSymlink, string(data), 0o777, 0, nil
+		}
+		// Keep a program executable
+		if f.Mode == filemode.Executable {
+			h.Mode = 0o755
+		}
+		// Hand back an entry that stays unwritten
+		if err := tw.WriteHeader(h); err != nil {
+			return err
+		}
+		_, err = tw.Write(data)
+		return err
+	})
+	return errors.Join(err, tw.Close())
+}
+
+// readBlob reads a file of a tree whole.
+func readBlob(f *object.File) ([]byte, error) {
+	r, err := f.Reader()
+	// Hand back a blob that fails to open
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return io.ReadAll(r)
+}
+
+// bundleHeader is what a bundle's header names: the commits it needs the copy to hold, and its refs.
+type bundleHeader struct {
+	needs []plumbing.Hash
+	refs  map[string]string
+}
+
+// Unbundle stores the objects of a git bundle in the copy in the folder, making the copy where it is missing, and hands
+// back the commit each of the bundle's refs names. A copy it made goes again where the bundle fails.
+func (Git) Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error) {
+	br := bufio.NewReaderSize(bundle, maxHeaderLine)
+	h, err := readBundleHeader(br)
+	// Hand back a header that fails to read
+	if err != nil {
+		return nil, err
+	}
+	r, made, err := openOrInit(repo)
+	// Hand back a copy that fails to open
+	if err != nil {
+		return nil, err
+	}
+	err = store(ctx, r, h, br)
+	// Take a copy made for the bundle away where the bundle fails
+	if err != nil && made {
+		err = errors.Join(err, os.RemoveAll(repo))
+	}
+	// Hand back a bundle that fails to land
+	if err != nil {
+		return nil, err
+	}
+	return h.refs, nil
+}
+
+// store checks that the copy holds the commits the bundle needs, stores the bundle's pack, and checks that the copy
+// holds every commit the bundle's refs name.
+func store(ctx context.Context, r *git.Repository, h bundleHeader, pack io.Reader) error {
+	// Require every commit the bundle builds on
+	for _, need := range h.needs {
+		// Name a commit the copy lacks
+		if _, err := r.CommitObject(need); err != nil {
+			return fmt.Errorf("%w: it needs commit %s, which the copy lacks", ErrBundle, need)
+		}
+	}
+	// Stop once the caller gives up
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Hand back a pack that fails to land
+	if err := packfile.UpdateObjectStorage(r.Storer, pack); err != nil {
+		return fmt.Errorf("%w: %w", ErrBundle, err)
+	}
+	// Require each ref's commit in the copy
+	for name, hash := range h.refs {
+		// Name a ref whose commit the pack left out
+		if _, err := r.CommitObject(plumbing.NewHash(hash)); err != nil {
+			return fmt.Errorf("%w: ref %s names commit %s, which the pack lacks", ErrBundle, name, hash)
+		}
+	}
+	return nil
+}
+
+// openOrInit opens the copy in the folder, or makes a bare one where the folder is missing, and reports whether it made
+// one.
+func openOrInit(dir string) (*git.Repository, bool, error) {
+	r, err := git.PlainOpen(dir)
+	// Take a copy the folder holds
+	if err == nil {
+		return r, false, nil
+	}
+	// Hand back a folder that holds something other than a copy
+	if _, statErr := os.Stat(dir); !os.IsNotExist(statErr) {
+		return nil, false, fmt.Errorf("open the copy in %s: %w", dir, err)
+	}
+	r, err = git.PlainInit(dir, true)
+	return r, err == nil, err
+}
+
+// readBundleHeader reads a bundle's header up to the blank line that ends it.
+func readBundleHeader(br *bufio.Reader) (bundleHeader, error) {
+	h := bundleHeader{refs: map[string]string{}}
+	first, err := headerLine(br)
+	// Turn away input that opens with another line
+	if err != nil || first != bundleV2 && first != bundleV3 {
+		return h, fmt.Errorf("%w: it opens with %q", ErrBundle, first)
+	}
+	// Read each line up to the blank one
+	for {
+		line, err := headerLine(br)
+		// Turn away a header cut short
+		if err != nil {
+			return h, fmt.Errorf("%w: %w", ErrBundle, err)
+		}
+		// Take the line by its kind
+		switch {
+		case line == "":
+			return h, nil
+		case strings.HasPrefix(line, "@"):
+			// Take the one object format the copy holds
+			if line != "@object-format=sha1" && !strings.HasPrefix(line, "@filter=") {
+				return h, fmt.Errorf("%w: capability %s", ErrBundle, line)
+			}
+		case strings.HasPrefix(line, "-"):
+			hash, _, _ := strings.Cut(line[1:], " ")
+			// Turn away a needed commit named other than by its full hash
+			if !fullHash(hash) {
+				return h, fmt.Errorf("%w: needs %q", ErrBundle, hash)
+			}
+			h.needs = append(h.needs, plumbing.NewHash(hash))
+		default:
+			hash, name, ok := strings.Cut(line, " ")
+			// Turn away a ref without its full hash and its name
+			if !ok || !fullHash(hash) || name == "" {
+				return h, fmt.Errorf("%w: ref line %q", ErrBundle, line)
+			}
+			h.refs[name] = hash
+		}
+	}
+}
+
+// headerLine reads one line of a bundle's header without its line end, turning away a line too long for a header.
+func headerLine(br *bufio.Reader) (string, error) {
+	line, err := br.ReadSlice('\n')
+	// Hand back a line cut short or too long
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(string(line), "\n"), nil
+}
+
+// fullHash reports whether a text is a full commit hash in lower case.
+func fullHash(s string) bool {
+	return plumbing.IsHash(s) && plumbing.NewHash(s).String() == s
+}
+
+// RemoteRefs lists the refs a remote serves over HTTPS with the commit each names, presenting the credential where one
+// is given. A credential never travels over plain HTTP.
+func (g Git) RemoteRefs(ctx context.Context, remote string, cred *Credential) (map[string]string, error) {
+	u, err := url.Parse(remote)
+	// Turn away an address other than a web one, which could reach the host's own files or keys
+	if err != nil || u.Scheme != "https" && u.Scheme != "http" {
+		return nil, fmt.Errorf("%w: %q, want an https:// address", ErrRemote, remote)
+	}
+	// Keep a credential off plain HTTP
+	if cred != nil && u.Scheme != "https" {
+		return nil, fmt.Errorf("%w: %s carries a credential over plain HTTP", ErrRemote, u.Redacted())
+	}
+	r := git.NewRemote(memory.NewStorage(), &gitconfig.RemoteConfig{Name: "origin", URLs: []string{remote}})
+	o := &git.ListOptions{CABundle: g.Roots}
+	// Present the credential where one is given
+	if cred != nil {
+		o.Auth = &githttp.BasicAuth{Username: cred.Username, Password: cred.Password}
+	}
+	list, err := r.ListContext(ctx, o)
+	// Hand back a remote that fails to answer
+	if err != nil {
+		return nil, fmt.Errorf("list the refs of %s: %w", u.Redacted(), err)
+	}
+	refs := map[string]string{}
+	// Keep each ref that names a commit
+	for _, ref := range list {
+		// Pass over a ref that points at another ref
+		if ref.Type() != plumbing.HashReference {
+			continue
+		}
+		refs[ref.Name().String()] = ref.Hash().String()
+	}
+	return refs, nil
+}

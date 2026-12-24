@@ -287,14 +287,20 @@ const (
 	SecretsFile = "secrets/example.yaml"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
+	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
+	LockFile = "deploy/tool.lock"
+	// LockGlob matches every lock file of a checkout, at any depth.
+	LockGlob = "**/*.lock"
+	// Branch is the ref a repository's main line goes by.
+	Branch = "refs/heads/main"
 )
 
 // The providers a host job's lock files name.
 const (
-	// LockFile is a lock file of a job's checkout, relative to the checkout.
-	LockFile = "deploy/.terraform.lock.hcl"
-	// OtherLockFile is a second lock file of the checkout, apart from LockFile.
-	OtherLockFile = "other/.terraform.lock.hcl"
+	// ProviderLockFile is a provider lock file of a job's checkout, relative to the checkout.
+	ProviderLockFile = "deploy/.terraform.lock.hcl"
+	// OtherProviderLockFile is a second provider lock file of the checkout, apart from ProviderLockFile.
+	OtherProviderLockFile = "other/.terraform.lock.hcl"
 	// ProviderNamespace is the namespace of a provider a lock file names.
 	ProviderNamespace = "examplecorp"
 	// ProviderType is the type of a provider a lock file names.
@@ -626,7 +632,10 @@ func Env() map[string]string {
 		"SECRETS_FILE":               SecretsFile,
 		"PLAIN_NAME":                 PlainName,
 		"LOCK_FILE":                  LockFile,
-		"OTHER_LOCK_FILE":            OtherLockFile,
+		"LOCK_GLOB":                  LockGlob,
+		"BRANCH":                     Branch,
+		"PROVIDER_LOCK_FILE":         ProviderLockFile,
+		"OTHER_PROVIDER_LOCK_FILE":   OtherProviderLockFile,
 		"PROVIDER_NAMESPACE":         ProviderNamespace,
 		"PROVIDER_TYPE":              ProviderType,
 		"PROVIDER_VERSION":           ProviderVersion,
