@@ -283,3 +283,66 @@ func TestServeLeavesTheAuditFileWhileTheSettingIsOff(t *testing.T) {
 		t.Errorf("audit file classes = %v, log:\n%s\nwant no event and the tunnel's line", got, h.log.String())
 	}
 }
+
+// cageClient is the cage's HTTP client, which reaches every host through the proxy socket and trusts the proxy's CA.
+func cageClient(t *testing.T, u relay.Unix, roots *x509.CertPool) *http.Client {
+	t.Helper()
+	tr := &http.Transport{
+		Proxy:           http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy.invalid"}),
+		DialContext:     func(ctx context.Context, _, _ string) (net.Conn, error) { return u.Dial(ctx, relay.Proxy) },
+		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+	}
+	t.Cleanup(tr.CloseIdleConnections)
+	return &http.Client{Transport: tr, Timeout: 5 * time.Second}
+}
+
+// The token endpoint's answer to a sign-in reaches the cage with stand-ins, while the real tokens go to the grants
+// file in the home's state, which the owner alone reads.
+func TestServeKeepsASignInsTokensInTheGrantsFile(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"access_token":"`+fixture.SignedToken+`","refresh_token":"`+fixture.PrefixedToken+`","expires_in":3600}`)
+	}))
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, nil)
+	h.signIns(t, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, NeededBy: []string{"user"}})
+	u, roots := serving(t, h, upstream)
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {"code"}, "client_id": {fixture.Feature}}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, fixture.TokenEndpoint, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := cageClient(t, u, roots).Do(req)
+
+	// Require an answer
+	if err != nil {
+		t.Fatalf("POST = %v, want an answer", err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	kept, _ := os.ReadFile(h.files.Grants)
+	info, err := os.Stat(h.files.Grants)
+	// Require stand-ins in the cage, and the real token in the owner's grants file
+	if err != nil || strings.Contains(string(body), fixture.SignedToken) || !strings.Contains(string(kept), fixture.SignedToken) || info.Mode().Perm() != 0o600 {
+		t.Errorf("cage read %d %s, grants file %v holds the token: %v", resp.StatusCode, body, info, strings.Contains(string(kept), fixture.SignedToken))
+	}
+}
+
+// Each switch of a sign-in's passthrough in the settings lands in the audit file once the proxy next looks at the
+// sign-ins.
+func TestServeRecordsEachSwitchOfPassthrough(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	h.switchOCSF(t)
+	h.signIns(t, signIn(fixture.SignIn, true, false))
+	run, _ := serving(t, h, upstream)
+	_ = connectStatus(t, dialing(t, run, relay.Proxy), fixture.Host)
+
+	h.signIns(t, signIn(fixture.SignIn, true, true))
+	_ = connectStatus(t, dialing(t, run, relay.Proxy), fixture.Host)
+
+	// Require the start, a tunnel, the switch and the next tunnel
+	if diff := cmp.Diff([]float64{6002, 4001, 6002, 4001}, h.audited(t)); diff != "" {
+		t.Errorf("audit file classes (-want +got):\n%s", diff)
+	}
+}

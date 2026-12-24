@@ -252,9 +252,9 @@ const (
 	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
 	VerifiedSignIn = "VERIFIED_SIGNIN"
 	// TokenEndpoint is the address a sign-in's tokens come from.
-	TokenEndpoint = "https://" + Host + EndpointPath
+	TokenEndpoint = "https://example.com/oauth/token"
 	// RevokeEndpoint is the address a sign-in's tokens are revoked at.
-	RevokeEndpoint = "https://" + Host + "/oauth/revoke"
+	RevokeEndpoint = "https://example.com/oauth/revoke"
 	// EndpointPath is the path of TokenEndpoint.
 	EndpointPath = "/oauth/token"
 )
@@ -589,6 +589,9 @@ func Env() map[string]string {
 		"VERIFIED_SIGN_IN":           VerifiedSignIn,
 		"TOKEN_ENDPOINT":             TokenEndpoint,
 		"REVOKE_ENDPOINT":            RevokeEndpoint,
+		"ENDPOINT_PATH":              EndpointPath,
+		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
+		"TOKEN_PREFIX":               TokenPrefix,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
