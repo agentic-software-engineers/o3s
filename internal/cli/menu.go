@@ -288,7 +288,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
-		h.Exists, h.Hosts = true, c.Hosts
+		h.Exists, h.Hosts, h.Jobs = true, c.Hosts, c.Jobs
 		// Offer every store by its id
 		for _, s := range c.Stores {
 			h.Stores = append(h.Stores, s.ID)
