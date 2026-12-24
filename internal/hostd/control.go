@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 )
 
 // versionHeader carries the process's version on every control answer.
@@ -38,10 +40,13 @@ type Controls struct {
 	Stop context.CancelFunc
 	// Push pushes the home's files into its VM at once, where the process pushes them.
 	Push func(ctx context.Context) error
+	// Approvals holds what waits for the user's answer.
+	Approvals *approval.Queue
 }
 
 // ServeControl answers on the listener until the context ends: the info on GET /v1/info, a stop of the process on
-// POST /v1/shutdown, and a push of the home's files on POST /v1/push.
+// POST /v1/shutdown, a push of the home's files on POST /v1/push, the approval queue on GET /v1/approvals, and the
+// user's answer to an entry on POST /v1/approvals/{id}/allow and /deny.
 func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, _ *http.Request) {
@@ -69,6 +74,10 @@ func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, lo
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// Serve the approval queue where the process holds one
+	if c.Approvals != nil {
+		handleApprovals(mux, info.Version, c.Approvals)
+	}
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: headerTimeout,

@@ -30,12 +30,12 @@
       }
     ]
   },
-  "hash": "mOqWuWdEfVzWAVSWt8jo-5jRxDRRiNSBP6b-bb_3D6Y",
+  "hash": "K45EJWIIC6832Uk2Ix0YrdvfvdGXY1NP-RfoE4yzvHY",
   "bounds": {
     "x": 0,
     "y": 0,
     "width": 2976,
-    "height": 640
+    "height": 800
   },
   "nodes": [
     {
@@ -73,7 +73,7 @@
       "x": 0,
       "y": 0,
       "width": 2432,
-      "height": 640,
+      "height": 800,
       "labelBBox": {
         "x": -2,
         "y": -8,
@@ -87,6 +87,7 @@
       "level": 1,
       "children": [
         "vm.machine.vm.engine",
+        "vm.machine.vm.capture",
         "vm.machine.vm.forward",
         "vm.machine.vm.sshd"
       ],
@@ -96,6 +97,7 @@
         "lyc696"
       ],
       "outEdges": [
+        "umh5ql",
         "16lsw36"
       ],
       "deploymentRef": "vm.machine.vm",
@@ -119,7 +121,7 @@
       "x": 480,
       "y": 96,
       "width": 1440,
-      "height": 480,
+      "height": 608,
       "labelBBox": {
         "x": 428,
         "y": -229,
@@ -158,7 +160,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -429,
+        "x": -671,
         "y": 162,
         "width": 190,
         "height": 35
@@ -196,7 +198,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -805,
+        "x": -1047,
         "y": 380,
         "width": 202,
         "height": 47
@@ -213,6 +215,7 @@
         "lyc696"
       ],
       "outEdges": [
+        "daw7ue",
         "7a2wx1"
       ],
       "deploymentRef": "vm.machine.vm.engine",
@@ -239,7 +242,7 @@
       "width": 416,
       "height": 256,
       "labelBBox": {
-        "x": 410,
+        "x": 168,
         "y": -252,
         "width": 52,
         "height": 15
@@ -282,7 +285,7 @@
       "width": 320,
       "height": 176,
       "labelBBox": {
-        "x": 410,
+        "x": 168,
         "y": -258,
         "width": 50,
         "height": 15
@@ -321,9 +324,48 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 426,
+        "x": 184,
         "y": -218,
         "width": 197,
+        "height": 47
+      }
+    },
+    {
+      "id": "vm.machine.vm.capture",
+      "parent": "vm.machine.vm",
+      "level": 2,
+      "children": [],
+      "inEdges": [
+        "daw7ue"
+      ],
+      "outEdges": [
+        "umh5ql"
+      ],
+      "kind": "instance",
+      "title": "o3s-capture",
+      "description": {
+        "txt": "carries the VM's own build and container traffic to the host"
+      },
+      "technology": "Go, systemd, nftables",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.vm.capture",
+      "modelRef": "o3s.capture",
+      "x": 1632,
+      "y": 560,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": 1552,
+        "y": -225,
+        "width": 184,
         "height": 47
       }
     },
@@ -360,7 +402,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 1445,
+        "x": 1171,
         "y": -545,
         "width": 206,
         "height": 47
@@ -374,6 +416,7 @@
       "inEdges": [
         "rf2vq5",
         "1paxymy",
+        "umh5ql",
         "16lsw36"
       ],
       "outEdges": [
@@ -402,7 +445,7 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1576,
+        "x": 1334,
         "y": -865,
         "width": 204,
         "height": 47
@@ -443,7 +486,7 @@
       "width": 320,
       "height": 208,
       "labelBBox": {
-        "x": 1447,
+        "x": 1205,
         "y": -1242,
         "width": 59,
         "height": 15
@@ -480,7 +523,7 @@
       "width": 224,
       "height": 96,
       "labelBBox": {
-        "x": 1449,
+        "x": 1207,
         "y": -1020,
         "width": 134,
         "height": 35
@@ -516,7 +559,7 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1457,
+        "x": 1215,
         "y": -1202,
         "width": 207,
         "height": 47
@@ -599,44 +642,44 @@
         ],
         [
           144,
-          549.3333333333334
+          602.6666666666666
         ],
         [
           144,
-          570.6666666666666
+          677.3333333333334
         ],
         [
           144,
-          592
+          752
         ],
         [
-          874.6666666666666,
-          592
+          885.3333333333334,
+          752
         ],
         [
-          1605.3333333333333,
-          592
+          1626.6666666666667,
+          752
         ],
         [
-          2336,
-          592
+          2368,
+          752
         ],
         [
-          2336,
-          512
+          2368,
+          618.6666666666666
         ],
         [
-          2336,
-          432
+          2368,
+          485.3333333333333
         ],
         [
-          2336,
+          2368,
           352
         ]
       ],
       "labelBBox": {
         "x": 1199.5,
-        "y": 576,
+        "y": 736,
         "width": 161,
         "height": 32
       },
@@ -686,6 +729,57 @@
       "head": "normal",
       "kind": "traffic",
       "technology": "HTTPS, DNS",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "umh5ql",
+      "source": "vm.machine.vm.capture",
+      "target": "vm.machine.host",
+      "label": "carries each flow and\nname of the VM to",
+      "points": [
+        [
+          1856,
+          608
+        ],
+        [
+          1994.6666666666667,
+          608
+        ],
+        [
+          2133.3333333333335,
+          608
+        ],
+        [
+          2272,
+          608
+        ],
+        [
+          2272,
+          522.6666666666666
+        ],
+        [
+          2272,
+          437.33333333333337
+        ],
+        [
+          2272,
+          352
+        ]
+      ],
+      "labelBBox": {
+        "x": 1996,
+        "y": 584,
+        "width": 136,
+        "height": 48
+      },
+      "parent": "vm.machine",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "vsock",
+      "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null
     },
@@ -893,6 +987,57 @@
       "head": "normal",
       "technology": "hypervisor",
       "kind": "control",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "daw7ue",
+      "source": "vm.machine.vm.engine",
+      "target": "vm.machine.vm.capture",
+      "label": "sends its builds' and\ncontainers' flows and\nnames through",
+      "points": [
+        [
+          720,
+          400
+        ],
+        [
+          720,
+          469.3333333333333
+        ],
+        [
+          720,
+          538.6666666666666
+        ],
+        [
+          720,
+          608
+        ],
+        [
+          1024,
+          608
+        ],
+        [
+          1328,
+          608
+        ],
+        [
+          1632,
+          608
+        ]
+      ],
+      "labelBBox": {
+        "x": 1133,
+        "y": 576,
+        "width": 134,
+        "height": 64
+      },
+      "parent": "vm.machine.vm",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "REDIRECT, TPROXY",
+      "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null
     }

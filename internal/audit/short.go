@@ -27,6 +27,9 @@ func short(e Event) string {
 		return "HTTP:" + e.HTTPRequest.Method + " " + verdict(e) + " " + from(e) + e.HTTPRequest.Method + " " + link(u) + tags(e)
 	case classDNS:
 		return "DNS:QUERY " + verdict(e) + " " + e.Query.Hostname + " " + e.Query.Type + tags(e)
+	case classAuthorize:
+		a := e.Unmapped.Approval
+		return "AUTHZ:ASSIGN " + verdict(e) + " " + e.Privileges[0] + " for " + a.For + " [approval:" + e.Session.UID + "]"
 	case classLifecycle:
 		line := "LIFECYCLE:" + lifecycleActivities[e.ActivityID] + " " + e.Application.Name + " " + e.Application.Version
 		// Name the sign-in a switch of passthrough is about

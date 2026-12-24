@@ -27,6 +27,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -106,16 +107,17 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	listening := make(chan struct{})
+	live := service.NewLive(h.files, h.logger())
+	rec := audit.New(audit.Options{Log: h.logger(), File: h.audit, OCSF: live.OCSF, Version: fixture.Version})
 	go func() {
 		done <- service.Serve(ctx, service.Options{
-			Files:     h.files,
+			Live:      live,
 			CA:        caFile,
 			Marker:    fixture.Marker,
 			Transport: relay.Unix{Dir: dir},
 			Build:     relay.Unix{Dir: buildDir},
 			Log:       h.logger(),
-			Audit:     h.audit,
-			Version:   fixture.Version,
+			Audit:     rec,
 			Resolver:  resolver{},
 			Roots:     upstreamRoots,
 			Upstream:  nameservers{},

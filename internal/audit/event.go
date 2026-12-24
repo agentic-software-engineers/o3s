@@ -7,14 +7,17 @@ const Version = "1.10.0"
 
 // The categories, classes and activities of the events o3s records.
 const (
+	categoryIAM         = 3
 	categoryNetwork     = 4
 	categoryApplication = 6
 
+	classAuthorize = 3003
 	classNetwork   = 4001
 	classHTTP      = 4002
 	classDNS       = 4003
 	classLifecycle = 6002
 
+	activityAssign  = 1
 	activityOpen    = 1
 	activityFail    = 4
 	activityRefuse  = 5
@@ -53,6 +56,7 @@ type Event struct {
 	TypeUID        int         `json:"type_uid"`
 	Time           int64       `json:"time"`
 	SeverityID     int         `json:"severity_id"`
+	StatusDetail   string      `json:"status_detail,omitempty"`
 	Metadata       Metadata    `json:"metadata"`
 	ActionID       int         `json:"action_id,omitempty"`
 	DispositionID  int         `json:"disposition_id,omitempty"`
@@ -65,6 +69,9 @@ type Event struct {
 	Query          *Query      `json:"query,omitempty"`
 	RcodeID        int         `json:"rcode_id,omitempty"`
 	Application    *App        `json:"application,omitempty"`
+	User           *User       `json:"user,omitempty"`
+	Privileges     []string    `json:"privileges,omitempty"`
+	Session        *Session    `json:"session,omitempty"`
 	Unmapped       *Unmapped   `json:"unmapped,omitempty"`
 }
 
@@ -129,10 +136,36 @@ type App struct {
 	Version string `json:"version,omitempty"`
 }
 
-// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in and the sites it went to,
-// the name standing in for the value.
+// User is who a grant goes to.
+type User struct {
+	Name string `json:"name"`
+}
+
+// Session is the span a grant holds for: the entry's ID, when it was asked, and when an allowed grant runs out.
+type Session struct {
+	UID            string `json:"uid"`
+	CreatedTime    int64  `json:"created_time"`
+	ExpirationTime int64  `json:"expiration_time,omitempty"`
+}
+
+// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in, the sites it went to and
+// the mode of a sign-in, the name standing in for the value, or the approval the user answered.
 type Unmapped struct {
-	Secret string   `json:"secret"`
-	Sites  []string `json:"sites,omitempty"`
-	Mode   string   `json:"mode,omitempty"`
+	Secret   string    `json:"secret,omitempty"`
+	Sites    []string  `json:"sites,omitempty"`
+	Mode     string    `json:"mode,omitempty"`
+	Approval *Approval `json:"approval,omitempty"`
+}
+
+// Approval is what an answered entry opens: a key toward its destination or in its namespace, or a job at its commit
+// and plan.
+type Approval struct {
+	Kind        string `json:"kind"`
+	Key         string `json:"key,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	Namespace   string `json:"namespace,omitempty"`
+	Job         string `json:"job,omitempty"`
+	Commit      string `json:"commit,omitempty"`
+	PlanHash    string `json:"plan_hash,omitempty"`
+	For         string `json:"for"`
 }

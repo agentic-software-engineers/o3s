@@ -623,3 +623,45 @@ func TestTextStandsOutOnItsBackground(t *testing.T) {
 		t.Errorf("ink on dark, light, and after the terminal named white (-want +got):\n%s", diff)
 	}
 }
+
+// Every field says what Esc does in the state it is in, the outcome Update gives on Esc, and stays as it was.
+func TestEveryFieldSaysWhatEscDoes(t *testing.T) {
+	reorder := aView
+	reorder.Tabs = []menu.Tab{{Name: "Installed", Reorder: true, Options: []menu.Option{{Value: fixture.Feature}, {Value: fixture.OtherFeature}}}}
+	cases := map[string]field{
+		"choice":             newChoice(groups),
+		"filtered choice":    after(press(newChoice(groups), keys("s")...)),
+		"multi":              newMulti(features),
+		"filtered multi":     after(press(newMulti(features), keys("s")...)),
+		"text":               newText(menu.Question{Key: "name", Kind: menu.Input, Title: "Name"}, true),
+		"confirm":            newConfirm(menu.Question{Key: "apply", Kind: menu.Confirm, Title: "Apply?"}),
+		"checklist":          newChecklist(places),
+		"review":             newReview(allowReview),
+		"typed review":       newReview(projectRemoval),
+		"view":               newView(aView),
+		"searching view":     after(press(newView(aView), keys("/", "org")...)),
+		"filtered view":      after(press(newView(aView), keys("/", "org", enter)...)),
+		"view holding a row": after(press(newView(reorder), typed("m")...)),
+	}
+	// Check every field in every state
+	for name, f := range cases {
+		before := stripped(f.View(usualWidth, usualHeight))
+
+		said := f.Escape()
+
+		_, r := press(f, esc)
+		// Require the outcome Update gives on Esc
+		if said != r.outcome {
+			t.Errorf("%s: Escape = %v, Update on esc = %v", name, said, r.outcome)
+		}
+		// Require the field drawn as it was
+		if now := stripped(f.View(usualWidth, usualHeight)); now != before {
+			t.Errorf("%s: view changed after Escape:\n%s", name, now)
+		}
+	}
+}
+
+// after is the field the keys leave.
+func after(f field, _ result) field {
+	return f
+}
