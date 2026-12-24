@@ -239,6 +239,24 @@ const (
 	Marker = "o3s-00112233445566778899aabbccddeeff"
 )
 
+// What waits in the approval queue for the user's answer.
+const (
+	// ApprovalID is the ID the queue gives its first entry.
+	ApprovalID = "1"
+	// OtherApprovalID is the ID the queue gives its second entry.
+	OtherApprovalID = "2"
+	// ThirdApprovalID is the ID the queue gives its third entry.
+	ThirdApprovalID = "3"
+	// Key is a key in the user's SSH agent, by its comment.
+	Key = "work"
+	// Namespace is the signature namespace commit signing signs in.
+	Namespace = "git"
+	// Job is a host job the cage asks to run.
+	Job = "apply-example"
+	// PlanHash is the hash of the plan a job applies.
+	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+)
+
 // Stores and the features they offer.
 const (
 	// Store is a store the tests reach.
@@ -504,6 +522,13 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"APPROVAL_ID":                ApprovalID,
+		"OTHER_APPROVAL_ID":          OtherApprovalID,
+		"THIRD_APPROVAL_ID":          ThirdApprovalID,
+		"KEY":                        Key,
+		"NAMESPACE":                  Namespace,
+		"JOB":                        Job,
+		"PLAN_HASH":                  PlanHash,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,

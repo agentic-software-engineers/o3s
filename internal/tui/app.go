@@ -238,6 +238,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.out.size(m.width, m.paneHeight())
+		// Fit the field that asks to the new size
+		if m.state == asking {
+			m.field = m.field.Fit(m.width, m.fieldRoom())
+		}
 		return m, nil
 	case homeMsg:
 		start, steps := m.cfg.Start, m.steps
@@ -340,6 +344,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 		q.Default, m.carry = m.carry, nil
 	}
 	m.q, m.field, m.state, m.previewTop = q, newField(q, m.dark), asking, 0
+	m.field = m.field.Fit(m.width, m.fieldRoom())
 	// Ask again for the rows still on their way
 	if q.Pending() {
 		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
@@ -483,6 +488,7 @@ func (m model) edit(key string) (tea.Model, tea.Cmd) {
 	if at < 0 && unasked != nil {
 		m.revisit = &revisit{answers: m.answers, steps: m.steps, at: len(m.answers), key: key, rows: rows}
 		m.q, m.field, m.previewTop = *unasked, newField(*unasked, m.dark), 0
+		m.field = m.field.Fit(m.width, m.fieldRoom())
 		return m, nil
 	}
 	// Keep the review where its row names neither an answer nor a question

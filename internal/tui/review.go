@@ -27,6 +27,8 @@ type review struct {
 	cursor int
 	// name is the name typed back where the action asks for one.
 	name line
+	// room is how many lines the review has, and top the first row it shows where its rows overflow that room.
+	room, top int
 }
 
 // newReview starts a review on its action, and on the row its default names where the user comes back from editing
@@ -58,13 +60,14 @@ func (r review) matches() bool {
 	return strings.TrimSpace(r.name.Value()) == r.q.Action.Typed
 }
 
-// stops are the rows the cursor rests on: every row the user edits, then the action.
+// stops are the rows the cursor rests on: every row the user edits, or every row where they overflow the room, then the
+// action.
 func (r review) stops() []int {
 	var out []int
-	// Take every row the user edits
+	// Take every row the user edits, and every row the user scrolls to
 	for i, row := range r.q.Rows {
-		// Take a row with a question to edit
-		if row.Edit != "" {
+		// Take a row with a question to edit, or any row of a review taller than its room
+		if row.Edit != "" || r.overflows() {
 			out = append(out, i)
 		}
 	}
@@ -92,12 +95,17 @@ func (r review) Update(msg tea.Msg) (field, result, tea.Cmd) {
 		return r, result{outcome: back}, nil
 	case "up":
 		r.cursor = stops[max(at-1, 0)]
+		r.settle()
 	case "down":
 		r.cursor = stops[min(at+1, len(stops)-1)]
+		r.settle()
 	case "enter":
-		// Take the action on its row, and edit any other
-		if r.cursor == len(r.q.Rows) {
+		// Take the action on its row, keep a row the user leaves as it is, and edit any other
+		switch {
+		case r.cursor == len(r.q.Rows):
 			return r, result{outcome: answered, values: []string{yes}}, nil
+		case r.q.Rows[r.cursor].Edit == "":
+			return r, result{}, nil
 		}
 		return r, result{outcome: editRow, values: []string{r.q.Rows[r.cursor].Edit}}, nil
 	case actionKey(r.q.Action):
@@ -150,8 +158,10 @@ func (r review) View(width, _ int) string {
 		labels = max(labels, len(typedLabel))
 	}
 	lines := make([]string, 0, len(r.q.Rows)+3)
-	// Draw every row
-	for i, row := range r.q.Rows {
+	first, last := r.window()
+	// Draw every row in the window
+	for i, row := range r.q.Rows[first:last] {
+		i += first
 		label, value := dim.Render(pad(row.Label, labels)), row.Value
 		// Light the highlighted row
 		if i == r.cursor && !r.typing() {
@@ -222,16 +232,58 @@ func (r review) Keys() []key.Binding {
 		keys = append(keys, keyMove)
 	}
 	// Name Enter as editing on a row the user edits
-	if r.cursor < len(r.q.Rows) {
+	if r.cursor < len(r.q.Rows) && r.q.Rows[r.cursor].Edit != "" {
 		keys = append(keys, keyEdit)
 	}
 	k := actionKey(r.q.Action)
 	return append(keys, action(k, verb), keyBack)
 }
 
-// Fit leaves the review as it is, since it shows every row it has.
-func (r review) Fit(_, _ int) field {
+// Fit keeps the window of rows where the user scrolled it, within the height the review has.
+func (r review) Fit(_, height int) field {
+	r.room = height
+	r.settle()
 	return r
+}
+
+// shown is how many rows the room holds beside the gap, the action and the name typed back.
+func (r review) shown() int {
+	extra := 2
+	// Keep a line for the name typed back
+	if r.typing() {
+		extra++
+	}
+	return max(r.room-extra, 1)
+}
+
+// overflows reports whether the rows run longer than the room holds.
+func (r review) overflows() bool {
+	return r.room > 0 && len(r.q.Rows) > r.shown()
+}
+
+// window is the first row the review shows and the one past its last.
+func (r review) window() (int, int) {
+	// Show every row where they fit
+	if !r.overflows() {
+		return 0, len(r.q.Rows)
+	}
+	return r.top, min(r.top+r.shown(), len(r.q.Rows))
+}
+
+// settle moves the window so the row under the cursor shows, keeping it within the rows.
+func (r *review) settle() {
+	// Leave the window at the top where the rows fit
+	if !r.overflows() {
+		r.top = 0
+		return
+	}
+	n := r.shown()
+	// Bring the row under the cursor into view, the action keeping the window where it is
+	if r.cursor < len(r.q.Rows) {
+		r.top = min(r.top, r.cursor)
+		r.top = max(r.top, r.cursor-n+1)
+	}
+	r.top = min(max(r.top, 0), len(r.q.Rows)-n)
 }
 
 // Escape steps back, with the name typed back or without.
