@@ -5,10 +5,10 @@ home / cage / Remove
 Remove the cage?
 o3s removes what goes and keeps what stays.
 
-❯ Goes     the stack's containers
+  Goes     the stack's containers
   Stays    the home's files and the projects volume
 
-  Remove   removes the cage
+❯ Remove   removes the cage
 
 
 
@@ -21,4 +21,4 @@ o3s removes what goes and keeps what stays.
 
 
 
-↑/↓ move · r remove · esc back
+r remove · esc back

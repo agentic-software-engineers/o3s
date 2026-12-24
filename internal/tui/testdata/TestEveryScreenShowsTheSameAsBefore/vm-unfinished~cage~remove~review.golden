@@ -5,10 +5,10 @@ home / cage / Remove
 Remove the cage?
 o3s removes what goes and keeps what stays.
 
-❯ Goes     the VM and its disks, with the projects inside
+  Goes     the VM and its disks, with the projects inside
   Goes     the home's files
 
-  Remove   removes the cage
+❯ Remove   removes the cage
 
 
 
@@ -21,4 +21,4 @@ o3s removes what goes and keeps what stays.
 
 
 
-↑/↓ move · r remove · esc back
+r remove · esc back

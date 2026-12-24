@@ -5,10 +5,10 @@ home / firewall / example.net / Remove
 Remove example.net?
 The cage stops reaching the host.
 
-❯ Host     example.net
+  Host     example.net
   Ports    443
 
-  Remove   takes the host off the firewall
+❯ Remove   takes the host off the firewall
 
 
 
@@ -21,4 +21,4 @@ The cage stops reaching the host.
 
 
 
-↑/↓ move · r remove · esc back
+r remove · esc back

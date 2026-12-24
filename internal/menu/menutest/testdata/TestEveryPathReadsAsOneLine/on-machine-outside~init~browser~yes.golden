@@ -1,0 +1,1 @@
+init / Browser / Create → o3s init --yes --name o3s --steps; (home o3s)

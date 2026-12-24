@@ -2,11 +2,11 @@
 ~/o3s
 home / init
 
-Create the o3s home dev?
-The home runs its cage inside its own VM.
+Create the o3s home o3s?
+The home runs its cage on this machine's kernel.
 
-  Isolation       VM
-  Name            dev
+  Isolation       Process
+  Name            o3s
   Start at boot   No
 
 ❯ Create          makes the home

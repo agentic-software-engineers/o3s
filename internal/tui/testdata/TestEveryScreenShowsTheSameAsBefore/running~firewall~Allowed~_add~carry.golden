@@ -1,6 +1,6 @@
 
 ~/o3s
-…xample.net *.example.org / 443 / For good / EXAMPLE_TOKEN
+home / firewall / Allow a host
 
 How the secret goes
 ❯ 1. In the request

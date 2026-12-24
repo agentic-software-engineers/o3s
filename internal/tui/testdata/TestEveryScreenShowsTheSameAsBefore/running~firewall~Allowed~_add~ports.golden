@@ -1,6 +1,6 @@
 
 ~/o3s
-…/ firewall / Allow a host / new.example.net *.example.org
+home / firewall / Allow a host
 
 Ports
 ❯ 1. 443           HTTPS (recommended)

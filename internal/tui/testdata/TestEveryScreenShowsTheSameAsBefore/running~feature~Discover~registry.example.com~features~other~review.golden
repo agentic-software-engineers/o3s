@@ -5,10 +5,10 @@ home / feature / Discover / unmarks 1
 Remove tool?
 The cage takes the change on its next rebuild.
 
-❯ Removes   tool
+  Removes   tool
   Closes    example.org:443
 
-  Remove    takes the features out of the cage
+❯ Remove    takes the features out of the cage
 
 
 
@@ -21,4 +21,4 @@ The cage takes the change on its next rebuild.
 
 
 
-↑/↓ move · r remove · esc back
+r remove · esc back

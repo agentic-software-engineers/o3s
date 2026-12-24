@@ -5,10 +5,10 @@ home / feature / Installed / other / Remove
 Remove other?
 The cage goes without the feature from its next rebuild.
 
-❯ Feature   other
+  Feature   other
   Closes    example.org:443
 
-  Remove    takes the feature out of the cage
+❯ Remove    takes the feature out of the cage
 
 
 
@@ -21,4 +21,4 @@ The cage goes without the feature from its next rebuild.
 
 
 
-↑/↓ move · r remove · esc back
+r remove · esc back
