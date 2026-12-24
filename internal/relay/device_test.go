@@ -132,6 +132,26 @@ func TestServeHangsUpOnAnUnservedGuestPort(t *testing.T) {
 	}
 }
 
+// Every service's port takes the guest's connections once the VM's socket answers, so a VM that boots as the device
+// starts finds each port open.
+func TestServeOpensEveryServicesPortBeforeTheVMsSocket(t *testing.T) {
+	d, _ := aServedDevice(t)
+
+	// Check the port of every service
+	for _, s := range []relay.Service{relay.BuildDNS, relay.BuildProxy, relay.DNS, relay.JobDNS, relay.JobProxy, relay.Proxy, relay.Ready, relay.SSH} {
+		port, _ := relay.VsockPort(s)
+		var dialer net.Dialer
+		c, err := dialer.DialContext(t.Context(), "unix", d.guestSide(port))
+
+		// Report a port the guest finds closed
+		if err != nil {
+			t.Errorf("dial the device's %s port = %v, want it open", s, err)
+			continue
+		}
+		_ = c.Close()
+	}
+}
+
 // A connection the guest opens to a service's port reaches the host's socket for that service.
 func TestServeCarriesTheGuestToTheServiceSocket(t *testing.T) {
 	d, v := aServedDevice(t)
