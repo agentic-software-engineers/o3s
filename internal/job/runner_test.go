@@ -209,7 +209,7 @@ func plans(context.Context, container, io.Writer) (map[string][]byte, int) {
 
 // applies writes the state as the apply steps would.
 func applies(context.Context, container, io.Writer) (map[string][]byte, int) {
-	return map[string][]byte{fixture.StateFile: []byte(stateContent)}, 0
+	return map[string][]byte{fixture.EncryptedState: []byte(stateContent)}, 0
 }
 
 // aRunJob is a job that plans and applies, reaching one host with one secret, and decrypting one file of the checkout.
@@ -227,7 +227,7 @@ func aRunJob() config.Job {
 		Secrets:  []config.JobSecret{{Name: fixture.Secret, Host: fixture.Host}},
 		Plain:    []string{fixture.PlainName},
 		Hosts:    []config.JobHost{{Name: fixture.Host, Ports: []int{fixture.Port}}},
-		Returns:  []string{fixture.StateFile, config.ReturnLog},
+		Returns:  []string{fixture.EncryptedState, config.ReturnLog},
 	}
 }
 
@@ -368,7 +368,7 @@ func TestApplyTakesTheApprovedPlanAndHandsBackTheReturns(t *testing.T) {
 	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
 
 	c := s.fake.runs[1]
-	want := []job.Return{{Path: fixture.StateFile, Data: []byte(stateContent)}}
+	want := []job.Return{{Path: fixture.EncryptedState, Data: []byte(stateContent)}}
 	// Require the plan file in the apply's checkout, and the state back
 	if err != nil || len(s.fake.runs) != 2 || string(c.files["src/"+fixture.PlanFile]) != planContent || !slices.EqualFunc(returns, want, sameReturn) {
 		t.Errorf("Apply = %v, %v with plan %q in %d containers, want %v and the plan in a second", returns, err, c.files["src/"+fixture.PlanFile], len(s.fake.runs), want)
@@ -430,7 +430,7 @@ func TestApplyHandsBackTheReturnsOfAFailingStep(t *testing.T) {
 // A container that hands back a file outside the returns fails the job, and the file stays out.
 func TestApplyTurnsAwayAFileOutsideTheReturns(t *testing.T) {
 	extra := func(context.Context, container, io.Writer) (map[string][]byte, int) {
-		return map[string][]byte{fixture.StateFile: []byte(stateContent), fixture.LockFile: []byte(fixture.Job)}, 0
+		return map[string][]byte{fixture.EncryptedState: []byte(stateContent), fixture.LockFile: []byte(fixture.Job)}, 0
 	}
 	s := newSetup(t, withSteps(plans, extra))
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
