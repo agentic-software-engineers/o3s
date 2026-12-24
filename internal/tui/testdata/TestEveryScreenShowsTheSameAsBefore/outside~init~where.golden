@@ -7,13 +7,13 @@ Which isolation does the home run in?
 The new home runs its cage in the isolation you pick.
 
 ❯ VM   recommended
-    /dev/kvm          KVM open to you                ✓ installed
-    Service manager   your service manager answers   ✓ installed
+    /dev/kvm          KVM open to you                ✓ ready
+    Service manager   your service manager answers   ✓ ready
   Process
     Docker Engine     29.9.3                         ✓ installed
     Compose           5.8.1                          ✓ installed
-    Confinement       runc with AppArmor             ✓ installed
-    Service manager   your service manager answers   ✓ installed
+    Confinement       runc with AppArmor             ✓ ready
+    Service manager   your service manager answers   ✓ ready
 
   The cage runs on a kernel of its own, inside the home's VM.
 
