@@ -16,7 +16,7 @@ var renaming = append(append([]tea.Msg{up, up, enter, clearAll}, typed(fixture.H
 // Esc steps back through each.
 func TestFlowInitGoesFromTheIsolationStraightToTheReview(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter)...)
+	m = chosen(t, m, "init")
 
 	// Require the isolations, each with its needs, and what the VM is below them
 	requireLines(t, m, "Which isolation does the home run in?", "❯ VM   recommended", "    /dev/kvm          KVM open to you                ✓ ready", "    Service manager   your service manager answers   ✓ ready", "  Process", "    Docker Engine     29.9.3                         ✓ installed", "", "  The cage runs on a kernel of its own, inside the home's VM.")

@@ -102,16 +102,18 @@ func drive(m model, msgs ...tea.Msg) (model, bool) {
 // allowLine is the command line allowing the fixture host on the HTTPS port for good ends in.
 var allowLine = "firewall add " + fixture.Host + " --port " + port + " --yes"
 
-// allowing are the keys that allow the fixture host on the HTTPS port for good, from the main menu to the review.
-func allowing() []tea.Msg {
-	return keys("fir", enter, enter, fixture.Host, enter, "1", "1", "1")
+// allowing allows the fixture host on the HTTPS port for good, from the main menu to the review.
+func allowing(t *testing.T, m model) model {
+	t.Helper()
+	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host, enter, "1", "1", "1")...)
+	return m
 }
 
 // A dialog runs its command inside the app, shows the output and its success, and Enter goes back to the group's view.
 func TestAppRunsADialogAndGoesBackToTheGroup(t *testing.T) {
 	m, _ := anApp(t, nil)
 
-	ran, _ := drive(m, append(allowing(), enter)...)
+	ran, _ := drive(allowing(t, m), enter)
 	back, _ := drive(ran, enter)
 
 	view := stripped(ran.View().Content)
@@ -132,7 +134,7 @@ func TestAppRunsADialogAndGoesBackToTheGroup(t *testing.T) {
 func TestAppStepsBackWithTheAnswer(t *testing.T) {
 	m, _ := anApp(t, nil)
 
-	m, _ = drive(m, keys("fir", enter, enter, fixture.Host, enter, esc)...)
+	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host, enter, esc)...)
 
 	// Require the hosts question again, holding the host typed
 	if view := stripped(m.field.View(usualWidth, usualHeight)); m.q.Key != "hosts" || !strings.Contains(view, "❯ "+fixture.Host) {
@@ -149,7 +151,7 @@ func TestEscAndCtrlCLeaveTheApp(t *testing.T) {
 	m, _ := anApp(t, nil)
 
 	_, escQuit := drive(m, esc)
-	_, ctrlQuit := drive(m, keys("fir", enter, ctrlC)...)
+	_, ctrlQuit := drive(chosen(t, m, "firewall"), ctrlC)
 
 	// Require both to leave
 	if !escQuit || !ctrlQuit {
@@ -181,7 +183,7 @@ func TestAppOpenedAtAGroupStaysThere(t *testing.T) {
 func TestAppStepsBackFromAReview(t *testing.T) {
 	m, _ := anApp(t, nil)
 
-	m, _ = drive(m, append(allowing(), esc)...)
+	m, _ = drive(allowing(t, m), esc)
 
 	// Require the secret's question again, every command held back
 	if view := stripped(m.View().Content); m.state != asking || m.q.Key != "secret" || strings.Contains(view, "$ o3s") {
@@ -197,7 +199,7 @@ func TestAppShowsTheViewAfterQuietCommands(t *testing.T) {
 	}
 	m, _ = settle(m, m.Init())
 
-	m, _ = drive(m, keys("feat", enter, tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModCtrl}, enter)...)
+	m, _ = drive(chosen(t, m, "feature"), keys(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModCtrl}, enter)...)
 
 	// Require the feature view again, skipping the result screen
 	if m.state != asking || m.q.Key != "view" {
@@ -209,7 +211,7 @@ func TestAppShowsTheViewAfterQuietCommands(t *testing.T) {
 func TestAppShowsAFailure(t *testing.T) {
 	m, _ := anApp(t, map[string]string{allowLine: "echo boom; exit 3"})
 
-	m, _ = drive(m, append(allowing(), enter)...)
+	m, _ = drive(allowing(t, m), enter)
 
 	view := stripped(m.View().Content)
 	// Require the output, the failure and its reason
@@ -234,7 +236,7 @@ func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 	}
 	m.cfg.Runner = process
 
-	m, _ = drive(m, keys("cage", enter, "shell", enter)...)
+	m = chosen(t, chosen(t, m, "cage"), "shell")
 
 	view := stripped(m.View().Content)
 	// Require the command's own reason
@@ -247,7 +249,7 @@ func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 func TestAppNamesACapturedErrorOnce(t *testing.T) {
 	m, _ := anApp(t, map[string]string{allowLine: "echo 'error: boom'; exit 3"})
 
-	m, _ = drive(m, append(allowing(), enter)...)
+	m, _ = drive(allowing(t, m), enter)
 
 	view := stripped(m.View().Content)
 	// Require the command's own error alone
@@ -260,7 +262,7 @@ func TestAppNamesACapturedErrorOnce(t *testing.T) {
 func TestAppHandsTheTerminalToTheShell(t *testing.T) {
 	m, handed := anApp(t, nil)
 
-	m, _ = drive(m, keys("cage", enter, "shell", enter)...)
+	m = chosen(t, chosen(t, m, "cage"), "shell")
 
 	// Require the shell handed the terminal, and the cage's view again once it ends
 	if len(*handed) != 1 || !strings.HasSuffix((*handed)[0], "cage shell") || m.state != asking || m.q.Key != "action" {
@@ -273,7 +275,7 @@ func TestAppKeepsTheEndOfALongTrail(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.width = narrow
 
-	m, _ = drive(m, keys("fir", enter, enter)...)
+	m, _ = drive(chosen(t, m, "firewall"), enter)
 
 	row := strings.Split(stripped(m.View().Content), "\n")[len(wordmark)-1]
 	trail := besideWordmark([]string{row})[0]
@@ -414,7 +416,7 @@ func TestAppShowsAShortPreviewWhole(t *testing.T) {
 func TestAppRedrawsALineTheCommandRedraws(t *testing.T) {
 	m, _ := anApp(t, map[string]string{allowLine: `printf 'before\n10%%\r50%%\r100%%\nafter\n'`})
 
-	m, _ = drive(m, append(allowing(), enter)...)
+	m, _ = drive(allowing(t, m), enter)
 
 	var trimmed []string
 	// Take every line stripped of the padding the pane fills it to the width with
@@ -459,7 +461,7 @@ func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
 	}
 	m, _ = settle(m, m.Init())
-	m, _ = drive(m, keys("feat", enter, right)...)
+	m, _ = drive(chosen(t, m, "feature"), right)
 
 	waiting := stripped(m.View().Content)
 	ready = true
@@ -644,7 +646,8 @@ func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
 	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
-	m, _ = drive(m, append(msgs, keys("fir", enter, enter)...)...)
+	m, _ = drive(m, msgs...)
+	m, _ = drive(chosen(t, m, "firewall"), enter)
 	return m
 }
 
@@ -704,7 +707,7 @@ func TestAppShowsTheResultsARunnerPlaysBack(t *testing.T) {
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 
-	m, _ = drive(m, append(allowing(), enter)...)
+	m, _ = drive(allowing(t, m), enter)
 
 	view := stripped(m.View().Content)
 	// Require the recorded output and the success it ended in

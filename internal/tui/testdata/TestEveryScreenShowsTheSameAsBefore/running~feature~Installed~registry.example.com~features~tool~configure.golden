@@ -4,9 +4,6 @@ home / feature / Installed / tool / Configure options
 
 Changes apply on the next rebuild.
 
-╭────────────────────────────────────────────────────────────────────────────╮
-│ ⌕ Search…                                                                  │
-╰────────────────────────────────────────────────────────────────────────────╯
   OPTION    VALUE   DEFAULT
 ❯ debug     none    false
     Log every step
@@ -21,4 +18,7 @@ Changes apply on the next rebuild.
 
 
 
-↑/↓ move · / search · enter select · esc back
+
+
+
+↑/↓ move · enter select · esc back

@@ -111,6 +111,13 @@ func moveTo(m model, value string) (model, bool) {
 	return m, true
 }
 
+// chosen moves the cursor onto the row with the value and takes it with Enter, the way a user picks a row.
+func chosen(t *testing.T, m model, value string) model {
+	t.Helper()
+	m, _ = drive(to(t, m, value), enter)
+	return m
+}
+
 // abs is the distance of a number from zero.
 func abs(n int) int {
 	return max(n, -n)

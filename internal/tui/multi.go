@@ -9,7 +9,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
-// multi takes any number of a question's options, filtered as the user types and marked with Space.
+// multi takes any number of a question's options, filtered as the user types where the list needs search, and marked
+// with Space.
 type multi struct {
 	q menu.Question
 	list
@@ -54,7 +55,7 @@ func (m multi) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	case "space":
 		m.toggle()
 	default:
-		m.move(k.String(), k.Text, m.q.Filterable)
+		m.move(k.String(), k.Text, m.searchable())
 	}
 	return m, result{}, nil
 }
@@ -90,7 +91,7 @@ func (m multi) above(_ int) []string {
 // Keys are the keys of a multi-select.
 func (m multi) Keys() []key.Binding {
 	// Name typing to search where the list takes it
-	if m.q.Filterable {
+	if m.searchable() {
 		return []key.Binding{keyMove, keyToggle, keyType, keySelect, keyBack}
 	}
 	return []key.Binding{keyMove, keyToggle, keySelect, keyBack}
