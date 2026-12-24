@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / example.org / Change ports
+home / firewall / Allowed / example.org / Change ports
 
 Which ports?
 Ports from 1 to 65535, separated by commas.

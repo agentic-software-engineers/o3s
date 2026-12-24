@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
@@ -115,5 +116,17 @@ func TestAPathNamesTheRowTheHomeLacks(t *testing.T) {
 	// Require the row named
 	if !errors.Is(err, menu.ErrNoRow) || !strings.Contains(err.Error(), "<secret>") {
 		t.Errorf("Replay(a secret's detail without secrets) = %v, want %v naming <secret>", err, menu.ErrNoRow)
+	}
+}
+
+// A path through a view's tab takes the first row of that tab, so a binding's row leads to the host that binds it.
+func TestAPathTakesTheRowOfItsTab(t *testing.T) {
+	path := menu.Answers{{Key: "do", Values: []string{"firewall"}}, {Key: "view", Values: []string{"Secrets", "<host>"}}}
+
+	a, err := menu.Replay(full(), path)
+
+	// Require the host that binds the secret
+	if err != nil || len(a) != 2 || a[1].Values[1] != fixture.Subdomain {
+		t.Errorf("Replay(a binding's row) = %v, %v, want the row of %s", a, err, fixture.Subdomain)
 	}
 }

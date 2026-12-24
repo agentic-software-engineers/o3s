@@ -62,8 +62,9 @@ type Options struct {
 	Roots *x509.CertPool
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker string
-	// Secrets hands back the secret an allowlist entry carries and where, and reports whether the entry carries one.
-	Secrets func(rule string) (Secret, bool)
+	// Secrets hands back the secrets an allowlist entry binds, with where each goes and the rules it keeps to, and none
+	// for an entry that binds none.
+	Secrets func(rule string) []Secret
 }
 
 // Proxy serves the cage's connections one by one, as the relay hands them over.
@@ -80,7 +81,7 @@ type Proxy struct {
 	srv       *http.Server
 	fwd       *httputil.ReverseProxy
 	marker    string
-	secrets   func(rule string) (Secret, bool)
+	secrets   func(rule string) []Secret
 	certs     *certs
 	secure    *http.Transport
 	upgrade   *http.Transport
@@ -202,7 +203,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	// Open the traffic of a host whose entry carries a secret the proxy swaps in, once its addresses lead outward, apart
 	// from a source whose client turned the proxy's certificate for the host down
-	if sec, ok := p.secretOf(rule); ok && !p.declined.has(source, host) {
+	if len(p.secretsOf(rule)) > 0 && !p.declined.has(source, host) {
 		// Turn away a host whose addresses lead inward or stay unknown
 		if _, err := p.outward(r.Context(), host, rule); err != nil {
 			p.audit.Connect(source, "tcp", host, port, "", failed(rule, err))
@@ -210,7 +211,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.audit.Connect(source, "tcp", host, port, "", audit.Listed(rule, true))
-		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source}, sec)
+		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source})
 		return
 	}
 	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port), rule)

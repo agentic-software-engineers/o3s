@@ -72,12 +72,12 @@ type optionSpec struct {
 	Description string   `json:"description"`
 }
 
-// Host is a host a feature needs, with the secret the proxy injects there.
+// Host is a host a feature needs, with the secrets the proxy injects there.
 type Host struct {
-	Name   string   `json:"name"`
-	Ports  []int    `json:"ports"`
-	Secret string   `json:"secret"`
-	Inject []string `json:"inject"`
+	Name  string `json:"name"`
+	Ports []int  `json:"ports"`
+	// Secrets are the secrets the proxy injects for the host, each bound with the rules it travels under.
+	Secrets []config.Binding `json:"secrets"`
 	// Build marks a host the feature needs while it builds the cage's image, as its build list names it.
 	Build bool `json:"-"`
 }
@@ -89,7 +89,7 @@ func (h Host) Change() config.Change {
 	if h.Build {
 		phase = config.Build
 	}
-	return config.Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject, Phase: phase}
+	return config.Change{Name: h.Name, Ports: h.Ports, Secrets: h.Secrets, Phase: phase}
 }
 
 // Env is a variable a feature sets for every process in the cage.

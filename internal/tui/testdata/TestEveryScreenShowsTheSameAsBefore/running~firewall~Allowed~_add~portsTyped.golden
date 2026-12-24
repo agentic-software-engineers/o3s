@@ -1,6 +1,6 @@
 
 ~/o3s
-…/ firewall / Allow a host / new.example.net *.example.org
+… / Allowed / Allow a host / new.example.net *.example.org
 
 Which ports?
 Ports from 1 to 65535, separated by commas.

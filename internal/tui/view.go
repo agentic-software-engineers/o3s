@@ -110,12 +110,11 @@ func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	// Follow the key the user pressed
 	switch k.String() {
 	case "esc":
-		// Clear a search the user left, else step back
-		if l.filter != "" {
-			l.filter, l.cursor = "", 0
-			return v, result{}, nil
+		// Step back where Esc steps back, else clear the search the user left
+		if v.Escape() == back {
+			return v, result{outcome: back}, nil
 		}
-		return v, result{outcome: back}, nil
+		l.filter, l.cursor = "", 0
 	case "left", "shift+tab":
 		v.tab = (v.tab + len(v.q.Tabs) - 1) % max(len(v.q.Tabs), 1)
 	case "right", "tab":
@@ -288,4 +287,15 @@ func (v view) Keys() []key.Binding {
 		keys = append(keys, keySelect)
 	}
 	return append(keys, keyBack)
+}
+
+// Escape steps back once the view is at rest, and otherwise puts a held row back, stops the search, or clears the
+// search the user left.
+func (v view) Escape() outcome {
+	_, l := v.current()
+	// Step back where no held row, open search or filter takes Esc first
+	if l.before == nil && !v.searching && l.filter == "" {
+		return back
+	}
+	return open
 }

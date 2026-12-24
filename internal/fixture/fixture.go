@@ -239,6 +239,46 @@ const (
 	Marker = "o3s-00112233445566778899aabbccddeeff"
 )
 
+// The rules a secret's binding carries.
+const (
+	// Method is a method a binding lets through.
+	Method = "GET"
+	// OtherMethod is a method outside Method's binding.
+	OtherMethod = "POST"
+	// PathGlob is a binding's path glob that reaches across segments.
+	PathGlob = "/v4/**"
+	// SegmentGlob is a binding's path glob that holds a wildcard within one segment.
+	SegmentGlob = "/v4/*/records"
+	// BrokenGlob is a path glob that holds ** beside other characters in one segment.
+	BrokenGlob = "/v4/a**"
+	// InsidePath is a path PathGlob and SegmentGlob both hold.
+	InsidePath = "/v4/zones/records"
+	// OutsidePath is a path outside PathGlob.
+	OutsidePath = "/v3/zones"
+	// EmptySegmentPath is a path whose segment SegmentGlob's wildcard leaves empty.
+	EmptySegmentPath = "/v4//records"
+	// EncodedSlashPath is a path that hides a slash inside the segment SegmentGlob's wildcard takes.
+	EncodedSlashPath = "/v4/zones%2Fone/records"
+	// EncodedBackslashPath is a path that hides a backslash inside the segment SegmentGlob's wildcard takes.
+	EncodedBackslashPath = "/v4/zones%5Cone/records"
+	// HeaderName is the one header a binding swaps its secret in.
+	HeaderName = "Authorization"
+	// HeaderSite is the inject site that swaps a secret in HeaderName alone.
+	HeaderSite = "header:Authorization"
+	// OtherHeaderName is a header outside HeaderName's binding.
+	OtherHeaderName = "X-Api-Key"
+	// ThirdHeaderName is a third header a binding names.
+	ThirdHeaderName = "X-Api-Token"
+	// Helper is a credential helper a binding names.
+	Helper = "git"
+	// OtherHelper is a second credential helper.
+	OtherHelper = "docker"
+	// HelperUser is a name a helper answers beside the marker.
+	HelperUser = "__token__"
+	// UnknownHelper is a helper o3s lacks.
+	UnknownHelper = "shell"
+)
+
 // What waits in the approval queue for the user's answer.
 const (
 	// ApprovalID is the ID the queue gives its first entry.
@@ -522,6 +562,24 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"METHOD":                     Method,
+		"OTHER_METHOD":               OtherMethod,
+		"PATH_GLOB":                  PathGlob,
+		"SEGMENT_GLOB":               SegmentGlob,
+		"INSIDE_PATH":                InsidePath,
+		"OUTSIDE_PATH":               OutsidePath,
+		"EMPTY_SEGMENT_PATH":         EmptySegmentPath,
+		"ENCODED_SLASH_PATH":         EncodedSlashPath,
+		"ENCODED_BACKSLASH_PATH":     EncodedBackslashPath,
+		"HEADER_NAME":                HeaderName,
+		"HEADER_SITE":                HeaderSite,
+		"BROKEN_GLOB":                BrokenGlob,
+		"OTHER_HEADER_NAME":          OtherHeaderName,
+		"THIRD_HEADER_NAME":          ThirdHeaderName,
+		"HELPER":                     Helper,
+		"OTHER_HELPER":               OtherHelper,
+		"UNKNOWN_HELPER":             UnknownHelper,
+		"HELPER_USER":                HelperUser,
 		"APPROVAL_ID":                ApprovalID,
 		"OTHER_APPROVAL_ID":          OtherApprovalID,
 		"THIRD_APPROVAL_ID":          ThirdApprovalID,

@@ -1,0 +1,24 @@
+
+~/o3s
+… / firewall / Allowed / api.example.com / Set an end time
+
+Change api.example.com?
+The cage reaches the host this way from its next request.
+
+  Host     api.example.com
+  Closes   in 8 hours
+
+❯ Apply    changes the host in the firewall
+
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a apply · esc back

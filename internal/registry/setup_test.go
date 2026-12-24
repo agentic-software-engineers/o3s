@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
@@ -45,7 +46,7 @@ func TestResolveWorksOutWhatAFeatureSetsUp(t *testing.T) {
 			{Name: "version", Type: "string", Default: fixture.FloatingTag, Proposals: []string{fixture.FloatingTag, "lts"}, Description: "Which release to install"},
 		},
 		Hosts: []registry.Host{
-			{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}},
+			{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Helper: []string{fixture.Helper}}}},
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
 		},
 		Env: []registry.Env{{Name: "EXAMPLE_HOME", Value: dir}},

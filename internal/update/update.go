@@ -201,7 +201,7 @@ func sameHosts(a, b []config.Host) bool {
 		for i, h := range hs {
 			build := slices.Sorted(slices.Values(h.NeededBy.Build))
 			run := slices.Sorted(slices.Values(h.NeededBy.Run))
-			out[i] = fmt.Sprint(h.Name, h.Ports, h.Secret, h.Inject, build, run)
+			out[i] = fmt.Sprint(h.Name, h.Ports, h.Secrets, build, run)
 		}
 		slices.Sort(out)
 		return out

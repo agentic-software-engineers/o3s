@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / example.com / Change ports
+home / firewall / Allowed / example.com / Change ports
 
 Which ports?
   1. 443   recommended    HTTPS

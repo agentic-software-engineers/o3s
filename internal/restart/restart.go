@@ -80,7 +80,7 @@ func RemoveContainer(ctx context.Context, id string) error {
 	return err
 }
 
-// OOMKilled names a container the kernel's out-of-memory killer ended, as the engine and OpenShell name it.
+// OOMKilled names a container the kernel's out-of-memory killer ended, as the container engine's state names it.
 const OOMKilled = "OOMKilled"
 
 // State is the part of a container's state the engine reports that tells how it ended.

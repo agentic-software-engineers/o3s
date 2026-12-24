@@ -105,12 +105,28 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		"digits leading a name":  {Name: "1example.com"},
 		"port zero":              {Name: fixture.Host, Ports: []int{0}},
 		"port past the range":    {Name: fixture.Host, Ports: []int{65536}},
-		"lowercase secret":       {Name: fixture.Subdomain, Secret: "example_token"},
-		"unknown inject site":    {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cookie"}},
-		"inject with a secret":   {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"header", "body"}},
-		"inject alone":           {Name: fixture.Subdomain, Inject: []string{"header"}},
-		"cert as the secret":     {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cert"}},
-		"cert beside a site":     {Name: fixture.Subdomain, Secret: fixture.Secret, Inject: []string{"cert", "header"}},
+		"lowercase secret":       {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: "example_token"}}},
+		"unknown inject site":    {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cookie"}}}},
+		"inject with a secret":   {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header", "body"}}}},
+		"inject alone":           {Name: fixture.Subdomain, Secrets: []config.Binding{{Inject: []string{"header"}}}},
+		"header by its name":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}}}},
+		"header name with space": {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header:Api Key"}}}},
+		"methods":                {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Methods: []string{fixture.Method, fixture.OtherMethod}}}},
+		"method with a space":    {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Methods: []string{"GET POST"}}}},
+		"path globs":             {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{fixture.PathGlob, fixture.SegmentGlob}}}},
+		"path outside the root":  {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{"v4/**"}}}},
+		"path with a query":      {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{fixture.InsidePath + "?page=1"}}}},
+		"double star in segment": {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{fixture.BrokenGlob}}}},
+		"helpers":                {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Helper: []string{fixture.Helper, fixture.OtherHelper}}}},
+		"unknown helper":         {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Helper: []string{fixture.UnknownHelper}}}},
+		"username":               {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Username: fixture.HelperUser}}},
+		"username with a colon":  {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Username: "user:name"}}},
+		"binding end":            {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Expires: fixture.InAnHourText}}},
+		"binding end malformed":  {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Expires: "tomorrow"}}},
+		"cert as the secret":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}}}},
+		"cert beside a site":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert", "header"}}}},
+		"binding ports":          {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{fixture.Port}}}},
+		"binding port zero":      {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{0}}}},
 	}
 	// Hand every change to o3s and to the schema
 	for name, ch := range changes {
@@ -122,13 +138,9 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 			if len(ch.Ports) > 0 {
 				host["ports"] = ch.Ports
 			}
-			// Carry the secret the change names
-			if ch.Secret != "" {
-				host["secret"] = ch.Secret
-			}
-			// Carry the inject sites the change names
-			if len(ch.Inject) > 0 {
-				host["inject"] = ch.Inject
+			// Carry the secrets the change binds
+			if len(ch.Secrets) > 0 {
+				host["secrets"] = ch.Secrets
 			}
 			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
 

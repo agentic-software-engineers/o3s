@@ -22,7 +22,10 @@ func anUnorderedConfig() config.Config {
 		Stores: []config.Store{{ID: fixture.AbsentStore}, {ID: fixture.Store}},
 		Hosts: []config.Host{
 			{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{
+				{Name: fixture.Secret, Inject: []string{"header", "body"}},
+				{Name: fixture.OtherSecret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Helper: []string{fixture.Helper}, Expires: fixture.InAnHourText},
+			}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
@@ -148,7 +151,10 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"by beside neededBy":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": ["user"], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
 		"by listed empty":            fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "by": []}]}`, fixture.Host, fixture.Port),
 		"host listed twice":          fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}, {"name": %[1]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.OtherPort),
-		"inject alone":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "inject": ["header"], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
+		"binding past its host":      fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "expires": %[4]q, "secrets": [{"name": %[3]q, "expires": %[5]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret, fixture.InAnHourText, fixture.InTwoHoursText),
+		"binding without a name":     fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"inject": ["header"]}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
+		"lowercase method":           fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q, "methods": ["get"]}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret),
+		"secret bound twice":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q}, {"name": %[3]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret),
 		"memory in bare bytes":       `{"stores": [], "hosts": [], "resources": {"memory": "2048"}}`,
 		"negative processors":        `{"stores": [], "hosts": [], "resources": {"cpus": -1}}`,
 		"neither phase":              fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {}}]}`, fixture.Host, fixture.Port),

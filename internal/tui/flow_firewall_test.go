@@ -27,5 +27,5 @@ func TestFlowFirewallNamesTheTypedHostInTheTrail(t *testing.T) {
 	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.NewHost, enter)...)
 
 	// Require the host in the trail above the ports
-	requireLines(t, m, "home / firewall / Allow a host / "+fixture.NewHost, "", "Which ports?")
+	requireLines(t, m, "home / firewall / Allowed / Allow a host / "+fixture.NewHost, "", "Which ports?")
 }

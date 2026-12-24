@@ -32,7 +32,7 @@ var aHome = Home{
 	Now:    fixture.Now,
 	Hosts: []config.Host{
 		{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
-		{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header", "body"}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+		{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header", "body"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.LongAgoText},
 		{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{fixture.Store + "/" + fixture.Feature, "user"}}},
 	},
@@ -270,7 +270,7 @@ func TestRemovingAHostNamesWhoKeepsItOpen(t *testing.T) {
 // Changing a host's secret starts at the secret it carries and the way it carries it, the client certificate
 // included.
 func TestChangingASecretStartsAtTheHostsWay(t *testing.T) {
-	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, Secret: fixture.OtherSecret, Inject: []string{config.Cert}})
+	h := aHomeWith(config.Host{Name: fixture.NewHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.OtherSecret, Inject: []string{config.Cert}}}})
 
 	asked, _ := walk(t, h, []string{"firewall"}, []string{"Allowed", fixture.NewHost}, []string{changeSecret}, []string{fixture.OtherSecret}, []string{config.Cert}, []string{yes})
 

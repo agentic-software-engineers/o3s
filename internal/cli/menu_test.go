@@ -30,7 +30,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 	secretsDir := t.TempDir()
 	t.Setenv("O3S_SECRETS_DIR", secretsDir)
 	settings := fmt.Sprintf(`{"$schema": "./.devcontainer/o3s.schema.json", "stores": [{"id": %q}], "hosts": [
-  {"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "neededBy": {"run": ["user"]}}
+  {"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": ["header"]}], "neededBy": {"run": ["user"]}}
 ]}`, fixture.Store, fixture.Host, fixture.Port, fixture.Secret)
 	// Stop when the settings stay unwritten
 	if err := os.WriteFile(filepath.Join(dir, "o3s.json"), []byte(settings), 0o600); err != nil {
@@ -144,7 +144,7 @@ func aStoreWithTheTool(t *testing.T) string {
 	}
 	t.Cleanup(r.Close)
 	tool := fmt.Sprintf(`{"id": %q, "version": %q, "customizations": {"o3s": {
-  "run": [{"name": %q, "ports": [%d], "secret": %q}],
+  "run": [{"name": %q, "ports": [%d], "secrets": [{"name": %q}]}],
   "env": [{"name": "EXAMPLE_MODE", "value": "strict"}]
 }}}`, fixture.Feature, fixture.Version, fixture.Host, fixture.Port, fixture.Secret)
 	// Stop when the store fails to publish
@@ -211,7 +211,7 @@ func TestMenuLookupShowsWhatLeavesWithAFeature(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Stop when the tool's host stays out
-	if err := c.Need(pkg, config.Change{Name: fixture.Host, Secret: fixture.Secret}); err != nil {
+	if err := c.Need(pkg, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}}); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	dc, err := devcontainer.Load(dir)

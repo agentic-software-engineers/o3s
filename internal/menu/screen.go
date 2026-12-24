@@ -203,7 +203,7 @@ func Replay(h Home, path Answers) (Answers, error) {
 			if !Choices(q) || !isPlaceholder(v) {
 				continue
 			}
-			row, ok := rowFor(q, w, v)
+			row, ok := rowFor(q, values[0], w, v)
 			// Name the row the home lacks
 			if !ok {
 				return nil, fmt.Errorf("%w: %s for %s", ErrNoRow, v, q.Key)
@@ -220,12 +220,16 @@ func isPlaceholder(v string) bool {
 	return len(v) > 2 && strings.HasPrefix(v, "<") && strings.HasSuffix(v, ">")
 }
 
-// rowFor is the first choice of the question that stands as the placeholder on the home.
-func rowFor(q Question, w Words, placeholder string) (string, bool) {
+// rowFor is the first choice of the question that stands as the placeholder on the home, on a view the first row of
+// the tab the answer names.
+func rowFor(q Question, tab string, w Words, placeholder string) (string, bool) {
 	options := slices.Clone(q.Options)
-	// Take the rows of every tab
+	// Take the rows of the tab the answer picks
 	for _, t := range q.Tabs {
-		options = append(options, t.Options...)
+		// Take the rows of the named tab alone
+		if t.Name == tab {
+			options = append(options, t.Options...)
+		}
 	}
 	// Take the first row that stands as the placeholder
 	for _, o := range options {
