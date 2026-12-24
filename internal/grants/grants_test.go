@@ -49,9 +49,9 @@ func aKeep(t *testing.T) (*grants.Keep, *clock, string) {
 	return k, c, path
 }
 
-// anAnswer is a token endpoint's JSON answer with an access token, a refresh token and their life.
-func anAnswer(access, refresh string, life int) grants.Answer {
-	body, _ := json.Marshal(map[string]any{"access_token": access, "refresh_token": refresh, "expires_in": life, "token_type": "Bearer"})
+// anAnswer is a token endpoint's JSON answer with an access token and a refresh token, which last an hour.
+func anAnswer(access, refresh string) grants.Answer {
+	body, _ := json.Marshal(map[string]any{"access_token": access, "refresh_token": refresh, "expires_in": 3600, "token_type": "Bearer"})
 	return grants.Answer{Media: "application/json", Body: body}
 }
 
@@ -69,7 +69,7 @@ func fields(t *testing.T, body []byte) map[string]any {
 // aGrant signs in once, for an hour, and hands back the access and refresh stand-ins the cage holds.
 func aGrant(t *testing.T, k *grants.Keep) (string, string) {
 	t.Helper()
-	out, err := k.Grant(fixture.SignIn, grants.Exchange{ClientID: fixture.Feature}, anAnswer(fixture.SignedToken, fixture.PrefixedToken, 3600))
+	out, err := k.Grant(fixture.SignIn, grants.Exchange{ClientID: fixture.Feature}, anAnswer(fixture.SignedToken, fixture.PrefixedToken))
 	// Stop when the grant fails
 	if err != nil {
 		t.Fatalf("Setup: Grant() = %v", err)
@@ -82,7 +82,7 @@ func aGrant(t *testing.T, k *grants.Keep) (string, string) {
 func TestGrantHandsBackStandInsShapedLikeTheTokens(t *testing.T) {
 	k, _, _ := aKeep(t)
 
-	out, err := k.Grant(fixture.SignIn, grants.Exchange{}, anAnswer(fixture.SignedToken, fixture.PrefixedToken, 3600))
+	out, err := k.Grant(fixture.SignIn, grants.Exchange{}, anAnswer(fixture.SignedToken, fixture.PrefixedToken))
 
 	// Stop when the grant fails
 	if err != nil {
@@ -125,7 +125,7 @@ func TestResolveRefreshesADueTokenOnceForEveryRequest(t *testing.T) {
 	upstream := func(grants.Exchange, string) (grants.Answer, error) {
 		calls.Add(1)
 		time.Sleep(10 * time.Millisecond)
-		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken, 3600), nil
+		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	}
 
 	var wg sync.WaitGroup
@@ -152,7 +152,7 @@ func TestResolveRefreshesWithTheRealRefreshToken(t *testing.T) {
 
 	_, err := k.Resolve(fixture.SignIn, access, func(ex grants.Exchange, refresh string) (grants.Answer, error) {
 		asked, sent = ex, refresh
-		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken, 3600), nil
+		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	})
 
 	// Require the real refresh token and the client's id
@@ -168,7 +168,7 @@ func TestResolveWritesTheRotationBeforeTheTokenGoesOut(t *testing.T) {
 	c.move(time.Hour)
 
 	_, err := k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
-		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken, 3600), nil
+		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	})
 
 	data, _ := os.ReadFile(path)
@@ -185,7 +185,7 @@ func TestResolveRefreshesATokenPastItsEnd(t *testing.T) {
 	c.move(30 * 24 * time.Hour)
 
 	got, err := k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
-		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken, 3600), nil
+		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	})
 
 	// Require the new token
@@ -297,7 +297,7 @@ func TestGrantStandsInForTheTokensOfAForm(t *testing.T) {
 func TestNoteKeepsTheHashesOfTheTokensAlone(t *testing.T) {
 	k, c, path := aKeep(t)
 
-	err := k.Note(fixture.VerifiedSignIn, anAnswer(fixture.SignedToken, fixture.PrefixedToken, 3600))
+	err := k.Note(fixture.VerifiedSignIn, anAnswer(fixture.SignedToken, fixture.PrefixedToken))
 
 	data, _ := os.ReadFile(path)
 	held := k.Holds(fixture.VerifiedSignIn, fixture.SignedToken)
@@ -313,7 +313,7 @@ func TestNoteKeepsTheHashesOfTheTokensAlone(t *testing.T) {
 func TestPruneKeepsWhatEachModeAllows(t *testing.T) {
 	k, c, path := aKeep(t)
 	_, _ = aGrant(t, k)
-	_ = k.Note(fixture.VerifiedSignIn, anAnswer(fixture.SignedToken, fixture.PrefixedToken, 3600))
+	_ = k.Note(fixture.VerifiedSignIn, anAnswer(fixture.SignedToken, fixture.PrefixedToken))
 
 	err := k.Prune(map[string]grants.Mode{fixture.SignIn: grants.Passthrough, fixture.VerifiedSignIn: grants.Passthrough})
 
