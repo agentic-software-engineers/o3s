@@ -11,8 +11,8 @@
 #        at https://schema.ocsf.io/schema/<version>/classes/<class>?profiles=<profile>,<profile>.
 #        The server serves the route /schema/classes/:id (ocsf/ocsf-server,
 #        lib/schema_web/router.ex) and schema.ocsf.io puts each version's server under its
-#        version. The files follow OpenShell's crates/openshell-ocsf-validate/schemas/update.sh:
-#        each is v<version>/<class>@<profile>+<profile>.json with the profiles sorted, written
+#        version. Each file carries that route's parts in its name, as
+#        v<version>/<class>@<profile>+<profile>.json with the profiles sorted, and is written
 #        with sorted keys so a fetch shows changed content alone.
 #
 #        Fetches the files named, new ones included, or every file under v*/ when the call names
