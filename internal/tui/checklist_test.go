@@ -20,13 +20,14 @@ var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Which iso
 		{Name: "/dev/kvm", Says: "fix: join the kvm group", Err: errMissing},
 	}},
 	{Value: "process", Label: "Process", Detail: "Runs on this machine's kernel.", Needs: []need.Need{
-		{Name: "Docker Engine", Met: true, Says: "29.9.3"},
-		{Name: "Compose", Met: true, Says: "5.8.1"},
+		{Name: "Docker Engine", Software: true, Met: true, Says: "29.9.3"},
+		{Name: "Compose", Software: true, Met: true, Says: "5.8.1"},
 	}},
 }}
 
 // A checklist shows every option's needs below it, each on a row of its own with its name, what the machine has and
-// its state, or its state and what to do, and the line below the list says what the option under the cursor is.
+// its state, installed for a program and ready otherwise, or its state and what to do, and the line below the list says
+// what the option under the cursor is.
 func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 	tests := []struct {
 		name  string

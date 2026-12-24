@@ -44,8 +44,8 @@ func makingHome(t *testing.T, script string) model {
 	return m
 }
 
-// A step that starts marks every step before it done, turns as running beside its note, and leaves the steps after it
-// waiting, each state a symbol and its word after the step's name.
+// A step that starts marks every step before it done, turns as working beside its note, and leaves the steps after it
+// pending, each state a symbol and its word after the step's name.
 func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 	p := newProgress(making)
 
@@ -54,9 +54,9 @@ func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 	// Require the first step ticked off, the second turning with its note and the third waiting
 	want := "" +
 		"  Write the home's files   ✓ done\n" +
-		"  Make the VM              ⣾ running  its first start downloads its image and takes a few minutes\n" +
-		"  Start the host process   ! waiting"
-	if diff := cmp.Diff(want, stripped(strings.Join(p.rows("⣾ ", 100), "\n"))); diff != "" {
+		"  Make the VM              " + turningMark + " working  its first start downloads its image and takes a few minutes\n" +
+		"  Start the host process   · pending"
+	if diff := cmp.Diff(want, stripped(strings.Join(p.rows(100), "\n"))); diff != "" {
 		t.Errorf("rows differ (-want +got):\n%s", diff)
 	}
 }
@@ -85,11 +85,11 @@ func TestEnterRunsTheNextStepOfACommandInSteps(t *testing.T) {
 	requireLines(t, m, "ran cage ide")
 }
 
-// A command in steps that fails marks the step it failed at as failed, leaves the steps after it waiting, and shows its output
+// A command in steps that fails marks the step it failed at as failed, leaves the steps after it pending, and shows its output
 // below them.
 func TestACommandInStepsThatFailsMarksTheStepItFailedAt(t *testing.T) {
 	m := makingHome(t, stepsScript("3", menu.StepFiles, menu.StepVM))
 
 	// Require the step it failed at marked, the next one waiting, and the output below them
-	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✗ failed", "  Start the host process   ! waiting", "", fixture.Message)
+	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✗ failed", "  Start the host process   · pending", "", fixture.Message)
 }

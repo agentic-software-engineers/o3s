@@ -60,8 +60,8 @@ var (
 	serviceManager = need.Need{Name: "Service manager", Met: true, Says: "your service manager answers"}
 	vmNeeds        = []need.Need{{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}, serviceManager}
 	processNeeds   = []need.Need{
-		{Name: "Docker Engine", Met: true, Says: "29.9.3"},
-		{Name: "Compose", Met: true, Says: "5.8.1"},
+		{Name: "Docker Engine", Software: true, Met: true, Says: "29.9.3"},
+		{Name: "Compose", Software: true, Met: true, Says: "5.8.1"},
 		{Name: "Confinement", Met: true, Says: "runc with AppArmor"},
 		serviceManager,
 	}
@@ -74,8 +74,8 @@ var (
 		{Name: "Service manager", Says: "needs the user's service manager: install o3s on Linux, macOS or Windows", Err: errAway},
 	}
 	awayProcessNeeds = []need.Need{
-		{Name: "Docker Engine", Says: "needs Docker Engine: install o3s on a machine with Docker", Err: errAway},
-		{Name: "Compose", Says: "needs Compose: install o3s on a machine with Docker", Err: errAway},
+		{Name: "Docker Engine", Software: true, Says: "needs Docker Engine: install o3s on a machine with Docker", Err: errAway},
+		{Name: "Compose", Software: true, Says: "needs Compose: install o3s on a machine with Docker", Err: errAway},
 		{Name: "Confinement", Says: "needs AppArmor or Sysbox: install o3s on a machine with Docker", Err: errAway},
 		{Name: "Service manager", Says: "needs the user's service manager: install o3s on a machine with Docker", Err: errAway},
 	}

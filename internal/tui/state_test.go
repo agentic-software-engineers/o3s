@@ -101,3 +101,23 @@ func TestAScreenThatLoadsKeepsTheSpinnerTurning(t *testing.T) {
 		t.Errorf("spinner stopped on a loading screen")
 	}
 }
+
+// A step in progress turns in the accent beside its own word, apart from a part of the stack that runs.
+func TestAStepInProgressTurnsBesideItsWord(t *testing.T) {
+	shown := stripped(stateView(status.Working))
+
+	// Require the spinner's place, then the word
+	if want := turningMark + " working"; shown != want {
+		t.Errorf("stateView(working) = %q, want %q", shown, want)
+	}
+}
+
+// A step yet to start shows as pending, dimmed apart from a secret that waits for its value.
+func TestAStepYetToStartShowsAsPending(t *testing.T) {
+	shown := stripped(stateView(status.Pending))
+
+	// Require the dot, then the word
+	if shown != "· pending" {
+		t.Errorf("stateView(pending) = %q, want %q", shown, "· pending")
+	}
+}
