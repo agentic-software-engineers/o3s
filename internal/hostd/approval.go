@@ -44,9 +44,9 @@ func handleApprovals(mux *http.ServeMux, version string, q *approval.Queue) {
 		// Read the user's own span where they gave one
 		if g.For != "" {
 			d, err := time.ParseDuration(g.For)
-			// Turn away a span that fails to read
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
+			// Turn away a span that fails to read, or one of zero or below
+			if err != nil || d <= 0 {
+				http.Error(w, fmt.Sprintf("invalid span %q, want a duration above zero", g.For), http.StatusBadRequest)
 				return
 			}
 			span = d
@@ -97,7 +97,7 @@ func Approvals(ctx context.Context, path string) ([]approval.Entry, error) {
 func Allow(ctx context.Context, path, id string, span time.Duration) (approval.Entry, error) {
 	var g grant
 	// Send the user's own span where they gave one
-	if span > 0 {
+	if span != 0 {
 		g.For = span.String()
 	}
 	body, _ := json.Marshal(g)

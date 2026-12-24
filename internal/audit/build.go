@@ -207,8 +207,8 @@ func lifecycle(activity int, version string) Event {
 // grantee is the side every approval grants to.
 const grantee = "cage"
 
-// answer is the event of the user's answer to an approval, or of the timeout that denied it: the privilege it opens
-// assigned to the cage for its span, or turned away.
+// answer is the event of the user's answer to an approval, or of the timeout or cancel that denied it, which its status
+// detail names: the privilege it opens assigned to the cage for its span, or turned away.
 func answer(e approval.Entry) Event {
 	out := Event{
 		ActivityID:  activityAssign,
@@ -218,7 +218,9 @@ func answer(e approval.Entry) Event {
 		User:        &User{Name: grantee},
 		Privileges:  []string{string(e.Kind()) + " " + e.Opens()},
 		Session:     &Session{UID: e.ID, CreatedTime: e.Asked.UnixMilli()},
-		Unmapped:    &Unmapped{Approval: approved(e)},
+		// StatusDetail names how the entry settled: by the user, its timeout, or its producer's cancel.
+		StatusDetail: string(e.By),
+		Unmapped:     &Unmapped{Approval: approved(e)},
 	}
 	out.Metadata.Profiles = []string{profileSecurityControl}
 	out.ActionID, out.DispositionID, out.SeverityID = actionAllowed, dispositionAllowed, severityInformation
