@@ -105,6 +105,7 @@ func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
 	q, _ := Next(aHome, nil)
 
 	want := []Option{
+		{Value: "approval", Note: "what waits for your answer · 0 pending"},
 		{Value: "cage", Note: "VM, stack and cage", State: status.Running},
 		{Value: "feature", Note: "tools in the cage · 0 installed"},
 		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
