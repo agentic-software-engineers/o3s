@@ -660,7 +660,7 @@ func TestACellReadsPlainAsItsValueThenItsWord(t *testing.T) {
 
 // aVMHome is a home whose stack runs in its VM, the VM in the state given, its files kept on this machine.
 func aVMHome(state vmstate.State) Home {
-	return Home{Dir: aHome.Dir, Exists: true, VM: state, Stack: []Fact{{Label: "VM", State: state.Word()}}, Lookup: fakeLookup{}}
+	return Home{Dir: aHome.Dir, Name: fixture.HomeName, Exists: true, VM: state, Stack: []Fact{{Label: "VM", State: state.Word()}}, Lookup: fakeLookup{}}
 }
 
 // Every cage dialog ends in its command: the start, the stop, and the removal once confirmed, a shell in a running VM
@@ -676,6 +676,11 @@ func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {shell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
 		{"stopping the VM", [][]string{{"cage"}, {stop}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "stop"}}}},
 	}.check(t, aVMHome(vmstate.Running))
+
+	// Check the removal of a home whose VM holds the projects, which takes the home's name typed back
+	dialogs{
+		{"removing the VM", [][]string{{"cage"}, {remove}, {yes, fixture.HomeName}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
+	}.check(t, aVMHome(vmstate.Stopped))
 
 	// Check the dialogs of a home whose VM is yet to finish
 	dialogs{
@@ -714,13 +719,78 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 	}
 }
 
+// A removal that loses data asks for the name of what goes typed back, the VM's projects with the home's name, and a
+// removal that loses nothing takes its action alone.
+func TestARemovalThatLosesDataAsksForTheNameTypedBack(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"the cage of a home in its VM", aVMHome(vmstate.Stopped), fixture.HomeName},
+		{"the cage of a home on this machine", aHome, ""},
+	}
+	// Check every home
+	for _, tt := range tests {
+		asked, _ := walk(t, tt.h, []string{"cage"}, []string{remove}, []string{yes, tt.want})
+
+		// Require the name typed back where the removal loses data, and none where it loses nothing
+		if got := asked[2].Action.Typed; got != tt.want {
+			t.Errorf("%s: typed = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// A removal takes its action alone where it loses nothing, and the name typed back besides where it loses data.
+func TestARemovalRunsOnItsActionAndTheNameItLoses(t *testing.T) {
+	tests := []struct {
+		name   string
+		review []string
+		lost   string
+		want   bool
+	}{
+		{"a removal that loses nothing, taken", []string{yes}, "", true},
+		{"a removal that loses nothing, left", nil, "", false},
+		{"a removal that loses data, taken with the name", []string{yes, fixture.HomeName}, fixture.HomeName, true},
+		{"a removal that loses data, taken alone", []string{yes}, fixture.HomeName, false},
+		{"a removal that loses data, taken with another name", []string{yes, fixture.OtherHomeName}, fixture.HomeName, false},
+	}
+	// Check every removal
+	for _, tt := range tests {
+		var a Answers
+		// Take the review where the user answered it
+		if tt.review != nil {
+			a = a.With(ReviewKey, tt.review)
+		}
+
+		// Require the removal taken as the name it loses says
+		if got := removes(a, tt.lost); got != tt.want {
+			t.Errorf("%s: removes = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// A removal that loses data holds its command until the name typed back matches.
+func TestARemovalThatLosesDataHoldsUntilTheNameMatches(t *testing.T) {
+	h := aVMHome(vmstate.Stopped)
+	// Check the action alone and a name that differs
+	for _, typed := range [][]string{{yes}, {yes, fixture.OtherHomeName}} {
+		a := Answers{}.With("do", []string{"cage"}).With("action", []string{remove}).With(ReviewKey, typed)
+
+		// Require no command
+		if got := Plan(h, a); got != nil {
+			t.Errorf("plan with %v = %v, want none", typed, got)
+		}
+	}
+}
+
 // Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,
 // the projects among them. The removal names the VM's disks and the home's files.
 func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	h := aVMHome(vmstate.Running)
 
 	q, _ := Next(h, nil)
-	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{yes})
+	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{yes, fixture.HomeName})
 
 	var got []string
 	// Take every group offered

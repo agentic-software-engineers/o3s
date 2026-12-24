@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// aseGrid is the ASE mark as a grid of dots, a '#' for each dot and a '.' for each gap, the one source the wordmark
-// draws from.
+// aseGrid is the ASE mark's grid of dots, a '#' for each dot and a '.' for each gap, kept identical to artwork's
+// brand/ase/logo/lettering/grid.txt. The wordmark draws its braille from it.
 //
 //go:embed ase-grid.txt
 var aseGrid string

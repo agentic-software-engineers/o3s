@@ -75,7 +75,7 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 		return ask(a, review("Set the value of "+name+"?", "The proxy injects the value wherever a host carries the secret.", rows, Action{Verb: "Set", Note: "stores the value"}))
 	case remove:
 		rows := []Row{{Label: "Secret", Value: name}, {Label: "Hosts", Value: words.Or(words.JoinAnd(carrying(h, name)), none)}}
-		return ask(a, review("Remove the value of "+name+"?", "The proxy stops injecting it, and the hosts that carry it go without.", rows, Action{Verb: "Remove", Note: "deletes the value"}))
+		return ask(a, removal("Remove the value of "+name+"?", "The proxy stops injecting it, and the hosts that carry it go without.", rows, "deletes the value", ""))
 	}
 	return Question{}, true
 }
@@ -135,8 +135,13 @@ func secretPlan(a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal on the check every removal shares
+	if a.get("action") == remove {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user steps back
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	value := a.get("value")

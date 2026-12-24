@@ -220,8 +220,13 @@ func firewallPlan(_ Home, a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
+	if picked[0] == prune || a.get("action") == remove {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user declines
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	var cmds []Command
@@ -377,7 +382,7 @@ func removeReview(h Home, name string) Question {
 	if host.Secret != "" {
 		rows = append(rows, Row{Label: "Secret", Value: host.Secret + " stops being injected"})
 	}
-	return review("Remove "+name+"?", about, rows, Action{Verb: "Remove", Note: "takes the host off the firewall"})
+	return removal("Remove "+name+"?", about, rows, "takes the host off the firewall", "")
 }
 
 // pruneReview names every expired host the prune removes and when it expired.
@@ -387,7 +392,7 @@ func pruneReview(h Home) Question {
 	for _, host := range expiredHosts(h) {
 		rows = append(rows, Row{Label: "Host", Value: host.Name + ", expired " + config.ClosesAt(host.Expires, h.Now)})
 	}
-	return review("Remove the expired hosts?", "The cage stops reaching them.", rows, Action{Verb: "Remove", Note: "takes " + words.Count(len(rows), "expired host", "expired hosts") + " off the firewall"})
+	return removal("Remove the expired hosts?", "The cage stops reaching them.", rows, "takes "+words.Count(len(rows), "expired host", "expired hosts")+" off the firewall", "")
 }
 
 // expiredHosts lists the hosts whose end time has come.

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -301,5 +302,25 @@ func TestFlowReviewKeepsARowItNeverAskedOnEsc(t *testing.T) {
 	// Require the review on the row with the answers as they were
 	if m.q.Kind != menu.Review || len(m.answers) != before || !strings.HasPrefix(stripped(m.field.View(usualWidth, paneLines)), "  Host") {
 		t.Errorf("screen %q with %d answers, want the review with %d", m.q.Key, len(m.answers), before)
+	}
+}
+
+// A row edited after the dialog went past its question keeps its answer where the user then changes an earlier row,
+// so the review comes back with both edits.
+func TestFlowReviewKeepsAnEditedRowFromAChangedEarlierRow(t *testing.T) {
+	m := onUnaskedRow(t)
+	closes := m.q.Rows[len(m.q.Rows)-1]
+	m, _ = drive(m, append([]tea.Msg{enter}, typed("1")...)...)
+	// Draw the review with the row again, as a menu that shows it on every review would
+	m.q.Rows = append(m.q.Rows, closes)
+	m.field = newReview(m.q)
+
+	m, _ = drive(m, up, up, enter)
+	m, _ = drive(m, typed("2")...)
+
+	// Require the review again with the time the user picked kept
+	got := slices.IndexFunc(m.answers, func(a menu.Answer) bool { return a.Key == "for" })
+	if m.q.Kind != menu.Review || got < 0 || m.answers[got].Values[0] != "1h" {
+		t.Errorf("screen %q after answers %v, want the review with the time kept", m.q.Key, m.answers)
 	}
 }

@@ -166,7 +166,7 @@ func installedDialog(h Home, a Answers, pkg string) (Question, bool) {
 			return Question{}, true
 		}
 		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, leaveRows(rm)...)
-		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage"}))
+		return ask(a, removal("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, "takes the feature out of the cage", ""))
 	}
 	return Question{}, true
 }
@@ -287,7 +287,7 @@ func storeDialog(h Home, a Answers, picked []string) (Question, bool) {
 	// Review the removal, the features installed from the store staying
 	if a.get("action") == remove {
 		rows := append([]Row{{Label: "Store", Value: picked[0]}}, storeRows(h, picked[0])...)
-		return ask(a, review("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, Action{Verb: "Remove", Note: "takes the store off the home"}))
+		return ask(a, removal("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, "takes the store off the home", ""))
 	}
 	return Question{}, true
 }
@@ -313,12 +313,18 @@ func featurePlan(h Home, a Answers) []Command {
 	if tab == installedTab && picked[0] == Order && len(picked) > 1 {
 		return orderPlan(h, picked[2:])
 	}
+	added, removed := changes(h, picked)
 	// Stay idle where the marks leave the features as they are
-	if added, removed := changes(h, picked); tab == discoverTab && len(added) == 0 && len(removed) == 0 {
+	if tab == discoverTab && len(added) == 0 && len(removed) == 0 {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
+	if a.get("action") == remove || tab == discoverTab && len(added) == 0 {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user steps back
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	// Add the store the user typed

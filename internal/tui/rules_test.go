@@ -210,8 +210,9 @@ var reviewHints = regexp.MustCompile(`^(↑/↓ move · )?(enter edit · )?(\S+)
 // escOnly are the hints of a review that waits for the name typed back: Esc alone.
 var escOnly = regexp.MustCompile(`^esc (back|quit)$`)
 
-// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, and
-// a review whose hints name other keys than moving, editing, its action by its verb, and Esc.
+// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, a
+// removal with a row the user edits, and a review whose hints name other keys than moving, editing, its action by its
+// verb, and Esc.
 func reviewBreaks(m model, lines []string) []string {
 	// Look at a screen that asks
 	if !asked(m) {
@@ -224,6 +225,10 @@ func reviewBreaks(m model, lines []string) []string {
 	// Look at the hints of a review
 	if m.q.Kind != menu.Review {
 		return nil
+	}
+	// Note a removal with a row the user edits, since a removal shows what goes as it stands
+	if m.q.Action.Verb == "Remove" && slices.ContainsFunc(m.q.Rows, func(r menu.Row) bool { return r.Edit != "" }) {
+		return []string{"removal edits a row: " + strings.Join(m.crumbs(), " / ")}
 	}
 	r, _ := m.field.(review)
 	// Note a removal that names a key beside Esc while the name typed back differs
