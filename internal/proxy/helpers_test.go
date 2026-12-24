@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/agentic-software-engineers/o3s/internal/broker"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // helperBasic is the Basic credential a tool sends with what o3s's credential helper hands it, its username and the
 // marker.
 func helperBasic(secret string) http.Header {
-	return http.Header{"Authorization": {"Basic " + base64.StdEncoding.EncodeToString([]byte(broker.Username+":"+secret))}}
+	return http.Header{"Authorization": {"Basic " + base64.StdEncoding.EncodeToString([]byte(config.DefaultUsername+":"+secret))}}
 }
 
 // The marker inside the Basic credential a helper hands out reaches the host as its secret on a method and path the

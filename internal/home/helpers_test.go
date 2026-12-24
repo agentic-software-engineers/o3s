@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
@@ -55,7 +56,7 @@ func TestTheCagesGitAsksO3sAlone(t *testing.T) {
 	for name, value := range assignments(t, "helpers.env") {
 		cmd.Env = append(cmd.Env, name+"="+value)
 	}
-	cmd.Stdin = strings.NewReader("protocol=https\nhost=" + fixture.Host + "\nusername=" + broker.Username + "\n\n")
+	cmd.Stdin = strings.NewReader("protocol=https\nhost=" + fixture.Host + "\nusername=" + config.DefaultUsername + "\n\n")
 
 	out, err := cmd.CombinedOutput()
 

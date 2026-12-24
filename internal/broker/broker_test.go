@@ -129,7 +129,7 @@ func TestGitAnswersABoundHostWithTheMarker(t *testing.T) {
 	got := git(t, b, "get", "protocol=https\nhost="+fixture.Host+"\npath="+fixture.Repo+".git\n\n")
 
 	// Require the username and the marker as the password
-	if want := "username=" + broker.Username + "\npassword=" + fixture.Marker + "\n"; got != want {
+	if want := "username=" + config.DefaultUsername + "\npassword=" + fixture.Marker + "\n"; got != want {
 		t.Errorf("git get = %q, want %q", got, want)
 	}
 }
@@ -194,7 +194,7 @@ func TestGitIgnoresEveryOtherAction(t *testing.T) {
 	b := broker.New(home(bound(fixture.Host, broker.Git)), fixture.Marker, fixture.Now)
 	// Try each action on its own
 	for _, action := range []string{"store", "erase", "capability", "unknown"} {
-		got := git(t, b, action, "protocol=https\nhost="+fixture.Host+"\nusername="+broker.Username+"\npassword="+fixture.SecretValue+"\n")
+		got := git(t, b, action, "protocol=https\nhost="+fixture.Host+"\nusername="+config.DefaultUsername+"\npassword="+fixture.SecretValue+"\n")
 
 		// Require no answer
 		if got != "" {
@@ -214,7 +214,7 @@ func TestDockerAnswersABoundRegistryWithTheMarker(t *testing.T) {
 
 		var got struct{ ServerURL, Username, Secret string }
 		// Require the server, the username and the marker as the secret
-		if jsonErr := json.Unmarshal(out.Bytes(), &got); err != nil || jsonErr != nil || got.ServerURL != server || got.Username != broker.Username || got.Secret != fixture.Marker {
+		if jsonErr := json.Unmarshal(out.Bytes(), &got); err != nil || jsonErr != nil || got.ServerURL != server || got.Username != config.DefaultUsername || got.Secret != fixture.Marker {
 			t.Errorf("docker get %s = %v, %q, want the marker for %s", server, err, out.String(), server)
 		}
 	}
@@ -246,7 +246,7 @@ func TestDockerAnswersNotFoundElsewhere(t *testing.T) {
 // docker's helper keeps nothing a store or an erase hands it, and lists the registries it answers.
 func TestDockerKeepsNothingAndListsItsRegistries(t *testing.T) {
 	b := broker.New(home(bound(fixture.Host, broker.Docker), bound(fixture.OtherHost, broker.Git)), fixture.Marker, fixture.Now)
-	store := `{"ServerURL":"` + fixture.Host + `","Username":"` + broker.Username + `","Secret":"` + fixture.SecretValue + `"}`
+	store := `{"ServerURL":"` + fixture.Host + `","Username":"` + config.DefaultUsername + `","Secret":"` + fixture.SecretValue + `"}`
 	var stored, erased, listed bytes.Buffer
 
 	storeErr := b.Docker("store", strings.NewReader(store), &stored)
@@ -259,7 +259,7 @@ func TestDockerKeepsNothingAndListsItsRegistries(t *testing.T) {
 		t.Errorf("docker store = %v, erase = %v, output %q, want both silent", storeErr, eraseErr, stored.String()+erased.String())
 	}
 	// Require the bound registry alone in the list
-	if err := json.Unmarshal(listed.Bytes(), &list); listErr != nil || err != nil || len(list) != 1 || list[fixture.Host] != broker.Username {
+	if err := json.Unmarshal(listed.Bytes(), &list); listErr != nil || err != nil || len(list) != 1 || list[fixture.Host] != config.DefaultUsername {
 		t.Errorf("docker list = %v, %q, want %s alone", listErr, listed.String(), fixture.Host)
 	}
 }
@@ -301,7 +301,7 @@ func TestNetrcCarriesTheMarkerForEachBoundIndex(t *testing.T) {
 	got := string(b.Netrc())
 
 	// Require the bound index host alone
-	if want := "machine " + fixture.Host + " login " + broker.Username + " password " + fixture.Marker + "\n"; got != want {
+	if want := "machine " + fixture.Host + " login " + config.DefaultUsername + " password " + fixture.Marker + "\n"; got != want {
 		t.Errorf("netrc = %q, want %q", got, want)
 	}
 }
@@ -353,7 +353,7 @@ func TestKeepRewritesTheFilesOnceABindingChanges(t *testing.T) {
 	mu.Unlock()
 
 	npmrc := eventually(t, filepath.Join(dir, broker.NpmrcFile), "")
-	netrc := eventually(t, filepath.Join(dir, broker.NetrcFile), "machine "+fixture.Host+" login "+broker.Username+" password "+fixture.Marker+"\n")
+	netrc := eventually(t, filepath.Join(dir, broker.NetrcFile), "machine "+fixture.Host+" login "+config.DefaultUsername+" password "+fixture.Marker+"\n")
 	cancel()
 	<-done
 
@@ -397,5 +397,29 @@ func TestKeepHoldsTheFilesWhileTheAllowlistFailsToRead(t *testing.T) {
 	// Require the report and the file the allowlist last held
 	if err == nil || !strings.Contains(string(got), fixture.Host) {
 		t.Errorf("report = %v, npmrc = %q, want the failure reported and the file kept", err, got)
+	}
+}
+
+// named builds a host the cage reaches whose binding names the helpers and the username they answer with.
+func named(name, username string, helpers ...string) config.Host {
+	h := bound(name, helpers...)
+	h.Secrets[0].Username = username
+	return h
+}
+
+// Each helper answers with the username the binding names in place of o3s's own.
+func TestHelpersAnswerWithTheBindingsUsername(t *testing.T) {
+	b := broker.New(home(named(fixture.Host, fixture.HelperUser, broker.Git, broker.Docker, broker.Pip)), fixture.Marker, fixture.Now)
+	var docker bytes.Buffer
+
+	gitAnswer := git(t, b, "get", "protocol=https\nhost="+fixture.Host+"\n")
+	dockerErr := b.Docker("get", strings.NewReader(fixture.Host), &docker)
+	netrc := string(b.Netrc())
+
+	var got struct{ Username string }
+	_ = json.Unmarshal(docker.Bytes(), &got)
+	// Require the binding's username from every helper
+	if !strings.HasPrefix(gitAnswer, "username="+fixture.HelperUser+"\n") || dockerErr != nil || got.Username != fixture.HelperUser || !strings.Contains(netrc, " login "+fixture.HelperUser+" ") {
+		t.Errorf("git %q, docker %v %q, netrc %q, want %s from each", gitAnswer, dockerErr, docker.String(), netrc, fixture.HelperUser)
 	}
 }
