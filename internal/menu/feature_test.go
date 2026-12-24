@@ -174,8 +174,7 @@ func TestOrderingFeaturesRunsOneQuietOrder(t *testing.T) {
 }
 
 // The review of marks shows what the new features bring and what leaves with the unmarked ones, each on its row, the
-// values of the secrets the new ones wait for on rows the user edits, and starts off its action where something
-// leaves.
+// values of the secrets the new ones wait for on rows the user edits.
 func TestMarkingFeaturesReviewsTheWholeChange(t *testing.T) {
 	asked, _ := walk(t, aHomeWithTheTool(), []string{"feature"}, []string{discoverTab, otherPkg}, []string{fixture.SecretValue}, []string{""}, []string{yes})
 
@@ -188,15 +187,15 @@ func TestMarkingFeaturesReviewsTheWholeChange(t *testing.T) {
 		{Label: "Opens", Value: hostPort},
 		{Label: "Opens", Value: otherPort},
 		{Label: "Closes", Value: hostPort},
-		{Label: "Secret", Value: fixture.Secret, State: "✓ set", Edit: "value:" + fixture.Secret},
-		{Label: "Secret", Value: fixture.OtherSecret, State: "waiting", Edit: "value:" + fixture.OtherSecret},
+		{Label: "Secret", Value: fixture.Secret, State: status.Set, Edit: "value:" + fixture.Secret},
+		{Label: "Secret", Value: fixture.OtherSecret, State: status.Waiting, Edit: "value:" + fixture.OtherSecret},
 	}
 	// Report rows that differ
 	if diff := cmp.Diff(want, got.Rows); diff != "" {
 		t.Errorf("rows (-want +got):\n%s", diff)
 	}
-	// Require the action that applies both, started off
-	if got.Action != (Action{Verb: "Apply", Note: "installs and removes the features", Removes: true}) {
+	// Require the action that applies both
+	if got.Action != (Action{Verb: "Apply", Note: "installs and removes the features"}) {
 		t.Errorf("action = %+v", got.Action)
 	}
 }

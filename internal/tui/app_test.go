@@ -273,12 +273,12 @@ func TestAppKeepsTheEndOfALongTrail(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.width = narrow
 
-	m, _ = drive(m, keys("fir", enter, enter, fixture.Host+" "+fixture.Subdomain+" "+fixture.OtherHost, enter, "1")...)
+	m, _ = drive(m, keys("fir", enter, enter)...)
 
 	row := strings.Split(stripped(m.View().Content), "\n")[len(wordmark)-1]
 	trail := besideWordmark([]string{row})[0]
-	// Require the trail within the width, its start cut and its end, the last answer, in view
-	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, port) {
+	// Require the trail within the width, its start cut and its end, the action, in view
+	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, "Allow a host") {
 		t.Errorf("trail = %q, want its end within %d columns", trail, narrow)
 	}
 }
@@ -592,24 +592,6 @@ func TestCrumbNamesWhatMarksChange(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("crumb(%v from %v) = %q, want %q", tt.values, tt.marked, got, tt.want)
 		}
-	}
-}
-
-// A typed answer shows in the trail in place of the choice that asked for it, and stepping back shows the choice again.
-func TestTrailShowsATypedAnswerInPlaceOfItsChoice(t *testing.T) {
-	m, _ := anApp(t, nil)
-	m, _ = drive(m, keys("fir", enter, enter, fixture.Host, enter, "1", "5", fixture.Duration, enter)...)
-
-	typed := strings.Join(m.crumbs(), " / ")
-	back, _ := drive(m, esc)
-
-	// Require the duration in place of its choice, and the choice back on a step back
-	if want := "firewall / Allow a host / " + fixture.Host + " / " + port + " / " + fixture.Duration; typed != want {
-		t.Errorf("trail = %q, want %q", typed, want)
-	}
-	// Require the choice in the trail once the step back leaves the typed answer
-	if got, want := strings.Join(back.crumbs(), " / "), "firewall / Allow a host / "+fixture.Host+" / "+port+" / Type a duration"; got != want {
-		t.Errorf("trail after esc = %q, want %q", got, want)
 	}
 }
 

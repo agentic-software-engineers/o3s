@@ -203,9 +203,12 @@ func cells(m model) []menu.Cell {
 	return out
 }
 
-// reviewHints are the hints of a review: moving, Enter editing a row the user edits, the action's key named by its
-// verb, and Esc.
-var reviewHints = regexp.MustCompile(`^↑/↓ move( · enter edit)? · ([a-z]) ([a-z]+) · esc (back|quit)$`)
+// reviewHints are the hints of a review: moving where a row edits, Enter editing such a row, the key that takes the
+// action named by its verb, and Esc.
+var reviewHints = regexp.MustCompile(`^(↑/↓ move · )?(enter edit · )?(\S+) ([a-z]+) · esc (back|quit)$`)
+
+// escOnly are the hints of a review that waits for the name typed back: Esc alone.
+var escOnly = regexp.MustCompile(`^esc (back|quit)$`)
 
 // reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, and
 // a review whose hints name other keys than moving, editing, its action by its verb, and Esc.
@@ -222,10 +225,24 @@ func reviewBreaks(m model, lines []string) []string {
 	if m.q.Kind != menu.Review {
 		return nil
 	}
+	r, _ := m.field.(review)
+	// Note a removal that names a key beside Esc while the name typed back differs
+	if r.typing() && !r.matches() {
+		// Take only Esc while Enter takes nothing
+		if !escOnly.MatchString(lines[len(lines)-1]) {
+			return []string{"review hints: " + lines[len(lines)-1]}
+		}
+		return nil
+	}
 	got := reviewHints.FindStringSubmatch(lines[len(lines)-1])
 	verb := strings.ToLower(m.q.Action.Verb)
+	takes := verb[:1]
+	// Take the action on Enter where the name is typed back
+	if m.q.Action.Typed != "" {
+		takes = "enter"
+	}
 	// Note hints other than a review's, or an action named other than by its verb
-	if got == nil || got[2] != verb[:1] || got[3] != verb {
+	if got == nil || got[3] != takes || got[4] != verb {
 		return []string{"review hints: " + lines[len(lines)-1]}
 	}
 	return nil
@@ -246,9 +263,13 @@ func hintBreaks(m model, lines []string) []string {
 		if _, isText := m.field.(text); asked(m) && isText && h[0] == "enter" {
 			want = "confirm"
 		}
-		// Name Enter as editing the row of a review
-		if _, isReview := m.field.(review); asked(m) && isReview && h[0] == "enter" {
+		// Name Enter as editing the row of a review, or as its verb where the name is typed back
+		if r, isReview := m.field.(review); asked(m) && isReview && h[0] == "enter" {
 			want = "edit"
+			// Take the verb where the name is typed back
+			if r.q.Action.Typed != "" {
+				want = strings.ToLower(r.q.Action.Verb)
+			}
 		}
 		// Name Esc as leaving on the screen the menu opened at
 		if h[0] == "esc" && opening(m) && h[1] == "quit" {

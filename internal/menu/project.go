@@ -53,10 +53,10 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	if !a.has("action") {
 		return detail(picked[0], []Fact{{Label: "Path", Value: project.Dir + "/" + picked[0]}}, Option{Value: remove, Label: "Remove"}), false
 	}
-	// Name the folder that goes before anything is deleted
+	// Name the folder that goes, and ask for the name typed back before anything is deleted
 	if a.get("action") == remove {
 		rows := []Row{{Label: "Project", Value: fullName(picked[0])}, {Label: "Folder", Value: project.Dir + "/" + picked[0]}}
-		return ask(a, review("Remove "+fullName(picked[0])+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, Action{Verb: "Remove", Note: "deletes the folder", Removes: true}))
+		return ask(a, review("Remove "+fullName(picked[0])+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, Action{Verb: "Remove", Note: "deletes the folder", Typed: fullName(picked[0])}))
 	}
 	return Question{}, true
 }
@@ -143,8 +143,8 @@ func projectPlan(h Home, a Answers) []Command {
 		}
 		return append(cmds, Command{Args: append([]string{"project", verb}, strings.Fields(a.get("repos"))...)})
 	}
-	// Leave the project where the user steps back
-	if !confirmed(a) {
+	// Leave the project where the user steps back or types another name back
+	if v := a.all(ReviewKey); !confirmed(a) || len(v) < 2 || strings.TrimSpace(v[1]) != fullName(picked[0]) {
 		return nil
 	}
 	return []Command{{Args: []string{"project", "rm", picked[0], "--yes"}}}

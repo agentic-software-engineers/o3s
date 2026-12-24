@@ -46,7 +46,7 @@ func cageRemoval(h Home) Question {
 	if h.VM != "" {
 		rows = []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	}
-	return review("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, Action{Verb: "Remove", Note: "removes the cage", Removes: true})
+	return review("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, Action{Verb: "Remove", Note: "removes the cage"})
 }
 
 // cageActions offers what applies where the cage stands: a VM init has yet to finish is finished, a stopped one
