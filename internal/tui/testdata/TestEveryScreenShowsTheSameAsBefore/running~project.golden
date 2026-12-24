@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / project
 
@@ -9,6 +8,7 @@ Repositories in the workspace, cloned into projects/<host>/<owner>/<name>.
 ❯ + Add a project…
   + Create a project…
   example/app           git.example
+
 
 
 

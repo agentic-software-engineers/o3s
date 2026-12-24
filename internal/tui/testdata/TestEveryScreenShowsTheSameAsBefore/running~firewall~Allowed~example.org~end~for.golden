@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / example.org / Set an end time
 
@@ -9,6 +8,7 @@ For how long
   3. 8 hours            closes on its own in 8 hours
   4. 1 day              closes on its own in a day
   5. Type a duration…   e.g. 90m or 2h30m
+
 
 
 

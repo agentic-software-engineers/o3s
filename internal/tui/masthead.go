@@ -1,6 +1,7 @@
 package tui
 
 import (
+	_ "embed"
 	"image/color"
 	"strings"
 
@@ -8,23 +9,60 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// wordmarkArt is o3s as figlet -f small o3s writes it with the font's own file, small.flf. Another lettering takes its
-// place as one string.
-const wordmarkArt = `
-     ____
- ___|__ /___
-/ _ \|_ (_-<
-\___/___/__/
-`
+// aseGrid is the ASE mark as a grid of dots, a '#' for each dot and a '.' for each gap, the one source the wordmark
+// draws from.
+//
+//go:embed ase-grid.txt
+var aseGrid string
 
-// wordmark is the lettering row by row, each row as wide as the widest.
-var wordmark = rowsOf(wordmarkArt)
+// wordmark is the ASE mark in braille row by row, each row as wide as the widest.
+var wordmark = rowsOf(braille(aseGrid))
+
+// wordmarkWidth is how many columns the wordmark takes on the screen.
+var wordmarkWidth = ansi.StringWidth(wordmark[0])
+
+// brailleDots are the bits of a braille cell's dots, by line and then by column within the cell.
+var brailleDots = [4][2]rune{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}}
+
+// braille draws a grid of dots in braille, each cell taking two columns and four lines of the grid. A cell without dots
+// reads as a space, and each row ends at its last dot.
+func braille(grid string) string {
+	lines := strings.Split(strings.Trim(grid, "\n"), "\n")
+	var rows []string
+	// Draw every band of four lines as one row of cells
+	for top := 0; top < len(lines); top += 4 {
+		var cells []rune
+		// Set every dot of the band in its cell
+		for y := top; y < min(top+4, len(lines)); y++ {
+			// Set each dot of the line, growing the row to reach it
+			for x, c := range lines[y] {
+				// Grow the row to the dot's cell
+				for len(cells) <= x/2 {
+					cells = append(cells, 0x2800)
+				}
+				// Set the cell's bit for a dot
+				if c == '#' {
+					cells[x/2] |= brailleDots[y-top][x%2]
+				}
+			}
+		}
+		// Read a cell without dots as a space
+		for i, c := range cells {
+			// Swap the blank cell for a space
+			if c == 0x2800 {
+				cells[i] = ' '
+			}
+		}
+		rows = append(rows, strings.TrimRight(string(cells), " "))
+	}
+	return strings.Join(rows, "\n")
+}
 
 // The brand's colors for the wordmark: the tide of artwork's brand/colors/tokens.json, signal teal through current cyan
 // to deep ocean, blended across the columns on a dark screen, and the accent text of brand/style/tokens.json on a
 // light one.
 var (
-	tide     = lipgloss.Blend1D(len(wordmark[0]), lipgloss.Color("#4bdfcb"), accentDark, accentLight)
+	tide     = lipgloss.Blend1D(wordmarkWidth, lipgloss.Color("#4bdfcb"), accentDark, accentLight)
 	lightInk = accentLight
 )
 
@@ -36,22 +74,23 @@ const mastheadGap = "  "
 
 // mastheadMinHeight and mastheadMinWidth are the smallest screen the wordmark shows on, with room for ten columns
 // beside it. A smaller screen names o3s on one line, keeping its rows for the body.
-const (
+var (
 	mastheadMinHeight = 20
-	mastheadMinWidth  = 24
+	mastheadMinWidth  = wordmarkWidth + len(mastheadGap) + 10
 )
 
-// rowsOf splits a lettering into its rows, padded to the widest so every row's columns line up with the colors.
+// rowsOf splits a lettering into its rows, padded to the widest on the screen so every row's columns line up with the
+// colors.
 func rowsOf(art string) []string {
 	rows := strings.Split(strings.Trim(art, "\n"), "\n")
 	width := 0
 	// Find the widest row
 	for _, r := range rows {
-		width = max(width, len(r))
+		width = max(width, ansi.StringWidth(r))
 	}
 	// Pad every row to the widest
 	for i, r := range rows {
-		rows[i] = r + strings.Repeat(" ", width-len(r))
+		rows[i] = r + strings.Repeat(" ", width-ansi.StringWidth(r))
 	}
 	return rows
 }
@@ -86,12 +125,12 @@ func header(width int, version, place, trail string) string {
 	return title.Render("o3s") + mastheadGap + dim.Render(version) + mastheadGap + dim.Render(keepEnd(place, roomBeside(width, ansi.StringWidth(lead)))) + "\n" + keepEnd(trail, width)
 }
 
-// masthead draws the wordmark in bold along the tide, with o3s's version and the home's place dimmed beside its second
-// and third rows and the trail beside its fourth, each cut at its start where it runs wider than the room the screen
+// masthead draws the wordmark in bold along the tide, with o3s's version and the home's place dimmed beside its first
+// and second rows and the trail beside its third, each cut at its start where it runs wider than the room the screen
 // leaves.
 func masthead(width int, dark bool, version, place, trail string) string {
-	room := roomBeside(width, len(wordmark[0])+len(mastheadGap))
-	beside := []string{"", dim.Render(keepEnd(version, room)), dim.Render(keepEnd(place, room)), keepEnd(trail, room)}
+	room := roomBeside(width, wordmarkWidth+len(mastheadGap))
+	beside := []string{dim.Render(keepEnd(version, room)), dim.Render(keepEnd(place, room)), keepEnd(trail, room)}
 	rows := make([]string, len(wordmark))
 	// Draw every row of the wordmark with what stands beside it
 	for i := range wordmark {
@@ -121,7 +160,7 @@ func paintRows(dark bool) []string {
 func paint(row string, dark bool) string {
 	var b strings.Builder
 	// Color every character by its column, leaving spaces plain
-	for i, r := range row {
+	for i, r := range []rune(row) {
 		// Keep a space plain, so the row's end trims
 		if r == ' ' {
 			b.WriteRune(r)

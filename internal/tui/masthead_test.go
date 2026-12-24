@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 	"github.com/google/go-cmp/cmp"
@@ -11,8 +12,66 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// The masthead draws o3s in figlet's small font, colored along the tide, with the version, the place and the trail
-// beside its last three rows.
+// Every dot of a cell of the grid sets the braille dot at the same place in the cell.
+func TestBrailleSetsTheDotAtEachPlaceOfACell(t *testing.T) {
+	grids := map[string]string{
+		"#.\n..\n..\n..": "⠁", ".#\n..\n..\n..": "⠈",
+		"..\n#.\n..\n..": "⠂", "..\n.#\n..\n..": "⠐",
+		"..\n..\n#.\n..": "⠄", "..\n..\n.#\n..": "⠠",
+		"..\n..\n..\n#.": "⡀", "..\n..\n..\n.#": "⢀",
+	}
+	// Draw every grid of one dot
+	for grid, want := range grids {
+		got := braille(grid)
+
+		// Require the dot at the same place
+		if got != want {
+			t.Errorf("braille(%q) = %q, want %q", grid, got, want)
+		}
+	}
+}
+
+// A cell of the grid without dots reads as a space, and each row ends at its last dot.
+func TestBrailleLeavesEmptyCellsAsSpaces(t *testing.T) {
+	got := braille("..##..\n......\n......\n......\n......\n......\n....##\n......")
+
+	// Require the space before the dots and no space after them
+	if want := " ⠉\n  ⠤"; got != want {
+		t.Errorf("braille = %q, want %q", got, want)
+	}
+}
+
+// The wordmark is the ASE mark, drawn in braille from its grid of dots.
+func TestTheWordmarkIsTheMarkInBraille(t *testing.T) {
+	golden.RequireEqual(t, strings.Join(wordmark, "\n"))
+}
+
+// rowsOf pads every row to the widest by the columns its characters take on the screen.
+func TestRowsOfPadsByColumns(t *testing.T) {
+	got := rowsOf("⣿\n⣿⣿")
+
+	// Require the short row padded to two columns
+	if diff := cmp.Diff([]string{"⣿ ", "⣿⣿"}, got); diff != "" {
+		t.Errorf("rowsOf (-want +got):\n%s", diff)
+	}
+}
+
+// paint colors every character by the column it stands at, each braille cell taking the next color of the tide.
+func TestPaintColorsEveryCellByItsColumn(t *testing.T) {
+	ink := func(column int) string {
+		return lipgloss.NewStyle().Bold(true).Foreground(inkAt(column, true)).Render("⣿")
+	}
+
+	got := paint("⣿ ⣿", true)
+
+	// Require the third column in the tide's third color
+	if want := ink(0) + " " + ink(2); got != want {
+		t.Errorf("paint = %q, want %q", got, want)
+	}
+}
+
+// The masthead draws the ASE mark, colored along the tide, with the version, the place and the trail beside its three
+// rows.
 func TestMastheadDrawsTheWordmarkInTheTide(t *testing.T) {
 	golden.RequireEqual(t, masthead(80, true, fixture.Version, "~/o3s", "firewall / example.com"))
 }
@@ -22,12 +81,11 @@ func TestMastheadReadsAsPlainText(t *testing.T) {
 	got := strings.Split(ansi.Strip(masthead(80, true, fixture.Version, "~/o3s", "firewall")), "\n")
 
 	want := []string{
-		"     ____",
-		" ___|__ /___  " + fixture.Version,
-		`/ _ \|_ (_-<  ~/o3s`,
-		`\___/___/__/  firewall`,
+		wordmark[0] + mastheadGap + fixture.Version,
+		wordmark[1] + mastheadGap + "~/o3s",
+		wordmark[2] + mastheadGap + "firewall",
 	}
-	// Require the four rows with the version, the place and the trail beside them
+	// Require the three rows with the version, the place and the trail beside them
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("masthead rows (-want +got):\n%s", diff)
 	}
@@ -35,17 +93,17 @@ func TestMastheadReadsAsPlainText(t *testing.T) {
 
 // A version, a place and a trail wider than the room beside the wordmark keep their ends in view.
 func TestMastheadKeepsTheEndsOfWhatRunsWide(t *testing.T) {
-	got := strings.Split(ansi.Strip(masthead(24, true, fixture.Version, "~/projects/example", "firewall / example.com")), "\n")
+	got := strings.Split(ansi.Strip(masthead(mastheadMinWidth, true, fixture.Version, "~/projects/example", "firewall / example.com")), "\n")
 
 	// Require every row inside the screen
 	for _, row := range got {
 		// Name the first row that runs over
-		if ansi.StringWidth(row) > 24 {
-			t.Errorf("row %q runs %d columns, want at most 24", row, ansi.StringWidth(row))
+		if ansi.StringWidth(row) > mastheadMinWidth {
+			t.Errorf("row %q runs %d columns, want at most %d", row, ansi.StringWidth(row), mastheadMinWidth)
 		}
 	}
 	// Require the ends in view
-	if !strings.HasSuffix(got[2], "example") || !strings.HasSuffix(got[3], ".com") {
+	if !strings.HasSuffix(got[1], "example") || !strings.HasSuffix(got[2], ".com") {
 		t.Errorf("masthead rows = %q, want the place and the trail to keep their ends", got)
 	}
 }

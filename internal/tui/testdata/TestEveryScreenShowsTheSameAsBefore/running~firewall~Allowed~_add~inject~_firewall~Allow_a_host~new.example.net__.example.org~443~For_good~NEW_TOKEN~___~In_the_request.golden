@@ -1,13 +1,13 @@
 
-
 ~/o3s
-…*.example.org / 443 / For good / NEW_TOKEN / *** / In the request
+…e.org / 443 / For good / NEW_TOKEN / *** / In the request
 
 Where in the request
 ❯ [x] header
         In a request header.
   [ ] query
   [ ] body
+
 
 
 

@@ -390,7 +390,7 @@ func TestAppHeaderNamesTheHome(t *testing.T) {
 	for want, h := range headers {
 		m := model{width: usualWidth, height: usualHeight, home: h}
 
-		top := screen(m)[2]
+		top := screen(m)[1]
 
 		// Require the header that names the home
 		if top != want {

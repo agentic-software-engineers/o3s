@@ -1,12 +1,12 @@
 
-
 ~/o3s
-home / firewall / Allow a host / new.example.net *.example.org
+…/ firewall / Allow a host / new.example.net *.example.org
 
 Ports
 ❯ 1. 443   recommended    HTTPS
   2. 22, 443              SSH and HTTPS
   3. Type ports…          e.g. 8443 or 22, 8443
+
 
 
 

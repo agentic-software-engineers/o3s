@@ -1,7 +1,6 @@
 
-
 ~/o3s
-…rg / 443 / For good / NEW_TOKEN / *** / As the client certificate
+… / For good / NEW_TOKEN / *** / As the client certificate
 
 Apply?
 + new.example.net:443   NEW_TOKEN as the client certificate
@@ -10,6 +9,7 @@ Apply?
 Allows new.example.net and every name below example.org for good
 ❯ 1. Yes
   2. No
+
 
 
 

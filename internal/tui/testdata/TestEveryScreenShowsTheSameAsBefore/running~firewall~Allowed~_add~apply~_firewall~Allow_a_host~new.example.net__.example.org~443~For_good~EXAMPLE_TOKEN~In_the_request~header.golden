@@ -1,7 +1,6 @@
 
-
 ~/o3s
-…le.org / 443 / For good / EXAMPLE_TOKEN / In the request / header
+… 443 / For good / EXAMPLE_TOKEN / In the request / header
 
 Apply?
 + new.example.net:443   EXAMPLE_TOKEN in header
@@ -10,6 +9,7 @@ Apply?
 Allows new.example.net and every name below example.org for good
 ❯ 1. Yes
   2. No
+
 
 
 

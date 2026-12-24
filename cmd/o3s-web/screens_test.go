@@ -200,16 +200,16 @@ func (term *terminal) reached(before, trail string) (string, bool) {
 }
 
 // trailRow is the row of the masthead that carries the trail beside the wordmark's foot.
-const trailRow = 3
+const trailRow = 2
 
-// trailOf reads the trail of a screen from beside the wordmark, past the gap that follows its foot.
+// trailOf reads the trail of a screen from beside the wordmark, past the padding and the gap that follow its foot.
 func trailOf(lines []string) string {
 	// Read no trail off a screen too short to hold the masthead
 	if len(lines) <= trailRow {
 		return ""
 	}
 	_, trail, _ := strings.Cut(strings.TrimRight(lines[trailRow], " "), "  ")
-	return trail
+	return strings.TrimLeft(trail, " ")
 }
 
 // showsTrail reports whether a screen shows the trail, whole or cut at its start to the room beside the wordmark.

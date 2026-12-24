@@ -63,7 +63,7 @@ func drawn(f field, width, height int) string {
 
 // besideWordmark cuts the wordmark off the masthead's rows, keeping what stands beside it.
 func besideWordmark(lines []string) []string {
-	cut := len(wordmark[0]) + len(mastheadGap)
+	cut := ansi.StringWidth(wordmark[0]) + len(mastheadGap)
 	out := slices.Clone(lines)
 	// Cut the wordmark's columns and the gap off each of its rows
 	for i, line := range lines[:min(len(wordmark), len(lines))] {

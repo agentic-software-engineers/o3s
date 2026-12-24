@@ -1,7 +1,6 @@
 
-
 ~/o3s
-home / firewall / api.example.com / Set an end time / 1 day
+…me / firewall / api.example.com / Set an end time / 1 day
 
 Apply?
 ~ api.example.com:443   closes at Jan 3 15:04
@@ -9,6 +8,7 @@ Apply?
 Changes api.example.com
 ❯ 1. Yes
   2. No
+
 
 
 
