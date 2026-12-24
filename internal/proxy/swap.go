@@ -47,33 +47,35 @@ var (
 	errUnreadableEncoding = errors.New("answer in an encoding the proxy cannot read")
 )
 
-// swap puts the secret where the marker stands, in each site the host carries it in, and hands back the sites it put
-// the secret in, a header by its name in lower case.
-func swap(r *http.Request, marker string, sec Secret) ([]string, error) {
-	// Leave the request as sent while the marker is empty
-	if marker == "" {
+// swap puts each value where its marker stands, in each of the sites, and hands back the sites it put a value in, a
+// header by its name in lower case. The pairs run marker, value, marker, value.
+func swap(r *http.Request, sites, pairs []string) ([]string, error) {
+	// Leave the request as sent while no marker is given
+	if len(pairs) == 0 || slices.Contains(markersOf(pairs), "") {
 		return nil, nil
 	}
+	rep := strings.NewReplacer(pairs...)
+	markers := markersOf(pairs)
 	var swapped []string
-	// Look in every site the host carries its secret in
-	for _, site := range sec.Sites {
-		// Swap the marker in the site's own way
+	// Look in every site given
+	for _, site := range sites {
+		// Swap the markers in the site's own way
 		switch site {
 		case Header:
-			swapped = append(swapped, swapHeaders(r.Header, marker, sec.Value)...)
+			swapped = append(swapped, swapHeaders(r.Header, markers, rep)...)
 		case Query:
-			// Note the query where it holds the marker
-			if strings.Contains(r.URL.RawQuery, marker) {
-				r.URL.RawQuery = strings.ReplaceAll(r.URL.RawQuery, marker, url.QueryEscape(sec.Value))
+			// Note the query where it holds a marker
+			if containsAny(r.URL.RawQuery, markers) {
+				r.URL.RawQuery = strings.NewReplacer(escaped(pairs)...).Replace(r.URL.RawQuery)
 				swapped = append(swapped, Query)
 			}
 		case Body:
-			found, err := swapBody(r, marker, sec.Value)
+			found, err := swapBody(r, markers, rep)
 			// Hand back a body too large to swap in
 			if err != nil {
 				return nil, err
 			}
-			// Note the body where it held the marker
+			// Note the body where it held a marker
 			if found {
 				swapped = append(swapped, Body)
 			}
@@ -82,15 +84,40 @@ func swap(r *http.Request, marker string, sec Secret) ([]string, error) {
 	return swapped, nil
 }
 
-// swapHeaders swaps the marker in every header value, in the clear or inside a Basic credential, and hands back the
-// names of the headers it swapped it in, in lower case and in order.
-func swapHeaders(h http.Header, marker, value string) []string {
+// markersOf hands back the markers of the pairs.
+func markersOf(pairs []string) []string {
+	markers := make([]string, 0, len(pairs)/2)
+	// Take every other entry, starting at the first
+	for i := 0; i < len(pairs); i += 2 {
+		markers = append(markers, pairs[i])
+	}
+	return markers
+}
+
+// escaped hands back the pairs with each value escaped for a query.
+func escaped(pairs []string) []string {
+	out := slices.Clone(pairs)
+	// Escape every value, which follows its marker
+	for i := 1; i < len(out); i += 2 {
+		out[i] = url.QueryEscape(out[i])
+	}
+	return out
+}
+
+// containsAny reports whether the text holds one of the markers.
+func containsAny(s string, markers []string) bool {
+	return slices.ContainsFunc(markers, func(m string) bool { return strings.Contains(s, m) })
+}
+
+// swapHeaders swaps the markers in every header value, in the clear or inside a Basic credential, and hands back the
+// names of the headers it swapped one in, in lower case and in order.
+func swapHeaders(h http.Header, markers []string, rep *strings.Replacer) []string {
 	var names []string
 	// Look at every value of every header
 	for name, vs := range h {
 		// Swap each value on its own
 		for i, v := range vs {
-			vs[i] = swapHeader(v, marker, value)
+			vs[i] = swapHeader(v, markers, rep)
 			// Note the header once where one of its values changed
 			if vs[i] != v && !slices.Contains(names, Header+":"+strings.ToLower(name)) {
 				names = append(names, Header+":"+strings.ToLower(name))
@@ -101,11 +128,11 @@ func swapHeaders(h http.Header, marker, value string) []string {
 	return names
 }
 
-// swapHeader swaps the marker in one header value, in the clear or inside a Basic credential.
-func swapHeader(v, marker, value string) string {
+// swapHeader swaps the markers in one header value, in the clear or inside a Basic credential.
+func swapHeader(v string, markers []string, rep *strings.Replacer) string {
 	// Swap a marker in the clear
-	if strings.Contains(v, marker) {
-		return strings.ReplaceAll(v, marker, value)
+	if containsAny(v, markers) {
+		return rep.Replace(v)
 	}
 	scheme, blob, ok := strings.Cut(strings.TrimSpace(v), " ")
 	// Leave every other scheme as sent
@@ -114,15 +141,15 @@ func swapHeader(v, marker, value string) string {
 	}
 	blob = strings.TrimSpace(blob)
 	raw, err := base64.StdEncoding.DecodeString(blob + strings.Repeat("=", (4-len(blob)%4)%4))
-	// Leave a credential as sent when its decoded form lacks the marker
-	if err != nil || !bytes.Contains(raw, []byte(marker)) {
+	// Leave a credential as sent when its decoded form lacks every marker
+	if err != nil || !containsAny(string(raw), markers) {
 		return v
 	}
-	return scheme + " " + base64.StdEncoding.EncodeToString(bytes.ReplaceAll(raw, []byte(marker), []byte(value)))
+	return scheme + " " + base64.StdEncoding.EncodeToString([]byte(rep.Replace(string(raw))))
 }
 
-// swapBody reads the body whole and swaps the marker in it, and reports whether the body held the marker.
-func swapBody(r *http.Request, marker, value string) (bool, error) {
+// swapBody reads the body whole and swaps the markers in it, and reports whether the body held one.
+func swapBody(r *http.Request, markers []string, rep *strings.Replacer) (bool, error) {
 	// Leave an empty or encoded body as sent
 	if r.Body == nil || r.Body == http.NoBody || r.Header.Get("Content-Encoding") != "" {
 		return false, nil
@@ -133,8 +160,11 @@ func swapBody(r *http.Request, marker, value string) (bool, error) {
 	if err != nil || len(b) > maxSwapBody {
 		return false, fmt.Errorf("%w: over %d bytes", errBodyTooLarge, maxSwapBody)
 	}
-	found := bytes.Contains(b, []byte(marker))
-	b = bytes.ReplaceAll(b, []byte(marker), []byte(value))
+	found := containsAny(string(b), markers)
+	// Swap the markers where the body holds one
+	if found {
+		b = []byte(rep.Replace(string(b)))
+	}
 	r.Body = io.NopCloser(bytes.NewReader(b))
 	r.ContentLength = int64(len(b))
 	return found, nil
@@ -165,17 +195,21 @@ func secretForms(secret string) [][]byte {
 	return forms
 }
 
-// mask hides the secret in every header and the body of an answer from the host.
-func (p *Proxy) mask(resp *http.Response, host string, forms [][]byte) error {
-	// Leave the answer as sent while the secret waits for its value
-	if len(forms) == 0 {
+// mask hides the secret and every token it bought in every header and the body of an answer from the host, reading the
+// forms to hide afresh as the body streams, so a token the answer itself buys stays hidden too, even where nothing is
+// hidden yet as the answer starts.
+func (p *Proxy) mask(resp *http.Response, host string, forms func() [][]byte) error {
+	now := forms()
+	_, buying := resp.Body.(*rewriter)
+	// Leave the answer as sent while there is nothing to hide and the answer buys no token
+	if len(now) == 0 && !buying {
 		return nil
 	}
 	// Mask each header value
 	for _, vs := range resp.Header {
 		// Mask each value on its own
 		for i, v := range vs {
-			vs[i] = string(maskAll([]byte(v), forms))
+			vs[i] = string(maskAll([]byte(v), now))
 		}
 	}
 	// Leave a bodiless answer as sent
@@ -189,10 +223,10 @@ func (p *Proxy) mask(resp *http.Response, host string, forms [][]byte) error {
 	}
 	// Mask the stream a switch of protocols opens, which stays writable for the cage
 	if rwc, ok := resp.Body.(io.ReadWriteCloser); ok && resp.StatusCode == http.StatusSwitchingProtocols {
-		resp.Body = switched{masker: &masker{src: rwc, forms: forms}, w: rwc}
+		resp.Body = switched{masker: &masker{src: rwc, formsOf: forms}, w: rwc}
 		return nil
 	}
-	resp.Body = &masker{src: resp.Body, forms: forms}
+	resp.Body = &masker{src: resp.Body, formsOf: forms}
 	return nil
 }
 
@@ -219,12 +253,12 @@ func maskAll(b []byte, forms [][]byte) []byte {
 // masker reads a body and masks the secret in it, holding back a tail that could open a form until the next read
 // shows whether it does.
 type masker struct {
-	src   io.ReadCloser
-	forms [][]byte
-	ready []byte
-	held  []byte
-	err   error
-	buf   [32 << 10]byte
+	src     io.ReadCloser
+	formsOf func() [][]byte
+	ready   []byte
+	held    []byte
+	err     error
+	buf     [32 << 10]byte
 }
 
 // Read hands over masked bytes, reading more from the body as needed.
@@ -236,11 +270,12 @@ func (m *masker) Read(p []byte) (int, error) {
 			return 0, m.err
 		}
 		n, err := m.src.Read(m.buf[:])
-		data := maskAll(append(m.held, m.buf[:n]...), m.forms)
+		forms := m.formsOf()
+		data := maskAll(append(m.held, m.buf[:n]...), forms)
 		keep := 0
 		// Hold back a tail that could open a form while more may follow
 		if err == nil {
-			keep = overlap(data, m.forms)
+			keep = overlap(data, forms)
 		}
 		m.ready, m.held, m.err = data[:len(data)-keep], data[len(data)-keep:], err
 	}
