@@ -700,6 +700,35 @@ func TestARemovalThatLosesDataAsksForTheNameTypedBack(t *testing.T) {
 	}
 }
 
+// A removal takes its action alone where it loses nothing, and the name typed back besides where it loses data.
+func TestARemovalRunsOnItsActionAndTheNameItLoses(t *testing.T) {
+	tests := []struct {
+		name   string
+		review []string
+		lost   string
+		want   bool
+	}{
+		{"a removal that loses nothing, taken", []string{yes}, "", true},
+		{"a removal that loses nothing, left", nil, "", false},
+		{"a removal that loses data, taken with the name", []string{yes, fixture.HomeName}, fixture.HomeName, true},
+		{"a removal that loses data, taken alone", []string{yes}, fixture.HomeName, false},
+		{"a removal that loses data, taken with another name", []string{yes, fixture.OtherHomeName}, fixture.HomeName, false},
+	}
+	// Check every removal
+	for _, tt := range tests {
+		var a Answers
+		// Take the review where the user answered it
+		if tt.review != nil {
+			a = a.With(ReviewKey, tt.review)
+		}
+
+		// Require the removal taken as the name it loses says
+		if got := removes(a, tt.lost); got != tt.want {
+			t.Errorf("%s: removes = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 // A removal that loses data holds its command until the name typed back matches.
 func TestARemovalThatLosesDataHoldsUntilTheNameMatches(t *testing.T) {
 	h := aVMHome(vmstate.Stopped)
