@@ -20,6 +20,9 @@
   "dst_endpoint": {
     "hostname": "remote.example"
   },
+  "service": {
+    "name": "ssh"
+  },
   "user": {
     "name": "git"
   },

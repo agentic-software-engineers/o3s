@@ -66,6 +66,7 @@ type Event struct {
 	FirewallRule   *Rule       `json:"firewall_rule,omitempty"`
 	SrcEndpoint    *Endpoint   `json:"src_endpoint,omitempty"`
 	DstEndpoint    *Endpoint   `json:"dst_endpoint,omitempty"`
+	Service        *Service    `json:"service,omitempty"`
 	ProxyEndpoint  *Endpoint   `json:"proxy_endpoint,omitempty"`
 	ConnectionInfo *Connection `json:"connection_info,omitempty"`
 	HTTPRequest    *Request    `json:"http_request,omitempty"`
@@ -99,6 +100,11 @@ type Rule struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Condition string `json:"condition,omitempty"`
+}
+
+// Service is the service an authentication is for, by its name.
+type Service struct {
+	Name string `json:"name"`
 }
 
 // Endpoint is one side of a connection, named, addressed or both.

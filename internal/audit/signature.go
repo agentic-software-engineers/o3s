@@ -1,5 +1,7 @@
 package audit
 
+import "github.com/agentic-software-engineers/o3s/internal/words"
+
 // The rules that decide a signature the cage asks a key for.
 const (
 	// Window lets a signature through on a window open for its key and its destination or namespace.
@@ -23,6 +25,9 @@ const (
 	protocolLogin = "ssh-publickey"
 	protocolSign  = "sshsig"
 )
+
+// serviceLogin is the service a login authenticates to.
+const serviceLogin = "ssh"
 
 // signName is the activity a signature in a namespace records, which OCSF leaves to the product.
 const signName = "Sign"
@@ -59,14 +64,16 @@ func signature(s Signature) Event {
 			Key: s.Key, Fingerprint: s.Fingerprint, Destination: s.Destination, Namespace: s.Namespace, Rule: s.Rule,
 		}},
 	}
+	e.Service = &Service{Name: serviceLogin}
 	// Name the destination a login goes to, where it is known
 	if s.Destination != "" {
 		e.DstEndpoint = &Endpoint{Hostname: s.Destination}
 	}
-	// Record anything but a login as a sign by the cage
+	// Record anything but a login as a sign by the cage, for the namespace it names
 	if s.User == "" {
 		e.ActivityID, e.ActivityName, e.AuthProtocol = activityOther, signName, protocolSign
 		e.User = &User{Name: grantee}
+		e.Service = &Service{Name: words.Or(s.Namespace, protocolSign)}
 	}
 	e.TypeUID = e.ClassUID*100 + e.ActivityID
 	e.Metadata.Profiles = []string{profileSecurityControl}
