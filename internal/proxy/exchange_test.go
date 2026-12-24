@@ -256,16 +256,17 @@ func TestProxyKeepsTheStandInOfATokenWithoutALifetime(t *testing.T) {
 	}
 }
 
-// The stand-in of a registry token whose answer names no lifetime ends after the registry token spec's default.
+// The stand-in of a registry token whose answer names no lifetime ends after the registry token spec's default, and
+// is turned away with a 403 from then on.
 func TestProxyEndsARegistryTokenAfterTheDefaultLifetime(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"access_token":"`+fixture.ExchangedToken+`","token":"`+fixture.ExchangedToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
 	answer := exchanged(t, in, basicMarker())
 
-	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/v2/"), http.Header{"Authorization": {"Bearer " + answer["access_token"].(string)}}, "")
+	status, _, _ := send(t, in.client, http.MethodGet, hostURL("/v2/"), http.Header{"Authorization": {"Bearer " + answer["access_token"].(string)}}, "")
 
-	// Require the host to read the stand-in as sent
-	if got, want := first(t, in.got).Header.Get("Authorization"), "Bearer "+answer["access_token"].(string); got != want {
-		t.Errorf("host read Authorization %q, want %q", got, want)
+	// Require the request turned away before it reaches the host
+	if status != http.StatusForbidden || len(in.got) != 0 {
+		t.Errorf("GET = %d with %d requests at the host, want %d and none", status, len(in.got), http.StatusForbidden)
 	}
 }
 

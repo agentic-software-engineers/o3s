@@ -121,7 +121,7 @@ func signingIn(t *testing.T, setup signInSetup) signedIn {
 	t.Cleanup(func() { _ = p.Close() })
 	c := client(t, p)
 	c.Transport.(*http.Transport).TLSClientConfig.RootCAs = roots
-	return signedIn{intercept: intercept{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got, log: &log, file: &file}, auth: a, keep: keep, grant: path}
+	return signedIn{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got, log: &log, file: &file, auth: a, keep: keep, grant: path}
 }
 
 // signIn sends the code exchange the cage's tool sends and hands back the answer the cage read.
