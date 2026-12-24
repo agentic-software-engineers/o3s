@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / example.org
+home / firewall / Allowed / example.org
 
 example.org
   Ports       443

@@ -16,9 +16,6 @@ var (
 	domainName = regexp.MustCompile(`^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*([a-z0-9][a-z0-9-]*)?[a-z]([a-z0-9-]*[a-z0-9])?$`)
 	// envName matches an uppercase environment variable name.
 	envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-	// injectSites lists where the proxy may place a secret in a request, and cert, which shows the secret to the host as
-	// the proxy's client certificate.
-	injectSites = []string{"header", "query", "body", Cert}
 	// alwaysBlocked are the addresses no rule opens: a machine's own services, link-local, the cloud metadata servers
 	// and the range of addresses that stand in for names.
 	alwaysBlocked = []netip.Prefix{
@@ -96,16 +93,18 @@ func validateFields(ch Change) error {
 			return fmt.Errorf("%w port %d, want 1-65535", ErrInvalid, p)
 		}
 	}
-	// Require a secret to read as an environment variable
-	if ch.Secret != "" && !envName.MatchString(ch.Secret) {
-		return fmt.Errorf("%w secret %q, want an uppercase env name", ErrInvalid, ch.Secret)
-	}
-	// Require every inject site to be one the proxy knows
-	for _, site := range ch.Inject {
-		// Name the first site the proxy lacks
-		if !slices.Contains(injectSites, site) {
-			return fmt.Errorf("%w inject %q, want header, query, body or cert", ErrInvalid, site)
+	names := map[string]bool{}
+	// Require every binding in the forms the allowlist takes
+	for _, b := range ch.Secrets {
+		// Name the first binding that breaks a rule
+		if err := validateBinding(ch.Name, b); err != nil {
+			return err
 		}
+		// Keep each secret to one binding, so a change names the binding it means
+		if names[b.Name] {
+			return fmt.Errorf("%w secret %s bound twice on %s", ErrInvalid, b.Name, ch.Name)
+		}
+		names[b.Name] = true
 	}
 	// Require an end time in the one shape the host process reads
 	if ch.Expires != "" && !validEndTime(ch.Expires) {
@@ -219,13 +218,28 @@ func spelling(name string) string {
 
 // validateHost holds a host, as a change leaves it, to the rules that span its fields.
 func validateHost(h Host) error {
-	// Require a secret wherever inject sites are named
-	if len(h.Inject) > 0 && h.Secret == "" {
-		return fmt.Errorf("%w inject without a secret on %s", ErrInvalid, h.Name)
+	certs := 0
+	// Hold every binding to the rules that span the host
+	for _, b := range h.Secrets {
+		// Count the bindings that show a client certificate
+		if slices.Contains(b.Inject, Cert) {
+			certs++
+		}
+		// Keep a binding to the ports its host opens
+		for _, port := range b.Ports {
+			// Turn away a port the host leaves closed
+			if !slices.Contains(h.Ports, port) {
+				return fmt.Errorf("%w secret %s on %s takes port %d, which its host leaves closed", ErrInvalid, b.Name, h.Name, port)
+			}
+		}
+		// Keep a binding inside the time its host stays open
+		if outlives(b.Expires, h.Expires) {
+			return fmt.Errorf("%w secret %s on %s ends at %s, after its host closes at %s", ErrInvalid, b.Name, h.Name, b.Expires, h.Expires)
+		}
 	}
-	// Keep a client certificate apart from the sites of a request, as it fills the secret whole
-	if slices.Contains(h.Inject, Cert) && len(h.Inject) > 1 {
-		return fmt.Errorf("%w inject cert beside %s on %s, want cert alone", ErrInvalid, strings.Join(slices.DeleteFunc(slices.Clone(h.Inject), func(s string) bool { return s == Cert }), ", "), h.Name)
+	// Show one client certificate per host, as one handshake carries one
+	if certs > 1 {
+		return fmt.Errorf("%w inject cert on more than one secret of %s, want one client certificate", ErrInvalid, h.Name)
 	}
 	return nil
 }

@@ -81,6 +81,20 @@ func intercepting(t *testing.T, value string, sites []string, answer http.Handle
 // host, and a client in the cage that trusts the proxy's CA.
 func interceptingFor(t *testing.T, s *httptest.Server, got <-chan received, value string, sites []string) intercept {
 	t.Helper()
+	return interceptingAll(t, s, got, proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites})
+}
+
+// interceptingAll starts a proxy whose listed host binds the secrets, with the test server as the host, and a client in
+// the cage that trusts the proxy's CA.
+func interceptingAll(t *testing.T, s *httptest.Server, got <-chan received, secrets ...proxy.Secret) intercept {
+	t.Helper()
+	return interceptingNow(t, s, got, func() []proxy.Secret { return secrets })
+}
+
+// interceptingNow starts a proxy whose listed host binds the secrets the function hands back at each read, with the
+// test server as the host, and a client in the cage that trusts the proxy's CA.
+func interceptingNow(t *testing.T, s *httptest.Server, got <-chan received, secrets func() []proxy.Secret) intercept {
+	t.Helper()
 	ca, roots := certtest.CA(t)
 	upstreamRoots := x509.NewCertPool()
 	upstreamRoots.AddCert(s.Certificate())
@@ -98,8 +112,12 @@ func interceptingFor(t *testing.T, s *httptest.Server, got <-chan received, valu
 		CA:       &ca,
 		Roots:    upstreamRoots,
 		Marker:   fixture.Marker,
-		Secrets: func(rule string) (proxy.Secret, bool) {
-			return proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites}, rule == fixture.Host
+		Secrets: func(rule string) []proxy.Secret {
+			// Bind the secrets to the listed host alone
+			if rule != fixture.Host {
+				return nil
+			}
+			return secrets()
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
@@ -300,8 +318,12 @@ func TestProxyKeepsTheSecretFromAHostWithoutOne(t *testing.T) {
 		Dial:     in.up.dial,
 		Resolver: in.up,
 		Marker:   fixture.Marker,
-		Secrets: func(rule string) (proxy.Secret, bool) {
-			return proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, rule == fixture.Host
+		Secrets: func(rule string) []proxy.Secret {
+			// Bind the secret to the listed host alone
+			if rule != fixture.Host {
+				return nil
+			}
+			return []proxy.Secret{{Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
@@ -494,8 +516,8 @@ func TestProxyRefusesAHostItCannotTrust(t *testing.T) {
 		CA:       &ca,
 		Roots:    x509.NewCertPool(),
 		Marker:   fixture.Marker,
-		Secrets: func(string) (proxy.Secret, bool) {
-			return proxy.Secret{Value: fixture.TokenValue, Sites: []string{proxy.Header}}, true
+		Secrets: func(string) []proxy.Secret {
+			return []proxy.Secret{{Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })

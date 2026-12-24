@@ -71,7 +71,7 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 			{Name: "version", Type: "string", Default: fixture.FloatingTag, Proposals: []string{fixture.FloatingTag, "lts"}, Description: "Which release to install"},
 		},
 		Hosts: []registry.Host{
-			{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}},
+			{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Helper: []string{fixture.Helper}}}},
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
 		},
 		Env: []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
@@ -97,11 +97,11 @@ var aTool = fmt.Sprintf(`{
     "vscode": {"extensions": ["example.tool"]},
     "o3s": {
       "build": [{"name": %q, "ports": [%d], "description": "Releases"}],
-      "run": [{"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "description": "API"}],
+      "run": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q], "methods": [%q], "paths": [%q], "helper": [%q]}], "description": "API"}],
       "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}]
     }
   }
-}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret)
+}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.
