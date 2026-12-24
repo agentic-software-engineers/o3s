@@ -15,13 +15,15 @@ const (
 	classDNS       = 4003
 	classLifecycle = 6002
 
-	activityOpen   = 1
-	activityFail   = 4
-	activityRefuse = 5
-	activityQuery  = 1
-	activityStart  = 3
-	activityStop   = 4
-	activityOther  = 99
+	activityOpen    = 1
+	activityFail    = 4
+	activityRefuse  = 5
+	activityQuery   = 1
+	activityStart   = 3
+	activityStop    = 4
+	activityEnable  = 6
+	activityDisable = 7
+	activityOther   = 99
 )
 
 // The verdicts, severities and codes the events carry.
@@ -132,4 +134,5 @@ type App struct {
 type Unmapped struct {
 	Secret string   `json:"secret"`
 	Sites  []string `json:"sites,omitempty"`
+	Mode   string   `json:"mode,omitempty"`
 }

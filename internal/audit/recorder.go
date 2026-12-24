@@ -90,6 +90,11 @@ func (r *Recorder) Stop() {
 	r.record(lifecycle(activityStop, r.version()))
 }
 
+// Passthrough records a sign-in's real tokens starting or stopping to pass through to the cage.
+func (r *Recorder) Passthrough(secret string, on bool) {
+	r.record(passthrough(secret, on, r.version()))
+}
+
 // version is the o3s version the recorder names, empty for a recorder left out.
 func (r *Recorder) version() string {
 	// Name an empty version for a recorder left out
