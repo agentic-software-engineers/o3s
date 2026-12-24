@@ -107,3 +107,17 @@ func (v View) Rule(network, host string, port int) (string, bool) {
 func (v View) NameRule(name string) (string, bool) {
 	return v.config.NameRule(v.phase, name)
 }
+
+// BoundSecrets lists the name of every secret the hosts a phase needs bind, each once and sorted.
+func (c Config) BoundSecrets(p Phase) []string {
+	var names []string
+	// Take the secret of every host the phase needs
+	for _, h := range c.Hosts {
+		// Keep a secret a host the phase needs binds
+		if h.Needed(p) && h.Secret != "" {
+			names = append(names, h.Secret)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
+}

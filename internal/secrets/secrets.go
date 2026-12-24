@@ -18,8 +18,8 @@ import (
 // File is the name of the secrets file.
 const File = "secrets.env"
 
-// FilledFile is the name of the list in a home's folder, beside its allowlist, that names the secrets holding a value,
-// one per line, so the cage exports a marker for those alone.
+// FilledFile is the name of the list in a home's folder, beside its allowlist, that names the secrets the home binds
+// for the run that hold a value, one per line, so the cage exports a marker for those alone.
 const FilledFile = "secrets.filled"
 
 var (
@@ -98,13 +98,16 @@ func (s Store) Filled() []string {
 	})
 }
 
-// WriteFilled keeps the list of the secrets that hold a value in a home's folder, names alone, and leaves a list that
-// already reads so as it is.
-func WriteFilled(home string, s Store) error {
+// WriteFilled keeps the list of the bound secrets that hold a value in a home's folder, names alone, and leaves a list
+// that already reads so as it is. A secret the home binds nowhere stays off the list, whatever it holds.
+func WriteFilled(home string, s Store, bound []string) error {
 	var list strings.Builder
-	// Name every secret that holds a value on a line of its own
+	// Name every bound secret that holds a value on a line of its own
 	for _, name := range s.Filled() {
-		list.WriteString(name + "\n")
+		// Keep a secret the home binds
+		if slices.Contains(bound, name) {
+			list.WriteString(name + "\n")
+		}
 	}
 	path := filepath.Join(home, FilledFile)
 	// Keep a list that already reads so, so the home's watchers see no change
