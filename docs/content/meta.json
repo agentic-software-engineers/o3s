@@ -1,4 +1,4 @@
 {
   "title": "Open Secure Software Suite",
-  "pages": ["index", "configuration", "cli", "comparison"]
+  "pages": ["index", "configuration", "comparison", "cli"]
 }
