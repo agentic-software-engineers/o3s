@@ -1,0 +1,24 @@
+
+~/o3s
+home / approval / 1 / Allow
+
+Allow work to remote.example?
+The key signs here until the window closes.
+
+  Key           work
+  Destination   remote.example
+  Closes        in 90 minutes
+
+❯ Allow         opens the window
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a allow · esc back
