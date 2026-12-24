@@ -205,10 +205,14 @@ func (r review) mark(i int) string {
 }
 
 // Keys are the keys of a review: moving where a row edits, Enter on a row that edits, the action's key, and Esc, or
-// Enter taking the action where it asks for the name typed back.
+// Enter taking the action once the name typed back matches.
 func (r review) Keys() []key.Binding {
 	verb := strings.ToLower(r.q.Action.Verb)
-	// Name Enter as the action where it takes the name typed back
+	// Name Esc alone while the name typed back differs, since Enter takes nothing yet
+	if r.typing() && !r.matches() {
+		return []key.Binding{keyBack}
+	}
+	// Name Enter as the action once the name typed back matches
 	if r.typing() {
 		return []key.Binding{action("enter", verb), keyBack}
 	}
