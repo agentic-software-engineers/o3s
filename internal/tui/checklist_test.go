@@ -26,8 +26,8 @@ var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Which iso
 }}
 
 // A checklist shows every option's needs below it, each on a row of its own with its name, what the machine has and
-// its state, installed for a program and ready otherwise, or its state and what to do, and the line below the list says
-// what the option under the cursor is.
+// its state, installed for a program and ready otherwise, or its state and what to do, and the line directly under the
+// option under the cursor says what it is.
 func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -36,28 +36,25 @@ func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 	}{
 		{"on the recommended option", 0, "" +
 			"❯ VM   recommended \n" +
+			"    Runs on a kernel of its own.\n" +
 			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
 			"  Process\n" +
 			"    Docker Engine   29.9.3   ✓ installed\n" +
-			"    Compose         5.8.1    ✓ installed\n" +
-			"\n" +
-			"  Runs on a kernel of its own."},
+			"    Compose         5.8.1    ✓ installed"},
 		{"on the next option", 1, "" +
 			"  VM   recommended \n" +
 			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
 			"❯ Process\n" +
+			"    Runs on this machine's kernel.\n" +
 			"    Docker Engine   29.9.3   ✓ installed\n" +
-			"    Compose         5.8.1    ✓ installed\n" +
-			"\n" +
-			"  Runs on this machine's kernel."},
+			"    Compose         5.8.1    ✓ installed"},
 		{"past the last option", 9, "" +
 			"  VM   recommended \n" +
 			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
 			"❯ Process\n" +
+			"    Runs on this machine's kernel.\n" +
 			"    Docker Engine   29.9.3   ✓ installed\n" +
-			"    Compose         5.8.1    ✓ installed\n" +
-			"\n" +
-			"  Runs on this machine's kernel."},
+			"    Compose         5.8.1    ✓ installed"},
 	}
 	// Move the cursor down as far as each case asks
 	for _, tt := range tests {
@@ -69,7 +66,7 @@ func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 
 		got := stripped(f.View(usualWidth, paneLines))
 
-		// Require the rows and the line below them
+		// Require the rows with the line under the option the cursor rests on
 		if diff := cmp.Diff(tt.want, got); diff != "" {
 			t.Errorf("%s: view differs (-want +got):\n%s", tt.name, diff)
 		}

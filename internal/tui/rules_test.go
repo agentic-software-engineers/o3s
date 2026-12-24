@@ -124,31 +124,98 @@ func descriptionBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// contentBreaks are the content's breaks: a list that explains some options and leaves others bare, and a note that
-// says recommended in place of the badge.
-func contentBreaks(m model, _ []string) []string {
-	// Leave out every screen but a list to pick from
-	if !asked(m) || m.q.Kind != menu.Select && m.q.Kind != menu.Multi {
+// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
+// the highlighted option anywhere but directly under its row.
+func contentBreaks(m model, lines []string) []string {
+	l, isList := listed(m)
+	// Leave out every screen but a list
+	if !asked(m) || !isList {
 		return nil
 	}
 	var out []string
-	noted := 0
-	// Count the options a note or a state explains
-	for _, o := range m.q.Options {
-		// Count an option with a note or a state beside it
-		if o.Note != "" || o.State != "" {
-			noted++
+	trail := strings.Join(m.crumbs(), " / ")
+	current, highlighted := l.highlighted()
+	// Check the row of every option in view
+	for _, o := range l.shown() {
+		at := rowOf(lines, o)
+		// Leave out an option outside the window
+		if at < 0 {
+			continue
 		}
-		// Note a note that recommends in words
-		if strings.Contains(o.Note, "(recommended)") {
-			out = append(out, "recommended as a note: "+m.q.Key)
+		// Note words beside the option
+		if aside := beside(lines[at], o); aside != "" {
+			out = append(out, "side note "+aside+": "+trail)
 		}
-	}
-	// Note a list explained in part
-	if noted > 0 && noted < len(m.q.Options) {
-		out = append(out, "options explained in part: "+m.q.Key)
+		// Note a highlighted option whose detail stands elsewhere than directly under its row
+		if highlighted && o.Value == current.Value && o.Detail != "" && !under(lines, at, o.Detail) {
+			out = append(out, "detail away from its row: "+trail)
+		}
 	}
 	return out
+}
+
+// listed is the list a screen picks from, and whether it shows one.
+func listed(m model) (list, bool) {
+	// Take the list of each kind of field that holds one
+	switch f := m.field.(type) {
+	case choice:
+		return f.list, true
+	case multi:
+		return f.list, true
+	case view:
+		_, l := f.current()
+		return *l, true
+	}
+	return list{}, false
+}
+
+// rowLead is what a row starts with before its label: the pointer or its room, a number, and a mark.
+var rowLead = `^(?:❯ |↕ |  )(?:[1-9]\. )?(?:\[[ x]\] )?`
+
+// rowOf is the line an option's row stands on, the last one that starts with its label, and -1 where none does.
+func rowOf(lines []string, o menu.Option) int {
+	row := regexp.MustCompile(rowLead + regexp.QuoteMeta(o.Shown()) + `(?:\s|…|$)`)
+	// Look from the bottom, where the list stands below the lines above it
+	for i := len(lines) - 1; i >= 0; i-- {
+		// Take the line that starts with the option's label
+		if row.MatchString(lines[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// beside is what a row shows past its lead, label, badge, tag and columns, and empty for a row cut at the edge.
+func beside(line string, o menu.Option) string {
+	// Leave out a row cut at the edge, whose last words are gone
+	if strings.HasSuffix(line, "…") {
+		return ""
+	}
+	rest := regexp.MustCompile(rowLead).ReplaceAllString(line, "")
+	parts := []string{o.Shown(), " " + o.Badge + " ", o.Tag}
+	// Take the drawn value of every column
+	for _, c := range o.Columns {
+		parts = append(parts, stripped(cellView(c)))
+	}
+	// Take every part the row draws out of it
+	for _, p := range parts {
+		// Leave out an absent part
+		if strings.TrimSpace(p) != "" {
+			rest = strings.Replace(rest, p, "", 1)
+		}
+	}
+	return strings.TrimSpace(rest)
+}
+
+// under reports whether the line below a row is the detail, indented past the pointer and cut at the edge where it
+// runs long.
+func under(lines []string, at int, detail string) bool {
+	// Report a row on the last line
+	if at+1 >= len(lines) || !strings.HasPrefix(lines[at+1], "    ") {
+		return false
+	}
+	shown := strings.TrimSpace(lines[at+1])
+	return shown == detail || strings.HasSuffix(shown, "…") && strings.HasPrefix(detail, strings.TrimSuffix(shown, "…"))
 }
 
 // stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of
