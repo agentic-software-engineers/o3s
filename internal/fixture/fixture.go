@@ -237,6 +237,8 @@ const (
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
+	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 )
 
 // The rules a secret's binding carries.
@@ -602,6 +604,7 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"STAND_IN":                   StandIn,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
