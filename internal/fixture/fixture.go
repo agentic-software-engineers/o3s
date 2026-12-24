@@ -287,6 +287,12 @@ const (
 	SecretsFile = "secrets/example.yaml"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
+	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
+	LockFile = "deploy/tool.lock"
+	// LockGlob matches every lock file of a checkout, at any depth.
+	LockGlob = "**/*.lock"
+	// Branch is the ref a repository's main line goes by.
+	Branch = "refs/heads/main"
 )
 
 // The rules a secret's binding carries.
@@ -607,6 +613,9 @@ func Env() map[string]string {
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
 		"PLAIN_NAME":                 PlainName,
+		"LOCK_FILE":                  LockFile,
+		"LOCK_GLOB":                  LockGlob,
+		"BRANCH":                     Branch,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,

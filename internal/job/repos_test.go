@@ -1,0 +1,223 @@
+package job_test
+
+import (
+	"archive/tar"
+	"bytes"
+	"encoding/base64"
+	"encoding/pem"
+	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/format/packfile"
+	"github.com/go-git/go-git/v5/plumbing/format/pktline"
+	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/job"
+)
+
+// commitFiles makes a repository in a folder of its own with one commit of the files, and hands back the folder and the
+// commit. A file whose name ends in .sh is executable.
+func commitFiles(t *testing.T, files map[string]string) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	repo, err := git.PlainInit(dir, false)
+	// Stop when the repository stays unmade
+	if err != nil {
+		t.Fatalf("Setup: PlainInit = %v", err)
+	}
+	wt, _ := repo.Worktree()
+	// Write and stage every file
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		mode := os.FileMode(0o644)
+		// Mark a script as executable
+		if strings.HasSuffix(name, ".sh") {
+			mode = 0o755
+		}
+		_ = os.MkdirAll(filepath.Dir(path), 0o750)
+		// Stop when a file stays unwritten
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatalf("Setup: WriteFile = %v", err)
+		}
+		// Stop when a file stays unstaged
+		if _, err := wt.Add(name); err != nil {
+			t.Fatalf("Setup: Add(%s) = %v", name, err)
+		}
+	}
+	sig := &object.Signature{Name: fixture.CageUser, When: time.Unix(0, 0)}
+	h, err := wt.Commit(fixture.Job, &git.CommitOptions{Author: sig, Committer: sig})
+	// Stop when the commit stays unmade
+	if err != nil {
+		t.Fatalf("Setup: Commit = %v", err)
+	}
+	return dir, h.String()
+}
+
+// bundleOf writes a git bundle of every object of the repository in the folder, naming the commit under the branch.
+func bundleOf(t *testing.T, dir, commit string) []byte {
+	t.Helper()
+	repo, err := git.PlainOpen(dir)
+	// Stop when the repository fails to open
+	if err != nil {
+		t.Fatalf("Setup: PlainOpen = %v", err)
+	}
+	var hashes []plumbing.Hash
+	iter, _ := repo.Storer.IterEncodedObjects(plumbing.AnyObject)
+	_ = iter.ForEach(func(o plumbing.EncodedObject) error {
+		hashes = append(hashes, o.Hash())
+		return nil
+	})
+	var b bytes.Buffer
+	b.WriteString("# v2 git bundle\n" + commit + " " + fixture.Branch + "\n\n")
+	// Stop when the pack stays unwritten
+	if _, err := packfile.NewEncoder(&b, repo.Storer, false).Encode(hashes, 10); err != nil {
+		t.Fatalf("Setup: Encode = %v", err)
+	}
+	return b.Bytes()
+}
+
+// The files of a commit whose paths match the glob come back by their paths, at any depth, and no others.
+func TestReposHandsBackTheFilesTheGlobMatches(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, "tool.lock": fixture.OtherJob, fixture.StateFile: fixture.PlanStep})
+
+	got, err := job.Git{}.Files(t.Context(), job.Source{Repo: dir, Commit: commit}, fixture.LockGlob)
+
+	want := map[string][]byte{fixture.LockFile: []byte(fixture.Job), "tool.lock": []byte(fixture.OtherJob)}
+	// Require every lock file and nothing else
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("Files(%s) = %v, diff (-want +got):\n%s", fixture.LockGlob, err, diff)
+	}
+}
+
+// A commit the copy lacks fails to read, naming the commit.
+func TestReposTurnsAwayACommitTheCopyLacks(t *testing.T) {
+	dir, _ := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
+
+	_, err := job.Git{}.Files(t.Context(), job.Source{Repo: dir, Commit: fixture.Commit}, fixture.LockGlob)
+
+	// Require a failure that names the commit
+	if err == nil || !strings.Contains(err.Error(), fixture.Commit) {
+		t.Errorf("Files(%s) = %v, want a failure naming it", fixture.Commit, err)
+	}
+}
+
+// The tree of a commit comes as a tar stream of every file below the prefix, each with its content and its mode.
+func TestReposArchivesTheTreeBelowThePrefix(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, "run.sh": fixture.PlanStep})
+	var out bytes.Buffer
+
+	err := job.Git{}.Archive(t.Context(), job.Source{Repo: dir, Commit: commit}, "src/", &out)
+
+	got := map[string]string{}
+	tr := tar.NewReader(&out)
+	// Read every entry of the stream
+	for {
+		h, err := tr.Next()
+		// Stop at the stream's end
+		if err != nil {
+			break
+		}
+		data, _ := io.ReadAll(tr)
+		got[h.Name] = string(data) + " " + h.FileInfo().Mode().String()
+	}
+	want := map[string]string{"src/" + fixture.LockFile: fixture.Job + " -rw-r--r--", "src/run.sh": fixture.PlanStep + " -rwxr-xr-x"}
+	// Require every file below the prefix with its content and mode
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Errorf("Archive = %v, diff (-want +got):\n%s", err, diff)
+	}
+}
+
+// A bundle's objects land in a new copy, which then reads the commit its ref names.
+func TestReposStoresABundleInANewCopy(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
+	copyDir := filepath.Join(t.TempDir(), "copy")
+
+	refs, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(bundleOf(t, dir, commit)))
+
+	files, readErr := job.Git{}.Files(t.Context(), job.Source{Repo: copyDir, Commit: commit}, fixture.LockFile)
+	// Require the bundle's ref and its commit's files in the copy
+	if err != nil || refs[fixture.Branch] != commit || readErr != nil || string(files[fixture.LockFile]) != fixture.Job {
+		t.Errorf("Unbundle = %v, %v, then Files = %q, %v, want %s at %s and its file", refs, err, files, readErr, fixture.Branch, commit)
+	}
+}
+
+// Input that lacks a bundle's header is turned away, and the copy is left unmade.
+func TestReposTurnsAwayInputThatIsNoBundle(t *testing.T) {
+	copyDir := filepath.Join(t.TempDir(), "copy")
+
+	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(fixture.Job+"\n"))
+
+	_, statErr := os.Stat(copyDir)
+	// Require a failure and no copy
+	if !errors.Is(err, job.ErrBundle) || !os.IsNotExist(statErr) {
+		t.Errorf("Unbundle = %v, copy %v, want %v and no copy", err, statErr, job.ErrBundle)
+	}
+}
+
+// A bundle that needs commits the copy lacks is turned away.
+func TestReposTurnsAwayABundleThatNeedsCommitsTheCopyLacks(t *testing.T) {
+	copyDir := filepath.Join(t.TempDir(), "copy")
+	header := "# v2 git bundle\n-" + fixture.Commit + "\n" + fixture.Commit + " " + fixture.Branch + "\n\n"
+
+	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(header))
+
+	// Require a failure that names the missing commit
+	if !errors.Is(err, job.ErrBundle) || !strings.Contains(err.Error(), fixture.Commit) {
+		t.Errorf("Unbundle = %v, want %v naming %s", err, job.ErrBundle, fixture.Commit)
+	}
+}
+
+// A remote's refs come back with their commits, the credential presented to the remote.
+func TestReposListsARemotesRefsWithTheCredential(t *testing.T) {
+	var auth string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/x-git-upload-pack-advertisement")
+		enc := pktline.NewEncoder(w)
+		_ = enc.EncodeString("# service=git-upload-pack\n")
+		_ = enc.Flush()
+		_ = enc.EncodeString(fixture.Commit + " HEAD\x00symref=HEAD:" + fixture.Branch + "\n")
+		_ = enc.EncodeString(fixture.Commit + " " + fixture.Branch + "\n")
+		_ = enc.Flush()
+	}))
+	defer srv.Close()
+	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
+
+	roots := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+
+	refs, err := job.Git{Roots: roots}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.HelperUser+":"+fixture.TokenValue))
+	// Require the branch at its commit, and the credential at the remote
+	if err != nil || refs[fixture.Branch] != fixture.Commit || auth != want {
+		t.Errorf("RemoteRefs = %v, %v with Authorization %q, want %s at %s and %q", slices.Sorted(maps.Keys(refs)), err, auth, fixture.Branch, fixture.Commit, want)
+	}
+}
+
+// A credential bound for a remote over plain HTTP is turned away before it leaves the host.
+func TestReposKeepsTheCredentialOffPlainHTTP(t *testing.T) {
+	var asked bool
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer srv.Close()
+	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
+
+	_, err := job.Git{}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+
+	// Require a failure before the remote hears anything
+	if !errors.Is(err, job.ErrRemote) || asked {
+		t.Errorf("RemoteRefs over http = %v, remote asked %v, want %v and no request", err, asked, job.ErrRemote)
+	}
+}

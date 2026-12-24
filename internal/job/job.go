@@ -18,6 +18,29 @@ type Source struct {
 	Commit string
 }
 
+// Credential is what a host presents for a repository over HTTPS, kept on the host.
+type Credential struct {
+	// Username names the account, any name where the host reads the token alone.
+	Username string
+	// Password is the account's password or token.
+	Password string
+}
+
+// Repos reads the read-only copies of repositories on the host and the refs of their origins, with no git on the host.
+type Repos interface {
+	// Files hands back the files of the source's commit whose paths match the glob, * within one segment and ** across
+	// segments, by their slash-separated paths.
+	Files(ctx context.Context, src Source, glob string) (map[string][]byte, error)
+	// Archive writes the tree of the source's commit as a tar stream, every path below the prefix given.
+	Archive(ctx context.Context, src Source, prefix string, w io.Writer) error
+	// Unbundle stores the objects of a git bundle in the read-only copy in the folder, making it where it is missing,
+	// and hands back the commit each of the bundle's refs names.
+	Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error)
+	// RemoteRefs lists the refs a remote repository serves over HTTPS, with the commit each names, presenting the
+	// credential where one is given.
+	RemoteRefs(ctx context.Context, url string, cred *Credential) (map[string]string, error)
+}
+
 // Image is what a job's image is made from: the files of the folder the devcontainer CLI builds, and the tag the
 // image takes, a hash of every input.
 type Image struct {
@@ -41,11 +64,20 @@ type Transport interface {
 	Share(ctx context.Context, dir string) (string, error)
 }
 
+// Where a job's container finds its providers.
+const (
+	// ProvidersDir is where the runner mounts the mirror's folder read-only in a job's container.
+	ProvidersDir = "/opt/o3s/providers"
+	// ProvidersConfig is the CLI config file inside the mirror's folder, which the runner names in TF_CLI_CONFIG_FILE.
+	ProvidersConfig = "tofurc"
+)
+
 // Providers readies the providers a job's checkout names, from a cache on the host that holds each verified against
 // the checksums of the checkout's lock files.
 type Providers interface {
 	// Mirror readies the providers the lock files of the source name, and hands back the folder on the transport's
-	// Docker that holds them as a read-only mirror, empty where the source names none.
+	// Docker that holds them as a read-only mirror, with the CLI config file ProvidersConfig that points the tools at
+	// it, and empty where the source names none.
 	Mirror(ctx context.Context, src Source) (string, error)
 }
 
