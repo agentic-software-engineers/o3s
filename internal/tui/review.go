@@ -285,3 +285,8 @@ func (r *review) settle() {
 	}
 	r.top = min(max(r.top, 0), len(r.q.Rows)-n)
 }
+
+// Escape steps back, with the name typed back or without.
+func (review) Escape() outcome {
+	return back
+}
