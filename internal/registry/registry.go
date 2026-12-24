@@ -48,6 +48,11 @@ type Feature struct {
 	// After are the features this one installs after, as store/id: the ones it depends on and the ones it
 	// names to follow.
 	After []string
+	// JobHosts are the hosts the feature's tools reach when a host job runs them, which the cage's allowlist leaves
+	// out.
+	JobHosts []Host
+	// Keys are the keys on the host the feature's tools use in a host job, each by its name and kind.
+	Keys []Key
 }
 
 // Option is a setting a feature offers, with the values it takes and the one it falls back to.
@@ -90,6 +95,14 @@ func (h Host) Change() config.Change {
 		phase = config.Build
 	}
 	return config.Change{Name: h.Name, Ports: h.Ports, Secrets: h.Secrets, Phase: phase}
+}
+
+// Key is a key on the host a feature's tools use in a host job, which never enters the cage or the job.
+type Key struct {
+	// Name names the key on the host.
+	Name string `json:"name"`
+	// Kind is the kind of key, age or ssh.
+	Kind string `json:"kind"`
 }
 
 // Env is a variable a feature sets for every process in the cage.
@@ -162,6 +175,8 @@ func decode(r io.Reader) ([]Feature, error) {
 				O3S struct {
 					Build []Host `json:"build"`
 					Env   []Env  `json:"env"`
+					Job   []Host `json:"job"`
+					Keys  []Key  `json:"keys"`
 					Run   []Host `json:"run"`
 				} `json:"o3s"`
 			} `json:"customizations"`
@@ -175,7 +190,7 @@ func decode(r io.Reader) ([]Feature, error) {
 	// Take what every feature tells
 	for i, f := range c.Features {
 		o := f.Customizations.O3S
-		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env}
+		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env, JobHosts: o.Job, Keys: o.Keys}
 		// Take the hosts the feature needs while it builds, marked for the build
 		for _, h := range o.Build {
 			h.Build = true
