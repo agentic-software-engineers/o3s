@@ -42,11 +42,12 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 			return errMissingServerURL
 		}
 		host, port := serverHost(server)
+		user, ok := b.username(Docker, host, port)
 		// Answer a registry the helper serves none of as the store lacking it
-		if !b.Hands(Docker, host, port) {
+		if !ok {
 			return ErrNotFound
 		}
-		return json.NewEncoder(out).Encode(credentials{ServerURL: server, Username: Username, Secret: b.marker}) //nolint:gosec // the secret the protocol carries is the marker
+		return json.NewEncoder(out).Encode(credentials{ServerURL: server, Username: user, Secret: b.marker}) //nolint:gosec // the secret the protocol carries is the marker
 	case "store", "erase":
 		_, err := io.Copy(io.Discard, in)
 		return err
@@ -54,7 +55,7 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 		list := map[string]string{}
 		// Name each registry the helper serves
 		for _, h := range b.registries(Docker) {
-			list[h.Name] = Username
+			list[h.Name], _ = usernameOf(h, Docker)
 		}
 		return json.NewEncoder(out).Encode(list)
 	case "version":

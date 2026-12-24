@@ -17,14 +17,15 @@ func (b Broker) Git(action string, in io.Reader, out io.Writer) error {
 		return nil
 	}
 	host, port := hostPort(attrs["host"], impliedPort(attrs["protocol"]))
+	user, ok := b.username(Git, host, port)
 	// Answer no values for a host the helper serves none of
-	if host == "" || port == 0 || !b.Hands(Git, host, port) {
+	if host == "" || port == 0 || !ok {
 		return nil
 	}
 	// Name the username where the request lacks one, keeping one the request names
 	if attrs["username"] == "" {
 		// Hand back an answer that fails to write
-		if _, err := fmt.Fprintf(out, "username=%s\n", Username); err != nil {
+		if _, err := fmt.Fprintf(out, "username=%s\n", user); err != nil {
 			return err
 		}
 	}
