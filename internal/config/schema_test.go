@@ -119,6 +119,8 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		"double star in segment": {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{fixture.BrokenGlob}}}},
 		"helpers":                {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Helper: []string{fixture.Helper, fixture.OtherHelper}}}},
 		"unknown helper":         {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Helper: []string{fixture.UnknownHelper}}}},
+		"username":               {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Username: fixture.HelperUser}}},
+		"username with a colon":  {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Username: "user:name"}}},
 		"binding end":            {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Expires: fixture.InAnHourText}}},
 		"binding end malformed":  {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Expires: "tomorrow"}}},
 		"cert as the secret":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}}}},

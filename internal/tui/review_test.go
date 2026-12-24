@@ -253,7 +253,7 @@ func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	m, _ = drive(m, typed("a")...)
 
 	// Require the trail of the action on both screens
-	if want := "home / firewall / Allow a host"; onReview != want || stripped(m.trail()) != want {
+	if want := "home / firewall / Allowed / Allow a host"; onReview != want || stripped(m.trail()) != want {
 		t.Errorf("trail = %q then %q, want %q", onReview, stripped(m.trail()), want)
 	}
 }

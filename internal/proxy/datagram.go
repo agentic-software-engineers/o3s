@@ -64,7 +64,7 @@ func (p *Proxy) datagrams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Turn away a host whose secret the proxy places in its streams, so its client falls back to them
-	if _, ok := p.secretOf(rule); ok {
+	if len(p.secretsOf(rule)) > 0 {
 		p.audit.Connect(source, "udp", host, port, "", audit.Denied(audit.Sealed))
 		http.Error(w, fmt.Sprintf("o3s refused UDP to %s, whose secret the proxy places over TCP alone", net.JoinHostPort(host, strconv.Itoa(port))), http.StatusForbidden)
 		return

@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,16 +28,21 @@ const request = "request"
 func firewallView(h Home) Question {
 	allowed := Tab{Name: "Allowed", About: "The cage reaches only these hosts.", Header: HostHeader, Options: []Option{{Value: add, Label: "+ Allow a host…"}}}
 	expired := false
-	// Show every host with its ports, when it closes, its secret and who needs it
+	secrets := Tab{Name: "Secrets", About: "The proxy injects each secret on the requests its rules allow.", Empty: "No host binds a secret yet.", Header: BindingHeader}
+	// Show every host with its ports, when it closes, its secrets and who needs it, and each of its secrets with its rules
 	for _, host := range h.Hosts {
-		allowed.Options = append(allowed.Options, Option{Value: host.Name, Columns: HostRow(host, waits(h, bound(host).Name), h.Now)})
+		allowed.Options = append(allowed.Options, Option{Value: host.Name, Columns: HostRow(host, anyWaits(h, host), h.Now)})
 		expired = expired || host.Expired(h.Now)
+		// Show each secret the host binds, leading to the host's detail
+		for _, b := range host.Secrets {
+			secrets.Options = append(secrets.Options, Option{Value: host.Name, Label: b.Name, Columns: BindingRow(host, b, waits(h, b.Name), h.Now)})
+		}
 	}
 	// Offer to prune where a host has expired
 	if expired {
 		allowed.Keys = []Key{{Key: "p", Help: "prune expired", Value: prune}}
 	}
-	return Question{Key: "view", Kind: View, Title: "Firewall", Role: "Firewall", Tabs: []Tab{allowed}}
+	return Question{Key: "view", Kind: View, Title: "Firewall", Role: "Firewall", Tabs: []Tab{allowed, secrets}}
 }
 
 // firewallDialog asks what allowing, changing, removing or pruning hosts needs, starting at the firewall's view.
@@ -184,7 +190,7 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Role: "Secret", Numbered: true}
 			// Start at the secret the host carries, or at none for a bare host
 			if host != nil {
-				q.Default = []string{words.Or(bound(*host).Name, none)}
+				q.Default = []string{words.Or(firstSecret(*host), none)}
 			}
 			// Offer the empty choice where hosts may go bare
 			if withNone {
@@ -208,9 +214,9 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 		// Ask how the secret goes, once the secret is known, from the way the host carries its secret
 		if chosenSecret(a) != "" {
 			var current []string
-			// Start from the way of a host that carries a secret
-			if host != nil && bound(*host).Name != "" {
-				current = bound(*host).Inject
+			// Start from the way the host carries the chosen secret
+			if host != nil {
+				current = injectOf(*host, chosenSecret(a))
 			}
 			return injectQuestion(a, current)
 		}
@@ -383,9 +389,9 @@ func removeReview(h Home, name string) Question {
 		rows = append(rows, Row{Label: "Needed by", Value: words.JoinAnd(NeededBy(kept))})
 		about = "The host stays open, since features still need it."
 	}
-	// Name the secret that stops being injected
-	if bound(host).Name != "" {
-		rows = append(rows, Row{Label: "Secret", Value: bound(host).Name + " stops being injected"})
+	// Name each secret that stops being injected
+	for _, b := range host.Secrets {
+		rows = append(rows, Row{Label: "Secret", Value: b.Name + " stops being injected"})
 	}
 	return removal("Remove "+name+"?", about, rows, "takes the host off the firewall", "")
 }
@@ -407,18 +413,20 @@ func expiredHosts(h Home) []config.Host {
 
 // hostFacts are the facts a host's detail shows.
 func hostFacts(h Home, host config.Host) []Fact {
-	secret := Fact{Label: "Secret", Value: none}
-	// Name the secret, where it goes, and whether it holds its value
-	if bound(host).Name != "" {
-		secret = Fact{Label: "Secret", Value: bound(host).Name + ", in the " + strings.Join(bound(host).Inject, ", "), State: SecretState(!waits(h, bound(host).Name))}
-	}
 	closes := closing(host, h.Now)
-	return []Fact{
+	facts := []Fact{
 		{Label: "Ports", Value: config.JoinPorts(host.Ports)},
 		{Label: "Closes", Value: closes.Value, State: closes.State},
-		secret,
-		{Label: "Needed by", Value: words.JoinAnd(NeededBy(host))},
 	}
+	// Name a host that binds no secret
+	if len(host.Secrets) == 0 {
+		facts = append(facts, Fact{Label: "Secret", Value: none})
+	}
+	// Name each secret, where it goes, the rules it keeps to, when it ends, and whether it holds its value
+	for _, b := range host.Secrets {
+		facts = append(facts, Fact{Label: "Secret", Value: b.Name + ", " + BindingReading(host, b, h.Now), State: SecretState(!waits(h, b.Name))})
+	}
+	return append(facts, Fact{Label: "Needed by", Value: words.JoinAnd(NeededBy(host))})
 }
 
 // spoken writes a duration the way a sentence says it, in its largest whole unit.
@@ -444,13 +452,108 @@ func HostRow(host config.Host, waiting bool, now time.Time) []Cell {
 	return []Cell{{Value: config.JoinPorts(host.Ports)}, closing(host, now), secretCell(host, waiting), {Value: strings.Join(NeededBy(host), ", ")}}
 }
 
-// secretCell is the secret a host carries with whether it holds its value, or none.
+// secretCell names the secrets a host binds with whether one waits for its value, or none.
 func secretCell(host config.Host, waiting bool) Cell {
-	// Name a host that carries no secret
-	if bound(host).Name == "" {
+	// Name a host that binds no secret
+	if len(host.Secrets) == 0 {
 		return Cell{Value: none}
 	}
-	return Cell{Value: bound(host).Name, State: SecretState(!waiting)}
+	return Cell{Value: strings.Join(host.SecretNames(), ", "), State: SecretState(!waiting)}
+}
+
+// BindingHeader labels a secret's binding row, piped and in the firewall's view.
+var BindingHeader = []string{"SECRET", "VALUE", "HOST", "INJECT", "METHODS", "PATHS", "HELPERS", "ENDS"}
+
+// BindingRow is how a secret a host binds shows in a row, piped or in the firewall's view: whether it holds its value,
+// the host, where it goes, the methods, paths and helpers it keeps to, and when it ends.
+func BindingRow(host config.Host, b config.Binding, waiting bool, now time.Time) []Cell {
+	return []Cell{
+		{State: SecretState(!waiting)},
+		{Value: host.Name},
+		{Value: strings.Join(b.Inject, ", ")},
+		{Value: words.Or(strings.Join(b.Methods, ", "), every)},
+		{Value: words.Or(strings.Join(b.Paths, ", "), every)},
+		{Value: helpers(b)},
+		ending(host, b, now),
+	}
+}
+
+// helpers names the helpers that hand out a binding's marker with the name they answer beside it, or none.
+func helpers(b config.Binding) string {
+	// Name a binding without helpers
+	if len(b.Helper) == 0 {
+		return none
+	}
+	return strings.Join(b.Helper, ", ") + " as " + cmp.Or(b.Username, config.DefaultUsername)
+}
+
+// every stands for a rule a binding leaves open.
+const every = "any"
+
+// ending is when a binding ends: with its host, in a while, or expired once its end or its host's has come.
+func ending(host config.Host, b config.Binding, now time.Time) Cell {
+	// Name a binding whose end or whose host's end has come as expired
+	if host.Expired(now) || b.Expired(now) {
+		return Cell{State: status.Expired}
+	}
+	return Cell{Value: words.Or(config.Until(b.Expires, now), "with the host")}
+}
+
+// BindingReading says a binding in a sentence: where the secret goes, the methods, paths and helpers it keeps to, and
+// when it ends.
+func BindingReading(host config.Host, b config.Binding, now time.Time) string {
+	parts := []string{carried(b.Inject)}
+	// Name the methods a binding keeps to
+	if len(b.Methods) > 0 {
+		parts = append(parts, "for "+words.JoinOr(b.Methods))
+	}
+	// Name the paths a binding keeps to
+	if len(b.Paths) > 0 {
+		parts = append(parts, "on "+words.JoinOr(b.Paths))
+	}
+	// Name the helpers that hand out its marker, with the name they answer beside it
+	if len(b.Helper) > 0 {
+		parts = append(parts, "through "+words.JoinAnd(b.Helper)+" as "+cmp.Or(b.Username, config.DefaultUsername))
+	}
+	end := ending(host, b, now)
+	// Name when the binding ends where it ends before its host
+	if b.Expires != "" {
+		parts = append(parts, "ends "+end.Plain())
+	}
+	return strings.Join(parts, ", ")
+}
+
+// carried says where a secret goes: as the client certificate, or in the sites of a request.
+func carried(sites []string) string {
+	// Name the client certificate, which fills no site of a request
+	if slices.Contains(sites, config.Cert) {
+		return "as the client certificate"
+	}
+	return "in the " + words.JoinAnd(sites)
+}
+
+// firstSecret names the first secret a host binds, and empty for a host that binds none.
+func firstSecret(host config.Host) string {
+	// Name nothing for a host that binds no secret
+	if len(host.Secrets) == 0 {
+		return ""
+	}
+	return host.Secrets[0].Name
+}
+
+// injectOf hands back where a host places a secret, and none for a secret the host leaves unbound.
+func injectOf(host config.Host, secret string) []string {
+	i := slices.IndexFunc(host.Secrets, func(b config.Binding) bool { return b.Name == secret })
+	// Start from nothing for a secret the host leaves unbound
+	if i < 0 {
+		return nil
+	}
+	return host.Secrets[i].Inject
+}
+
+// anyWaits reports whether a secret a host binds waits for its value.
+func anyWaits(h Home, host config.Host) bool {
+	return slices.ContainsFunc(host.SecretNames(), func(name string) bool { return waits(h, name) })
 }
 
 // closing is when a host closes: for good, in a while, or expired once its end has come.
@@ -558,13 +661,4 @@ func injectQuestion(a Answers, current []string) (Question, bool) {
 		}, Default: sites}, true
 	}
 	return Question{}, false
-}
-
-// bound hands back the first secret a host binds, and an empty binding for a host that binds none.
-func bound(host config.Host) config.Binding {
-	// Hand back an empty binding for a host that binds none
-	if len(host.Secrets) == 0 {
-		return config.Binding{}
-	}
-	return host.Secrets[0]
 }

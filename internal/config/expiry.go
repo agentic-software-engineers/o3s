@@ -28,6 +28,12 @@ func (h Host) Expired(now time.Time) bool {
 	return h.Expires != "" && err == nil && !now.Before(end)
 }
 
+// Expired reports whether a binding's own end time has come, and false for a binding that ends with its host.
+func (b Binding) Expired(now time.Time) bool {
+	end, err := time.Parse(EndTimeLayout, b.Expires)
+	return b.Expires != "" && err == nil && !now.Before(end)
+}
+
 // Expired lists the hosts whose end time has come, in the order the allowlist holds them.
 func (c Config) Expired(now time.Time) []Host {
 	var out []Host
@@ -41,7 +47,8 @@ func (c Config) Expired(now time.Time) []Host {
 	return out
 }
 
-// Prune takes every expired host off the allowlist and hands back their names.
+// Prune takes every expired host off the allowlist, and every ended binding off the hosts that stay, and hands back
+// their names, a binding as its secret on its host.
 func (c *Config) Prune(now time.Time) []string {
 	var pruned []string
 	c.Hosts = slices.DeleteFunc(c.Hosts, func(h Host) bool {
@@ -52,6 +59,18 @@ func (c *Config) Prune(now time.Time) []string {
 		}
 		return false
 	})
+	// Take the ended bindings off every host that stays
+	for i, h := range c.Hosts {
+		h.Secrets = slices.DeleteFunc(slices.Clone(h.Secrets), func(b Binding) bool {
+			// Name a binding that leaves
+			if b.Expired(now) {
+				pruned = append(pruned, b.Name+" on "+h.Name)
+				return true
+			}
+			return false
+		})
+		c.Hosts[i].Secrets = h.Secrets
+	}
 	return pruned
 }
 

@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / example.com / Change ports
+home / firewall / Allowed / example.com / Change ports
 
 Ports
 Ports from 1 to 65535, separated by commas.

@@ -1,4 +1,5 @@
-# Piped, the firewall lists every host with its ports, secret and who needs it, and explains its states
+# Piped, the firewall lists every host with its ports, secrets and who needs it, then every secret with its rules,
+# and explains its states
 exec o3s firewall
 cmp stdout want.txt
 ! stderr .
@@ -8,6 +9,9 @@ exec o3s firewall --json
 stdout '"allowed": \['
 stdout '"host": "example.com"'
 stdout '"neededBy": {'
+stdout '"secrets": \['
+stdout '"methods": \['
+stdout '"helper": \['
 
 # A word the firewall takes no action by is a usage error
 ! exec o3s firewall nosuch
@@ -19,13 +23,17 @@ stderr 'unknown command "nosuch" for "o3s firewall"'
   "stores": [],
   "hosts": [
     {"name": "example.com", "ports": [22, 443], "neededBy": {"run": ["user"]}, "expires": "2020-01-01T00:00:00Z"},
-    {"name": "api.example.com", "ports": [443], "secrets": [{"name": "EXAMPLE_TOKEN", "inject": ["header"]}], "neededBy": {"run": ["registry.example.com/features/tool"]}}
+    {"name": "api.example.com", "ports": [443], "secrets": [{"name": "EXAMPLE_TOKEN", "inject": ["header:Authorization"], "methods": ["GET"], "paths": ["/v4/**"], "helper": ["git"]}, {"name": "OTHER_TOKEN", "inject": ["query"]}], "neededBy": {"run": ["registry.example.com/features/tool"]}}
   ]
 }
 -- want.txt --
-HOST             PORTS   CLOSES    SECRET                 NEEDED BY
-example.com      22,443  expired   none                   user
-api.example.com  443     for good  EXAMPLE_TOKEN waiting  registry.example.com/features/tool
+HOST             PORTS   CLOSES    SECRET                              NEEDED BY
+example.com      22,443  expired   none                                user
+api.example.com  443     for good  EXAMPLE_TOKEN, OTHER_TOKEN waiting  registry.example.com/features/tool
+
+SECRET         VALUE    HOST             INJECT                METHODS  PATHS   HELPERS     ENDS
+EXAMPLE_TOKEN  waiting  api.example.com  header:Authorization  GET      /v4/**  git as o3s  with the host
+OTHER_TOKEN    waiting  api.example.com  query                 any      any     none        with the host
 
 waiting: without its value yet, give it one with echo "$TOKEN" | o3s secret add <name>
 expired: past its end time, remove these with o3s firewall prune

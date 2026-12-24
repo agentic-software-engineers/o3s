@@ -196,6 +196,12 @@
             "examples": ["/v4/**", "/v4/*/records"],
             "x-refused-examples": ["/v4/a**"]
           }
+        },
+        "username": {
+          "description": "The name the helpers answer beside the secret's marker, o3s where left out.",
+          "type": "string",
+          "pattern": "^[^:\\s]+$",
+          "examples": ["__token__"]
         }
       }
     },
