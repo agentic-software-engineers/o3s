@@ -75,16 +75,17 @@ func (s *Snapshot) NameRule(p config.Phase, name string) (string, bool) {
 func (s *Snapshot) Secret(p config.Phase, rule string) (proxy.Secret, bool) {
 	h, ok := s.open(p, time.Now()).Find(rule)
 	// Carry a host sealed while its entry lacks a secret
-	if !ok || h.Secret == "" {
+	if !ok || len(h.Secrets) == 0 {
 		return proxy.Secret{}, false
 	}
-	value, _ := s.store.Value(h.Secret)
-	sites := h.Inject
+	b := h.Secrets[0]
+	value, _ := s.store.Value(b.Name)
+	sites := b.Inject
 	// Swap the secret into the header while the entry leaves its sites empty
 	if len(sites) == 0 {
 		sites = []string{proxy.Header}
 	}
-	return proxy.Secret{Name: h.Secret, Value: value, Sites: sites}, true
+	return proxy.Secret{Name: b.Name, Value: value, Sites: sites}, true
 }
 
 // OCSF reports whether the home's settings ask for every decision as an OCSF event in the audit file.

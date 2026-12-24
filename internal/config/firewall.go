@@ -16,13 +16,13 @@ type Diff struct {
 // Allow adds or updates a host and reports each field it changed, a range under its first address. A change that breaks
 // a rule leaves the config as it was.
 func (c *Config) Allow(ch Change) ([]Diff, error) {
+	ch.Secrets = spelled(ch.Secrets)
 	// Turn away a change that breaks a rule of a single field
 	if err := validate(ch); err != nil {
 		return nil, err
 	}
 	ch.Name = spelling(ch.Name)
 	ch.Ports = normalPorts(ch.Ports)
-	ch.Inject = normalInject(ch.Inject)
 	i := c.index(ch.Name)
 	// Add a host the allowlist lacks, with its defaults
 	if i < 0 {
@@ -92,16 +92,23 @@ func reasons(h Host) []string {
 
 // newHost builds a host from a change, filling what the change leaves empty with its default.
 func newHost(ch Change) Host {
-	h := withReason(Host{Name: ch.Name, Ports: ch.Ports, Secret: ch.Secret, Inject: ch.Inject, Expires: ch.Expires}, phaseOf(ch), user)
+	h := withReason(Host{Name: ch.Name, Ports: ch.Ports, Expires: ch.Expires}, phaseOf(ch), user)
 	// Allow the HTTPS port when the port list is empty
 	if len(h.Ports) == 0 {
 		h.Ports = []int{443}
 	}
-	// Inject a secret into the header when the site list is empty
-	if h.Secret != "" && len(h.Inject) == 0 {
-		h.Inject = []string{"header"}
-	}
+	h, _ = bindAll(h, ch)
 	return h
+}
+
+// newBinding builds a binding from a change, placing the secret in the header where the change names no site.
+func newBinding(b Binding) Binding {
+	b = normalBinding(b)
+	// Inject the secret into the header when the site list is empty
+	if len(b.Inject) == 0 {
+		b.Inject = []string{HeaderSite}
+	}
+	return b
 }
 
 // update applies a change to a host, and reports each field it changed.
@@ -112,26 +119,14 @@ func update(h Host, ch Change) (Host, []Diff) {
 		diffs = append(diffs, Diff{Field: "ports", Old: JoinPorts(h.Ports), New: JoinPorts(ch.Ports)})
 		h.Ports = ch.Ports
 	}
-	// Take the secret off with its sites where the change asks
-	if ch.NoSecret && h.Secret != "" {
-		diffs = append(diffs, Diff{Field: "secret", Old: h.Secret}, Diff{Field: "inject", Old: strings.Join(h.Inject, ",")})
-		h.Secret, h.Inject = "", nil
+	// Take every secret off where the change asks
+	if ch.NoSecret && len(h.Secrets) > 0 {
+		diffs = append(diffs, Diff{Field: "secrets", Old: strings.Join(secretNames(h.Secrets), ",")})
+		h.Secrets = nil
 	}
-	// Replace the secret the change names
-	if ch.Secret != "" && h.Secret != ch.Secret {
-		diffs = append(diffs, Diff{Field: "secret", Old: h.Secret, New: ch.Secret})
-		h.Secret = ch.Secret
-	}
-	inject := ch.Inject
-	// Inject a newly given secret into the header when the change and the host both leave the sites empty
-	if len(inject) == 0 && h.Secret != "" && len(h.Inject) == 0 {
-		inject = []string{"header"}
-	}
-	// Replace the inject sites the change names
-	if len(inject) > 0 && !slices.Equal(h.Inject, inject) {
-		diffs = append(diffs, Diff{Field: "inject", Old: strings.Join(h.Inject, ","), New: strings.Join(inject, ",")})
-		h.Inject = inject
-	}
+	var bound []Diff
+	h, bound = bindAll(h, ch)
+	diffs = append(diffs, bound...)
 	// Open the host for good where the change asks, reporting the end time it takes off
 	if ch.ForGood && h.Expires != "" {
 		diffs = append(diffs, Diff{Field: "expires", Old: h.Expires})
@@ -142,6 +137,9 @@ func update(h Host, ch Change) (Host, []Diff) {
 		diffs = append(diffs, Diff{Field: "expires", Old: h.Expires, New: ch.Expires})
 		h.Expires = ch.Expires
 	}
+	var ended []Diff
+	h, ended = endWithHost(h, ch)
+	diffs = append(diffs, ended...)
 	p := phaseOf(ch)
 	// Make the host the user's in the change's phase as well
 	if !slices.Contains(h.Reasons(p), user) {
@@ -164,17 +162,81 @@ func normalPorts(ports []int) []int {
 	return slices.Compact(ports)
 }
 
-// normalInject keeps each inject site once, in the order the proxy reads a request.
-func normalInject(sites []string) []string {
-	var out []string
-	// Keep the sites in the proxy's own order
-	for _, site := range injectSites {
-		// Keep a site the change names
-		if slices.Contains(sites, site) {
-			out = append(out, site)
+// bindAll adds each binding a change names to a host, or replaces the rules the change names on the one it carries,
+// and reports each field it changed.
+func bindAll(h Host, ch Change) (Host, []Diff) {
+	var diffs []Diff
+	h.Secrets = slices.Clone(h.Secrets)
+	// Apply every binding the change names
+	for _, b := range ch.Secrets {
+		i, ok := h.bindingOf(b.Name)
+		// Add a binding the host lacks, with its defaults
+		if !ok {
+			old := strings.Join(secretNames(h.Secrets), ",")
+			h.Secrets = append(h.Secrets, newBinding(b))
+			diffs = append(diffs, Diff{Field: "secrets", Old: old, New: strings.Join(secretNames(h.Secrets), ",")})
+			continue
+		}
+		var changed []Diff
+		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch.SecretsWithHost)
+		diffs = append(diffs, changed...)
+	}
+	return h, diffs
+}
+
+// rebind replaces the rules a change names on a binding, ending it with its host where the change asks, and reports
+// each field it changed.
+func rebind(b, ch Binding, withHost bool) (Binding, []Diff) {
+	var diffs []Diff
+	field := "secrets." + b.Name + "."
+	// Replace each list of rules the change names
+	for _, rule := range []struct {
+		name string
+		have *[]string
+		want []string
+	}{{"inject", &b.Inject, ch.Inject}, {"methods", &b.Methods, ch.Methods}, {"paths", &b.Paths, ch.Paths}, {"helper", &b.Helper, ch.Helper}} {
+		// Replace a list the change names with other entries
+		if len(rule.want) > 0 && !slices.Equal(*rule.have, rule.want) {
+			diffs = append(diffs, Diff{Field: field + rule.name, Old: strings.Join(*rule.have, ","), New: strings.Join(rule.want, ",")})
+			*rule.have = rule.want
 		}
 	}
-	return out
+	// End the binding with its host where the change asks, reporting the end time it takes off
+	if withHost && b.Expires != "" {
+		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires})
+		b.Expires = ""
+	}
+	// Take a new end time, reporting the one it replaces
+	if ch.Expires != "" && ch.Expires != b.Expires {
+		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires, New: ch.Expires})
+		b.Expires = ch.Expires
+	}
+	return b, diffs
+}
+
+// endWithHost ends every binding the change leaves unnamed with its host, where the host now closes before the
+// binding's own end, and reports each end time it takes off.
+func endWithHost(h Host, ch Change) (Host, []Diff) {
+	var diffs []Diff
+	// Look at every binding the host carries
+	for i, b := range h.Secrets {
+		// Pull in a binding the change leaves alone that would outlive its host
+		if outlives(b.Expires, h.Expires) && !slices.ContainsFunc(ch.Secrets, func(n Binding) bool { return n.Name == b.Name }) {
+			diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".expires", Old: b.Expires})
+			h.Secrets[i].Expires = ""
+		}
+	}
+	return h, diffs
+}
+
+// secretNames lists the names of the secrets a host carries, in its order.
+func secretNames(bs []Binding) []string {
+	names := make([]string, len(bs))
+	// Take every binding's name
+	for i, b := range bs {
+		names[i] = b.Name
+	}
+	return names
 }
 
 // JoinPorts writes ports as one comma-separated value, the way the allowlist names them.

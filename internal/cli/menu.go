@@ -397,10 +397,7 @@ func menuSecrets(hosts []config.Host) []menu.Secret {
 	var names []string
 	// Take every secret a host carries
 	for _, host := range hosts {
-		// Take a host's secret once
-		if host.Secret != "" {
-			names = append(names, host.Secret)
-		}
+		names = append(names, host.SecretNames()...)
 	}
 	_, store, err := loadSecrets()
 	// Take every secret the secrets file names where it reads

@@ -53,8 +53,7 @@ cmp o3s.json want.json
 
 # None takes a host's secret off with its sites, and the file holds the host as before
 exec o3s firewall add ${OTHER_HOST} --secret none
-stdout '^  ~ secret '${SECRET@R}' -> none$'
-stdout '^  ~ inject header -> none$'
+stdout '^  ~ secrets '${SECRET@R}' -> none$'
 stdout '^Allowed '${OTHER_HOST@R}':443$'
 exec o3s firewall add ${OTHER_HOST} --secret ${SECRET}
 cmp o3s.json want.json
@@ -76,7 +75,7 @@ stderr 'invalid port 70000'
 
 # Inject sites without a secret are turned away
 ! exec o3s firewall add absent.example --inject body
-stderr 'inject without a secret'
+stderr 'rules without a secret'
 
 -- o3s.json --
 {
@@ -105,10 +104,14 @@ stderr 'inject without a secret'
       "ports": [
         443
       ],
-      "secret": "EXAMPLE_TOKEN",
-      "inject": [
-        "header",
-        "body"
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header",
+            "body"
+          ]
+        }
       ],
       "neededBy": {
         "run": [
@@ -121,9 +124,13 @@ stderr 'inject without a secret'
       "ports": [
         443
       ],
-      "secret": "EXAMPLE_TOKEN",
-      "inject": [
-        "header"
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header"
+          ]
+        }
       ],
       "neededBy": {
         "run": [

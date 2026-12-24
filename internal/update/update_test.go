@@ -24,7 +24,7 @@ var toolV2 = fmt.Sprintf(`{
   "options": {"stateDir": {"type": "string", "default": ""}},
   "customizations": {"o3s": {
     "build": [{"name": %q, "ports": [%d]}],
-    "run": [{"name": %q, "ports": [%d], "secret": %q}],
+    "run": [{"name": %q, "ports": [%d], "secrets": [{"name": %q}]}],
     "env": [
       {"name": "EXAMPLE_MODE", "value": "strict"},
       {"name": "EXAMPLE_HOME", "value": "${stateDir}"}
@@ -106,7 +106,7 @@ func TestCheckFollowsTheStoresMajorVersion(t *testing.T) {
 		OldTag:  fixture.Major,
 		NewTag:  fixture.NewerMajor,
 		HostsAdded: []registry.Host{
-			{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret},
+			{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}},
 			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Build: true},
 		},
 		HostsDropped: []string{fixture.OtherHost},

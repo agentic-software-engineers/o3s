@@ -105,7 +105,7 @@ func open(name string) config.Change {
 
 // carrying is a host the allowlist holds on the HTTPS port with a secret in the sites.
 func carrying(name, secret string, sites ...string) config.Change {
-	return config.Change{Name: name, Ports: []int{fixture.Port}, Secret: secret, Inject: sites}
+	return config.Change{Name: name, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: secret, Inject: sites}}}
 }
 
 // A host whose end time has passed is refused by name and by port, while an open one stays allowed.
@@ -288,7 +288,7 @@ func TestLiveRefusesEverythingRightAfterTheConfigBreaks(t *testing.T) {
 func TestSnapshotSendsAHandWrittenSecretInTheHeader(t *testing.T) {
 	h := homeWith(t, nil, fixture.Secret+"="+fixture.TokenValue)
 	c := config.New()
-	c.Hosts = append(c.Hosts, config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secret: fixture.Secret, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	c.Hosts = append(c.Hosts, config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 	// Stop when the allowlist stays unwritten
 	if err := c.Save(filepath.Dir(h.files.Config)); err != nil {
 		t.Fatalf("Setup: Save = %v", err)
