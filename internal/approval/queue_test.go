@@ -49,13 +49,13 @@ type asked struct {
 	err error
 }
 
-// asking files a request from a producer of its own, and hands back where its answer arrives once the entry waits.
-func asking(t *testing.T, ctx context.Context, q *approval.Queue, r approval.Request, timeout time.Duration) <-chan asked {
+// asking files a request from a producer of its own, which waits up to the test's patience, and hands back where its answer arrives once the entry waits.
+func asking(ctx context.Context, t *testing.T, q *approval.Queue, r approval.Request) <-chan asked {
 	t.Helper()
 	before := len(q.List())
 	out := make(chan asked, 1)
 	go func() {
-		e, err := q.Ask(ctx, r, timeout)
+		e, err := q.Ask(ctx, r, patience)
 		out <- asked{e, err}
 	}()
 	deadline := time.Now().Add(patience)
@@ -87,7 +87,7 @@ func answer(t *testing.T, ch <-chan asked) asked {
 func TestAFiledRequestWaitsAsPending(t *testing.T) {
 	q, _ := aQueue()
 
-	_ = asking(t, t.Context(), q, aWindow(), patience)
+	_ = asking(t.Context(), t, q, aWindow())
 
 	got := q.List()
 	// Report a queue that holds other than the one entry
@@ -104,7 +104,7 @@ func TestAFiledRequestWaitsAsPending(t *testing.T) {
 // Allowing an entry hands the producer the allowed entry with its span, and reports the answer once.
 func TestAllowHandsTheProducerItsGrant(t *testing.T) {
 	q, a := aQueue()
-	ch := asking(t, t.Context(), q, aWindow(), patience)
+	ch := asking(t.Context(), t, q, aWindow())
 
 	allowed, err := q.Allow(fixture.ApprovalID, 0)
 	got := answer(t, ch)
@@ -126,7 +126,7 @@ func TestAllowHandsTheProducerItsGrant(t *testing.T) {
 // Allowing a window for a span of the user's own opens it for that span.
 func TestAllowSetsAWindowsSpan(t *testing.T) {
 	q, _ := aQueue()
-	ch := asking(t, t.Context(), q, aWindow(), patience)
+	ch := asking(t.Context(), t, q, aWindow())
 
 	_, err := q.Allow(fixture.ApprovalID, 2*time.Hour)
 	got := answer(t, ch)
@@ -140,7 +140,7 @@ func TestAllowSetsAWindowsSpan(t *testing.T) {
 // A job runs for the span its policy asks, so a span of the user's own is turned away and the job keeps waiting.
 func TestAllowTurnsAwayASpanForAJob(t *testing.T) {
 	q, a := aQueue()
-	_ = asking(t, t.Context(), q, aJob(), patience)
+	_ = asking(t.Context(), t, q, aJob())
 
 	_, err := q.Allow(fixture.ApprovalID, 2*time.Hour)
 
@@ -157,7 +157,7 @@ func TestAllowTurnsAwayASpanForAJob(t *testing.T) {
 // Denying an entry hands the producer the denied entry and reports the answer.
 func TestDenyRefusesTheProducer(t *testing.T) {
 	q, a := aQueue()
-	ch := asking(t, t.Context(), q, aJob(), patience)
+	ch := asking(t.Context(), t, q, aJob())
 
 	_, err := q.Deny(fixture.ApprovalID)
 	got := answer(t, ch)
@@ -192,7 +192,7 @@ func TestAnUnansweredEntryIsDeniedAtItsTimeout(t *testing.T) {
 func TestAnEntryWhoseProducerLeavesIsDenied(t *testing.T) {
 	q, _ := aQueue()
 	ctx, cancel := context.WithCancel(t.Context())
-	ch := asking(t, ctx, q, aWindow(), patience)
+	ch := asking(ctx, t, q, aWindow())
 
 	cancel()
 	got := answer(t, ch)
@@ -222,7 +222,7 @@ func TestAnInvalidRequestIsFiledNowhere(t *testing.T) {
 // An entry is answered once: an unknown ID and a second answer are both turned away.
 func TestAnEntryIsAnsweredOnce(t *testing.T) {
 	q, a := aQueue()
-	ch := asking(t, t.Context(), q, aWindow(), patience)
+	ch := asking(t.Context(), t, q, aWindow())
 	_, _ = q.Deny(fixture.ApprovalID)
 	_ = answer(t, ch)
 
@@ -268,7 +268,7 @@ func TestTheQueueListsARunOutGrantAsEnded(t *testing.T) {
 	now := fixture.Now
 	var mu sync.Mutex
 	q := approval.New(approval.Options{Now: func() time.Time { mu.Lock(); defer mu.Unlock(); return now }})
-	ch := asking(t, t.Context(), q, aWindow(), patience)
+	ch := asking(t.Context(), t, q, aWindow())
 	_, _ = q.Allow(fixture.ApprovalID, 0)
 	_ = answer(t, ch)
 
