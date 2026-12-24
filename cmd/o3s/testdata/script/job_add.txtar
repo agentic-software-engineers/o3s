@@ -1,0 +1,39 @@
+# A policy on stdin adds the job under the name the command gives
+stdin policy.json
+exec o3s job add $JOB
+stdout '^Added '$JOB'$'
+exec o3s job
+stdout '^'$JOB' +main +'$FEATURE' +'${SUBDOMAIN@R}' '
+
+# The same name again replaces the job
+stdin policy.json
+exec o3s job add $JOB
+stdout '^Replaced '$JOB'$'
+
+# A policy that names another job is turned away
+stdin named.json
+! exec o3s job add $JOB
+stderr 'the policy names the job '$OTHER_JOB', the command '$JOB
+
+# A policy that breaks a rule is turned away, the settings left as they were
+stdin broken.json
+! exec o3s job add $OTHER_JOB
+stderr 'limits.pids 0'
+! grep $OTHER_JOB o3s.json
+
+# A field outside the policy is turned away
+stdin unknown.json
+! exec o3s job add $OTHER_JOB
+stderr 'unknown field "image"'
+! grep $OTHER_JOB o3s.json
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
+-- policy.json --
+{"from": "main", "approve": ["policy", "plan"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "apply": ["tool init", "tool apply deploy/example.plan"], "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}, "secrets": [{"name": "EXAMPLE_TOKEN", "host": "api.example.com", "inject": ["header:Authorization"], "methods": ["GET"], "phases": ["plan"]}], "hosts": [{"name": "api.example.com", "ports": [443]}], "returns": ["deploy/state.json", "log"]}
+-- named.json --
+{"name": "plan-example", "from": "pull-request", "approve": ["policy"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}}
+-- broken.json --
+{"from": "main", "approve": ["policy"], "plan": ["tool init"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 0}}
+-- unknown.json --
+{"image": "ubuntu", "from": "pull-request", "approve": ["policy"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}}
