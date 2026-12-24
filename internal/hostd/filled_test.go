@@ -44,7 +44,7 @@ func bindSecrets(t *testing.T, p hostd.Place, names ...string) {
 	hosts := []string{fixture.Host, fixture.OtherHost, fixture.ThirdHost}
 	// Bind each secret on a host of its own
 	for i, name := range names {
-		_, _ = c.Allow(config.Change{Name: hosts[i], Secret: name})
+		_, _ = c.Allow(config.Change{Name: hosts[i], Secrets: []config.Binding{{Name: name}}})
 	}
 	// Stop when the allowlist stays unwritten
 	if err := c.Save(p.Home); err != nil {

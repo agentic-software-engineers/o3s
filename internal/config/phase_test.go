@@ -122,13 +122,13 @@ func TestRemoveTakesTheUserOffBothPhases(t *testing.T) {
 	}
 }
 
-// The secrets a phase binds are the ones its hosts bind, each once and sorted, apart from the other phase's.
+// The secrets a phase binds are every one its hosts bind, each once and sorted, apart from the other phase's.
 func TestBoundSecretsListsThePhasesSecretsOnce(t *testing.T) {
 	c := config.New()
-	_, _ = c.Allow(config.Change{Name: fixture.Host, Secret: fixture.OtherSecret})
-	_, _ = c.Allow(config.Change{Name: fixture.Subdomain, Secret: fixture.OtherSecret})
-	_, _ = c.Allow(config.Change{Name: fixture.ThirdHost, Secret: fixture.Secret})
-	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secret: fixture.NewSecret, Phase: config.Build})
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.OtherSecret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.OtherSecret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.ThirdHost, Secrets: []config.Binding{{Name: fixture.Secret}, {Name: fixture.OtherSecret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.NewSecret}}, Phase: config.Build})
 
 	got := c.BoundSecrets(config.Run)
 

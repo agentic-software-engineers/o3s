@@ -67,8 +67,8 @@ func TestMarkersExposeTheCagesSecretsAlone(t *testing.T) {
 	filled := filledWith(fixture.Secret, fixture.OtherSecret)
 
 	profile := runMarkers(t, filled,
-		config.Change{Name: fixture.Host, Secret: fixture.Secret},
-		config.Change{Name: fixture.OtherHost, Secret: fixture.OtherSecret, Phase: config.Build},
+		config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}},
+		config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.OtherSecret}}, Phase: config.Build},
 	)
 
 	// Require the cage's secret exposed and the builds' left out
@@ -82,8 +82,8 @@ func TestMarkersLeaveOutSecretsWithoutAValue(t *testing.T) {
 	filled := filledWith(fixture.Secret)
 
 	profile := runMarkers(t, filled,
-		config.Change{Name: fixture.Host, Secret: fixture.Secret},
-		config.Change{Name: fixture.OtherHost, Secret: fixture.NewSecret},
+		config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}},
+		config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.NewSecret}}},
 	)
 
 	// Require the secret that holds a value exposed and the empty one left out
@@ -94,7 +94,7 @@ func TestMarkersLeaveOutSecretsWithoutAValue(t *testing.T) {
 
 // A home whose host is yet to list the secrets that hold a value exposes no marker.
 func TestMarkersExposeNoneBeforeTheHostListsTheSecrets(t *testing.T) {
-	profile := runMarkers(t, nil, config.Change{Name: fixture.Host, Secret: fixture.Secret})
+	profile := runMarkers(t, nil, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
 
 	// Require no secret exposed
 	if strings.Contains(profile, "export ") {
