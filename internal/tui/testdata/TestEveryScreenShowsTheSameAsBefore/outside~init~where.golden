@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / init
 
@@ -16,6 +15,7 @@ The new home runs its cage in the isolation you pick.
     Service manager   your service manager answers   ✓ ready
 
   The cage runs on a kernel of its own, inside the home's VM.
+
 
 
 

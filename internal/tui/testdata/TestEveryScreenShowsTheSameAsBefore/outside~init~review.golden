@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / init
 
@@ -11,6 +10,7 @@ The home runs its cage inside its own VM.
   Start at boot   Yes
 
 ❯ Create          makes the home
+
 
 
 

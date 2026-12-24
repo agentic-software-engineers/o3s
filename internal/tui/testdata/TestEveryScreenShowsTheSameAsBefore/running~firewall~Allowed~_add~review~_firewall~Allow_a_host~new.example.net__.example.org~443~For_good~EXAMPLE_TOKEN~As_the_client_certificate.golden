@@ -1,7 +1,6 @@
 
-
 ~/o3s
-….org / 443 / For good / EXAMPLE_TOKEN / As the client certificate
+…43 / For good / EXAMPLE_TOKEN / As the client certificate
 
 Allow new.example.net and *.example.org?
 The cage reaches the hosts on their next request.
@@ -12,6 +11,7 @@ The cage reaches the hosts on their next request.
   Secret   EXAMPLE_TOKEN as the client certificate   waiting
 
 ❯ Allow    adds the hosts to the firewall
+
 
 
 

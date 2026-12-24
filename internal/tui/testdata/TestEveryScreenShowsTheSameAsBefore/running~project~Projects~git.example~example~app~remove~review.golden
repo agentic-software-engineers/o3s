@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / project / example/app / Remove
 
@@ -11,6 +10,7 @@ from the workspace.
   Folder    /home/ubuntu/projects/git.example/example/app
 
   Remove    deletes the folder
+
 
 
 

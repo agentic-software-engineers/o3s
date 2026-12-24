@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -60,10 +61,13 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	err := cli.Menu(t.Context(), cli.Page{Options: options})
 
 	// Require a clean leave on ctrl+c from the input, the menu drawn to the output under its wordmark
-	if err != nil || !strings.Contains(ansi.Strip(out.String()), `/ _ \|_ (_-<`) {
+	if err != nil || !markRow.MatchString(ansi.Strip(out.String())) {
 		t.Errorf("Menu() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
 	}
 }
+
+// markRow matches a row of the wordmark, a run of braille cells.
+var markRow = regexp.MustCompile(`[\x{2801}-\x{28ff}]{16}`)
 
 // The menu opens at the screen the caller names by the map's name, with the main menu behind it.
 func TestMenuOpensAtTheScreenTheCallerNames(t *testing.T) {

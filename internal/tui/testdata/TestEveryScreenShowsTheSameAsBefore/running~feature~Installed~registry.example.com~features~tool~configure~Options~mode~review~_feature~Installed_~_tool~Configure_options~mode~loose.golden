@@ -1,7 +1,6 @@
 
-
 ~/o3s
-…e / feature / Installed / tool / Configure options / mode / loose
+…ure / Installed / tool / Configure options / mode / loose
 
 Set mode of tool?
 The cage takes the value on its next rebuild.
@@ -10,6 +9,7 @@ The cage takes the value on its next rebuild.
   mode      loose
 
 ❯ Apply     sets the option
+
 
 
 

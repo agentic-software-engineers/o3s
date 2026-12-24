@@ -1,7 +1,6 @@
 
-
 ~/o3s
-…le.org / 443 / For good / NEW_TOKEN / *** / In the request / body
+… 443 / For good / NEW_TOKEN / *** / In the request / body
 
 Allow new.example.net and *.example.org?
 The cage reaches the hosts on their next request.
@@ -12,6 +11,7 @@ The cage reaches the hosts on their next request.
   Secret   NEW_TOKEN in the body            ✓ set
 
 ❯ Allow    adds the hosts to the firewall
+
 
 
 

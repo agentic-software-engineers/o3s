@@ -1,7 +1,6 @@
 
-
 ~/o3s
-…e / feature / Installed / tool / Configure options / debug / true
+…ure / Installed / tool / Configure options / debug / true
 
 Set debug of tool?
 The cage takes the value on its next rebuild.
@@ -10,6 +9,7 @@ The cage takes the value on its next rebuild.
   debug     true
 
 ❯ Apply     sets the option
+
 
 
 

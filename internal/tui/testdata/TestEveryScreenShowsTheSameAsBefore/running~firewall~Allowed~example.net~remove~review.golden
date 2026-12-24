@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / example.net / Remove
 
@@ -10,6 +9,7 @@ The cage stops reaching the host.
   Ports    443
 
   Remove   takes the host off the firewall
+
 
 
 

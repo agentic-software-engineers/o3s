@@ -1,7 +1,6 @@
 
-
 ~/o3s
-home / firewall / api.example.com / Set an end time / 1 hour
+…e / firewall / api.example.com / Set an end time / 1 hour
 
 Change api.example.com?
 The cage reaches the host this way from its next request.
@@ -10,6 +9,7 @@ The cage reaches the host this way from its next request.
   Closes   in 1 hour
 
 ❯ Apply    changes the host in the firewall
+
 
 
 
