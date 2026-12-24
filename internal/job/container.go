@@ -85,21 +85,22 @@ type limits struct {
 }
 
 // args are the docker run arguments of a container under its name: removed once it ends, under its limits, with no
-// network, no capabilities, no volume and no restart, its sockets and any providers mounted read-only.
+// network, no volume and no restart, its sockets and any providers mounted read-only. It keeps the two capabilities
+// that hand the steps to the job's user, the container's own user keeping the bridge to the sockets.
 func (c container) args(name string) []string {
 	mem := strconv.FormatInt(c.limits.memory>>20, 10) + "m"
 	args := []string{
 		"run", "--rm", "-i", "--name", name,
 		"--network", "none", "--dns", "127.0.0.53", "--dns-search", ".",
 		"--cpus", strconv.Itoa(c.limits.cpus), "--memory", mem, "--memory-swap", mem, "--pids-limit", strconv.Itoa(c.limits.pids),
-		"--cap-drop", "ALL", "--security-opt", "no-new-privileges=true", "--user", jobUser,
+		"--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID", "--security-opt", "no-new-privileges=true",
 		"--mount", "type=bind,src=" + c.sockets + ",dst=" + socketsDir + ",readonly",
 	}
 	// Mount the providers' mirror where the job has one
 	if c.providers != "" {
 		args = append(args, "--mount", "type=bind,src="+c.providers+",dst="+ProvidersDir+",readonly")
 	}
-	return append(args, "--entrypoint", "bash", c.image, entryPath, scratch)
+	return append(args, "--entrypoint", "bash", c.image, entryPath, scratch, jobUser)
 }
 
 // run runs the container on the transport with the checkout of the source and the job's own files on its input, its

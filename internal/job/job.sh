@@ -4,7 +4,8 @@
 #        job.sh — run one phase of a host job in its fresh container
 #
 # DESCRIPTION
-#        The command of a job's container. It takes the checkout of the approved commit and the
+#        The command of a job's container. It starts the bridge to the host's sockets as the
+#        container's own user, then runs as the job's user. It takes the checkout of the approved commit and the
 #        job's own files as a tar stream on stdin, carries the proxy and DNS ports to the host's
 #        sockets, runs the phase's steps in order in the checkout, and hands the files the host
 #        asks for back as a tar stream on stdout. Every step writes to stderr, the job's log. It
@@ -19,11 +20,20 @@
 
 set -euo pipefail
 
+# The folder the job works in, and the user its steps run as
+SCRATCH="$1"
+JOB_USER="$2"
+
+# Start the bridge as the container's own user, who reaches the host's sockets, and run the rest as the job's user
+if [ "$(id -u)" = 0 ]; then
+  /opt/o3s/o3s-bridge serve -sockets /run/o3s -proxy 127.0.0.1:3128 -dns 127.0.0.53:53 -transparent 127.0.0.1:3129 >&2 &
+  exec setpriv --reuid="$JOB_USER" --regid="$JOB_USER" --init-groups env HOME="/home/$JOB_USER" bash "$0" "$@"
+fi
+
 # Keep stdout for the files handed back, and send everything else to the log
 exec 3>&1 1>&2
 
 # Work in a scratch folder of the job's own, which goes with the container
-SCRATCH="$HOME/job"
 mkdir -p "$SCRATCH"
 cd "$SCRATCH"
 
@@ -37,9 +47,6 @@ cat /etc/ssl/certs/ca-certificates.crt o3s/ca.crt > o3s/ca.pem
 while IFS= read -r -d '' entry; do
   export "${entry?}"
 done < o3s/env
-
-# Carry the proxy and DNS ports to the host's sockets for as long as the job runs
-/opt/o3s/o3s-bridge serve -sockets /run/o3s -proxy 127.0.0.1:3128 -dns 127.0.0.53:53 -transparent 127.0.0.1:3129 &
 
 # Wait for the bridge to answer on the proxy port and on the DNS port, the last it opens
 for _ in $(seq 100); do

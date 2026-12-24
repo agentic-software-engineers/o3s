@@ -497,7 +497,7 @@ func TestRunBuildsTheImageOnce(t *testing.T) {
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 	_, _ = s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
 
-	image := s.fake.runs[1].args[len(s.fake.runs[1].args)-3]
+	image := s.fake.runs[1].args[len(s.fake.runs[1].args)-4]
 	// Require one build, of the image both containers run
 	if len(s.fake.built) != 1 || s.fake.built[0] != image || !strings.HasPrefix(image, job.ImageName+":") {
 		t.Errorf("built %q, containers ran %s, want one build of it", s.fake.built, image)
