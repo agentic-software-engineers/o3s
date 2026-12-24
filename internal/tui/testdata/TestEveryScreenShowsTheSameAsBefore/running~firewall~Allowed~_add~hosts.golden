@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / Allow a host
+home / firewall / Allowed / Allow a host
 
 Hosts
 A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by

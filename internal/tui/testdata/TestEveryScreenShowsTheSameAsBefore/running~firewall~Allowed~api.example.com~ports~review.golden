@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / api.example.com / Change ports
+home / firewall / Allowed / api.example.com / Change ports
 
 Change api.example.com?
 The cage reaches the host this way from its next request.
