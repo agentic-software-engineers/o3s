@@ -64,15 +64,40 @@ func cageLost(h Home) string {
 	return ""
 }
 
-// startSwitch reviews the switch of a home's start: to boot for a home started by hand, and back to the user for one
-// started at boot.
-func startSwitch(h Home) Question {
-	rows := []Row{{Label: "Home", Value: h.Name}, {Label: "Starts", Value: starts[!h.AtBoot]}}
-	// Review the start by hand of a home started at boot
-	if h.AtBoot {
-		return review("Start the home by hand?", "The cage stays stopped after a boot until you start it.", rows, Action{Verb: "Disable", Note: "leaves the home's start to you"})
+// homeStart is one way a home starts: the word its fact shows, the action that switches to it, the review of that
+// switch, and the autostart command that makes it.
+type homeStart struct {
+	Word, Label, Title, About, Verb, Note, Command string
+}
+
+// The two ways a home starts.
+var (
+	startAtBoot = homeStart{
+		Word: "at boot", Label: "Start at boot", Title: "Start the home at boot?",
+		About: "The machine starts the home's cage once it boots, before anyone logs in.",
+		Verb:  "Enable", Note: "starts the home at boot", Command: "enable",
 	}
-	return review("Start the home at boot?", "The machine starts the home's cage once it boots, before anyone logs in.", rows, Action{Verb: "Enable", Note: "starts the home at boot"})
+	startByHand = homeStart{
+		Word: "by hand", Label: "Start by hand", Title: "Start the home by hand?",
+		About: "The cage stays stopped after a boot until you start it.",
+		Verb:  "Disable", Note: "leaves the home's start to you", Command: "disable",
+	}
+)
+
+// starts hands back how the home starts now and the start the switch turns it to.
+func starts(h Home) (current, next homeStart) {
+	// Turn a home started at boot back to the user
+	if h.AtBoot {
+		return startAtBoot, startByHand
+	}
+	return startByHand, startAtBoot
+}
+
+// startSwitch reviews the switch of a home's start to the other way it starts.
+func startSwitch(h Home) Question {
+	_, next := starts(h)
+	rows := []Row{{Label: "Home", Value: h.Name}, {Label: "Starts", Value: next.Word}}
+	return review(next.Title, next.About, rows, Action{Verb: next.Verb, Note: next.Note})
 }
 
 // cageFacts are where the VM or the stack stands, and how the home starts where the machine starts homes at boot.
@@ -81,17 +106,9 @@ func cageFacts(h Home) []Fact {
 	if !h.Boots {
 		return h.Stack
 	}
-	return append(slices.Clone(h.Stack), Fact{Label: "Starts", Value: starts[h.AtBoot]})
+	current, _ := starts(h)
+	return append(slices.Clone(h.Stack), Fact{Label: "Starts", Value: current.Word})
 }
-
-// starts name how a home starts, at boot or by hand.
-var starts = map[bool]string{false: "by hand", true: "at boot"}
-
-// switchLabels name the switch to a home's start at boot or by hand.
-var switchLabels = map[bool]string{false: "Start by hand", true: "Start at boot"}
-
-// switches are the autostart commands that switch a home's start, by whether it starts at boot now.
-var switches = map[bool]string{false: "enable", true: "disable"}
 
 // cageActions offers what applies where the cage stands: a VM init has yet to finish is finished, a stopped one
 // started, a running one stepped into or stopped, and a home on this machine opened, which raises it, started or
@@ -113,7 +130,8 @@ func cageActions(h Home) []Option {
 	}
 	// Offer to switch the start at boot where the machine starts homes so
 	if h.Boots {
-		out = append(out, Option{Value: autostart, Label: switchLabels[!h.AtBoot]})
+		_, next := starts(h)
+		out = append(out, Option{Value: autostart, Label: next.Label})
 	}
 	return append(out, Option{Value: remove, Label: "Remove"})
 }
@@ -136,7 +154,8 @@ func cagePlan(h Home, a Answers) []Command {
 		if !confirmed(a) {
 			return nil
 		}
-		return []Command{{Args: []string{"autostart", switches[h.AtBoot]}}}
+		_, next := starts(h)
+		return []Command{{Args: []string{"autostart", next.Command}}}
 	case start, stop:
 		// Leave the cage as it was where the user steps back
 		if !confirmed(a) {
