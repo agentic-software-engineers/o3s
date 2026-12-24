@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dns"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -65,12 +66,18 @@ func Serve(ctx context.Context, o Options) error {
 	if err != nil {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
-	run, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
+	keep := openGrants(live.files.Grants, o.Log)
+	var signedIn func() []proxy.SignIn
+	// Hand the cage's proxy the sign-ins while the home keeps grants
+	if keep != nil {
+		signedIn = (&signIns{live: live, keep: keep, rec: rec, log: o.Log}).SignIns
+	}
+	run, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS, signedIn, keep)
 	defer closeRun()
 	relays := []*relay.Relay{run}
 	// Serve the builds on a transport of their own where the options name one
 	if o.Build != nil {
-		build, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
+		build, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS, nil, nil)
 		defer closeBuild()
 		relays = append(relays, build)
 	}
@@ -99,11 +106,12 @@ func Serve(ctx context.Context, o Options) error {
 }
 
 // phase makes one phase's proxy and DNS behind a relay of their own, recording their decisions on the phase's trail,
-// and hands back the relay with what closes the proxy once the relay is done.
-func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, func()) {
+// with the sign-ins and the grants the phase serves, and hands back the relay with what closes the proxy once the
+// relay is done.
+func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep) (*relay.Relay, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
-		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets,
+		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets, SignIns: signedIn, Grants: keep,
 	})
 	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log, Audit: trail})
 	r := relay.New(t)
