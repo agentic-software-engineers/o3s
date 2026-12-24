@@ -91,7 +91,7 @@ func newInit() *cobra.Command {
 				return nil
 			}
 			s.start(menu.StepBoot)
-			return startAtBoot(cmd, r)
+			return startAtBoot(cmd, r, s)
 		},
 	}
 	c.Flags().BoolVar(&skipVM, "dangerously-skip-vm", false, "run the stack on this machine's kernel, without the home's VM")
@@ -127,6 +127,14 @@ func (s steps) start(key string) {
 	// Name the step where the caller asks for the steps
 	if s.named {
 		fmt.Fprintln(s.out, menu.StepLine(key))
+	}
+}
+
+// wait reports a step waiting on the step it names, where the caller asks for the steps.
+func (s steps) wait(key, label string) {
+	// Report the wait where the caller asks for the steps
+	if s.named {
+		fmt.Fprintln(s.out, menu.WaitLine(key, label))
 	}
 }
 

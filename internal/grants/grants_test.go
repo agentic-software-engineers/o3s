@@ -242,7 +242,7 @@ func TestReplayHandsBackTheCurrentStandIns(t *testing.T) {
 
 	out, ok, err := k.Replay(fixture.SignIn, refresh)
 
-	m := fields(t, out)
+	m := fields(t, out.Body)
 	// Require the stand-ins the cage holds and the long life
 	if !ok || err != nil || m["access_token"] != access || m["refresh_token"] != refresh || m["expires_in"] != grants.FarLife.Seconds() {
 		t.Errorf("Replay() = %s, %v, %v", out, ok, err)

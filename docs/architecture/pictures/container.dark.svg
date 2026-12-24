@@ -46,6 +46,8 @@
 <path d="M1339.76 380.24 L1344 376 L1339.76 371.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1568 376 L1760 376" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1755.76 380.24 L1760 376 L1755.76 371.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1696 112 L1984 112 L1984 320" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1979.76 315.76 L1984 320 L1988.24 315.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M2016 376 L2240 376" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M2235.76 380.24 L2240 376 L2235.76 371.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="83" y="224" width="58" height="32" rx="4" fill="#0d0f0f"/>
@@ -81,6 +83,10 @@
 <text x="1587.04" y="360" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="153.92" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">carries the cage's sockets</text>
 <text x="1657.83" y="376" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="12.34" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">to</text>
 <text x="1640.9" y="392" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="46.2" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[vsock]</text>
+<rect x="1772" y="88" width="136" height="48" rx="4" fill="#102429"/>
+<text x="1776.42" y="96" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="127.15" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">carries each flow and</text>
+<text x="1785.02" y="112" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="109.97" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">name of the VM to</text>
+<text x="1816.9" y="128" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="46.2" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[vsock]</text>
 <rect x="2053" y="344" width="150" height="64" rx="4" fill="#0d0f0f"/>
 <text x="2066.52" y="352" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="122.95" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">reaches with secrets</text>
 <text x="2057.15" y="368" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="141.7" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">added, resolves allowed</text>
@@ -121,6 +127,14 @@
 <text x="484" y="376" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="179.52" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">holds the dev container where</text>
 <text x="484" y="392" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="203.14" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">agents work, with the loopback as</text>
 <text x="484" y="408" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="94.72" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">its only network</text>
+<rect x="1472" y="48" width="224" height="112" rx="6" fill="#161c22" stroke="#3a4450" stroke-width="1"/>
+<g transform="translate(1484 64) scale(1)" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 C7 10.5 9 5.5 12 5.5 A2.5 2.5 0 0 1 12 10.5 C9 10.5 7 5.5 4 5.5 A2.5 2.5 0 1 0 4 10.5"/></g>
+<text x="1508" y="64" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" textLength="83.17" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">o3s-capture</text>
+<text x="1508" y="80" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[Container: Go, systemd,</text>
+<text x="1508" y="96" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="59.4" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">nftables]</text>
+<text x="1508" y="112" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="155.54" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">carries the VM's own build</text>
+<text x="1508" y="128" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="158.95" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">and container traffic to the</text>
+<text x="1508" y="144" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="26.18" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">host</text>
 <rect x="1344" y="320" width="224" height="112" rx="6" fill="#161c22" stroke="#3a4450" stroke-width="1"/>
 <g transform="translate(1356 352) scale(1)" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 C7 10.5 9 5.5 12 5.5 A2.5 2.5 0 0 1 12 10.5 C9 10.5 7 5.5 4 5.5 A2.5 2.5 0 1 0 4 10.5"/></g>
 <text x="1380" y="352" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" textLength="83.29" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">o3s-forward</text>

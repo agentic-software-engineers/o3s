@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -48,8 +49,12 @@ type Home struct {
 	// kernel.
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
-	Boots  bool
-	Lookup Lookup
+	Boots bool
+	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
+	AtBoot bool
+	// Approvals are what waits in the home's approval queue for the user's answer, and the latest answers.
+	Approvals []approval.Entry
+	Lookup    Lookup
 }
 
 // Installed is a feature the cage installs, with the tag it follows and the options it sets.
@@ -372,6 +377,7 @@ func Open(path ...string) Answers {
 func mainMenu(h Home) Question {
 	entries := []Option{
 		{Value: "init", Note: "make this folder a home"},
+		{Value: "approval", Note: "what waits for your answer · " + pendingCount(h.Approvals)},
 		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
@@ -390,15 +396,15 @@ func mainMenu(h Home) Question {
 	return q
 }
 
-// works reports whether a group works where the menu runs: init outside a home, the cage beside any home whose machine
-// runs it here, the secrets on this machine always, and every other group inside a home.
+// works reports whether a group works where the menu runs: init outside a home, the approvals and the cage beside any
+// home whose machine runs it here, the secrets on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
 	inVM := h.VM != ""
 	// Judge each group by where it acts
 	switch group {
 	case "init":
 		return !h.Exists && !inVM
-	case "cage":
+	case "approval", "cage":
 		return (h.Exists || inVM) && !h.OnMachine
 	case "secret":
 		return true
@@ -432,6 +438,8 @@ func next(h Home, a Answers) (Question, bool) {
 	switch a.get("do") {
 	case "init":
 		return initQuestion(h, a)
+	case "approval":
+		return approvalDialog(h, a)
 	case "cage":
 		return cageDialog(h, a)
 	case "feature":
@@ -468,6 +476,8 @@ func plan(h Home, a Answers) []Command {
 	switch a.get("do") {
 	case "init":
 		return initPlan(h, a)
+	case "approval":
+		return approvalPlan(a)
 	case "cage":
 		return cagePlan(h, a)
 	case "feature":

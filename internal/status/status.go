@@ -8,8 +8,14 @@ type Word string
 const (
 	// Absent is a VM the machine lacks, gone or yet to be made.
 	Absent Word = "absent"
+	// Allowed is an approval the user granted, open until its time runs out.
+	Allowed Word = "allowed"
+	// Denied is an approval the user refused, or one that went unanswered until its time ran out.
+	Denied Word = "denied"
 	// Done is a run whose every command succeeded.
 	Done Word = "done"
+	// Ended is an approval the user granted whose time has run out.
+	Ended Word = "ended"
 	// Expired is a host whose end time has come.
 	Expired Word = "expired"
 	// Failed is a run a command ended in failure.
@@ -53,4 +59,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Done, Expired, Failed, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}

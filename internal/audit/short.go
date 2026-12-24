@@ -9,7 +9,7 @@ import (
 // The short names of the activities, as the log's lines spell them.
 var (
 	netActivities       = map[int]string{activityFail: "FAIL", activityOpen: "OPEN", activityRefuse: "REFUSE"}
-	lifecycleActivities = map[int]string{activityStart: "START", activityStop: "STOP"}
+	lifecycleActivities = map[int]string{activityStart: "START", activityStop: "STOP", activityEnable: "ENABLE", activityDisable: "DISABLE"}
 )
 
 // defaultPorts are the ports a URL leaves unnamed for its scheme.
@@ -27,8 +27,16 @@ func short(e Event) string {
 		return "HTTP:" + e.HTTPRequest.Method + " " + verdict(e) + " " + from(e) + e.HTTPRequest.Method + " " + link(u) + tags(e)
 	case classDNS:
 		return "DNS:QUERY " + verdict(e) + " " + e.Query.Hostname + " " + e.Query.Type + tags(e)
+	case classAuthorize:
+		a := e.Unmapped.Approval
+		return "AUTHZ:ASSIGN " + verdict(e) + " " + e.Privileges[0] + " for " + a.For + " [approval:" + e.Session.UID + "]"
 	case classLifecycle:
-		return "LIFECYCLE:" + lifecycleActivities[e.ActivityID] + " " + e.Application.Name + " " + e.Application.Version
+		line := "LIFECYCLE:" + lifecycleActivities[e.ActivityID] + " " + e.Application.Name + " " + e.Application.Version
+		// Name the sign-in a switch of passthrough is about
+		if e.Unmapped != nil {
+			line += " [secret:" + e.Unmapped.Secret + "]"
+		}
+		return line
 	}
 	return "EVENT " + strconv.Itoa(e.TypeUID)
 }
@@ -90,6 +98,10 @@ func tags(e Event) string {
 		// Name the sites where the secret went to any
 		if len(e.Unmapped.Sites) > 0 {
 			fields = append(fields, "sites:"+strings.Join(e.Unmapped.Sites, ","))
+		}
+		// Name the mode of a sign-in whose tokens pass through
+		if e.Unmapped.Mode != "" {
+			fields = append(fields, "mode:"+e.Unmapped.Mode)
 		}
 	}
 	return " [" + strings.Join(fields, " ") + "]"

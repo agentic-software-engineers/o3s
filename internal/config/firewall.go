@@ -37,12 +37,41 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 		return nil, nil
 	}
 	h, diffs := update(c.Hosts[i], ch)
+	h, trimmed, err := closePorts(h, ch)
+	// Turn away an update that closes every port a binding names
+	if err != nil {
+		return nil, err
+	}
+	diffs = append(diffs, trimmed...)
 	// Turn away an update whose fields contradict each other or that binds a sign-in outside a header
 	if err := cmp.Or(validateHost(h), c.signInSites(h)); err != nil {
 		return nil, err
 	}
 	c.Hosts[i] = h
 	return diffs, nil
+}
+
+// closePorts takes every port the host closes off each binding, and reports each binding's ports it changed. A
+// binding left without a port would reach every port, so it turns the change away, naming the binding to unbind
+// first. A binding whose ports the change names keeps them, and the host's rules then hold them.
+func closePorts(h Host, ch Change) (Host, []Diff, error) {
+	var diffs []Diff
+	h.Secrets = slices.Clone(h.Secrets)
+	// Keep each binding to the ports its host still opens
+	for i, b := range h.Secrets {
+		open := slices.DeleteFunc(slices.Clone(b.Ports), func(port int) bool { return !slices.Contains(h.Ports, port) })
+		// Leave a binding alone whose ports all stay open, or whose ports the change names
+		if len(open) == len(b.Ports) || slices.ContainsFunc(ch.Secrets, func(n Binding) bool { return n.Name == b.Name && len(n.Ports) > 0 }) {
+			continue
+		}
+		// Turn away a change that closes every port the binding names
+		if len(open) == 0 {
+			return h, nil, fmt.Errorf("%w %s closes every port secret %s takes, %s, unbind the secret first", ErrInvalid, h.Name, b.Name, JoinPorts(b.Ports))
+		}
+		diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".ports", Old: JoinPorts(b.Ports), New: JoinPorts(open)})
+		h.Secrets[i].Ports = open
+	}
+	return h, diffs, nil
 }
 
 // Remove takes the user and o3s off a host and drops the host once it is left unneeded, and drops an entry no rule

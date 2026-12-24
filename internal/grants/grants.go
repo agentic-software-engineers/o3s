@@ -262,23 +262,23 @@ func (k *Keep) issue(g *Grant, kind, token string) (string, error) {
 // Replay hands back the latest answer of the grant a refresh stand-in belongs to, with the grant's newest stand-in in
 // place of each token and the stand-ins' long life, as the answer the host gives a refresh from the cage. It reports
 // whether the home issued the stand-in.
-func (k *Keep) Replay(name, refresh string) ([]byte, bool, error) {
+func (k *Keep) Replay(name, refresh string) (Answer, bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	i := k.find(refresh)
 	// Report a refresh stand-in the home lacks, or one of another sign-in
 	if i < 0 || k.s.Grants[i].Name != name {
-		return nil, false, nil
+		return Answer{}, false, nil
 	}
 	g := k.s.Grants[i]
 	// Turn away a refresh of an ended grant, as the cage signs in again
 	if g.Ended {
-		return nil, true, ErrEnded
+		return Answer{}, true, ErrEnded
 	}
 	out, err := g.Answer.render(func(field, _ string) (string, error) {
 		return g.Current[kindOf(field)], nil
 	}, func(float64) float64 { return FarLife.Seconds() })
-	return out, true, err
+	return Answer{Media: g.Answer.Media, Body: out}, true, err
 }
 
 // Revoke drops the grant a text names by one of its stand-ins, and reports whether one did.

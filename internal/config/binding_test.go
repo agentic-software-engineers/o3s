@@ -2,6 +2,8 @@ package config_test
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -235,5 +237,45 @@ func TestAllowHoldsABindingToPortsOfItsHost(t *testing.T) {
 	// Require a port the host leaves closed turned away
 	if !errors.Is(closed, config.ErrInvalid) {
 		t.Errorf("Allow(a port the host leaves closed) = %v, want ErrInvalid", closed)
+	}
+}
+
+// A host that closes a port takes it off every binding that names it beside others, and reports each.
+func TestAllowTakesAClosedPortOffEveryBinding(t *testing.T) {
+	host := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Ports: []int{fixture.OtherPort, fixture.Port}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+	c := aConfigThatAllows(host)
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Ports: []int{fixture.Port}})
+
+	// Stop when the change is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the port off the binding
+	if diff := cmp.Diff([]int{fixture.Port}, c.Hosts[0].Secrets[0].Ports); diff != "" {
+		t.Errorf("binding ports (-want +got):\n%s", diff)
+	}
+	want := config.Diff{Field: "secrets." + fixture.Secret + ".ports", Old: config.JoinPorts([]int{fixture.OtherPort, fixture.Port}), New: config.JoinPorts([]int{fixture.Port})}
+	// Require the binding's ports in the report
+	if !slices.Contains(diffs, want) {
+		t.Errorf("diffs = %v, want %v among them", diffs, want)
+	}
+}
+
+// A host that closes every port a binding names is turned away, naming the binding to unbind first, and stays as it
+// was.
+func TestAllowTurnsAwayClosingEveryPortOfABinding(t *testing.T) {
+	host := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Ports: []int{fixture.OtherPort}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+	c := aConfigThatAllows(host)
+
+	_, err := c.Allow(config.Change{Name: fixture.Subdomain, Ports: []int{fixture.Port}})
+
+	// Require the error that names the binding to unbind
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), fixture.Secret) || !strings.Contains(err.Error(), "unbind") {
+		t.Errorf("Allow(%s) = %v, want ErrInvalid naming %s to unbind", fixture.Subdomain, err, fixture.Secret)
+	}
+	// Require the host as it was
+	if diff := cmp.Diff([]config.Host{host}, c.Hosts); diff != "" {
+		t.Errorf("hosts (-want +got):\n%s", diff)
 	}
 }

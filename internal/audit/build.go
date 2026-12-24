@@ -4,8 +4,10 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // The rules that turn an ask away, apart from the allowlist's entries, which only ever let one through.
@@ -18,7 +20,16 @@ const (
 	Misdirected = "misdirected"
 	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
 	Sealed = "sealed"
+	// UnknownStandIn turns away a stand-in in an auth header that no grant of the home issued.
+	UnknownStandIn = "standin.unknown"
+	// EndedStandIn turns away a stand-in of a sign-in whose grant ended.
+	EndedStandIn = "standin.ended"
+	// UnboundStandIn turns away a stand-in of a sign-in the host binds none of.
+	UnboundStandIn = "standin.unbound"
 )
+
+// Passthrough is the mode of a sign-in whose real tokens reach the cage.
+const Passthrough = "passthrough"
 
 // The rule types, which say whether a rule lets an ask through or turns it away.
 const (
@@ -62,6 +73,9 @@ type Injection struct {
 	// Sites are where in the request the secret went, a header by its name, or cert where it went as the client
 	// certificate.
 	Sites []string
+	// Mode is passthrough for a sign-in whose real tokens the request carries as the cage holds them, and empty where
+	// the proxy swapped stand-ins.
+	Mode string
 }
 
 // side names the parts of a phase that its events name: who asks, and the services of the host that answer.
@@ -146,7 +160,7 @@ func request(p config.Phase, from, method string, u URL, v Verdict, in *Injectio
 	}
 	// Name the secret and its sites where the proxy swapped one in
 	if in != nil {
-		e.Unmapped = &Unmapped{Secret: in.Secret, Sites: in.Sites}
+		e.Unmapped = &Unmapped{Secret: in.Secret, Sites: in.Sites, Mode: in.Mode}
 	}
 	return decided(e, p, v, profileNetworkProxy, profileSecurityControl)
 }
@@ -190,6 +204,20 @@ func query(p config.Phase, name, kind string, v Verdict) Event {
 	return decided(e, p, v, profileSecurityControl)
 }
 
+// passthrough is the event of a sign-in's real tokens starting or stopping to pass through to the cage, which the host
+// takes up from the home's settings.
+func passthrough(secret string, on bool, version string) Event {
+	activity := activityDisable
+	// Name the switch that lets the tokens through
+	if on {
+		activity = activityEnable
+	}
+	e := lifecycle(activity, version)
+	e.Application.Name = "o3s passthrough"
+	e.Unmapped = &Unmapped{Secret: secret}
+	return e
+}
+
 // lifecycle is the event of the host's service starting or stopping.
 func lifecycle(activity int, version string) Event {
 	return Event{
@@ -200,4 +228,45 @@ func lifecycle(activity int, version string) Event {
 		SeverityID:  severityInformation,
 		Application: &App{Name: "o3s host", Version: version},
 	}
+}
+
+// grantee is the side every approval grants to.
+const grantee = "cage"
+
+// answer is the event of the user's answer to an approval, or of the timeout or cancel that denied it, which its status
+// detail names: the privilege it opens assigned to the cage for its span, or turned away.
+func answer(e approval.Entry) Event {
+	out := Event{
+		ActivityID:  activityAssign,
+		CategoryUID: categoryIAM,
+		ClassUID:    classAuthorize,
+		TypeUID:     classAuthorize*100 + activityAssign,
+		User:        &User{Name: grantee},
+		Privileges:  []string{string(e.Kind()) + " " + e.Opens()},
+		Session:     &Session{UID: e.ID, CreatedTime: e.Asked.UnixMilli()},
+		// StatusDetail names how the entry settled: by the user, its timeout, or its producer's cancel.
+		StatusDetail: string(e.By),
+		Unmapped:     &Unmapped{Approval: approved(e)},
+	}
+	out.Metadata.Profiles = []string{profileSecurityControl}
+	out.ActionID, out.DispositionID, out.SeverityID = actionAllowed, dispositionAllowed, severityInformation
+	// Mark a refused approval as blocked and of low severity, and name the end of a granted one
+	if e.State == status.Denied {
+		out.ActionID, out.DispositionID, out.SeverityID = actionDenied, dispositionBlocked, severityLow
+	} else {
+		out.Session.ExpirationTime = e.Until().UnixMilli()
+	}
+	return out
+}
+
+// approved names what an entry opens, field by field.
+func approved(e approval.Entry) *Approval {
+	a := &Approval{Kind: string(e.Kind()), For: e.For.String()}
+	// Name the key and its target of a window, and the job's commit and plan of a job
+	if w := e.Window; w != nil {
+		a.Key, a.Destination, a.Namespace = w.Key, w.Destination, w.Namespace
+	} else if j := e.Job; j != nil {
+		a.Job, a.Commit, a.PlanHash = j.Name, j.Commit, j.PlanHash
+	}
+	return a
 }

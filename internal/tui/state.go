@@ -22,7 +22,10 @@ type look struct {
 // screen reads the same without color.
 var looks = map[status.Word]look{
 	status.Absent:      {symbol: "!", color: warning},
+	status.Allowed:     {symbol: "✓", color: added},
+	status.Denied:      {symbol: "✗", color: removed},
 	status.Done:        {symbol: "✓", color: added},
+	status.Ended:       {symbol: "●", color: dim},
 	status.Expired:     {symbol: "!", color: warning},
 	status.Failed:      {symbol: "✗", color: removed},
 	status.Installed:   {symbol: "✓", color: added},

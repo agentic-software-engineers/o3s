@@ -238,6 +238,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.out.size(m.width, m.paneHeight())
+		// Fit the field that asks to the new size
+		if m.state == asking {
+			m.field = m.field.Fit(m.width, m.fieldRoom())
+		}
 		return m, nil
 	case homeMsg:
 		start, steps := m.cfg.Start, m.steps
@@ -274,6 +278,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Move the steps on where a command in steps starts one, and keep every other line for a failure to show
 		if key, isStep := menu.StepOf(msg.text); isStep && m.progress != nil {
 			p := m.progress.started(key)
+			m.progress = &p
+			return m, m.stream.next()
+		}
+		// Mark a step the command reports waiting, with the step it names to take it on
+		if key, label, waits := menu.WaitOf(msg.text); waits && m.progress != nil {
+			p := m.progress.waited(key, label)
 			m.progress = &p
 			return m, m.stream.next()
 		}
@@ -334,6 +344,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 		q.Default, m.carry = m.carry, nil
 	}
 	m.q, m.field, m.state, m.previewTop = q, newField(q, m.dark), asking, 0
+	m.field = m.field.Fit(m.width, m.fieldRoom())
 	// Ask again for the rows still on their way
 	if q.Pending() {
 		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
@@ -394,7 +405,7 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case done:
 		// Take the next step a change in steps offers on Enter
 		if k.String() == "enter" && m.offersNext() {
-			return m.runAfter(m.progress.Next.Command)
+			return m.runAfter(m.progress.offered().Command)
 		}
 		// Go back to the group's view on Esc, and on Enter alike
 		if k.String() == "esc" || k.String() == "enter" {
@@ -477,6 +488,7 @@ func (m model) edit(key string) (tea.Model, tea.Cmd) {
 	if at < 0 && unasked != nil {
 		m.revisit = &revisit{answers: m.answers, steps: m.steps, at: len(m.answers), key: key, rows: rows}
 		m.q, m.field, m.previewTop = *unasked, newField(*unasked, m.dark), 0
+		m.field = m.field.Fit(m.width, m.fieldRoom())
 		return m, nil
 	}
 	// Keep the review where its row names neither an answer nor a question
@@ -634,7 +646,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 
 // offersNext reports whether the screen shows a change in steps that succeeded and offers a next step.
 func (m model) offersNext() bool {
-	return m.state == done && m.progress != nil && m.progress.finished && m.progress.Next != nil
+	return m.state == done && m.progress != nil && m.progress.finished && m.progress.offered() != nil
 }
 
 // runAfter runs a command after a change that succeeded, as a plan of its own.
@@ -953,7 +965,7 @@ func (m model) keys() []key.Binding {
 	case asking:
 		keys := slices.Clone(m.field.Keys())
 		// Name Esc as leaving where it steps back from the screen the menu opened at
-		if _, r, _ := m.field.Update(tea.KeyPressMsg{Code: tea.KeyEscape}); r.outcome == back && len(m.answers) <= len(m.cfg.Start) {
+		if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
 			// Swap the step back for leaving
 			for i, k := range keys {
 				// Take the binding of Esc
