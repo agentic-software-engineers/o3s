@@ -216,6 +216,59 @@ func TestProxyKeepsANestedTokenOnTheHost(t *testing.T) {
 	}
 }
 
+// A token a host hands back inside an array under a token's name, at any depth, reaches the cage as a stand-in.
+func TestProxyKeepsATokenInsideAnArrayOnTheHost(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"token":["`+fixture.ExchangedToken+`"],"data":{"id_token":[["`+fixture.ExchangedToken+`"]]}}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the token nowhere in the answer
+	if strings.Contains(body, fixture.ExchangedToken) || !json.Valid([]byte(body)) {
+		t.Errorf("cage read %q, want valid JSON without the token", body)
+	}
+}
+
+// A token a long answer hands back reaches the cage masked wherever the answer repeats it, while the secret still
+// waits for its value.
+func TestProxyMasksATokenALongAnswerRepeats(t *testing.T) {
+	pad := strings.Repeat("a", largeAnswer)
+	in := intercepting(t, "", []string{proxy.Header}, answering(`{"pad":"`+pad+`","token":"`+fixture.ExchangedToken+`","echo":"`+fixture.ExchangedToken+`"}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the token nowhere in the answer
+	if strings.Contains(body, fixture.ExchangedToken) {
+		t.Errorf("cage read %d bytes with the token in them, want it masked", len(body))
+	}
+}
+
+// The stand-in of an access token whose answer names no lifetime and no registry token lasts, as only the registry
+// token spec sets a default lifetime.
+func TestProxyKeepsTheStandInOfATokenWithoutALifetime(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"access_token":"`+fixture.ExchangedToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
+	answer := exchanged(t, in, basicMarker())
+
+	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/v2/"), http.Header{"Authorization": {"Bearer " + answer["access_token"].(string)}}, "")
+
+	// Require the host to read its token where the stand-in was
+	if got, want := first(t, in.got).Header.Get("Authorization"), "Bearer "+fixture.ExchangedToken; got != want {
+		t.Errorf("host read Authorization %q, want %q", got, want)
+	}
+}
+
+// The stand-in of a registry token whose answer names no lifetime ends after the registry token spec's default.
+func TestProxyEndsARegistryTokenAfterTheDefaultLifetime(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"access_token":"`+fixture.ExchangedToken+`","token":"`+fixture.ExchangedToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
+	answer := exchanged(t, in, basicMarker())
+
+	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/v2/"), http.Header{"Authorization": {"Bearer " + answer["access_token"].(string)}}, "")
+
+	// Require the host to read the stand-in as sent
+	if got, want := first(t, in.got).Header.Get("Authorization"), "Bearer "+answer["access_token"].(string); got != want {
+		t.Errorf("host read Authorization %q, want %q", got, want)
+	}
+}
+
 // Every number in a token answer reaches the cage in the text the host wrote it in.
 func TestProxyKeepsTheTextOfEveryNumber(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"token":"`+fixture.ExchangedToken+`","expires_in":300,"ratio":1.50,"big":12345678901234567890}`))
