@@ -45,7 +45,22 @@ func newFirewallAdd() *cobra.Command {
 			if build {
 				ch.Phase = config.Build
 			}
-			ruled := b.Name != "" || b.Username != "" || len(b.Inject)+len(b.Methods)+len(b.Paths)+len(b.Helper) > 0
+			// Open a rule to every request where the command names any for it, which stands alone
+			for _, r := range []struct {
+				flag string
+				list *[]string
+				open *bool
+			}{{"--method", &b.Methods, &ch.AnyMethod}, {"--path", &b.Paths, &ch.AnyPath}} {
+				// Read any as the rule left open
+				if slices.ContainsFunc(*r.list, func(v string) bool { return strings.EqualFold(v, config.AnyRule) }) {
+					// Turn away any beside other entries
+					if len(*r.list) > 1 {
+						return fmt.Errorf("%s %s stands alone", r.flag, config.AnyRule)
+					}
+					*r.list, *r.open = nil, true
+				}
+			}
+			ruled := b.Name != "" || b.Username != "" || ch.AnyMethod || ch.AnyPath || len(b.Inject)+len(b.Methods)+len(b.Paths)+len(b.Helper) > 0
 			// Take the hosts' secrets off where the command passes "none" as the secret, or bind the one it names
 			switch {
 			case b.Name == config.WithoutSecret:
@@ -121,7 +136,12 @@ func newFirewallAdd() *cobra.Command {
 							if d.Field == "expires" || strings.HasSuffix(d.Field, ".expires") {
 								d.Old, d.New = config.ClosesAtOrNone(d.Old, now), config.ClosesAt(d.New, now)
 							}
-							say(out, fmt.Sprintf("  ~ %s %s -> %s", d.Field, words.Or(d.Old, "none"), words.Or(d.New, "none")))
+							empty := "none"
+							// Name a methods or paths rule left open as any
+							if strings.HasSuffix(d.Field, ".methods") || strings.HasSuffix(d.Field, ".paths") {
+								empty = config.AnyRule
+							}
+							say(out, fmt.Sprintf("  ~ %s %s -> %s", d.Field, words.Or(d.Old, empty), words.Or(d.New, empty)))
 						}
 					}
 					h, _ := c.Find(name)
@@ -147,8 +167,8 @@ func newFirewallAdd() *cobra.Command {
 	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port to allow, 1-65535, repeatable (default 443)")
 	cmd.Flags().StringVar(&b.Name, "secret", "", "the name of the secret the proxy injects for these hosts, or none to take it off")
 	cmd.Flags().StringSliceVar(&b.Inject, "inject", nil, "where the secret goes: header, header:<name>, query or body, repeatable, or cert alone (default header)")
-	cmd.Flags().StringSliceVar(&b.Methods, "method", nil, "an HTTP method the secret may go with, repeatable (default every method)")
-	cmd.Flags().StringArrayVar(&b.Paths, "path", nil, "a path glob the secret may go to, * within a segment and ** across segments, repeatable (default every path)")
+	cmd.Flags().StringSliceVar(&b.Methods, "method", nil, "an HTTP method the secret may go with, repeatable, or any to allow every method again (default every method)")
+	cmd.Flags().StringArrayVar(&b.Paths, "path", nil, "a path glob the secret may go to, * within a segment and ** across segments, repeatable, or any to allow every path again (default every path)")
 	cmd.Flags().StringVar(&b.Username, "username", "", "the name the helpers answer beside the secret's marker (default "+config.DefaultUsername+")")
 	cmd.Flags().StringSliceVar(&b.Helper, "helper", nil, "a credential helper that hands out the secret's marker: "+strings.Join(config.Helpers, ", ")+", repeatable")
 	return cmd

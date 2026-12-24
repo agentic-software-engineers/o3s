@@ -65,7 +65,7 @@ stdout ', with '$SECRET' in the '$HEADER_SITE', for '$METHOD', on '
 exec o3s firewall add $NEW_HOST --secret $SECRET --method any --path any
 stdout '^  ~ secrets\.'$SECRET'\.methods '$METHOD' -> any$'
 stdout '^  ~ secrets\.'$SECRET'\.paths '${PATH_GLOB@R}','${SEGMENT_GLOB@R}' -> any$'
-! stdout ', for '$METHOD
+stdout ', with '$SECRET' in the '$HEADER_SITE', through '
 ! exec o3s firewall add $NEW_HOST --secret $SECRET --method any --method $METHOD
 stderr 'any stands alone'
 
