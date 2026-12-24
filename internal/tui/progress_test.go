@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // making is the progress of a home made in three steps, which offers its cage next.
@@ -54,7 +55,7 @@ func TestAStepThatStartsTicksOffTheStepsBeforeIt(t *testing.T) {
 	// Require the first step ticked off, the second turning with its note and the third waiting
 	want := "" +
 		"  Write the home's files   ✓ done\n" +
-		"  Make the VM              " + turningMark + " working  its first start downloads its image and takes a few minutes\n" +
+		"  Make the VM              " + turningMark + " " + inAccent(string(status.Working)) + "  its first start downloads its image and takes a few minutes\n" +
 		"  Start the host process   · pending"
 	if diff := cmp.Diff(want, stripped(strings.Join(p.rows(100), "\n"))); diff != "" {
 		t.Errorf("rows differ (-want +got):\n%s", diff)
