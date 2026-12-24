@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"io"
 	"maps"
@@ -130,7 +131,7 @@ func TestReposArchivesTheTreeBelowThePrefix(t *testing.T) {
 			break
 		}
 		data, _ := io.ReadAll(tr)
-		got[h.Name] = string(data) + " " + os.FileMode(h.Mode).String()
+		got[h.Name] = string(data) + " " + h.FileInfo().Mode().String()
 	}
 	want := map[string]string{"src/" + fixture.LockFile: fixture.Job + " -rw-r--r--", "src/run.sh": fixture.PlanStep + " -rwxr-xr-x"}
 	// Require every file below the prefix with its content and mode
@@ -182,7 +183,7 @@ func TestReposTurnsAwayABundleThatNeedsCommitsTheCopyLacks(t *testing.T) {
 // A remote's refs come back with their commits, the credential presented to the remote.
 func TestReposListsARemotesRefsWithTheCredential(t *testing.T) {
 	var auth string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/x-git-upload-pack-advertisement")
 		enc := pktline.NewEncoder(w)
@@ -195,11 +196,28 @@ func TestReposListsARemotesRefsWithTheCredential(t *testing.T) {
 	defer srv.Close()
 	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
 
-	refs, err := job.Git{}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+	roots := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+
+	refs, err := job.Git{Roots: roots}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
 
 	want := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.HelperUser+":"+fixture.TokenValue))
 	// Require the branch at its commit, and the credential at the remote
 	if err != nil || refs[fixture.Branch] != fixture.Commit || auth != want {
 		t.Errorf("RemoteRefs = %v, %v with Authorization %q, want %s at %s and %q", slices.Sorted(maps.Keys(refs)), err, auth, fixture.Branch, fixture.Commit, want)
+	}
+}
+
+// A credential bound for a remote over plain HTTP is turned away before it leaves the host.
+func TestReposKeepsTheCredentialOffPlainHTTP(t *testing.T) {
+	var asked bool
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer srv.Close()
+	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
+
+	_, err := job.Git{}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+
+	// Require a failure before the remote hears anything
+	if !errors.Is(err, job.ErrRemote) || asked {
+		t.Errorf("RemoteRefs over http = %v, remote asked %v, want %v and no request", err, asked, job.ErrRemote)
 	}
 }
