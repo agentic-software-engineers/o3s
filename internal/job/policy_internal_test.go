@@ -76,7 +76,7 @@ func TestPolicyBindsEachPhasesOwnSecrets(t *testing.T) {
 // A binding that names no sites carries its secret in the headers.
 func TestPolicyCarriesASecretInTheHeadersByDefault(t *testing.T) {
 	j := aJob()
-	j.Secrets = []config.JobSecret{{Binding: config.Binding{Name: fixture.Secret}, Host: fixture.Host}}
+	j.Secrets = []config.JobSecret{{Name: fixture.Secret, Host: fixture.Host}}
 
 	got := newPolicy(j, config.PlanPhase, nil).Secrets(fixture.Host)
 
