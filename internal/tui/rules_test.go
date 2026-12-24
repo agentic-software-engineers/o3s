@@ -41,7 +41,7 @@ type rule struct {
 // anatomy are the rules of a screen's anatomy top to bottom, each switched on by an empty reason to wait.
 var anatomy = []rule{
 	{name: "header", check: headerBreaks, off: "the trail shows a hidden value as ***"},
-	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
+	{name: "title", check: titleBreaks},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks},
 	{name: "state", check: stateBreaks},
@@ -105,13 +105,26 @@ func headerBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// titleBreaks are the title's breaks: a question without a title that asks.
+// titleBreaks are the title's breaks: a question without a title that asks, named by the part the screen plays.
 func titleBreaks(m model, _ []string) []string {
 	// Note a question whose title asks nothing
 	if asked(m) && !strings.HasSuffix(m.page().title, "?") {
-		return []string{"title asks nothing"}
+		return []string{"title asks nothing: " + m.q.Role}
 	}
 	return nil
+}
+
+// titled keeps the title a question screen shows under the part it plays, leaving out the review, whose title names
+// the change it takes.
+func titled(titles map[string]map[string]bool, m model) {
+	// Keep the title of a question other than the review
+	if asked(m) && m.q.Kind != menu.Review {
+		// Start the titles of a part seen the first time
+		if titles[m.q.Role] == nil {
+			titles[m.q.Role] = map[string]bool{}
+		}
+		titles[m.q.Role][m.page().title] = true
+	}
 }
 
 // descriptionBreaks are the description's breaks: a question without one sentence that says what happens.
@@ -331,10 +344,12 @@ func breaks(t *testing.T) map[string]bool {
 	t.Helper()
 	found := map[string]bool{}
 	labels := map[string]map[string]bool{}
+	titles := map[string]map[string]bool{}
 	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
 	// screen and every other key across all of them
 	note := func(m model) {
 		lines := screen(m)
+		titled(titles, m)
 		// Keep every break of a rule on the screen
 		for _, b := range screenBreaks(m, lines) {
 			found[b] = true
@@ -396,6 +411,13 @@ func breaks(t *testing.T) map[string]bool {
 		// Note a key of its own with several labels
 		if !shared && len(ls) > 1 {
 			found["key hints: "+k+" as "+strings.Join(slices.Sorted(maps.Keys(ls)), ", ")] = true
+		}
+	}
+	// Note every part a question plays under more than one title
+	for role, ts := range titles {
+		// Note a part with several titles
+		if len(ts) > 1 {
+			found["title: "+role+" as "+strings.Join(slices.Sorted(maps.Keys(ts)), ", ")] = true
 		}
 	}
 	return found
