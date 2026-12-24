@@ -45,7 +45,7 @@
       ],
       "plain": ["EXAMPLE_PASSPHRASE"],
       "hosts": [{ "name": "api.example.com", "ports": [443] }],
-      "returns": ["deploy/state.json", "log"]
+      "returns": ["deploy/state.enc.json", "log"]
     }
   ],
   "stores": [

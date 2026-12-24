@@ -209,7 +209,7 @@
       "description": "A file inside a job's checkout, relative to its root, that never climbs out of it.",
       "type": "string",
       "pattern": "^[^/]",
-      "examples": ["deploy/example.plan", "deploy/state.json", "secrets/example.yaml"],
+      "examples": ["deploy/example.plan", "deploy/state.enc.json", "secrets/example.yaml"],
       "not": { "pattern": "(^|/)\\.{1,2}(/|$)|//|/$" },
       "x-refused-examples": ["../deploy/example.plan"]
     },
@@ -218,6 +218,24 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["approve", "from", "limits", "name", "plan", "planFile"],
+      "allOf": [
+        {
+          "description": "A job on a pull request plans alone: it applies nothing, binds its secrets for the plan, and hands back its log alone.",
+          "if": { "required": ["from"], "properties": { "from": { "const": "pull-request" } } },
+          "then": {
+            "properties": {
+              "apply": { "maxItems": 0 },
+              "returns": { "items": { "const": "log" } },
+              "secrets": { "items": { "properties": { "phases": { "not": { "contains": { "const": "apply" } } } } } }
+            }
+          }
+        },
+        {
+          "description": "A job that applies approves the plan it applies.",
+          "if": { "required": ["apply"], "properties": { "apply": { "minItems": 1 } } },
+          "then": { "properties": { "approve": { "contains": { "const": "plan" } } } }
+        }
+      ],
       "properties": {
         "apply": {
           "description": "The commands that apply the approved plan, run in order in a second fresh container that receives exactly that plan file. A job on a pull request leaves them out.",
@@ -328,7 +346,7 @@
           "$ref": "#/$defs/checkoutPath"
         },
         "returns": {
-          "description": "What the job hands back to the cage: files from the checkout of its last container, and log for its redacted log.",
+          "description": "What the job hands back to the cage: files from the checkout of its last container, such as its state encrypted, and log for its redacted log. The plan file, every file a key decrypts and every folder that holds one stay on the host, and a job on a pull request hands back its log alone.",
           "type": "array",
           "uniqueItems": true,
           "items": { "anyOf": [{ "const": "log" }, { "$ref": "#/$defs/checkoutPath" }] }

@@ -271,8 +271,8 @@ const (
 	EscapingPath = "../deploy/example.plan"
 	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
 	PlanFile = "deploy/example.plan"
-	// StateFile is a file a job hands back to the cage, relative to the checkout.
-	StateFile = "deploy/state.json"
+	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
+	EncryptedState = "deploy/state.enc.json"
 	// JobTime is how long a job may run before its deadline stops it.
 	JobTime = "10m"
 	// JobCPUs is how many processors a job may use.
@@ -607,7 +607,7 @@ func Env() map[string]string {
 		"APPLY_STEP":                 ApplyStep,
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
-		"STATE_FILE":                 StateFile,
+		"ENCRYPTED_STATE":            EncryptedState,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
