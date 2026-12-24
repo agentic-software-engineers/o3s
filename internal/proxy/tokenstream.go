@@ -63,12 +63,14 @@ func (rw *rewriter) Close() error {
 }
 
 // frame is an object or an array the JSON rewriter stands in: how many members it holds so far, whether a name comes
-// next, and the name of the member whose value comes next.
+// next, the name of the member whose value comes next, and the token's name it stands under, which makes every text
+// inside it a token.
 type frame struct {
-	object bool
-	n      int
-	name   bool
-	key    string
+	object  bool
+	n       int
+	name    bool
+	key     string
+	tokenOf string
 }
 
 // jsonRewriter rewrites a JSON answer token by token, with a stand-in for every text a token's name holds, and keeps
@@ -121,13 +123,13 @@ func (j *jsonRewriter) next() error {
 		}
 		j.starts()
 		j.out.WriteRune(rune(t))
-		j.frames = append(j.frames, frame{object: t == '{', name: t == '{'})
+		j.frames = append(j.frames, frame{object: t == '{', name: t == '{', tokenOf: j.tokenName()})
 	case string:
 		j.starts()
 		f := j.inner()
-		// Put a stand-in in place of a token a member's name names
-		if f != nil && f.object && t != "" && tokenName(f.key) {
-			m, err := j.a.standIn(f.key, t)
+		// Put a stand-in in place of a token, which a member's name or a token's name above it names
+		if name := j.tokenName(); name != "" && t != "" {
+			m, err := j.a.standIn(name, t)
 			// Hand back a stand-in that fails to draw
 			if err != nil {
 				return err
@@ -158,6 +160,25 @@ func (j *jsonRewriter) next() error {
 		j.ended()
 	}
 	return nil
+}
+
+// tokenName is the token's name the next value stands under: the one above its object or array, or its member's own,
+// and empty for a value that holds no token.
+func (j *jsonRewriter) tokenName() string {
+	f := j.inner()
+	// Name no token at the top
+	if f == nil {
+		return ""
+	}
+	// Take the token's name above, which covers every value inside
+	if f.tokenOf != "" {
+		return f.tokenOf
+	}
+	// Take the member's own name where it names a token
+	if f.object && tokenName(f.key) {
+		return f.key
+	}
+	return ""
 }
 
 // inner is the object or array the rewriter stands in, and nil at the top.

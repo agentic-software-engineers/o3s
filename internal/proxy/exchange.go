@@ -23,7 +23,7 @@ var tokenNames = []string{"token", "accesstoken", "refreshtoken", "idtoken"}
 // refreshName is the name of the field that holds a refresh token, which has no end of its own.
 const refreshName = "refreshtoken"
 
-// defaultTokenLife is how long an access token lasts where its answer names no lifetime, as the registry token spec
+// defaultTokenLife is how long a registry's token lasts where its answer names no lifetime, as the registry token spec
 // sets it.
 const defaultTokenLife = 60 * time.Second
 
@@ -190,10 +190,11 @@ type answer struct {
 	entry  string
 	secret string
 
-	markers map[string]string
-	access  []string
-	issued  time.Time
-	life    time.Duration
+	markers  map[string]string
+	access   []string
+	issued   time.Time
+	life     time.Duration
+	registry bool
 }
 
 // tokenName reports whether a field's name, in any case and with or without underscores, names a token.
@@ -240,7 +241,8 @@ func (a *answer) standIn(name, token string) (string, error) {
 	return m, nil
 }
 
-// top reads a field at the top of the answer that names when its access tokens end.
+// top reads a field at the top of the answer that bears on when its access tokens end: their lifetime, the moment
+// they were issued, or the registry token that makes the registry token spec's default apply.
 func (a *answer) top(name, value string) {
 	// Read the field by its name
 	switch name {
@@ -258,14 +260,20 @@ func (a *answer) top(name, value string) {
 			return
 		}
 		a.issued = issued
+	case "token":
+		a.registry = true
 	default:
 		return
 	}
 	a.keep.end(a.entry, a.access, a.until())
 }
 
-// until is when the answer's access tokens end: their lifetime after the moment they were issued, and the default
-// lifetime where the answer names none.
+// until is when the answer's access tokens end: their lifetime after the moment they were issued, the registry token
+// spec's default for a registry's answer that names none, and no end for every other answer that names none.
 func (a *answer) until() time.Time {
+	// Set no end where neither the answer nor the registry token spec names one
+	if a.life == 0 && !a.registry {
+		return time.Time{}
+	}
 	return a.issued.Add(cmp.Or(a.life, defaultTokenLife))
 }

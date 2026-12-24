@@ -196,11 +196,13 @@ func secretForms(secret string) [][]byte {
 }
 
 // mask hides the secret and every token it bought in every header and the body of an answer from the host, reading the
-// forms to hide afresh as the body streams, so a token the answer itself buys stays hidden too.
+// forms to hide afresh as the body streams, so a token the answer itself buys stays hidden too, even where nothing is
+// hidden yet as the answer starts.
 func (p *Proxy) mask(resp *http.Response, host string, forms func() [][]byte) error {
 	now := forms()
-	// Leave the answer as sent while there is nothing to hide
-	if len(now) == 0 {
+	_, buying := resp.Body.(*rewriter)
+	// Leave the answer as sent while there is nothing to hide and the answer buys no token
+	if len(now) == 0 && !buying {
 		return nil
 	}
 	// Mask each header value
