@@ -28,6 +28,7 @@ func anUnorderedConfig() config.Config {
 			}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
+		Jobs:      []config.Job{aPullRequestJob(), aJob()},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 	}
 }
