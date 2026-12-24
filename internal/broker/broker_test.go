@@ -66,7 +66,7 @@ func TestHandsTheMarkerForABindingThatNamesTheHelper(t *testing.T) {
 }
 
 // A host the cage leaves out hands out nothing: one the builds alone need, one past its end, one whose binding has
-// ended, and one on another port.
+// ended, one on another port, and one on a port its binding leaves out.
 func TestHandsNothingForAHostTheCageLeavesOut(t *testing.T) {
 	builds := bound(fixture.Host, fixture.Helper)
 	builds.NeededBy = config.NeededBy{Build: []string{"user"}}
@@ -74,14 +74,18 @@ func TestHandsNothingForAHostTheCageLeavesOut(t *testing.T) {
 	closed.Expires = fixture.NowText
 	ended := bound(fixture.Host, fixture.Helper)
 	ended.Secrets[0].Expires = fixture.NowText
+	held := bound(fixture.Host, fixture.Helper)
+	held.Ports = []int{fixture.Port, fixture.OtherPort}
+	held.Secrets[0].Ports = []int{fixture.Port}
 	tests := map[string]struct {
 		host config.Host
 		port int
 	}{
-		"a host the builds alone need": {builds, fixture.Port},
-		"a host past its end":          {closed, fixture.Port},
-		"a binding past its end":       {ended, fixture.Port},
-		"a port the host keeps shut":   {bound(fixture.Host, fixture.Helper), fixture.OtherPort},
+		"a host the builds alone need":  {builds, fixture.Port},
+		"a host past its end":           {closed, fixture.Port},
+		"a binding past its end":        {ended, fixture.Port},
+		"a port the host keeps shut":    {bound(fixture.Host, fixture.Helper), fixture.OtherPort},
+		"a port the binding leaves out": {held, fixture.OtherPort},
 	}
 	// Ask about each host on its own
 	for label, tt := range tests {
@@ -333,6 +337,21 @@ func TestNpmrcCarriesTheMarkerForEachBoundRegistry(t *testing.T) {
 		"//" + fixture.ThirdHost + ":" + strconv.Itoa(fixture.OtherPort) + "/:_authToken=" + fixture.Marker + "\n"
 	// Require one line per bound registry and port
 	if got != want {
+		t.Errorf("npmrc = %q, want %q", got, want)
+	}
+}
+
+// npm's config carries the marker for a registry on the ports its binding takes alone.
+func TestNpmrcKeepsToThePortsTheBindingTakes(t *testing.T) {
+	h := bound(fixture.Host, broker.Npm)
+	h.Ports = []int{fixture.Port, fixture.OtherPort}
+	h.Secrets[0].Ports = []int{fixture.OtherPort}
+	b := broker.New(home(h), fixture.Marker, fixture.Now)
+
+	got := string(b.Npmrc())
+
+	// Require the line for the binding's port alone
+	if want := "//" + fixture.Host + ":" + strconv.Itoa(fixture.OtherPort) + "/:_authToken=" + fixture.Marker + "\n"; got != want {
 		t.Errorf("npmrc = %q, want %q", got, want)
 	}
 }
