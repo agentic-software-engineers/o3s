@@ -9,8 +9,9 @@ import (
 	"golang.org/x/net/publicsuffix"
 )
 
-// order sorts hosts by apex and stores by id, so a diff shows each change alone.
+// order sorts hosts by apex, jobs by name and stores by id, so a diff shows each change alone.
 func (c *Config) order() {
+	slices.SortStableFunc(c.Jobs, func(a, b Job) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortStableFunc(c.Hosts, func(a, b Host) int { return compareHosts(a.Name, b.Name) })
 	slices.SortStableFunc(c.Stores, func(a, b Store) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortStableFunc(c.OAuth, func(a, b OAuth) int { return strings.Compare(a.Name, b.Name) })

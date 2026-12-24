@@ -28,6 +28,7 @@ func anUnorderedConfig() config.Config {
 			}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
+		Jobs: []config.Job{aPullRequestJob(), aJob()},
 		OAuth: []config.OAuth{
 			{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{fixture.Feature}},
 			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, NeededBy: []string{fixture.Feature}},

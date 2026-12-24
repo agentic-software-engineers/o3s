@@ -493,3 +493,48 @@ func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
 		t.Error(f)
 	}
 }
+
+// schemaCatches names the broken jobs the schema turns away as well as o3s, each rule it can tell from one job alone.
+var schemaCatches = []string{
+	"empty name", "uppercase name", "unknown from", "apply on a pull request", "apply without plan approval", "empty approve", "unknown approve", "empty feature", "feature twice",
+	"no plan steps", "empty plan step", "empty apply step", "no plan file", "plan file from the root",
+	"plan file above the checkout", "no time", "time in words", "no processors", "memory in docker's form", "no memory",
+	"no processes", "key without a name", "key named in upper case", "key that decrypts nothing",
+	"key that decrypts from the root", "secret with a helper", "secret with an end", "secret in an unknown phase",
+	"secret with an unknown site", "secret in lower case", "plain value in lower case", "plain value twice",
+	"host with a broken name", "host without ports", "host on loopback", "return from the root", "return twice",
+}
+
+// The schema takes every job o3s takes, and turns away the broken jobs it can tell from one job alone, the rules of a
+// pull request and of an apply among them.
+func TestTheSchemaAgreesOnJobs(t *testing.T) {
+	schema := theShippedSchema(t)
+	applyBinding, fileReturn := aPullRequestJob(), aPullRequestJob()
+	applyBinding.Secrets[0].Phases = []string{config.ApplyPhase}
+	fileReturn.Returns = []string{fixture.EncryptedState}
+	jobs := map[string]config.Job{
+		"plan and apply on main": aJob(), "plan on a pull request": aPullRequestJob(),
+		"apply binding on a pull request": applyBinding, "file return on a pull request": fileReturn,
+	}
+	// Break a job by each rule the schema holds as well
+	for _, name := range schemaCatches {
+		j := aJob()
+		brokenJobs[name](&j)
+		jobs[name] = j
+	}
+	// Hand every job to o3s and to the schema
+	for name, j := range jobs {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+			_, o3sErr := c.SetJob(j)
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{}, "jobs": []any{j}})
+
+			schemaErr := check(t, schema, data)
+
+			// Require both to agree on the job
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}

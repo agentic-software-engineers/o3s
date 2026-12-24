@@ -72,6 +72,32 @@
         }
       }
     },
+    "job": {
+      "description": "The hosts the feature's tools reach when a host job runs them, which the cage's allowlist leaves out.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/host" }
+    },
+    "keys": {
+      "description": "The keys on the host the feature's tools use in a host job, each by its name and kind. A key stays on the host, where o3s uses it for the job.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {
+            "description": "The kind of key.",
+            "enum": ["age", "ssh"]
+          },
+          "name": {
+            "description": "The key's name on the host.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "examples": ["example-age"]
+          }
+        }
+      }
+    },
     "oauth": {
       "description": "The sign-ins whose tokens the proxy keeps on the host, each bound by its name on the run hosts its tokens may reach.",
       "type": "array",

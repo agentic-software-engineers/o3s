@@ -57,6 +57,11 @@ func aSignIn() map[string]any {
 	return map[string]any{"name": fixture.SignIn, "token": fixture.TokenEndpoint, "description": fixture.FeatureAbout}
 }
 
+// aKey is a key with every field a key requires.
+func aKey() map[string]any {
+	return map[string]any{"name": fixture.AgeKey, "kind": fixture.KeyKind}
+}
+
 // with hands back the entry with one field set to the value, or left out for nil.
 func with(entry map[string]any, key string, value any) map[string]any {
 	entry[key] = value
@@ -106,6 +111,8 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 		"build alone":      {"build": []any{aHost()}},
 		"every list":       {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
 		"files alone":      {"files": []any{aFile()}},
+		"job alone":        {"job": []any{aHost()}},
+		"keys alone":       {"keys": []any{aKey()}},
 		"nothing":          {},
 		"sign-ins":         {"oauth": []any{aSignIn()}, "run": []any{aHost()}},
 		"verified sign-in": {"oauth": []any{with(aSignIn(), "standins", false)}},
@@ -171,6 +178,11 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"sign-in stand-ins as text":       {"oauth": []any{with(aSignIn(), "standins", "no")}},
 		"sign-in passing tokens through":  {"oauth": []any{with(aSignIn(), "passthrough", true)}},
 		"sign-in revoked over plain HTTP": {"oauth": []any{with(aSignIn(), "revoke", "http://"+fixture.Host+"/oauth/revoke")}},
+		"key of an unknown kind":          {"keys": []any{with(aKey(), "kind", "gpg")}},
+		"key without a kind":              {"keys": []any{with(aKey(), "kind", nil)}},
+		"key named in upper case":         {"keys": []any{with(aKey(), "name", "EXAMPLE_AGE")}},
+		"unknown key in a key":            {"keys": []any{with(aKey(), "extra", true)}},
+		"job host without ports":          {"job": []any{with(aHost(), "ports", nil)}},
 	}
 	// Check every metadata against the schema
 	for name, o3s := range metadata {
