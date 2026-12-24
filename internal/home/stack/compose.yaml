@@ -5,7 +5,8 @@
 #        The cage, with no network of its own. It reaches the internet through the host's o3s
 #        process alone, over the sockets in the folder it mounts: its tools speak to
 #        a proxy port and a DNS port on its loopback, which o3s-bridge carries to those sockets,
-#        and the host process holds the allowlist and swaps this host's secrets in. Under Sysbox
+#        and the host process holds the allowlist and swaps this host's secrets in. Its SSH
+#        agent is the host process's too, which relays signatures without handing out a key. Under Sysbox
 #        the containers of the engine inside take the same way, redirected to o3s-bridge. A
 #        short-lived service per tool copies o3s-bridge and the engine plugin from their own
 #        images into a volume the cage mounts read-only, on every start.
@@ -33,6 +34,10 @@ services:
       - .env
       - proxy.env
       - trust.env
+    # The cage's own SSH agent, which the host process serves over the sockets the cage mounts, relaying each signature
+    # to the user's agent once the key's binding and an open window let it through
+    environment:
+      SSH_AUTH_SOCK: /run/o3s/agent.sock
     # The digest of the stack the cage is made from, which a start compares with the home's stack
     labels:
       io.o3s.stack.digest: ${O3S_STACK_DIGEST}

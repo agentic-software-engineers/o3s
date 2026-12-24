@@ -1,0 +1,144 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// ErrUnknownKey marks a key the home binds nowhere.
+var ErrUnknownKey = errors.New("unknown key")
+
+// Key is a key in the user's SSH agent that the cage may sign with, bound to the destinations it logs in to and the
+// signature namespaces it signs in.
+type Key struct {
+	// Name is the key's comment or its SHA256 fingerprint in the user's agent.
+	Name string `json:"name"`
+	// Destinations are the hosts the key logs in to, each by the name the host's known_hosts files list it under.
+	Destinations []string `json:"destinations,omitempty"`
+	// Namespaces are the signature namespaces the key signs in, such as git for commits.
+	Namespaces []string `json:"namespaces,omitempty"`
+}
+
+// Binding names a key and what to bind it to.
+type Binding struct {
+	Name         string
+	Destinations []string
+	Namespaces   []string
+}
+
+// CheckDestination holds a destination to the forms known_hosts lists a host under: a domain or an address, with a
+// port where the host listens on another than SSH's own.
+func CheckDestination(d string) error {
+	host := d
+	// Read a host with its port apart, where the destination names one
+	if h, port, err := net.SplitHostPort(d); err == nil {
+		n, perr := strconv.Atoi(port)
+		// Turn away a port outside the range a host listens on
+		if perr != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("%w destination %q: name a host, or a host and its port as in host:2222", ErrInvalid, d)
+		}
+		host = h
+	}
+	// Take an address as it stands
+	if _, err := netip.ParseAddr(host); err == nil {
+		return nil
+	}
+	// Turn away anything but a single domain
+	if strings.HasPrefix(host, "*.") || !domainName.MatchString(host) {
+		return fmt.Errorf("%w destination %q: name a single host, as known_hosts lists it", ErrInvalid, d)
+	}
+	return nil
+}
+
+// CheckNamespace holds a signature namespace to the form SSH signatures take: a word without spaces.
+func CheckNamespace(ns string) error {
+	// Turn away an empty namespace or one with spaces
+	if ns == "" || strings.ContainsAny(ns, " \t\r\n") {
+		return fmt.Errorf("%w namespace %q: name a namespace without spaces, as in git", ErrInvalid, ns)
+	}
+	return nil
+}
+
+// checkKey holds a key's name, destinations and namespaces to their forms.
+func checkKey(k Key) error {
+	// Turn away a key without a name
+	if strings.TrimSpace(k.Name) == "" {
+		return fmt.Errorf("%w key: name it by its comment or its SHA256 fingerprint", ErrInvalid)
+	}
+	// Turn away a key bound to nothing
+	if len(k.Destinations) == 0 && len(k.Namespaces) == 0 {
+		return fmt.Errorf("%w key %s: bind it to a host with --host or a namespace with --sign", ErrInvalid, k.Name)
+	}
+	// Check every destination
+	for _, d := range k.Destinations {
+		// Name the first destination in another form
+		if err := CheckDestination(d); err != nil {
+			return err
+		}
+	}
+	// Check every namespace
+	for _, ns := range k.Namespaces {
+		// Name the first namespace in another form
+		if err := CheckNamespace(ns); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// BindKey binds a key to more destinations and namespaces, adding the key where the home lacks it, and reports
+// whether the key is new.
+func (c *Config) BindKey(b Binding) (bool, error) {
+	k, added := Key{Name: b.Name}, true
+	i := slices.IndexFunc(c.Keys, func(k Key) bool { return k.Name == b.Name })
+	// Start from the key the home binds already
+	if i >= 0 {
+		k, added = c.Keys[i], false
+	}
+	k.Destinations = merged(k.Destinations, b.Destinations)
+	k.Namespaces = merged(k.Namespaces, b.Namespaces)
+	// Turn away a binding that breaks a rule, leaving the keys as they were
+	if err := checkKey(k); err != nil {
+		return false, err
+	}
+	// Add a new key, or take the wider binding of a known one
+	if added {
+		c.Keys = append(c.Keys, k)
+	} else {
+		c.Keys[i] = k
+	}
+	return added, nil
+}
+
+// merged is the sorted union of two lists, each entry once.
+func merged(a, b []string) []string {
+	out := slices.Concat(a, b)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// UnbindKey takes a key off the home.
+func (c *Config) UnbindKey(name string) error {
+	i := slices.IndexFunc(c.Keys, func(k Key) bool { return k.Name == name })
+	// Turn away a key the home binds nowhere
+	if i < 0 {
+		return fmt.Errorf("%w %s", ErrUnknownKey, name)
+	}
+	c.Keys = slices.Delete(c.Keys, i, i+1)
+	return nil
+}
+
+// FindKey hands back the key the home binds under the name.
+func (c *Config) FindKey(name string) (Key, bool) {
+	i := slices.IndexFunc(c.Keys, func(k Key) bool { return k.Name == name })
+	// Report a key the home binds nowhere
+	if i < 0 {
+		return Key{}, false
+	}
+	return c.Keys[i], true
+}

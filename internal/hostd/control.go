@@ -42,11 +42,14 @@ type Controls struct {
 	Push func(ctx context.Context) error
 	// Approvals holds what waits for the user's answer.
 	Approvals *approval.Queue
+	// Keys tell about the keys the cage signs with, where the process serves the cage its agent.
+	Keys *Keys
 }
 
 // ServeControl answers on the listener until the context ends: the info on GET /v1/info, a stop of the process on
 // POST /v1/shutdown, a push of the home's files on POST /v1/push, the approval queue on GET /v1/approvals, and the
-// user's answer to an entry on POST /v1/approvals/{id}/allow and /deny.
+// user's answer to an entry on POST /v1/approvals/{id}/allow and /deny, the keys with their windows on GET /v1/keys, a
+// window opened ahead of time on POST /v1/keys/open, and a report of one of the user's agents on POST /v1/agents.
 func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, _ *http.Request) {
@@ -77,6 +80,10 @@ func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, lo
 	// Serve the approval queue where the process holds one
 	if c.Approvals != nil {
 		handleApprovals(mux, info.Version, c.Approvals)
+	}
+	// Serve the keys where the process serves the cage its agent
+	if c.Keys != nil {
+		handleKeys(mux, info.Version, *c.Keys)
 	}
 	srv := &http.Server{
 		Handler:           mux,

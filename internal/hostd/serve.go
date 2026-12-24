@@ -20,6 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/sshagent"
 )
 
 // ServeOptions are what the host process runs with.
@@ -52,7 +53,8 @@ var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Sec
 // connections from the home's files, pushes those files into the home's VM on every change where the options ask for
 // it, and answers on the control socket once every socket of the cage and the builds listens. Its first start since
 // the machine booted brings the home up then, where the options ask for it. It holds the home's approval queue, whose
-// every answer lands in the audit beside the service's decisions.
+// every answer lands in the audit beside the service's decisions, and serves the cage its SSH agent, which relays to the
+// user's agents the service manager names and the user's shells report.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	lock, err := TryLock(p.Lock())
 	// Turn away a second process for the home
@@ -91,7 +93,10 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile}
 	live := service.NewLive(files, o.Log)
 	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
-	controls := Controls{Stop: stop, Approvals: approval.New(approval.Options{Answered: rec.Approval})}
+	queue := approval.New(approval.Options{Answered: rec.Approval})
+	keys := Keys{Bound: live.Keys, Agents: sshagent.NewAgents(os.Getenv("SSH_AUTH_SOCK")), Windows: sshagent.NewWindows(nil)}
+	signer := sshagent.New(sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})
+	controls := Controls{Stop: stop, Approvals: queue, Keys: &keys}
 	// Push the home's files into its VM on every change and when asked, where the options ask for it
 	if o.Push != nil {
 		watch, err := homeview.NewWatch(p.Home)
@@ -113,6 +118,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 			Build:     build,
 			Log:       o.Log,
 			Audit:     rec,
+			Agent:     signer.Handle,
 			Listening: func() { close(listening) },
 		})
 	}()

@@ -19,6 +19,8 @@ type Service string
 
 // The services the host offers the cage and the VM it runs in.
 const (
+	// Agent carries the cage's SSH agent connections to the agent o3s serves it.
+	Agent Service = "agent"
 	// BuildDNS carries the name lookups of the builds that make the cage's image.
 	BuildDNS Service = "build-dns"
 	// BuildProxy carries the web traffic of the builds that make the cage's image to the allow-list proxy.
@@ -43,7 +45,7 @@ func SocketName(s Service) string {
 }
 
 // services lists every service the relay knows.
-var services = []Service{BuildDNS, BuildProxy, DNS, Proxy, Ready, SSH}
+var services = []Service{Agent, BuildDNS, BuildProxy, DNS, Proxy, Ready, SSH}
 
 var (
 	// ErrUnknownService reports a service outside the relay's set.

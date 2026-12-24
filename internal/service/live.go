@@ -72,6 +72,11 @@ func (l *Live) OCSF() bool {
 	return l.latest().OCSF()
 }
 
+// Keys hands back the keys the latest snapshot binds.
+func (l *Live) Keys() []config.Key {
+	return l.latest().Keys()
+}
+
 // In hands back the live view of one phase, the policy that phase's proxy and DNS follow.
 func (l *Live) In(p config.Phase) Phase {
 	return Phase{live: l, phase: p}

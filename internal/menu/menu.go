@@ -28,8 +28,10 @@ type Home struct {
 	// machine home.
 	OnMachine bool
 	// Now is the moment the menu reads the home at, which end times count from.
-	Now     time.Time
-	Hosts   []config.Host
+	Now   time.Time
+	Hosts []config.Host
+	// Keys are the keys the home binds, with what the host process knows of them.
+	Keys    []BoundKey
 	Secrets []Secret
 	Stores  []string
 	// Installed are the features the cage installs, in the order it installs them.
@@ -373,6 +375,7 @@ func mainMenu(h Home) Question {
 		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
+		{Value: "key", Note: fmt.Sprintf("SSH keys the cage signs with · %d bound", len(h.Keys))},
 		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
 		{Value: "secret", Note: "values the proxy injects · " + secretCounts(h.Secrets)},
 		{Value: "update", Note: "the cli, the stack and the features"},
@@ -436,6 +439,8 @@ func next(h Home, a Answers) (Question, bool) {
 		return featureDialog(h, a)
 	case "firewall":
 		return firewallDialog(h, a)
+	case "key":
+		return keyDialog(h, a)
 	case "project":
 		return projectDialog(h, a)
 	case "secret":
@@ -472,6 +477,8 @@ func plan(h Home, a Answers) []Command {
 		return featurePlan(h, a)
 	case "firewall":
 		return firewallPlan(h, a)
+	case "key":
+		return keyPlan(a)
 	case "project":
 		return projectPlan(h, a)
 	case "secret":

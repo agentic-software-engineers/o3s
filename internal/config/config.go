@@ -58,6 +58,8 @@ type Config struct {
 	Hosts           []Host `json:"hosts"`
 	// Isolation names where the stack runs, the home's VM where it is empty.
 	Isolation string `json:"isolation,omitempty"`
+	// Keys are the keys in the user's SSH agent the cage may sign with, each bound to its destinations and namespaces.
+	Keys []Key `json:"keys,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
 	OCSF bool `json:"ocsf,omitempty"`
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
@@ -338,6 +340,19 @@ func (c Config) check() error {
 			return fmt.Errorf("store %q is empty or listed twice", s.ID)
 		}
 		stores[s.ID] = true
+	}
+	keys := map[string]bool{}
+	// Check every key
+	for _, k := range c.Keys {
+		// Name a key that breaks a rule of its fields
+		if err := checkKey(k); err != nil {
+			return err
+		}
+		// Name a key listed twice
+		if keys[k.Name] {
+			return fmt.Errorf("key %s is listed twice", k.Name)
+		}
+		keys[k.Name] = true
 	}
 	hosts := map[string]bool{}
 	// Check every host
