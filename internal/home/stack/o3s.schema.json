@@ -193,7 +193,7 @@
           "examples": ["2006-01-02T16:04:05Z"]
         },
         "helper": {
-          "description": "The credential helpers that hand the secret's marker to the tools in the cage.",
+          "description": "The credential helpers that hand the secret's marker to the tools in the cage. Docker Hub asks the helper for index.docker.io while the credential travels to auth.docker.io, so Hub takes a binding with the docker helper on index.docker.io and one that injects the secret on auth.docker.io.",
           "type": "array",
           "uniqueItems": true,
           "items": { "enum": ["docker", "git", "npm", "pip"] }
@@ -224,7 +224,7 @@
           "examples": ["EXAMPLE_TOKEN"]
         },
         "paths": {
-          "description": "The paths a request with the secret may reach, every path where left out. A glob reads the path without its query, * within one segment and ** across segments.",
+          "description": "The paths a request with the secret may reach, every path where left out. A glob reads the path without its query, * as at least one character within one segment and ** across segments, and a path that hides a slash or a backslash in an escaped segment matches none.",
           "type": "array",
           "uniqueItems": true,
           "items": {
@@ -234,6 +234,12 @@
             "examples": ["/v4/**", "/v4/*/records"],
             "x-refused-examples": ["/v4/a**"]
           }
+        },
+        "ports": {
+          "description": "The ports of its host a request with the secret may reach, each one the host opens, every port of the host where left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
         },
         "username": {
           "description": "The name the helpers answer beside the secret's marker, o3s where left out.",
