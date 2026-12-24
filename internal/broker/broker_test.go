@@ -243,18 +243,46 @@ func TestDockerAnswersNotFoundElsewhere(t *testing.T) {
 	}
 }
 
-// docker's helper keeps nothing a store or an erase hands it, and lists the registries it answers.
-func TestDockerKeepsNothingAndListsItsRegistries(t *testing.T) {
+// storeRequest is the docker credential helper protocol's store request for a server and a secret.
+func storeRequest(server, secret string) string {
+	return `{"ServerURL":"` + server + `","Username":"` + config.DefaultUsername + `","Secret":"` + secret + `"}`
+}
+
+// docker's helper turns away a store of a real credential, naming how o3s keeps one on the host, so a login never
+// reports a credential the cage dropped.
+func TestDockerTurnsAwayAStoreOfARealCredential(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Docker)), fixture.Marker, fixture.Now)
+	tests := map[string]string{
+		"a real secret for a bound registry": storeRequest(fixture.Host, fixture.SecretValue),
+		"the marker for an unbound registry": storeRequest(fixture.OtherHost, fixture.Marker),
+	}
+	// Try each store on its own
+	for label, request := range tests {
+		t.Run(label, func(t *testing.T) {
+			var out bytes.Buffer
+
+			err := b.Docker("store", strings.NewReader(request), &out)
+
+			// Require the failure that names the way to keep the credential on the host
+			if err == nil || !strings.Contains(err.Error(), "o3s secret add") || !strings.Contains(err.Error(), "--helper docker") || out.Len() != 0 {
+				t.Errorf("docker store = %v, %q, want a failure naming o3s secret add and --helper docker", err, out.String())
+			}
+		})
+	}
+}
+
+// docker's helper takes back the marker it handed out for a bound registry, as a login with stored credentials stores
+// them again, lets an erase through, and lists the registries it answers.
+func TestDockerTakesBackItsOwnMarkerAndListsItsRegistries(t *testing.T) {
 	b := broker.New(home(bound(fixture.Host, broker.Docker), bound(fixture.OtherHost, broker.Git)), fixture.Marker, fixture.Now)
-	store := `{"ServerURL":"` + fixture.Host + `","Username":"` + config.DefaultUsername + `","Secret":"` + fixture.SecretValue + `"}`
 	var stored, erased, listed bytes.Buffer
 
-	storeErr := b.Docker("store", strings.NewReader(store), &stored)
+	storeErr := b.Docker("store", strings.NewReader(storeRequest(fixture.Host, fixture.Marker)), &stored)
 	eraseErr := b.Docker("erase", strings.NewReader(fixture.Host), &erased)
 	listErr := b.Docker("list", strings.NewReader(""), &listed)
 
 	var list map[string]string
-	// Require a store and an erase that succeed without a word
+	// Require a store of the marker and an erase that succeed without a word
 	if storeErr != nil || eraseErr != nil || stored.Len()+erased.Len() != 0 {
 		t.Errorf("docker store = %v, erase = %v, output %q, want both silent", storeErr, eraseErr, stored.String()+erased.String())
 	}
