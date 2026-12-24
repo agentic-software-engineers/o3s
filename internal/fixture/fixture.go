@@ -289,6 +289,24 @@ const (
 	PlainName = "EXAMPLE_PASSPHRASE"
 )
 
+// The providers a host job's lock files name.
+const (
+	// LockFile is a lock file of a job's checkout, relative to the checkout.
+	LockFile = "deploy/.terraform.lock.hcl"
+	// OtherLockFile is a second lock file of the checkout, apart from LockFile.
+	OtherLockFile = "other/.terraform.lock.hcl"
+	// ProviderNamespace is the namespace of a provider a lock file names.
+	ProviderNamespace = "examplecorp"
+	// ProviderType is the type of a provider a lock file names.
+	ProviderType = "widget"
+	// ProviderVersion is the version of the provider a lock file pins.
+	ProviderVersion = "1.2.3"
+	// OtherProviderVersion is a second version of the provider, apart from ProviderVersion.
+	OtherProviderVersion = "1.3.0"
+	// ProviderPlatform is the operating system and architecture a job's providers run on.
+	ProviderPlatform = "linux_amd64"
+)
+
 // The rules a secret's binding carries.
 const (
 	// Method is a method a binding lets through.
@@ -607,6 +625,13 @@ func Env() map[string]string {
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
 		"PLAIN_NAME":                 PlainName,
+		"LOCK_FILE":                  LockFile,
+		"OTHER_LOCK_FILE":            OtherLockFile,
+		"PROVIDER_NAMESPACE":         ProviderNamespace,
+		"PROVIDER_TYPE":              ProviderType,
+		"PROVIDER_VERSION":           ProviderVersion,
+		"OTHER_PROVIDER_VERSION":     OtherProviderVersion,
+		"PROVIDER_PLATFORM":          ProviderPlatform,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
