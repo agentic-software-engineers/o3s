@@ -265,6 +265,8 @@ const (
 	OtherSSHHost = "other.remote.example"
 	// SSHUser is the user a key logs in as.
 	SSHUser = "git"
+	// AgeKey is a key the home holds on this machine to decrypt with, by its name.
+	AgeKey = "store"
 	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
 	OtherNamespace = "file"
 )
@@ -541,6 +543,7 @@ func Env() map[string]string {
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
 		"PLAN_HASH":                  PlanHash,
+		"AGE_KEY":                    AgeKey,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_SSH_HOST":             OtherSSHHost,
 		"SSH_USER":                   SSHUser,

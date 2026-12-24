@@ -18,10 +18,10 @@ import (
 )
 
 // loginKey binds the fixture's key to its host alone.
-var loginKey = []config.Key{{Name: fixture.Key, Destinations: []string{fixture.SSHHost}}}
+var loginKey = []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}}}
 
 // signingKey binds the fixture's key to commit signing alone.
-var signingKey = []config.Key{{Name: fixture.Key, Namespaces: []string{fixture.Namespace}}}
+var signingKey = []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}
 
 // A login from the cage to a bound host with an open window goes through without asking, and logs one allowed line.
 func TestALoginThroughAnOpenWindowGoesThrough(t *testing.T) {
@@ -136,7 +136,22 @@ func TestASignatureElsewhereIsTurnedAway(t *testing.T) {
 // A key the home binds nowhere stays out of the cage's list and signs nothing.
 func TestAnUnboundKeyStaysOutOfTheCage(t *testing.T) {
 	user := aUserAgent(t)
-	cage := aCageAgent(t, user, []config.Key{{Name: fixture.Fingerprint, Namespaces: []string{fixture.Namespace}}}, status.Allowed, "")
+	cage := aCageAgent(t, user, []config.Key{{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}, status.Allowed, "")
+
+	keys, err := cageClient(t, cage).List()
+	signErr := sign(t, cage, user, fixture.Namespace)
+
+	// Require an empty list and the signature turned away
+	if err != nil || len(keys) != 0 || signErr == nil {
+		t.Errorf("List() = %v, %v, sign = %v, want no keys and the signature turned away", keys, err, signErr)
+	}
+}
+
+// An age key under the name of a key in the user's agent stays out of the cage, since the cage signs with SSH keys
+// alone.
+func TestAnAgeKeyStaysOutOfTheCage(t *testing.T) {
+	user := aUserAgent(t)
+	cage := aCageAgent(t, user, []config.Key{{Name: fixture.Key, Kind: config.KeyAge}}, status.Allowed, "")
 
 	keys, err := cageClient(t, cage).List()
 	signErr := sign(t, cage, user, fixture.Namespace)
@@ -150,7 +165,7 @@ func TestAnUnboundKeyStaysOutOfTheCage(t *testing.T) {
 // The cage lists a key the home binds by its fingerprint, with its comment.
 func TestTheCageListsAKeyBoundByItsFingerprint(t *testing.T) {
 	user := aUserAgent(t)
-	keys := []config.Key{{Name: ssh.FingerprintSHA256(user.pub), Namespaces: []string{fixture.Namespace}}}
+	keys := []config.Key{{Name: ssh.FingerprintSHA256(user.pub), Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}
 	cage := aCageAgent(t, user, keys, status.Allowed, "")
 
 	got, err := cageClient(t, cage).List()

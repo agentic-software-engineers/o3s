@@ -5,10 +5,10 @@
 exec o3s --home o3s host serve &
 hostanswers
 exec o3s key
-stdout '^work +missing '
+stdout '^work +ssh +missing '
 useragent $KEY
 exec o3s key
-stdout '^work +ready '
+stdout '^work +ssh +ready '
 exec o3s host stop
 wait
 
@@ -18,6 +18,6 @@ wait
   "stores": [],
   "hosts": [],
   "keys": [
-    {"name": "work", "namespaces": ["git"]}
+    {"name": "work", "kind": "ssh", "namespaces": ["git"]}
   ]
 }

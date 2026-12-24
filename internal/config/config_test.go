@@ -26,8 +26,8 @@ func anUnorderedConfig() config.Config {
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
 		Keys: []config.Key{
-			{Name: fixture.Key, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}},
-			{Name: fixture.Fingerprint, Destinations: []string{fixture.OtherSSHHost}},
+			{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}},
+			{Name: fixture.Fingerprint, Kind: config.KeySSH, Destinations: []string{fixture.OtherSSHHost}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 	}

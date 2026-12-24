@@ -18,7 +18,7 @@ import (
 func aKeySocket(t *testing.T) hostd.Place {
 	t.Helper()
 	p := aPlace(t)
-	bound := []config.Key{{Name: fixture.Key, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
+	bound := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
 	k := &hostd.Keys{
 		Bound: func() []config.Key { return bound }, Agents: sshagent.NewAgents(""), Windows: sshagent.NewWindows(nil),
 		Now: time.Now,

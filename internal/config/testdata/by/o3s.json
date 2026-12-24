@@ -50,6 +50,7 @@
   "keys": [
     {
       "name": "work",
+      "kind": "ssh",
       "destinations": [
         "remote.example"
       ],
@@ -59,6 +60,7 @@
     },
     {
       "name": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "kind": "ssh",
       "destinations": [
         "other.remote.example"
       ]

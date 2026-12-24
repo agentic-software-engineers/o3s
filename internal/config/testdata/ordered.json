@@ -44,12 +44,14 @@
   "keys": [
     {
       "name": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "kind": "ssh",
       "destinations": [
         "other.remote.example"
       ]
     },
     {
       "name": "work",
+      "kind": "ssh",
       "destinations": [
         "remote.example"
       ],

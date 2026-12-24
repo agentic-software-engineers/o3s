@@ -124,8 +124,9 @@ func approvals() []approval.Entry {
 // that signs alone.
 func keys() []menu.BoundKey {
 	return []menu.BoundKey{
-		{Name: fixture.Key, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
-		{Name: fixture.Fingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
+		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
+		{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
+		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
 	}
 }
 

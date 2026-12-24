@@ -17,7 +17,7 @@ exec o3s key --json
 stdout '"target": "git"'
 stdout '"agent": "missing"'
 exec o3s key
-stdout '^work +missing +remote.example +git +git until '
+stdout '^work +ssh +missing +remote.example +git +git until '
 stdout 'run any o3s command from a shell that has the key''s agent'
 
 # A window outside the key's binding stays closed
@@ -32,6 +32,6 @@ wait
   "stores": [],
   "hosts": [],
   "keys": [
-    {"name": "work", "destinations": ["remote.example"], "namespaces": ["git"]}
+    {"name": "work", "kind": "ssh", "destinations": ["remote.example"], "namespaces": ["git"]}
   ]
 }

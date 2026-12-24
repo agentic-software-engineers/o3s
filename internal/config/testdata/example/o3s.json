@@ -30,6 +30,7 @@
   "keys": [
     {
       "name": "work",
+      "kind": "ssh",
       "destinations": ["remote.example"],
       "namespaces": ["git"]
     }
