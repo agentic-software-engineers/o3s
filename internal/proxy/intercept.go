@@ -18,6 +18,7 @@ import (
 	"net/http/httputil"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -172,13 +173,18 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		},
 		Transport: transports,
 		ModifyResponse: func(resp *http.Response) error {
+			// Turn the answer to a sign-in's request into what the cage holds before it reads the answer
+			if err := p.grant(resp); err != nil {
+				p.log.Warn("unread sign-in answer", "host", t.host, "err", err)
+				return err
+			}
 			// Keep the tokens the host hands back for the secret before the cage reads the answer
 			if err := p.exchange(resp, t.rule); err != nil {
 				p.log.Warn("unread exchange", "host", t.host, "err", err)
 				return err
 			}
 			secs := bindingsOf(resp.Request)
-			return p.mask(resp, t.host, func() [][]byte { return p.formsOf(t.rule, secs) })
+			return p.mask(resp, t.host, func() [][]byte { return append(p.formsOf(t.rule, secs), p.signInForms(secs)...) })
 		},
 		ErrorHandler: p.unreachable,
 	}
@@ -192,6 +198,16 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		}
 		secs := p.secretsOf(t.rule)
 		r = withBindings(r, secs)
+		// Serve a request to a sign-in's endpoint on the host's own terms
+		if p.atEndpoint(w, r, t, func(r *http.Request) { rp.ServeHTTP(w, r) }) {
+			return
+		}
+		si := p.signIn(r, t, secs)
+		// Turn away a request a sign-in cannot go with, before it leaves the proxy
+		if si.refusal != nil {
+			p.refuseSignIn(w, r, t, si.refusal)
+			return
+		}
 		c, err := p.inject(r, t.rule, t.port, secs)
 		// Turn away a request too large to carry the secret
 		if err != nil {
@@ -204,11 +220,22 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 			http.Error(w, fmt.Sprintf("o3s keeps %s from this request to %s, as %s forbids it", c.secret, t.host, c.refused), http.StatusForbidden)
 			return
 		}
-		var in *audit.Injection
-		// Name the secret where the request carries it
-		if c.secret != "" {
-			in = &audit.Injection{Secret: c.secret, Sites: c.sites}
+		// Turn away a stand-in the home cannot vouch for that stays in a header after every swap
+		if refused := p.unvouchedIn(r, t.host, secs); refused != nil {
+			p.refuseSignIn(w, r, t, refused)
+			return
 		}
+		var in *audit.Injection
+		names := slices.DeleteFunc(append(strings.Split(c.secret, ","), si.names...), func(n string) bool { return n == "" })
+		// Name the secrets and sign-ins where the request carries one
+		if len(names) > 0 {
+			in = &audit.Injection{Secret: strings.Join(names, ","), Sites: append(c.sites, si.sites...)}
+		}
+		// Name the mode of a sign-in whose real token the cage sent
+		if si.passthrough {
+			in.Mode = audit.Passthrough
+		}
+		r = markKeys(r, si.standIn)
 		// Mark a request a site carried a secret in, so the tokens its answer hands back stay on the host
 		if c.buys {
 			r = markCarried(r, c.value)
