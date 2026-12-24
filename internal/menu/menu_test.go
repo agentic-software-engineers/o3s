@@ -105,6 +105,7 @@ func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
 	q, _ := Next(aHome, nil)
 
 	want := []Option{
+		{Value: "approval", Note: "what waits for your answer · 0 pending"},
 		{Value: "cage", Note: "VM, stack and cage", State: status.Running},
 		{Value: "feature", Note: "tools in the cage · 0 installed"},
 		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
@@ -944,12 +945,12 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 		got = append(got, o.Value)
 	}
 	// Require every group but init
-	if want := []string{"cage", "feature", "firewall", "project", "secret", "update"}; !cmp.Equal(want, got) {
+	if want := []string{"approval", "cage", "feature", "firewall", "project", "secret", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
 	}
 	// Require the cage's row to carry the VM's state
-	if q.Options[0].State != status.Running {
-		t.Errorf("cage state = %q", q.Options[0].State)
+	if q.Options[1].State != status.Running {
+		t.Errorf("cage state = %q", q.Options[1].State)
 	}
 	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	// Require the removal to name the VM's disks and the home's files

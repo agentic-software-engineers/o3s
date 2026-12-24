@@ -2,13 +2,14 @@ type: deployment
 scope: vm
 
 place:
-  machine: {at: [0, 0], size: [152, 40]}
+  machine: {at: [0, 0], size: [152, 50]}
   editor: {at: [2, 12], size: [14, 7]}
   cli: {at: [2, 26], size: [14, 7]}
-  vm: {at: [30, 6], size: [90, 30]}
+  vm: {at: [30, 6], size: [90, 38]}
   engine: {at: [2, 3], size: [26, 16]}
   sysbox: {at: [2, 3], size: [20, 11]}
   cage: {at: [2, 3], size: [16, 7]}
+  capture: {at: [72, 29], size: [14, 7]}
   forward: {at: [72, 9], size: [14, 7]}
   sshd: {at: [72, 20], size: [14, 6]}
   host: {at: [134, 15], size: [16, 7]}
@@ -21,5 +22,7 @@ exclude:
 
 routes:
   - {from: editor, to: host, via: [[9, 4], [142, 4]], label: [20, 4]}
-  - {from: cli, to: host, via: [[9, 37], [146, 37]], label: [80, 37]}
+  - {from: cli, to: host, via: [[9, 47], [148, 47]], label: [80, 47]}
+  - {from: engine, to: capture, via: [[45, 38]], label: [75, 38]}
+  - {from: capture, to: host, via: [[142, 38]], label: [129, 38]}
   - {from: host, to: sshd, via: [[138, 29]]}
