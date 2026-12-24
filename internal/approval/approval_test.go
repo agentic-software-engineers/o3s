@@ -156,7 +156,7 @@ func TestAnUngrantedEntryHoldsNoEnd(t *testing.T) {
 
 // An entry reads back from its JSON as it was written, with its kind, what it opens and its span as words.
 func TestAnEntryReadsBackFromItsJSON(t *testing.T) {
-	e := approval.Entry{Request: aJob(), ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed}
+	e := approval.Entry{Request: aJob(), ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser}
 
 	data, err := json.Marshal(e)
 	var back approval.Entry
@@ -175,7 +175,7 @@ func TestAnEntryReadsBackFromItsJSON(t *testing.T) {
 	}
 	var shown map[string]any
 	_ = json.Unmarshal(data, &shown)
-	want := map[string]any{"kind": "job", "opens": fixture.Job + " at " + fixture.Commit[:12], "for": "1h0m0s", "until": fixture.InAnHourText}
+	want := map[string]any{"kind": "job", "opens": fixture.Job + " at " + fixture.Commit[:12], "for": "1h0m0s", "until": fixture.InAnHourText, "by": "user"}
 	// Check every field a script reads
 	for field, value := range want {
 		// Report a field written otherwise

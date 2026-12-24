@@ -73,15 +73,15 @@ func aRecorder(ocsf bool) (*audit.Recorder, *rendered) {
 var decisions = map[string]func(r *audit.Recorder){
 	"approval of a window allowed": func(r *audit.Recorder) {
 		w := approval.Request{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour}
-		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed})
+		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"approval of a signing window allowed": func(r *audit.Recorder) {
 		w := approval.Request{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour}
-		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed})
+		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"approval of a job denied": func(r *audit.Recorder) {
 		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
-		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied})
+		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied, By: approval.ByTimeout})
 	},
 	"build query allowed": func(r *audit.Recorder) {
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
