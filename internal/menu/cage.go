@@ -39,14 +39,16 @@ func cageDialog(h Home, a Answers) (Question, bool) {
 }
 
 // cageRemoval names what goes with the cage and what stays: the stack's containers, or the VM with its disks and the
-// home's files.
+// home's files. The VM's disks hold the projects, so its removal asks for the home's name typed back.
 func cageRemoval(h Home) Question {
+	about := "o3s removes what goes and keeps what stays."
 	rows := []Row{{Label: "Goes", Value: "the stack's containers"}, {Label: "Stays", Value: "the home's files and the projects volume"}}
 	// Name the VM and its disks, which hold the projects, and the home's files, which go with it
 	if h.VM != "" {
 		rows = []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
+		return removal("Remove the cage?", about, rows, "removes the cage", h.Name)
 	}
-	return review("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, Action{Verb: "Remove", Note: "removes the cage"})
+	return removal("Remove the cage?", about, rows, "removes the cage", "")
 }
 
 // cageActions offers what applies where the cage stands: a VM init has yet to finish is finished, a stopped one
@@ -72,14 +74,14 @@ func cageActions(h Home) []Option {
 
 // cagePlan runs what the user chose: a shell on the real terminal, init for a VM it has yet to finish, the cage's
 // start, stop or removal, or VS Code.
-func cagePlan(a Answers) []Command {
+func cagePlan(h Home, a Answers) []Command {
 	// Run what the user chose
 	switch action := a.get("action"); action {
 	case finish:
 		return []Command{{Args: []string{"init", "--yes"}}}
 	case remove:
-		// Leave the cage as it was where the user declines
-		if !confirmed(a) {
+		// Leave the cage as it was where the user steps back or types another name back
+		if !removes(a, cageRemoval(h)) {
 			return nil
 		}
 		return []Command{{Args: []string{"cage", "rm", "--yes"}}}

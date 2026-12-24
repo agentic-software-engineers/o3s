@@ -55,10 +55,16 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Name the folder that goes, and ask for the name typed back before anything is deleted
 	if a.get("action") == remove {
-		rows := []Row{{Label: "Project", Value: fullName(picked[0])}, {Label: "Folder", Value: project.Dir + "/" + picked[0]}}
-		return ask(a, review("Remove "+fullName(picked[0])+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, Action{Verb: "Remove", Note: "deletes the folder", Typed: fullName(picked[0])}))
+		return ask(a, projectRemoval(picked[0]))
 	}
 	return Question{}, true
+}
+
+// projectRemoval names the project and the folder that goes. The folder holds every uncommitted change, so the
+// removal asks for the project's name typed back.
+func projectRemoval(p string) Question {
+	rows := []Row{{Label: "Project", Value: fullName(p)}, {Label: "Folder", Value: project.Dir + "/" + p}}
+	return removal("Remove "+fullName(p)+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, "deletes the folder", fullName(p))
 }
 
 // addReview shows the repositories to clone, and the hosts the firewall opens first where it blocks a clone.
@@ -144,7 +150,7 @@ func projectPlan(h Home, a Answers) []Command {
 		return append(cmds, Command{Args: append([]string{"project", verb}, strings.Fields(a.get("repos"))...)})
 	}
 	// Leave the project where the user steps back or types another name back
-	if v := a.all(ReviewKey); !confirmed(a) || len(v) < 2 || strings.TrimSpace(v[1]) != fullName(picked[0]) {
+	if !removes(a, projectRemoval(picked[0])) {
 		return nil
 	}
 	return []Command{{Args: []string{"project", "rm", picked[0], "--yes"}}}

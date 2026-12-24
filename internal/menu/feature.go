@@ -166,7 +166,7 @@ func installedDialog(h Home, a Answers, pkg string) (Question, bool) {
 			return Question{}, true
 		}
 		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, leaveRows(rm)...)
-		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage"}))
+		return ask(a, removal("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, "takes the feature out of the cage", ""))
 	}
 	return Question{}, true
 }
@@ -287,7 +287,7 @@ func storeDialog(h Home, a Answers, picked []string) (Question, bool) {
 	// Review the removal, the features installed from the store staying
 	if a.get("action") == remove {
 		rows := append([]Row{{Label: "Store", Value: picked[0]}}, storeRows(h, picked[0])...)
-		return ask(a, review("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, Action{Verb: "Remove", Note: "takes the store off the home"}))
+		return ask(a, removal("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, "takes the store off the home", ""))
 	}
 	return Question{}, true
 }

@@ -465,7 +465,7 @@ func plan(h Home, a Answers) []Command {
 	case "init":
 		return initPlan(a)
 	case "cage":
-		return cagePlan(a)
+		return cagePlan(h, a)
 	case "feature":
 		return featurePlan(h, a)
 	case "firewall":
@@ -502,6 +502,23 @@ const ReviewKey = "review"
 // confirmed reports whether the user took the review's action.
 func confirmed(a Answers) bool {
 	return a.get(ReviewKey) == yes
+}
+
+// removal reviews what a removal takes away on rows that show it as it stands. Where the removal loses data, lost is
+// the name of what goes, which the user types back before the action takes it, and it stays empty where the removal
+// loses nothing.
+func removal(title, about string, rows []Row, note, lost string) Question {
+	return review(title, about, rows, Action{Verb: "Remove", Note: note, Typed: lost})
+}
+
+// removes reports whether the user took a removal: its action, and the name typed back where the removal loses data.
+func removes(a Answers, q Question) bool {
+	v := a.all(ReviewKey)
+	// Take a removal that loses nothing on its action alone
+	if q.Action.Typed == "" {
+		return confirmed(a)
+	}
+	return confirmed(a) && len(v) > 1 && strings.TrimSpace(v[1]) == q.Action.Typed
 }
 
 // review shows the values a change takes on their rows below the question it asks and the sentence that says what
