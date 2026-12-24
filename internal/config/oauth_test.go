@@ -230,17 +230,22 @@ func TestFeaturesHoldASignInsBindingToTheHeader(t *testing.T) {
 	}
 }
 
-// Settings whose host binds a sign-in outside the header fail to load, naming the sign-in.
+// Settings whose host binds a sign-in in the body or the query fail to load, naming the sign-in, the host and the site.
 func TestLoadTurnsAwayASignInBoundOutsideTheHeader(t *testing.T) {
-	home := t.TempDir()
-	signIn := fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature)
-	host := fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": ["query"]}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn)
-	_ = os.WriteFile(filepath.Join(home, config.File), []byte(`{"stores": [], "hosts": [`+host+`], "oauth": [`+signIn+`]}`), 0o600)
+	// Load settings that bind the sign-in at every site outside a header
+	for _, site := range []string{config.BodySite, config.QuerySite} {
+		t.Run(site, func(t *testing.T) {
+			home := t.TempDir()
+			signIn := fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature)
+			host := fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn, site)
+			_ = os.WriteFile(filepath.Join(home, config.File), []byte(`{"stores": [], "hosts": [`+host+`], "oauth": [`+signIn+`]}`), 0o600)
 
-	_, err := config.Load(home)
+			_, err := config.Load(home)
 
-	// Require the settings turned away with the sign-in named
-	if !errors.Is(err, config.ErrMalformed) || !strings.Contains(fmt.Sprint(err), fixture.SignIn) {
-		t.Errorf("Load() = %v, want ErrMalformed naming %s", err, fixture.SignIn)
+			// Require the settings turned away with the sign-in, the host and the site named
+			if msg := fmt.Sprint(err); !errors.Is(err, config.ErrMalformed) || !strings.Contains(msg, fixture.SignIn) || !strings.Contains(msg, fixture.Host) || !strings.Contains(msg, site) {
+				t.Errorf("Load() = %v, want ErrMalformed naming %s, %s and %s", err, fixture.SignIn, fixture.Host, site)
+			}
+		})
 	}
 }
