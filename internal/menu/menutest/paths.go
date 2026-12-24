@@ -1,6 +1,7 @@
 package menutest
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -37,6 +38,16 @@ var typed = map[string][]string{
 	// A key's name and the host it logs in to
 	"keyName":      {fixture.Key},
 	"destinations": {fixture.SSHHost},
+	"jobName":      {fixture.OtherJob},
+	"policy":       {policy()},
+}
+
+// policy is the policy of job, as one line of JSON without its name.
+func policy() string {
+	j := job()
+	j.Name = ""
+	data, _ := json.Marshal(j)
+	return string(data)
 }
 
 // Walk follows the menu on a home from the main menu until it covers every answer of every question at least once,

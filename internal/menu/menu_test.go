@@ -110,6 +110,7 @@ func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
 		{Value: "credential", Note: "secrets and keys the cage uses · 1 set · 1 waiting · 0 keys"},
 		{Value: "feature", Note: "tools in the cage · 0 installed"},
 		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
+		{Value: "job", Note: "work the host runs for the cage · 0"},
 		{Value: "project", Note: "repositories in the workspace · 1"},
 		{Value: "update", Note: "the cli, the stack and the features"},
 	}
@@ -982,7 +983,7 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 		got = append(got, o.Value)
 	}
 	// Require every group but init
-	if want := []string{"approval", "cage", "credential", "feature", "firewall", "project", "update"}; !cmp.Equal(want, got) {
+	if want := []string{"approval", "cage", "credential", "feature", "firewall", "job", "project", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
 	}
 	// Require the cage's row to carry the VM's state

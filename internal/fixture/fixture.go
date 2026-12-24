@@ -237,24 +237,8 @@ const (
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
-)
-
-// What waits in the approval queue for the user's answer.
-const (
-	// ApprovalID is the ID the queue gives its first entry.
-	ApprovalID = "1"
-	// OtherApprovalID is the ID the queue gives its second entry.
-	OtherApprovalID = "2"
-	// ThirdApprovalID is the ID the queue gives its third entry.
-	ThirdApprovalID = "3"
-	// Key is a key in the user's SSH agent, by its comment.
-	Key = "work"
-	// Namespace is the signature namespace commit signing signs in.
-	Namespace = "git"
-	// Job is a host job the cage asks to run.
-	Job = "apply-example"
-	// PlanHash is the hash of the plan a job applies.
-	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
+	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 )
 
 // The keys the cage's agent signs with, and where.
@@ -273,8 +257,6 @@ const (
 	OtherSSHHost = "other.remote.example"
 	// SSHUser is the user a key logs in as.
 	SSHUser = "git"
-	// AgeKey is a key the home holds on this machine to decrypt with, by its name.
-	AgeKey = "store"
 	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
 	OtherNamespace = "file"
 )
@@ -317,6 +299,58 @@ const (
 	HelperUser = "__token__"
 	// UnknownHelper is a helper o3s lacks.
 	UnknownHelper = "shell"
+)
+
+// What waits in the approval queue for the user's answer.
+const (
+	// ApprovalID is the ID the queue gives its first entry.
+	ApprovalID = "1"
+	// OtherApprovalID is the ID the queue gives its second entry.
+	OtherApprovalID = "2"
+	// ThirdApprovalID is the ID the queue gives its third entry.
+	ThirdApprovalID = "3"
+	// Key is a key in the user's SSH agent, by its comment.
+	Key = "work"
+	// Namespace is the signature namespace commit signing signs in.
+	Namespace = "git"
+	// Job is a host job the cage asks to run.
+	Job = "apply-example"
+	// PlanHash is the hash of the plan a job applies.
+	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+)
+
+// What a host job runs with.
+const (
+	// OtherJob is a second host job, which plans on a pull request.
+	OtherJob = "plan-example"
+	// InitStep is a job's step that readies the tool in the checkout.
+	InitStep = "tool init"
+	// PlanStep is a job's step that writes its plan to PlanFile.
+	PlanStep = "tool plan -out=deploy/example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
+	ApplyStep = "tool apply deploy/example.plan"
+	// EscapingPath is a path that climbs out of a job's checkout.
+	EscapingPath = "../deploy/example.plan"
+	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
+	PlanFile = "deploy/example.plan"
+	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
+	EncryptedState = "deploy/state.enc.json"
+	// JobTime is how long a job may run before its deadline stops it.
+	JobTime = "10m"
+	// JobCPUs is how many processors a job may use.
+	JobCPUs = 2
+	// JobMemory is how much memory a job may use.
+	JobMemory = "1GiB"
+	// JobPIDs is how many processes a job may hold at once.
+	JobPIDs = 256
+	// AgeKey is a key on the host a job decrypts with, by its name.
+	AgeKey = "example-age"
+	// KeyKind is the kind of AgeKey.
+	KeyKind = "age"
+	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
+	SecretsFile = "secrets/example.yaml"
+	// PlainName is a value a job receives in plain form.
+	PlainName = "EXAMPLE_PASSPHRASE"
 )
 
 // Stores and the features they offer.
@@ -584,14 +618,6 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
-		"APPROVAL_ID":                ApprovalID,
-		"OTHER_APPROVAL_ID":          OtherApprovalID,
-		"THIRD_APPROVAL_ID":          ThirdApprovalID,
-		"KEY":                        Key,
-		"NAMESPACE":                  Namespace,
-		"JOB":                        Job,
-		"PLAN_HASH":                  PlanHash,
-		"AGE_KEY":                    AgeKey,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_FINGERPRINT":          OtherFingerprint,
 		"OTHER_KEY":                  OtherKey,
@@ -600,6 +626,7 @@ func Env() map[string]string {
 		"OTHER_SSH_HOST":             OtherSSHHost,
 		"SSH_USER":                   SSHUser,
 		"OTHER_NAMESPACE":            OtherNamespace,
+		"STAND_IN":                   StandIn,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
@@ -618,6 +645,28 @@ func Env() map[string]string {
 		"OTHER_HELPER":               OtherHelper,
 		"UNKNOWN_HELPER":             UnknownHelper,
 		"HELPER_USER":                HelperUser,
+		"APPROVAL_ID":                ApprovalID,
+		"OTHER_APPROVAL_ID":          OtherApprovalID,
+		"THIRD_APPROVAL_ID":          ThirdApprovalID,
+		"KEY":                        Key,
+		"NAMESPACE":                  Namespace,
+		"JOB":                        Job,
+		"PLAN_HASH":                  PlanHash,
+		"OTHER_JOB":                  OtherJob,
+		"INIT_STEP":                  InitStep,
+		"PLAN_STEP":                  PlanStep,
+		"APPLY_STEP":                 ApplyStep,
+		"PLAN_FILE":                  PlanFile,
+		"ESCAPING_PATH":              EscapingPath,
+		"ENCRYPTED_STATE":            EncryptedState,
+		"JOB_TIME":                   JobTime,
+		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
+		"JOB_MEMORY":                 JobMemory,
+		"JOB_PIDS":                   strconv.Itoa(JobPIDs),
+		"AGE_KEY":                    AgeKey,
+		"KEY_KIND":                   KeyKind,
+		"SECRETS_FILE":               SecretsFile,
+		"PLAIN_NAME":                 PlainName,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,

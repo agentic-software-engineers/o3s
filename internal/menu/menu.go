@@ -41,6 +41,8 @@ type Home struct {
 	Stack []Fact
 	// Projects are the projects the workspace lists, as host/owner/name.
 	Projects []string
+	// Jobs are the policies of the jobs the cage may ask the host to run.
+	Jobs []config.Job
 	// Homes are the names of the homes this machine keeps, which a new home's name stays apart from.
 	Homes []string
 	// Pick marks a machine whose several homes leave the user to pick the one the menu works on.
@@ -388,6 +390,7 @@ func mainMenu(h Home) Question {
 		{Value: credential, Note: "secrets and keys the cage uses · " + credentialCounts(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
+		{Value: "job", Note: fmt.Sprintf("work the host runs for the cage · %d", len(h.Jobs))},
 		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
 		{Value: "update", Note: "the cli, the stack and the features"},
 	}
@@ -454,6 +457,8 @@ func next(h Home, a Answers) (Question, bool) {
 		return firewallDialog(h, a)
 	case credential:
 		return credentialDialog(h, a)
+	case "job":
+		return jobDialog(h, a)
 	case "project":
 		return projectDialog(h, a)
 	case "update":
@@ -492,6 +497,8 @@ func plan(h Home, a Answers) []Command {
 		return firewallPlan(h, a)
 	case credential:
 		return credentialPlan(a)
+	case "job":
+		return jobPlan(a)
 	case "project":
 		return projectPlan(h, a)
 	case "update":

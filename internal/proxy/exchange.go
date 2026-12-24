@@ -3,8 +3,6 @@ package proxy
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"mime"
@@ -14,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
 // The names of the fields that hold a token, in lower case without underscores, as the registry token spec, OAuth 2.0
@@ -65,12 +65,11 @@ func newExchanges(now func() time.Time) *exchanges {
 // add keeps a token under the entry with the secret it was bought with and the moment it ends, zero for none, and hands
 // back its stand-in.
 func (e *exchanges) add(entry, secret, token string, until time.Time) (string, error) {
-	b := make([]byte, 32)
-	// Hand back randomness that fails to draw
-	if _, err := rand.Read(b); err != nil {
+	marker, err := standin.New()
+	// Hand back a stand-in that fails to draw
+	if err != nil {
 		return "", err
 	}
-	marker := "o3s-" + hex.EncodeToString(b)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	kept := append([]standIn{{marker: marker, token: token, secret: secret, until: until}}, e.byEntry[entry]...)
