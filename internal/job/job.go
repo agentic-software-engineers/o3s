@@ -41,11 +41,20 @@ type Transport interface {
 	Share(ctx context.Context, dir string) (string, error)
 }
 
+// Where a job's container finds its providers.
+const (
+	// ProvidersDir is where the runner mounts the mirror's folder read-only in a job's container.
+	ProvidersDir = "/opt/o3s/providers"
+	// ProvidersConfig is the CLI config file inside the mirror's folder, which the runner names in TF_CLI_CONFIG_FILE.
+	ProvidersConfig = "tofurc"
+)
+
 // Providers readies the providers a job's checkout names, from a cache on the host that holds each verified against
 // the checksums of the checkout's lock files.
 type Providers interface {
 	// Mirror readies the providers the lock files of the source name, and hands back the folder on the transport's
-	// Docker that holds them as a read-only mirror, empty where the source names none.
+	// Docker that holds them as a read-only mirror, with the CLI config file ProvidersConfig that points the tools at
+	// it, and empty where the source names none.
 	Mirror(ctx context.Context, src Source) (string, error)
 }
 
