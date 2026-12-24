@@ -15,6 +15,8 @@ var (
 	ErrNotFound = errors.New("credentials not found in native keychain")
 	// errMissingServerURL is the protocol's fixed answer for a request without a server.
 	errMissingServerURL = errors.New("no credentials server URL")
+	// errKeptOnHost turns away a store of a real credential, naming how o3s keeps one on the host.
+	errKeptOnHost = errors.New("o3s keeps registry credentials on the host: o3s secret add NAME, then bind it to the registry with o3s firewall add REGISTRY --secret NAME --helper docker")
 )
 
 // credentials is a credential as the docker credential helper protocol writes it.
@@ -25,7 +27,8 @@ type credentials struct {
 }
 
 // Docker answers one action of the docker credential helper protocol: a get for a registry whose binding names docker
-// with the marker as the secret and every other get with the fixed not-found error, a store and an erase with
+// with the marker as the secret and every other get with the fixed not-found error, a store of that same marker with
+// silence and a store of any other credential with a failure that names how o3s keeps it on the host, an erase with
 // silence, as the cage keeps no credential, and a list with the registries it answers.
 func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 	// Carry out the action the protocol names
@@ -48,7 +51,19 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 			return ErrNotFound
 		}
 		return json.NewEncoder(out).Encode(credentials{ServerURL: server, Username: user, Secret: b.marker}) //nolint:gosec // the secret the protocol carries is the marker
-	case "store", "erase":
+	case "store":
+		var c credentials
+		// Turn away a request that fails to read
+		if err := json.NewDecoder(in).Decode(&c); err != nil {
+			return err
+		}
+		host, port := serverHost(c.ServerURL)
+		// Take back the marker the helper hands out for the registry, and turn away every other credential
+		if c.Secret != b.marker || !b.Hands(Docker, host, port) {
+			return errKeptOnHost
+		}
+		return nil
+	case "erase":
 		_, err := io.Copy(io.Discard, in)
 		return err
 	case "list":

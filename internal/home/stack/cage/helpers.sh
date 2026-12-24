@@ -25,7 +25,7 @@ for name in git-credential-o3s docker-credential-o3s; do
   ln -sfn "$TOOLS_DIR/$name" "$BIN_DIR/$name"
 done
 
-# Merge the config docker kept so far with the user's own, and name o3s as the one credential store
+# Merge the config docker kept so far with the user's own, leave every token out, and name o3s as the one store
 mkdir -p "$DOCKER_DIR"
 CONFIG="$DOCKER_DIR/config.json"
 SOURCES=()
@@ -35,7 +35,7 @@ for file in "$CONFIG" "$USER_DOCKER_CONFIG"; do
 done
 # Merge the configs that hold keys, and start one with the store alone otherwise
 if [ "${#SOURCES[@]}" -gt 0 ]; then
-  yq eval-all -p=json -o=json '. as $item ireduce ({}; . * $item) | del(.credHelpers) | .credsStore = "o3s"' "${SOURCES[@]}" > "$CONFIG.new"
+  yq eval-all -p=json -o=json '. as $item ireduce ({}; . * $item) | del(.credHelpers, .auths[].auth, .auths[].identitytoken) | .credsStore = "o3s"' "${SOURCES[@]}" > "$CONFIG.new"
 else
   echo '{"credsStore": "o3s"}' > "$CONFIG.new"
 fi
