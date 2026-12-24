@@ -150,12 +150,18 @@ func TestBinarySetReadsTheValueOnStdin(t *testing.T) {
 	}
 }
 
-// With SOPS on the machine, a value encrypted into a new file and a second one set beside it decrypt with the key.
-func TestBinaryRoundTripsWithTheRealTool(t *testing.T) {
+// With the pinned SOPS on the machine, a value encrypted into a new file and a second one set beside it decrypt with
+// the post-quantum age key.
+func TestBinaryRoundTripsWithThePinnedTool(t *testing.T) {
 	path, err := exec.LookPath("sops")
 	// Skip a machine without SOPS, where the stand-in covers the calls
 	if err != nil {
 		t.Skip("sops is missing on this machine")
+	}
+	out, _ := exec.CommandContext(t.Context(), path, "--version", "--disable-version-check").Output()
+	// Skip a SOPS other than the pinned release
+	if f := strings.Fields(string(out)); len(f) < 2 || f[1] != sops.Version() {
+		t.Skipf("sops on this machine says %q, want %s", strings.TrimSpace(string(out)), sops.Version())
 	}
 	b := sops.Binary{Path: path}
 	dir := t.TempDir()
