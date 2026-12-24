@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -125,6 +126,28 @@ func RequireFile(t *testing.T, file, want string) {
 
 	// Require the file to hold the content
 	if err != nil || string(got) != want {
-		t.Errorf("%s differs, run %s with -update: %v", file, t.Name(), err)
+		t.Errorf("%s differs, run %s: %v", file, rerun(t), err)
 	}
+}
+
+// rerun is the command that runs the test again and writes its files afresh, naming the test's package from the
+// module's root, which a test finds above the package folder it runs in.
+func rerun(t *testing.T) string {
+	t.Helper()
+	pkg := "."
+	dir, err := os.Getwd()
+	// Climb from the package folder to the folder that holds the module, up to the top of the file system
+	for root := dir; err == nil; root = filepath.Dir(root) {
+		// Name the package by its path from the module's root
+		if _, statErr := os.Stat(filepath.Join(root, "go.mod")); statErr == nil {
+			rel, _ := filepath.Rel(root, dir)
+			pkg = "./" + filepath.ToSlash(rel)
+			break
+		}
+		// Keep the package unnamed past the top of the file system
+		if filepath.Dir(root) == root {
+			break
+		}
+	}
+	return fmt.Sprintf("go test %s -run '^%s$' -update", pkg, t.Name())
 }

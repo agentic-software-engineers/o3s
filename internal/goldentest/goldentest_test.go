@@ -98,3 +98,15 @@ func TestUpdatingWritesTheFileAfresh(t *testing.T) {
 		t.Errorf("%s = %q, %v, want %q", file, got, err, fixture.Message)
 	}
 }
+
+// A file that differs names the command that writes it afresh, its package named from the module's root.
+func TestTheRerunNamesThePackageAndTheTest(t *testing.T) {
+	want := "go test ./internal/goldentest -run '^" + t.Name() + "$' -update"
+
+	got := rerun(t)
+
+	// Require the whole command line
+	if got != want {
+		t.Errorf("rerun() = %q, want %q", got, want)
+	}
+}
