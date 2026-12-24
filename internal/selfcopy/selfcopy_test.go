@@ -80,3 +80,24 @@ func TestAProgramLeavesTheFoldersOtherEntriesAsTheyAre(t *testing.T) {
 		t.Errorf("Into = %v, other entry = %q, %v, want it untouched", err, got, readErr)
 	}
 }
+
+// A program links each further name to its copy, so it runs under each of them, over a link an earlier run left.
+func TestAProgramLinksEachFurtherNameToItsCopy(t *testing.T) {
+	dir := t.TempDir()
+	name, _ := running(t)
+	// Leave an earlier link in place of one name
+	if err := os.Symlink("earlier", filepath.Join(dir, "second")); err != nil {
+		t.Fatalf("Setup: link the earlier name = %v", err)
+	}
+
+	err := selfcopy.Into(dir, "first", "second")
+
+	// Require each name to lead to the copy beside it
+	for _, alias := range []string{"first", "second"} {
+		target, readErr := os.Readlink(filepath.Join(dir, alias))
+		// Report a name that leads elsewhere
+		if err != nil || readErr != nil || target != name {
+			t.Errorf("Into = %v, %s leads to %q, %v, want %s", err, alias, target, readErr, name)
+		}
+	}
+}

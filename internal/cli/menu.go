@@ -16,11 +16,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
@@ -280,7 +282,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		h.Pick = errors.Is(err, errSeveralHomes)
 		return h
 	}
-	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil}
+	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil, Boots: bootsHomes() && !r.Guest, AtBoot: r.Boot}
 	// Show the folder of a home the user's own folder holds, and keep the one o3s keeps a VM home's files in out of view
 	if !r.Driven() {
 		h.Dir = r.Path
@@ -288,7 +290,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
-		h.Exists, h.Hosts = true, c.Hosts
+		h.Exists, h.Hosts, h.Jobs = true, c.Hosts, c.Jobs
 		// Offer every store by its id
 		for _, s := range c.Stores {
 			h.Stores = append(h.Stores, s.ID)
@@ -318,7 +320,23 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		}
 	}
 	h.Secrets = menuSecrets(h.Hosts)
+	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
 	return h
+}
+
+// approvalQueue is the approval queue of a home's host process, and empty where the process runs elsewhere or stays silent.
+func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approval.Entry {
+	// Leave the queue to the machine whose host process holds it
+	if onMachine {
+		return nil
+	}
+	p, err := placeOf(r)
+	// Show an empty queue for a home whose place fails to settle
+	if err != nil {
+		return nil
+	}
+	entries, _ := hostd.Approvals(ctx, p.Control())
+	return entries
 }
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
@@ -336,13 +354,18 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	if !h.OnMachine {
 		h.ProcessNeeds = host.ProcessNeeds(ctx)
 	}
-	_, err := supervise.NewLinger()
-	h.Boots = err == nil
+	h.Boots = bootsHomes()
 	// Keep every home this machine keeps apart from the new one's name
 	for _, r := range homes.List() {
 		h.Homes = append(h.Homes, r.Name)
 	}
 	return h
+}
+
+// bootsHomes reports whether this machine starts homes at boot, before anyone logs in.
+func bootsHomes() bool {
+	_, err := supervise.NewLinger()
+	return err == nil
 }
 
 // vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it.

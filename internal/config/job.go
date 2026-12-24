@@ -106,8 +106,6 @@ type JobSecret struct {
 	Binding
 	// Host is the host the secret travels to, one of the job's hosts.
 	Host string `json:"host"`
-	// Ports lists the ports the secret travels to, every port of its host where empty.
-	Ports []int `json:"ports,omitempty"`
 	// Phases lists the phases the binding holds in, both where empty.
 	Phases []string `json:"phases,omitempty"`
 }
@@ -116,6 +114,11 @@ type JobSecret struct {
 type JobHost struct {
 	Name  string `json:"name"`
 	Ports []int  `json:"ports"`
+}
+
+// IsJobName reports whether a name reads as a job's, lowercase words joined by dashes.
+func IsJobName(name string) bool {
+	return jobName.MatchString(name)
 }
 
 // In reports whether a job's binding holds in a phase.
@@ -374,15 +377,31 @@ func validatePlain(j Job) error {
 	return nil
 }
 
-// validateReturns requires each return once, the log or a file inside the checkout other than the plan file.
+// validateReturns requires each return once, the log or a file inside the checkout, and keeps on the host the plan
+// file, every file a key decrypts and every folder that holds one. A pull request's job hands back its log alone.
 func validateReturns(j Job) error {
 	// Require each return once, inside the checkout
 	if err := onceEach("returns", j.Returns, func(r string) bool { return r == ReturnLog || inCheckout(r) }); err != nil {
 		return err
 	}
-	// Keep the plan file on the host
-	if slices.Contains(j.Returns, j.PlanFile) {
-		return fmt.Errorf("%w returns %s, the plan file, which stays on the host", ErrInvalid, j.PlanFile)
+	// Keep a pull request's job to its log, as the files its head writes stay on the host
+	if j.From == FromPullRequest && slices.ContainsFunc(j.Returns, func(r string) bool { return r != ReturnLog }) {
+		return fmt.Errorf("%w returns a file on a pull request, which hands back its log alone", ErrInvalid)
+	}
+	kept := []string{j.PlanFile}
+	// Keep every file a key decrypts on the host
+	for _, k := range j.Keys {
+		kept = append(kept, k.Decrypts...)
+	}
+	// Hold every file the job hands back apart from what stays on the host
+	for _, r := range j.Returns {
+		// Name a return that is, or holds, a file that stays on the host
+		for _, p := range kept {
+			// Turn away the file itself and every folder above it
+			if r != ReturnLog && (p == r || strings.HasPrefix(p, r+"/")) {
+				return fmt.Errorf("%w returns %s, which holds %s, a file that stays on the host", ErrInvalid, r, p)
+			}
+		}
 	}
 	return nil
 }

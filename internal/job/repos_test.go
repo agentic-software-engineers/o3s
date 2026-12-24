@@ -91,7 +91,7 @@ func bundleOf(t *testing.T, dir, commit string) []byte {
 
 // The files of a commit whose paths match the glob come back by their paths, at any depth, and no others.
 func TestReposHandsBackTheFilesTheGlobMatches(t *testing.T) {
-	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, "tool.lock": fixture.OtherJob, fixture.StateFile: fixture.PlanStep})
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, "tool.lock": fixture.OtherJob, fixture.EncryptedState: fixture.PlanStep})
 
 	got, err := job.Git{}.Files(t.Context(), job.Source{Repo: dir, Commit: commit}, fixture.LockGlob)
 

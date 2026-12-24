@@ -104,10 +104,10 @@
           "methods": [
             "GET"
           ],
-          "host": "api.example.com",
           "ports": [
             443
           ],
+          "host": "api.example.com",
           "phases": [
             "plan"
           ]
@@ -117,10 +117,10 @@
           "inject": [
             "header:Authorization"
           ],
-          "host": "api.example.com",
           "ports": [
             443
           ],
+          "host": "api.example.com",
           "phases": [
             "apply"
           ]
@@ -138,7 +138,7 @@
         }
       ],
       "returns": [
-        "deploy/state.json",
+        "deploy/state.enc.json",
         "log"
       ]
     },
@@ -179,10 +179,10 @@
           "methods": [
             "GET"
           ],
-          "host": "api.example.com",
           "ports": [
             443
           ],
+          "host": "api.example.com",
           "phases": [
             "plan"
           ]
@@ -200,7 +200,6 @@
         }
       ],
       "returns": [
-        "deploy/state.json",
         "log"
       ]
     }

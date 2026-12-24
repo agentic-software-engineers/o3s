@@ -155,7 +155,7 @@
           "examples": ["2006-01-02T16:04:05Z"]
         },
         "helper": {
-          "description": "The credential helpers that hand the secret's marker to the tools in the cage.",
+          "description": "The credential helpers that hand the secret's marker to the tools in the cage. Docker Hub asks the helper for index.docker.io while the credential travels to auth.docker.io, so Hub takes a binding with the docker helper on index.docker.io and one that injects the secret on auth.docker.io.",
           "type": "array",
           "uniqueItems": true,
           "items": { "enum": ["docker", "git", "npm", "pip"] }
@@ -186,7 +186,7 @@
           "examples": ["EXAMPLE_TOKEN"]
         },
         "paths": {
-          "description": "The paths a request with the secret may reach, every path where left out. A glob reads the path without its query, * within one segment and ** across segments.",
+          "description": "The paths a request with the secret may reach, every path where left out. A glob reads the path without its query, * as at least one character within one segment and ** across segments, and a path that hides a slash or a backslash in an escaped segment matches none.",
           "type": "array",
           "uniqueItems": true,
           "items": {
@@ -196,6 +196,12 @@
             "examples": ["/v4/**", "/v4/*/records"],
             "x-refused-examples": ["/v4/a**"]
           }
+        },
+        "ports": {
+          "description": "The ports of its host a request with the secret may reach, each one the host opens, every port of the host where left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
         },
         "username": {
           "description": "The name the helpers answer beside the secret's marker, o3s where left out.",
@@ -209,7 +215,7 @@
       "description": "A file inside a job's checkout, relative to its root, that never climbs out of it.",
       "type": "string",
       "pattern": "^[^/]",
-      "examples": ["deploy/example.plan", "deploy/state.json", "secrets/example.yaml"],
+      "examples": ["deploy/example.plan", "deploy/state.enc.json", "secrets/example.yaml"],
       "not": { "pattern": "(^|/)\\.{1,2}(/|$)|//|/$" },
       "x-refused-examples": ["../deploy/example.plan"]
     },
@@ -218,6 +224,24 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["approve", "from", "limits", "name", "plan", "planFile"],
+      "allOf": [
+        {
+          "description": "A job on a pull request plans alone: it applies nothing, binds its secrets for the plan, and hands back its log alone.",
+          "if": { "required": ["from"], "properties": { "from": { "const": "pull-request" } } },
+          "then": {
+            "properties": {
+              "apply": { "maxItems": 0 },
+              "returns": { "items": { "const": "log" } },
+              "secrets": { "items": { "properties": { "phases": { "not": { "contains": { "const": "apply" } } } } } }
+            }
+          }
+        },
+        {
+          "description": "A job that applies approves the plan it applies.",
+          "if": { "required": ["apply"], "properties": { "apply": { "minItems": 1 } } },
+          "then": { "properties": { "approve": { "contains": { "const": "plan" } } } }
+        }
+      ],
       "properties": {
         "apply": {
           "description": "The commands that apply the approved plan, run in order in a second fresh container that receives exactly that plan file. A job on a pull request leaves them out.",
@@ -328,7 +352,7 @@
           "$ref": "#/$defs/checkoutPath"
         },
         "returns": {
-          "description": "What the job hands back to the cage: files from the checkout of its last container, and log for its redacted log.",
+          "description": "What the job hands back to the cage: files from the checkout of its last container, such as its state encrypted, and log for its redacted log. The plan file, every file a key decrypts and every folder that holds one stay on the host, and a job on a pull request hands back its log alone.",
           "type": "array",
           "uniqueItems": true,
           "items": { "anyOf": [{ "const": "log" }, { "$ref": "#/$defs/checkoutPath" }] }
@@ -358,10 +382,6 @@
           "type": "array",
           "uniqueItems": true,
           "items": { "enum": ["apply", "plan"] }
-        },
-        "ports": {
-          "description": "The ports the secret travels to, every port of its host where left out.",
-          "$ref": "#/$defs/hostFields/properties/ports"
         }
       }
     },
