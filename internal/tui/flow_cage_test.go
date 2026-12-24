@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // Enter and Esc after a command both go back to the cage's view on the action it ran.
@@ -23,37 +23,17 @@ func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 	requireLines(t, escaped, "home / cage", "❯ Stop")
 }
 
-// lingerStep is the administrator's step that keeps the test's user's manager running from boot.
-const lingerStep = "sudo loginctl enable-linger " + fixture.HostUser
+// The start at boot runs in steps from the cage view and ends on them, the command's own output off the screen.
+func TestFlowCageEndsTheStartAtBootOnItsSteps(t *testing.T) {
+	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-// Where the user's manager runs from login, the start at boot ends waiting on it and offers the administrator's step
-// next, which Enter runs on the real terminal. The command's own warning stays off the screen.
-func TestFlowCageOffersTheAdministratorsStepAfterTheStartAtBoot(t *testing.T) {
-	h := homeNamed(t, "running")
-	h.LingerStep = lingerStep
-	m, ran := onHome(t, h, 100, usualHeight)
 	m, _ = drive(m, keys("cage", enter, down, down, down, enter, "e")...)
 
-	// Require the trail at the action, the start waiting and the step next, Enter opening it
-	requireLines(t, m, "home / cage / Start at boot", "  Start at boot   ! waiting  the user's manager runs from login", "", "❯ Next: "+lingerStep+"  lets the home start before anyone logs in", "enter open · esc back")
+	// Require the trail at the action, the start done and Esc alone, the output left out
+	requireLines(t, m, "home / cage / Start at boot", "  Start at boot   ✓ done", "esc back")
 	lacksLine(t, m, "ran autostart")
-
-	drive(m, enter)
-
-	// Require the start at boot run again, this time on the real terminal
-	if want := [][]string{{"autostart", "enable"}, {"autostart", "enable"}}; !slices.EqualFunc(want, *ran, slices.Equal) {
+	// Require the start at boot asked for its steps
+	if want := [][]string{{"autostart", "enable", menu.StepsFlag}}; !slices.EqualFunc(want, *ran, slices.Equal) {
 		t.Errorf("ran %v, want %v", *ran, want)
 	}
-}
-
-// Where the user's manager runs from boot already, the start at boot ends done with nothing next.
-func TestFlowCageEndsTheStartAtBootDoneWhereTheManagerRunsFromBoot(t *testing.T) {
-	h := homeNamed(t, "running")
-	h.LingerStep = ""
-	m, _ := onHome(t, h, usualWidth, usualHeight)
-
-	m, _ = drive(m, keys("cage", enter, down, down, down, enter, "e")...)
-
-	// Require the start done, and Esc alone in the hints
-	requireLines(t, m, "  Start at boot   ✓ done", "esc back")
 }

@@ -7,6 +7,11 @@ grep '^show-user \S+ --property=Linger --value$' $WORK/loginctl.log
 grep '^--no-ask-password enable-linger \S+$' $WORK/loginctl.log
 grep '"boot": true' $WORK/.local/state/o3s/homes/o3s/home.json
 
+# Asked for its steps, enable names its step and reports no wait where logind keeps the manager running from boot
+exec o3s autostart enable --steps
+stdout '^::step::boot$'
+! stdout '::wait::'
+
 # enable leaves the lingering logind holds already as it is
 rm $WORK/loginctl.log
 exec o3s autostart enable
@@ -27,6 +32,12 @@ stdout '^The home o3s starts at boot$'
 stderr 'sudo loginctl enable-linger \S+'
 grep '"boot": true' $WORK/.local/state/o3s/homes/o3s/home.json
 ! exists $WORK/sudo.log
+
+# Asked for its steps, enable names its step and reports it waiting on the administrator's step, in place of the warning
+exec o3s autostart enable --steps
+stdout '^::step::boot$'
+stdout '^::wait::boot sudo loginctl enable-linger \S+$'
+! stderr 'warning'
 
 # On a terminal, enable takes the administrator's step where logind leaves the lingering to one
 [unix] pty o3s autostart enable

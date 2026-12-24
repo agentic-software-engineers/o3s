@@ -871,9 +871,6 @@ func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *test
 	}
 }
 
-// lingerStep is the administrator's step that keeps the test's user's manager running from boot.
-const lingerStep = "sudo loginctl enable-linger " + fixture.HostUser
-
 // switched is the one command switching a home's start leads to once its review is taken.
 func switched(t *testing.T, h Home) Command {
 	t.Helper()
@@ -886,7 +883,7 @@ func switched(t *testing.T, h Home) Command {
 }
 
 // Switching the start ends in autostart once the review is taken, quiet and ticking off the start it turns to: enable
-// for a home started by hand and disable for one started at boot.
+// for a home started by hand, naming its step, and disable for one started at boot.
 func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
 	tests := []struct {
 		name string
@@ -894,33 +891,40 @@ func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
 		args []string
 		step string
 	}{
-		{"starting at boot", aBootHome(false), []string{"autostart", "enable"}, "Start at boot"},
+		{"starting at boot", aBootHome(false), []string{"autostart", "enable", StepsFlag}, "Start at boot"},
 		{"starting by hand", aBootHome(true), []string{"autostart", "disable"}, "Start by hand"},
 	}
 	// Check both switches
 	for _, tt := range tests {
 		c := switched(t, tt.h)
 
-		// Require the command, quiet, with the start it turns to as its step, ending done
-		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress.Steps[0] != (Step{Name: tt.step}) || c.Progress.Next != nil {
+		// Require the command, quiet, with the start it turns to as its step
+		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress.Steps[0].Name != tt.step || c.Progress.Next != nil {
 			t.Errorf("%s: command = %+v, progress %+v", tt.name, c, *c.Progress)
 		}
 	}
 }
 
-// Starting at boot where the user's manager runs from login leaves the start waiting on it and offers the
-// administrator's step next, on the real terminal.
-func TestStartingAtBootOffersTheAdministratorsStepWhereTheManagerRunsFromLogin(t *testing.T) {
-	h := aBootHome(false)
-	h.LingerStep = lingerStep
+// Starting at boot keeps for its step what it waits on where the command reports the wait, and the administrator's
+// step to offer then, which runs on the real terminal.
+func TestStartingAtBootOffersTheAdministratorsStepWhereItWaits(t *testing.T) {
+	c := switched(t, aBootHome(false))
 
-	c := switched(t, h)
-
-	wantStep := Step{Name: "Start at boot", Ends: status.Waiting, Why: "the user's manager runs from login"}
-	wantNext := NextStep{Label: lingerStep, Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
-	// Require the start waiting on the manager, and the administrator's step next
-	if diff := cmp.Diff([]any{wantStep, &wantNext}, []any{c.Progress.Steps[0], c.Progress.Next}); diff != "" {
+	wantStep := Step{Key: StepBoot, Name: "Start at boot", Why: "the user's manager runs from login"}
+	wantWait := NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
+	// Require what the step waits on, and the administrator's step to offer then
+	if diff := cmp.Diff([]any{wantStep, &wantWait}, []any{c.Progress.Steps[0], c.Progress.Wait}); diff != "" {
 		t.Errorf("progress (-want +got):\n%s", diff)
+	}
+}
+
+// A wait line names the step that waits and the step to take, which reads back from it.
+func TestAWaitLineReadsBack(t *testing.T) {
+	key, label, ok := WaitOf(WaitLine(StepBoot, fixture.Message))
+
+	// Require the step and the label back
+	if !ok || key != StepBoot || label != fixture.Message {
+		t.Errorf("WaitOf() = %q, %q, %v", key, label, ok)
 	}
 }
 

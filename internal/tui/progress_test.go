@@ -121,17 +121,47 @@ func TestACommandInStepsThatFailsMarksTheStepItFailedAt(t *testing.T) {
 	requireLines(t, m, "Creating the o3s home "+fixture.HomeName, "  Write the home's files   ✓ done", "  Make the VM              ✗ failed", "  Start the host process   · pending", "", fixture.Message)
 }
 
-// A step that ends short of done once the command succeeded shows the state it ends in and what keeps it there.
-func TestAStepThatEndsShortOfDoneShowsWhatKeepsIt(t *testing.T) {
-	p := newProgress(menu.Progress{Steps: []menu.Step{{Name: "Start at boot", Ends: status.Waiting, Why: fixture.Message}}})
-	p.finished = true
+// lingerStep is the administrator's step that keeps the test's user's manager running from boot.
+const lingerStep = "sudo loginctl enable-linger " + fixture.HostUser
 
-	row := stripped(strings.Join(p.rows(100), "\n"))
+// booting is the progress of a start at boot, which offers the administrator's step where the start waits.
+var booting = menu.Progress{
+	Title: fixture.Message,
+	Done:  fixture.Message,
+	Steps: []menu.Step{{Key: menu.StepBoot, Name: "Start at boot", Why: "the user's manager runs from login"}},
+	Wait:  &menu.NextStep{Note: "lets the home start before anyone logs in", Command: menu.Command{Args: []string{"autostart", "enable"}, Terminal: true}},
+}
 
-	// Require the state it ends in and what keeps it there
-	if want := "  Start at boot   ! waiting  " + fixture.Message; row != want {
-		t.Errorf("row = %q, want %q", row, want)
+// bootingLine is the command line that starts the home at boot in steps.
+const bootingLine = "autostart enable " + menu.StepsFlag
+
+// A step the command reports waiting ends waiting beside what it waits on, and the done screen offers the step the
+// command named, Enter opening it.
+func TestAStepTheCommandReportsWaitingOffersItsStep(t *testing.T) {
+	script := "echo '" + menu.StepLine(menu.StepBoot) + "'; echo '" + menu.WaitLine(menu.StepBoot, lingerStep) + "'"
+	m, handed := anApp(t, map[string]string{bootingLine: script})
+	p := booting
+
+	m, _ = drive(m, plannedMsg{{Args: strings.Fields(bootingLine), Quiet: true, Progress: &p}})
+	opened, _ := drive(m, enter)
+
+	// Require the step waiting, the administrator's step next, and Enter opening it
+	requireLines(t, m, "  Start at boot   ! waiting  the user's manager runs from login", "", "❯ Next: "+lingerStep+"  lets the home start before anyone logs in", "enter open · esc back")
+	// Require Enter handing the start at boot to the real terminal
+	if want := []string{"autostart enable"}; opened.state != done || !slices.Equal(want, *handed) {
+		t.Errorf("handed %v, want %v", *handed, want)
 	}
+}
+
+// A step the command leaves unreported as waiting ends done, with nothing offered next.
+func TestAStepTheCommandLeavesUnreportedEndsDone(t *testing.T) {
+	m, _ := anApp(t, map[string]string{bootingLine: "echo '" + menu.StepLine(menu.StepBoot) + "'"})
+	p := booting
+
+	m, _ = drive(m, plannedMsg{{Args: strings.Fields(bootingLine), Quiet: true, Progress: &p}})
+
+	// Require the step done and Esc alone
+	requireLines(t, m, "  Start at boot   ✓ done", "esc back")
 }
 
 // The state rule holds a done screen the menu draws itself to showing no raw warning line.
