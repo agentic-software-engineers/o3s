@@ -1,7 +1,8 @@
 package tui
 
 import (
-	"os/exec"
+	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -20,17 +21,19 @@ var (
 	clearAll = tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}
 )
 
-// onHome is the app on a home, recording every command it builds, each of which echoes and succeeds, the ones for
-// the real terminal handed over idle.
+// onHome is the app on a home, recording every command it runs, each of which runs inside the test, echoes its
+// arguments and succeeds, the ones for the real terminal handed over idle.
 func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	t.Helper()
 	var ran [][]string
 	m := newModel(Config{
 		Home: func() menu.Home { return h },
-		Runner: Process{Command: func(args []string) *exec.Cmd {
+		Runner: InProcess{Run: func(args []string, _ io.Reader, out, _ io.Writer) (string, error) {
 			ran = append(ran, args)
-			return exec.CommandContext(t.Context(), "echo", append([]string{"ran"}, args...)...) //nolint:gosec // the tests echo the menu's own arguments
-		}, Exec: func(_ *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
+			_, err := fmt.Fprintln(out, strings.Join(append([]string{"ran"}, args...), " "))
+			return "", err
+		}, Exec: func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd {
+			ran = append(ran, c.(*inProcessCommand).args)
 			return func() tea.Msg { return fn(nil) }
 		}},
 	})
