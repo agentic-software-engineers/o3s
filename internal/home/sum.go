@@ -13,7 +13,7 @@ import (
 )
 
 // StackLabel is the label that stamps the cage with the digest of the stack it is made from, the way Compose stamps a
-// container with its config hash and Kubernetes a pod with its template hash, so a start sees a cage whose stack moved.
+// container with its config hash, so a start sees a cage whose stack moved.
 const StackLabel = "io.o3s.stack.digest"
 
 // SumFile is where a home keeps the sums of its stack's files, which the cage reads as it starts.

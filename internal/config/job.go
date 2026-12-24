@@ -106,8 +106,6 @@ type JobSecret struct {
 	Binding
 	// Host is the host the secret travels to, one of the job's hosts.
 	Host string `json:"host"`
-	// Ports lists the ports the secret travels to, every port of its host where empty.
-	Ports []int `json:"ports,omitempty"`
 	// Phases lists the phases the binding holds in, both where empty.
 	Phases []string `json:"phases,omitempty"`
 }

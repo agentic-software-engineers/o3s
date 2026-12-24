@@ -104,10 +104,10 @@
           "methods": [
             "GET"
           ],
-          "host": "api.example.com",
           "ports": [
             443
           ],
+          "host": "api.example.com",
           "phases": [
             "plan"
           ]
@@ -117,10 +117,10 @@
           "inject": [
             "header:Authorization"
           ],
-          "host": "api.example.com",
           "ports": [
             443
           ],
+          "host": "api.example.com",
           "phases": [
             "apply"
           ]
@@ -179,10 +179,10 @@
           "methods": [
             "GET"
           ],
-          "host": "api.example.com",
           "ports": [
             443
           ],
+          "host": "api.example.com",
           "phases": [
             "plan"
           ]

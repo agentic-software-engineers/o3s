@@ -37,6 +37,8 @@ type Secret struct {
 	Methods []string
 	// Paths are the path globs a request that carries the secret may reach, every path where empty.
 	Paths []string
+	// Ports are the ports of its host a request that carries the secret may reach, every port where empty.
+	Ports []int
 	// Until is when the binding ends, zero for one that ends with its host.
 	Until time.Time
 }

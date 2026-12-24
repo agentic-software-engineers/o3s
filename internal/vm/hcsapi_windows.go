@@ -42,7 +42,7 @@ var (
 	errOperationPending = syscall.Errno(0x80370117)
 )
 
-// callLimit is the longest one call of the service waits for its operation, as Multipass waits.
+// callLimit is the longest one call of the service waits for its operation, long enough for a VM to start on a busy host.
 const callLimit = 240 * time.Second
 
 // shutdownOptions asks the guest to power off through its shutdown service.

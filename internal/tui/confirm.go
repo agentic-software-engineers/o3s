@@ -79,3 +79,8 @@ func (confirm) Keys() []key.Binding {
 func (c confirm) Fit(_, _ int) field {
 	return c
 }
+
+// Escape steps back.
+func (confirm) Escape() outcome {
+	return back
+}

@@ -39,6 +39,8 @@ type field interface {
 	Fit(width, height int) field
 	// Keys are the keys the field takes now, as the hints name them.
 	Keys() []key.Binding
+	// Escape is what Esc does to the field now, answered without following the key.
+	Escape() outcome
 }
 
 // newField builds the field that asks a question of its kind, drawn for a dark background or a light one.

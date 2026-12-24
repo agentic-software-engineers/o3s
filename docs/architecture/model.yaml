@@ -29,6 +29,11 @@ systems:
         name: o3s-forward
         technology: Go, systemd
         description: carries the cage's proxy and DNS sockets out of the VM
+      capture:
+        kind: daemon
+        name: o3s-capture
+        technology: Go, systemd, nftables
+        description: carries the VM's own build and container traffic to the host
       cage:
         kind: container
         name: cage
@@ -56,6 +61,7 @@ relationships:
   - {from: bridge, to: relay, description: carries each connection and name through, technology: "CONNECT, DNS over Unix socket", tags: [traffic]}
   - {from: bridge, to: forward, description: carries each connection and name through, technology: "CONNECT, DNS over Unix socket", tags: [traffic]}
   - {from: forward, to: relay, description: carries the cage's sockets to, technology: vsock, tags: [traffic]}
+  - {from: capture, to: relay, description: carries each flow and name of the VM to, technology: vsock, tags: [traffic]}
   - {from: relay, to: proxy, description: hands flows to, technology: Go, tags: [traffic]}
   - {from: relay, to: dns, description: hands names to, technology: Go, tags: [traffic]}
   - {from: proxy, to: internet, description: reaches with secrets added, technology: HTTPS, tags: [traffic]}
@@ -95,7 +101,7 @@ deployments:
             name: VM
             technology: Cloud Hypervisor, vz or HCS
             description: an own kernel with no network card, reached over vsock alone
-            instances: [forward]
+            instances: [capture, forward]
             infrastructure:
               sshd: {kind: daemon, name: sshd, technology: OpenSSH, description: listens on vsock for the editor}
             nodes:
@@ -110,3 +116,4 @@ deployments:
     relationships:
       - {from: cli, to: vm, description: runs, technology: hypervisor, tags: [control]}
       - {from: host, to: sshd, description: carries the editor's SSH to, technology: vsock, tags: [traffic]}
+      - {from: engine, to: capture, description: sends its builds' and containers' flows and names through, technology: "REDIRECT, TPROXY", tags: [traffic]}

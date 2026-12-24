@@ -36,12 +36,41 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 		return nil, nil
 	}
 	h, diffs := update(c.Hosts[i], ch)
+	h, trimmed, err := closePorts(h, ch)
+	// Turn away an update that closes every port a binding names
+	if err != nil {
+		return nil, err
+	}
+	diffs = append(diffs, trimmed...)
 	// Turn away an update whose fields contradict each other
 	if err := validateHost(h); err != nil {
 		return nil, err
 	}
 	c.Hosts[i] = h
 	return diffs, nil
+}
+
+// closePorts takes every port the host closes off each binding, and reports each binding's ports it changed. A
+// binding left without a port would reach every port, so it turns the change away, naming the binding to unbind
+// first. A binding whose ports the change names keeps them, and the host's rules then hold them.
+func closePorts(h Host, ch Change) (Host, []Diff, error) {
+	var diffs []Diff
+	h.Secrets = slices.Clone(h.Secrets)
+	// Keep each binding to the ports its host still opens
+	for i, b := range h.Secrets {
+		open := slices.DeleteFunc(slices.Clone(b.Ports), func(port int) bool { return !slices.Contains(h.Ports, port) })
+		// Leave a binding alone whose ports all stay open, or whose ports the change names
+		if len(open) == len(b.Ports) || slices.ContainsFunc(ch.Secrets, func(n Binding) bool { return n.Name == b.Name && len(n.Ports) > 0 }) {
+			continue
+		}
+		// Turn away a change that closes every port the binding names
+		if len(open) == 0 {
+			return h, nil, fmt.Errorf("%w %s closes every port secret %s takes, %s, unbind the secret first", ErrInvalid, h.Name, b.Name, JoinPorts(b.Ports))
+		}
+		diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".ports", Old: JoinPorts(b.Ports), New: JoinPorts(open)})
+		h.Secrets[i].Ports = open
+	}
+	return h, diffs, nil
 }
 
 // Remove takes the user and o3s off a host and drops the host once it is left unneeded, and drops an entry no rule
@@ -177,43 +206,60 @@ func bindAll(h Host, ch Change) (Host, []Diff) {
 			continue
 		}
 		var changed []Diff
-		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch.SecretsWithHost)
+		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch)
 		diffs = append(diffs, changed...)
 	}
 	return h, diffs
 }
 
-// rebind replaces the rules a change names on a binding, ending it with its host where the change asks, and reports
-// each field it changed.
-func rebind(b, ch Binding, withHost bool) (Binding, []Diff) {
+// rebind replaces the rules a binding of the change names, clears the rules the change opens to every request, ends
+// the binding with its host where the change asks, and reports each field it changed.
+func rebind(b, n Binding, ch Change) (Binding, []Diff) {
 	var diffs []Diff
 	field := "secrets." + b.Name + "."
+	// Clear each rule the change opens to every request
+	for _, rule := range []struct {
+		name string
+		have *[]string
+		open bool
+	}{{"methods", &b.Methods, ch.AnyMethod}, {"paths", &b.Paths, ch.AnyPath}} {
+		// Clear a rule the change opens where the binding holds one
+		if rule.open && len(*rule.have) > 0 {
+			diffs = append(diffs, Diff{Field: field + rule.name, Old: strings.Join(*rule.have, ",")})
+			*rule.have = nil
+		}
+	}
 	// Replace each list of rules the change names
 	for _, rule := range []struct {
 		name string
 		have *[]string
 		want []string
-	}{{"inject", &b.Inject, ch.Inject}, {"methods", &b.Methods, ch.Methods}, {"paths", &b.Paths, ch.Paths}, {"helper", &b.Helper, ch.Helper}} {
+	}{{"inject", &b.Inject, n.Inject}, {"methods", &b.Methods, n.Methods}, {"paths", &b.Paths, n.Paths}, {"helper", &b.Helper, n.Helper}} {
 		// Replace a list the change names with other entries
 		if len(rule.want) > 0 && !slices.Equal(*rule.have, rule.want) {
 			diffs = append(diffs, Diff{Field: field + rule.name, Old: strings.Join(*rule.have, ","), New: strings.Join(rule.want, ",")})
 			*rule.have = rule.want
 		}
 	}
+	// Replace the ports the change names, reporting the ones they replace
+	if len(n.Ports) > 0 && !slices.Equal(b.Ports, n.Ports) {
+		diffs = append(diffs, Diff{Field: field + "ports", Old: JoinPorts(b.Ports), New: JoinPorts(n.Ports)})
+		b.Ports = n.Ports
+	}
 	// Take a new username, reporting the one it replaces
-	if ch.Username != "" && ch.Username != b.Username {
-		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: ch.Username})
-		b.Username = ch.Username
+	if n.Username != "" && n.Username != b.Username {
+		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: n.Username})
+		b.Username = n.Username
 	}
 	// End the binding with its host where the change asks, reporting the end time it takes off
-	if withHost && b.Expires != "" {
+	if ch.SecretsWithHost && b.Expires != "" {
 		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires})
 		b.Expires = ""
 	}
 	// Take a new end time, reporting the one it replaces
-	if ch.Expires != "" && ch.Expires != b.Expires {
-		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires, New: ch.Expires})
-		b.Expires = ch.Expires
+	if n.Expires != "" && n.Expires != b.Expires {
+		diffs = append(diffs, Diff{Field: field + "expires", Old: b.Expires, New: n.Expires})
+		b.Expires = n.Expires
 	}
 	return b, diffs
 }
