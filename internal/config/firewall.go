@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -27,8 +28,8 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 	// Add a host the allowlist lacks, with its defaults
 	if i < 0 {
 		h := newHost(ch)
-		// Turn away a host whose fields contradict each other
-		if err := validateHost(h); err != nil {
+		// Turn away a host whose fields contradict each other or that binds a sign-in outside a header
+		if err := cmp.Or(validateHost(h), c.signInSites(h)); err != nil {
 			return nil, err
 		}
 		c.Hosts = append(c.Hosts, h)
@@ -36,8 +37,8 @@ func (c *Config) Allow(ch Change) ([]Diff, error) {
 		return nil, nil
 	}
 	h, diffs := update(c.Hosts[i], ch)
-	// Turn away an update whose fields contradict each other
-	if err := validateHost(h); err != nil {
+	// Turn away an update whose fields contradict each other or that binds a sign-in outside a header
+	if err := cmp.Or(validateHost(h), c.signInSites(h)); err != nil {
 		return nil, err
 	}
 	c.Hosts[i] = h

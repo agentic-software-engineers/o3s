@@ -22,8 +22,8 @@ func (c *Config) Need(by string, ch Change) error {
 		ch.Secrets[i].Expires = ""
 	}
 	want := setReasons(newHost(Change{Name: ch.Name, Ports: ch.Ports, Secrets: ch.Secrets, Phase: p}), p, []string{by})
-	// Turn away a host whose fields contradict each other
-	if err := validateHost(want); err != nil {
+	// Turn away a host whose fields contradict each other or that binds a sign-in outside a header
+	if err := cmp.Or(validateHost(want), c.signInSites(want)); err != nil {
 		return err
 	}
 	i := slices.IndexFunc(c.Hosts, func(h Host) bool { return h.Name == ch.Name })

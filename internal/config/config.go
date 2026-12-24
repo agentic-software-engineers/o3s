@@ -38,6 +38,8 @@ var (
 	ErrUnknownStore = errors.New("unknown store")
 	// ErrOwnedByFeatures marks a host that features alone brought, so removing them removes it.
 	ErrOwnedByFeatures = errors.New("needed by features alone")
+	// ErrUnknownSignIn marks a name the settings hold no sign-in under.
+	ErrUnknownSignIn = errors.New("unknown sign-in")
 )
 
 // The names in a host's needed-by list apart from the features: what the user added by hand, and what o3s's own tools
@@ -393,7 +395,18 @@ func (c Config) check() error {
 		}
 		hosts[spelling(h.Name)] = true
 	}
-	return c.checkOAuth()
+	// Name a sign-in that breaks a rule of its own
+	if err := c.checkOAuth(); err != nil {
+		return err
+	}
+	// Name a host that binds a sign-in outside a header
+	for _, h := range c.Hosts {
+		// Name the host's first binding of a sign-in outside a header
+		if err := c.signInSites(h); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Save writes the settings in one stable shape and replaces the file in a single step.

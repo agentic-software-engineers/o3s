@@ -22,6 +22,12 @@ const (
 	Loading Word = "loading"
 	// Missing is something the machine needs and lacks.
 	Missing Word = "missing"
+	// NotSignedIn is a sign-in that holds no grant yet.
+	NotSignedIn Word = "not signed in"
+	// Off is a sign-in whose tool checks its tokens, which stays off until the user lets its tokens pass through.
+	Off Word = "off"
+	// Passthrough is a sign-in whose real tokens the user lets into the cage.
+	Passthrough Word = "passthrough"
 	// Pending is a step of a run yet to start.
 	Pending Word = "pending"
 	// Ready is something the machine needs and has, other than a program it installs.
@@ -30,6 +36,8 @@ const (
 	Running Word = "running"
 	// Set is a secret that holds its value.
 	Set Word = "set"
+	// SignedIn is a sign-in that holds a grant on the host.
+	SignedIn Word = "signed in"
 	// Stopped is a part of the stack, or a VM, at rest.
 	Stopped Word = "stopped"
 	// Unfinished is a VM that o3s init started making and has yet to finish.
@@ -45,4 +53,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Done, Expired, Failed, Installed, Invalid, Loading, Missing, Pending, Ready, Running, Set, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Done, Expired, Failed, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}

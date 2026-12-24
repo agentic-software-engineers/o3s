@@ -5,7 +5,7 @@ home / firewall / Allowed / example.org
 example.org
   Ports       443
   Closes      for good
-  Secret      none
+  Secret      EXAMPLE_SIGNIN, in the header ✓ signed in
   Needed by   registry.example.com/features/tool
 
 ❯ Change ports

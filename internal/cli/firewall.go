@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -265,15 +266,20 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(menu.HostHeader, "\t"))
 	waiting, expired := false, false
+	signIn := func(name string) bool {
+		_, ok := c.FindSignIn(name)
+		return ok
+	}
+	waits := func(name string) bool {
+		_, set := store.Value(name)
+		return !set && !signIn(name)
+	}
 	// Write a row per host, in the order the file holds them
 	for _, h := range c.Hosts {
-		waits := slices.ContainsFunc(h.SecretNames(), func(name string) bool {
-			_, set := store.Value(name)
-			return !set
-		})
-		waiting = waiting || waits
+		value := menu.HostValue(h, waits, signIn)
+		waiting = waiting || value == status.Waiting
 		expired = expired || h.Expired(now) || slices.ContainsFunc(h.Secrets, func(b config.Binding) bool { return b.Expired(now) })
-		fmt.Fprintln(w, strings.Join(append([]string{h.Name}, menu.Plain(menu.HostRow(h, waits, now))...), "\t"))
+		fmt.Fprintln(w, strings.Join(append([]string{h.Name}, menu.Plain(menu.HostRow(h, value, now))...), "\t"))
 	}
 	// Hand back a table that fails to write
 	if err := w.Flush(); err != nil {
@@ -308,12 +314,13 @@ func writeBindings(out io.Writer, c config.Config, store secrets.Store, now time
 	fmt.Fprintln(out)
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(menu.BindingHeader, "\t"))
+	ins := homeSignIns(c, now)
 	// Write every binding of every host, in the order the file holds them
 	for _, h := range c.Hosts {
-		// Write each binding with whether its secret holds a value
+		// Write each binding with whether its secret holds a value, or a sign-in's state
 		for _, b := range h.Secrets {
 			_, set := store.Value(b.Name)
-			fmt.Fprintln(w, strings.Join(append([]string{b.Name}, menu.Plain(menu.BindingRow(h, b, !set, now))...), "\t"))
+			fmt.Fprintln(w, strings.Join(append([]string{b.Name}, menu.Plain(menu.BindingRow(h, b, valueState(ins, b.Name, set).State, now))...), "\t"))
 		}
 	}
 	return w.Flush()

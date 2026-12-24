@@ -78,6 +78,13 @@ func (c *Config) NeedOAuth(by string, o OAuth) error {
 	if err := validateOAuth(o); err != nil {
 		return err
 	}
+	// Turn away a sign-in a host binds outside a header
+	for _, h := range c.Hosts {
+		// Name the host's first binding of the sign-in outside a header
+		if err := (Config{OAuth: []OAuth{o}}).signInSites(h); err != nil {
+			return err
+		}
+	}
 	i := slices.IndexFunc(c.OAuth, func(held OAuth) bool { return held.Name == o.Name })
 	standins := o.Standins
 	// Leave the default out, so a sign-in with stand-ins reads alike however its feature spells it
@@ -150,4 +157,46 @@ func (c Config) SignIn(host string, port int, path string) (OAuth, bool) {
 		return OAuth{}, false
 	}
 	return c.OAuth[i], true
+}
+
+// FindSignIn hands back the sign-in the settings hold under a name, and reports whether they hold one.
+func (c Config) FindSignIn(name string) (OAuth, bool) {
+	i := slices.IndexFunc(c.OAuth, func(o OAuth) bool { return o.Name == name })
+	// Report a name the settings hold no sign-in under
+	if i < 0 {
+		return OAuth{}, false
+	}
+	return c.OAuth[i], true
+}
+
+// SetPassthrough lets a sign-in's real tokens reach the cage, or keeps them on the host again, and turns away a name
+// the settings hold no sign-in under.
+func (c *Config) SetPassthrough(name string, on bool) error {
+	i := slices.IndexFunc(c.OAuth, func(o OAuth) bool { return o.Name == name })
+	// Turn away a name the settings hold no sign-in under
+	if i < 0 {
+		return fmt.Errorf("%w %s", ErrUnknownSignIn, name)
+	}
+	c.OAuth[i].Passthrough = on
+	return nil
+}
+
+// signInSites turns away a host that binds a sign-in outside a header, the one site the proxy swaps a sign-in's tokens
+// in, naming the sign-in.
+func (c Config) signInSites(h Host) error {
+	// Look at every binding of the host
+	for _, b := range h.Secrets {
+		// Pass over a binding of a secret
+		if _, ok := c.FindSignIn(b.Name); !ok {
+			continue
+		}
+		// Name the first site outside a header
+		for _, site := range b.Inject {
+			// Name a site other than a header
+			if _, named := HeaderOf(site); site != HeaderSite && !named {
+				return fmt.Errorf("%w inject %q of sign-in %s on %s, want header or header:<name>", ErrInvalid, site, b.Name, h.Name)
+			}
+		}
+	}
+	return nil
 }

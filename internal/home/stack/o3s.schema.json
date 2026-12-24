@@ -132,7 +132,7 @@
       "required": ["name", "token"],
       "properties": {
         "name": {
-          "description": "The sign-in's name, which a host's secrets list binds it under, with the inject sites and rules its tokens travel by.",
+          "description": "The sign-in's name, which a host's secrets list binds it under, with the rules its tokens travel by. Its tokens travel in a header alone, header or header:<name>, and the sign-in holds no value in the secrets file, as the host keeps its tokens.",
           "type": "string",
           "pattern": "^[A-Z_][A-Z0-9_]*$",
           "examples": ["EXAMPLE_SIGNIN"]
@@ -210,7 +210,7 @@
           "items": { "enum": ["docker", "git", "npm", "pip"] }
         },
         "inject": {
-          "description": "Where in a request the proxy places the secret: header, every header, header:<name>, that header alone, query or body, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form. The header by default.",
+          "description": "Where in a request the proxy places the secret: header, every header, header:<name>, that header alone, query or body, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form. The header by default, and a header alone for a sign-in.",
           "type": "array",
           "uniqueItems": true,
           "items": {

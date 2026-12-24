@@ -36,6 +36,8 @@
     "o3s project rm": {"usage":"o3s project rm \u003crepository\u003e... [flags]","short":"Delete projects' folders and remove them from the workspace, once you type each owner/name","flags":[{"name":"yes","shorthand":"y","type":"bool","usage":"delete without typing the names"}]},
     "o3s secret": {"usage":"o3s secret","short":"Show, store or remove the values the proxy injects"},
     "o3s secret add": {"usage":"o3s secret add \u003cname\u003e","short":"Store a secret's value, read from stdin"},
+    "o3s secret passthrough": {"usage":"o3s secret passthrough \u003cname\u003e [flags]","short":"Let a sign-in's real tokens into the cage, where its tool holds them itself","flags":[{"name":"yes","shorthand":"y","type":"bool","usage":"pass the tokens through without asking"}]},
+    "o3s secret protect": {"usage":"o3s secret protect \u003cname\u003e","short":"Keep a sign-in's real tokens on the host, turning off a sign-in whose tool checks them"},
     "o3s secret rm": {"usage":"o3s secret rm \u003cname\u003e... [flags]","short":"Remove secrets' values","flags":[{"name":"yes","shorthand":"y","type":"bool","usage":"remove without asking"}]},
     "o3s update": {"usage":"o3s update [cli|stack|\u003cfeature\u003e...] [flags]","short":"Bring the cli, the home's stack and its features up to date, all of them or the ones named","flags":[{"name":"yes","shorthand":"y","type":"bool","usage":"apply without asking"}]}
   }

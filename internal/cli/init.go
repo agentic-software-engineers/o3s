@@ -528,8 +528,9 @@ func waiting(errOut io.Writer, dir string) {
 		// Look at every secret the host carries
 		for _, name := range h.SecretNames() {
 			_, set := store.Value(name)
-			// Name a secret once while it waits for its value
-			if !set && !named[name] {
+			_, signIn := c.FindSignIn(name)
+			// Name a secret once while it waits for its value, leaving out the sign-ins, which hold none
+			if !set && !signIn && !named[name] {
 				named[name] = true
 				warn(errOut, "%s waits for its value: echo \"$TOKEN\" | o3s secret add %s", name, name)
 			}
