@@ -43,7 +43,7 @@ func TestAHostJobRunsOnTheVMsDocker(t *testing.T) {
 	t.Run("a shared folder reaches a job's container read-only", func(t *testing.T) {
 		src := t.TempDir()
 		// Stop when the folder's file fails to appear
-		if err := os.WriteFile(filepath.Join(src, filepath.Base(fixture.PlanFile)), []byte(fixture.PlanStep), 0o644); err != nil { //nolint:gosec // the job's container reads it
+		if err := os.WriteFile(filepath.Join(src, filepath.Base(fixture.PlanFile)), []byte(fixture.PlanStep), 0o644); err != nil {
 			t.Fatalf("Setup: %v", err)
 		}
 		ref, err := guest(t, d, name, "sh", "-c", "head -n 1 /usr/lib/o3s/images.ref | sed 's/@.*//'")
