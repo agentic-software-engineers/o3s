@@ -140,7 +140,7 @@ func TestAShapedStandInOfAJWTCarriesTheEndItIsGiven(t *testing.T) {
 	var claims map[string]any
 	_ = json.Unmarshal(payload, &claims)
 	// Require the end as exp beside the token's own claims, with the header kept
-	if len(parts) != 3 || claims["exp"] != float64(fixture.FarAhead.Unix()) || claims["sub"] != "example" || !strings.HasPrefix(fixture.SignedToken, parts[0]+".") {
+	if len(parts) != 3 || claims["exp"] != float64(fixture.FarAhead.Unix()) || claims["sub"] != "example" || parts[0] != strings.Split(fixture.SignedToken, ".")[0] {
 		t.Errorf("ShapedUntil(JWT) = %q with claims %v, want exp %d and sub example", got, claims, fixture.FarAhead.Unix())
 	}
 }
