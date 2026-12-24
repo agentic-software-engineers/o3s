@@ -247,10 +247,10 @@ func controlOf(r homes.Record) string {
 // homeKeys lists the keys the home binds, with whether one of the user's agents the host process knows holds each and
 // the windows open for it, each unknown while the host process is down.
 func homeKeys(ctx context.Context, c config.Config) []menu.BoundKey {
-	out := make([]menu.BoundKey, len(c.Keys))
+	var out []menu.BoundKey
 	// Start every key as the settings bind it, its state unknown
-	for i, k := range c.Keys {
-		out[i] = menu.BoundKey{Key: k, Agent: status.Unknown}
+	for _, k := range c.Keys {
+		out = append(out, menu.BoundKey{Key: k, Agent: status.Unknown})
 	}
 	r, err := currentHome()
 	// Leave the states unknown outside a home
