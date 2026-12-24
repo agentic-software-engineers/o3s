@@ -255,6 +255,7 @@ func TestDockerTurnsAwayAStoreOfARealCredential(t *testing.T) {
 	tests := map[string]string{
 		"a real secret for a bound registry": storeRequest(fixture.Host, fixture.SecretValue),
 		"the marker for an unbound registry": storeRequest(fixture.OtherHost, fixture.Marker),
+		"a stand-in for an unbound registry": storeRequest(fixture.OtherHost, fixture.StandIn),
 	}
 	// Try each store on its own
 	for label, request := range tests {
@@ -289,6 +290,20 @@ func TestDockerTakesBackItsOwnMarkerAndListsItsRegistries(t *testing.T) {
 	// Require the bound registry alone in the list
 	if err := json.Unmarshal(listed.Bytes(), &list); listErr != nil || err != nil || len(list) != 1 || list[fixture.Host] != config.DefaultUsername {
 		t.Errorf("docker list = %v, %q, want %s alone", listErr, listed.String(), fixture.Host)
+	}
+}
+
+// docker's helper takes back a stand-in for a bound registry, as a login stores the token the registry handed back in
+// place of the password, which the proxy keeps on the host and hands the cage as a stand-in.
+func TestDockerTakesBackAStandInForABoundRegistry(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Docker)), fixture.Marker, fixture.Now)
+	var out bytes.Buffer
+
+	err := b.Docker("store", strings.NewReader(storeRequest(fixture.Host, fixture.StandIn)), &out)
+
+	// Require a store that succeeds without a word
+	if err != nil || out.Len() != 0 {
+		t.Errorf("docker store of a stand-in = %v, %q, want silence", err, out.String())
 	}
 }
 
