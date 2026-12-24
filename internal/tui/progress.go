@@ -2,7 +2,6 @@ package tui
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -43,9 +42,9 @@ func (p progress) title() string {
 	return p.Title
 }
 
-// rows draws every step as its name and its state: done before the one that runs, the spinner with running and the
-// note beside the one that runs, failed where it failed, and waiting on the ones after it.
-func (p progress) rows(spin string, width int) []string {
+// rows draws every step as its name and its state: done before the one that runs, working with its note beside the
+// one that runs, failed where it failed, and pending on the ones after it.
+func (p progress) rows(width int) []string {
 	names := 0
 	// Measure the longest step's name, so the states line up
 	for _, s := range p.Steps {
@@ -54,7 +53,7 @@ func (p progress) rows(spin string, width int) []string {
 	rows := make([]string, len(p.Steps))
 	// Draw every step by where it stands
 	for i, s := range p.Steps {
-		state := stateView(status.Waiting)
+		state := stateView(status.Pending)
 		// Name the step's state by where it stands against the one that runs
 		switch {
 		case p.finished || i < p.at:
@@ -62,7 +61,7 @@ func (p progress) rows(spin string, width int) []string {
 		case i == p.at && p.failed:
 			state = stateView(status.Failed)
 		case i == p.at:
-			state = strings.TrimSpace(spin) + " " + looks[status.Running].color.Render(string(status.Running))
+			state = stateView(status.Working)
 			// Say what the running step takes beside it
 			if s.Note != "" {
 				state += "  " + dim.Render(s.Note)

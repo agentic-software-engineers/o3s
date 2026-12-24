@@ -26,6 +26,8 @@ var looks = map[status.Word]look{
 	status.Invalid:    {"✗", removed},
 	status.Loading:    {turningMark, dim},
 	status.Missing:    {"✗", removed},
+	status.Pending:    {"·", dim},
+	status.Ready:      {"✓", added},
 	status.Running:    {"●", added},
 	status.Set:        {"✓", added},
 	status.Stopped:    {"●", dim},
@@ -33,6 +35,7 @@ var looks = map[status.Word]look{
 	status.Unknown:    {"!", warning},
 	status.Valid:      {"✓", added},
 	status.Waiting:    {"!", warning},
+	status.Working:    {turningMark, marked},
 }
 
 // turningMark holds the place of the spinner's current frame, which the screen draws in the accent as it shows.

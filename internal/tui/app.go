@@ -1011,7 +1011,7 @@ func (m model) page() page {
 // stepsPage is the page of a command in steps: the change it makes as the title, then its steps, and below them the
 // next step once it succeeded or the output once it failed.
 func (m model) stepsPage() page {
-	p := page{title: m.progress.title(), content: m.progress.rows(m.spin.View(), m.width)}
+	p := page{title: m.progress.title(), content: m.progress.rows(m.width)}
 	// Offer the next step of a change that succeeded, and show the output of one that failed
 	switch {
 	case m.offersNext():

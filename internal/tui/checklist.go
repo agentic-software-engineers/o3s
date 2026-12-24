@@ -109,7 +109,7 @@ func (c checklist) rows(i, width int) []string {
 		row := "    " + pad(n.Name, names) + needGap
 		// Keep a met need on one row, what the machine has before its state
 		if n.Met {
-			rows = append(rows, cut(row+dim.Render(pad(n.Says, has))+needGap+stateView(status.Installed), width))
+			rows = append(rows, cut(row+dim.Render(pad(n.Says, has))+needGap+stateView(met(n)), width))
 			continue
 		}
 		lead := stateView(status.Missing) + " · "
@@ -125,6 +125,15 @@ func (c checklist) rows(i, width int) []string {
 		}
 	}
 	return rows
+}
+
+// met is the state of a need the machine meets: installed for a program, ready for anything else.
+func met(n need.Need) status.Word {
+	// Name a program the machine installs as installed
+	if n.Software {
+		return status.Installed
+	}
+	return status.Ready
 }
 
 // widths are the width of the longest need's name and of the longest thing the machine has across every option, so the
