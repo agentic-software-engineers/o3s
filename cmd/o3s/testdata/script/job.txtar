@@ -1,4 +1,4 @@
-# Piped, every job shows with its ref, its features, the hosts it reaches and what it hands back
+# Piped, every job shows with its ref, its features, how many hosts it reaches and what it hands back
 exec o3s job
 cmp stdout jobs.txt
 
@@ -15,8 +15,8 @@ cmp stdout none.txt
 -- empty.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
 -- jobs.txt --
-NAME           FROM          FEATURES  HOSTS            RETURNS
-apply-example  main          tool      api.example.com  deploy/state.enc.json, log
-plan-example   pull-request  tool      none             none
+NAME           FROM          FEATURES  HOSTS   RETURNS
+apply-example  main          tool      1 host  1 file, log
+plan-example   pull-request  tool      none    none
 -- none.txt --
 NAME  FROM  FEATURES  HOSTS  RETURNS
