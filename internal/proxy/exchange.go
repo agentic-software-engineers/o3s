@@ -37,7 +37,7 @@ const primeSize = 32 << 10
 // errUnreadableExchange reports a token answer the proxy fails to read, which it keeps from the cage.
 var errUnreadableExchange = errors.New("token answer the proxy cannot read")
 
-// carriedKey marks a request that carried the secret or a stand-in to the host.
+// carriedKey marks a request that carried a secret or a stand-in to the host, holding the secret.
 type carriedKey struct{}
 
 // standIn is what the cage holds in place of a token a host handed back for the secret.
@@ -78,22 +78,39 @@ func (e *exchanges) add(entry, secret, token string, until time.Time) (string, e
 	return marker, nil
 }
 
-// live hands back the entry's stand-ins as pairs of stand-in and token, dropping every one that ended or was bought
-// with a secret other than the entry's own.
+// live hands back the stand-ins the entry holds for a secret as pairs of stand-in and token, dropping every one that
+// ended.
 func (e *exchanges) live(entry, secret string) []string {
 	now := e.now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	kept := slices.DeleteFunc(e.byEntry[entry], func(s standIn) bool {
-		return s.secret != secret || (!s.until.IsZero() && !now.Before(s.until))
+		return !s.until.IsZero() && !now.Before(s.until)
 	})
 	e.byEntry[entry] = kept
 	pairs := make([]string, 0, 2*len(kept))
-	// Pair each stand-in with its token
+	// Pair each stand-in of the secret with its token
 	for _, s := range kept {
-		pairs = append(pairs, s.marker, s.token)
+		// Take a stand-in the secret bought
+		if s.secret == secret {
+			pairs = append(pairs, s.marker, s.token)
+		}
 	}
 	return pairs
+}
+
+// keep drops every stand-in under the entry that a secret outside the ones given bought, and the entry whole where it
+// binds none.
+func (e *exchanges) keep(entry string, secrets []string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	kept := slices.DeleteFunc(e.byEntry[entry], func(s standIn) bool { return !slices.Contains(secrets, s.secret) })
+	// Let go of an entry left without stand-ins
+	if len(kept) == 0 {
+		delete(e.byEntry, entry)
+		return
+	}
+	e.byEntry[entry] = kept
 }
 
 // end sets the moment the entry's stand-ins end.
@@ -121,38 +138,38 @@ func (e *exchanges) tokens(entry, secret string) []string {
 	return tokens
 }
 
-// drop lets go of every stand-in under the entry.
-func (e *exchanges) drop(entry string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	delete(e.byEntry, entry)
-}
-
 // standInSites are the sites of the secret a stand-in goes back into: every one but the query and the client
 // certificate.
 func standInSites(sites []string) []string {
 	return slices.DeleteFunc(slices.Clone(sites), func(s string) bool { return s == Query || s == Cert })
 }
 
-// markCarried notes on the request that it carries the secret or a stand-in, so its answer counts as an exchange.
-func markCarried(r *http.Request) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), carriedKey{}, true))
+// markCarried notes on the request the secret it carries, itself or by a stand-in, so its answer counts as an exchange
+// bought with that secret.
+func markCarried(r *http.Request, secret string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), carriedKey{}, secret))
 }
 
-// carried reports whether a request carried the secret or a stand-in.
-func carried(r *http.Request) bool {
-	return r != nil && r.Context().Value(carriedKey{}) == true
+// carried hands back the secret a request carried, itself or by a stand-in, and reports whether it carried one.
+func carried(r *http.Request) (string, bool) {
+	// Report a request the proxy never saw
+	if r == nil {
+		return "", false
+	}
+	secret, ok := r.Context().Value(carriedKey{}).(string)
+	return secret, ok
 }
 
-// exchange keeps every token a successful JSON or form-encoded answer to a request that carried the secret hands back,
-// and rewrites the answer as it streams with a stand-in in place of each. An answer that breaks before the proxy hands
-// any of it on fails whole, and one that breaks later ends the connection.
-func (p *Proxy) exchange(resp *http.Response, entry, secret string) error {
+// exchange keeps every token a successful JSON or form-encoded answer to a request that carried a secret hands back,
+// under the secret, and rewrites the answer as it streams with a stand-in in place of each. An answer that breaks
+// before the proxy hands any of it on fails whole, and one that breaks later ends the connection.
+func (p *Proxy) exchange(resp *http.Response, entry string) error {
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	form := media == "application/x-www-form-urlencoded"
-	// Leave an answer as sent where it answers a request without the secret, fails, carries no body, or carries neither
+	secret, ok := carried(resp.Request)
+	// Leave an answer as sent where it answers a request without a secret, fails, carries no body, or carries neither
 	// JSON nor a form
-	if !carried(resp.Request) || resp.StatusCode/100 != 2 || resp.Body == nil || resp.Body == http.NoBody ||
+	if !ok || resp.StatusCode/100 != 2 || resp.Body == nil || resp.Body == http.NoBody ||
 		resp.Request.Method == http.MethodHead || (!form && media != "application/json" && !strings.HasSuffix(media, "+json")) {
 		return nil
 	}

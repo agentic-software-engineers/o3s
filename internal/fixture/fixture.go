@@ -317,6 +317,8 @@ const (
 	Helper = "git"
 	// OtherHelper is a second credential helper.
 	OtherHelper = "docker"
+	// HelperUser is a name a helper answers beside the marker.
+	HelperUser = "__token__"
 	// UnknownHelper is a helper o3s lacks.
 	UnknownHelper = "shell"
 )
@@ -621,6 +623,7 @@ func Env() map[string]string {
 		"HELPER":                     Helper,
 		"OTHER_HELPER":               OtherHelper,
 		"UNKNOWN_HELPER":             UnknownHelper,
+		"HELPER_USER":                HelperUser,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,

@@ -186,28 +186,22 @@ func TestSnapshotFindsEachHostsSecret(t *testing.T) {
 		expired,
 	}, fixture.Secret+"="+fixture.TokenValue, fixture.OtherSecret+"="+fixture.SecretValue)
 	s := service.Load(h.files, h.logger())
-	type found struct {
-		Secret proxy.Secret
-		OK     bool
-	}
-
-	got := map[string]found{}
+	got := map[string][]proxy.Secret{}
 	// Look up each host's secret through the entry that lets it through
 	for _, n := range []string{fixture.Host, "www." + fixture.OtherHost, "eu.api." + fixture.OtherHost, "cdn.eu.api." + fixture.OtherHost, fixture.RangeAddress, fixture.Address, fixture.ThirdHost, fixture.NewHost} {
 		rule, _ := s.Rule(config.Run, "tcp", n, fixture.Port)
-		sec, ok := s.Secret(config.Run, rule)
-		got[n] = found{sec, ok}
+		got[n] = s.Secrets(config.Run, rule)
 	}
 
-	want := map[string]found{
-		fixture.Address:                   {},
-		fixture.Host:                      {proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Query}}, true},
-		fixture.NewHost:                   {},
-		fixture.RangeAddress:              {},
-		fixture.ThirdHost:                 {},
-		"cdn.eu.api." + fixture.OtherHost: {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
-		"eu.api." + fixture.OtherHost:     {proxy.Secret{Name: fixture.NewSecret, Sites: []string{proxy.Header}}, true},
-		"www." + fixture.OtherHost:        {proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}}, true},
+	want := map[string][]proxy.Secret{
+		fixture.Address:                   nil,
+		fixture.Host:                      {{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Query}}},
+		fixture.NewHost:                   nil,
+		fixture.RangeAddress:              nil,
+		fixture.ThirdHost:                 nil,
+		"cdn.eu.api." + fixture.OtherHost: {{Name: fixture.NewSecret, Sites: []string{proxy.Header}}},
+		"eu.api." + fixture.OtherHost:     {{Name: fixture.NewSecret, Sites: []string{proxy.Header}}},
+		"www." + fixture.OtherHost:        {{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}}},
 	}
 	// Require each host the secret of its own entry, the nearest wildcard or the narrowest range, an empty value for one
 	// still waiting, and a sealed answer for hosts whose entry carries none or that no entry lets through
@@ -223,11 +217,11 @@ func TestSnapshotHandsARangesSecretToAnAddressInIt(t *testing.T) {
 	s := service.Load(h.files, h.logger())
 
 	rule, _ := s.Rule(config.Run, "tcp", fixture.RangeAddress, fixture.Port)
-	got, ok := s.Secret(config.Run, rule)
+	got := s.Secrets(config.Run, rule)
 
 	// Require the range's secret in the header
-	if diff := cmp.Diff(proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}, got); diff != "" || !ok {
-		t.Errorf("Secret(%s) = %v (-want +got):\n%s", rule, ok, diff)
+	if diff := cmp.Diff([]proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}}, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", rule, diff)
 	}
 }
 
@@ -236,11 +230,11 @@ func TestSnapshotHandsARangesSecretToAnAddressInIt(t *testing.T) {
 func TestSnapshotHandsACertSecretOverWhole(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, proxy.Cert)}, fixture.Secret+`="`+fixture.SecretValue+`\n`+fixture.TokenValue+`"`)
 
-	got, ok := service.Load(h.files, h.logger()).Secret(config.Run, fixture.Host)
+	got := service.Load(h.files, h.logger()).Secrets(config.Run, fixture.Host)
 
 	// Require every line of the secret and the client certificate as its site
-	if diff := cmp.Diff(proxy.Secret{Name: fixture.Secret, Value: fixture.SecretValue + "\n" + fixture.TokenValue, Sites: []string{proxy.Cert}}, got); diff != "" || !ok {
-		t.Errorf("Secret(%s) = %v (-want +got):\n%s", fixture.Host, ok, diff)
+	if diff := cmp.Diff([]proxy.Secret{{Name: fixture.Secret, Value: fixture.SecretValue + "\n" + fixture.TokenValue, Sites: []string{proxy.Cert}}}, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", fixture.Host, diff)
 	}
 }
 
@@ -264,10 +258,10 @@ func TestLiveHandsOverASecretRightAfterItsWrite(t *testing.T) {
 
 	h.secrets(t, fixture.Secret+"="+fixture.TokenValue)
 
-	got, _ := l.In(config.Run).Secret(fixture.Host)
+	got := l.In(config.Run).Secrets(fixture.Host)
 	// Require the new value
-	if got.Value != fixture.TokenValue {
-		t.Errorf("Secret(%s) right after its write = %q, want %q", fixture.Host, got.Value, fixture.TokenValue)
+	if len(got) != 1 || got[0].Value != fixture.TokenValue {
+		t.Errorf("Secrets(%s) right after its write = %+v, want the value %q", fixture.Host, got, fixture.TokenValue)
 	}
 }
 
@@ -294,11 +288,11 @@ func TestSnapshotSendsAHandWrittenSecretInTheHeader(t *testing.T) {
 		t.Fatalf("Setup: Save = %v", err)
 	}
 
-	got, ok := service.Load(h.files, h.logger()).Secret(config.Run, fixture.Host)
+	got := service.Load(h.files, h.logger()).Secrets(config.Run, fixture.Host)
 
 	// Require the secret in the header
-	if diff := cmp.Diff(proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}, got); diff != "" || !ok {
-		t.Errorf("Secret(%s) = %v (-want +got):\n%s", fixture.Host, ok, diff)
+	if diff := cmp.Diff([]proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}}, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", fixture.Host, diff)
 	}
 }
 
@@ -312,7 +306,7 @@ func TestSnapshotKeepsEachPhaseToItsOwnHosts(t *testing.T) {
 	got := map[config.Phase][]bool{}
 	// Ask each phase about each host
 	for _, p := range config.Phases {
-		_, secret := s.Secret(p, fixture.OtherHost)
+		secret := len(s.Secrets(p, fixture.OtherHost)) > 0
 		got[p] = []bool{allows(s, p, fixture.Host), lists(s, p, fixture.OtherHost), secret}
 	}
 
@@ -320,5 +314,27 @@ func TestSnapshotKeepsEachPhaseToItsOwnHosts(t *testing.T) {
 	// Require each host and its secret in its own phase alone
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("run host allowed, build host listed, build secret found (-want +got):\n%s", diff)
+	}
+}
+
+// A host hands over every secret it binds with the rules and the end of each, and leaves out a binding whose end has
+// come.
+func TestSnapshotHandsOverEveryBindingWithItsRules(t *testing.T) {
+	host := config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{
+		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.FarAheadText},
+		{Name: fixture.OtherSecret, Expires: fixture.LongAgoText},
+		{Name: fixture.NewSecret, Inject: []string{proxy.Query}},
+	}}
+	h := homeWith(t, []config.Change{host}, fixture.Secret+"="+fixture.TokenValue)
+
+	got := service.Load(h.files, h.logger()).Secrets(config.Run, fixture.Host)
+
+	want := []proxy.Secret{
+		{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Until: fixture.FarAhead},
+		{Name: fixture.NewSecret, Sites: []string{proxy.Query}},
+	}
+	// Require the live bindings in their order, each with its rules
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", fixture.Host, diff)
 	}
 }
