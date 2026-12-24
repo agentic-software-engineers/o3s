@@ -1,0 +1,24 @@
+
+~/o3s
+…/ firewall / Allow a host / new.example.net *.example.org
+
+Allow new.example.net and *.example.org?
+The cage reaches the hosts on their next request.
+
+  Hosts    new.example.net, *.example.org
+  Ports    443
+  Closes   in 1 hour
+  Secret   none
+
+❯ Allow    adds the hosts to the firewall
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a allow · esc back

@@ -154,6 +154,8 @@ type Question struct {
 	// Check reads a line of text as the user types it, in plain words where it holds, and names the rule it breaks
 	// otherwise.
 	Check func(string) (string, error)
+	// Names marks a question whose answer names what the dialog goes on with, which the trail then carries.
+	Names bool
 	// Numbered numbers the options, so a digit picks one.
 	Numbered bool
 	// Tabs are the tabs a view shows. A view's default names the tab it opens at and the row it starts on.

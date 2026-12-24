@@ -40,7 +40,7 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 	if picked[0] == add {
 		// Ask the name first
 		if !a.has("name") {
-			return Question{Key: "name", Kind: Input, Title: "What is the secret called?", Role: "New secret", About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, false
+			return Question{Key: "name", Kind: Input, Title: "What is the secret called?", Role: "New secret", Names: true, About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, false
 		}
 		// Ask the value
 		if !a.has("value") {
@@ -105,7 +105,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Ask which host, each with the secret it carries and when it closes
 	if !a.has("host") {
-		q := Question{Key: "host", Kind: Select, Title: "Which host carries the secret?", Role: "Host"}
+		q := Question{Key: "host", Kind: Select, Title: "Which host carries the secret?", Role: "Host", Names: true}
 		// Offer every allowed host
 		for _, host := range h.Hosts {
 			q.Options = append(q.Options, Option{Value: host.Name, Columns: []Cell{secretCell(host, waits(h, host.Secret)), closing(host, h.Now)}})

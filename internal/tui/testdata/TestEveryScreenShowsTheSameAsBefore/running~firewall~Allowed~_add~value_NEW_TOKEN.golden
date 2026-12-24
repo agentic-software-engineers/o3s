@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / Allow a host
+… Allow a host / new.example.net *.example.org / NEW_TOKEN
 
 What is the secret's value?
 Enter alone leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it

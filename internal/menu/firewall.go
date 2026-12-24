@@ -53,7 +53,7 @@ func firewallDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add:
 		// Ask for the hosts first
 		if !a.has("hosts") {
-			return Question{Key: "hosts", Kind: Input, Title: "Which hosts?", Role: "New host", About: "A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by spaces.", Example: "example.com  *.example.com  192.0.2.1  198.51.100.0/24", Check: checkHosts}, false
+			return Question{Key: "hosts", Kind: Input, Title: "Which hosts?", Role: "New host", Names: true, About: "A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by spaces.", Example: "example.com  *.example.com  192.0.2.1  198.51.100.0/24", Check: checkHosts}, false
 		}
 		return allowDialog(h, a, strings.Fields(a.get("hosts")))
 	case picked[0] == prune:
@@ -199,7 +199,7 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 		}
 		// Ask for the name of a new secret
 		if a.get("secret") == fresh && !a.has("secretName") {
-			return Question{Key: "secretName", Completes: "secret", Kind: Input, Title: "What is the secret called?", Role: "New secret", About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, true
+			return Question{Key: "secretName", Completes: "secret", Kind: Input, Title: "What is the secret called?", Role: "New secret", Names: true, About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, true
 		}
 		// Ask the value of a new secret, so the hosts carry it from the start
 		if name := chosenSecret(a); a.get("secret") == fresh && !a.has(valueKey(name)) {

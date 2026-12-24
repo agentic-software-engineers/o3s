@@ -244,8 +244,9 @@ func TestFlowReviewRunsTheChangeOnItsAction(t *testing.T) {
 	}
 }
 
-// The trail stops at the action, the answers left to the review's rows, on the review and after it alike.
-func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
+// The trail stops at the action and the name the user gave, the other answers left to the review's rows, on the
+// review and after it alike.
+func TestFlowReviewTrailStopsAtTheActionAndTheName(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 	m = reviewing(t, m)
 	onReview := stripped(m.trail())
@@ -253,7 +254,7 @@ func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	m, _ = drive(m, typed("a")...)
 
 	// Require the trail of the action on both screens
-	if want := "home / firewall / Allow a host"; onReview != want || stripped(m.trail()) != want {
+	if want := "home / firewall / Allow a host / " + fixture.NewHost; onReview != want || stripped(m.trail()) != want {
 		t.Errorf("trail = %q then %q, want %q", onReview, stripped(m.trail()), want)
 	}
 }

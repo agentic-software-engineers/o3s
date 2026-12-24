@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / Allow a host
+… Allow a host / new.example.net *.example.org / NEW_TOKEN
 
 Allow new.example.net and *.example.org?
 The cage reaches the hosts on their next request.

@@ -134,6 +134,12 @@ func Picks(q Question) bool {
 	return q.Key == "do" || q.Key == "action" || q.Kind == View
 }
 
+// Trails reports whether a question's answer joins the trail: one that picks the dialog that follows, and one that
+// names what the dialog goes on with.
+func Trails(q Question) bool {
+	return Picks(q) || q.Names
+}
+
 // segment names a picking answer in a screen's name: a view's pick by its tab and row, its marks and a new order by
 // the tab alone, and a choice by its value.
 func (w Words) segment(q Question, values []string) string {
