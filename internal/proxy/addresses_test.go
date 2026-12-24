@@ -255,9 +255,9 @@ func TestProxyAsksForTheSecretOfTheEntryThatLetsATunnelThrough(t *testing.T) {
 		Resolver: u,
 		CA:       &ca,
 		Marker:   fixture.Marker,
-		Secrets: func(rule string) (proxy.Secret, bool) {
+		Secrets: func(rule string) []proxy.Secret {
 			asked <- rule
-			return proxy.Secret{}, false
+			return nil
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })

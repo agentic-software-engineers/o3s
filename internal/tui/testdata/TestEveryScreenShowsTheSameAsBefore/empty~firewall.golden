@@ -2,6 +2,7 @@
 ~/o3s
 home / firewall
 
+Firewall   Allowed    Secrets
 The cage reaches only these hosts.
 
   HOST              PORTS   CLOSES   SECRET   NEEDED BY
@@ -20,5 +21,4 @@ The cage reaches only these hosts.
 
 
 
-
-↑/↓ move · enter select · esc back
+↑/↓ move · ←/→ switch · enter select · esc back

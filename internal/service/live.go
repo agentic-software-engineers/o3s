@@ -94,7 +94,7 @@ func (v Phase) NameRule(name string) (string, bool) {
 	return v.live.latest().NameRule(v.phase, name)
 }
 
-// Secret hands back the secret of the entry the rule names in the phase in the latest snapshot.
-func (v Phase) Secret(rule string) (proxy.Secret, bool) {
-	return v.live.latest().Secret(v.phase, rule)
+// Secrets hands back the secrets the entry the rule names binds in the phase in the latest snapshot.
+func (v Phase) Secrets(rule string) []proxy.Secret {
+	return v.live.latest().Secrets(v.phase, rule)
 }

@@ -7,16 +7,20 @@ grep '/features/tool:2' .devcontainer/devcontainer.json
 grep '/features/go:1' .devcontainer/devcontainer.json
 ! exists docker.log
 
-# A feature whose host breaks a rule leaves both files as they were, the other features included
+# A feature that fails leaves both files as they were, the other features included
 exec o3s feature rm $REGISTRY/features/tool --yes
 exec o3s feature rm $REGISTRY/features/go --yes
-cp other.json o3s.json
 cp o3s.json before.json
 cp .devcontainer/devcontainer.json before.jsonc
-! exec o3s feature add $REGISTRY/features/go $REGISTRY/features/tool
-stderr 'features/tool needs example.com'
+! exec o3s feature add $REGISTRY/features/go $REGISTRY/features/missing
+stderr 'features/missing'
 cmp o3s.json before.json
 cmp .devcontainer/devcontainer.json before.jsonc
+
+# A feature keeps the binding the user set as it stands, its rules included
+cp other.json o3s.json
+exec o3s feature add $REGISTRY/features/tool
+grep '"methods": \[\s*"'$METHOD'"' o3s.json
 
 # Naming no feature is a usage error
 ! exec o3s feature add
@@ -26,7 +30,7 @@ stderr 'for usage'
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
 -- other.json --
-{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.com", "ports": [443], "secret": "OTHER_TOKEN", "inject": ["header"], "neededBy": {"run": ["user"]}}]}
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": [{"name": "example.com", "ports": [443], "secrets": [{"name": "EXAMPLE_TOKEN", "inject": ["header"], "methods": ["GET"]}], "neededBy": {"run": ["user"]}}]}
 -- .devcontainer/devcontainer.json --
 {
     "features": {},

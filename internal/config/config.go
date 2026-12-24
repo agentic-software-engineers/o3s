@@ -113,10 +113,10 @@ type Store struct {
 
 // Host is one allowlist entry, where the cage may connect and what the proxy injects there.
 type Host struct {
-	Name   string   `json:"name"`
-	Ports  []int    `json:"ports"`
-	Secret string   `json:"secret,omitempty"`
-	Inject []string `json:"inject,omitempty"`
+	Name  string `json:"name"`
+	Ports []int  `json:"ports"`
+	// Secrets are the secrets the proxy injects for the host, each bound with the rules it travels under.
+	Secrets []Binding `json:"secrets,omitempty"`
 	// UDP opens the host's ports to datagrams as well as streams.
 	UDP bool `json:"udp,omitempty"`
 	// NeededBy lists who needs the host in each phase: the user, o3s for its own tools, or a feature by its id.
@@ -133,10 +133,32 @@ type NeededBy struct {
 	Run []string `json:"run,omitempty"`
 }
 
+// Binding is one secret a host carries, with where the proxy places it and the rules it travels under. A rule left
+// empty lets every request through.
+type Binding struct {
+	// Name is the secret's name, the environment variable it travels in.
+	Name string `json:"name"`
+	// Inject lists where in a request the proxy places the secret: the header, one header by its name, the query or
+	// the body, or cert alone.
+	Inject []string `json:"inject,omitempty"`
+	// Methods lists the HTTP methods a request with the secret may use.
+	Methods []string `json:"methods,omitempty"`
+	// Paths lists the path globs a request with the secret may reach, * within one segment and ** across segments.
+	Paths []string `json:"paths,omitempty"`
+	// Ports are the ports of its host a request with the secret may reach, every port of the host where empty.
+	Ports []int `json:"ports,omitempty"`
+	// Helper lists the credential helpers that hand the secret's marker to the tools in the cage.
+	Helper []string `json:"helper,omitempty"`
+	// Username is the name the helpers answer beside the marker, o3s where it is empty.
+	Username string `json:"username,omitempty"`
+	// Expires is when the binding ends, in UTC with whole seconds, and empty for a binding that ends with its host.
+	Expires string `json:"expires,omitempty"`
+}
+
 // Cert is the inject site that shows a host's secret, a client certificate with its key in PEM form, to the host.
 const Cert = "cert"
 
-// The words firewall add takes to open a host for good and to take its secret off.
+// The words firewall add takes to open a host for good and to take its secrets off.
 const (
 	OpenForGood   = "good"
 	WithoutSecret = "none"
@@ -144,16 +166,22 @@ const (
 
 // Change names a host and the fields to set, an empty field keeping its value or default.
 type Change struct {
-	Name   string
-	Ports  []int
-	Secret string
-	Inject []string
+	Name  string
+	Ports []int
+	// Secrets are the bindings to add or change, each by its secret's name, an empty rule keeping the one it has.
+	Secrets []Binding
 	// Expires is the end time to give the host, and empty to keep the one it has.
 	Expires string
 	// ForGood opens the host for good, taking any end time off.
 	ForGood bool
-	// NoSecret takes the host's secret off, with the sites it went into.
+	// SecretsWithHost ends every binding the change names with its host again, taking its own end time off.
+	SecretsWithHost bool
+	// NoSecret takes every secret off the host.
 	NoSecret bool
+	// AnyMethod clears the methods rule of every binding the change names, so it goes with every method again.
+	AnyMethod bool
+	// AnyPath clears the paths rule of every binding the change names, so it goes to every path again.
+	AnyPath bool
 	// Phase is when the host is needed, the run where it is empty.
 	Phase Phase
 }
@@ -343,7 +371,7 @@ func (c Config) check() error {
 	// Check every host
 	for _, h := range c.Hosts {
 		// Name a host that breaks a rule of a single field, leaving the ranges no rule opens to the load
-		if err := validateFields(Change{Name: h.Name, Ports: h.Ports, Secret: h.Secret, Inject: h.Inject, Expires: h.Expires}); err != nil {
+		if err := validateFields(Change{Name: h.Name, Ports: h.Ports, Secrets: h.Secrets, Expires: h.Expires}); err != nil {
 			return err
 		}
 		// Name a host whose fields contradict each other

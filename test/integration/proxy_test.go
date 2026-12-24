@@ -20,7 +20,7 @@ import (
 // serverPolicy opens both test hosts on their port, the echo host with the fixture's secret in a header.
 func serverPolicy() string {
 	return fmt.Sprintf(`{"hosts": [
-  {"name": %q, "ports": [%d], "secret": %q, "inject": ["header"], "neededBy": {"run": ["user"]}},
+  {"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": ["header"]}], "neededBy": {"run": ["user"]}},
   {"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}
 ]}`, fixture.EchoHost, fixture.ServerPort, fixture.Secret, fixture.MirrorHost, fixture.ServerPort)
 }
@@ -140,7 +140,7 @@ func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
 // certificate.
 func certPolicy() string {
 	return fmt.Sprintf(`{"hosts": [
-  {"name": %q, "ports": [%d], "secret": %q, "inject": ["cert"], "neededBy": {"run": ["user"]}},
+  {"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": ["cert"]}], "neededBy": {"run": ["user"]}},
   {"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}
 ]}`, fixture.EchoHost, fixture.ServerPort, fixture.Secret, fixture.MirrorHost, fixture.ServerPort)
 }
