@@ -3,14 +3,14 @@
 home
 
 What do you want to do?
-❯ cage       VM, stack and cage · ● stopped
+❯ approval   what waits for your answer · 0 pending
+  cage       VM, stack and cage · ● stopped
   feature    tools in the cage · 0 installed
   firewall   hosts the cage reaches · 0 allowed
   job        work the host runs for the cage · 0
   project    repositories in the workspace · 0
   secret     values the proxy injects · 0 set · 0 waiting
   update     the cli, the stack and the features
-
 
 
 

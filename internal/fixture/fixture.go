@@ -245,6 +245,8 @@ const (
 	ApprovalID = "1"
 	// OtherApprovalID is the ID the queue gives its second entry.
 	OtherApprovalID = "2"
+	// ThirdApprovalID is the ID the queue gives its third entry.
+	ThirdApprovalID = "3"
 	// Key is a key in the user's SSH agent, by its comment.
 	Key = "work"
 	// Namespace is the signature namespace commit signing signs in.
@@ -586,6 +588,7 @@ func Env() map[string]string {
 		"MARKER":                     Marker,
 		"APPROVAL_ID":                ApprovalID,
 		"OTHER_APPROVAL_ID":          OtherApprovalID,
+		"THIRD_APPROVAL_ID":          ThirdApprovalID,
 		"KEY":                        Key,
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,

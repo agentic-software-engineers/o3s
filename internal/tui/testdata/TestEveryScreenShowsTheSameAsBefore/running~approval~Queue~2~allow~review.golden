@@ -1,0 +1,24 @@
+
+~/o3s
+home / approval / 2 / Allow
+
+Allow apply-example at 0123456789ab?
+The job runs once on the host with exactly this policy and plan.
+
+  Job         apply-example
+  Commit      0123456789abcdef0123456789abcdef01234567
+  Plan hash   sha256:4444444444444444444444444444444444444444444444444444444444…
+  Runs for    10 minutes
+  hosts       [{"name":"example.com","ports":[443]}]
+  name        "apply-example"
+  run         ["make apply"]
+
+❯ Allow       runs the job
+
+
+
+
+
+
+
+a allow · esc back
