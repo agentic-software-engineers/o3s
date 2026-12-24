@@ -30,7 +30,7 @@ var aJob = config.Job{
 	},
 	Plain:   []string{fixture.PlainName},
 	Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-	Returns: []string{fixture.StateFile, config.ReturnLog},
+	Returns: []string{fixture.EncryptedState, config.ReturnLog},
 }
 
 // aHomeWithAJob is aHome with aJob in its settings.
@@ -78,7 +78,7 @@ func TestJobRowShowsAJobTheSameEverywhere(t *testing.T) {
 	rows := [][]Cell{JobRow(aJob), JobRow(bare)}
 
 	want := [][]Cell{
-		{{Value: config.FromMain}, {Value: fixture.Feature}, {Value: fixture.Subdomain}, {Value: fixture.StateFile + ", " + config.ReturnLog}},
+		{{Value: config.FromMain}, {Value: fixture.Feature}, {Value: fixture.Subdomain}, {Value: fixture.EncryptedState + ", " + config.ReturnLog}},
 		{{Value: config.FromPullRequest}, {Value: none}, {Value: none}, {Value: none}},
 	}
 	// Report rows that differ
@@ -98,7 +98,7 @@ func TestAJobsDetailSumsItsPolicyUp(t *testing.T) {
 		{Label: "Runs", Value: "plans and applies from " + config.FromMain},
 		{Label: "Hosts", Value: fixture.Subdomain + ":443"},
 		{Label: "Credentials", Value: fixture.Secret + " to " + fixture.Subdomain + " · key " + fixture.AgeKey},
-		{Label: "Returns", Value: fixture.StateFile + ", " + config.ReturnLog},
+		{Label: "Returns", Value: fixture.EncryptedState + ", " + config.ReturnLog},
 		{Label: "Limits", Value: fixture.JobTime + " · 2 CPUs · " + fixture.JobMemory + " · 256 processes"},
 	}
 	// Require every fact in its order
@@ -138,7 +138,7 @@ func TestAddingAJobReviewsItsPolicy(t *testing.T) {
 		{Label: "Job", Value: fixture.OtherJob, Edit: "jobName"},
 		{Label: "Policy", Value: "plans and applies from " + config.FromMain, State: status.Valid, Edit: "policy"},
 		{Label: "Hosts", Value: fixture.Subdomain + ":443"},
-		{Label: "Returns", Value: fixture.StateFile + ", " + config.ReturnLog},
+		{Label: "Returns", Value: fixture.EncryptedState + ", " + config.ReturnLog},
 	}
 	// Require the review to sum the policy up with the hosts it reaches and what it hands back
 	if diff := cmp.Diff(want, review.Rows); diff != "" {

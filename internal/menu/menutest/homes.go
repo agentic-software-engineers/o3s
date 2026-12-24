@@ -138,7 +138,7 @@ func job() config.Job {
 		},
 		Plain:   []string{fixture.PlainName},
 		Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-		Returns: []string{fixture.StateFile, config.ReturnLog},
+		Returns: []string{fixture.EncryptedState, config.ReturnLog},
 	}
 }
 

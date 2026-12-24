@@ -138,7 +138,7 @@
         }
       ],
       "returns": [
-        "deploy/state.json",
+        "deploy/state.enc.json",
         "log"
       ]
     },
@@ -200,7 +200,6 @@
         }
       ],
       "returns": [
-        "deploy/state.json",
         "log"
       ]
     }
