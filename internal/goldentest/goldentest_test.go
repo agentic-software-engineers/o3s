@@ -84,3 +84,29 @@ func TestJSONSetsEveryEntryOnALineOfItsOwn(t *testing.T) {
 		t.Errorf("JSON() =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// Writing a file afresh leaves it holding the content given, so the run that follows passes on it.
+func TestUpdatingWritesTheFileAfresh(t *testing.T) {
+	file := filepath.Join(t.TempDir(), File(fixture.Feature)+".json")
+	update(t)
+
+	RequireFile(t, file, fixture.Message)
+
+	got, err := os.ReadFile(file)
+	// Require the file to hold the content
+	if err != nil || string(got) != fixture.Message {
+		t.Errorf("%s = %q, %v, want %q", file, got, err, fixture.Message)
+	}
+}
+
+// A file that differs names the command that writes it afresh, its package named from the module's root.
+func TestTheRerunNamesThePackageAndTheTest(t *testing.T) {
+	want := "go test ./internal/goldentest -run '^" + t.Name() + "$' -update"
+
+	got := rerun(t)
+
+	// Require the whole command line
+	if got != want {
+		t.Errorf("rerun() = %q, want %q", got, want)
+	}
+}
