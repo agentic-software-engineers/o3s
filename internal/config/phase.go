@@ -111,11 +111,11 @@ func (v View) NameRule(name string) (string, bool) {
 // BoundSecrets lists the name of every secret the hosts a phase needs bind, each once and sorted.
 func (c Config) BoundSecrets(p Phase) []string {
 	var names []string
-	// Take the secret of every host the phase needs
+	// Take the secrets of every host the phase needs
 	for _, h := range c.Hosts {
-		// Keep a secret a host the phase needs binds
-		if h.Needed(p) && h.Secret != "" {
-			names = append(names, h.Secret)
+		// Keep the secrets a host the phase needs binds
+		if h.Needed(p) {
+			names = append(names, h.SecretNames()...)
 		}
 	}
 	slices.Sort(names)
