@@ -3,10 +3,13 @@
 package menutest
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
+	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -82,7 +85,8 @@ var (
 )
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
-// end, secrets set and waiting, a store, both its features installed, the tool with an option set, and a project.
+// end, secrets set and waiting, keys an agent holds with a window open and one no agent holds, a store, both its
+// features installed, the tool with an option set, and a project.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -96,11 +100,33 @@ func full() menu.Home {
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
 		Secrets:   secrets(),
+		Keys:      keys(),
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
 		Projects:  []string{fixture.HostedRepo},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
+		Approvals: approvals(),
+	}
+}
+
+// approvals are a window to a host and a job waiting for the user's answer, and a signing window the user allowed.
+func approvals() []approval.Entry {
+	policy := json.RawMessage(`{"name":"` + fixture.Job + `","hosts":[{"name":"` + fixture.Host + `","ports":[443]}],"run":["make apply"]}`)
+	return []approval.Entry{
+		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser},
+	}
+}
+
+// keys are a key an agent holds, bound to a host and commit signing with a window open there, and a key no agent holds
+// that signs alone.
+func keys() []menu.BoundKey {
+	return []menu.BoundKey{
+		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
+		{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
+		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
 	}
 }
 

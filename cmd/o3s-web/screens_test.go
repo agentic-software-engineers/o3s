@@ -346,9 +346,9 @@ func pressed(k string) string {
 // keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
+	for key, word := range menutest.TypedWords {
 		lines, _ := menutest.Typed(key)
-		typedFor[word] = lines[0]
+		typedFor["<"+word+">"] = lines[0]
 	}
 	data, err := os.ReadFile(docsMenu)
 	// Stop on a map that fails to read

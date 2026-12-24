@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -253,7 +254,7 @@ func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	m, _ = drive(m, typed("a")...)
 
 	// Require the trail of the action on both screens
-	if want := "home / firewall / Allow a host"; onReview != want || stripped(m.trail()) != want {
+	if want := "home / firewall / Allowed / Allow a host"; onReview != want || stripped(m.trail()) != want {
 		t.Errorf("trail = %q then %q, want %q", onReview, stripped(m.trail()), want)
 	}
 }
@@ -331,5 +332,37 @@ func TestFlowReviewKeepsAnEditedRowFromAChangedEarlierRow(t *testing.T) {
 	got := slices.IndexFunc(m.answers, func(a menu.Answer) bool { return a.Key == "for" })
 	if m.q.Kind != menu.Review || got < 0 || m.answers[got].Values[0] != "1h" {
 		t.Errorf("screen %q after answers %v, want the review with the time kept", m.q.Key, m.answers)
+	}
+}
+
+// longReview is a review with more rows than a small screen holds, none of which the user edits.
+var longReview = menu.Question{Key: menu.ReviewKey, Kind: menu.Review, Title: "Allow " + fixture.Job + "?", Rows: []menu.Row{
+	{Label: "Job", Value: fixture.Job},
+	{Label: "Commit", Value: fixture.Commit},
+	{Label: "Plan hash", Value: fixture.PlanHash},
+	{Label: "hosts", Value: fixture.Host},
+	{Label: "run", Value: fixture.Message},
+}, Action: menu.Action{Verb: "Allow", Note: "runs the job"}}
+
+// A review taller than its room shows the rows from the top with the action below them, and the arrows bring every
+// row into view.
+func TestALongReviewScrollsThroughItsRows(t *testing.T) {
+	r := newReview(longReview).Fit(usualWidth, 4)
+
+	first := stripped(r.View(usualWidth, 4))
+	r, _ = press(r, up)
+	last := stripped(r.View(usualWidth, 4))
+
+	// Require the first rows and the action within the room, lined up with every row
+	if want := "  Job         " + fixture.Job + "\n  Commit      " + fixture.Commit + "\n\n❯ Allow       runs the job"; first != want {
+		t.Errorf("review =\n%s\nwant\n%s", first, want)
+	}
+	// Require the last row pointed at and in view
+	if !strings.HasPrefix(last, "  hosts") || !strings.Contains(last, "❯ run") {
+		t.Errorf("review after up =\n%s\nwant the last rows with run pointed at", last)
+	}
+	// Require Enter left off the hints on a row the user leaves as it is
+	if slices.ContainsFunc(r.Keys(), func(k key.Binding) bool { return k.Help().Desc == "edit" }) {
+		t.Errorf("keys = %v, want no edit on a fixed row", r.Keys())
 	}
 }

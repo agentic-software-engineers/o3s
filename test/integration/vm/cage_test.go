@@ -154,7 +154,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 	done := make(chan error, 1)
 	go func() {
 		done <- service.Serve(ctx, service.Options{
-			Files:     service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")},
+			Live:      service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, slog.New(slog.DiscardHandler)),
 			CA:        caFile,
 			Marker:    fixture.Marker,
 			Transport: v,

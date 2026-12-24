@@ -89,7 +89,7 @@
       },
       "keys": [
         {
-          "name": "example-age",
+          "name": "store",
           "decrypts": [
             "secrets/example.yaml"
           ]
@@ -164,7 +164,7 @@
       },
       "keys": [
         {
-          "name": "example-age",
+          "name": "store",
           "decrypts": [
             "secrets/example.yaml"
           ]
@@ -202,6 +202,25 @@
       "returns": [
         "deploy/state.json",
         "log"
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "name": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "kind": "ssh",
+      "destinations": [
+        "other.remote.example"
+      ]
+    },
+    {
+      "name": "work",
+      "kind": "ssh",
+      "destinations": [
+        "remote.example"
+      ],
+      "namespaces": [
+        "git"
       ]
     }
   ],

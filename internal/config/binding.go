@@ -28,9 +28,14 @@ var (
 	methodName = regexp.MustCompile(`^[A-Z]+(-[A-Z]+)*$`)
 	// pathGlob matches a path glob, which starts at the root and leaves the query and fragment out.
 	pathGlob = regexp.MustCompile(`^/[^?#\s]*$`)
+	// username matches the name a helper answers beside the marker, which a Basic credential keeps apart by a colon.
+	username = regexp.MustCompile(`^[^:\s]+$`)
 	// Helpers lists the credential helpers a binding may name.
 	Helpers = []string{"docker", "git", "npm", "pip"}
 )
+
+// DefaultUsername is the name the helpers answer beside the marker where a binding names none.
+const DefaultUsername = "o3s"
 
 // HeaderOf reads the header a site names, and reports whether the site places the secret in one header alone.
 func HeaderOf(site string) (string, bool) {
@@ -79,6 +84,10 @@ func validateBinding(host string, b Binding) error {
 		if !slices.Contains(Helpers, h) {
 			return fmt.Errorf("%w helper %q on %s, want %s", ErrInvalid, h, b.Name, strings.Join(Helpers, ", "))
 		}
+	}
+	// Require a username a Basic credential carries whole
+	if b.Username != "" && !username.MatchString(b.Username) {
+		return fmt.Errorf("%w username %q on %s, want a name without spaces or colons", ErrInvalid, b.Username, b.Name)
 	}
 	// Require an end time in the one shape the host process reads
 	if b.Expires != "" && !validEndTime(b.Expires) {

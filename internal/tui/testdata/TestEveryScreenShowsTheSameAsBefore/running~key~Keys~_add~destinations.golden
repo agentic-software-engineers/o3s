@@ -1,0 +1,24 @@
+
+~/o3s
+home / key / Bind a key
+
+Hosts
+The hosts it logs in to, as known_hosts lists them. Several, separated by
+spaces, or none.
+
+e.g. remote.example  remote.example:2222
+❯
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter confirm · esc back

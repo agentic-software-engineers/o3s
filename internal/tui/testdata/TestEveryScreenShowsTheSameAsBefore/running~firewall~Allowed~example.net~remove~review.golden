@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / example.net / Remove
+home / firewall / Allowed / example.net / Remove
 
 Remove example.net?
 The cage stops reaching the host.

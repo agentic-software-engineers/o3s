@@ -38,7 +38,7 @@
       "planFile": "deploy/example.plan",
       "apply": ["tool init", "tool apply deploy/example.plan"],
       "limits": { "time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256 },
-      "keys": [{ "name": "example-age", "decrypts": ["secrets/example.yaml"] }],
+      "keys": [{ "name": "store", "decrypts": ["secrets/example.yaml"] }],
       "secrets": [
         { "name": "EXAMPLE_TOKEN", "host": "api.example.com", "ports": [443], "inject": ["header:Authorization"], "methods": ["GET"], "phases": ["plan"] },
         { "name": "EXAMPLE_TOKEN", "host": "api.example.com", "ports": [443], "inject": ["header:Authorization"], "phases": ["apply"] }
@@ -46,6 +46,14 @@
       "plain": ["EXAMPLE_PASSPHRASE"],
       "hosts": [{ "name": "api.example.com", "ports": [443] }],
       "returns": ["deploy/state.json", "log"]
+    }
+  ],
+  "keys": [
+    {
+      "name": "work",
+      "kind": "ssh",
+      "destinations": ["remote.example"],
+      "namespaces": ["git"]
     }
   ],
   "stores": [

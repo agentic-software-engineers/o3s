@@ -1,0 +1,35 @@
+[!exec:ssh-agent] skip 'ssh-agent is out of reach'
+[!exec:ssh-keygen] skip 'ssh-keygen is out of reach'
+
+# Without an agent in the shell a key is turned away, pointing at one
+! exec o3s key add $KEY --sign $NAMESPACE
+stderr 'no SSH agent in this shell'
+
+# A key bound to nothing is a usage error
+useragent $KEY
+! exec o3s key add $KEY
+stderr 'bind work to a host with --host or a namespace with --sign'
+
+# A key the agent lacks is turned away
+! exec o3s key add $FINGERPRINT --sign $NAMESPACE
+stderr 'unknown key SHA256:.* in your SSH agent, list its keys with ssh-add -l'
+
+# A host whose key this machine never saw is turned away
+! exec o3s key add $KEY --host $SSH_HOST
+stderr 'no host key for remote.example in your known_hosts, connect once from this machine with ssh remote.example'
+! grep '"keys"' o3s.json
+
+# A key binds to a known host and to commit signing
+knownhost $SSH_HOST
+exec o3s key add $KEY --host $SSH_HOST --sign $NAMESPACE
+stdout '^Bound work: logs in to remote.example, signs in git$'
+stdout '^The host process picks the change up when it starts$'
+grep '"name": "work"' o3s.json
+
+# Binding the key again widens its destinations
+knownhost $OTHER_SSH_HOST
+exec o3s key add $KEY --host $OTHER_SSH_HOST
+stdout '^Widened work: logs in to other.remote.example and remote.example, signs in git$'
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}

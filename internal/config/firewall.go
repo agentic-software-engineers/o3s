@@ -124,8 +124,7 @@ func update(h Host, ch Change) (Host, []Diff) {
 		diffs = append(diffs, Diff{Field: "secrets", Old: strings.Join(secretNames(h.Secrets), ",")})
 		h.Secrets = nil
 	}
-	var bound []Diff
-	h, bound = bindAll(h, ch)
+	h, bound := bindAll(h, ch)
 	diffs = append(diffs, bound...)
 	// Open the host for good where the change asks, reporting the end time it takes off
 	if ch.ForGood && h.Expires != "" {
@@ -200,6 +199,11 @@ func rebind(b, ch Binding, withHost bool) (Binding, []Diff) {
 			diffs = append(diffs, Diff{Field: field + rule.name, Old: strings.Join(*rule.have, ","), New: strings.Join(rule.want, ",")})
 			*rule.have = rule.want
 		}
+	}
+	// Take a new username, reporting the one it replaces
+	if ch.Username != "" && ch.Username != b.Username {
+		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: ch.Username})
+		b.Username = ch.Username
 	}
 	// End the binding with its host where the change asks, reporting the end time it takes off
 	if withHost && b.Expires != "" {

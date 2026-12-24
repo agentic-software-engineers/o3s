@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -28,8 +29,10 @@ type Home struct {
 	// machine home.
 	OnMachine bool
 	// Now is the moment the menu reads the home at, which end times count from.
-	Now     time.Time
-	Hosts   []config.Host
+	Now   time.Time
+	Hosts []config.Host
+	// Keys are the keys the home binds, with what the host process knows of them.
+	Keys    []BoundKey
 	Secrets []Secret
 	Stores  []string
 	// Installed are the features the cage installs, in the order it installs them.
@@ -46,8 +49,10 @@ type Home struct {
 	// kernel.
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
-	Boots  bool
-	Lookup Lookup
+	Boots bool
+	// Approvals are what waits in the home's approval queue for the user's answer, and the latest answers.
+	Approvals []approval.Entry
+	Lookup    Lookup
 }
 
 // Installed is a feature the cage installs, with the tag it follows and the options it sets.
@@ -370,9 +375,11 @@ func Open(path ...string) Answers {
 func mainMenu(h Home) Question {
 	entries := []Option{
 		{Value: "init", Note: "make this folder a home"},
+		{Value: "approval", Note: "what waits for your answer · " + pendingCount(h.Approvals)},
 		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
+		{Value: "key", Note: fmt.Sprintf("Keys the home holds · %d bound", len(h.Keys))},
 		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
 		{Value: "secret", Note: "values the proxy injects · " + secretCounts(h.Secrets)},
 		{Value: "update", Note: "the cli, the stack and the features"},
@@ -388,15 +395,15 @@ func mainMenu(h Home) Question {
 	return q
 }
 
-// works reports whether a group works where the menu runs: init outside a home, the cage beside any home whose machine
-// runs it here, the secrets on this machine always, and every other group inside a home.
+// works reports whether a group works where the menu runs: init outside a home, the approvals and the cage beside any
+// home whose machine runs it here, the secrets on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
 	inVM := h.VM != ""
 	// Judge each group by where it acts
 	switch group {
 	case "init":
 		return !h.Exists && !inVM
-	case "cage":
+	case "approval", "cage":
 		return (h.Exists || inVM) && !h.OnMachine
 	case "secret":
 		return true
@@ -430,12 +437,16 @@ func next(h Home, a Answers) (Question, bool) {
 	switch a.get("do") {
 	case "init":
 		return initQuestion(h, a)
+	case "approval":
+		return approvalDialog(h, a)
 	case "cage":
 		return cageDialog(h, a)
 	case "feature":
 		return featureDialog(h, a)
 	case "firewall":
 		return firewallDialog(h, a)
+	case "key":
+		return keyDialog(h, a)
 	case "project":
 		return projectDialog(h, a)
 	case "secret":
@@ -466,12 +477,16 @@ func plan(h Home, a Answers) []Command {
 	switch a.get("do") {
 	case "init":
 		return initPlan(h, a)
+	case "approval":
+		return approvalPlan(a)
 	case "cage":
 		return cagePlan(h, a)
 	case "feature":
 		return featurePlan(h, a)
 	case "firewall":
 		return firewallPlan(h, a)
+	case "key":
+		return keyPlan(a)
 	case "project":
 		return projectPlan(h, a)
 	case "secret":

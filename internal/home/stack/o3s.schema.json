@@ -64,6 +64,43 @@
       "type": "array",
       "items": { "$ref": "#/$defs/job" }
     },
+    "keys": {
+      "description": "The keys the home holds. The cage's agent relays each signature of an SSH key to the user's agent on this machine, so the key stays outside the cage, and refuses every signature outside the key's destinations and namespaces. Each destination and namespace takes an open window, which o3s key open or an approval grants. An age key decrypts the home's secrets on this machine.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind"],
+        "if": { "properties": { "kind": { "const": "ssh" } } },
+        "then": { "anyOf": [{ "required": ["destinations"] }, { "required": ["namespaces"] }] },
+        "else": { "not": { "anyOf": [{ "required": ["destinations"] }, { "required": ["namespaces"] }] } },
+        "properties": {
+          "name": {
+            "description": "The key's name. An SSH key goes by its comment or its SHA256 fingerprint in the user's agent.",
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "description": "The key's kind: ssh for a key in the user's SSH agent the cage signs with, age for a key on this machine that decrypts the home's secrets.",
+            "enum": ["ssh", "age"]
+          },
+          "destinations": {
+            "description": "The hosts the key logs in to, each by the name this machine's known_hosts files list it under. A login counts for a destination whose host key there matches the one the cage's SSH client binds.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "namespaces": {
+            "description": "The signature namespaces the key signs in, git for commits and tags.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
     "ocsf": {
       "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
       "type": "boolean"
@@ -196,6 +233,12 @@
             "examples": ["/v4/**", "/v4/*/records"],
             "x-refused-examples": ["/v4/a**"]
           }
+        },
+        "username": {
+          "description": "The name the helpers answer beside the secret's marker, o3s where left out.",
+          "type": "string",
+          "pattern": "^[^:\\s]+$",
+          "examples": ["__token__"]
         }
       }
     },
@@ -264,7 +307,7 @@
                 "description": "The key's name on the host.",
                 "type": "string",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-                "examples": ["example-age"]
+                "examples": ["store"]
               }
             }
           }

@@ -1,0 +1,24 @@
+
+~/o3s
+…A256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ / Remove
+
+Remove SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ?
+The home stops using it. The key itself stays where it is.
+
+  Key            SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ
+  Destinations   none
+  Namespaces     git
+
+❯ Remove         takes the key off the home
+
+
+
+
+
+
+
+
+
+
+
+r remove · esc back

@@ -72,6 +72,11 @@ func (l *Live) OCSF() bool {
 	return l.latest().OCSF()
 }
 
+// Keys hands back the keys the latest snapshot binds.
+func (l *Live) Keys() []config.Key {
+	return l.latest().Keys()
+}
+
 // In hands back the live view of one phase, the policy that phase's proxy and DNS follow.
 func (l *Live) In(p config.Phase) Phase {
 	return Phase{live: l, phase: p}
@@ -94,7 +99,7 @@ func (v Phase) NameRule(name string) (string, bool) {
 	return v.live.latest().NameRule(v.phase, name)
 }
 
-// Secret hands back the secret of the entry the rule names in the phase in the latest snapshot.
-func (v Phase) Secret(rule string) (proxy.Secret, bool) {
-	return v.live.latest().Secret(v.phase, rule)
+// Secrets hands back the secrets the entry the rule names binds in the phase in the latest snapshot.
+func (v Phase) Secrets(rule string) []proxy.Secret {
+	return v.live.latest().Secrets(v.phase, rule)
 }

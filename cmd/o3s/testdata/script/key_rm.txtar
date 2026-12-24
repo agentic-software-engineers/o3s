@@ -1,0 +1,30 @@
+# Without a terminal or --yes, removing names the key and asks for --yes, the file left as it was
+! exec o3s key rm work
+stdout '^  - work, logs in to remote.example, signs in git$'
+stderr 'pass --yes to remove without a terminal'
+grep '"name": "work"' o3s.json
+
+# Removing a key takes it off the home
+exec o3s key rm work --yes
+stdout '^Removed work$'
+! grep '"name": "work"' o3s.json
+
+# An age key comes off the same way
+exec o3s key rm $AGE_KEY --yes
+stdout '^  - store, an age key$'
+stdout '^Removed store$'
+
+# A key the home binds nowhere is turned away
+! exec o3s key rm work --yes
+stderr 'unknown key work, list the keys with o3s key'
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [],
+  "keys": [
+    {"name": "store", "kind": "age"},
+    {"name": "work", "kind": "ssh", "destinations": ["remote.example"], "namespaces": ["git"]}
+  ]
+}

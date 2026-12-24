@@ -33,14 +33,14 @@ exec o3s firewall add ${THIRD_HOST} --for good
 stdout '^  ~ expires .+ -> none$'
 stdout '^Allowed '${THIRD_HOST@R}':443$'
 
-# A range with a secret and an end reads as one line, each part once
+# A range with a secret that ends reads as one line, each part once, the end on the secret and the host open for good
 exec o3s firewall add ${RANGE} --secret ${SECRET} --for 1h
-stdout '^Allowed '${RANGE@R}':443 \(every address in '${RANGE@R}'\), with '${SECRET@R}' in header, until .+$'
+stdout '^Allowed '${RANGE@R}':443 \(every address in '${RANGE@R}'\), with '${SECRET@R}' in the header, ends in 1h$'
 
 # A host past its end reads as expired, not as a time gone by
 cp expired.json o3s.json
 exec o3s firewall add ${SUBDOMAIN} --secret ${SECRET}
-stdout '^Allowed '${SUBDOMAIN@R}':443, with '${SECRET@R}' in header, expired$'
+stdout '^Allowed '${SUBDOMAIN@R}':443, with '${SECRET@R}' in the header, expired$'
 
 -- o3s.json --
 {

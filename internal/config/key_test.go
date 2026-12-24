@@ -1,0 +1,152 @@
+package config_test
+
+import (
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// A new key joins the home with its destinations and namespaces, and reports itself as new.
+func TestBindKeyAddsANewKey(t *testing.T) {
+	var c config.Config
+
+	added, err := c.BindKey(config.KeyBinding{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}})
+
+	// Stop when the key is turned away
+	if err != nil || !added {
+		t.Fatalf("BindKey() = %v, %v, want true, nil", added, err)
+	}
+	want := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
+	// Require the key bound as asked
+	if diff := cmp.Diff(want, c.Keys); diff != "" {
+		t.Errorf("keys (-want +got):\n%s", diff)
+	}
+}
+
+// Binding a known key again widens its destinations and namespaces, each listed once and sorted.
+func TestBindKeyWidensAKnownKey(t *testing.T) {
+	c := config.Config{Keys: []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}}}}
+
+	added, err := c.BindKey(config.KeyBinding{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost, fixture.OtherSSHHost}, Namespaces: []string{fixture.Namespace}})
+
+	// Stop when the binding is turned away
+	if err != nil || added {
+		t.Fatalf("BindKey() = %v, %v, want false, nil", added, err)
+	}
+	want := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.OtherSSHHost, fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
+	// Require the wider binding
+	if diff := cmp.Diff(want, c.Keys); diff != "" {
+		t.Errorf("keys (-want +got):\n%s", diff)
+	}
+}
+
+// A binding that names no key, binds the key to nothing, or names a destination or namespace in another form is
+// turned away and leaves the keys as they were.
+func TestBindKeyTurnsAwayABrokenBinding(t *testing.T) {
+	cases := map[string]config.KeyBinding{
+		"no name":                {Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}},
+		"no kind":                {Name: fixture.Key, Destinations: []string{fixture.SSHHost}},
+		"another kind":           {Name: fixture.Key, Kind: "gpg", Destinations: []string{fixture.SSHHost}},
+		"bound to nothing":       {Name: fixture.Key, Kind: config.KeySSH},
+		"an age key with a host": {Name: fixture.AgeKey, Kind: config.KeyAge, Destinations: []string{fixture.SSHHost}},
+		"an age key that signs":  {Name: fixture.AgeKey, Kind: config.KeyAge, Namespaces: []string{fixture.Namespace}},
+		"a wildcard":             {Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.OtherWildcard}},
+		"a port past range":      {Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost + ":70000"}},
+		"an uppercase host":      {Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{"Remote.example"}},
+		"a namespace w/ space":   {Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{"git commits"}},
+		"an empty namespace":     {Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{""}},
+	}
+	// Check every broken binding
+	for name, b := range cases {
+		var c config.Config
+
+		_, err := c.BindKey(b)
+
+		// Require the error that marks a broken rule and no key bound
+		if !errors.Is(err, config.ErrInvalid) || len(c.Keys) != 0 {
+			t.Errorf("%s: BindKey() = %v, keys %v, want ErrInvalid and none", name, err, c.Keys)
+		}
+	}
+}
+
+// An age key joins the home by its name alone.
+func TestBindKeyAddsAnAgeKey(t *testing.T) {
+	var c config.Config
+
+	added, err := c.BindKey(config.KeyBinding{Name: fixture.AgeKey, Kind: config.KeyAge})
+
+	want := []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}}
+	// Require the age key bound as asked
+	if err != nil || !added || !cmp.Equal(want, c.Keys) {
+		t.Errorf("BindKey() = %v, %v, keys %v, want true, nil and %v", added, err, c.Keys, want)
+	}
+}
+
+// A binding of another kind than the key the home holds under the name is turned away and leaves the key as it was.
+func TestBindKeyKeepsAKeyToItsKind(t *testing.T) {
+	keys := []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}, {Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}
+	cases := map[string]config.KeyBinding{
+		"a host for an age key":   {Name: fixture.AgeKey, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}},
+		"an ssh key bound as age": {Name: fixture.Key, Kind: config.KeyAge},
+	}
+	// Check every binding of the other kind
+	for name, b := range cases {
+		c := config.Config{Keys: slices.Clone(keys)}
+
+		_, err := c.BindKey(b)
+
+		// Require the error that marks a broken rule and the keys as they were
+		if !errors.Is(err, config.ErrInvalid) || !cmp.Equal(keys, c.Keys) {
+			t.Errorf("%s: BindKey() = %v, keys %v, want ErrInvalid and %v", name, err, c.Keys, keys)
+		}
+	}
+}
+
+// A destination takes a host, an address, or either with its port.
+func TestCheckDestinationTakesAHostWithItsPort(t *testing.T) {
+	// Check every form a destination takes
+	for _, d := range []string{fixture.SSHHost, fixture.SSHHost + ":2222", fixture.Address, "[" + fixture.Address + "]:2222", "::1"} {
+		err := config.CheckDestination(d)
+
+		// Report a form turned away
+		if err != nil {
+			t.Errorf("CheckDestination(%q) = %v, want nil", d, err)
+		}
+	}
+}
+
+// Unbinding a key takes it off the home, and an unknown key is turned away.
+func TestUnbindKeyTakesTheKeyOff(t *testing.T) {
+	c := config.Config{Keys: []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}, {Name: fixture.Fingerprint, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}}}}
+
+	err := c.UnbindKey(fixture.Key)
+	again := c.UnbindKey(fixture.Key)
+
+	// Require the other key alone to stay, and the second unbind turned away
+	if err != nil || !errors.Is(again, config.ErrUnknownKey) || len(c.Keys) != 1 || c.Keys[0].Name != fixture.Fingerprint {
+		t.Errorf("UnbindKey() = %v, then %v, keys %v, want nil, ErrUnknownKey and the other key", err, again, c.Keys)
+	}
+}
+
+// A settings file that lists a key twice, a key bound to nothing, or a key without its kind is malformed.
+func TestParseTurnsAwayABrokenKey(t *testing.T) {
+	cases := map[string]string{
+		"listed twice":     `{"hosts":[],"stores":[],"keys":[{"name":"` + fixture.Key + `","kind":"ssh","namespaces":["git"]},{"name":"` + fixture.Key + `","kind":"ssh","namespaces":["git"]}]}`,
+		"bound to nothing": `{"hosts":[],"stores":[],"keys":[{"name":"` + fixture.Key + `","kind":"ssh"}]}`,
+		"without a kind":   `{"hosts":[],"stores":[],"keys":[{"name":"` + fixture.Key + `","namespaces":["git"]}]}`,
+	}
+	// Check every broken file
+	for name, data := range cases {
+		_, err := config.Parse([]byte(data))
+
+		// Require the error that marks a broken entry
+		if !errors.Is(err, config.ErrMalformed) {
+			t.Errorf("%s: Parse() = %v, want ErrMalformed", name, err)
+		}
+	}
+}

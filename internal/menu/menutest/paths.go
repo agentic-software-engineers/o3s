@@ -34,6 +34,9 @@ var typed = map[string][]string{
 	"name":       {fixture.NewSecret},
 	"store":      {fixture.AbsentStore},
 	"repos":      {fixture.HostedRepo},
+	// A key's name and the host it logs in to
+	"keyName":      {fixture.Key},
+	"destinations": {fixture.SSHHost},
 }
 
 // Walk follows the menu on a home from the main menu until it covers every answer of every question at least once,

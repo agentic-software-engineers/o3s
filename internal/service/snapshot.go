@@ -23,6 +23,7 @@ type Files struct {
 // Snapshot is one consistent read of the allowlist and the secrets.
 type Snapshot struct {
 	hosts []config.Host
+	keys  []config.Key
 	store secrets.Store
 	ocsf  bool
 }
@@ -37,7 +38,7 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 		log.Error("allowlist unreadable, refusing every host", "err", err)
 		return s
 	}
-	s.hosts, s.ocsf = c.Hosts, c.OCSF
+	s.hosts, s.keys, s.ocsf = c.Hosts, c.Keys, c.OCSF
 	store, err := secrets.Load(f.Secrets)
 	// Send every secret empty while the secrets fail to read
 	if err != nil {
@@ -70,22 +71,34 @@ func (s *Snapshot) NameRule(p config.Phase, name string) (string, bool) {
 	return s.open(p, time.Now()).NameRule(p, name)
 }
 
-// Secret hands back the secret of the phase's open entry the rule names, the entry that lets a host through, with the
-// sites the entry names, or the header while it leaves them empty.
-func (s *Snapshot) Secret(p config.Phase, rule string) (proxy.Secret, bool) {
-	h, ok := s.open(p, time.Now()).Find(rule)
-	// Carry a host sealed while its entry lacks a secret
-	if !ok || len(h.Secrets) == 0 {
-		return proxy.Secret{}, false
+// Secrets hands back the secrets the phase's open entry the rule names binds, the entry that lets a host through, each
+// with the sites it names, or the header while it leaves them empty, and with its rules. A binding whose end has come
+// stays out.
+func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
+	now := time.Now()
+	h, _ := s.open(p, now).Find(rule)
+	var out []proxy.Secret
+	// Hand over every binding the entry holds while it lasts
+	for _, b := range h.Secrets {
+		// Leave out a binding whose end has come
+		if b.Expired(now) {
+			continue
+		}
+		until, _ := time.Parse(config.EndTimeLayout, b.Expires)
+		value, _ := s.store.Value(b.Name)
+		sites := b.Inject
+		// Swap the secret into the header while the binding leaves its sites empty
+		if len(sites) == 0 {
+			sites = []string{proxy.Header}
+		}
+		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Until: until})
 	}
-	b := h.Secrets[0]
-	value, _ := s.store.Value(b.Name)
-	sites := b.Inject
-	// Swap the secret into the header while the entry leaves its sites empty
-	if len(sites) == 0 {
-		sites = []string{proxy.Header}
-	}
-	return proxy.Secret{Name: b.Name, Value: value, Sites: sites}, true
+	return out
+}
+
+// Keys hands back the keys the home binds.
+func (s *Snapshot) Keys() []config.Key {
+	return s.keys
 }
 
 // OCSF reports whether the home's settings ask for every decision as an OCSF event in the audit file.

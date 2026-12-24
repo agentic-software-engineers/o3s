@@ -33,11 +33,16 @@ func newRoot(s Streams) *cobra.Command {
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
-	// Turn away a change to the files of a home whose host owns them
+	// Turn away a change to the files of a home whose host owns them, and tell the host process of the shell's agent
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
-		return ownedByHost(cmd)
+		// Hand back a change the host owns
+		if err := ownedByHost(cmd); err != nil {
+			return err
+		}
+		reportAgent(cmd.Context())
+		return nil
 	}
-	root.AddCommand(newInit(), newList(), newHome(), newFirewall(), newJob(), newSecret(), newFeature(), newProject(), newCage(),
+	root.AddCommand(newInit(), newList(), newHome(), newApproval(), newFirewall(), newJob(), newKey(), newSecret(), newFeature(), newProject(), newCage(),
 		edits(newUpdate()), newAutostart(), newHost(), newSSHProxy(), newVZRun())
 	return root
 }

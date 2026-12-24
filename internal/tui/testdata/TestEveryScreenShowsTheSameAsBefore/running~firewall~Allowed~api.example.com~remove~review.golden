@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / api.example.com / Remove
+home / firewall / Allowed / api.example.com / Remove
 
 Remove api.example.com?
 The cage stops reaching the host.

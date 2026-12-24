@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 // The sites of a request a host may carry its secret in.
@@ -24,14 +25,20 @@ const (
 	Cert = "cert"
 )
 
-// Secret is the value a host carries, its name and the sites it carries it in.
+// Secret is a value a host binds, its name, the sites it carries it in and the rules a request that carries it keeps to.
 type Secret struct {
 	// Name names the secret, which a record of its use carries in place of the value.
 	Name string
 	// Value is the real secret, empty while it waits to be filled in.
 	Value string
-	// Sites are where in a request the host takes the secret.
+	// Sites are where in a request the host takes the secret, a header by its name as header:<name>.
 	Sites []string
+	// Methods are the methods a request that carries the secret may use, every method where empty.
+	Methods []string
+	// Paths are the path globs a request that carries the secret may reach, every path where empty.
+	Paths []string
+	// Until is when the binding ends, zero for one that ends with its host.
+	Until time.Time
 }
 
 // maxSwapBody is the largest body the proxy reads whole to swap a secret into.
@@ -60,16 +67,18 @@ func swap(r *http.Request, sites, pairs []string) ([]string, error) {
 	// Look in every site given
 	for _, site := range sites {
 		// Swap the markers in the site's own way
-		switch site {
-		case Header:
-			swapped = append(swapped, swapHeaders(r.Header, markers, rep)...)
-		case Query:
+		switch named, one := strings.CutPrefix(site, Header+":"); {
+		case one:
+			swapped = append(swapped, swapHeaders(r.Header, named, markers, rep)...)
+		case site == Header:
+			swapped = append(swapped, swapHeaders(r.Header, "", markers, rep)...)
+		case site == Query:
 			// Note the query where it holds a marker
 			if containsAny(r.URL.RawQuery, markers) {
 				r.URL.RawQuery = strings.NewReplacer(escaped(pairs)...).Replace(r.URL.RawQuery)
 				swapped = append(swapped, Query)
 			}
-		case Body:
+		case site == Body:
 			found, err := swapBody(r, markers, rep)
 			// Hand back a body too large to swap in
 			if err != nil {
@@ -109,12 +118,17 @@ func containsAny(s string, markers []string) bool {
 	return slices.ContainsFunc(markers, func(m string) bool { return strings.Contains(s, m) })
 }
 
-// swapHeaders swaps the markers in every header value, in the clear or inside a Basic credential, and hands back the
-// names of the headers it swapped one in, in lower case and in order.
-func swapHeaders(h http.Header, markers []string, rep *strings.Replacer) []string {
+// swapHeaders swaps the markers in every value of the header the name gives, in any case, or of every header where the
+// name is empty, in the clear or inside a Basic credential, and hands back the names of the headers it swapped one in,
+// in lower case and in order.
+func swapHeaders(h http.Header, only string, markers []string, rep *strings.Replacer) []string {
 	var names []string
 	// Look at every value of every header
 	for name, vs := range h {
+		// Pass over a header other than the one named
+		if only != "" && !strings.EqualFold(name, only) {
+			continue
+		}
 		// Swap each value on its own
 		for i, v := range vs {
 			vs[i] = swapHeader(v, markers, rep)
@@ -134,18 +148,74 @@ func swapHeader(v string, markers []string, rep *strings.Replacer) string {
 	if containsAny(v, markers) {
 		return rep.Replace(v)
 	}
-	scheme, blob, ok := strings.Cut(strings.TrimSpace(v), " ")
-	// Leave every other scheme as sent
-	if !ok || !strings.EqualFold(scheme, "basic") {
+	scheme, raw, ok := basicCredential(v)
+	// Leave a value as sent when it holds no Basic credential with a marker
+	if !ok || !containsAny(raw, markers) {
 		return v
+	}
+	return scheme + " " + base64.StdEncoding.EncodeToString([]byte(rep.Replace(raw)))
+}
+
+// basicCredential reads a header value as a Basic credential, handing back its scheme as written and its decoded form,
+// and reports whether it is one.
+func basicCredential(v string) (string, string, bool) {
+	scheme, blob, ok := strings.Cut(strings.TrimSpace(v), " ")
+	// Pass over every other scheme
+	if !ok || !strings.EqualFold(scheme, "basic") {
+		return "", "", false
 	}
 	blob = strings.TrimSpace(blob)
 	raw, err := base64.StdEncoding.DecodeString(blob + strings.Repeat("=", (4-len(blob)%4)%4))
-	// Leave a credential as sent when its decoded form lacks every marker
-	if err != nil || !containsAny(string(raw), markers) {
-		return v
+	return scheme, string(raw), err == nil
+}
+
+// holds reports whether one of the sites of a request holds one of the markers, a header in the clear or inside a
+// Basic credential, reading the body whole where a site names it.
+func holds(r *http.Request, sites, markers []string) (bool, error) {
+	// Look in every site given
+	for _, site := range sites {
+		var found bool
+		var err error
+		// Look for the markers in the site's own way
+		switch named, one := strings.CutPrefix(site, Header+":"); {
+		case one:
+			found = headersHold(r.Header, named, markers)
+		case site == Header:
+			found = headersHold(r.Header, "", markers)
+		case site == Query:
+			found = containsAny(r.URL.RawQuery, markers)
+		case site == Body:
+			found, err = swapBody(r, markers, strings.NewReplacer())
+		}
+		// Report the first site that holds a marker, or a body too large to read
+		if found || err != nil {
+			return found, err
+		}
 	}
-	return scheme + " " + base64.StdEncoding.EncodeToString([]byte(rep.Replace(string(raw))))
+	return false, nil
+}
+
+// headersHold reports whether a value of the header the name gives, in any case, or of any header where the name is
+// empty, holds one of the markers in the clear or inside a Basic credential.
+func headersHold(h http.Header, only string, markers []string) bool {
+	// Look at every value of every header
+	for name, vs := range h {
+		// Pass over a header other than the one named
+		if only != "" && !strings.EqualFold(name, only) {
+			continue
+		}
+		// Report a value that holds a marker
+		if slices.ContainsFunc(vs, func(v string) bool { return headerHolds(v, markers) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// headerHolds reports whether one header value holds one of the markers, in the clear or inside a Basic credential.
+func headerHolds(v string, markers []string) bool {
+	_, raw, basic := basicCredential(v)
+	return containsAny(v, markers) || basic && containsAny(raw, markers)
 }
 
 // swapBody reads the body whole and swaps the markers in it, and reports whether the body held one.

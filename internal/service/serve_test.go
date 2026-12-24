@@ -118,6 +118,7 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 			Build:     relay.Unix{Dir: buildDir},
 			Log:       h.logger(),
 			Audit:     rec,
+			Agent:     func(_ context.Context, c net.Conn) { _, _ = c.Write([]byte(fixture.Reply)) },
 			Resolver:  resolver{},
 			Roots:     upstreamRoots,
 			Upstream:  nameservers{},
@@ -155,6 +156,21 @@ func dialing(t *testing.T, u relay.Unix, s relay.Service) net.Conn {
 	}
 	t.Cleanup(func() { _ = c.Close() })
 	return c
+}
+
+// The cage reaches its SSH agent on a socket of its own, and the builds reach none.
+func TestServeGivesTheCageItsAgentAlone(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	run, build, _ := servingBoth(t, homeWith(t, nil), upstream)
+
+	got, err := io.ReadAll(dialing(t, run, relay.Agent))
+	_, buildErr := build.Dial(t.Context(), relay.Agent)
+
+	// Require the cage's agent to answer and the builds to find none
+	if err != nil || string(got) != fixture.Reply || buildErr == nil {
+		t.Errorf("cage's agent = %q, %v, builds' agent = %v, want %q and none", got, err, buildErr, fixture.Reply)
+	}
 }
 
 // The cage's request through the proxy socket reaches its host with the host's secret in place of the marker.

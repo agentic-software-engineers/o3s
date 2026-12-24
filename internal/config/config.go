@@ -60,6 +60,8 @@ type Config struct {
 	Isolation string `json:"isolation,omitempty"`
 	// Jobs are the policies of the jobs the cage may ask the host to run.
 	Jobs []Job `json:"jobs,omitempty"`
+	// Keys are the keys in the user's SSH agent the cage may sign with, each bound to its destinations and namespaces.
+	Keys []Key `json:"keys,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
 	OCSF bool `json:"ocsf,omitempty"`
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
@@ -149,6 +151,8 @@ type Binding struct {
 	Paths []string `json:"paths,omitempty"`
 	// Helper lists the credential helpers that hand the secret's marker to the tools in the cage.
 	Helper []string `json:"helper,omitempty"`
+	// Username is the name the helpers answer beside the marker, o3s where it is empty.
+	Username string `json:"username,omitempty"`
 	// Expires is when the binding ends, in UTC with whole seconds, and empty for a binding that ends with its host.
 	Expires string `json:"expires,omitempty"`
 }
@@ -360,6 +364,19 @@ func (c Config) check() error {
 			return fmt.Errorf("store %q is empty or listed twice", s.ID)
 		}
 		stores[s.ID] = true
+	}
+	keys := map[string]bool{}
+	// Check every key
+	for _, k := range c.Keys {
+		// Name a key that breaks a rule of its fields
+		if err := checkKey(k); err != nil {
+			return err
+		}
+		// Name a key listed twice
+		if keys[k.Name] {
+			return fmt.Errorf("key %s is listed twice", k.Name)
+		}
+		keys[k.Name] = true
 	}
 	hosts := map[string]bool{}
 	// Check every host

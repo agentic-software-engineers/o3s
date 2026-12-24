@@ -245,6 +245,8 @@ const (
 	ApprovalID = "1"
 	// OtherApprovalID is the ID the queue gives its second entry.
 	OtherApprovalID = "2"
+	// ThirdApprovalID is the ID the queue gives its third entry.
+	ThirdApprovalID = "3"
 	// Key is a key in the user's SSH agent, by its comment.
 	Key = "work"
 	// Namespace is the signature namespace commit signing signs in.
@@ -279,8 +281,6 @@ const (
 	JobMemory = "1GiB"
 	// JobPIDs is how many processes a job may hold at once.
 	JobPIDs = 256
-	// AgeKey is a key on the host a job decrypts with, by its name.
-	AgeKey = "example-age"
 	// KeyKind is the kind of AgeKey.
 	KeyKind = "age"
 	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
@@ -295,6 +295,20 @@ const (
 	SecretValueLines = "s3cr3t\nsecond line"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
+)
+
+// The keys the cage's agent signs with, and where.
+const (
+	// Fingerprint is a key in the user's SSH agent, by its SHA256 fingerprint.
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
+	// OtherSSHHost is a second host a key logs in to over SSH.
+	OtherSSHHost = "other.remote.example"
+	// SSHUser is the user a key logs in as.
+	SSHUser = "git"
+	// AgeKey is a key the home holds on this machine to decrypt with, by its name.
+	AgeKey = "store"
+	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
+	OtherNamespace = "file"
 )
 
 // The rules a secret's binding carries.
@@ -323,6 +337,8 @@ const (
 	Helper = "git"
 	// OtherHelper is a second credential helper.
 	OtherHelper = "docker"
+	// HelperUser is a name a helper answers beside the marker.
+	HelperUser = "__token__"
 	// UnknownHelper is a helper o3s lacks.
 	UnknownHelper = "shell"
 )
@@ -594,6 +610,7 @@ func Env() map[string]string {
 		"MARKER":                     Marker,
 		"APPROVAL_ID":                ApprovalID,
 		"OTHER_APPROVAL_ID":          OtherApprovalID,
+		"THIRD_APPROVAL_ID":          ThirdApprovalID,
 		"KEY":                        Key,
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
@@ -617,6 +634,10 @@ func Env() map[string]string {
 		"INI_SECRETS_FILE":           IniSecretsFile,
 		"SECRET_VALUE_LINES":         SecretValueLines,
 		"PLAIN_NAME":                 PlainName,
+		"FINGERPRINT":                Fingerprint,
+		"OTHER_SSH_HOST":             OtherSSHHost,
+		"SSH_USER":                   SSHUser,
+		"OTHER_NAMESPACE":            OtherNamespace,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
@@ -630,6 +651,7 @@ func Env() map[string]string {
 		"HELPER":                     Helper,
 		"OTHER_HELPER":               OtherHelper,
 		"UNKNOWN_HELPER":             UnknownHelper,
+		"HELPER_USER":                HelperUser,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
