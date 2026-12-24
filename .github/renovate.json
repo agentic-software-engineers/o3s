@@ -18,6 +18,19 @@
       "versioningTemplate": "docker"
     },
     {
+      "description": "SOPS release the host runs, pinned by version, each download checked against the checksums the release publishes.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^internal/sops/sops\\.env$/"
+      ],
+      "matchStrings": [
+        "SOPS_VERSION=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "getsops/sops",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
       "description": "Commits of other repositories that a workflow checks out, pinned by hash with the branch they follow in the comment, which Renovate moves to the branch's newest commit.",
       "customType": "regex",
       "managerFilePatterns": [
