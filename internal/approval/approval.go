@@ -24,6 +24,19 @@ const (
 	KindWindow Kind = "window"
 )
 
+// By names how an entry settled.
+type By string
+
+// The ways an entry settles, sorted by their word.
+const (
+	// ByCancel is an entry denied once its producer stopped waiting.
+	ByCancel By = "cancel"
+	// ByTimeout is an entry denied once its timeout passed unanswered.
+	ByTimeout By = "timeout"
+	// ByUser is an entry the user allowed or denied.
+	ByUser By = "user"
+)
+
 // ErrInvalid reports a request that names too little, or more than one kind, to file.
 var ErrInvalid = errors.New("invalid approval request")
 
@@ -130,6 +143,8 @@ type Entry struct {
 	Answered time.Time
 	// State is pending while the entry waits, then allowed, denied, or ended once an allowed span has run out.
 	State status.Word
+	// By names how the entry settled, empty while it waits.
+	By By
 }
 
 // Until is when an allowed entry's span runs out, zero for an entry the user has yet to allow.
@@ -160,6 +175,7 @@ type entryJSON struct {
 	Answered time.Time   `json:"answered,omitzero"`
 	Until    time.Time   `json:"until,omitzero"`
 	State    status.Word `json:"state"`
+	By       By          `json:"by,omitempty"`
 	Window   *Window     `json:"window,omitempty"`
 	Job      *Job        `json:"job,omitempty"`
 }
@@ -168,7 +184,7 @@ type entryJSON struct {
 func (e Entry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(entryJSON{
 		ID: e.ID, Kind: e.Kind(), Opens: e.Opens(), For: e.For.String(), Asked: e.Asked, Answered: e.Answered,
-		Until: e.Until(), State: e.State, Window: e.Window, Job: e.Job,
+		Until: e.Until(), State: e.State, By: e.By, Window: e.Window, Job: e.Job,
 	})
 }
 
@@ -184,13 +200,14 @@ func (e *Entry) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return fmt.Errorf("entry %s: %w", j.ID, err)
 	}
-	*e = Entry{Window: j.Window, Job: j.Job, For: span, ID: j.ID, Asked: j.Asked, Answered: j.Answered, State: j.State}
+	*e = Entry{Window: j.Window, Job: j.Job, For: span, ID: j.ID, Asked: j.Asked, Answered: j.Answered, State: j.State, By: j.By}
 	return nil
 }
 
 // Asker files a request in the queue and waits for the user's answer. Ask hands back the entry once it is allowed or
-// denied. An entry the user leaves unanswered until the timeout is denied, and an entry whose context ends first is
-// denied too, with the context's error. A request that fails Validate is filed nowhere.
+// denied, its By naming how it settled. An entry the user leaves unanswered until the timeout is denied by the
+// timeout, and an entry whose context ends first is denied by the cancel, with the context's error. A request that
+// fails Validate, or a timeout of zero or below, is filed nowhere and hands back ErrInvalid.
 type Asker interface {
 	Ask(ctx context.Context, r Request, timeout time.Duration) (Entry, error)
 }

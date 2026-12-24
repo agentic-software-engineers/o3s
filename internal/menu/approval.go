@@ -165,7 +165,12 @@ func approvalFacts(e approval.Entry) []Fact {
 	for _, r := range entryRows(e) {
 		facts = append(facts, Fact{Label: r.Label, Value: r.Value})
 	}
-	return append(facts, Fact{Label: "For", Value: spoken(e.For)}, Fact{Label: "Asked", Value: e.Asked.Local().Format(time.DateTime)}, Fact{Label: "State", State: e.State})
+	facts = append(facts, Fact{Label: "For", Value: spoken(e.For)}, Fact{Label: "Asked", Value: e.Asked.Local().Format(time.DateTime)}, Fact{Label: "State", State: e.State})
+	// Name how a settled entry settled
+	if e.By != "" {
+		facts = append(facts, Fact{Label: "By", Value: string(e.By)})
+	}
+	return facts
 }
 
 // chosenSpan is the span the user picked or typed for a window, and empty where they kept the one it asked for.

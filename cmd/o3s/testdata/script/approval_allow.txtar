@@ -28,6 +28,12 @@ waitgrep '^'${THIRD_APPROVAL_ID}' allowed 1h30m0s$' answers.log
 stderr 'approval already answered: '${APPROVAL_ID}' is allowed'
 ! exec o3s approval allow ${APPROVAL_ID} --for soon
 stderr 'invalid duration "soon"'
+! exec o3s approval allow ${APPROVAL_ID} --for -1h
+stderr 'invalid duration "-1h"'
+
+# --json names who settled each entry
+exec o3s approval --json
+stdout '"by": "user"'
 
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
