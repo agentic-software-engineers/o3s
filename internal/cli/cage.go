@@ -476,10 +476,16 @@ func (c cage) exec(args ...string) []string {
 
 // run runs a command inside the cage, its stderr on stderr, and hands back its stdout and exit code.
 func (c cage) run(cmd *cobra.Command, args ...string) (string, int, error) {
+	return c.pipe(cmd, nil, args...)
+}
+
+// pipe runs a command inside the cage with its stdin from a reader, its stderr on stderr, and hands back its stdout and
+// exit code.
+func (c cage) pipe(cmd *cobra.Command, stdin io.Reader, args ...string) (string, int, error) {
 	line := c.exec(args...)
 	run := exec.CommandContext(cmd.Context(), line[0], line[1:]...) //nolint:gosec // o3s runs the devcontainer CLI it found, with the commands it builds itself
 	var out bytes.Buffer
-	run.Stdout, run.Stderr = &out, cmd.ErrOrStderr()
+	run.Stdin, run.Stdout, run.Stderr = stdin, &out, cmd.ErrOrStderr()
 	err := run.Run()
 	// Hand back the exit code of a command that ran and failed
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {

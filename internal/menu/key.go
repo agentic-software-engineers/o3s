@@ -28,6 +28,8 @@ type BoundKey struct {
 	Agent status.Word
 	// Open are the key's windows open now.
 	Open []KeyWindow
+	// Recipient is what files encrypt to for an age key, which shows in its agent's place.
+	Recipient string
 }
 
 // KeyWindow is a key's window open toward a destination or in a namespace until its end.
@@ -44,7 +46,7 @@ var KeyHeader = []string{"NAME", "KIND", "AGENT", "DESTINATIONS", "NAMESPACES", 
 func KeyRow(k BoundKey, now time.Time) []Cell {
 	return []Cell{
 		{Value: string(k.Kind)},
-		{State: k.Agent},
+		agentCell(k),
 		{Value: words.Or(strings.Join(k.Destinations, ", "), none)},
 		{Value: words.Or(strings.Join(k.Namespaces, ", "), none)},
 		{Value: words.Or(openWindows(k.Open, now), none)},
@@ -63,7 +65,7 @@ func openWindows(open []KeyWindow, now time.Time) string {
 
 // keyView shows the keys the home holds, each with its kind, agent, destinations, namespaces and open windows.
 func keyView(h Home) Question {
-	t := Tab{Name: "Keys", About: "Keys the home holds. They stay on this machine.", Header: KeyHeader, Options: []Option{{Value: add, Label: "+ Bind a key…"}}}
+	t := Tab{Name: "Keys", About: "Keys the home holds. They stay on this machine.", Header: KeyHeader, Options: []Option{{Value: add, Label: "+ Bind a key…"}, ageKeyOption}}
 	// Show every key with its state and its windows
 	for _, k := range h.Keys {
 		t.Options = append(t.Options, Option{Value: k.Name, Columns: KeyRow(k, h.Now)})
@@ -86,12 +88,16 @@ func keyDialog(h Home, a Answers) (Question, bool) {
 	if picked[0] == add {
 		return bindKeyDialog(a)
 	}
+	// Ask the new age key's name
+	if picked[0] == addAge {
+		return ageKeyDialog(a)
+	}
 	k, _ := findKey(h, picked[0])
 	// Show the key's facts and what the user can do with it
 	if !a.has("action") {
 		facts := []Fact{
 			{Label: "Kind", Value: string(k.Kind)},
-			{Label: "Agent", State: k.Agent},
+			agentFact(k),
 			{Label: "Destinations", Value: words.Or(strings.Join(k.Destinations, ", "), none)},
 			{Label: "Namespaces", Value: words.Or(strings.Join(k.Namespaces, ", "), none)},
 			{Label: "Open", Value: words.Or(openWindows(k.Open, h.Now), none)},
@@ -191,6 +197,10 @@ func keyPlan(a Answers) []Command {
 			args = append(args, "--sign", commitSigning)
 		}
 		return []Command{{Args: args}}
+	}
+	// Make the new age key once the user takes the review
+	if picked[0] == addAge {
+		return ageKeyPlan(a)
 	}
 	// Follow what the user chose for the key
 	switch a.get("action") {

@@ -9,8 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"filippo.io/age"
 
@@ -58,7 +56,7 @@ func Create(dir, name string) (Key, error) {
 		return Key{}, fmt.Errorf("%w key name %q, want lowercase words joined by dashes", ErrInvalid, name)
 	}
 	file := Path(dir, name)
-	// Turn away a name the folder holds already, so a key never gets replaced
+	// Turn away a name the folder holds already, so every key stays as it was made
 	if _, err := os.Lstat(file); err == nil {
 		return Key{}, fmt.Errorf("%w: %s", ErrExists, name)
 	}
@@ -93,39 +91,9 @@ func Load(dir, name string) (Key, error) {
 		return Key{}, fmt.Errorf("%w key file %s", ErrInvalid, Path(dir, name))
 	}
 	id, ok := ids[0].(*age.HybridIdentity)
-	// Turn away a key of a kind o3s never makes
+	// Turn away a key of a kind apart from the post-quantum keys o3s makes
 	if !ok {
 		return Key{}, fmt.Errorf("%w key file %s", ErrInvalid, Path(dir, name))
 	}
 	return Key{Name: name, Recipient: id.Recipient().String()}, nil
-}
-
-// List reads every key of a folder in the order of their names, and none for a folder yet to exist.
-func List(dir string) ([]Key, error) {
-	entries, err := os.ReadDir(dir)
-	// Start empty where the folder is yet to exist
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	// Hand back a folder that fails to read
-	if err != nil {
-		return nil, err
-	}
-	var keys []Key
-	// Read every key file
-	for _, e := range entries {
-		name, ok := strings.CutSuffix(e.Name(), suffix)
-		// Skip anything but a key file
-		if !ok || e.IsDir() {
-			continue
-		}
-		k, err := Load(dir, name)
-		// Hand back a key file that fails to read
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, k)
-	}
-	slices.SortFunc(keys, func(a, b Key) int { return strings.Compare(a.Name, b.Name) })
-	return keys, nil
 }
