@@ -66,10 +66,10 @@ func fields(t *testing.T, body []byte) map[string]any {
 	return m
 }
 
-// aGrant signs in once and hands back the access and refresh stand-ins the cage holds.
-func aGrant(t *testing.T, k *grants.Keep, life int) (string, string) {
+// aGrant signs in once, for an hour, and hands back the access and refresh stand-ins the cage holds.
+func aGrant(t *testing.T, k *grants.Keep) (string, string) {
 	t.Helper()
-	out, err := k.Grant(fixture.SignIn, grants.Exchange{ClientID: fixture.Feature}, anAnswer(fixture.SignedToken, fixture.PrefixedToken, life))
+	out, err := k.Grant(fixture.SignIn, grants.Exchange{ClientID: fixture.Feature}, anAnswer(fixture.SignedToken, fixture.PrefixedToken, 3600))
 	// Stop when the grant fails
 	if err != nil {
 		t.Fatalf("Setup: Grant() = %v", err)
@@ -100,7 +100,7 @@ func TestGrantHandsBackStandInsShapedLikeTheTokens(t *testing.T) {
 // A grant's file stays open to its owner alone and holds the grant for the next process.
 func TestGrantWritesAFileTheNextProcessReads(t *testing.T) {
 	k, c, path := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 
 	again, err := grants.Open(path, c.now)
 
@@ -119,7 +119,7 @@ func TestGrantWritesAFileTheNextProcessReads(t *testing.T) {
 // Requests that find a token due at once share one refresh, and every one of them takes the new token.
 func TestResolveRefreshesADueTokenOnceForEveryRequest(t *testing.T) {
 	k, c, _ := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	c.move(time.Hour)
 	var calls atomic.Int32
 	upstream := func(grants.Exchange, string) (grants.Answer, error) {
@@ -145,7 +145,7 @@ func TestResolveRefreshesADueTokenOnceForEveryRequest(t *testing.T) {
 // A refresh hands the endpoint the grant's real refresh token and what the sign-in bought it with.
 func TestResolveRefreshesWithTheRealRefreshToken(t *testing.T) {
 	k, c, _ := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	c.move(time.Hour)
 	var asked grants.Exchange
 	var sent string
@@ -164,7 +164,7 @@ func TestResolveRefreshesWithTheRealRefreshToken(t *testing.T) {
 // A rotated refresh token is in the file by the time the new access token goes out.
 func TestResolveWritesTheRotationBeforeTheTokenGoesOut(t *testing.T) {
 	k, c, path := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	c.move(time.Hour)
 
 	_, err := k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
@@ -181,7 +181,7 @@ func TestResolveWritesTheRotationBeforeTheTokenGoesOut(t *testing.T) {
 // A token found long past its end, as after a suspend, is refreshed rather than turned away.
 func TestResolveRefreshesATokenPastItsEnd(t *testing.T) {
 	k, c, _ := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	c.move(30 * 24 * time.Hour)
 
 	got, err := k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
@@ -197,7 +197,7 @@ func TestResolveRefreshesATokenPastItsEnd(t *testing.T) {
 // A refresh the endpoint turns away for good ends the grant, so the cage signs in again.
 func TestResolveEndsAGrantWhoseRefreshIsTurnedAway(t *testing.T) {
 	k, c, path := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	c.move(time.Hour)
 	_, _ = k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
 		return grants.Answer{}, grants.ErrRejected
@@ -214,7 +214,7 @@ func TestResolveEndsAGrantWhoseRefreshIsTurnedAway(t *testing.T) {
 // A stand-in the home never issued, or one of another sign-in, resolves to nothing.
 func TestResolveTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 	k, _, _ := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	tests := map[string]struct {
 		name, standIn string
 		want          error
@@ -238,7 +238,7 @@ func TestResolveTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 // The cage's own refresh gets the grant's latest answer back with the stand-ins it holds and their long life.
 func TestReplayHandsBackTheCurrentStandIns(t *testing.T) {
 	k, _, _ := aKeep(t)
-	access, refresh := aGrant(t, k, 3600)
+	access, refresh := aGrant(t, k)
 
 	out, ok, err := k.Replay(fixture.SignIn, refresh)
 
@@ -252,7 +252,7 @@ func TestReplayHandsBackTheCurrentStandIns(t *testing.T) {
 // A revoke from the cage drops the grant at once.
 func TestRevokeDropsTheGrant(t *testing.T) {
 	k, _, _ := aKeep(t)
-	access, refresh := aGrant(t, k, 3600)
+	access, refresh := aGrant(t, k)
 
 	dropped, err := k.Revoke("token=" + refresh)
 
@@ -267,7 +267,7 @@ func TestRevokeDropsTheGrant(t *testing.T) {
 // field as it came.
 func TestKeysStandInForTheKeysOfAnAnswer(t *testing.T) {
 	k, _, _ := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 	body := `{"raw_key": "` + fixture.TokenValue + `", "key_count": 1, "name": "` + fixture.TokenValue + `"}`
 
 	out, err := k.Keys(access, grants.Answer{Media: "application/json", Body: []byte(body)})
@@ -312,7 +312,7 @@ func TestNoteKeepsTheHashesOfTheTokensAlone(t *testing.T) {
 // Pruning keeps grants for a sign-in with stand-ins and hashes for one under passthrough, and drops the rest.
 func TestPruneKeepsWhatEachModeAllows(t *testing.T) {
 	k, c, path := aKeep(t)
-	_, _ = aGrant(t, k, 3600)
+	_, _ = aGrant(t, k)
 	_ = k.Note(fixture.VerifiedSignIn, anAnswer(fixture.SignedToken, fixture.PrefixedToken, 3600))
 
 	err := k.Prune(map[string]grants.Mode{fixture.SignIn: grants.Passthrough, fixture.VerifiedSignIn: grants.Passthrough})
@@ -326,7 +326,7 @@ func TestPruneKeepsWhatEachModeAllows(t *testing.T) {
 // Find names every stand-in a text holds with the sign-in that issued it, and an unknown one by its core alone.
 func TestFindNamesTheSignInOfEveryStandIn(t *testing.T) {
 	k, _, _ := aKeep(t)
-	access, _ := aGrant(t, k, 3600)
+	access, _ := aGrant(t, k)
 
 	got := k.Find("Bearer " + access + " " + fixture.StandIn)
 
