@@ -299,6 +299,40 @@ const (
 	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
 )
 
+// What a host job runs with.
+const (
+	// OtherJob is a second host job, which plans on a pull request.
+	OtherJob = "plan-example"
+	// InitStep is a job's step that readies the tool in the checkout.
+	InitStep = "tool init"
+	// PlanStep is a job's step that writes its plan to PlanFile.
+	PlanStep = "tool plan -out=deploy/example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
+	ApplyStep = "tool apply deploy/example.plan"
+	// EscapingPath is a path that climbs out of a job's checkout.
+	EscapingPath = "../deploy/example.plan"
+	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
+	PlanFile = "deploy/example.plan"
+	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
+	EncryptedState = "deploy/state.enc.json"
+	// JobTime is how long a job may run before its deadline stops it.
+	JobTime = "10m"
+	// JobCPUs is how many processors a job may use.
+	JobCPUs = 2
+	// JobMemory is how much memory a job may use.
+	JobMemory = "1GiB"
+	// JobPIDs is how many processes a job may hold at once.
+	JobPIDs = 256
+	// AgeKey is a key on the host a job decrypts with, by its name.
+	AgeKey = "example-age"
+	// KeyKind is the kind of AgeKey.
+	KeyKind = "age"
+	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
+	SecretsFile = "secrets/example.yaml"
+	// PlainName is a value a job receives in plain form.
+	PlainName = "EXAMPLE_PASSPHRASE"
+)
+
 // Stores and the features they offer.
 const (
 	// Store is a store the tests reach.
@@ -590,6 +624,21 @@ func Env() map[string]string {
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
 		"PLAN_HASH":                  PlanHash,
+		"OTHER_JOB":                  OtherJob,
+		"INIT_STEP":                  InitStep,
+		"PLAN_STEP":                  PlanStep,
+		"APPLY_STEP":                 ApplyStep,
+		"PLAN_FILE":                  PlanFile,
+		"ESCAPING_PATH":              EscapingPath,
+		"ENCRYPTED_STATE":            EncryptedState,
+		"JOB_TIME":                   JobTime,
+		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
+		"JOB_MEMORY":                 JobMemory,
+		"JOB_PIDS":                   strconv.Itoa(JobPIDs),
+		"AGE_KEY":                    AgeKey,
+		"KEY_KIND":                   KeyKind,
+		"SECRETS_FILE":               SecretsFile,
+		"PLAIN_NAME":                 PlainName,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
