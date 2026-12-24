@@ -66,11 +66,12 @@ while IFS= read -r -d '' step; do
   }
 done < o3s/steps
 
-# Hand back each asked-for file the checkout holds, whatever the steps' outcome
+# Hand back each asked-for path the checkout holds as it stands, whatever the steps' outcome, a folder without what it
+# holds, so the host turns a folder or a link away by its name
 while IFS= read -r -d '' path; do
-  if [ -f "src/$path" ] && [ ! -L "src/$path" ]; then
+  if [ -e "src/$path" ] || [ -L "src/$path" ]; then
     printf '%s\0' "$path"
   fi
-done < o3s/returns | tar -c -f - -C src --null -T - >&3
+done < o3s/returns | tar -c -f - -C src --no-recursion --null -T - >&3
 
 exit "$code"

@@ -42,6 +42,8 @@ const (
 var (
 	// ErrDeadline marks a job's container that ran past its deadline and was killed.
 	ErrDeadline = errors.New("the job ran past its deadline")
+	// ErrNotAFile marks a return that turned out to be a folder or a link, where a return names one regular file.
+	ErrNotAFile = errors.New("a return is a folder or a link, where it names one regular file")
 	// errReturned marks a file a container hands back outside what the job hands back.
 	errReturned = errors.New("handed back outside the job's returns")
 )
@@ -266,9 +268,14 @@ func (c container) output(r io.Reader) (map[string][]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read what the job's %s handed back: %w", c.phase, err)
 		}
-		// Turn away an entry other than a file of the returns, or one handed back twice
-		if h.Typeflag != tar.TypeReg || !fs.ValidPath(h.Name) || !slices.Contains(c.returns, h.Name) || files[h.Name] != nil {
-			return nil, fmt.Errorf("the job's %s handed back %s, %w", c.phase, h.Name, errReturned)
+		name := strings.TrimSuffix(h.Name, "/")
+		// Turn away an entry outside the returns, or one handed back twice
+		if !fs.ValidPath(name) || !slices.Contains(c.returns, name) || files[name] != nil {
+			return nil, fmt.Errorf("the job's %s handed back %s, %w", c.phase, name, errReturned)
+		}
+		// Turn away a return that turned out to be a folder or a link
+		if h.Typeflag != tar.TypeReg {
+			return nil, fmt.Errorf("the job's %s handed back %s: %w", c.phase, name, ErrNotAFile)
 		}
 		total += h.Size
 		// Turn away files past the bound
@@ -280,6 +287,6 @@ func (c container) output(r io.Reader) (map[string][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		files[h.Name] = data
+		files[name] = data
 	}
 }
