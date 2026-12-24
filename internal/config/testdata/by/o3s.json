@@ -78,14 +78,15 @@
       "features": [
         "tool"
       ],
+      "dir": "deploy",
       "plan": [
         "tool init",
-        "tool plan -out=deploy/example.plan"
+        "tool plan -out=example.plan"
       ],
       "planFile": "deploy/example.plan",
       "apply": [
         "tool init",
-        "tool apply deploy/example.plan"
+        "tool apply example.plan"
       ],
       "limits": {
         "time": "10m",
@@ -157,9 +158,10 @@
       "features": [
         "tool"
       ],
+      "dir": "deploy",
       "plan": [
         "tool init",
-        "tool plan -out=deploy/example.plan"
+        "tool plan -out=example.plan"
       ],
       "planFile": "deploy/example.plan",
       "limits": {

@@ -199,11 +199,17 @@ func (d *fakeDecrypter) Decrypt(_ context.Context, key, name string, _ []byte) (
 	return d.values, nil
 }
 
-// fakeProviders hands back one folder for every source.
-type fakeProviders struct{ dir string }
+// fakeProviders hands back one folder for every source, and keeps the policy each mirror was readied for.
+type fakeProviders struct {
+	dir  string
+	jobs *[]config.Job
+}
 
-// Mirror hands back the folder.
-func (p fakeProviders) Mirror(context.Context, job.Source) (string, error) { return p.dir, nil }
+// Mirror keeps the policy and hands back the folder.
+func (p fakeProviders) Mirror(_ context.Context, _ job.Source, j config.Job) (string, error) {
+	*p.jobs = append(*p.jobs, j)
+	return p.dir, nil
+}
 
 // linkTo starts the content of an entry a fake container hands back as a link, followed by the link's target.
 const linkTo = "link:"
@@ -231,6 +237,7 @@ func aRunJob() config.Job {
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Features: []string{fixture.Feature},
+		Dir:      fixture.JobDir,
 		Plan:     []string{fixture.PlanStep},
 		PlanFile: fixture.PlanFile,
 		Apply:    []string{fixture.ApplyStep},
@@ -324,6 +331,27 @@ func TestPlanTakesTheCheckoutAndItsOwnSteps(t *testing.T) {
 	// Require the checkout and the plan's steps
 	if string(c.files["src/"+fixture.LockFile]) != fixture.Job || !slices.Equal(c.list("o3s/steps"), j.Plan) {
 		t.Errorf("container took %s = %q and steps %q, want the checkout and %q", fixture.LockFile, c.files["src/"+fixture.LockFile], c.list("o3s/steps"), j.Plan)
+	}
+}
+
+// A container runs its steps in the job's folder, and in the checkout's root where the job names none.
+func TestRunRunsTheStepsInTheJobsFolder(t *testing.T) {
+	cases := map[string]string{fixture.JobDir: fixture.JobDir, "": "."}
+	// Run a job with each folder
+	for dir, want := range cases {
+		t.Run("dir "+dir, func(t *testing.T) {
+			s := newSetup(t, withSteps(plans, applies))
+			j := aRunJob()
+			j.Dir = dir
+
+			_, _ = s.runner.Plan(t.Context(), j, s.src, io.Discard)
+
+			got := string(s.fake.runs[0].files["o3s/dir"])
+			// Require the folder the steps run in
+			if got != want {
+				t.Errorf("container took o3s/dir %q, want %q", got, want)
+			}
+		})
 	}
 }
 
@@ -566,11 +594,16 @@ func TestRunMountsTheProvidersReadOnly(t *testing.T) {
 	s := newSetup(t, withSteps(plans, applies))
 	dir := t.TempDir()
 	o := s.opts
-	o.Providers = fakeProviders{dir: dir}
+	var jobs []config.Job
+	o.Providers = fakeProviders{dir: dir, jobs: &jobs}
 	r := job.New(o)
 
 	_, _ = r.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 
+	// Require the mirror readied for the job's own policy, which names its folder and its hosts
+	if len(jobs) != 1 || jobs[0].Dir != fixture.JobDir || jobs[0].Name != fixture.Job {
+		t.Fatalf("Mirror got %+v, want the job's policy once", jobs)
+	}
 	c := s.fake.runs[0]
 	mount := "type=bind,src=" + dir + ",dst=" + job.ProvidersDir + ",readonly"
 	// Require the mirror read-only and its config named

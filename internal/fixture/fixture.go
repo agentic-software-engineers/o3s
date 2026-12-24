@@ -305,10 +305,12 @@ const (
 	OtherJob = "plan-example"
 	// InitStep is a job's step that readies the tool in the checkout.
 	InitStep = "tool init"
-	// PlanStep is a job's step that writes its plan to PlanFile.
-	PlanStep = "tool plan -out=deploy/example.plan"
-	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
-	ApplyStep = "tool apply deploy/example.plan"
+	// JobDir is the folder of a job's checkout its steps run in.
+	JobDir = "deploy"
+	// PlanStep is a job's step that writes its plan to PlanFile, run in JobDir.
+	PlanStep = "tool plan -out=example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile, run in JobDir.
+	ApplyStep = "tool apply example.plan"
 	// EscapingPath is a path that climbs out of a job's checkout.
 	EscapingPath = "../deploy/example.plan"
 	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
@@ -645,6 +647,7 @@ func Env() map[string]string {
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
 		"PLAIN_NAME":                 PlainName,
+		"JOB_DIR":                    JobDir,
 		"LOCK_FILE":                  LockFile,
 		"LOCK_GLOB":                  LockGlob,
 		"BRANCH":                     Branch,
