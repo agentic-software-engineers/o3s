@@ -43,7 +43,7 @@ func TestMatchPathReadsSegments(t *testing.T) {
 
 // A path glob agrees with a matcher that tries every split, on globs and paths drawn at random.
 func TestMatchPathAgreesWithTheMatcherThatTriesEverySplit(t *testing.T) {
-	r := rand.New(rand.NewPCG(1, 2))
+	r := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a seeded draw repeats the same cases on every run
 	globParts := []string{"a", "b", "ab", "*", "a*", "*b", "a*b", "*a*", "**"}
 	pathParts := []string{"", "a", "b", "ab", "ba", "aab", "abb", "bab"}
 	// Compare both matchers on every drawn case
