@@ -41,6 +41,7 @@ type rule struct {
 // anatomy are the rules of a screen's anatomy top to bottom, each switched on by an empty reason to wait.
 var anatomy = []rule{
 	{name: "header", check: headerBreaks, off: "the trail shows a hidden value as ***"},
+	{name: "trail", check: trailBreaks},
 	{name: "title", check: titleBreaks},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks},
@@ -103,6 +104,33 @@ func headerBreaks(m model, _ []string) []string {
 		return []string{"trail shows a raw value"}
 	}
 	return nil
+}
+
+// trailBreaks are the trail's breaks: a name the user gave that the trail leaves out on the screens after it.
+func trailBreaks(m model, _ []string) []string {
+	crumbs := m.crumbs()
+	// Note a name the user gave that the trail leaves out
+	for role, name := range names(m) {
+		// Note a name missing from the trail
+		if !slices.Contains(crumbs, name) {
+			return []string{"trail lacks the name: " + role}
+		}
+	}
+	return nil
+}
+
+// names are the names the user gave so far, each as the trail shows it under the part its question plays.
+func names(m model) map[string]string {
+	out := map[string]string{}
+	// Ask again the question of every answer given
+	for i, a := range m.answers {
+		q, _ := menu.Next(m.home, m.answers[:i])
+		// Take an answer that names what the dialog goes on with
+		if q.Names && q.Key == a.Key {
+			out[q.Role] = crumb(q, a.Values)
+		}
+	}
+	return out
 }
 
 // titleBreaks are the title's breaks: a question without a title that asks, named by the part the screen plays.
