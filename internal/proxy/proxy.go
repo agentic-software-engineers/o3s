@@ -203,7 +203,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	// Open the traffic of a host whose entry carries a secret the proxy swaps in, once its addresses lead outward, apart
 	// from a source whose client turned the proxy's certificate for the host down
-	if secs := p.secretsOf(rule); len(secs) > 0 && !p.declined.has(source, host) {
+	if len(p.secretsOf(rule)) > 0 && !p.declined.has(source, host) {
 		// Turn away a host whose addresses lead inward or stay unknown
 		if _, err := p.outward(r.Context(), host, rule); err != nil {
 			p.audit.Connect(source, "tcp", host, port, "", failed(rule, err))
@@ -211,7 +211,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.audit.Connect(source, "tcp", host, port, "", audit.Listed(rule, true))
-		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source}, secs)
+		p.intercept(w, tunnelTo{host: host, port: port, rule: rule, source: source})
 		return
 	}
 	up, addr, err := p.open(r.Context(), "tcp", host, strconv.Itoa(port), rule)

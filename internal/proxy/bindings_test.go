@@ -2,13 +2,16 @@ package proxy_test
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
@@ -190,10 +193,10 @@ func TestProxySwapsInTheSecretWhoseRulesAllowTheRequest(t *testing.T) {
 // One binding that names several headers and a path glob swaps the marker in whichever of its headers carries it on
 // a path inside the glob, and turns the marker away on a path outside it.
 func TestProxySwapsTheMarkerInEachHeaderOneBindingNames(t *testing.T) {
-	in := bound(t, proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:X-Goog-Api-Key"}, Paths: []string{"/inference/**"}})
+	in := bound(t, proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:" + fixture.ThirdHeaderName}, Paths: []string{fixture.PathGlob}})
 
-	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL("/inference/anthropic/v1/messages"), http.Header{fixture.OtherHeaderName: {fixture.Marker}}, "")
-	outside, _, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.OutsidePath), http.Header{"X-Goog-Api-Key": {fixture.Marker}}, "")
+	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), http.Header{fixture.OtherHeaderName: {fixture.Marker}}, "")
+	outside, _, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.OutsidePath), http.Header{fixture.ThirdHeaderName: {fixture.Marker}}, "")
 
 	// Require the secret in the header that carried the marker inside the glob
 	if got := first(t, in.got).Header.Get(fixture.OtherHeaderName); got != fixture.TokenValue {
@@ -202,6 +205,83 @@ func TestProxySwapsTheMarkerInEachHeaderOneBindingNames(t *testing.T) {
 	// Require the marker outside the glob turned away
 	if outside != http.StatusForbidden || len(in.got) != 0 {
 		t.Errorf("%s %s = %d with %d at the host, want %d and none", fixture.OtherMethod, fixture.OutsidePath, outside, len(in.got), http.StatusForbidden)
+	}
+}
+
+// A path that hides a slash or a backslash in an escaped segment gets 403 Forbidden naming the rule, as the host may
+// read it as another path.
+func TestProxyTurnsAwayAPathWithAnEscapedSeparator(t *testing.T) {
+	in := bound(t, aBinding(nil, []string{fixture.SegmentGlob}))
+	rule := "secrets." + fixture.Secret + ".paths"
+	// Send the marker on each path that hides a separator
+	for _, path := range []string{fixture.EncodedSlashPath, fixture.EncodedBackslashPath} {
+		status, _, body := send(t, in.client, fixture.Method, hostURL(path), bearer(), "")
+
+		// Require 403 Forbidden naming the rule
+		if status != http.StatusForbidden || !strings.Contains(body, rule) {
+			t.Errorf("%s %s = %d %q, want %d naming %s", fixture.Method, path, status, body, http.StatusForbidden, rule)
+		}
+	}
+	// Require the host to read nothing
+	if len(in.got) != 0 {
+		t.Errorf("host read %d requests, want none", len(in.got))
+	}
+}
+
+// A wildcard takes at least one character, so a path whose segment it would leave empty gets 403 Forbidden.
+func TestProxyTurnsAwayAPathWithAnEmptySegment(t *testing.T) {
+	in := bound(t, aBinding(nil, []string{fixture.SegmentGlob}))
+
+	status, _, _ := send(t, in.client, fixture.Method, hostURL(fixture.EmptySegmentPath), bearer(), "")
+
+	// Require 403 Forbidden
+	if status != http.StatusForbidden {
+		t.Errorf("%s %s = %d, want %d", fixture.Method, fixture.EmptySegmentPath, status, http.StatusForbidden)
+	}
+}
+
+// A binding narrowed while a tunnel stays open holds the next request on that tunnel to its new rules.
+func TestProxyReadsTheBindingsAtEveryRequest(t *testing.T) {
+	var now atomic.Pointer[proxy.Secret]
+	open := aBinding(nil, nil)
+	now.Store(&open)
+	s, got := recording(t, silent)
+	in := interceptingNow(t, s, got, func() []proxy.Secret { return []proxy.Secret{*now.Load()} })
+	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), bearer(), "")
+	first(t, in.got)
+	narrowed := aBinding([]string{fixture.Method}, nil)
+	now.Store(&narrowed)
+
+	status, _, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), bearer(), "")
+
+	// Require the narrowed rule on the open tunnel
+	if status != http.StatusForbidden || len(in.got) != 0 {
+		t.Errorf("%s %s after the binding narrowed = %d with %d at the host, want %d and none", fixture.OtherMethod, fixture.InsidePath, status, len(in.got), http.StatusForbidden)
+	}
+}
+
+// A token the host hands back stays with the secret whose site carried the credential, apart from the client
+// certificate shown beside it, so its stand-in reaches the host as the token later.
+func TestProxyKeepsATokenWithTheSecretThatCarriedIt(t *testing.T) {
+	id, _ := certtest.CA(t)
+	s, got := recording(t, exchanging)
+	in := interceptingAll(t, s, got,
+		proxy.Secret{Name: fixture.OtherSecret, Value: string(certtest.PEM(t, id)), Sites: []string{proxy.Cert}},
+		proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}},
+	)
+	_, _, body := send(t, in.client, fixture.Method, hostURL(tokenPath), bearer(), "")
+	first(t, in.got)
+	var answer tokenAnswer
+	// Stop when the answer fails to read as a token answer
+	if err := json.Unmarshal([]byte(body), &answer); err != nil {
+		t.Fatalf("Setup: cage read %q = %v, want a token answer", body, err)
+	}
+
+	_, _, _ = send(t, in.client, fixture.Method, hostURL(fixture.InsidePath), http.Header{"Authorization": {"Bearer " + answer.Token}}, "")
+
+	// Require the host to read its own token where the stand-in was
+	if got, want := first(t, in.got).Header.Get("Authorization"), "Bearer "+fixture.ExchangedToken; got != want {
+		t.Errorf("host read Authorization %q, want %q", got, want)
 	}
 }
 
@@ -219,7 +299,8 @@ func TestProxySwapsTheMarkerOnAPortTheBindingNames(t *testing.T) {
 	}
 }
 
-// The marker on a port outside the binding gets 403 Forbidden naming the rule, and the host reads nothing.
+// The marker on a port outside the binding gets 403 Forbidden naming the rule, writes one deny event, and the host
+// reads nothing.
 func TestProxyTurnsAwayAPortOutsideTheBinding(t *testing.T) {
 	sec := aBinding(nil, nil)
 	sec.Ports = []int{fixture.OtherPort}
@@ -231,5 +312,9 @@ func TestProxyTurnsAwayAPortOutsideTheBinding(t *testing.T) {
 	// Require 403 Forbidden naming the rule, and nothing at the host
 	if status != http.StatusForbidden || !strings.Contains(body, rule) || len(in.got) != 0 {
 		t.Errorf("%s on port %d = %d %q with %d requests at the host, want %d naming %s and none", fixture.Method, fixture.Port, status, body, len(in.got), http.StatusForbidden, rule)
+	}
+	// Require one deny event in the audit file
+	if n := strings.Count(in.file.String(), `"name":"`+rule+`"`); n != 1 {
+		t.Errorf("audit file names the rule %d times, want once:\n%s", n, in.file.String())
 	}
 }

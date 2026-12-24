@@ -13,25 +13,35 @@ import (
 // JobHeader labels a job's row, piped and in the job view.
 var JobHeader = []string{"NAME", "FROM", "FEATURES", "HOSTS", "RETURNS"}
 
-// JobRow is how a job shows in a row, piped or in the job view: the ref it runs from, its features, the hosts it
-// reaches and what it hands back.
+// JobRow is how a job shows in a row, piped or in the job view: the ref it runs from, its features, how many hosts it
+// reaches and what it hands back, counted so the row fits a small terminal.
 func JobRow(j config.Job) []Cell {
+	hosts := none
+	// Count the hosts a job reaches
+	if len(j.Hosts) > 0 {
+		hosts = words.Count(len(j.Hosts), "host", "hosts")
+	}
 	return []Cell{
 		{Value: j.From},
 		{Value: words.Or(strings.Join(j.Features, ", "), none)},
-		{Value: words.Or(strings.Join(jobHostNames(j), ", "), none)},
-		{Value: words.Or(strings.Join(j.Returns, ", "), none)},
+		{Value: hosts},
+		{Value: returned(j.Returns)},
 	}
 }
 
-// jobHostNames lists the names of the hosts a job reaches, in the order its policy names them.
-func jobHostNames(j config.Job) []string {
-	names := make([]string, len(j.Hosts))
-	// Take every host's name
-	for i, h := range j.Hosts {
-		names[i] = h.Name
+// returned counts the files a job hands back and names its log beside them, each return named once.
+func returned(returns []string) string {
+	logged := slices.Contains(returns, config.ReturnLog)
+	var parts []string
+	// Count the files among the returns, the log aside
+	if files := len(slices.DeleteFunc(slices.Clone(returns), func(r string) bool { return r == config.ReturnLog })); files > 0 {
+		parts = append(parts, words.Count(files, "file", "files"))
 	}
-	return names
+	// Name the log a job hands back
+	if logged {
+		parts = append(parts, config.ReturnLog)
+	}
+	return listed(parts, ", ")
 }
 
 // jobView shows the jobs the cage may ask the host to run.

@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,8 +17,11 @@ type carriage struct {
 	secret string
 	// sites are where the secrets went, cert where one goes as the client certificate.
 	sites []string
-	// value is the first secret the request carries, which buys the tokens its answer hands back.
+	// value is the first secret a site of the request carried, which buys the tokens its answer hands back. A client
+	// certificate owns none.
 	value string
+	// buys reports whether a site of the request carried a secret, so its answer's tokens stay under value.
+	buys bool
 	// refused names the rule that turns the request away, empty where none does.
 	refused string
 }
@@ -50,6 +52,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if err != nil {
 			return carriage{}, err
 		}
+		// Let the first secret a site of the request carried own the tokens its answer hands back
+		if len(sites) > 0 && !c.buys {
+			c.value, c.buys = sec.Value, true
+		}
 		// Name the client certificate on every request it goes with
 		if cert {
 			sites = append(sites, Cert)
@@ -58,7 +64,6 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if len(sites) > 0 {
 			names = append(names, sec.Name)
 			c.sites = append(c.sites, sites...)
-			c.value = cmp.Or(c.value, sec.Value)
 		}
 	}
 	c.secret = strings.Join(names, ",")
@@ -121,10 +126,15 @@ func (s Secret) refusal(r *http.Request, port int, now time.Time) string {
 }
 
 // pathAllowed reports whether a request's path, without its query, matches one of the globs. A path that climbs with a
-// dot segment matches none, as the host would read it as another path.
+// dot segment, or hides a slash or a backslash inside a segment, matches none, as the host may read it as another
+// path.
 func pathAllowed(globs []string, u *url.URL) bool {
 	// Match no glob with a path that holds a dot segment
 	if slices.ContainsFunc(strings.Split(u.Path, "/"), func(seg string) bool { return seg == "." || seg == ".." }) {
+		return false
+	}
+	// Match no glob with a path whose segment hides a separator
+	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || strings.Contains(u.Path, `\`) {
 		return false
 	}
 	return slices.ContainsFunc(globs, func(g string) bool { return config.MatchPath(g, u.EscapedPath()) })

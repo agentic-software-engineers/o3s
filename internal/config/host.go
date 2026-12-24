@@ -225,6 +225,13 @@ func validateHost(h Host) error {
 		if slices.Contains(b.Inject, Cert) {
 			certs++
 		}
+		// Keep a binding to the ports its host opens
+		for _, port := range b.Ports {
+			// Turn away a port the host leaves closed
+			if !slices.Contains(h.Ports, port) {
+				return fmt.Errorf("%w secret %s on %s takes port %d, which its host leaves closed", ErrInvalid, b.Name, h.Name, port)
+			}
+		}
 		// Keep a binding inside the time its host stays open
 		if outlives(b.Expires, h.Expires) {
 			return fmt.Errorf("%w secret %s on %s ends at %s, after its host closes at %s", ErrInvalid, b.Name, h.Name, b.Expires, h.Expires)

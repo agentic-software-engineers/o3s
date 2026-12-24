@@ -147,6 +147,8 @@ type Binding struct {
 	Methods []string `json:"methods,omitempty"`
 	// Paths lists the path globs a request with the secret may reach, * within one segment and ** across segments.
 	Paths []string `json:"paths,omitempty"`
+	// Ports are the ports of its host a request with the secret may reach, every port of the host where empty.
+	Ports []int `json:"ports,omitempty"`
 	// Helper lists the credential helpers that hand the secret's marker to the tools in the cage.
 	Helper []string `json:"helper,omitempty"`
 	// Username is the name the helpers answer beside the marker, o3s where it is empty.
@@ -178,6 +180,10 @@ type Change struct {
 	SecretsWithHost bool
 	// NoSecret takes every secret off the host.
 	NoSecret bool
+	// AnyMethod clears the methods rule of every binding the change names, so it goes with every method again.
+	AnyMethod bool
+	// AnyPath clears the paths rule of every binding the change names, so it goes to every path again.
+	AnyPath bool
 	// Phase is when the host is needed, the run where it is empty.
 	Phase Phase
 }

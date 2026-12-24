@@ -71,15 +71,20 @@ func TestTheJobViewShowsEveryJob(t *testing.T) {
 	}
 }
 
-// A job shows the same row piped and in its view: its ref, its features, its hosts and its returns.
+// A job shows the same row piped and in its view: its ref, its features, how many hosts it reaches and what it
+// returns, counted so the row fits a small terminal.
 func TestJobRowShowsAJobTheSameEverywhere(t *testing.T) {
 	bare := config.Job{From: config.FromPullRequest}
+	logOnly := config.Job{From: config.FromPullRequest, Returns: []string{config.ReturnLog}}
+	files := config.Job{From: config.FromMain, Hosts: []config.JobHost{{Name: fixture.Subdomain}, {Name: fixture.OtherHost}}, Returns: []string{fixture.EncryptedState, fixture.PlanFile}}
 
-	rows := [][]Cell{JobRow(aJob), JobRow(bare)}
+	rows := [][]Cell{JobRow(aJob), JobRow(bare), JobRow(logOnly), JobRow(files)}
 
 	want := [][]Cell{
-		{{Value: config.FromMain}, {Value: fixture.Feature}, {Value: fixture.Subdomain}, {Value: fixture.EncryptedState + ", " + config.ReturnLog}},
+		{{Value: config.FromMain}, {Value: fixture.Feature}, {Value: "1 host"}, {Value: "1 file, log"}},
 		{{Value: config.FromPullRequest}, {Value: none}, {Value: none}, {Value: none}},
+		{{Value: config.FromPullRequest}, {Value: none}, {Value: none}, {Value: "log"}},
+		{{Value: config.FromMain}, {Value: none}, {Value: "2 hosts"}, {Value: "2 files"}},
 	}
 	// Report rows that differ
 	if diff := cmp.Diff(want, rows); diff != "" {
