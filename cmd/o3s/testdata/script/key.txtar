@@ -1,4 +1,5 @@
-# Piped, the keys list with their destinations and namespaces, their agent unknown while the host process is down
+# Piped, the keys list with their destinations and namespaces, an SSH key's agent unknown while the host process is down,
+# and an age key this machine lacks missing
 exec o3s key
 cmp stdout want.txt
 ! stderr .
@@ -34,5 +35,5 @@ stderr 'unknown command "nosuch" for "o3s key"'
 }
 -- want.txt --
 NAME   KIND  AGENT    DESTINATIONS    NAMESPACES  OPEN
-store  age   unknown  none            none        none
+store  age   missing  none            none        none
 work   ssh   unknown  remote.example  git         none

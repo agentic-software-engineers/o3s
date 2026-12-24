@@ -120,13 +120,13 @@ func approvals() []approval.Entry {
 	}
 }
 
-// keys are a key an agent holds, bound to a host and commit signing with a window open there, and a key no agent holds
-// that signs alone.
+// keys are a key an agent holds, bound to a host and commit signing with a window open there, a key no agent holds
+// that signs alone, and an age key on this machine with its recipient.
 func keys() []menu.BoundKey {
 	return []menu.BoundKey{
 		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 		{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
-		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
+		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown, Recipient: fixture.AgeRecipient},
 	}
 }
 

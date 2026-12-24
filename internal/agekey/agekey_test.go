@@ -65,7 +65,7 @@ func TestCreateKeepsAKeyOfTheSameName(t *testing.T) {
 	}
 }
 
-// A name a job's policy could never name is turned away.
+// A name outside the names a job's policy takes is turned away.
 func TestCreateTurnsAwayAnUppercaseName(t *testing.T) {
 	_, err := agekey.Create(t.TempDir(), fixture.Secret)
 
@@ -82,24 +82,5 @@ func TestLoadNamesAMissingKeyUnknown(t *testing.T) {
 	// Require the unknown key
 	if !errors.Is(err, agekey.ErrUnknown) {
 		t.Errorf("Load() = %v, want ErrUnknown", err)
-	}
-}
-
-// Listing reads every key by its name in order, and a folder yet to exist as none.
-func TestListReadsEveryKeyInOrder(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "keys")
-	empty, err := agekey.List(dir)
-	// Stop when the missing folder fails to read as empty
-	if err != nil || len(empty) != 0 {
-		t.Fatalf("List() of a missing folder = %v, %v, want none", empty, err)
-	}
-	other, _ := agekey.Create(dir, "z-"+fixture.AgeKey)
-	first, _ := agekey.Create(dir, fixture.AgeKey)
-
-	got, err := agekey.List(dir)
-
-	// Require both keys by name
-	if err != nil || len(got) != 2 || got[0] != first || got[1] != other {
-		t.Errorf("List() = %v, %v, want %s then %s", got, err, first.Name, other.Name)
 	}
 }

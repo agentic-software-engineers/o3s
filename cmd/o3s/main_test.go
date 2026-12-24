@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -8,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,11 +18,13 @@ import (
 	"github.com/rogpeppe/go-internal/testscript"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -61,9 +66,45 @@ case "$*" in
   exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2 ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
   exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
+  exec*" test -e /"*) [ -e "$WORK/cage${*##* }" ] || exit 1 ;;
+  exec*" cat /"*) cat "$WORK/cage${*##* }" ;;
+  exec*" install -D -m 0644 /dev/stdin /"*) file="$WORK/cage${*##* }"; mkdir -p "${file%/*}"; cat > "$file" ;;
 esac
 exit 0
 `
+
+// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with. It
+// writes a digest in place of every value, so a script sees the file holds digests alone.
+const fakeSOPS = `#!/bin/sh
+echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> "$WORK/sops.log"
+# Encrypt a new document or set one key, writing a digest of the value
+case "$1" in
+  encrypt) echo "ENC[$(cat | sha256sum | cut -c1-16)]" ;;
+  set) echo "$4 ENC[$(cat | sha256sum | cut -c1-16)]" >> "$3" ;;
+esac
+`
+
+// fakeSOPSRelease lays out a release of the SOPS stand-in in a folder, with the checksums it publishes, the way
+// Ensure finds a release, and hands back its address.
+func fakeSOPSRelease(dir string) (string, error) {
+	version := sops.Version()
+	asset := sops.Asset(version, runtime.GOOS, runtime.GOARCH)
+	folder := filepath.Join(dir, "v"+version)
+	// Hand back a release folder that stays uncreated
+	if err := os.MkdirAll(folder, 0o750); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(fakeSOPS))
+	files := map[string]string{asset: fakeSOPS, sops.Checksums(version): hex.EncodeToString(sum[:]) + "  " + asset + "\n"}
+	// Write the binary and its checksums
+	for name, content := range files {
+		// Hand back a file that stays unwritten
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o600); err != nil {
+			return "", err
+		}
+	}
+	return fetch.FileURL(dir), nil
+}
 
 // fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it. Where a script
 // lets o3s run the host process, a start runs the unit's command with the unit's variables, its pid in
@@ -323,6 +364,12 @@ func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 					break
 				}
 			}
+			sopsURL, err := fakeSOPSRelease(filepath.Join(env.WorkDir, ".sops"))
+			// Hand back a SOPS release that stays unwritten
+			if err != nil {
+				return err
+			}
+			env.Setenv("O3S_SOPS_RELEASES_URL", sopsURL)
 			env.Setenv("PATH", bin+string(os.PathListSeparator)+env.Getenv("PATH"))
 			ptySetup(env)
 			work := env.WorkDir

@@ -307,6 +307,8 @@ const (
 	SSHUser = "git"
 	// AgeKey is a key the home holds on this machine to decrypt with, by its name.
 	AgeKey = "store"
+	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
+	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
 	OtherNamespace = "file"
 )
@@ -638,6 +640,7 @@ func Env() map[string]string {
 		"OTHER_SSH_HOST":             OtherSSHHost,
 		"SSH_USER":                   SSHUser,
 		"OTHER_NAMESPACE":            OtherNamespace,
+		"AGE_RECIPIENT":              AgeRecipient,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,

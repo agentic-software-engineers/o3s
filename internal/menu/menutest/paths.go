@@ -34,6 +34,7 @@ var typed = map[string][]string{
 	"name":       {fixture.NewSecret},
 	"store":      {fixture.AbsentStore},
 	"repos":      {fixture.HostedRepo},
+	"file":       {fixture.SecretsFile},
 	// A key's name and the host it logs in to
 	"keyName":      {fixture.Key},
 	"destinations": {fixture.SSHHost},
