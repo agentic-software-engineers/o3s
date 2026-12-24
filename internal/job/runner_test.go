@@ -69,8 +69,8 @@ func (c container) list(name string) []string {
 	return strings.Split(text, "\x00")
 }
 
-// behaviour is what a fake container does: it writes its log, hands back files, and ends with an exit code.
-type behaviour func(ctx context.Context, c container, log io.Writer) (map[string][]byte, int)
+// behavior is what a fake container does: it writes its log, hands back files, and ends with an exit code.
+type behavior func(ctx context.Context, c container, log io.Writer) (map[string][]byte, int)
 
 // exitCode is the failure of a docker run whose container ended with a code other than zero.
 type exitCode int
@@ -81,22 +81,21 @@ func (e exitCode) Error() string { return fmt.Sprintf("exit status %d", int(e)) 
 // ExitCode hands back the code.
 func (e exitCode) ExitCode() int { return int(e) }
 
-// fakeDocker is a transport whose Docker runs every container with the behaviour of its phase, offering the real
+// fakeDocker is a transport whose Docker runs every container with the behavior of its phase, offering the real
 // sockets of the host's transport.
 type fakeDocker struct {
 	job.Host
-	mu      sync.Mutex
-	built   []string
-	runs    []container
-	killed  []string
-	do      map[string]behaviour
-	inspect func(tag string) bool
+	mu     sync.Mutex
+	built  []string
+	runs   []container
+	killed []string
+	do     map[string]behavior
 }
 
-// newFake makes a fake transport whose containers do what the behaviours of their phases say.
-func newFake(t *testing.T, do map[string]behaviour) *fakeDocker {
+// newFake makes a fake transport whose containers do what the behaviors of their phases say.
+func newFake(t *testing.T, do map[string]behavior) *fakeDocker {
 	t.Helper()
-	return &fakeDocker{Host: job.Host{Sockets: sockettest.Dir(t)}, do: do}
+	return &fakeDocker{Sockets: sockettest.Dir(t), do: do}
 }
 
 // Build records the image it builds.
@@ -107,7 +106,7 @@ func (f *fakeDocker) Build(_ context.Context, img job.Image, _ io.Writer) error 
 	return nil
 }
 
-// Docker answers an image inspect by the images built, records a kill, and runs a container by its phase's behaviour.
+// Docker answers an image inspect by the images built, records a kill, and runs a container by its phase's behavior.
 func (f *fakeDocker) Docker(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
 	// Answer each command in its own way
 	switch args[0] {
@@ -130,7 +129,7 @@ func (f *fakeDocker) Docker(ctx context.Context, args []string, in io.Reader, ou
 	return fmt.Errorf("fake docker: %v", args)
 }
 
-// run takes a container's files from its input, runs its phase's behaviour, and writes the files it hands back.
+// run takes a container's files from its input, runs its phase's behavior, and writes the files it hands back.
 func (f *fakeDocker) run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
 	c := container{args: args, files: map[string][]byte{}}
 	tr := tar.NewReader(in)
@@ -157,7 +156,7 @@ func (f *fakeDocker) run(ctx context.Context, args []string, in io.Reader, out, 
 	phase := c.list("o3s/steps")[0]
 	files, code := f.do[phase](ctx, c, errOut)
 	tw := tar.NewWriter(out)
-	// Hand back every file the behaviour wrote
+	// Hand back every file the behavior wrote
 	for name, data := range files {
 		_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), Typeflag: tar.TypeReg})
 		_, _ = tw.Write(data)
@@ -216,7 +215,7 @@ func aRunJob() config.Job {
 		Apply:    []string{fixture.ApplyStep},
 		Limits:   config.JobLimits{Time: fixture.JobTime, CPUs: fixture.JobCPUs, Memory: fixture.JobMemory, PIDs: fixture.JobPIDs},
 		Keys:     []config.JobKey{{Name: fixture.AgeKey, Decrypts: []string{fixture.SecretsFile}}},
-		Secrets:  []config.JobSecret{{Binding: config.Binding{Name: fixture.Secret}, Host: fixture.Host}},
+		Secrets:  []config.JobSecret{{Name: fixture.Secret, Host: fixture.Host}},
 		Plain:    []string{fixture.PlainName},
 		Hosts:    []config.JobHost{{Name: fixture.Host, Ports: []int{fixture.Port}}},
 		Returns:  []string{fixture.StateFile, config.ReturnLog},
@@ -233,9 +232,9 @@ type setup struct {
 	opts      job.Options
 }
 
-// newSetup makes a runner over a fake transport whose containers plan and apply as the behaviours say, on a checkout
+// newSetup makes a runner over a fake transport whose containers plan and apply as the behaviors say, on a checkout
 // that holds the secrets file and a lock file, in a home that installs the job's feature.
-func newSetup(t *testing.T, do map[string]behaviour) setup {
+func newSetup(t *testing.T, do map[string]behavior) setup {
 	t.Helper()
 	repo, commit := commitFiles(t, map[string]string{fixture.SecretsFile: fixture.Job, fixture.LockFile: fixture.Job})
 	home := t.TempDir()
@@ -254,9 +253,9 @@ func newSetup(t *testing.T, do map[string]behaviour) setup {
 	return setup{runner: job.New(o), fake: fake, src: job.Source{Repo: repo, Commit: commit}, decrypter: dec, state: state, opts: o}
 }
 
-// withSteps hands back the behaviours keyed by the first step of each phase.
-func withSteps(plan, apply behaviour) map[string]behaviour {
-	return map[string]behaviour{fixture.PlanStep: plan, fixture.ApplyStep: apply}
+// withSteps hands back the behaviors keyed by the first step of each phase.
+func withSteps(plan, apply behavior) map[string]behavior {
+	return map[string]behavior{fixture.PlanStep: plan, fixture.ApplyStep: apply}
 }
 
 // A plan runs in a fresh container that is removed once it ends, under the job's limits, with no network, volume or

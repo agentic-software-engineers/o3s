@@ -1,12 +1,14 @@
 package job
 
 import (
+	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -131,4 +133,17 @@ func hashOf(files map[string][]byte) string {
 		_, _ = h.Write(files[name])
 	}
 	return hex.EncodeToString(h.Sum(nil))[:tagLength]
+}
+
+// ensure builds the image on the transport's Docker unless that Docker holds it already.
+func ensure(ctx context.Context, t Transport, img Image, log io.Writer) error {
+	// Take the image the Docker holds under its tag
+	if t.Docker(ctx, []string{"image", "inspect", "--format", "{{.Id}}", img.Tag}, nil, io.Discard, io.Discard) == nil {
+		return nil
+	}
+	// Hand back an image that fails to build
+	if err := t.Build(ctx, img, log); err != nil {
+		return fmt.Errorf("build the job's image %s: %w", img.Tag, err)
+	}
+	return nil
 }
