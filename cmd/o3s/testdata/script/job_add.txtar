@@ -3,7 +3,7 @@ stdin policy.json
 exec o3s job add $JOB
 stdout '^Added '$JOB'$'
 exec o3s job
-stdout '^'$JOB' +main +'$FEATURE' +'${SUBDOMAIN@R}' '
+stdout '^'$JOB' +main +'$FEATURE' +1 host +1 file, log$'
 
 # The same name again replaces the job
 stdin policy.json
