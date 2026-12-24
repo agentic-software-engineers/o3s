@@ -81,7 +81,7 @@ type tunnelTo struct {
 // intercept ends the cage's TLS at the proxy with a certificate for the host, swaps the secret into every request the
 // cage sends inside, and sends it on to the host over TLS the proxy checks. A client inside the cage that turns the
 // certificate down has its source noted, so its later tunnels to the host reach the host itself.
-func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, secs []Secret) {
+func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo) {
 	host, source := t.host, t.source
 	c, rw, err := http.NewResponseController(w).Hijack()
 	// Give up when the server keeps the connection
@@ -115,7 +115,7 @@ func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, secs []Secret) {
 	}
 	shaken := time.Now()
 	var asked atomic.Bool
-	inject, closeIdle := p.injector(t, secs)
+	inject, closeIdle := p.injector(t)
 	defer closeIdle()
 	done := make(chan struct{})
 	var once sync.Once
@@ -155,29 +155,13 @@ func (p *Proxy) intercept(w http.ResponseWriter, t tunnelTo, secs []Secret) {
 	}
 }
 
-// injector serves the requests inside one host's tunnel: it swaps in the secrets each request's bindings allow, turns
-// away a request that carries a marker its binding forbids, and masks every secret in what comes back. It hands back
-// what lets go of the connections the tunnel's own transports keep.
-func (p *Proxy) injector(t tunnelTo, secs []Secret) (http.Handler, func()) {
+// injector serves the requests inside one host's tunnel: it reads the host's bindings at every request, swaps in the
+// secrets each request's bindings allow, turns away a request that carries a marker its binding forbids, and masks
+// every secret in what comes back. A binding narrowed or taken off reaches the next request on an open connection. It
+// hands back what lets go of the connections the tunnel's own transports keep.
+func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 	addr := net.JoinHostPort(t.host, strconv.Itoa(t.port))
-	var own [][]byte
-	// Take the forms of every secret the host binds
-	for _, sec := range secs {
-		own = append(own, secretForms(sec.Value)...)
-	}
-	// forms are the secrets' own forms and those of every token the entry holds for them now
-	forms := func() [][]byte {
-		all := slices.Clone(own)
-		// Add the forms of each live token of each secret
-		for _, sec := range secs {
-			// Add the forms of one live token
-			for _, token := range p.exchanged.tokens(t.rule, sec.Value) {
-				all = append(all, secretForms(token)...)
-			}
-		}
-		return all
-	}
-	transport, closeIdle := p.transportFor(secs)
+	transports := &tunnelTransports{p: p, byCert: map[string]http.RoundTripper{}}
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = "https"
@@ -186,14 +170,15 @@ func (p *Proxy) injector(t tunnelTo, secs []Secret) (http.Handler, func()) {
 			// Let the proxy pick the compression, so it reads every answer it masks
 			pr.Out.Header.Del("Accept-Encoding")
 		},
-		Transport: transport,
+		Transport: transports,
 		ModifyResponse: func(resp *http.Response) error {
 			// Keep the tokens the host hands back for the secret before the cage reads the answer
 			if err := p.exchange(resp, t.rule); err != nil {
 				p.log.Warn("unread exchange", "host", t.host, "err", err)
 				return err
 			}
-			return p.mask(resp, t.host, forms)
+			secs := bindingsOf(resp.Request)
+			return p.mask(resp, t.host, func() [][]byte { return p.formsOf(t.rule, secs) })
 		},
 		ErrorHandler: p.unreachable,
 	}
@@ -205,7 +190,9 @@ func (p *Proxy) injector(t tunnelTo, secs []Secret) (http.Handler, func()) {
 			http.Error(w, "o3s carries this tunnel to "+t.host+" alone", http.StatusMisdirectedRequest)
 			return
 		}
-		c, err := p.inject(r, t.rule, secs)
+		secs := p.secretsOf(t.rule)
+		r = withBindings(r, secs)
+		c, err := p.inject(r, t.rule, t.port, secs)
 		// Turn away a request too large to carry the secret
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
@@ -218,39 +205,104 @@ func (p *Proxy) injector(t tunnelTo, secs []Secret) (http.Handler, func()) {
 			return
 		}
 		var in *audit.Injection
-		// Name the secret where the request carries it, and mark the request so the tokens its answer hands back stay
-		// on the host
+		// Name the secret where the request carries it
 		if c.secret != "" {
 			in = &audit.Injection{Secret: c.secret, Sites: c.sites}
+		}
+		// Mark a request a site carried a secret in, so the tokens its answer hands back stay on the host
+		if c.buys {
 			r = markCarried(r, c.value)
 		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)
-	}), closeIdle
+	}), transports.closeIdle
 }
 
-// transportFor hands back the transports that carry a tunnel's requests to the host, with what lets go of their
-// connections. A secret shown as the client certificate gets transports of its own that show it, and a secret that
-// holds no certificate with its key fails every request, naming the secret. The transports keep no session cache, so a
-// TLS session stays with the identity that opened it.
-func (p *Proxy) transportFor(secs []Secret) (http.RoundTripper, func()) {
+// bindingsKey marks a request with the bindings the proxy read for it.
+type bindingsKey struct{}
+
+// withBindings notes on the request the bindings the proxy read for it, so its transport and its answer's masking
+// follow the same bindings.
+func withBindings(r *http.Request, secs []Secret) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), bindingsKey{}, secs))
+}
+
+// bindingsOf hands back the bindings the proxy read for a request.
+func bindingsOf(r *http.Request) []Secret {
+	// Read the bindings off a request the proxy saw alone
+	if r == nil {
+		return nil
+	}
+	secs, _ := r.Context().Value(bindingsKey{}).([]Secret)
+	return secs
+}
+
+// formsOf lists the forms of every secret the bindings hold and of every token the entry holds for them now.
+func (p *Proxy) formsOf(entry string, secs []Secret) [][]byte {
+	var all [][]byte
+	// Take the forms of each secret and of each of its live tokens
+	for _, sec := range secs {
+		all = append(all, secretForms(sec.Value)...)
+		// Add the forms of one live token
+		for _, token := range p.exchanged.tokens(entry, sec.Value) {
+			all = append(all, secretForms(token)...)
+		}
+	}
+	return all
+}
+
+// tunnelTransports carries a tunnel's requests to the host over the transport the bindings of each request call for:
+// the proxy's own, or one that shows the client certificate a binding holds. It keeps one transport per certificate
+// and no session cache, so a TLS session stays with the identity that opened it.
+type tunnelTransports struct {
+	p *Proxy
+
+	mu     sync.Mutex
+	byCert map[string]http.RoundTripper
+	opened []*http.Transport
+}
+
+// RoundTrip sends the request over the transport its bindings call for.
+func (tt *tunnelTransports) RoundTrip(r *http.Request) (*http.Response, error) {
+	return tt.transportFor(bindingsOf(r)).RoundTrip(r)
+}
+
+// transportFor hands back the transport for the bindings. A binding shown as the client certificate gets transports of
+// its own that show it, and a secret that holds no certificate with its key fails every request, naming the secret.
+func (tt *tunnelTransports) transportFor(secs []Secret) http.RoundTripper {
 	i := slices.IndexFunc(secs, func(sec Secret) bool { return slices.Contains(sec.Sites, Cert) })
 	// Share the proxy's transports while every secret goes into requests
 	if i < 0 {
-		return upgrading{plain: p.secure, upgrade: p.upgrade}, func() {}
+		return upgrading{plain: tt.p.secure, upgrade: tt.p.upgrade}
 	}
 	sec := secs[i]
+	tt.mu.Lock()
+	defer tt.mu.Unlock()
+	// Reuse the transports that show this certificate
+	if rt, ok := tt.byCert[sec.Value]; ok {
+		return rt
+	}
 	pair, err := tls.X509KeyPair([]byte(sec.Value), []byte(sec.Value))
 	// Fail every request of a secret that holds no certificate with its key
 	if err != nil {
-		return failing{err: fmt.Errorf("secret %s holds no client certificate with its key: %w", sec.Name, err)}, func() {}
+		return failing{err: fmt.Errorf("secret %s holds no client certificate with its key: %w", sec.Name, err)}
 	}
-	plain, upgrade := p.secure.Clone(), p.upgrade.Clone()
+	plain, upgrade := tt.p.secure.Clone(), tt.p.upgrade.Clone()
 	plain.TLSClientConfig.Certificates = []tls.Certificate{pair}
 	upgrade.TLSClientConfig.Certificates = []tls.Certificate{pair}
-	return upgrading{plain: plain, upgrade: upgrade}, func() {
-		plain.CloseIdleConnections()
-		upgrade.CloseIdleConnections()
+	rt := upgrading{plain: plain, upgrade: upgrade}
+	tt.byCert[sec.Value] = rt
+	tt.opened = append(tt.opened, plain, upgrade)
+	return rt
+}
+
+// closeIdle lets go of the connections the tunnel's own transports keep.
+func (tt *tunnelTransports) closeIdle() {
+	tt.mu.Lock()
+	defer tt.mu.Unlock()
+	// Let go of every transport the tunnel opened
+	for _, t := range tt.opened {
+		t.CloseIdleConnections()
 	}
 }
 

@@ -30,7 +30,7 @@ var aJob = config.Job{
 	},
 	Plain:   []string{fixture.PlainName},
 	Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-	Returns: []string{fixture.StateFile, config.ReturnLog},
+	Returns: []string{fixture.EncryptedState, config.ReturnLog},
 }
 
 // aHomeWithAJob is aHome with aJob in its settings.
@@ -71,15 +71,20 @@ func TestTheJobViewShowsEveryJob(t *testing.T) {
 	}
 }
 
-// A job shows the same row piped and in its view: its ref, its features, its hosts and its returns.
+// A job shows the same row piped and in its view: its ref, its features, how many hosts it reaches and what it
+// returns, counted so the row fits a small terminal.
 func TestJobRowShowsAJobTheSameEverywhere(t *testing.T) {
 	bare := config.Job{From: config.FromPullRequest}
+	logOnly := config.Job{From: config.FromPullRequest, Returns: []string{config.ReturnLog}}
+	files := config.Job{From: config.FromMain, Hosts: []config.JobHost{{Name: fixture.Subdomain}, {Name: fixture.OtherHost}}, Returns: []string{fixture.EncryptedState, fixture.PlanFile}}
 
-	rows := [][]Cell{JobRow(aJob), JobRow(bare)}
+	rows := [][]Cell{JobRow(aJob), JobRow(bare), JobRow(logOnly), JobRow(files)}
 
 	want := [][]Cell{
-		{{Value: config.FromMain}, {Value: fixture.Feature}, {Value: fixture.Subdomain}, {Value: fixture.StateFile + ", " + config.ReturnLog}},
+		{{Value: config.FromMain}, {Value: fixture.Feature}, {Value: "1 host"}, {Value: "1 file, log"}},
 		{{Value: config.FromPullRequest}, {Value: none}, {Value: none}, {Value: none}},
+		{{Value: config.FromPullRequest}, {Value: none}, {Value: none}, {Value: "log"}},
+		{{Value: config.FromMain}, {Value: none}, {Value: "2 hosts"}, {Value: "2 files"}},
 	}
 	// Report rows that differ
 	if diff := cmp.Diff(want, rows); diff != "" {
@@ -98,7 +103,7 @@ func TestAJobsDetailSumsItsPolicyUp(t *testing.T) {
 		{Label: "Runs", Value: "plans and applies from " + config.FromMain},
 		{Label: "Hosts", Value: fixture.Subdomain + ":443"},
 		{Label: "Credentials", Value: fixture.Secret + " to " + fixture.Subdomain + " · key " + fixture.AgeKey},
-		{Label: "Returns", Value: fixture.StateFile + ", " + config.ReturnLog},
+		{Label: "Returns", Value: fixture.EncryptedState + ", " + config.ReturnLog},
 		{Label: "Limits", Value: fixture.JobTime + " · 2 CPUs · " + fixture.JobMemory + " · 256 processes"},
 	}
 	// Require every fact in its order
@@ -138,7 +143,7 @@ func TestAddingAJobReviewsItsPolicy(t *testing.T) {
 		{Label: "Job", Value: fixture.OtherJob, Edit: "jobName"},
 		{Label: "Policy", Value: "plans and applies from " + config.FromMain, State: status.Valid, Edit: "policy"},
 		{Label: "Hosts", Value: fixture.Subdomain + ":443"},
-		{Label: "Returns", Value: fixture.StateFile + ", " + config.ReturnLog},
+		{Label: "Returns", Value: fixture.EncryptedState + ", " + config.ReturnLog},
 	}
 	// Require the review to sum the policy up with the hosts it reaches and what it hands back
 	if diff := cmp.Diff(want, review.Rows); diff != "" {

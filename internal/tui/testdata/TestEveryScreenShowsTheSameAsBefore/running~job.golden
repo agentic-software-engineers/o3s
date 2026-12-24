@@ -4,9 +4,9 @@ home / job
 
 Work the host runs for the cage once you approve it. Keys stay on the host.
 
-  NAME            FROM   FEATURES   HOSTS             RETURNS
+  NAME            FROM   FEATURES   HOSTS    RETURNS
 ❯ + Add a job…
-  apply-example   main   tool       api.example.com   deploy/state.json, log
+  apply-example   main   tool       1 host   1 file, log
 
 
 

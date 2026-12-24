@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,15 +34,16 @@ func aJob() config.Job {
 		},
 		Plain:   []string{fixture.PlainName},
 		Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-		Returns: []string{fixture.StateFile, config.ReturnLog},
+		Returns: []string{fixture.EncryptedState, config.ReturnLog},
 	}
 }
 
-// aPullRequestJob hands a test a job that plans on a pull request alone.
+// aPullRequestJob hands a test a job that plans on a pull request alone and hands back its log alone.
 func aPullRequestJob() config.Job {
 	j := aJob()
 	j.Name, j.From, j.Apply, j.Approve = fixture.OtherJob, config.FromPullRequest, nil, []string{config.ApprovePolicy}
 	j.Secrets = j.Secrets[:1]
+	j.Returns = []string{config.ReturnLog}
 	return j
 }
 
@@ -157,10 +159,15 @@ var brokenJobs = map[string]func(*config.Job){
 	"host on loopback": func(j *config.Job) {
 		j.Hosts = append(j.Hosts, config.JobHost{Name: fixture.LoopbackAddress, Ports: []int{fixture.Port}})
 	},
-	"host twice":              func(j *config.Job) { j.Hosts = append(j.Hosts, j.Hosts[0]) },
-	"return from the root":    func(j *config.Job) { j.Returns = []string{"/" + fixture.StateFile} },
-	"return of the plan file": func(j *config.Job) { j.Returns = []string{fixture.PlanFile} },
-	"return twice":            func(j *config.Job) { j.Returns = []string{fixture.StateFile, fixture.StateFile} },
+	"host twice":                       func(j *config.Job) { j.Hosts = append(j.Hosts, j.Hosts[0]) },
+	"return from the root":             func(j *config.Job) { j.Returns = []string{"/" + fixture.EncryptedState} },
+	"return of the plan file":          func(j *config.Job) { j.Returns = []string{fixture.PlanFile} },
+	"return of a decrypted file":       func(j *config.Job) { j.Returns = []string{fixture.SecretsFile} },
+	"return of the plan file's folder": func(j *config.Job) { j.Returns = []string{path.Dir(fixture.PlanFile)} },
+	"return of a decrypted file's folder": func(j *config.Job) {
+		j.Returns = []string{path.Dir(fixture.SecretsFile)}
+	},
+	"return twice": func(j *config.Job) { j.Returns = []string{fixture.EncryptedState, fixture.EncryptedState} },
 }
 
 // A policy that breaks a rule of a job is turned away, the settings left as they were.
@@ -193,6 +200,21 @@ func TestSetJobTurnsAwayAnApplyBindingOnAPullRequest(t *testing.T) {
 	// Require the binding turned away
 	if !errors.Is(err, config.ErrInvalid) {
 		t.Errorf("SetJob(%s) = %v, want ErrInvalid", fixture.OtherJob, err)
+	}
+}
+
+// A pull-request job hands back its log alone, as a file it writes could carry what the head of a pull request put
+// there.
+func TestSetJobTurnsAwayAFileReturnOnAPullRequest(t *testing.T) {
+	var c config.Config
+	j := aPullRequestJob()
+	j.Returns = []string{fixture.EncryptedState, config.ReturnLog}
+
+	_, err := c.SetJob(j)
+
+	// Require the return turned away with its reason
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "pull request") {
+		t.Errorf("SetJob(%s) = %v, want ErrInvalid naming the pull request", fixture.OtherJob, err)
 	}
 }
 

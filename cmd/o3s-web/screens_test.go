@@ -78,8 +78,8 @@ func served(t *testing.T) {
 }
 
 // seeded makes the browser's home the test homes show beside a machine home: hosts open for good, for a while and
-// past their end, a secret set and one waiting, a store, both its features installed with an option set, and a
-// project.
+// past their end, a secret set and one waiting, a store, both its features installed with an option set, a project,
+// and a job.
 func seeded(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -96,7 +96,7 @@ func seeded(t *testing.T) {
 	shown := menutest.Homes()
 	full := shown[slices.IndexFunc(shown, func(h menutest.Home) bool { return h.Name == menutest.BrowserHome })].Home
 	c := config.New()
-	c.Stores, c.Hosts = []config.Store{{ID: fixture.Store}}, full.Hosts
+	c.Stores, c.Hosts, c.Jobs = []config.Store{{ID: fixture.Store}}, full.Hosts, full.Jobs
 	// Stop on settings that fail to write
 	if err := c.Save(r.Path); err != nil {
 		t.Fatalf("Setup: %v", err)

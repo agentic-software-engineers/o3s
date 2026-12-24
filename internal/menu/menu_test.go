@@ -513,7 +513,8 @@ func inVM(atBoot bool) *Progress {
 	return inVMNamed(fixture.HomeName, atBoot)
 }
 
-// inVMNamed is the progress of the home named inside its VM, started at boot where asked.
+// inVMNamed is the progress of the home named inside its VM, started at boot where asked, offering the
+// administrator's step where the start at boot waits.
 func inVMNamed(name string, atBoot bool) *Progress {
 	p := &Progress{
 		Title: "Creating the o3s home " + name,
@@ -526,9 +527,10 @@ func inVMNamed(name string, atBoot bool) *Progress {
 		},
 		Next: &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
 	}
-	// Name the start at boot as the last step where the user chose it
+	// Name the start at boot as the last step where the user chose it, and the step to offer where it waits
 	if atBoot {
-		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot"})
+		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot", Why: "the user's manager runs from login"})
+		p.Wait = &NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
 	}
 	return p
 }
@@ -814,6 +816,126 @@ func TestARemovalThatLosesDataHoldsUntilTheNameMatches(t *testing.T) {
 		if got := Plan(h, a); got != nil {
 			t.Errorf("plan with %v = %v, want none", typed, got)
 		}
+	}
+}
+
+// aBootHome is the home on a machine that starts homes at boot, started at boot or by hand as given.
+func aBootHome(atBoot bool) Home {
+	h := aHome
+	h.Boots, h.AtBoot = true, atBoot
+	return h
+}
+
+// The cage view names whether the home starts at boot or by hand, on a machine that starts homes at boot.
+func TestTheCageNamesHowTheHomeStarts(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"a home started at boot", aBootHome(true), "at boot"},
+		{"a home started by hand", aBootHome(false), "by hand"},
+	}
+	// Check both starts
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
+
+		// Require the start among the facts
+		if !slices.Contains(q.Facts, Fact{Label: "Starts", Value: tt.want}) {
+			t.Errorf("%s: facts = %v, want Starts %s", tt.name, q.Facts, tt.want)
+		}
+	}
+}
+
+// The cage view offers to switch the home's start at boot: on for a home started by hand, off for one started at boot.
+func TestTheCageOffersToSwitchTheStartAtBoot(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want Option
+	}{
+		{"a home started by hand", aBootHome(false), Option{Value: autostart, Label: "Start at boot"}},
+		{"a home started at boot", aBootHome(true), Option{Value: autostart, Label: "Start by hand"}},
+	}
+	// Check both starts
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
+
+		// Require the switch among the actions
+		if !slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == tt.want.Value && o.Label == tt.want.Label }) {
+			t.Errorf("%s: actions = %v, want %v", tt.name, q.Options, tt.want)
+		}
+	}
+}
+
+// A machine whose homes start at the user's login alone keeps the start at boot out of the cage view.
+func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *testing.T) {
+	q, _ := Next(aHome, Answers{}.With("do", []string{"cage"}))
+
+	// Require no fact of the start
+	if slices.ContainsFunc(q.Facts, func(f Fact) bool { return f.Label == "Starts" }) {
+		t.Errorf("facts = %v, want no start", q.Facts)
+	}
+	// Require no switch of the start
+	if slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == autostart }) {
+		t.Errorf("actions = %v, want no switch", q.Options)
+	}
+}
+
+// switched is the one command switching a home's start leads to once its review is taken.
+func switched(t *testing.T, h Home) Command {
+	t.Helper()
+	plan := Plan(h, Answers{}.With("do", []string{"cage"}).With("action", []string{autostart}).With(ReviewKey, []string{yes}))
+	// Stop at a plan other than one command in steps
+	if len(plan) != 1 || plan[0].Progress == nil || len(plan[0].Progress.Steps) != 1 {
+		t.Fatalf("plan = %+v, want one command in one step", plan)
+	}
+	return plan[0]
+}
+
+// Switching the start ends in autostart once the review is taken, quiet and ticking off the start it turns to: enable
+// for a home started by hand, naming its step, and disable for one started at boot.
+func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		args []string
+		step string
+	}{
+		{"starting at boot", aBootHome(false), []string{"autostart", "enable", StepsFlag}, "Start at boot"},
+		{"starting by hand", aBootHome(true), []string{"autostart", "disable"}, "Start by hand"},
+	}
+	// Check both switches
+	for _, tt := range tests {
+		c := switched(t, tt.h)
+
+		// Require the command, quiet, with the start it turns to as its step
+		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress.Steps[0].Name != tt.step || c.Progress.Next != nil {
+			t.Errorf("%s: command = %+v, progress %+v", tt.name, c, *c.Progress)
+		}
+	}
+}
+
+// Starting at boot keeps for its step what it waits on where the command reports the wait, and the administrator's
+// step to offer then, which runs on the real terminal.
+func TestStartingAtBootOffersTheAdministratorsStepWhereItWaits(t *testing.T) {
+	c := switched(t, aBootHome(false))
+
+	wantStep := Step{Key: StepBoot, Name: "Start at boot", Why: "the user's manager runs from login"}
+	wantWait := NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
+	// Require what the step waits on, and the administrator's step to offer then
+	if diff := cmp.Diff([]any{wantStep, &wantWait}, []any{c.Progress.Steps[0], c.Progress.Wait}); diff != "" {
+		t.Errorf("progress (-want +got):\n%s", diff)
+	}
+}
+
+// A wait line names the step that waits and the step to take, which reads back from it.
+func TestAWaitLineReadsBack(t *testing.T) {
+	key, label, ok := WaitOf(WaitLine(StepBoot, fixture.Message))
+
+	// Require the step and the label back
+	if !ok || key != StepBoot || label != fixture.Message {
+		t.Errorf("WaitOf() = %q, %q, %v", key, label, ok)
 	}
 }
 

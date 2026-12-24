@@ -14,6 +14,7 @@
   "approval/Queue/2/deny/review": [{"path":[{"key":"do","values":["approval"]},{"key":"view","values":["Queue","2"]},{"key":"action","values":["deny"]}],"opens":"machine"}],
   "approval/Queue/3": [{"path":[{"key":"do","values":["approval"]},{"key":"view","values":["Queue","3"]}],"opens":"machine"}],
   "cage": [{"path":[{"key":"do","values":["cage"]}],"opens":"machine"}],
+  "cage/autostart/review": [{"path":[{"key":"do","values":["cage"]},{"key":"action","values":["autostart"]}],"opens":"machine"}],
   "cage/finish/done": [{"path":[{"key":"do","values":["cage"]}],"opens":"machine"}],
   "cage/ide/done": [{"path":[{"key":"do","values":["cage"]}],"opens":"machine"}],
   "cage/remove/done": [{"path":[{"key":"do","values":["cage"]},{"key":"action","values":["remove"]}],"opens":"machine"}],

@@ -281,6 +281,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.progress = &p
 			return m, m.stream.next()
 		}
+		// Mark a step the command reports waiting, with the step it names to take it on
+		if key, label, waits := menu.WaitOf(msg.text); waits && m.progress != nil {
+			p := m.progress.waited(key, label)
+			m.progress = &p
+			return m, m.stream.next()
+		}
 		// Redraw the last line where the command redraws it, and add a line otherwise
 		if msg.redraw {
 			m.out.redraw(msg.text)
@@ -399,7 +405,7 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case done:
 		// Take the next step a change in steps offers on Enter
 		if k.String() == "enter" && m.offersNext() {
-			return m.runAfter(m.progress.Next.Command)
+			return m.runAfter(m.progress.offered().Command)
 		}
 		// Go back to the group's view on Esc, and on Enter alike
 		if k.String() == "esc" || k.String() == "enter" {
@@ -640,7 +646,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 
 // offersNext reports whether the screen shows a change in steps that succeeded and offers a next step.
 func (m model) offersNext() bool {
-	return m.state == done && m.progress != nil && m.progress.finished && m.progress.Next != nil
+	return m.state == done && m.progress != nil && m.progress.finished && m.progress.offered() != nil
 }
 
 // runAfter runs a command after a change that succeeded, as a plan of its own.
@@ -959,7 +965,7 @@ func (m model) keys() []key.Binding {
 	case asking:
 		keys := slices.Clone(m.field.Keys())
 		// Name Esc as leaving where it steps back from the screen the menu opened at
-		if _, r, _ := m.field.Update(tea.KeyPressMsg{Code: tea.KeyEscape}); r.outcome == back && len(m.answers) <= len(m.cfg.Start) {
+		if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
 			// Swap the step back for leaving
 			for i, k := range keys {
 				// Take the binding of Esc
