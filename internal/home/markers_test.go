@@ -22,8 +22,8 @@ func TestMarkersExposeTheCagesSecretsAlone(t *testing.T) {
 	}
 	dir := t.TempDir()
 	c := config.New()
-	_, _ = c.Allow(config.Change{Name: fixture.Host, Secret: fixture.Secret})
-	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secret: fixture.OtherSecret, Phase: config.Build})
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.OtherSecret}}, Phase: config.Build})
 	// Stop when the allowlist stays unwritten
 	if err := c.Save(dir); err != nil {
 		t.Fatalf("Setup: %v", err)

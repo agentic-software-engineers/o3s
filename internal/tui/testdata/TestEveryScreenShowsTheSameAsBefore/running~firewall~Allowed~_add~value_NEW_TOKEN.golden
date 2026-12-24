@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / Allow a host
+home / firewall / Allowed / Allow a host
 
 Value for NEW_TOKEN
 Enter alone leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it

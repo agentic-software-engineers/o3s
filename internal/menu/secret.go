@@ -108,7 +108,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		q := Question{Key: "host", Kind: Select, Title: "Host", Role: "Host"}
 		// Offer every allowed host
 		for _, host := range h.Hosts {
-			q.Options = append(q.Options, Option{Value: host.Name, Columns: []Cell{secretCell(host, waits(h, host.Secret)), closing(host, h.Now)}})
+			q.Options = append(q.Options, Option{Value: host.Name, Columns: []Cell{secretCell(host, anyWaits(h, host)), closing(host, h.Now)}})
 		}
 		return q, false
 	}
@@ -117,12 +117,8 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 		return q, false
 	}
 	host, _ := (&config.Config{Hosts: h.Hosts}).Find(a.get("host"))
-	bound := Row{Label: "Host", Value: host.Name + " " + carriedHow(a), Edit: "bind"}
-	// Name a secret the binding replaces
-	if host.Secret != "" && host.Secret != name {
-		bound.Value += ", replacing " + host.Secret
-	}
-	return ask(a, review("Add "+name+"?", about, append(rows, bound), Action{Verb: "Add", Note: "stores the value and binds it to the host"}))
+	binding := Row{Label: "Host", Value: host.Name + " " + carriedHow(a), Edit: "bind"}
+	return ask(a, review("Add "+name+"?", about, append(rows, binding), Action{Verb: "Add", Note: "stores the value and binds it to the host"}))
 }
 
 // hiddenValue stands for a value the screen keeps hidden.
@@ -167,8 +163,8 @@ func carrying(h Home, name string) []string {
 	var out []string
 	// Take every host that carries the secret
 	for _, host := range h.Hosts {
-		// Take a host whose secret is the one named
-		if host.Secret == name {
+		// Take a host that binds the secret
+		if host.Carries(name) {
 			out = append(out, host.Name)
 		}
 	}

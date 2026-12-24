@@ -37,9 +37,9 @@ stdout '^Allowed example.com:22,443$'
 
 # A secret goes where the inject sites name, or into the header
 exec o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --inject body
-stdout '^Allowed api.example.com:443, with EXAMPLE_TOKEN in header and body$'
+stdout '^Allowed api.example.com:443, with EXAMPLE_TOKEN in the header and body$'
 exec o3s firewall add example.org --secret EXAMPLE_TOKEN
-stdout '^Allowed example.org:443, with EXAMPLE_TOKEN in header$'
+stdout '^Allowed example.org:443, with EXAMPLE_TOKEN in the header$'
 
 # A secret shown as the client certificate is named so, and stands alone
 exec o3s firewall add $NEW_HOST --secret $SECRET --inject cert
@@ -48,13 +48,39 @@ stdout '^Allowed '${NEW_HOST@R}':'$PORT', with '$SECRET' as the client certifica
 stderr 'inject cert beside header on '${NEW_HOST@R}', want cert alone'
 exec o3s firewall rm $NEW_HOST --yes
 
+# One command binds one secret with its methods, paths, helpers and end, beside the secret the host binds already
+exec o3s firewall add $NEW_HOST --secret $SECRET --inject $HEADER_SITE --method get --method $OTHER_METHOD --path $PATH_GLOB --path $SEGMENT_GLOB --helper $HELPER --username $HELPER_USER --for 1h
+stdout '^Allowed '${NEW_HOST@R}':'$PORT', with '$SECRET' in the '$HEADER_SITE', for '$METHOD' or '$OTHER_METHOD', on '${PATH_GLOB@R}' or '${SEGMENT_GLOB@R}', through '$HELPER' as '$HELPER_USER', ends in 1h$'
+exec o3s firewall add $NEW_HOST --secret $OTHER_SECRET --method $METHOD
+stdout '^  ~ secrets '$SECRET' -> '$SECRET','$OTHER_SECRET'$'
+stdout ', with '$OTHER_SECRET' in the header, for '$METHOD'$'
+
+# A change to one binding replaces the rules it names and keeps the rest, and good ends the secret with its host
+exec o3s firewall add $NEW_HOST --secret $SECRET --method $METHOD --for good
+stdout '^  ~ secrets\.'$SECRET'\.methods '$METHOD','$OTHER_METHOD' -> '$METHOD'$'
+stdout '^  ~ secrets\.'$SECRET'\.expires '
+stdout ', with '$SECRET' in the '$HEADER_SITE', for '$METHOD', on '
+
+# A secret that would outlive its host is turned away
+exec o3s firewall add $NEW_HOST --for 1h --yes
+! exec o3s firewall add $NEW_HOST --secret $SECRET --for 2h
+stderr 'after its host closes'
+
+# Rules outside their forms are turned away
+! exec o3s firewall add $NEW_HOST --secret $SECRET --path v4
+stderr 'invalid path "v4"'
+! exec o3s firewall add $NEW_HOST --secret $SECRET --helper $UNKNOWN_HELPER
+stderr 'invalid helper "'$UNKNOWN_HELPER'"'
+! exec o3s firewall add $NEW_HOST --method $METHOD
+stderr 'rules without a secret'
+exec o3s firewall rm $NEW_HOST --yes
+
 # The file holds the hosts in apex order
 cmp o3s.json want.json
 
 # None takes a host's secret off with its sites, and the file holds the host as before
 exec o3s firewall add ${OTHER_HOST} --secret none
-stdout '^  ~ secret '${SECRET@R}' -> none$'
-stdout '^  ~ inject header -> none$'
+stdout '^  ~ secrets '${SECRET@R}' -> none$'
 stdout '^Allowed '${OTHER_HOST@R}':443$'
 exec o3s firewall add ${OTHER_HOST} --secret ${SECRET}
 cmp o3s.json want.json
@@ -76,7 +102,7 @@ stderr 'invalid port 70000'
 
 # Inject sites without a secret are turned away
 ! exec o3s firewall add absent.example --inject body
-stderr 'inject without a secret'
+stderr 'rules without a secret'
 
 -- o3s.json --
 {
@@ -105,10 +131,14 @@ stderr 'inject without a secret'
       "ports": [
         443
       ],
-      "secret": "EXAMPLE_TOKEN",
-      "inject": [
-        "header",
-        "body"
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header",
+            "body"
+          ]
+        }
       ],
       "neededBy": {
         "run": [
@@ -121,9 +151,13 @@ stderr 'inject without a secret'
       "ports": [
         443
       ],
-      "secret": "EXAMPLE_TOKEN",
-      "inject": [
-        "header"
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header"
+          ]
+        }
       ],
       "neededBy": {
         "run": [

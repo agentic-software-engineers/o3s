@@ -24,10 +24,30 @@
       "ports": [
         443
       ],
-      "secret": "EXAMPLE_TOKEN",
-      "inject": [
-        "header",
-        "body"
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header",
+            "body"
+          ]
+        },
+        {
+          "name": "OTHER_TOKEN",
+          "inject": [
+            "header:Authorization"
+          ],
+          "methods": [
+            "GET"
+          ],
+          "paths": [
+            "/v4/**"
+          ],
+          "helper": [
+            "git"
+          ],
+          "expires": "2006-01-02T16:04:05Z"
+        }
       ],
       "by": [
         "user"

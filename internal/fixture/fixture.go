@@ -271,6 +271,38 @@ const (
 	OtherNamespace = "file"
 )
 
+// The rules a secret's binding carries.
+const (
+	// Method is a method a binding lets through.
+	Method = "GET"
+	// OtherMethod is a method outside Method's binding.
+	OtherMethod = "POST"
+	// PathGlob is a binding's path glob that reaches across segments.
+	PathGlob = "/v4/**"
+	// SegmentGlob is a binding's path glob that holds a wildcard within one segment.
+	SegmentGlob = "/v4/*/records"
+	// BrokenGlob is a path glob that holds ** beside other characters in one segment.
+	BrokenGlob = "/v4/a**"
+	// InsidePath is a path PathGlob and SegmentGlob both hold.
+	InsidePath = "/v4/zones/records"
+	// OutsidePath is a path outside PathGlob.
+	OutsidePath = "/v3/zones"
+	// HeaderName is the one header a binding swaps its secret in.
+	HeaderName = "Authorization"
+	// HeaderSite is the inject site that swaps a secret in HeaderName alone.
+	HeaderSite = "header:Authorization"
+	// OtherHeaderName is a header outside HeaderName's binding.
+	OtherHeaderName = "X-Api-Key"
+	// Helper is a credential helper a binding names.
+	Helper = "git"
+	// OtherHelper is a second credential helper.
+	OtherHelper = "docker"
+	// HelperUser is a name a helper answers beside the marker.
+	HelperUser = "__token__"
+	// UnknownHelper is a helper o3s lacks.
+	UnknownHelper = "shell"
+)
+
 // Stores and the features they offer.
 const (
 	// Store is a store the tests reach.
@@ -548,6 +580,20 @@ func Env() map[string]string {
 		"OTHER_SSH_HOST":             OtherSSHHost,
 		"SSH_USER":                   SSHUser,
 		"OTHER_NAMESPACE":            OtherNamespace,
+		"METHOD":                     Method,
+		"OTHER_METHOD":               OtherMethod,
+		"PATH_GLOB":                  PathGlob,
+		"SEGMENT_GLOB":               SegmentGlob,
+		"INSIDE_PATH":                InsidePath,
+		"OUTSIDE_PATH":               OutsidePath,
+		"HEADER_NAME":                HeaderName,
+		"HEADER_SITE":                HeaderSite,
+		"BROKEN_GLOB":                BrokenGlob,
+		"OTHER_HEADER_NAME":          OtherHeaderName,
+		"HELPER":                     Helper,
+		"OTHER_HELPER":               OtherHelper,
+		"UNKNOWN_HELPER":             UnknownHelper,
+		"HELPER_USER":                HelperUser,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,

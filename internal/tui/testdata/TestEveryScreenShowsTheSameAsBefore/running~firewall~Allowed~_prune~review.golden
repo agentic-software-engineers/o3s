@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / prune expired
+home / firewall / Allowed / prune expired
 
 Remove the expired hosts?
 The cage stops reaching them.

@@ -124,8 +124,12 @@ func TestProxyRefusesDatagramsToAHostWithASecret(t *testing.T) {
 		Audit:    audit.New(audit.Options{Log: logger}).In(config.Run),
 		CA:       &ca,
 		Marker:   fixture.Marker,
-		Secrets: func(rule string) (proxy.Secret, bool) {
-			return proxy.Secret{Name: fixture.Secret, Value: fixture.SecretValue, Sites: []string{"header"}}, rule == fixture.Host
+		Secrets: func(rule string) []proxy.Secret {
+			// Bind the secret to the listed host alone
+			if rule != fixture.Host {
+				return nil
+			}
+			return []proxy.Secret{{Name: fixture.Secret, Value: fixture.SecretValue, Sites: []string{"header"}}}
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })

@@ -22,13 +22,13 @@ func aConfigThatAllows(hosts ...config.Host) config.Config {
 func TestAllowGivesANewHostItsDefaults(t *testing.T) {
 	var c config.Config
 
-	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secret: fixture.Secret})
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret}}})
 
 	// Stop when the host is turned away
 	if err != nil {
 		t.Fatalf("Allow(%s) = %v, want it allowed", fixture.Subdomain, err)
 	}
-	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
 	// Require the defaults on the new host
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("Allow(%s) hosts (-want +got):\n%s", fixture.Subdomain, diff)
@@ -57,7 +57,7 @@ func TestAllowOrdersAndDeduplicatesPorts(t *testing.T) {
 
 // Updating a host replaces the fields given as a whole, keeps the rest, and reports each change.
 func TestAllowUpdatesTheFieldsGivenAndKeepsTheRest(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 
 	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Ports: []int{fixture.Port, 8443}})
 
@@ -65,7 +65,7 @@ func TestAllowUpdatesTheFieldsGivenAndKeepsTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
 	}
-	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port, 8443}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	want := []config.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port, 8443}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
 	// Require the new ports beside the kept secret and inject sites
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("Allow(%s) hosts (-want +got):\n%s", fixture.Subdomain, diff)
@@ -220,9 +220,9 @@ func TestRemoveTurnsAwayAnUnknownHost(t *testing.T) {
 	}
 }
 
-// A change can open a host for good again and take its secret off, the end time, the secret and its sites gone.
+// A change can open a host for good again and take its secrets off, the end time and every binding gone.
 func TestAllowOpensForGoodAndTakesTheSecretOff(t *testing.T) {
-	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secret: fixture.Secret, Inject: []string{"header"}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.LongAgoText})
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{"user"}}, Expires: fixture.LongAgoText})
 
 	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, ForGood: true, NoSecret: true})
 
@@ -235,7 +235,7 @@ func TestAllowOpensForGoodAndTakesTheSecretOff(t *testing.T) {
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("Allow(%s) hosts (-want +got):\n%s", fixture.Subdomain, diff)
 	}
-	wantDiffs := []config.Diff{{Field: "secret", Old: fixture.Secret}, {Field: "inject", Old: "header"}, {Field: "expires", Old: fixture.LongAgoText}}
+	wantDiffs := []config.Diff{{Field: "secrets", Old: fixture.Secret}, {Field: "expires", Old: fixture.LongAgoText}}
 	// Report every field taken off
 	if diff := cmp.Diff(wantDiffs, diffs); diff != "" {
 		t.Errorf("Allow(%s) diffs (-want +got):\n%s", fixture.Subdomain, diff)
