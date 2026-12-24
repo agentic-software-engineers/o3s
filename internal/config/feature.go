@@ -7,7 +7,7 @@ import (
 
 // Need opens a host for a feature and lists the feature among the host's reasons in the change's phase. A host the
 // allowlist holds keeps its ports and gains the feature's, and a binding it holds already stays exactly as it stands,
-// its rules and its end, so a feature never loosens what the user set. The feature's own rules shape a binding it
+// its rules and its end, so what the user set holds. The feature's own rules shape a binding it
 // adds.
 func (c *Config) Need(by string, ch Change) error {
 	ch.Secrets = spelled(ch.Secrets)

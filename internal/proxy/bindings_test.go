@@ -260,7 +260,7 @@ func TestProxyReadsTheBindingsAtEveryRequest(t *testing.T) {
 	}
 }
 
-// A token the host hands back stays with the secret whose site carried the credential, never with the client
+// A token the host hands back stays with the secret whose site carried the credential, apart from the client
 // certificate shown beside it, so its stand-in reaches the host as the token later.
 func TestProxyKeepsATokenWithTheSecretThatCarriedIt(t *testing.T) {
 	id, _ := certtest.CA(t)

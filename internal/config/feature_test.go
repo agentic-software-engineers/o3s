@@ -84,7 +84,7 @@ func TestNeedBindsASecondSecret(t *testing.T) {
 
 // A secret the host and the feature both bind widens to what either lets through, a rule left empty letting
 // A binding the user set stays exactly as it stands, its rules and its end, and the feature only joins the host's
-// reasons, so a feature never loosens a binding.
+// reasons, so what the user set holds.
 func TestNeedKeepsABindingTheUserSet(t *testing.T) {
 	user := config.Binding{Name: fixture.Secret, Inject: []string{"query"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.InAnHourText}
 	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InTwoHoursText, Secrets: []config.Binding{user}, NeededBy: config.NeededBy{Run: []string{"user"}}})

@@ -229,7 +229,7 @@ func withBindings(r *http.Request, secs []Secret) *http.Request {
 
 // bindingsOf hands back the bindings the proxy read for a request.
 func bindingsOf(r *http.Request) []Secret {
-	// Read no bindings off a request the proxy never saw
+	// Read the bindings off a request the proxy saw alone
 	if r == nil {
 		return nil
 	}
