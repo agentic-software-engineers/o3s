@@ -63,6 +63,10 @@ func HomeWords(h Home) Words {
 			}
 		}
 	}
+	// Take every job
+	for _, j := range h.Jobs {
+		w = w.With("job", j.Name)
+	}
 	// Take every project
 	for _, p := range h.Projects {
 		w = w.With("repo", p)

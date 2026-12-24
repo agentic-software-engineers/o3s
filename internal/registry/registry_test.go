@@ -47,7 +47,7 @@ func TestCollectionReadsTheFeaturesInOrder(t *testing.T) {
 	}
 }
 
-// A feature brings its version, its options and what o3s sets up for it.
+// A feature brings its version, its options, what o3s sets up for it, and what its jobs reach and use.
 func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 	r := aRegistry(t)
 	// Stop when the store fails to publish
@@ -74,7 +74,9 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 			{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Helper: []string{fixture.Helper}}}},
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Build: true},
 		},
-		Env: []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
+		Env:      []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
+		JobHosts: []registry.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}}}}},
+		Keys:     []registry.Key{{Name: fixture.AgeKey, Kind: fixture.KeyKind}},
 	}}
 	// Report metadata that differs from the published one
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -82,8 +84,8 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 	}
 }
 
-// aTool is the metadata of a feature that needs a host with a secret while it runs and another while it builds, and
-// sets env from its state dir.
+// aTool is the metadata of a feature that needs a host with a secret while it runs and another while it builds, sets
+// env from its state dir, and names a host its jobs reach and a key they use.
 var aTool = fmt.Sprintf(`{
   "id": %q,
   "version": %q,
@@ -98,10 +100,13 @@ var aTool = fmt.Sprintf(`{
     "o3s": {
       "build": [{"name": %q, "ports": [%d], "description": "Releases"}],
       "run": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q], "methods": [%q], "paths": [%q], "helper": [%q]}], "description": "API"}],
-      "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}]
+      "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}],
+      "job": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "description": "API its jobs change"}],
+      "keys": [{"name": %q, "kind": %q}]
     }
   }
-}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper)
+}`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper,
+	fixture.Subdomain, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.AgeKey, fixture.KeyKind)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.

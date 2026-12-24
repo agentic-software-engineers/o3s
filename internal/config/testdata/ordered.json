@@ -61,6 +61,149 @@
       }
     }
   ],
+  "jobs": [
+    {
+      "name": "apply-example",
+      "from": "main",
+      "approve": [
+        "policy",
+        "plan"
+      ],
+      "features": [
+        "tool"
+      ],
+      "plan": [
+        "tool init",
+        "tool plan -out=deploy/example.plan"
+      ],
+      "planFile": "deploy/example.plan",
+      "apply": [
+        "tool init",
+        "tool apply deploy/example.plan"
+      ],
+      "limits": {
+        "time": "10m",
+        "cpus": 2,
+        "memory": "1GiB",
+        "pids": 256
+      },
+      "keys": [
+        {
+          "name": "example-age",
+          "decrypts": [
+            "secrets/example.yaml"
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header:Authorization"
+          ],
+          "methods": [
+            "GET"
+          ],
+          "ports": [
+            443
+          ],
+          "host": "api.example.com",
+          "phases": [
+            "plan"
+          ]
+        },
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header:Authorization"
+          ],
+          "ports": [
+            443
+          ],
+          "host": "api.example.com",
+          "phases": [
+            "apply"
+          ]
+        }
+      ],
+      "plain": [
+        "EXAMPLE_PASSPHRASE"
+      ],
+      "hosts": [
+        {
+          "name": "api.example.com",
+          "ports": [
+            443
+          ]
+        }
+      ],
+      "returns": [
+        "deploy/state.enc.json",
+        "log"
+      ]
+    },
+    {
+      "name": "plan-example",
+      "from": "pull-request",
+      "approve": [
+        "policy"
+      ],
+      "features": [
+        "tool"
+      ],
+      "plan": [
+        "tool init",
+        "tool plan -out=deploy/example.plan"
+      ],
+      "planFile": "deploy/example.plan",
+      "limits": {
+        "time": "10m",
+        "cpus": 2,
+        "memory": "1GiB",
+        "pids": 256
+      },
+      "keys": [
+        {
+          "name": "example-age",
+          "decrypts": [
+            "secrets/example.yaml"
+          ]
+        }
+      ],
+      "secrets": [
+        {
+          "name": "EXAMPLE_TOKEN",
+          "inject": [
+            "header:Authorization"
+          ],
+          "methods": [
+            "GET"
+          ],
+          "ports": [
+            443
+          ],
+          "host": "api.example.com",
+          "phases": [
+            "plan"
+          ]
+        }
+      ],
+      "plain": [
+        "EXAMPLE_PASSPHRASE"
+      ],
+      "hosts": [
+        {
+          "name": "api.example.com",
+          "ports": [
+            443
+          ]
+        }
+      ],
+      "returns": [
+        "log"
+      ]
+    }
+  ],
   "resources": {
     "cpus": 2,
     "memory": "2GiB"
