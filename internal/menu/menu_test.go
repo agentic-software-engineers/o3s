@@ -504,7 +504,8 @@ func inVM(atBoot bool) *Progress {
 	return inVMNamed(fixture.HomeName, atBoot)
 }
 
-// inVMNamed is the progress of the home named inside its VM, started at boot where asked.
+// inVMNamed is the progress of the home named inside its VM, started at boot where asked, offering the
+// administrator's step where the start at boot waits.
 func inVMNamed(name string, atBoot bool) *Progress {
 	p := &Progress{
 		Title: "Creating the o3s home " + name,
@@ -517,9 +518,10 @@ func inVMNamed(name string, atBoot bool) *Progress {
 		},
 		Next: &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
 	}
-	// Name the start at boot as the last step where the user chose it
+	// Name the start at boot as the last step where the user chose it, and the step to offer where it waits
 	if atBoot {
-		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot"})
+		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot", Why: "the user's manager runs from login"})
+		p.Wait = &NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
 	}
 	return p
 }

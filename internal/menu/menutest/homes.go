@@ -83,7 +83,7 @@ var (
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
 // end, secrets set and waiting, a store, both its features installed, the tool with an option set, a project, and a
-// machine that starts homes at boot while the user's manager runs from login.
+// machine that starts homes at boot.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -96,14 +96,13 @@ func full() menu.Home {
 			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
-		Secrets:    secrets(),
-		Stores:     []string{fixture.Store},
-		Installed:  []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
-		Stack:      stack(status.Running),
-		Projects:   []string{fixture.HostedRepo},
-		Lookup:     Lookup{Installed: []string{Tool, Other}},
-		Boots:      true,
-		LingerStep: "sudo loginctl enable-linger " + fixture.HostUser,
+		Secrets:   secrets(),
+		Stores:    []string{fixture.Store},
+		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
+		Stack:     stack(status.Running),
+		Projects:  []string{fixture.HostedRepo},
+		Lookup:    Lookup{Installed: []string{Tool, Other}},
+		Boots:     true,
 	}
 }
 
@@ -117,11 +116,10 @@ func stack(state status.Word) []menu.Fact {
 	return []menu.Fact{{Label: "Cage", State: state}, {Label: "Host", State: state}}
 }
 
-// inVM is the full home with its stack in its VM, in the state given, its files kept on this machine, on a machine
-// whose user's manager runs from boot.
+// inVM is the full home with its stack in its VM, in the state given, its files kept on this machine.
 func inVM(state vmstate.State) menu.Home {
 	h := full()
-	h.VM, h.Stack, h.LingerStep = state, []menu.Fact{{Label: "VM", State: state.Word()}}, ""
+	h.VM, h.Stack = state, []menu.Fact{{Label: "VM", State: state.Word()}}
 	return h
 }
 

@@ -159,9 +159,10 @@ func making(name, where string, boot bool) *Progress {
 		)
 		p.Next = &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", ide}}}
 	}
-	// Start the home at boot as the last step where the user chose it
+	// Start the home at boot as the last step where the user chose it, offering the administrator's step where it waits
 	if boot {
-		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot"})
+		p.Steps = append(p.Steps, bootStep("Start the home at boot"))
+		p.Wait = lingering()
 	}
 	return p
 }

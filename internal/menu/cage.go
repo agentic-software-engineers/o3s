@@ -100,18 +100,32 @@ func startSwitch(h Home) Question {
 	return review(next.Title, next.About, rows, Action{Verb: next.Verb, Note: next.Note})
 }
 
-// startCommand switches the home's start in one step, quiet as its step shows the outcome. A start at boot waits on
-// the user's manager where it runs from login, and offers the administrator's step next, on the real terminal where
-// sudo asks for the password.
+// startCommand switches the home's start in one step, quiet as its step shows the outcome. A start at boot names its
+// step and reports where it waits on the user's manager, which runs from login, and the menu then offers the
+// administrator's step the command names, on the real terminal where sudo asks for the password.
 func startCommand(h Home) Command {
 	_, next := starts(h)
 	p := &Progress{Title: "Switching the home's start", Done: "Switched the home's start", Steps: []Step{{Name: next.Label}}}
-	// Wait on the user's manager and offer the administrator's step where the manager runs from login
-	if next == startAtBoot && h.LingerStep != "" {
-		p.Steps[0].Ends, p.Steps[0].Why = status.Waiting, "the user's manager runs from login"
-		p.Next = &NextStep{Label: h.LingerStep, Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", next.Command}, Terminal: true}}
+	c := Command{Args: []string{"autostart", next.Command}, Quiet: true, Progress: p}
+	// Ask the start at boot for its step and the wait it reports, and keep the administrator's step to offer then
+	if next == startAtBoot {
+		c.Args = append(c.Args, StepsFlag)
+		p.Steps[0] = bootStep(next.Label)
+		p.Wait = lingering()
 	}
-	return Command{Args: []string{"autostart", next.Command}, Quiet: true, Progress: p}
+	return c
+}
+
+// bootStep is the step that starts a home at boot under the name given, which waits on the user's manager where it
+// runs from login.
+func bootStep(name string) Step {
+	return Step{Key: StepBoot, Name: name, Why: "the user's manager runs from login"}
+}
+
+// lingering is the step a start at boot offers where it waits on the user's manager: autostart enable again, on the
+// real terminal where sudo asks for the administrator's password.
+func lingering() *NextStep {
+	return &NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", startAtBoot.Command}, Terminal: true}}
 }
 
 // cageFacts are where the VM or the stack stands, and how the home starts where the machine starts homes at boot.

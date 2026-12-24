@@ -48,7 +48,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()))
 
-	got.Lookup, got.Now, got.Stack, got.Boots, got.LingerStep = nil, time.Time{}, nil, false, ""
+	got.Lookup, got.Now, got.Stack, got.Boots = nil, time.Time{}, nil, false
 	want := menu.Home{
 		Name:    homes.Default,
 		Dir:     dir,
