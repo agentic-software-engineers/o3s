@@ -212,6 +212,11 @@ func rebind(b, n Binding, ch Change) (Binding, []Diff) {
 			*rule.have = rule.want
 		}
 	}
+	// Replace the ports the change names, reporting the ones they replace
+	if len(n.Ports) > 0 && !slices.Equal(b.Ports, n.Ports) {
+		diffs = append(diffs, Diff{Field: field + "ports", Old: JoinPorts(b.Ports), New: JoinPorts(n.Ports)})
+		b.Ports = n.Ports
+	}
 	// Take a new username, reporting the one it replaces
 	if n.Username != "" && n.Username != b.Username {
 		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: n.Username})

@@ -511,6 +511,10 @@ func BindingReading(host config.Host, b config.Binding, now time.Time) string {
 	if len(b.Paths) > 0 {
 		parts = append(parts, "on "+words.JoinOr(b.Paths))
 	}
+	// Name the ports a binding keeps to
+	if len(b.Ports) > 0 {
+		parts = append(parts, "to port "+words.JoinOr(strings.Split(config.JoinPorts(b.Ports), ",")))
+	}
 	// Name the helpers that hand out its marker, with the name they answer beside it
 	if len(b.Helper) > 0 {
 		parts = append(parts, "through "+words.JoinAnd(b.Helper)+" as "+cmp.Or(b.Username, config.DefaultUsername))

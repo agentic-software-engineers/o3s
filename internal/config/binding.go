@@ -159,6 +159,7 @@ func normalBinding(b Binding) Binding {
 	b.Inject = normalInject(b.Inject)
 	b.Methods = sortedOnce(b.Methods)
 	b.Paths = sortedOnce(b.Paths)
+	b.Ports = normalPorts(b.Ports)
 	b.Helper = sortedOnce(b.Helper)
 	return b
 }

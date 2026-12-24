@@ -192,7 +192,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		}
 		secs := p.secretsOf(t.rule)
 		r = withBindings(r, secs)
-		c, err := p.inject(r, t.rule, secs)
+		c, err := p.inject(r, t.rule, t.port, secs)
 		// Turn away a request too large to carry the secret
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)

@@ -187,6 +187,12 @@
             "x-refused-examples": ["/v4/a**"]
           }
         },
+        "ports": {
+          "description": "The ports of its host a request with the secret may reach, each one the host opens, every port of the host where left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
         "username": {
           "description": "The name the helpers answer beside the secret's marker, o3s where left out.",
           "type": "string",
