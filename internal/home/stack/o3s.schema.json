@@ -59,6 +59,11 @@
       "enum": ["process", "vm"],
       "default": "vm"
     },
+    "jobs": {
+      "description": "The jobs the cage may ask the host to run, each in fresh containers on the stack's engine, from the cage image with only its features, under its limits, reaching only its hosts. The user approves every run. Keys stay on the host, and the cage receives only what a job returns.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/job" }
+    },
     "ocsf": {
       "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
       "type": "boolean"
@@ -135,7 +140,12 @@
     "binding": {
       "description": "One secret a host carries, with where the proxy places it and the rules it travels under. A request that carries the secret's marker and breaks a rule gets a 403 that names the rule and never leaves the proxy. A rule left out lets every request through.",
       "type": "object",
-      "additionalProperties": false,
+      "$ref": "#/$defs/bindingFields",
+      "unevaluatedProperties": false
+    },
+    "bindingFields": {
+      "description": "The fields every secret binding carries, wherever it is named: the secret, where the proxy places it, and the rules it travels under.",
+      "type": "object",
       "required": ["name"],
       "properties": {
         "expires": {
@@ -200,6 +210,186 @@
           "examples": ["__token__"]
         }
       }
+    },
+    "checkoutPath": {
+      "description": "A file inside a job's checkout, relative to its root, that never climbs out of it.",
+      "type": "string",
+      "pattern": "^[^/]",
+      "examples": ["deploy/example.plan", "deploy/state.enc.json", "secrets/example.yaml"],
+      "not": { "pattern": "(^|/)\\.{1,2}(/|$)|//|/$" },
+      "x-refused-examples": ["../deploy/example.plan"]
+    },
+    "job": {
+      "description": "A job's policy: what it runs, from which ref, with which features and limits, and what it reaches, decrypts and hands back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approve", "from", "limits", "name", "plan", "planFile"],
+      "allOf": [
+        {
+          "description": "A job on a pull request plans alone: it applies nothing, binds its secrets for the plan, and hands back its log alone.",
+          "if": { "required": ["from"], "properties": { "from": { "const": "pull-request" } } },
+          "then": {
+            "properties": {
+              "apply": { "maxItems": 0 },
+              "returns": { "items": { "const": "log" } },
+              "secrets": { "items": { "properties": { "phases": { "not": { "contains": { "const": "apply" } } } } } }
+            }
+          }
+        },
+        {
+          "description": "A job that applies approves the plan it applies.",
+          "if": { "required": ["apply"], "properties": { "apply": { "minItems": 1 } } },
+          "then": { "properties": { "approve": { "contains": { "const": "plan" } } } }
+        }
+      ],
+      "properties": {
+        "apply": {
+          "description": "The commands that apply the approved plan, run in order in a second fresh container that receives exactly that plan file. A job on a pull request leaves them out.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" }
+        },
+        "approve": {
+          "description": "What the user approves before the job runs: its policy, and the plan, which a job that applies approves.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["plan", "policy"] }
+        },
+        "features": {
+          "description": "The dev container features the job's image installs over the cage image, and nothing else of the cage.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\S+$", "examples": ["tool"] }
+        },
+        "from": {
+          "description": "The ref the job runs from, which the host checks against the repository's origin: main, or the head of a pull request for a job that plans alone.",
+          "enum": ["main", "pull-request"]
+        },
+        "hosts": {
+          "description": "Every host the job may reach through its own proxy, every other destination blocked.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/$defs/hostFields",
+            "unevaluatedProperties": false,
+            "properties": { "secrets": false, "udp": false }
+          }
+        },
+        "keys": {
+          "description": "The keys on the host that decrypt files of the checkout for the job. A key never enters the job.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["decrypts", "name"],
+            "properties": {
+              "decrypts": {
+                "description": "The files the key decrypts on the host.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/checkoutPath" }
+              },
+              "name": {
+                "description": "The key's name on the host.",
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "examples": ["example-age"]
+              }
+            }
+          }
+        },
+        "limits": {
+          "description": "The bounds of each of the job's containers.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpus", "memory", "pids", "time"],
+          "properties": {
+            "cpus": {
+              "description": "The processors a container may use.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "memory": {
+              "description": "The memory a container may use, in whole MiB or GiB.",
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(MiB|GiB)$",
+              "examples": ["1GiB"]
+            },
+            "pids": {
+              "description": "The processes a container may hold at once.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "time": {
+              "description": "How long a container may run before its deadline stops it, as a duration above zero.",
+              "type": "string",
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "examples": ["10m"]
+            }
+          }
+        },
+        "name": {
+          "description": "The name the cage asks for the job by.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "examples": ["apply-example"]
+        },
+        "plain": {
+          "description": "The values the job receives in plain form, each named apart from the secrets, which reach no host.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "examples": ["EXAMPLE_PASSPHRASE"] }
+        },
+        "plan": {
+          "description": "The commands that write the plan, run in order in one fresh container. The host hashes the plan file they write.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/step" }
+        },
+        "planFile": {
+          "description": "Where the plan steps write the plan. It stays on the host between the containers and never reaches the cage.",
+          "$ref": "#/$defs/checkoutPath"
+        },
+        "returns": {
+          "description": "What the job hands back to the cage: files from the checkout of its last container, such as its state encrypted, and log for its redacted log. The plan file, every file a key decrypts and every folder that holds one stay on the host, and a job on a pull request hands back its log alone.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "anyOf": [{ "const": "log" }, { "$ref": "#/$defs/checkoutPath" }] }
+        },
+        "secrets": {
+          "description": "The secrets the proxy swaps in for the job, each toward one of its hosts under the rules of a binding, in the phases it names.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/jobSecret" }
+        }
+      }
+    },
+    "jobSecret": {
+      "description": "A secret the proxy swaps in for a job toward one host. It ends with the job, and no credential helper serves it.",
+      "type": "object",
+      "$ref": "#/$defs/bindingFields",
+      "unevaluatedProperties": false,
+      "required": ["host", "name"],
+      "properties": {
+        "expires": false,
+        "helper": false,
+        "host": {
+          "description": "The host the secret travels to, one of the job's hosts.",
+          "$ref": "#/$defs/hostFields/properties/name"
+        },
+        "phases": {
+          "description": "The phases the binding holds in, both where left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["apply", "plan"] }
+        }
+      }
+    },
+    "step": {
+      "description": "One command of a job's phase, run in its checkout.",
+      "type": "string",
+      "pattern": "\\S",
+      "examples": ["tool init"]
     }
   }
 }

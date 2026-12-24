@@ -23,9 +23,13 @@ func TestEveryPathReadsAsOneLine(t *testing.T) {
 		// Keep every path as a line, named by the values of its answers
 		for _, p := range paths {
 			values := make([]string, len(p.Answers))
-			// Name every answer by its values
+			// Name every answer by its values, and a document typed whole by its question's key
 			for i, a := range p.Answers {
 				values[i] = strings.Join(a.Values, ",")
+				// Name a typed document by its key, which keeps the golden's file name within bounds
+				if a.Key == "policy" {
+					values[i] = "<" + a.Key + ">"
+				}
 			}
 			lines[h.Name+"/"+strings.Join(values, "/")] = Line(p) + "\n"
 		}

@@ -109,6 +109,7 @@ func TestTheMainMenuDescribesEachGroup(t *testing.T) {
 		{Value: "cage", Detail: "VM, stack and cage"},
 		{Value: "feature", Detail: "tools in the cage"},
 		{Value: "firewall", Detail: "hosts the cage reaches"},
+		{Value: "job", Detail: "work the host runs for the cage"},
 		{Value: "project", Detail: "repositories in the workspace"},
 		{Value: "secret", Detail: "values the proxy injects"},
 		{Value: "update", Detail: "the cli, the stack and the features"},
@@ -978,7 +979,7 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 		got = append(got, o.Value)
 	}
 	// Require every group but init
-	if want := []string{"approval", "cage", "feature", "firewall", "project", "secret", "update"}; !cmp.Equal(want, got) {
+	if want := []string{"approval", "cage", "feature", "firewall", "job", "project", "secret", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
 	}
 	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}

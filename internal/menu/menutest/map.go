@@ -318,7 +318,7 @@ func word(v string) string {
 func placeholders(h menu.Home) menu.Words {
 	var out menu.Words
 	// Take every typed line by what it holds
-	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo"} {
+	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "jobName": "job", "policy": "policy"} {
 		lines, _ := Typed(key)
 		out = out.With(word, lines...)
 	}
@@ -435,7 +435,7 @@ func ShownAt(h menu.Home, a menu.Answers) string {
 }
 
 // rowKinds are the words that stand for rows of a home, the ones a replay finds among the home's own.
-var rowKinds = []string{"feature", "held-secret", "host", "repo", "secret", "store"}
+var rowKinds = []string{"feature", "held-secret", "host", "job", "repo", "secret", "store"}
 
 // rowWords are the placeholders that stand for rows of a home.
 func rowWords(words menu.Words) menu.Words {

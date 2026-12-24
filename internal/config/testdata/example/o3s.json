@@ -28,6 +28,26 @@
       }
     }
   ],
+  "jobs": [
+    {
+      "name": "apply-example",
+      "from": "main",
+      "approve": ["policy", "plan"],
+      "features": ["tool"],
+      "plan": ["tool init", "tool plan -out=deploy/example.plan"],
+      "planFile": "deploy/example.plan",
+      "apply": ["tool init", "tool apply deploy/example.plan"],
+      "limits": { "time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256 },
+      "keys": [{ "name": "example-age", "decrypts": ["secrets/example.yaml"] }],
+      "secrets": [
+        { "name": "EXAMPLE_TOKEN", "host": "api.example.com", "ports": [443], "inject": ["header:Authorization"], "methods": ["GET"], "phases": ["plan"] },
+        { "name": "EXAMPLE_TOKEN", "host": "api.example.com", "ports": [443], "inject": ["header:Authorization"], "phases": ["apply"] }
+      ],
+      "plain": ["EXAMPLE_PASSPHRASE"],
+      "hosts": [{ "name": "api.example.com", "ports": [443] }],
+      "returns": ["deploy/state.enc.json", "log"]
+    }
+  ],
   "stores": [
     { "id": "registry.example.com/features" }
   ]
