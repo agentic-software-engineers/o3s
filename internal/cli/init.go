@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
@@ -25,7 +26,7 @@ import (
 
 // newInit builds the command that makes a home, and prepares the host for it on every start.
 func newInit() *cobra.Command {
-	var skipVM, skipAppArmor, guest, yes, atBoot bool
+	var skipVM, skipAppArmor, guest, yes, atBoot, named bool
 	var name string
 	c := &cobra.Command{
 		Use:   "init",
@@ -80,14 +81,16 @@ func newInit() *cobra.Command {
 			if r.Guest {
 				return stage(cmd, r)
 			}
+			s := steps{out: cmd.OutOrStdout(), named: named}
 			// Hand back a home that fails to appear
-			if err := makeHome(cmd, r, isNew && skipVM, skipAppArmor); err != nil {
+			if err := makeHome(cmd, r, isNew && skipVM, skipAppArmor, s); err != nil {
 				return err
 			}
 			// Leave the home's start to the user where the start at boot stays unasked
 			if !atBoot {
 				return nil
 			}
+			s.start(menu.StepBoot)
 			return startAtBoot(cmd, r)
 		},
 	}
@@ -97,18 +100,34 @@ func newInit() *cobra.Command {
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "take the recommended answers, the home's VM among them, without asking")
 	c.Flags().BoolVar(&atBoot, "start-at-boot", false, "start the home at boot, before anyone logs in")
 	c.Flags().BoolVar(&guest, "guest", false, "make the home inside the VM it runs in")
+	c.Flags().BoolVar(&named, strings.TrimPrefix(menu.StepsFlag, "--"), false, "name each step on a line of its own as it starts")
 	_ = c.Flags().MarkHidden("guest")
+	_ = c.Flags().MarkHidden(strings.TrimPrefix(menu.StepsFlag, "--"))
 	return c
 }
 
 // makeHome makes a home whose VM a driver runs, its files kept on this machine, and a home whose files live on this
 // machine otherwise.
-func makeHome(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) error {
+func makeHome(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, s steps) error {
 	// Make the home whose VM a driver runs, its files kept on this machine
 	if r.Driven() {
-		return initDriven(cmd, r)
+		return initDriven(cmd, r, s)
 	}
-	return initHere(cmd, r, process, skipAppArmor)
+	return initHere(cmd, r, process, skipAppArmor, s)
+}
+
+// steps names each step of init on a line of its own as it starts it, where the caller asks for them.
+type steps struct {
+	out   io.Writer
+	named bool
+}
+
+// start names the step init starts, where the caller asks for the steps.
+func (s steps) start(key string) {
+	// Name the step where the caller asks for the steps
+	if s.named {
+		fmt.Fprintln(s.out, menu.StepLine(key))
+	}
 }
 
 // initTarget picks the home init works on: the one --name or --home names, new where this machine keeps none under that
@@ -146,7 +165,7 @@ func initTarget(name string) (homes.Record, bool, error) {
 
 // initHere makes a home whose files live on this machine, where its folder lacks them, and prepares the host for it.
 // A new home outside its VM records that choice, which every later start reads.
-func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) error {
+func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, s steps) error {
 	secretsFile, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
 	if err != nil {
@@ -160,6 +179,7 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 	if err := stackFree(cmd, r); err != nil {
 		return err
 	}
+	s.start(menu.StepFiles)
 	// Hand back a folder that fails to appear, open to read as a folder a user makes, since the cage's user reads it
 	// through its mount
 	if err := os.MkdirAll(r.Path, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount
@@ -182,7 +202,7 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool) er
 		return err
 	}
 	// Hand back a host that fails to prepare
-	if err := prepare(cmd, r); err != nil {
+	if err := prepare(cmd, r, s); err != nil {
 		return err
 	}
 	pointOn(cmd.OutOrStdout(), r, fresh)
@@ -201,7 +221,7 @@ var machineSteps = []string{"make the VM", "start the host process", "ready the 
 // this machine runs the VM, writes the home's files and what this machine owns for it, and runs the steps of the VM,
 // or names each of them where the driver leaves the VM to the home's own machine. A step that fails names its cause,
 // and running init again goes on where it stopped.
-func initDriven(cmd *cobra.Command, r homes.Record) error {
+func initDriven(cmd *cobra.Command, r homes.Record, s steps) error {
 	m, err := managed(r)
 	// Hand back an engine whose driver this system lacks
 	if err != nil {
@@ -212,6 +232,7 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 	if checked != nil && !errors.Is(checked, vm.ErrOnMachine) {
 		return checked
 	}
+	s.start(menu.StepFiles)
 	// Hand back a folder that fails to appear, open to its owner alone, since the VM gets its own copy
 	if err := os.MkdirAll(r.Path, 0o700); err != nil {
 		return err
@@ -240,12 +261,13 @@ func initDriven(cmd *cobra.Command, r homes.Record) error {
 		pointOn(out, r, fresh)
 		return nil
 	}
-	return runVM(cmd, m, r, fresh)
+	return runVM(cmd, m, r, fresh, s)
 }
 
 // runVM runs the steps of init that need the machine the home's VM runs on: it makes and starts the VM, brings up the
 // host process, hands the VM the home's files, has the o3s there ready the stack, and marks the VM finished.
-func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool) error {
+func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool, s steps) error {
+	s.start(menu.StepVM)
 	// Hand back a VM whose finish stays recorded, so a VM made again reads as unfinished until its guest init ends
 	if err := vm.MarkUnfinished(r.Name); err != nil {
 		return err
@@ -260,10 +282,12 @@ func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool) error {
 	if err := m.boot(cmd); err != nil {
 		return err
 	}
+	s.start(menu.StepHost)
 	// Hand back a host process that stays silent
 	if err := hostUp(cmd, r); err != nil {
 		return err
 	}
+	s.start(menu.StepStack)
 	// Hand back files that fail to reach the VM
 	if err := m.push(ctx); err != nil {
 		return err
@@ -367,15 +391,17 @@ func own(r homes.Record) error {
 // prepare readies the host for a home whose stack runs on this machine: what the home's files need, the machine the
 // stack runs on, and the host process the cage reaches the internet through, which makes the proxy's CA the cage's
 // stack mounts.
-func prepare(cmd *cobra.Command, r homes.Record) error {
+func prepare(cmd *cobra.Command, r homes.Record, s steps) error {
 	// Hand back what the home's files need, where it fails to appear
 	if err := own(r); err != nil {
 		return err
 	}
+	s.start(menu.StepStack)
 	// Hand back a machine that fails to ready itself for the stack
 	if err := stage(cmd, r); err != nil {
 		return err
 	}
+	s.start(menu.StepHost)
 	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
 	if err := hostUp(cmd, r); err != nil {
 		return err

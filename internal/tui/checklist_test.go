@@ -14,58 +14,50 @@ import (
 // errMissing stands for what a step that needs a missing need hands back.
 var errMissing = errors.New("missing")
 
-// places is a home choice where the VM home misses one need and the process home meets all of its own.
-var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Where does the home run?", Default: []string{"vm"}, Options: []menu.Option{
-	{Value: "vm", Label: "VM home", Badge: "recommended", Detail: "Runs on a kernel of its own.", Needs: []need.Need{
+// places is a home choice where the VM misses one need and the process meets all of its own.
+var places = menu.Question{Key: "where", Kind: menu.Checklist, Title: "Which isolation does the home run in?", Default: []string{"vm"}, Options: []menu.Option{
+	{Value: "vm", Label: "VM", Badge: "recommended", Detail: "Runs on a kernel of its own.", Needs: []need.Need{
 		{Name: "/dev/kvm", Says: "fix: join the kvm group", Err: errMissing},
 	}},
-	{Value: "process", Label: "Process home", Detail: "Runs on this machine's kernel.", Needs: []need.Need{
-		{Name: "Docker Engine", Met: true, Says: "Docker Engine 29.9.3"},
-		{Name: "Compose", Met: true, Says: "Compose 5.8.1"},
+	{Value: "process", Label: "Process", Detail: "Runs on this machine's kernel.", Needs: []need.Need{
+		{Name: "Docker Engine", Software: true, Met: true, Says: "29.9.3"},
+		{Name: "Compose", Software: true, Met: true, Says: "5.8.1"},
 	}},
 }}
 
-// A checklist unfolds the needs of the option the cursor rests on, and of the option whose need it rests on, and the
-// line below the list follows the cursor.
-func TestChecklistUnfoldsTheFocusedOptionsNeeds(t *testing.T) {
+// A checklist shows every option's needs below it, each on a row of its own with its name, what the machine has and
+// its state, installed for a program and ready otherwise, or its state and what to do, and the line below the list says
+// what the option under the cursor is.
+func TestChecklistShowsEveryOptionsNeeds(t *testing.T) {
 	tests := []struct {
 		name  string
 		downs int
 		want  string
 	}{
 		{"on the recommended option", 0, "" +
-			"❯ VM home   recommended \n" +
-			"    ● /dev/kvm\n" +
-			"  Process home\n" +
+			"❯ VM   recommended \n" +
+			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
+			"  Process\n" +
+			"    Docker Engine   29.9.3   ✓ installed\n" +
+			"    Compose         5.8.1    ✓ installed\n" +
 			"\n" +
 			"  Runs on a kernel of its own."},
-		{"on a missing need", 1, "" +
-			"  VM home   recommended \n" +
-			"❯   ● /dev/kvm\n" +
-			"  Process home\n" +
-			"\n" +
-			"  fix: join the kvm group"},
-		{"on the next option", 2, "" +
-			"  VM home   recommended \n" +
-			"❯ Process home\n" +
-			"    ● Docker Engine\n" +
-			"    ● Compose\n" +
+		{"on the next option", 1, "" +
+			"  VM   recommended \n" +
+			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
+			"❯ Process\n" +
+			"    Docker Engine   29.9.3   ✓ installed\n" +
+			"    Compose         5.8.1    ✓ installed\n" +
 			"\n" +
 			"  Runs on this machine's kernel."},
-		{"on a met need", 3, "" +
-			"  VM home   recommended \n" +
-			"  Process home\n" +
-			"❯   ● Docker Engine\n" +
-			"    ● Compose\n" +
+		{"past the last option", 9, "" +
+			"  VM   recommended \n" +
+			"    /dev/kvm        ✗ missing · fix: join the kvm group\n" +
+			"❯ Process\n" +
+			"    Docker Engine   29.9.3   ✓ installed\n" +
+			"    Compose         5.8.1    ✓ installed\n" +
 			"\n" +
-			"  Docker Engine 29.9.3"},
-		{"past the last row", 9, "" +
-			"  VM home   recommended \n" +
-			"  Process home\n" +
-			"    ● Docker Engine\n" +
-			"❯   ● Compose\n" +
-			"\n" +
-			"  Compose 5.8.1"},
+			"  Runs on this machine's kernel."},
 	}
 	// Move the cursor down as far as each case asks
 	for _, tt := range tests {
@@ -84,24 +76,43 @@ func TestChecklistUnfoldsTheFocusedOptionsNeeds(t *testing.T) {
 	}
 }
 
-// Enter takes an option whose needs the machine meets, and leads from one that misses a need to that need.
+// A need's words too long for the row go on under the words, so its fix stays whole.
+func TestChecklistBreaksANeedsWordsUnderThem(t *testing.T) {
+	f := newChecklist(places)
+
+	got := stripped(f.View(50, paneLines))
+
+	// Require the fix broken under its own column
+	if want := "    /dev/kvm        ✗ missing · fix: join the kvm\n" + strings.Repeat(" ", 32) + "group\n"; !strings.Contains(got, want) {
+		t.Errorf("view at 50 columns lacks %q:\n%s", want, got)
+	}
+}
+
+// A checklist taller than its room keeps the option under the cursor in view with all of its needs, and leaves out the
+// line below the list first.
+func TestChecklistKeepsTheFocusedNeedsInView(t *testing.T) {
+	f, _ := press(newChecklist(places), down)
+
+	got := stripped(f.View(usualWidth, 3))
+
+	// Require the process with its needs alone
+	if want := "❯ Process\n    Docker Engine   29.9.3   ✓ installed\n    Compose         5.8.1    ✓ installed"; got != want {
+		t.Errorf("view in 3 lines = %q, want %q", got, want)
+	}
+}
+
+// Enter takes an option whose needs the machine meets, and leaves an option that misses a need untaken.
 func TestChecklistTakesAnOptionWhoseNeedsAreMet(t *testing.T) {
-	f, missed := press(newChecklist(places), enter)
-	// Require the cursor on the missing need, the option left untaken
-	if missed.outcome == answered || !strings.Contains(stripped(f.View(usualWidth, paneLines)), "❯   ● /dev/kvm") {
-		t.Errorf("enter on the VM home = %v, view:\n%s", missed.outcome, stripped(f.View(usualWidth, paneLines)))
+	_, missed := press(newChecklist(places), enter)
+	// Require the VM left untaken
+	if missed.outcome == answered {
+		t.Errorf("enter on the VM = %v %v, want it untaken", missed.outcome, missed.values)
 	}
 
-	_, taken := press(newChecklist(places), down, down, enter)
-	// Require the process home taken
+	_, taken := press(newChecklist(places), down, enter)
+	// Require the process taken
 	if taken.outcome != answered || !cmp.Equal(taken.values, []string{"process"}) {
-		t.Errorf("enter on the process home = %v %v, want answered process", taken.outcome, taken.values)
-	}
-
-	_, fromNeed := press(newChecklist(places), down, down, down, enter)
-	// Require a met need to take its option
-	if fromNeed.outcome != answered || !cmp.Equal(fromNeed.values, []string{"process"}) {
-		t.Errorf("enter on a process need = %v %v, want answered process", fromNeed.outcome, fromNeed.values)
+		t.Errorf("enter on the process = %v %v, want answered process", taken.outcome, taken.values)
 	}
 
 	_, stepped := press(newChecklist(places), esc)

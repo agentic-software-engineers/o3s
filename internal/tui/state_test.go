@@ -101,3 +101,41 @@ func TestAScreenThatLoadsKeepsTheSpinnerTurning(t *testing.T) {
 		t.Errorf("spinner stopped on a loading screen")
 	}
 }
+
+// A step in progress turns in the accent beside its own word, apart from a part of the stack that runs.
+func TestAStepInProgressTurnsBesideItsWord(t *testing.T) {
+	shown := stripped(stateView(status.Working))
+
+	// Require the spinner's place, then the word in the accent's place
+	if want := turningMark + " " + inAccent(string(status.Working)); shown != want {
+		t.Errorf("stateView(working) = %q, want %q", shown, want)
+	}
+}
+
+// A step in progress draws its spinner and its word in the accent text of the screen's background.
+func TestAStepInProgressTakesTheAccentOfTheBackground(t *testing.T) {
+	// Check a dark screen and a light one
+	for _, dark := range []bool{true, false} {
+		m := newModel(Config{})
+		p := newProgress(making).started(menu.StepVM)
+		m.dark, m.state, m.progress = dark, running, &p
+
+		content := strings.Join(m.page().content, "\n")
+
+		// Require the frame and the word, each in the accent text
+		frame := accentText(dark).Render(strings.TrimSpace(m.spin.Spinner.Frames[0]))
+		if want := frame + " " + accentText(dark).Render(string(status.Working)); !strings.Contains(content, want) {
+			t.Errorf("content (dark %v) = %q, want it to hold %q", dark, content, want)
+		}
+	}
+}
+
+// A step yet to start shows as pending, dimmed apart from a secret that waits for its value.
+func TestAStepYetToStartShowsAsPending(t *testing.T) {
+	shown := stripped(stateView(status.Pending))
+
+	// Require the dot, then the word
+	if shown != "· pending" {
+		t.Errorf("stateView(pending) = %q, want %q", shown, "· pending")
+	}
+}

@@ -28,11 +28,7 @@ var instant = map[string]string{
 
 // knownBreaks are the breaks of the rules the menu shows today, each named by the finding a fix removes it with.
 // Fixing one removes its entry, and a new break fails the test.
-var knownBreaks = map[string]string{
-	"review: confirm in place of the review":                                "owned by #817",
-	"state: ● without its word: init":                                       "the init checklist marks a need by color alone, which #817 moves onto the shared state",
-	"unreviewed: o3s init --dangerously-skip-vm --name dev --start-at-boot": "owned by #817",
-}
+var knownBreaks = map[string]string{}
 
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
 type rule struct {
@@ -275,6 +271,10 @@ func hintBreaks(m model, lines []string) []string {
 	if len(lines) != m.height || len(hints(lines)) == 0 {
 		out = append(out, "off the last line: "+strings.Join(m.crumbs(), " / "))
 	}
+	// Note a done screen that offers a next step without naming Enter as opening it
+	if m.offersNext() && !slices.Contains(hints(lines), [2]string{"enter", "open"}) {
+		out = append(out, "next step without enter open")
+	}
 	// Check every key the hints name
 	for _, h := range hints(lines) {
 		want, shared := hintLabels[h[0]]
@@ -289,6 +289,10 @@ func hintBreaks(m model, lines []string) []string {
 			if r.q.Action.Typed != "" {
 				want = strings.ToLower(r.q.Action.Verb)
 			}
+		}
+		// Name Enter as opening the next step a done screen offers
+		if m.offersNext() && h[0] == "enter" {
+			want = "open"
 		}
 		// Name Esc as leaving on the screen the menu opened at
 		if h[0] == "esc" && opening(m) && h[1] == "quit" {

@@ -133,11 +133,10 @@
       "update/Update/\u003cfeature\u003e/review": {"kind":"review","title":"Review","options":[{"label":"update","keys":["u"],"next":"update/Update/\u003cfeature\u003e/done"}]}
     },
     "on-machine-outside": {
-      "init/apply": {"kind":"confirm","title":"Approval","options":[{"label":"yes","keys":["y"],"next":"init/done"},{"label":"no","keys":["n"],"next":"init/homeName","back":true}],"opens":"typing"},
-      "init/done": {"kind":"command","title":"Done","commands":["o3s init --yes --name dev","(home dev)"],"options":[{"label":"enter","keys":["ENTER"],"next":"init/homeName","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"runs"},
-      "init/homeName": {"kind":"input","title":"Name","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"dev","keys":["CTRL+U","dev","ENTER"],"next":"init/where"}]},
-      "init/where": {"kind":"checklist","title":"Place","options":[{"label":"Browser home","keys":["ENTER"],"next":"init/apply"}],"opens":"typing"},
-      "main": {"kind":"select","title":"Opener","options":[{"label":"init","keys":["ENTER"],"next":"init/homeName"},{"label":"secret","keys":["DOWN","ENTER"],"next":"secret"}]},
+      "init/done": {"kind":"command","title":"Done","commands":["o3s init --yes --name o3s --steps","(home o3s)"],"options":[{"label":"enter","keys":["ENTER"],"next":"init/where","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"runs"},
+      "init/review": {"kind":"review","title":"Review","options":[{"label":"create","keys":["c"],"next":"init/done"}]},
+      "init/where": {"kind":"checklist","title":"Place","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"Browser","keys":["ENTER"],"next":"init/review"}]},
+      "main": {"kind":"select","title":"Opener","options":[{"label":"init","keys":["ENTER"],"next":"init/where"},{"label":"secret","keys":["DOWN","ENTER"],"next":"secret"}]},
       "secret": {"kind":"view","title":"Secret","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"+ Add a secret…","keys":["ENTER"],"next":"secret/Secrets/+add/name"},{"label":"secret","keys":["DOWN","ENTER"],"next":"secret/Secrets/\u003csecret\u003e"},{"label":"held-secret","keys":["DOWN","DOWN","ENTER"],"next":"secret/Secrets/\u003cheld-secret\u003e"}]},
       "secret/Secrets/+add/done": {"kind":"command","title":"Done","commands":["o3s secret add \u003csecret\u003e --no-bind-hint"],"options":[{"label":"enter","keys":["ENTER"],"next":"secret","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"runs"},
       "secret/Secrets/+add/name": {"kind":"input","title":"New secret","options":[{"label":"secret","keys":["CTRL+U","\u003csecret\u003e","ENTER"],"next":"secret/Secrets/+add/value"}]},
@@ -155,12 +154,10 @@
       "secret/Secrets/\u003csecret\u003e/set/value": {"kind":"hidden","title":"Value","options":[{"label":"value","keys":["CTRL+U","\u003cvalue\u003e","ENTER"],"next":"secret/Secrets/\u003csecret\u003e/set/review"}]}
     },
     "outside": {
-      "init/apply": {"kind":"confirm","title":"Approval","options":[{"label":"yes","keys":["y"],"next":"init/done"},{"label":"no","keys":["n"],"next":"init/homeName","back":true}],"opens":"typing"},
-      "init/boot": {"kind":"confirm","title":"Boot","options":[{"label":"yes","keys":["y"],"next":"init/apply"},{"label":"no","keys":["n"],"next":"init/apply"}],"opens":"machine"},
-      "init/done": {"kind":"command","title":"Done","commands":["o3s init --yes --name dev --start-at-boot","(home dev)","o3s init --yes --name dev","o3s init --dangerously-skip-vm --name dev --start-at-boot","o3s init --dangerously-skip-vm --name dev"],"options":[{"label":"enter","keys":["ENTER"],"next":"init/homeName","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"runs"},
-      "init/homeName": {"kind":"input","title":"Name","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"dev","keys":["CTRL+U","dev","ENTER"],"next":"init/where"}]},
-      "init/where": {"kind":"checklist","title":"Place","options":[{"label":"VM home","keys":["ENTER"],"next":"init/boot"},{"label":"Process home","keys":["DOWN","DOWN","DOWN","ENTER"],"next":"init/boot"}],"opens":"typing"},
-      "main": {"kind":"select","title":"Opener","options":[{"label":"init","keys":["ENTER"],"next":"init/homeName"},{"label":"secret","keys":["DOWN","ENTER"],"next":"secret"}]},
+      "init/done": {"kind":"command","title":"Done","commands":["o3s init --yes --name o3s --steps","(home o3s)","o3s init --dangerously-skip-vm --name o3s"],"options":[{"label":"enter","keys":["ENTER"],"next":"init/where","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"runs"},
+      "init/review": {"kind":"review","title":"Review","options":[{"label":"create","keys":["c"],"next":"init/done"}]},
+      "init/where": {"kind":"checklist","title":"Place","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"VM","keys":["ENTER"],"next":"init/review"},{"label":"Process","keys":["DOWN","ENTER"],"next":"init/review"}]},
+      "main": {"kind":"select","title":"Opener","options":[{"label":"init","keys":["ENTER"],"next":"init/where"},{"label":"secret","keys":["DOWN","ENTER"],"next":"secret"}]},
       "secret": {"kind":"view","title":"Secret","options":[{"label":"esc","keys":["ESC"],"next":"main","back":true},{"label":"+ Add a secret…","keys":["ENTER"],"next":"secret/Secrets/+add/name"},{"label":"secret","keys":["DOWN","ENTER"],"next":"secret/Secrets/\u003csecret\u003e"},{"label":"held-secret","keys":["DOWN","DOWN","ENTER"],"next":"secret/Secrets/\u003cheld-secret\u003e"}]},
       "secret/Secrets/+add/done": {"kind":"command","title":"Done","commands":["o3s secret add \u003csecret\u003e --no-bind-hint"],"options":[{"label":"enter","keys":["ENTER"],"next":"secret","back":true},{"label":"esc","keys":["ESC"],"next":"main","back":true}],"opens":"runs"},
       "secret/Secrets/+add/name": {"kind":"input","title":"New secret","options":[{"label":"secret","keys":["CTRL+U","\u003csecret\u003e","ENTER"],"next":"secret/Secrets/+add/value"}]},

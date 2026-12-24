@@ -1,1 +1,0 @@
-init / dev / Process home / yes / yes → o3s init --dangerously-skip-vm --name dev --start-at-boot [terminal]; (home dev)

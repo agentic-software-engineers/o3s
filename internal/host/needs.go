@@ -32,8 +32,8 @@ func VMNeeds(ctx context.Context, hypervisor []need.Need) []need.Need {
 // one with Docker.
 func AwayNeeds() []need.Need {
 	return []need.Need{
-		{Name: "Docker Engine", Says: "needs Docker Engine " + minEngine + " or later: install o3s on a machine with Docker", Err: errAway},
-		{Name: "Compose", Says: "needs Compose " + minCompose + " or later: install o3s on a machine with Docker", Err: errAway},
+		{Name: "Docker Engine", Software: true, Says: "needs Docker Engine " + minEngine + " or later: install o3s on a machine with Docker", Err: errAway},
+		{Name: "Compose", Software: true, Says: "needs Compose " + minCompose + " or later: install o3s on a machine with Docker", Err: errAway},
 		{Name: "Confinement", Says: "needs AppArmor or Sysbox: install o3s on a Linux machine with Docker", Err: errAway},
 		{Name: "Service manager", Says: "needs the user's service manager: install o3s on a machine with Docker", Err: errAway},
 	}
