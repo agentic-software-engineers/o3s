@@ -959,7 +959,7 @@ func (m model) keys() []key.Binding {
 	case asking:
 		keys := slices.Clone(m.field.Keys())
 		// Name Esc as leaving where it steps back from the screen the menu opened at
-		if _, r, _ := m.field.Update(tea.KeyPressMsg{Code: tea.KeyEscape}); r.outcome == back && len(m.answers) <= len(m.cfg.Start) {
+		if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
 			// Swap the step back for leaving
 			for i, k := range keys {
 				// Take the binding of Esc

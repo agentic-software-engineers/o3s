@@ -233,3 +233,8 @@ func (r review) Keys() []key.Binding {
 func (r review) Fit(_, _ int) field {
 	return r
 }
+
+// Escape steps back, with the name typed back or without.
+func (review) Escape() outcome {
+	return back
+}
