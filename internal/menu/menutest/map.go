@@ -318,7 +318,7 @@ func word(v string) string {
 func placeholders(h menu.Home) menu.Words {
 	var out menu.Words
 	// Take every typed line by what it holds
-	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo"} {
+	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "keyName": "key", "destinations": "destination"} {
 		lines, _ := Typed(key)
 		out = out.With(word, lines...)
 	}

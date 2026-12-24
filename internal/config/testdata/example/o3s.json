@@ -27,6 +27,13 @@
       }
     }
   ],
+  "keys": [
+    {
+      "name": "work",
+      "destinations": ["remote.example"],
+      "namespaces": ["git"]
+    }
+  ],
   "stores": [
     { "id": "registry.example.com/features" }
   ]

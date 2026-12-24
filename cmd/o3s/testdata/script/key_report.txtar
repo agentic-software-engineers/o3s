@@ -1,0 +1,23 @@
+[!exec:ssh-agent] skip 'ssh-agent is out of reach'
+[!exec:ssh-keygen] skip 'ssh-keygen is out of reach'
+
+# A host process started without the user's agent learns of it from the next command in a shell that has it
+exec o3s --home o3s host serve &
+hostanswers
+exec o3s key
+stdout '^work +missing '
+useragent $KEY
+exec o3s key
+stdout '^work +ready '
+exec o3s host stop
+wait
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [],
+  "keys": [
+    {"name": "work", "namespaces": ["git"]}
+  ]
+}

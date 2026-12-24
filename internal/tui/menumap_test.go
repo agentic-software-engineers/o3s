@@ -111,7 +111,7 @@ var typedFor = map[string]string{"<value>": fixture.SecretValue}
 // fillTyped takes the line a test types for every placeholder a replay meets.
 func fillTyped() {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
+	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "keyName": "<key>", "destinations": "<destination>"} {
 		lines, _ := menutest.Typed(key)
 		typedFor[word] = lines[0]
 	}

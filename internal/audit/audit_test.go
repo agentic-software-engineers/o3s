@@ -83,6 +83,12 @@ var decisions = map[string]func(r *audit.Recorder){
 		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied})
 	},
+	"signature of a login allowed": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, User: fixture.SSHUser, Destination: fixture.SSHHost, Rule: audit.Window, Allowed: true})
+	},
+	"signature in a namespace denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Namespace: fixture.OtherNamespace, Rule: audit.Elsewhere})
+	},
 	"build query allowed": func(r *audit.Recorder) {
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
 	},

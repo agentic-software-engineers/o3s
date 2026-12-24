@@ -46,5 +46,22 @@
   "resources": {
     "cpus": 2,
     "memory": "2GiB"
-  }
+  },
+  "keys": [
+    {
+      "name": "work",
+      "destinations": [
+        "remote.example"
+      ],
+      "namespaces": [
+        "git"
+      ]
+    },
+    {
+      "name": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "destinations": [
+        "other.remote.example"
+      ]
+    }
+  ]
 }

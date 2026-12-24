@@ -82,7 +82,8 @@ var (
 )
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
-// end, secrets set and waiting, a store, both its features installed, the tool with an option set, and a project.
+// end, secrets set and waiting, keys an agent holds with a window open and one no agent holds, a store, both its
+// features installed, the tool with an option set, and a project.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -96,11 +97,21 @@ func full() menu.Home {
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
 		Secrets:   secrets(),
+		Keys:      keys(),
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
 		Projects:  []string{fixture.HostedRepo},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
+	}
+}
+
+// keys are a key an agent holds, bound to a host and commit signing with a window open there, and a key no agent holds
+// that signs alone.
+func keys() []menu.BoundKey {
+	return []menu.BoundKey{
+		{Name: fixture.Key, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
+		{Name: fixture.Fingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
 	}
 }
 

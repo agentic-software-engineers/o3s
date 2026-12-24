@@ -255,6 +255,18 @@ const (
 	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
 )
 
+// The keys the cage's agent signs with, and where.
+const (
+	// Fingerprint is a key in the user's SSH agent, by its SHA256 fingerprint.
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
+	// OtherSSHHost is a second host a key logs in to over SSH.
+	OtherSSHHost = "other.remote.example"
+	// SSHUser is the user a key logs in as.
+	SSHUser = "git"
+	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
+	OtherNamespace = "file"
+)
+
 // Stores and the features they offer.
 const (
 	// Store is a store the tests reach.
@@ -526,6 +538,10 @@ func Env() map[string]string {
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
 		"PLAN_HASH":                  PlanHash,
+		"FINGERPRINT":                Fingerprint,
+		"OTHER_SSH_HOST":             OtherSSHHost,
+		"SSH_USER":                   SSHUser,
+		"OTHER_NAMESPACE":            OtherNamespace,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,

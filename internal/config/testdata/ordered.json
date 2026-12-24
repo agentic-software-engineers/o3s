@@ -41,6 +41,23 @@
       }
     }
   ],
+  "keys": [
+    {
+      "name": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "destinations": [
+        "other.remote.example"
+      ]
+    },
+    {
+      "name": "work",
+      "destinations": [
+        "remote.example"
+      ],
+      "namespaces": [
+        "git"
+      ]
+    }
+  ],
   "resources": {
     "cpus": 2,
     "memory": "2GiB"
