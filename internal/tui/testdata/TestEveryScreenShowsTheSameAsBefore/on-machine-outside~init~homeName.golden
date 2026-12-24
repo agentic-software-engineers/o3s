@@ -1,5 +1,4 @@
 
-
 home o3s
 home / init
 
@@ -7,6 +6,7 @@ Name
 The name the home goes by. It starts as this folder's name.
 
 ❯ o3s
+
 
 
 

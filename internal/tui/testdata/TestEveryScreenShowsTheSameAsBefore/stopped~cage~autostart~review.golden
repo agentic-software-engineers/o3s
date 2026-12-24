@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / cage / Start by hand
 
@@ -21,4 +20,5 @@ The cage stays stopped after a boot until you start it.
 
 
 
-↑/↓ move · d disable · esc back
+
+d disable · esc back

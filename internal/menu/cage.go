@@ -3,6 +3,7 @@ package menu
 import (
 	"slices"
 
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -50,7 +51,17 @@ func cageRemoval(h Home) Question {
 	if h.VM != "" {
 		rows = []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	}
-	return review("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, Action{Verb: "Remove", Note: "removes the cage", Removes: true})
+	return removal("Remove the cage?", "o3s removes what goes and keeps what stays.", rows, "removes the cage", cageLost(h))
+}
+
+// cageLost is the name a cage's removal asks typed back: the home's, where the VM's disks hold the projects, and none
+// where the projects volume stays.
+func cageLost(h Home) string {
+	// Ask for the home's name where the VM goes with the projects
+	if h.VM != "" {
+		return h.Name
+	}
+	return ""
 }
 
 // startSwitch reviews the switch of a home's start: to boot for a home started by hand, and back to the user for one
@@ -95,7 +106,7 @@ func cageActions(h Home) []Option {
 		out = []Option{{Value: start, Label: "Start"}}
 	case h.VM == vmstate.Running:
 		out = []Option{{Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
-	case stackState(h) == "running":
+	case stackState(h) == status.Running:
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
 	default:
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: start, Label: "Start"}}
@@ -115,8 +126,8 @@ func cagePlan(h Home, a Answers) []Command {
 	case finish:
 		return []Command{{Args: []string{"init", "--yes"}}}
 	case remove:
-		// Leave the cage as it was where the user declines
-		if !confirmed(a) {
+		// Leave the cage as it was where the user steps back or types another name back
+		if !removes(a, cageLost(h)) {
 			return nil
 		}
 		return []Command{{Args: []string{"cage", "rm", "--yes"}}}

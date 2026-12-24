@@ -1,10 +1,10 @@
 
-
 ~/o3s
 home / project / Create a project
 
 Repository
-owner/repo or host/owner/repo for the new, empty repository.
+owner/repo or host/owner/repo for the new repository, which starts without
+commits.
 
 e.g. example/app
 ❯

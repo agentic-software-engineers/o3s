@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
 )
 
@@ -29,6 +30,7 @@ var instant = map[string]string{
 // Fixing one removes its entry, and a new break fails the test.
 var knownBreaks = map[string]string{
 	"review: confirm in place of the review":                                "owned by #817",
+	"state: ● without its word: init":                                       "the init checklist marks a need by color alone, which #817 moves onto the shared state",
 	"unreviewed: o3s init --dangerously-skip-vm --name dev --start-at-boot": "owned by #817",
 }
 
@@ -46,7 +48,7 @@ var anatomy = []rule{
 	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks, off: "lists still explain some options and leave others bare"},
-	{name: "state", check: stateBreaks, off: "needs and secrets still show their state by color or a bare mark"},
+	{name: "state", check: stateBreaks},
 	{name: "review", check: reviewBreaks},
 	{name: "key hints", check: hintBreaks},
 }
@@ -58,11 +60,11 @@ var hintLabels = map[string]string{"↑/↓": "move", "enter": "select", "esc": 
 // numberedRow is a row a digit picks.
 var numberedRow = regexp.MustCompile(`^(❯ |  )[1-9]\. `)
 
-// stateWord is a state's mark followed by the word that names it.
-var stateWord = regexp.MustCompile(`[✓✗●!] (set|missing|running|stopped|waiting|done|failed)\b`)
+// stateMark is a state's symbol standing apart, with the word after it.
+var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!])(?: (\S+))?`)
 
-// stateMark is a state's mark.
-var stateMark = regexp.MustCompile(`[✓✗●]`)
+// stateStandIn is a word or a dash that stands in for a state or for none.
+var stateStandIn = regexp.MustCompile(`(?i)\bempty\b|(?:^|\s)–(?:\s|$)`)
 
 // asked reports whether the screen asks a question.
 func asked(m model) bool {
@@ -143,24 +145,78 @@ func contentBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// stateBreaks are the state's breaks: a mark without the word that names the state.
-func stateBreaks(_ model, lines []string) []string {
-	// Look at every line for a bare mark
+// stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of
+// a state or of none, a blank cell, and a state's word drawn as plain text.
+func stateBreaks(m model, lines []string) []string {
+	var out []string
+	trail := strings.Join(m.crumbs(), " / ")
+	// Look at every line for a symbol and a stand-in
 	for _, l := range lines {
-		// Note a mark without its word
-		if len(stateMark.FindAllString(l, -1)) > len(stateWord.FindAllString(l, -1)) {
-			return []string{"state without its word"}
+		// Note a symbol followed by other than the word of a state it marks
+		for _, mark := range stateMark.FindAllStringSubmatch(l, -1) {
+			// Leave out a word cut at the edge
+			if strings.HasSuffix(l, "…") && (mark[2] == "" || strings.HasSuffix(mark[2], "…")) {
+				continue
+			}
+			// Note a symbol that marks no state by that word, a text field's check by its field
+			if _, isText := m.field.(text); looks[status.Word(mark[2])].symbol != mark[1] && asked(m) && isText {
+				out = append(out, mark[1]+" without its word: a text field's check")
+			} else if looks[status.Word(mark[2])].symbol != mark[1] {
+				out = append(out, mark[1]+" without its word: "+trail)
+			}
+		}
+		// Note a word or a dash in place of a state or of none
+		if stand := stateStandIn.FindString(l); stand != "" {
+			out = append(out, strings.TrimSpace(stand)+" in place of a word: "+trail)
 		}
 	}
-	return nil
+	// Check every cell a question draws
+	for _, c := range cells(m) {
+		// Note a blank cell
+		if c == (menu.Cell{}) {
+			out = append(out, "blank in place of none: "+trail)
+		}
+		// Note a state's word drawn as plain text
+		if slices.Contains(status.All, status.Word(c.Value)) {
+			out = append(out, c.Value+" as plain text: "+trail)
+		}
+	}
+	return out
 }
 
-// reviewHints are the hints of a review: moving, Enter editing a row the user edits, the action's key named by its
-// verb, and Esc.
-var reviewHints = regexp.MustCompile(`^↑/↓ move( · enter edit)? · ([a-z]) ([a-z]+) · esc (back|quit)$`)
+// cells are the cells a question draws: every column of every option, the question's and its tabs', and every fact.
+func cells(m model) []menu.Cell {
+	var out []menu.Cell
+	// Take no cells from a screen that asks nothing
+	if !asked(m) {
+		return nil
+	}
+	options := slices.Clone(m.q.Options)
+	// Take the options of every tab
+	for _, t := range m.q.Tabs {
+		options = append(options, t.Options...)
+	}
+	// Take every column of every option
+	for _, o := range options {
+		out = append(out, o.Columns...)
+	}
+	// Take every fact
+	for _, f := range m.q.Facts {
+		out = append(out, f.Cell())
+	}
+	return out
+}
 
-// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, and
-// a review whose hints name other keys than moving, editing, its action by its verb, and Esc.
+// reviewHints are the hints of a review: moving where a row edits, Enter editing such a row, the key that takes the
+// action named by its verb, and Esc.
+var reviewHints = regexp.MustCompile(`^(↑/↓ move · )?(enter edit · )?(\S+) ([a-z]+) · esc (back|quit)$`)
+
+// escOnly are the hints of a review that waits for the name typed back: Esc alone.
+var escOnly = regexp.MustCompile(`^esc (back|quit)$`)
+
+// reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, a
+// removal with a row the user edits, and a review whose hints name other keys than moving, editing, its action by its
+// verb, and Esc.
 func reviewBreaks(m model, lines []string) []string {
 	// Look at a screen that asks
 	if !asked(m) {
@@ -174,10 +230,28 @@ func reviewBreaks(m model, lines []string) []string {
 	if m.q.Kind != menu.Review {
 		return nil
 	}
+	// Note a removal with a row the user edits, since a removal shows what goes as it stands
+	if m.q.Action.Verb == "Remove" && slices.ContainsFunc(m.q.Rows, func(r menu.Row) bool { return r.Edit != "" }) {
+		return []string{"removal edits a row: " + strings.Join(m.crumbs(), " / ")}
+	}
+	r, _ := m.field.(review)
+	// Note a removal that names a key beside Esc while the name typed back differs
+	if r.typing() && !r.matches() {
+		// Take only Esc while Enter takes nothing
+		if !escOnly.MatchString(lines[len(lines)-1]) {
+			return []string{"review hints: " + lines[len(lines)-1]}
+		}
+		return nil
+	}
 	got := reviewHints.FindStringSubmatch(lines[len(lines)-1])
 	verb := strings.ToLower(m.q.Action.Verb)
+	takes := verb[:1]
+	// Take the action on Enter where the name is typed back
+	if m.q.Action.Typed != "" {
+		takes = "enter"
+	}
 	// Note hints other than a review's, or an action named other than by its verb
-	if got == nil || got[2] != verb[:1] || got[3] != verb {
+	if got == nil || got[3] != takes || got[4] != verb {
 		return []string{"review hints: " + lines[len(lines)-1]}
 	}
 	return nil
@@ -198,9 +272,13 @@ func hintBreaks(m model, lines []string) []string {
 		if _, isText := m.field.(text); asked(m) && isText && h[0] == "enter" {
 			want = "confirm"
 		}
-		// Name Enter as editing the row of a review
-		if _, isReview := m.field.(review); asked(m) && isReview && h[0] == "enter" {
+		// Name Enter as editing the row of a review, or as its verb where the name is typed back
+		if r, isReview := m.field.(review); asked(m) && isReview && h[0] == "enter" {
 			want = "edit"
+			// Take the verb where the name is typed back
+			if r.q.Action.Typed != "" {
+				want = strings.ToLower(r.q.Action.Verb)
+			}
 		}
 		// Name Esc as leaving on the screen the menu opened at
 		if h[0] == "esc" && opening(m) && h[1] == "quit" {
@@ -236,12 +314,13 @@ func breaks(t *testing.T) map[string]bool {
 	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
 	// screen and every other key across all of them
 	note := func(m model) {
+		lines := screen(m)
 		// Keep every break of a rule on the screen
-		for _, b := range screenBreaks(m) {
+		for _, b := range screenBreaks(m, lines) {
 			found[b] = true
 		}
 		// Keep the label of every key the screen names, a review's action named by its own verb
-		for _, h := range hints(screen(m)) {
+		for _, h := range hints(lines) {
 			// Leave out the key that takes a review's action
 			if r, isReview := m.field.(review); asked(m) && isReview && h[0] == actionKey(r.q.Action) {
 				continue
@@ -344,9 +423,10 @@ func docsScreensAt(t *testing.T, width, height int) []model {
 	return out
 }
 
-// screenBreaks are the rules a screen breaks: a crumb that shows an inner value or a label's note, the rules of the
-// screen's text, a question with an empty list to pick from, and every rule of the anatomy switched on.
-func screenBreaks(m model) []string {
+// screenBreaks are the rules a screen breaks, read from the lines it shows: a crumb that shows an inner value or a
+// label's note, the rules of the screen's text, a question with an empty list to pick from, and every rule of the
+// anatomy switched on.
+func screenBreaks(m model, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
 	// Check every part of the trail, a view's tab and row each apart
@@ -357,7 +437,7 @@ func screenBreaks(m model) []string {
 		}
 	}
 	// Note every rule the screen's text breaks
-	for _, b := range screentest.Breaks(screen(m), m.width, m.height) {
+	for _, b := range screentest.Breaks(lines, m.width, m.height) {
 		out = append(out, b+": "+trail)
 	}
 	// Note a choice with an empty list to pick from
@@ -369,7 +449,7 @@ func screenBreaks(m model) []string {
 		// Check a rule switched on
 		if r.off == "" {
 			// Name every break by its rule
-			for _, b := range r.check(m, screen(m)) {
+			for _, b := range r.check(m, lines) {
 				out = append(out, r.name+": "+b)
 			}
 		}

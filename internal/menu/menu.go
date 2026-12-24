@@ -4,10 +4,12 @@ package menu
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -163,20 +165,25 @@ type Question struct {
 	Action Action
 }
 
-// Row is one value a review shows: its label, the value, and the state it is in, such as "✓ set".
+// Row is one value a review shows: its label, the value, and the state it is in.
 type Row struct {
-	Label, Value, State string
+	Label, Value string
+	// State is the state the value is in, such as a secret that holds its value, and empty for none.
+	State status.Word
 	// Edit names the question whose answer the row shows, which the review asks again from that answer, and stays
 	// empty for a value the flow fixes.
 	Edit string
+	// Question is the question a row asks where the dialog went past it, the row's value its default.
+	Question *Question
 }
 
 // Action is what a review does once the user takes it: the verb that names it, which its key starts with, and a line
-// that says what it does.
+// that says what it does. A review answers yes once the user takes it, followed by the name typed back where it asks
+// for one.
 type Action struct {
 	Verb, Note string
-	// Removes marks an action that takes something away, which the review starts off.
-	Removes bool
+	// Typed is the name a removal that loses data asks the user to type back, which the action waits for.
+	Typed string
 }
 
 // Pending reports whether a view waits for rows still on their way, so its screen asks again for them.
@@ -184,9 +191,36 @@ func (q Question) Pending() bool {
 	return slices.ContainsFunc(q.Tabs, func(t Tab) bool { return t.Loading })
 }
 
-// Fact is one labeled fact a detail shows.
+// Fact is one labeled fact a detail shows: a value, the state it is in, or both.
 type Fact struct {
 	Label, Value string
+	State        status.Word
+}
+
+// Cell is the fact's value and state as one cell.
+func (f Fact) Cell() Cell {
+	return Cell{Value: f.Value, State: f.State}
+}
+
+// Cell is one value of a row, the state it is in, or both, the state after the value.
+type Cell struct {
+	Value string
+	State status.Word
+}
+
+// Plain is how a cell reads without a screen, as a piped table writes it: the value, then the state's word.
+func (c Cell) Plain() string {
+	return strings.TrimSpace(c.Value + " " + string(c.State))
+}
+
+// Plain is how a row of cells reads without a screen, each cell by its plain words.
+func Plain(cells []Cell) []string {
+	out := make([]string, len(cells))
+	// Write every cell in its plain words
+	for i, c := range cells {
+		out[i] = c.Plain()
+	}
+	return out
 }
 
 // Tab is one tab of a view: what it holds, what it says while it is empty, how its rows answer, and the labels of its
@@ -220,7 +254,9 @@ type Option struct {
 	Label string
 	Note  string
 	// Columns line up beside the label across the rows of a list.
-	Columns []string
+	Columns []Cell
+	// State is the state the option is in, shown after its note.
+	State status.Word
 	// Detail says in a line below the option what it is.
 	Detail string
 	// Badge marks the option beside its label, lit.
@@ -334,7 +370,7 @@ func Open(path ...string) Answers {
 func mainMenu(h Home) Question {
 	entries := []Option{
 		{Value: "init", Note: "make this folder a home"},
-		{Value: "cage", Note: "VM, stack and cage · " + stackState(h)},
+		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
 		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
 		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
 		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
@@ -368,16 +404,16 @@ func works(h Home, group string) bool {
 	return h.Exists
 }
 
-// stackState names in a word whether the cage runs, or the VM of a home that lives in one.
-func stackState(h Home) string {
+// stackState is whether the cage runs, or the VM of a home that lives in one.
+func stackState(h Home) status.Word {
 	// Read the cage's own part of the stack, or the VM
 	for _, f := range h.Stack {
-		// Name the state of the cage or the VM
+		// Take the state of the cage or the VM
 		if f.Label == "Cage" || f.Label == "VM" {
-			return f.Value
+			return f.State
 		}
 	}
-	return "stopped"
+	return status.Stopped
 }
 
 // next hands back the question a dialog asks next, or reports that it is done asking.
@@ -468,6 +504,24 @@ const ReviewKey = "review"
 // confirmed reports whether the user took the review's action.
 func confirmed(a Answers) bool {
 	return a.get(ReviewKey) == yes
+}
+
+// removal reviews what a removal takes away on rows that show it as it stands. Where the removal loses data, lost is
+// the name of what goes, which the user types back before the action takes it, and it stays empty where the removal
+// loses nothing.
+func removal(title, about string, rows []Row, note, lost string) Question {
+	return review(title, about, rows, Action{Verb: "Remove", Note: note, Typed: lost})
+}
+
+// removes reports whether the user took a removal: its action, and where the removal loses data, lost, the name of
+// what goes, typed back. Every removal's plan asks it, with the same lost its review names.
+func removes(a Answers, lost string) bool {
+	v := a.all(ReviewKey)
+	// Take a removal that loses nothing on its action alone
+	if lost == "" {
+		return confirmed(a)
+	}
+	return confirmed(a) && len(v) > 1 && strings.TrimSpace(v[1]) == lost
 }
 
 // review shows the values a change takes on their rows below the question it asks and the sentence that says what

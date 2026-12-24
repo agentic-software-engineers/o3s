@@ -3,21 +3,34 @@ package tui
 import (
 	"testing"
 
-	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// A project's removal starts off its action, so Enter alone deletes nothing.
-func TestFlowProjectRemovalStartsOffItsAction(t *testing.T) {
+// removingTheProject are the keys that open the review of the project's removal.
+var removingTheProject = keys("proj", enter, down, down, enter, enter)
+
+// A project's removal holds a name typed back wrong, so the folder stays.
+func TestFlowProjectHoldsAWrongName(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(m, keys("proj", enter, down, down, enter, enter, enter)...)
+	m, _ = drive(m, append(removingTheProject, keys(fixture.OtherRepo, enter)...)...)
 
-	// Require the review still asking
-	if m.q.Kind != menu.Review {
-		t.Errorf("screen = %q, want the review", m.q.Key)
-	}
-	// Report a removal run on Enter alone
+	// Require the review with the name held
+	requireLines(t, m, "Remove "+fixture.Repo+"?")
+	// Report a removal run on a wrong name
 	if len(*ran) != 0 {
 		t.Errorf("ran %v, want nothing", *ran)
+	}
+}
+
+// A project's removal runs once the name typed back matches.
+func TestFlowProjectRemovesOnTheName(t *testing.T) {
+	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
+
+	_, _ = drive(m, append(removingTheProject, keys(fixture.Repo, enter)...)...)
+
+	// Require the removal run
+	if len(*ran) != 1 || (*ran)[0][1] != "rm" {
+		t.Errorf("ran %v, want the project removed", *ran)
 	}
 }

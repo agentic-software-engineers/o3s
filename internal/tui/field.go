@@ -78,7 +78,7 @@ func facts(fs []menu.Fact, width int) []string {
 	var lines []string
 	// Draw every fact
 	for _, f := range fs {
-		lines = append(lines, cut("  "+dim.Render(pad(f.Label, label))+"   "+f.Value, width))
+		lines = append(lines, cut("  "+dim.Render(pad(f.Label, label))+"   "+cellView(f.Cell()), width))
 	}
 	return lines
 }

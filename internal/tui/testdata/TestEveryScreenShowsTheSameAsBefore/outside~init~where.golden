@@ -1,7 +1,6 @@
 
-
 ~/o3s
-home / init / dev
+home / init
 
 Where does the home run?
 ❯ VM home   recommended
@@ -10,6 +9,7 @@ Where does the home run?
   Process home
 
   The VM home runs the cage on a kernel of its own.
+
 
 
 

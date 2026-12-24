@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / Allow a host
 
@@ -9,6 +8,7 @@ spaces.
 
 e.g. example.com  *.example.com  192.0.2.1  198.51.100.0/24
 ❯
+
 
 
 

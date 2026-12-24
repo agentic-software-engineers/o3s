@@ -1,15 +1,14 @@
 
-
 ~/o3s
 home / firewall / example.com / Remove
 
 Remove example.com?
 The cage stops reaching the host.
 
-❯ Host     example.com
+  Host     example.com
   Ports    22, 443
 
-  Remove   takes the host off the firewall
+❯ Remove   takes the host off the firewall
 
 
 
@@ -21,4 +20,5 @@ The cage stops reaching the host.
 
 
 
-↑/↓ move · r remove · esc back
+
+r remove · esc back

@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / cage / Start at boot
 
@@ -21,4 +20,5 @@ The machine starts the home's cage once it boots, before anyone logs in.
 
 
 
-↑/↓ move · e enable · esc back
+
+e enable · esc back

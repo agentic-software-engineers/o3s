@@ -24,7 +24,7 @@ func updateDialog(h Home, a Answers) (Question, bool) {
 		t := Tab{Name: "Update", About: "Newer versions, all chosen.", Empty: "Everything is up to date.", Header: []string{"PART", "CHANGE"}, Multi: true}
 		// Show every part the home runs with what changes, marked
 		for _, u := range runsOf(h, updates) {
-			t.Options = append(t.Options, Option{Value: u.Target, Label: u.Name, Columns: []string{u.Change}})
+			t.Options = append(t.Options, Option{Value: u.Target, Label: u.Name, Columns: []Cell{{Value: u.Change}}})
 			t.Marked = append(t.Marked, u.Target)
 		}
 		return Question{Key: "view", Kind: View, Title: "Update", Role: "Update", Tabs: []Tab{t}}, false

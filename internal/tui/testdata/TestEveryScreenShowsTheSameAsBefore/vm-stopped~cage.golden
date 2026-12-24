@@ -1,15 +1,15 @@
 
-
 ~/o3s
 home / cage
 
 Cage
-  VM       stopped
+  VM       ● stopped
   Starts   by hand
 
 ❯ Start
   Start at boot
   Remove
+
 
 
 

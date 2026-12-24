@@ -273,12 +273,12 @@ func TestAppKeepsTheEndOfALongTrail(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.width = narrow
 
-	m, _ = drive(m, keys("fir", enter, enter, fixture.Host+" "+fixture.Subdomain+" "+fixture.OtherHost, enter, "1")...)
+	m, _ = drive(m, keys("fir", enter, enter)...)
 
 	row := strings.Split(stripped(m.View().Content), "\n")[len(wordmark)-1]
 	trail := besideWordmark([]string{row})[0]
-	// Require the trail within the width, its start cut and its end, the last answer, in view
-	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, port) {
+	// Require the trail within the width, its start cut and its end, the action, in view
+	if ansi.StringWidth(row) > narrow || !strings.HasPrefix(trail, "…") || !strings.HasSuffix(trail, "Allow a host") {
 		t.Errorf("trail = %q, want its end within %d columns", trail, narrow)
 	}
 }
@@ -387,7 +387,7 @@ func TestAppHeaderNamesTheHome(t *testing.T) {
 	for want, h := range headers {
 		m := model{width: usualWidth, height: usualHeight, home: h}
 
-		top := screen(m)[2]
+		top := screen(m)[1]
 
 		// Require the header that names the home
 		if top != want {
@@ -595,24 +595,6 @@ func TestCrumbNamesWhatMarksChange(t *testing.T) {
 	}
 }
 
-// A typed answer shows in the trail in place of the choice that asked for it, and stepping back shows the choice again.
-func TestTrailShowsATypedAnswerInPlaceOfItsChoice(t *testing.T) {
-	m, _ := anApp(t, nil)
-	m, _ = drive(m, keys("fir", enter, enter, fixture.Host, enter, "1", "5", fixture.Duration, enter)...)
-
-	typed := strings.Join(m.crumbs(), " / ")
-	back, _ := drive(m, esc)
-
-	// Require the duration in place of its choice, and the choice back on a step back
-	if want := "firewall / Allow a host / " + fixture.Host + " / " + port + " / " + fixture.Duration; typed != want {
-		t.Errorf("trail = %q, want %q", typed, want)
-	}
-	// Require the choice in the trail once the step back leaves the typed answer
-	if got, want := strings.Join(back.crumbs(), " / "), "firewall / Allow a host / "+fixture.Host+" / "+port+" / Type a duration"; got != want {
-		t.Errorf("trail after esc = %q, want %q", got, want)
-	}
-}
-
 // While the app works with its result still to come, the screen says so with a spinner, and a run with output shows it.
 func TestAppShowsThatItWorks(t *testing.T) {
 	tests := []struct {
@@ -691,8 +673,8 @@ func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 
 	_, err := Run(t.Context(), cfg)
 
-	// Require a clean leave on ctrl+c from the input, the menu drawn to the output
-	if err != nil || !strings.Contains(stripped(out.String()), "o3s") {
+	// Require a clean leave on ctrl+c from the input, the frame drawn to the output with the trail every screen shows
+	if err != nil || !strings.Contains(stripped(out.String()), home) {
 		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
 	}
 }

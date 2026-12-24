@@ -97,13 +97,16 @@ func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
 	err := settled(t, session.Get("done"))
 
 	// Require a clean leave on ctrl+c, the menu drawn on the page's terminal under its wordmark
-	if err != nil || !strings.Contains(ansi.Strip(drawn.String()), `/ _ \|_ (_-<`) {
+	if err != nil || !markRow.MatchString(ansi.Strip(drawn.String())) {
 		t.Errorf("done = %v, terminal:\n%q\nwant a clean leave and the menu drawn", err, drawn.String())
 	}
 }
 
-// boldColor matches a run the terminal draws in a color and in bold, as the wordmark's first stroke is.
-var boldColor = regexp.MustCompile(`\x1b\[38;[0-9;]*;1m_`)
+// markRow matches a row of the wordmark, a run of braille cells.
+var markRow = regexp.MustCompile(`[\x{2801}-\x{28ff}]{16}`)
+
+// boldColor matches a run the terminal draws in a color and in bold, as the wordmark's first cell is.
+var boldColor = regexp.MustCompile(`\x1b\[38;[0-9;]*;1m[\x{2801}-\x{28ff}]`)
 
 // A page's terminal shows the menu's styles as a terminal at a machine does, its wordmark in bold color.
 func TestThePageTerminalShowsTheMenuStyles(t *testing.T) {

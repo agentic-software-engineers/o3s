@@ -38,6 +38,6 @@ func TestFlowCageNamesTheAdministratorsStepOfTheStartAtBoot(t *testing.T) {
 
 	m, _ = drive(m, keys("cage", enter, down, down, down, enter, "e")...)
 
-	// Require the step beside the success
-	requireLines(t, m, "$ o3s autostart enable", fixture.Message, step, "✓ done")
+	// Require the trail at the action, then the step beside the success
+	requireLines(t, m, "home / cage / Start at boot", "$ o3s autostart enable", fixture.Message, step, "✓ done")
 }

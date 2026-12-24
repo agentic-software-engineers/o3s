@@ -23,7 +23,7 @@ func projectView(h Home) Question {
 			t.Options = append(t.Options, Option{Value: p})
 			continue
 		}
-		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []string{r.Host}})
+		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []Cell{{Value: r.Host}}})
 	}
 	return Question{Key: "view", Kind: View, Title: "Project", Role: "Project", Tabs: []Tab{t}}
 }
@@ -44,21 +44,27 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add:
 		return ask(a, addReview(h, a))
 	case picked[0] == create && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new, empty repository.", Example: "example/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos}, false
 	case picked[0] == create:
 		repo := strings.TrimSpace(a.get("repos"))
-		return ask(a, review("Create "+repo+"?", "o3s creates the empty repository on its host and clones it into the workspace.", []Row{{Label: "Repository", Value: repo, Edit: "repos"}}, Action{Verb: "Create", Note: "creates the repository"}))
+		return ask(a, review("Create "+repo+"?", "o3s creates the repository on its host, without commits, and clones it into the workspace.", []Row{{Label: "Repository", Value: repo, Edit: "repos"}}, Action{Verb: "Create", Note: "creates the repository"}))
 	}
 	// Ask what to do with the project
 	if !a.has("action") {
 		return detail(picked[0], []Fact{{Label: "Path", Value: project.Dir + "/" + picked[0]}}, Option{Value: remove, Label: "Remove"}), false
 	}
-	// Name the folder that goes before anything is deleted
+	// Name the folder that goes, and ask for the name typed back before anything is deleted
 	if a.get("action") == remove {
-		rows := []Row{{Label: "Project", Value: fullName(picked[0])}, {Label: "Folder", Value: project.Dir + "/" + picked[0]}}
-		return ask(a, review("Remove "+fullName(picked[0])+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, Action{Verb: "Remove", Note: "deletes the folder", Removes: true}))
+		return ask(a, projectRemoval(picked[0]))
 	}
 	return Question{}, true
+}
+
+// projectRemoval names the project and the folder that goes. The folder holds every uncommitted change, so the
+// removal asks for the project's name typed back, the name its plan takes it on.
+func projectRemoval(p string) Question {
+	rows := []Row{{Label: "Project", Value: fullName(p)}, {Label: "Folder", Value: project.Dir + "/" + p}}
+	return removal("Remove "+fullName(p)+"?", "o3s deletes the folder with every uncommitted change, and removes the project from the workspace.", rows, "deletes the folder", fullName(p))
 }
 
 // addReview shows the repositories to clone, and the hosts the firewall opens first where it blocks a clone.
@@ -143,8 +149,8 @@ func projectPlan(h Home, a Answers) []Command {
 		}
 		return append(cmds, Command{Args: append([]string{"project", verb}, strings.Fields(a.get("repos"))...)})
 	}
-	// Leave the project where the user steps back
-	if !confirmed(a) {
+	// Leave the project where the user steps back or types another name back
+	if !removes(a, fullName(picked[0])) {
 		return nil
 	}
 	return []Command{{Args: []string{"project", "rm", picked[0], "--yes"}}}

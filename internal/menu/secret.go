@@ -56,7 +56,7 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 		if holdsValue(h, name) {
 			actions = []Option{{Value: replaceValue, Label: "Replace the value"}, {Value: remove, Label: "Remove"}}
 		}
-		facts := []Fact{{Label: "Value", Value: SecretState(!waits(h, name))}, {Label: "Hosts", Value: words.Or(strings.Join(carrying(h, name), ", "), "none")}}
+		facts := []Fact{{Label: "Value", State: SecretState(!waits(h, name))}, {Label: "Hosts", Value: words.Or(strings.Join(carrying(h, name), ", "), none)}}
 		return detail(name, facts, actions...), false
 	}
 	// Follow what the user chose
@@ -75,7 +75,7 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 		return ask(a, review("Set the value of "+name+"?", "The proxy injects the value wherever a host carries the secret.", rows, Action{Verb: "Set", Note: "stores the value"}))
 	case remove:
 		rows := []Row{{Label: "Secret", Value: name}, {Label: "Hosts", Value: words.Or(words.JoinAnd(carrying(h, name)), none)}}
-		return ask(a, review("Remove the value of "+name+"?", "The proxy stops injecting it, and the hosts that carry it go without.", rows, Action{Verb: "Remove", Note: "deletes the value", Removes: true}))
+		return ask(a, removal("Remove the value of "+name+"?", "The proxy stops injecting it, and the hosts that carry it go without.", rows, "deletes the value", ""))
 	}
 	return Question{}, true
 }
@@ -135,8 +135,13 @@ func secretPlan(a Answers) []Command {
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal on the check every removal shares
+	if a.get("action") == remove {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user steps back
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	value := a.get("value")
@@ -177,7 +182,7 @@ func valueKey(name string) string {
 
 // valueQuestion asks a secret's value, an empty line leaving the secret waiting for one.
 func valueQuestion(name string) Question {
-	return Question{Key: valueKey(name), Kind: Hidden, Title: "Value for " + name, Role: "Value", About: "Empty leaves it waiting, echo \"$TOKEN\" | o3s secret add " + name + " sets it later."}
+	return Question{Key: valueKey(name), Kind: Hidden, Title: "Value for " + name, Role: "Value", About: "Enter alone leaves it waiting, echo \"$TOKEN\" | o3s secret add " + name + " sets it later."}
 }
 
 // storeValue stores the value the user gave a secret, and stays idle where the user left the secret waiting.

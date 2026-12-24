@@ -32,7 +32,7 @@ func Answer(s *ptytest.Session, q menu.Question, values []string) error {
 	case menu.Input, menu.Hidden:
 		err = s.Press("ctrl+u", values[0], "enter")
 	case menu.Review:
-		err = s.Press(strings.ToLower(q.Action.Verb[:1]))
+		err = review(s, q.Action)
 	case menu.View:
 		err = inView(s, q.Tabs, values)
 	default:
@@ -40,6 +40,15 @@ func Answer(s *ptytest.Session, q menu.Question, values []string) error {
 	}
 	s.Settle()
 	return err
+}
+
+// review takes a review's action: by typing the name back where the action asks for it, and by its key otherwise.
+func review(s *ptytest.Session, a menu.Action) error {
+	// Type the name back where the action asks for it
+	if a.Typed != "" {
+		return s.Press(a.Typed, "enter")
+	}
+	return s.Press(strings.ToLower(a.Verb[:1]))
 }
 
 // then presses the keys where the step before went well.
@@ -63,7 +72,11 @@ func row(o menu.Option) *regexp.Regexp {
 	pattern.WriteString(`(?m)^[❯↕] (\d+\. )?(\[.\] )?` + regexp.QuoteMeta(o.Shown()))
 	// Follow the label with every column
 	for _, c := range o.Columns {
-		pattern.WriteString(`\s+` + regexp.QuoteMeta(c))
+		pattern.WriteString(`\s+` + regexp.QuoteMeta(c.Value))
+		// Follow a value with its state's symbol and word
+		if c.State != "" {
+			pattern.WriteString(`\s*\S ` + regexp.QuoteMeta(string(c.State)))
+		}
 	}
 	return regexp.MustCompile(pattern.String() + `(\s|$)`)
 }

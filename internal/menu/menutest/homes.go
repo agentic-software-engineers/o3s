@@ -12,6 +12,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
 
@@ -31,18 +32,18 @@ type Home struct {
 }
 
 // Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running and started
-// by hand or stopped and started at boot, an empty one on a machine that starts no home at boot, a home in its VM in every state, and a home whose files alone live where the menu runs, before and
-// after it stands.
+// by hand or stopped and started at boot, an empty one on a machine that starts no home at boot, a home in its VM in
+// every state, and a home whose files alone live where the menu runs, before and after it stands.
 func Homes() []Home {
 	stopped := full()
-	stopped.Stack, stopped.AtBoot = stack("stopped"), true
+	stopped.Stack, stopped.AtBoot = stack(status.Stopped), true
 	onMachine := full()
 	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
 		{Name: "outside", Home: menu.Home{Name: homes.Default, Dir: Dir, Now: fixture.Now, Secrets: secrets(), VMNeeds: vmNeeds, ProcessNeeds: processNeeds, Boots: true}},
 		{Name: "running", Home: full()},
 		{Name: "stopped", Home: stopped},
-		{Name: "empty", Home: menu.Home{Name: homes.Default, Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack("stopped"), Lookup: Lookup{}}},
+		{Name: "empty", Home: menu.Home{Name: homes.Default, Dir: Dir, Exists: true, Now: fixture.Now, Stack: stack(status.Stopped), Lookup: Lookup{}}},
 		{Name: "vm-unfinished", Home: inVM(vmstate.Unfinished)},
 		{Name: "vm-stopped", Home: inVM(vmstate.Stopped)},
 		{Name: "vm-running", Home: inVM(vmstate.Running)},
@@ -98,7 +99,7 @@ func full() menu.Home {
 		Secrets:   secrets(),
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
-		Stack:     stack("running"),
+		Stack:     stack(status.Running),
 		Projects:  []string{fixture.HostedRepo},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
 		Boots:     true,
@@ -111,14 +112,14 @@ func secrets() []menu.Secret {
 }
 
 // stack is where every part of the stack stands, all in the same state.
-func stack(state string) []menu.Fact {
-	return []menu.Fact{{Label: "Cage", Value: state}, {Label: "Host", Value: state}}
+func stack(state status.Word) []menu.Fact {
+	return []menu.Fact{{Label: "Cage", State: state}, {Label: "Host", State: state}}
 }
 
 // inVM is the full home with its stack in its VM, in the state given, its files kept on this machine.
 func inVM(state vmstate.State) menu.Home {
 	h := full()
-	h.VM, h.Stack = state, []menu.Fact{{Label: "VM", Value: string(state)}}
+	h.VM, h.Stack = state, []menu.Fact{{Label: "VM", State: state.Word()}}
 	return h
 }
 

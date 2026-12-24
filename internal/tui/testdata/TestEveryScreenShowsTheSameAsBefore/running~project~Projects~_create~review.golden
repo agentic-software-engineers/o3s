@@ -1,10 +1,10 @@
 
-
 ~/o3s
-home / project / Create a project / git.example/example/app
+home / project / Create a project
 
 Create git.example/example/app?
-o3s creates the empty repository on its host and clones it into the workspace.
+o3s creates the repository on its host, without commits, and clones it into the
+workspace.
 
   Repository   git.example/example/app
 

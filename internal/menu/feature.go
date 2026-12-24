@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -68,10 +69,10 @@ func offerRows(h Home, store string, catalog []Offer) []Option {
 	out := make([]Option, 0, len(catalog))
 	// Show every feature of the store
 	for _, f := range catalog {
-		o := Option{Value: store + "/" + f.ID, Label: f.ID, Detail: words.Or(f.Description, f.Name), Columns: []string{path.Base(path.Dir(store))}}
-		// Note a feature the cage installs already
+		o := Option{Value: store + "/" + f.ID, Label: f.ID, Detail: words.Or(f.Description, f.Name), Columns: []Cell{{Value: path.Base(path.Dir(store))}}}
+		// Mark a feature the cage installs already
 		if slices.Contains(packages(h), o.Value) {
-			o.Note = "installed"
+			o.State = status.Installed
 		}
 		out = append(out, o)
 	}
@@ -165,7 +166,7 @@ func installedDialog(h Home, a Answers, pkg string) (Question, bool) {
 			return Question{}, true
 		}
 		rows := append([]Row{{Label: "Feature", Value: path.Base(pkg)}}, leaveRows(rm)...)
-		return ask(a, review("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, Action{Verb: "Remove", Note: "takes the feature out of the cage", Removes: true}))
+		return ask(a, removal("Remove "+path.Base(pkg)+"?", "The cage goes without the feature from its next rebuild.", rows, "takes the feature out of the cage", ""))
 	}
 	return Question{}, true
 }
@@ -223,9 +224,9 @@ func marksReview(h Home, added, removed []string, pv Preview, a Answers) Questio
 	// Name a change that removes features, and one that adds and removes them
 	switch {
 	case len(added) == 0:
-		title, action = "Remove "+words.JoinAnd(bases(removed))+"?", Action{Verb: "Remove", Note: "takes the features out of the cage", Removes: true}
+		title, action = "Remove "+words.JoinAnd(bases(removed))+"?", Action{Verb: "Remove", Note: "takes the features out of the cage"}
 	case len(removed) > 0:
-		title, action = "Change the features?", Action{Verb: "Apply", Note: "installs and removes the features", Removes: true}
+		title, action = "Change the features?", Action{Verb: "Apply", Note: "installs and removes the features"}
 	}
 	return review(title, "The cage takes the change on its next rebuild.", rows, action)
 }
@@ -286,7 +287,7 @@ func storeDialog(h Home, a Answers, picked []string) (Question, bool) {
 	// Review the removal, the features installed from the store staying
 	if a.get("action") == remove {
 		rows := append([]Row{{Label: "Store", Value: picked[0]}}, storeRows(h, picked[0])...)
-		return ask(a, review("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, Action{Verb: "Remove", Note: "takes the store off the home", Removes: true}))
+		return ask(a, removal("Remove "+picked[0]+"?", "The features installed from the store stay.", rows, "takes the store off the home", ""))
 	}
 	return Question{}, true
 }
@@ -312,12 +313,18 @@ func featurePlan(h Home, a Answers) []Command {
 	if tab == installedTab && picked[0] == Order && len(picked) > 1 {
 		return orderPlan(h, picked[2:])
 	}
+	added, removed := changes(h, picked)
 	// Stay idle where the marks leave the features as they are
-	if added, removed := changes(h, picked); tab == discoverTab && len(added) == 0 && len(removed) == 0 {
+	if tab == discoverTab && len(added) == 0 && len(removed) == 0 {
 		return nil
 	}
+	taken := confirmed(a)
+	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
+	if a.get("action") == remove || tab == discoverTab && len(added) == 0 {
+		taken = removes(a, "")
+	}
 	// Leave everything as it was where the user steps back
-	if !confirmed(a) {
+	if !taken {
 		return nil
 	}
 	// Add the store the user typed
@@ -556,7 +563,7 @@ var InstalledHeader = []string{"FEATURE", "TAG", "STORE", "HOSTS"}
 
 // InstalledRow is how an installed feature shows in a row after its name, piped or in the feature view: its tag, its
 // store and the hosts it needs.
-func InstalledRow(f Installed, hosts []config.Host) []string {
+func InstalledRow(f Installed, hosts []config.Host) []Cell {
 	var needs []string
 	// Take every host that names the feature among its reasons
 	for _, h := range hosts {
@@ -565,25 +572,25 @@ func InstalledRow(f Installed, hosts []config.Host) []string {
 			needs = append(needs, name)
 		}
 	}
-	return []string{f.Tag, path.Dir(f.Package), strings.Join(needs, ", ")}
+	return []Cell{{Value: f.Tag}, {Value: path.Dir(f.Package)}, {Value: words.Or(strings.Join(needs, ", "), none)}}
 }
 
 // OptionHeader labels a feature option's row, piped and in the options view.
 var OptionHeader = []string{"OPTION", "VALUE", "DEFAULT"}
 
 // OptionRow is how a feature option shows in a row after its name, piped or in the options view: the value the
-// feature sets, a dash where it leaves the value empty, and the one the option falls back to.
-func OptionRow(o FeatureOption, value string) []string {
-	return []string{words.Or(value, "–"), o.Default}
+// feature sets, none where it leaves the value empty, and the one the option falls back to.
+func OptionRow(o FeatureOption, value string) []Cell {
+	return []Cell{{Value: words.Or(value, none)}, {Value: words.Or(o.Default, none)}}
 }
 
-// storeFacts name how many features a store offers, a dash while its catalog is on its way, and how many of them the
-// cage installs.
+// storeFacts name how many features a store offers, loading while its catalog is on its way, and how many of them
+// the cage installs.
 func storeFacts(h Home, store string) []Fact {
-	offered := "–"
+	offered := Fact{Label: "Features", State: status.Loading}
 	// Count the features of a catalog read already
 	if catalog, read, err := h.Lookup.Peek(store); read && err == nil {
-		offered = strconv.Itoa(len(catalog))
+		offered = Fact{Label: "Features", Value: strconv.Itoa(len(catalog))}
 	}
 	installed := 0
 	// Count every installed feature the store offers
@@ -593,5 +600,5 @@ func storeFacts(h Home, store string) []Fact {
 			installed++
 		}
 	}
-	return []Fact{{Label: "Features", Value: offered}, {Label: "Installed from it", Value: strconv.Itoa(installed)}}
+	return []Fact{offered, {Label: "Installed from it", Value: strconv.Itoa(installed)}}
 }

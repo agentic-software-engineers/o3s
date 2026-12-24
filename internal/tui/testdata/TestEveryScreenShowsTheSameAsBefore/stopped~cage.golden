@@ -1,11 +1,10 @@
 
-
 ~/o3s
 home / cage
 
 Cage
-  Cage     stopped
-  Host     stopped
+  Cage     ● stopped
+  Host     ● stopped
   Starts   at boot
 
 ❯ Open in VS Code
@@ -13,6 +12,7 @@ Cage
   Start
   Start by hand
   Remove
+
 
 
 

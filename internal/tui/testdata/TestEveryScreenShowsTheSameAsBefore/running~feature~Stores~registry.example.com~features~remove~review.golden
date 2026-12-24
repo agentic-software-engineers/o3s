@@ -1,16 +1,15 @@
 
-
 ~/o3s
-home / feature / Stores / registry.example.com/features / Remove
+…feature / Stores / registry.example.com/features / Remove
 
 Remove registry.example.com/features?
 The features installed from the store stay.
 
-❯ Store               registry.example.com/features
+  Store               registry.example.com/features
   Features            2
   Installed from it   2
 
-  Remove              takes the store off the home
+❯ Remove              takes the store off the home
 
 
 
@@ -21,4 +20,5 @@ The features installed from the store stay.
 
 
 
-↑/↓ move · r remove · esc back
+
+r remove · esc back

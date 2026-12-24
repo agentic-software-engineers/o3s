@@ -1,13 +1,13 @@
 
-
 ~/o3s
-…t *.example.org / 443 / For good / EXAMPLE_TOKEN / In the request
+home / firewall / Allow a host
 
 Where in the request
 ❯ [x] header
         In a request header.
   [ ] query
   [ ] body
+
 
 
 
