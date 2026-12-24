@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"regexp"
 	"slices"
 
 	"charm.land/lipgloss/v2"
@@ -9,41 +10,69 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
-// look is how a state shows beside its word: the symbol before it, and the color both take.
+// look is how a state shows beside its word: the symbol before it, and the color both take. An accented look takes
+// the accent text of the screen's background instead, which the screen fills in as it shows.
 type look struct {
-	symbol string
-	color  lipgloss.Style
+	symbol   string
+	color    lipgloss.Style
+	accented bool
 }
 
 // looks are the symbol and color of every state, the one place they are set. The word carries the state, so the
 // screen reads the same without color.
 var looks = map[status.Word]look{
-	status.Absent:     {"!", warning},
-	status.Done:       {"✓", added},
-	status.Expired:    {"!", warning},
-	status.Failed:     {"✗", removed},
-	status.Installed:  {"✓", added},
-	status.Invalid:    {"✗", removed},
-	status.Loading:    {turningMark, dim},
-	status.Missing:    {"✗", removed},
-	status.Pending:    {"·", dim},
-	status.Ready:      {"✓", added},
-	status.Running:    {"●", added},
-	status.Set:        {"✓", added},
-	status.Stopped:    {"●", dim},
-	status.Unfinished: {"!", warning},
-	status.Unknown:    {"!", warning},
-	status.Valid:      {"✓", added},
-	status.Waiting:    {"!", warning},
-	status.Working:    {turningMark, marked},
+	status.Absent:     {symbol: "!", color: warning},
+	status.Done:       {symbol: "✓", color: added},
+	status.Expired:    {symbol: "!", color: warning},
+	status.Failed:     {symbol: "✗", color: removed},
+	status.Installed:  {symbol: "✓", color: added},
+	status.Invalid:    {symbol: "✗", color: removed},
+	status.Loading:    {symbol: turningMark, color: dim},
+	status.Missing:    {symbol: "✗", color: removed},
+	status.Pending:    {symbol: "·", color: dim},
+	status.Ready:      {symbol: "✓", color: added},
+	status.Running:    {symbol: "●", color: added},
+	status.Set:        {symbol: "✓", color: added},
+	status.Stopped:    {symbol: "●", color: dim},
+	status.Unfinished: {symbol: "!", color: warning},
+	status.Unknown:    {symbol: "!", color: warning},
+	status.Valid:      {symbol: "✓", color: added},
+	status.Waiting:    {symbol: "!", color: warning},
+	status.Working:    {symbol: turningMark, accented: true},
 }
 
 // turningMark holds the place of the spinner's current frame, which the screen draws in the accent as it shows.
 const turningMark = "\ue000"
 
+// accentOpen and accentClose hold the place of the accent around a text, which the screen draws in the accent text of
+// its background as it shows.
+const (
+	accentOpen  = "\ue001"
+	accentClose = "\ue002"
+)
+
+// accentSpan finds a text held in the accent's place.
+var accentSpan = regexp.MustCompile(accentOpen + "([^" + accentClose + "]*)" + accentClose)
+
+// inAccent holds the accent's place around a text.
+func inAccent(s string) string {
+	return accentOpen + s + accentClose
+}
+
+// accented draws every text held in the accent's place in the accent text of the screen's background.
+func accented(line string, dark bool) string {
+	return accentSpan.ReplaceAllStringFunc(line, func(span string) string {
+		return accentText(dark).Render(accentSpan.FindStringSubmatch(span)[1])
+	})
+}
+
 // stateView draws a state as its symbol and its word, in the state's color, the spinner's place apart for its own.
 func stateView(w status.Word) string {
 	l := looks[w]
+	// Hold the accent's place around the word of an accented look, beside its symbol
+	if l.accented {
+		return l.symbol + " " + inAccent(string(w))
+	}
 	// Leave the spinner's place outside the word's color
 	if l.symbol == turningMark {
 		return turningMark + " " + l.color.Render(string(w))

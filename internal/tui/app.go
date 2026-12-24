@@ -1000,9 +1000,9 @@ func (m model) page() page {
 	p.keys = m.keys()
 	frame := accentText(m.dark).Render(strings.TrimSpace(m.spin.View()))
 	content := make([]string, len(p.content))
-	// Draw the spinner's current frame in every place a loading state holds for it
+	// Draw the spinner's current frame and the accent in every place a state holds for them
 	for i, line := range p.content {
-		content[i] = strings.ReplaceAll(line, turningMark, frame)
+		content[i] = accented(strings.ReplaceAll(line, turningMark, frame), m.dark)
 	}
 	p.content = content
 	return p
