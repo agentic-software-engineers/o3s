@@ -306,7 +306,9 @@ func TestFlowReviewKeepsARowItNeverAskedOnEsc(t *testing.T) {
 }
 
 // A row edited after the dialog went past its question keeps its answer where the user then changes an earlier row,
-// so the review comes back with both edits.
+// so the review comes back with both edits. No flow on this branch has such a row, so the test builds one by hand. It
+// guards any review with a row the dialog went past, as init's review in #822 has, whose flow test drives the real
+// case.
 func TestFlowReviewKeepsAnEditedRowFromAChangedEarlierRow(t *testing.T) {
 	m := onUnaskedRow(t)
 	closes := m.q.Rows[len(m.q.Rows)-1]
