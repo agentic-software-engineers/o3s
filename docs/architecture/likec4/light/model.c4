@@ -89,6 +89,10 @@ model {
       description 'carries the cage\'s proxy and DNS sockets out of the VM'
       technology 'Go, systemd'
     }
+    capture = container 'o3s-capture' {
+      description 'carries the VM\'s own build and container traffic to the host'
+      technology 'Go, systemd, nftables'
+    }
     cage = container 'cage' {
       description 'holds the dev container where agents work, with the loopback as its only network'
       technology 'Sysbox or runc'
@@ -155,6 +159,9 @@ model {
   o3s.forward -[traffic]-> o3s.host.relay 'carries the cage\'s sockets to' {
     technology 'vsock'
   }
+  o3s.capture -[traffic]-> o3s.host.relay 'carries each flow and name of the VM to' {
+    technology 'vsock'
+  }
   o3s.host.relay -[traffic]-> o3s.host.proxy 'hands flows to' {
     technology 'Go'
   }
@@ -203,6 +210,7 @@ deployment {
       vm = node 'VM' {
         description 'an own kernel with no network card, reached over vsock alone'
         technology 'Cloud Hypervisor, vz or HCS'
+        capture = instanceOf o3s.capture
         forward = instanceOf o3s.forward
         sshd = infrastructure 'sshd' {
           description 'listens on vsock for the editor'
@@ -230,6 +238,9 @@ deployment {
   }
   vm.machine.host -[traffic]-> vm.machine.vm.sshd 'carries the editor\'s SSH to' {
     technology 'vsock'
+  }
+  vm.machine.vm.engine -[traffic]-> vm.machine.vm.capture 'sends its builds\' and containers\' flows and names through' {
+    technology 'REDIRECT, TPROXY'
   }
 }
 
@@ -410,7 +421,7 @@ names of'
   }
   deployment view vm {
     title 'Deployment diagram for VM home'
-    include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.sysbox.cage
+    include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.capture, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.sysbox.cage
     include vm.machine.cli -> vm.machine.host with {
       title 'starts the host process of'
       technology 'process'
@@ -445,6 +456,13 @@ to'
       color ase-traffic
       line solid
     }
+    include vm.machine.vm.capture -> vm.machine.host with {
+      title 'carries each flow and
+name of the VM to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
     include vm.machine.host -> vm.net.internet with {
       title 'reaches with secrets
 added, resolves allowed
@@ -462,6 +480,14 @@ names of'
     include vm.machine.host -> vm.machine.vm.sshd with {
       title 'carries the editor\'s SSH to'
       technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.vm.engine -> vm.machine.vm.capture with {
+      title 'sends its builds\' and
+containers\' flows and
+names through'
+      technology 'REDIRECT, TPROXY'
       color ase-traffic
       line solid
     }
