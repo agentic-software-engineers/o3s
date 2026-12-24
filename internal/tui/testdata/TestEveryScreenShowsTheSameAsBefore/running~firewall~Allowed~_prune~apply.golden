@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / prune expired
 
@@ -9,6 +8,7 @@ Apply?
 Removes 1 expired host
   1. Yes
 ❯ 2. No
+
 
 
 

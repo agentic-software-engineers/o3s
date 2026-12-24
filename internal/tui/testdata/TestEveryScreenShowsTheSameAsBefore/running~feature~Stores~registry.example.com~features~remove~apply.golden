@@ -1,7 +1,6 @@
 
-
 ~/o3s
-home / feature / Stores / registry.example.com/features / Remove
+…feature / Stores / registry.example.com/features / Remove
 
 Apply?
 - registry.example.com/features
@@ -9,6 +8,7 @@ Apply?
 Removes the store, the features installed from it stay
   1. Yes
 ❯ 2. No
+
 
 
 

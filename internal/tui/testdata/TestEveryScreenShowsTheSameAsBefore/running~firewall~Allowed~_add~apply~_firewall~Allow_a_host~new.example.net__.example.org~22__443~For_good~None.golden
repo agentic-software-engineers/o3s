@@ -1,7 +1,6 @@
 
-
 ~/o3s
-… host / new.example.net *.example.org / 22, 443 / For good / None
+…new.example.net *.example.org / 22, 443 / For good / None
 
 Apply?
 + new.example.net:22,443
@@ -10,6 +9,7 @@ Apply?
 Allows new.example.net and every name below example.org for good
 ❯ 1. Yes
   2. No
+
 
 
 

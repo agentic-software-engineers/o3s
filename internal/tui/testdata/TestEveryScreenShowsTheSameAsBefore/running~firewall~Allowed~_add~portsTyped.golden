@@ -1,13 +1,13 @@
 
-
 ~/o3s
-…ewall / Allow a host / new.example.net *.example.org / Type ports
+…Allow a host / new.example.net *.example.org / Type ports
 
 Ports
 Ports from 1 to 65535, separated by commas.
 
 e.g. 22, 443, 8443
 ❯
+
 
 
 

@@ -1,13 +1,13 @@
 
-
 ~/o3s
-…net *.example.org / 443 / For good / OTHER_TOKEN / In the request
+…ample.org / 443 / For good / OTHER_TOKEN / In the request
 
 Where in the request
 ❯ [x] header
         In a request header.
   [ ] query
   [ ] body
+
 
 
 

@@ -1,5 +1,4 @@
 
-
 ~/o3s
 home / firewall / api.example.com / Change ports / 22, 443
 
@@ -9,6 +8,7 @@ Apply?
 Changes api.example.com
 ❯ 1. Yes
   2. No
+
 
 
 

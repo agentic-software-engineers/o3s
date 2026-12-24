@@ -1,7 +1,6 @@
 
-
 ~/o3s
-home / firewall / api.example.com / Set an end time / For good
+…/ firewall / api.example.com / Set an end time / For good
 
 Apply?
 ~ api.example.com:443   open for good
@@ -9,6 +8,7 @@ Apply?
 Changes api.example.com
 ❯ 1. Yes
   2. No
+
 
 
 
