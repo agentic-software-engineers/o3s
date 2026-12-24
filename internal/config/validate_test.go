@@ -35,6 +35,7 @@ func TestAllowRejectsAChangeOutsideTheRules(t *testing.T) {
 		{name: "path with a query", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{fixture.InsidePath + "?page=1"}}}}},
 		{name: "double star within a segment", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Paths: []string{fixture.BrokenGlob}}}}},
 		{name: "unknown helper", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Helper: []string{fixture.UnknownHelper}}}}},
+		{name: "username with a space", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Username: "user name"}}}},
 		{name: "binding end in another shape", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Expires: "tomorrow"}}}},
 		{name: "binding past its host", change: config.Change{Name: fixture.Subdomain, Expires: fixture.InAnHourText, Secrets: []config.Binding{{Name: fixture.Secret, Expires: fixture.InTwoHoursText}}}},
 		{name: "two client certificates", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}}, {Name: fixture.OtherSecret, Inject: []string{"cert"}}}}},

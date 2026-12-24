@@ -152,3 +152,20 @@ func TestReleaseDropsWhatTheFeatureAloneNeeds(t *testing.T) {
 		t.Errorf("Release() (-want +got):\n%s", diff)
 	}
 }
+
+// A feature binds one secret to several headers at once, with paths that cover every one of them, as one binding.
+func TestNeedBindsASecretToSeveralHeaders(t *testing.T) {
+	var c config.Config
+	binding := config.Binding{Name: fixture.Secret, Inject: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:X-Goog-Api-Key"}, Paths: []string{"/inference/**"}}
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{binding}})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	// Require the one binding with every header
+	if diff := cmp.Diff([]config.Binding{binding}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}

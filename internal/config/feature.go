@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"slices"
 )
 
@@ -65,6 +66,7 @@ func widen(a, b Binding) Binding {
 	a.Methods = either(a.Methods, b.Methods)
 	a.Paths = either(a.Paths, b.Paths)
 	a.Helper = sortedOnce(append(slices.Clone(a.Helper), b.Helper...))
+	a.Username = cmp.Or(a.Username, b.Username)
 	a.Expires = ""
 	return a
 }

@@ -176,3 +176,19 @@ func TestAllowTurnsAwayASecretBoundTwice(t *testing.T) {
 		t.Errorf("Allow(%s) = %v, want ErrInvalid", fixture.Subdomain, err)
 	}
 }
+
+// Pruning takes an ended binding off a host that stays, and names it as its secret on its host.
+func TestPruneTakesAnEndedBindingOff(t *testing.T) {
+	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Expires: fixture.LongAgoText}, config.Binding{Name: fixture.OtherSecret, Inject: []string{"header"}}))
+
+	pruned := c.Prune(fixture.Now)
+
+	// Require the ended binding gone and the other kept
+	if diff := cmp.Diff([]string{fixture.OtherSecret}, c.Hosts[0].SecretNames()); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+	// Require the binding named on its host
+	if diff := cmp.Diff([]string{fixture.Secret + " on " + fixture.Subdomain}, pruned); diff != "" {
+		t.Errorf("Prune() (-want +got):\n%s", diff)
+	}
+}
