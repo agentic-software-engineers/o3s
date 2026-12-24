@@ -4,8 +4,10 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // The rules that turn an ask away, apart from the allowlist's entries, which only ever let one through.
@@ -200,4 +202,43 @@ func lifecycle(activity int, version string) Event {
 		SeverityID:  severityInformation,
 		Application: &App{Name: "o3s host", Version: version},
 	}
+}
+
+// grantee is the side every approval grants to.
+const grantee = "cage"
+
+// answer is the event of the user's answer to an approval, or of the timeout that denied it: the privilege it opens
+// assigned to the cage for its span, or turned away.
+func answer(e approval.Entry) Event {
+	out := Event{
+		ActivityID:  activityAssign,
+		CategoryUID: categoryIAM,
+		ClassUID:    classAuthorize,
+		TypeUID:     classAuthorize*100 + activityAssign,
+		User:        &User{Name: grantee},
+		Privileges:  []string{string(e.Kind()) + " " + e.Opens()},
+		Session:     &Session{UID: e.ID, CreatedTime: e.Asked.UnixMilli()},
+		Unmapped:    &Unmapped{Approval: approved(e)},
+	}
+	out.Metadata.Profiles = []string{profileSecurityControl}
+	out.ActionID, out.DispositionID, out.SeverityID = actionAllowed, dispositionAllowed, severityInformation
+	// Mark a refused approval as blocked and of low severity, and name the end of a granted one
+	if e.State == status.Denied {
+		out.ActionID, out.DispositionID, out.SeverityID = actionDenied, dispositionBlocked, severityLow
+	} else {
+		out.Session.ExpirationTime = e.Until().UnixMilli()
+	}
+	return out
+}
+
+// approved names what an entry opens, field by field.
+func approved(e approval.Entry) *Approval {
+	a := &Approval{Kind: string(e.Kind()), For: e.For.String()}
+	// Name the key and its target of a window, and the job's commit and plan of a job
+	if w := e.Window; w != nil {
+		a.Key, a.Destination, a.Namespace = w.Key, w.Destination, w.Namespace
+	} else if j := e.Job; j != nil {
+		a.Job, a.Commit, a.PlanHash = j.Name, j.Commit, j.PlanHash
+	}
+	return a
 }
