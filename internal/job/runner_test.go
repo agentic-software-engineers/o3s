@@ -90,6 +90,7 @@ type fakeDocker struct {
 	runs   []container
 	killed []string
 	do     map[string]behavior
+	info   string
 }
 
 // newFake makes a fake transport whose containers do what the behaviors of their phases say.
@@ -117,6 +118,14 @@ func (f *fakeDocker) Docker(ctx context.Context, args []string, in io.Reader, ou
 		if !slices.Contains(f.built, args[len(args)-1]) {
 			return exitCode(1)
 		}
+		return nil
+	case "info":
+		info := f.info
+		// Report every limit enforced unless the test says otherwise
+		if info == "" {
+			info = `{"cpus":true,"memory":true,"pids":true}`
+		}
+		_, _ = io.WriteString(out, info+"\n")
 		return nil
 	case "kill":
 		f.mu.Lock()
@@ -587,5 +596,18 @@ func TestRunRefusesEveryHostOutsideTheJob(t *testing.T) {
 	// Require the other host refused
 	if err != nil || status != http.StatusForbidden {
 		t.Errorf("Plan = %v, CONNECT %s answered %d, want nil and %d", err, fixture.OtherHost, status, http.StatusForbidden)
+	}
+}
+
+// A Docker that leaves one of the job's limits unenforced runs no container, naming the limit.
+func TestRunTurnsAwayADockerThatLeavesALimitUnenforced(t *testing.T) {
+	s := newSetup(t, withSteps(plans, applies))
+	s.fake.info = `{"cpus":true,"memory":false,"pids":true}`
+
+	_, err := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+
+	// Require the limit named, and no container
+	if !errors.Is(err, job.ErrUnbounded) || !strings.Contains(err.Error(), "memory") || len(s.fake.runs) != 0 {
+		t.Errorf("Plan = %v with %d containers, want %v naming memory and none", err, len(s.fake.runs), job.ErrUnbounded)
 	}
 }
