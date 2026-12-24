@@ -18,6 +18,29 @@ type Source struct {
 	Commit string
 }
 
+// Credential is what a host presents for a repository over HTTPS, kept on the host.
+type Credential struct {
+	// Username names the account, any name where the host reads the token alone.
+	Username string
+	// Password is the account's password or token.
+	Password string
+}
+
+// Repos reads the read-only copies of repositories on the host and the refs of their origins, with no git on the host.
+type Repos interface {
+	// Files hands back the files of the source's commit whose paths match the glob, * within one segment and ** across
+	// segments, by their slash-separated paths.
+	Files(ctx context.Context, src Source, glob string) (map[string][]byte, error)
+	// Archive writes the tree of the source's commit as a tar stream, every path below the prefix given.
+	Archive(ctx context.Context, src Source, prefix string, w io.Writer) error
+	// Unbundle stores the objects of a git bundle in the read-only copy in the folder, making it where it is missing,
+	// and hands back the commit each of the bundle's refs names.
+	Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error)
+	// RemoteRefs lists the refs a remote repository serves over HTTPS, with the commit each names, presenting the
+	// credential where one is given.
+	RemoteRefs(ctx context.Context, url string, cred *Credential) (map[string]string, error)
+}
+
 // Image is what a job's image is made from: the files of the folder the devcontainer CLI builds, and the tag the
 // image takes, a hash of every input.
 type Image struct {
