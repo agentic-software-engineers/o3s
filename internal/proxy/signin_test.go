@@ -429,7 +429,7 @@ func TestProxyTurnsAwayASignInsAnswerItCannotTake(t *testing.T) {
 // with stand-ins.
 func TestProxyKnowsTheTokenEndpointInEverySpelling(t *testing.T) {
 	// Exchange the code at each spelling in a proxy of its own
-	for _, spelled := range []string{fixture.EndpointPath + "/", strings.ToUpper(fixture.EndpointPath), "/oauth//token", "/oauth/x/../token"} {
+	for _, spelled := range []string{fixture.EndpointPath + "/", strings.ToUpper(fixture.EndpointPath), "/oauth/TOKEN", "/oauth//token", "/oauth/x/../token"} {
 		t.Run(spelled, func(t *testing.T) {
 			s := signingIn(t, signInSetup{life: 3600})
 			form := url.Values{"grant_type": {"authorization_code"}, "code": {"code"}, "client_id": {fixture.Feature}}
