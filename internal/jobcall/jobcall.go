@@ -77,6 +77,8 @@ func (b Bounds) orDefaults() Bounds {
 var (
 	// ErrDenied marks a step of the job the user or the approval's timeout denied.
 	ErrDenied = errors.New("the approval was denied")
+	// ErrOtherProject marks a call that names another project than the one the job's policy runs it in.
+	ErrOtherProject = errors.New("the job runs in another project")
 	// ErrUnknownProject marks a project the home's workspace lists nowhere.
 	ErrUnknownProject = errors.New("the home's workspace lists no such project")
 	// ErrUnbundled marks a commit the cage's bundle holds under none of its refs.

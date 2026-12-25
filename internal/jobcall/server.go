@@ -150,16 +150,19 @@ func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames, cancel
 		return 1, err
 	}
 	defer release()
-	repo, err := s.project(a.Project)
+	// Turn away a call for the job in another project than its policy names
+	if a.Project != j.Project {
+		return 1, fmt.Errorf("%w: %s runs in %s", ErrOtherProject, j.Name, j.Project)
+	}
 	// Hand back a project the workspace lacks
-	if err != nil {
+	if err := s.listed(j.Project); err != nil {
 		return 1, err
 	}
 	// Turn away a bundle past its bound before reading it
 	if a.Size > s.o.Bounds.Bundle {
 		return 1, bounded(ErrBundleTooLarge, s.o.Bounds.Bundle)
 	}
-	src, err := s.source(ctx, repo, j, a, io.LimitReader(r, a.Size))
+	src, err := s.source(ctx, j, a, io.LimitReader(r, a.Size))
 	// Hand back a commit the bundle or the origin fails to prove
 	if err != nil {
 		return 1, err
@@ -170,7 +173,7 @@ func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames, cancel
 	}
 	go watch(r, cancel)
 	log := out.logFor(j, s.o.Bounds.Log)
-	code, err := s.run(ctx, j, repo, src, log, out)
+	code, err := s.run(ctx, j, src, log, out)
 	return code, errors.Join(err, context.Cause(ctx), log.overflow())
 }
 
@@ -229,30 +232,30 @@ func (s *Server) job(name string) (config.Job, error) {
 	return j, nil
 }
 
-// project finds the project in the home's workspace by its host, owner and name.
-func (s *Server) project(name string) (project.Repository, error) {
+// listed checks that the home's workspace lists the project, by its host, owner and name.
+func (s *Server) listed(name string) error {
 	repo, err := project.Parse(name)
 	// Hand back a project in another shape
 	if err != nil {
-		return project.Repository{}, fmt.Errorf("%w: %w", ErrUnknownProject, err)
+		return fmt.Errorf("%w: %w", ErrUnknownProject, err)
 	}
 	ws, err := workspace.Load(home.Workspace(s.o.Home))
 	// Hand back a workspace that fails to read
 	if err != nil {
-		return project.Repository{}, fmt.Errorf("%w: %w", ErrUnknownProject, err)
+		return fmt.Errorf("%w: %w", ErrUnknownProject, err)
 	}
 	// Turn away a project the workspace lists nowhere
 	if !slices.ContainsFunc(ws.Folders(), func(f workspace.Folder) bool { return f.Path == repo.Path() }) {
-		return project.Repository{}, fmt.Errorf("%w: %s", ErrUnknownProject, repo.Short())
+		return fmt.Errorf("%w: %s", ErrUnknownProject, repo.Short())
 	}
-	return repo, nil
+	return nil
 }
 
-// source stores the bundle in the project's copy and hands back the job's source once the bundle holds the commit and
+// source stores the bundle in the copy of the project the job's policy names and hands back the job's source once the bundle holds the commit and
 // origin serves it under the ref the job runs from: the head of main for a job from main, and the head of a pull
 // request for a job on one.
-func (s *Server) source(ctx context.Context, repo project.Repository, j config.Job, a Ask, bundle io.Reader) (job.Source, error) {
-	dir := filepath.Join(s.o.Copies, filepath.FromSlash(repo.Short()))
+func (s *Server) source(ctx context.Context, j config.Job, a Ask, bundle io.Reader) (job.Source, error) {
+	dir := filepath.Join(s.o.Copies, filepath.FromSlash(j.Project))
 	refs, err := s.o.Repos.Unbundle(ctx, dir, bundle)
 	// Hand back a bundle that fails to store
 	if err != nil {
@@ -262,8 +265,7 @@ func (s *Server) source(ctx context.Context, repo project.Repository, j config.J
 	if !slices.Contains(slices.Collect(maps.Values(refs)), a.Commit) {
 		return job.Source{}, fmt.Errorf("%w: %s", ErrUnbundled, a.Commit)
 	}
-	origin := job.Origin{URL: "https://" + repo.Short(), Credential: s.o.Credential}
-	src, err := job.NewSource(ctx, s.o.Repos, j, dir, origin, a.Commit)
+	src, err := job.NewSource(ctx, s.o.Repos, j, s.o.Copies, s.o.Credential, a.Commit)
 	// Hand back a commit origin leaves unserved
 	if err != nil {
 		return job.Source{}, err
@@ -277,7 +279,7 @@ func (s *Server) source(ctx context.Context, repo project.Repository, j config.J
 
 // run asks for the policy, plans, asks for the plan, and applies, each where the job's policy names it, and hands back
 // the job's exit code with the failure that ended it.
-func (s *Server) run(ctx context.Context, j config.Job, repo project.Repository, src job.Source, log io.Writer, out *frames) (int, error) {
+func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.Writer, out *frames) (int, error) {
 	policy, err := json.Marshal(j)
 	// Hand back a policy that fails to render
 	if err != nil {
@@ -288,7 +290,7 @@ func (s *Server) run(ctx context.Context, j config.Job, repo project.Repository,
 	if err != nil {
 		return 1, err
 	}
-	ask := approval.Job{Name: j.Name, Project: repo.Short(), Policy: policy, Commit: src.Commit()}
+	ask := approval.Job{Name: j.Name, Project: j.Project, Policy: policy, Commit: src.Commit()}
 	// Ask for the policy before the plan runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePolicy) {
 		ask.Step = approval.StepPolicy
@@ -297,7 +299,7 @@ func (s *Server) run(ctx context.Context, j config.Job, repo project.Repository,
 			return 1, err
 		}
 	}
-	run := audit.JobRun{ID: s.o.RunID(), Job: j.Name, Phase: config.PlanPhase, Project: repo.Short(), Commit: src.Commit()}
+	run := audit.JobRun{ID: s.o.RunID(), Job: j.Name, Phase: config.PlanPhase, Project: j.Project, Commit: src.Commit()}
 	s.o.Audit.Started(run)
 	plan, err := s.o.Runner(s.o.Audit.Job(run)).Plan(ctx, j, src, log)
 	run.PlanHash = plan.Hash
