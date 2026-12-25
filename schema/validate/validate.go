@@ -13,6 +13,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/schema"
 )
 
+// base is the fixed address every schema is registered under, its file name appended, so a sibling reference
+// resolves among them wherever the validator runs.
+const base = "https://github.com/agentic-software-engineers/o3s/schema/"
+
 // compiled holds every schema of schema.FS compiled once, so each validation reuses it.
 var compiled = sync.OnceValues(compile)
 
@@ -27,7 +31,7 @@ func compile() (map[string]*jsonschema.Schema, error) {
 	c := jsonschema.NewCompiler()
 	// Resolve every reference among the schemas schema.FS holds, and load nothing from elsewhere
 	c.UseLoader(jsonschema.SchemeURLLoader{})
-	// Register every schema under its file name, so a sibling reference finds it
+	// Register every schema at the fixed address, so a sibling reference finds it
 	for _, name := range names {
 		data, err := schema.FS.ReadFile(name)
 		// Hand back a schema the package fails to hand over
@@ -40,14 +44,14 @@ func compile() (map[string]*jsonschema.Schema, error) {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		// Hand back a schema the compiler refuses to register
-		if err := c.AddResource(name, doc); err != nil {
+		if err := c.AddResource(base+name, doc); err != nil {
 			return nil, err
 		}
 	}
 	schemas := make(map[string]*jsonschema.Schema, len(names))
 	// Compile every schema with its siblings in reach
 	for _, name := range names {
-		s, err := c.Compile(name)
+		s, err := c.Compile(base + name)
 		// Hand back a schema that breaks the JSON Schema rules
 		if err != nil {
 			return nil, err
