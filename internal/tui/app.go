@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -112,11 +113,46 @@ type model struct {
 }
 
 // Run shows the menu until the user leaves, or until commands replaced the binary it runs, where it hands back the path
-// of the group whose view the new binary opens at.
+// of the group whose view the new binary opens at. It hands back once every reading of the home it started is over.
 func Run(ctx context.Context, cfg Config) ([]string, error) {
+	r := &readings{}
+	cfg.Home = r.of(cfg.Home)
+	defer r.end()
 	final, err := tea.NewProgram(newModel(cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
 	m, _ := final.(model)
 	return m.reopen, err
+}
+
+// readings are the app's readings of the home, which run while the app runs, and which the app waits for before it
+// hands back.
+type readings struct {
+	mu    sync.Mutex
+	ended bool
+	wg    sync.WaitGroup
+}
+
+// of reads the home as read does while the app runs, and hands back an empty home without reading once it ended.
+func (r *readings) of(read func() menu.Home) func() menu.Home {
+	return func() menu.Home {
+		r.mu.Lock()
+		// Leave the home unread once the app ended
+		if r.ended {
+			r.mu.Unlock()
+			return menu.Home{}
+		}
+		r.wg.Add(1)
+		r.mu.Unlock()
+		defer r.wg.Done()
+		return read()
+	}
+}
+
+// end lets no reading start from now on and hands back once every reading under way is over.
+func (r *readings) end() {
+	r.mu.Lock()
+	r.ended = true
+	r.mu.Unlock()
+	r.wg.Wait()
 }
 
 // Init reads the home for the first dialog, and asks the terminal for its background where the caller leaves it open.

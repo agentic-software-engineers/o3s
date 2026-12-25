@@ -52,6 +52,8 @@ func openMenu(ctx context.Context, resume, path []string) error {
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	cats := newCatalogs(ctx)
 	reopen, err := tui.Run(ctx, tui.Config{
 		Home:    func() menu.Home { return menuHome(ctx, cats) },
@@ -63,6 +65,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 			return exec.CommandContext(ctx, self, onTheHome(args)...) //nolint:gosec // the menu runs its own binary with the arguments its dialogs plan
 		}},
 	})
+	cats.end()
 	// End where the user left the menu
 	if err != nil || reopen == nil {
 		return err
@@ -91,7 +94,10 @@ type Page struct {
 // Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
 // leaves.
 func Menu(ctx context.Context, p Page) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	var resume menu.Answers
 	// Follow the map's path to the screen the page names
 	if p.At != "" {
