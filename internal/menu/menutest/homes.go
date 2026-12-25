@@ -149,9 +149,23 @@ func secrets() []menu.Secret {
 	return []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true}}
 }
 
-// signIns are a sign-in that holds a grant and one whose tool checks its tokens, which the user lets pass through.
+// OAuth are the sign-ins the full home's settings hold: one with stand-ins, which holds a grant, and one whose tool
+// checks its tokens, which the user lets pass through.
+func OAuth() []config.OAuth {
+	return []config.OAuth{
+		{Name: fixture.SignIn, Token: fixture.TokenEndpoint, NeededBy: []string{Tool}},
+		{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{"user"}},
+	}
+}
+
+// signIns are the full home's sign-ins as the menu shows them, the one with stand-ins signed in.
 func signIns() []menu.SignIn {
-	return []menu.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true}, {Name: fixture.VerifiedSignIn, Passthrough: true}}
+	var out []menu.SignIn
+	// Show every sign-in the settings hold
+	for _, o := range OAuth() {
+		out = append(out, menu.SignIn{Name: o.Name, StandIns: o.StandIns(), Passthrough: o.Passthrough, SignedIn: o.StandIns()})
+	}
+	return out
 }
 
 // stack is where every part of the stack stands, all in the same state.
