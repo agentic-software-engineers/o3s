@@ -124,8 +124,9 @@ func descriptionBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
-// the highlighted option anywhere but directly under its row, where the list keeps it in its room.
+// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, a state cut at the
+// edge, and the detail of the highlighted option anywhere but directly under its row, where the list keeps it in its
+// room.
 func contentBreaks(m model, lines []string) []string {
 	l, isList := listed(m)
 	// Leave out every screen but a list
@@ -146,6 +147,13 @@ func contentBreaks(m model, lines []string) []string {
 		// Note words beside the option
 		if aside := beside(rows[at], o); aside != "" {
 			out = append(out, "side note "+aside+": "+trail)
+		}
+		// Note a state the row cuts at the edge
+		for _, c := range o.Columns {
+			// Require a cell with a state whole on its row
+			if c.State != "" && !strings.Contains(rows[at], stripped(cellView(c))) {
+				out = append(out, "state cut: "+trail)
+			}
 		}
 		// Note a highlighted option whose detail shows elsewhere than directly under its row, which a list that fills
 		// its room leaves out first

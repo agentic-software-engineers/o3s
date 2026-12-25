@@ -83,6 +83,10 @@ func TestTheFeatureViewShowsInstalledDiscoverAndStores(t *testing.T) {
 	if !discover.Multi || len(discover.Options) != 2 || !cmp.Equal([]string{toolPkg}, discover.Marked) || discover.Options[0].Detail != "Another tool" || discover.Options[1].Detail != "Tool" {
 		t.Errorf("Discover = %+v", discover)
 	}
+	// Require the columns of Discover named, the state of a feature among them
+	if !cmp.Equal([]string{"FEATURE", "STORE", "STATE"}, discover.Header) {
+		t.Errorf("Discover header = %v", discover.Header)
+	}
 	// Require the add row first, then the store
 	if stores.Options[0].Value != add || stores.Options[1].Value != fixture.Store {
 		t.Errorf("Stores = %+v", stores)
