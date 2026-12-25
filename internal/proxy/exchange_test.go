@@ -261,6 +261,31 @@ func TestProxyRewritesOnlyTheFieldsTheSpecDefines(t *testing.T) {
 	}
 }
 
+// A refresh token a registry's token endpoint hands back for an offline token reaches the cage as a stand-in, as the
+// registry token spec defines it beside the token.
+func TestProxyKeepsARegistrysRefreshTokenOnTheHost(t *testing.T) {
+	in := atRegistry(t, answering(`{"token":"`+fixture.ExchangedToken+`","refresh_token":"`+fixture.RefreshToken+`"}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require neither token in the answer
+	if strings.Contains(body, fixture.ExchangedToken) || strings.Contains(body, fixture.RefreshToken) || !json.Valid([]byte(body)) {
+		t.Errorf("cage read %q, want valid JSON without either token", body)
+	}
+}
+
+// A token endpoint's answer whose required token is too short to keep reaches the cage as the proxy's failure.
+func TestProxyRefusesATokenTooShortToKeep(t *testing.T) {
+	in := atRegistry(t, answering(`{"token":"`+fixture.SecretValue+`"}`))
+
+	status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the proxy's failure in place of the answer
+	if status != http.StatusBadGateway || strings.Contains(body, fixture.SecretValue) {
+		t.Errorf("cage read %d %q, want %d without the token", status, body, http.StatusBadGateway)
+	}
+}
+
 // A request to the token endpoint at a path that reads alike once cleaned gets its answer rewritten as well.
 func TestProxyReadsTheTokenEndpointAtAPathVariant(t *testing.T) {
 	in := atRegistry(t, answeringEverywhere(`{"token":"`+fixture.ExchangedToken+`"}`))
