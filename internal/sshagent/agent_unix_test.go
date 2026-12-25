@@ -3,6 +3,8 @@
 package sshagent_test
 
 import (
+	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"slices"
@@ -17,21 +19,25 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
-// loginKey binds the fixture's key to its host alone.
-var loginKey = []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}}}
+// loginKey binds the user's key to the fixture's host alone, by its fingerprint under the fixture's name.
+func loginKey(user userAgent) []config.Key {
+	return []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: user.fingerprint, Destinations: []string{fixture.SSHHost}}}
+}
 
-// signingKey binds the fixture's key to commit signing alone.
-var signingKey = []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}
+// signingKey binds the user's key to commit signing alone, by its fingerprint under the fixture's name.
+func signingKey(user userAgent) []config.Key {
+	return []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: user.fingerprint, Namespaces: []string{fixture.Namespace}}}
+}
 
 // A login from the cage to a bound host with an open window goes through without asking, and logs one allowed line.
 func TestALoginThroughAnOpenWindowGoesThrough(t *testing.T) {
 	user := aUserAgent(t)
 	server := anSSHServer(t, user.pub)
 	hosts := knownHosts(t, fixture.SSHHost, server)
-	cage := aCageAgent(t, user, loginKey, status.Denied, hosts)
-	cage.windows.Open(approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, time.Now().Add(time.Hour))
+	cage := aCageAgent(t, user, loginKey(user), status.Denied, hosts)
+	cage.windows.Open(approval.Window{Key: user.fingerprint, Destination: fixture.SSHHost}, time.Now().Add(time.Hour))
 
-	err := login(t, cage, server, fixture.SSHHost, hosts)
+	err := login(t, cage, server, fixture.SSHHost, hosts, fixture.SSHUser)
 
 	// Require the login through, unasked, with its line
 	if err != nil || len(cage.asker.requests()) != 0 {
@@ -50,16 +56,16 @@ func TestALoginAsksOnceForItsWindow(t *testing.T) {
 	user := aUserAgent(t)
 	server := anSSHServer(t, user.pub)
 	hosts := knownHosts(t, fixture.SSHHost, server)
-	cage := aCageAgent(t, user, loginKey, status.Allowed, hosts)
+	cage := aCageAgent(t, user, loginKey(user), status.Allowed, hosts)
 
-	first := login(t, cage, server, fixture.SSHHost, hosts)
-	second := login(t, cage, server, fixture.SSHHost, hosts)
+	first := login(t, cage, server, fixture.SSHHost, hosts, fixture.SSHUser)
+	second := login(t, cage, server, fixture.SSHHost, hosts, fixture.SSHUser)
 
 	// Stop when either login is turned away
 	if first != nil || second != nil {
 		t.Fatalf("logins = %v, %v, want both through", first, second)
 	}
-	want := []approval.Request{{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour}}
+	want := []approval.Request{{Window: &approval.Window{Key: user.fingerprint, Destination: fixture.SSHHost}, For: time.Hour}}
 	// Require one ask, for an hour toward the host
 	if got := cage.asker.requests(); len(got) != 1 || *got[0].Window != *want[0].Window || got[0].For != want[0].For {
 		t.Errorf("asked %v, want one window of an hour toward %s", got, fixture.SSHHost)
@@ -71,9 +77,9 @@ func TestALoginTheUserDeniesIsTurnedAway(t *testing.T) {
 	user := aUserAgent(t)
 	server := anSSHServer(t, user.pub)
 	hosts := knownHosts(t, fixture.SSHHost, server)
-	cage := aCageAgent(t, user, loginKey, status.Denied, hosts)
+	cage := aCageAgent(t, user, loginKey(user), status.Denied, hosts)
 
-	err := login(t, cage, server, fixture.SSHHost, hosts)
+	err := login(t, cage, server, fixture.SSHHost, hosts, fixture.SSHUser)
 
 	want := "SSH:LOGIN DENIED " + fixture.Key + " to " + fixture.SSHUser + "@" + fixture.SSHHost + " [rule:closed]"
 	// Require the login turned away with its line
@@ -87,9 +93,9 @@ func TestALoginElsewhereIsTurnedAwayUnasked(t *testing.T) {
 	user := aUserAgent(t)
 	server := anSSHServer(t, user.pub)
 	hosts := knownHosts(t, fixture.OtherSSHHost, server)
-	cage := aCageAgent(t, user, loginKey, status.Allowed, hosts)
+	cage := aCageAgent(t, user, loginKey(user), status.Allowed, hosts)
 
-	err := login(t, cage, server, fixture.OtherSSHHost, hosts)
+	err := login(t, cage, server, fixture.OtherSSHHost, hosts, fixture.SSHUser)
 
 	// Require the login turned away before anyone is asked
 	if err == nil || len(cage.asker.requests()) != 0 {
@@ -102,7 +108,7 @@ func TestALoginElsewhereIsTurnedAwayUnasked(t *testing.T) {
 func TestARebaseSignsOnOneApproval(t *testing.T) {
 	needTools(t, "ssh-keygen")
 	user := aUserAgent(t)
-	cage := aCageAgent(t, user, signingKey, status.Allowed, "")
+	cage := aCageAgent(t, user, signingKey(user), status.Allowed, "")
 
 	// Sign three commits in a row
 	for i := range 3 {
@@ -114,7 +120,7 @@ func TestARebaseSignsOnOneApproval(t *testing.T) {
 
 	got := cage.asker.requests()
 	// Require one ask, for the namespace
-	if len(got) != 1 || *got[0].Window != (approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}) {
+	if len(got) != 1 || *got[0].Window != (approval.Window{Key: user.fingerprint, Namespace: fixture.Namespace}) {
 		t.Errorf("asked %v, want one window in %s", got, fixture.Namespace)
 	}
 }
@@ -122,7 +128,7 @@ func TestARebaseSignsOnOneApproval(t *testing.T) {
 // A signature in a namespace outside the key's binding is turned away unasked, and logged with its namespace.
 func TestASignatureElsewhereIsTurnedAway(t *testing.T) {
 	user := aUserAgent(t)
-	cage := aCageAgent(t, user, signingKey, status.Allowed, "")
+	cage := aCageAgent(t, user, signingKey(user), status.Allowed, "")
 
 	err := sign(t, cage, user, fixture.OtherNamespace)
 
@@ -136,7 +142,7 @@ func TestASignatureElsewhereIsTurnedAway(t *testing.T) {
 // A key the home binds nowhere stays out of the cage's list and signs nothing.
 func TestAnUnboundKeyStaysOutOfTheCage(t *testing.T) {
 	user := aUserAgent(t)
-	cage := aCageAgent(t, user, []config.Key{{Name: fixture.Fingerprint, Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}, status.Allowed, "")
+	cage := aCageAgent(t, user, []config.Key{{Name: fixture.OtherFingerprint, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}}}, status.Allowed, "")
 
 	keys, err := cageClient(t, cage).List()
 	signErr := sign(t, cage, user, fixture.Namespace)
@@ -165,8 +171,7 @@ func TestAnAgeKeyStaysOutOfTheCage(t *testing.T) {
 // The cage lists a key the home binds by its fingerprint, with its comment.
 func TestTheCageListsAKeyBoundByItsFingerprint(t *testing.T) {
 	user := aUserAgent(t)
-	keys := []config.Key{{Name: ssh.FingerprintSHA256(user.pub), Kind: config.KeySSH, Namespaces: []string{fixture.Namespace}}}
-	cage := aCageAgent(t, user, keys, status.Allowed, "")
+	cage := aCageAgent(t, user, signingKey(user), status.Allowed, "")
 
 	got, err := cageClient(t, cage).List()
 
@@ -176,10 +181,90 @@ func TestTheCageListsAKeyBoundByItsFingerprint(t *testing.T) {
 	}
 }
 
+// A binding takes its key by the fingerprint alone, its name a label: a binding named after the key's comment, for
+// another key, leaves the key out of the cage.
+func TestABindingNamedAfterTheCommentLeavesTheKeyOut(t *testing.T) {
+	user := aUserAgent(t)
+	keys := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}}}
+	cage := aCageAgent(t, user, keys, status.Allowed, "")
+
+	got, err := cageClient(t, cage).List()
+	signErr := sign(t, cage, user, fixture.Namespace)
+
+	// Require an empty list and the signature turned away
+	if err != nil || len(got) != 0 || signErr == nil {
+		t.Errorf("List() = %v, %v, sign = %v, want no keys and the signature turned away", got, err, signErr)
+	}
+}
+
+// Two keys under one comment stay apart: the binding takes the one key its fingerprint names, and the window open for
+// it lets the other key nowhere.
+func TestAKeySharingItsCommentStaysOutOfTheCage(t *testing.T) {
+	user := aUserAgent(t)
+	other := user.another(t)
+	cage := aCageAgent(t, user, signingKey(user), status.Denied, "")
+	cage.windows.Open(approval.Window{Key: user.fingerprint, Namespace: fixture.Namespace}, time.Now().Add(time.Hour))
+
+	got, err := cageClient(t, cage).List()
+	bound := sign(t, cage, user, fixture.Namespace)
+	unbound := sign(t, cage, other, fixture.Namespace)
+
+	// Require the bound key alone listed and signing
+	if err != nil || len(got) != 1 || !bytes.Equal(got[0].Blob, user.pub.Marshal()) || bound != nil || unbound == nil {
+		t.Errorf("List() = %v, %v, signatures %v, %v, want the bound key alone listed and signing", got, err, bound, unbound)
+	}
+}
+
+// A destination that names its user lets a login as that user through its window, and turns a login as another user
+// away unasked.
+func TestADestinationWithItsUserHoldsLoginsToIt(t *testing.T) {
+	user := aUserAgent(t)
+	server := anSSHServer(t, user.pub)
+	hosts := knownHosts(t, fixture.SSHHost, server)
+	keys := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: user.fingerprint, Destinations: []string{fixture.UserDestination}}}
+	cage := aCageAgent(t, user, keys, status.Allowed, hosts)
+
+	as := login(t, cage, server, fixture.SSHHost, hosts, fixture.SSHUser)
+	other := login(t, cage, server, fixture.SSHHost, hosts, fixture.OtherSSHUser)
+
+	want := approval.Window{Key: user.fingerprint, Destination: fixture.UserDestination}
+	got := cage.asker.requests()
+	// Require the login as the user through on one ask, and the other user turned away
+	if as != nil || other == nil || len(got) != 1 || *got[0].Window != want {
+		t.Errorf("logins = %v, %v, asked %v, want the first through on one ask for %v", as, other, got, want)
+	}
+}
+
+// One ask serves every signature that waits on its window, so a signature that stops waiting leaves the others to
+// their answer.
+func TestASignatureThatStopsWaitingSparesTheOthers(t *testing.T) {
+	user := aUserAgent(t)
+	ask := &asker{state: status.Allowed, hold: make(chan struct{})}
+	s := aServer(t, user, signingKey(user), ask)
+	leaving, cancel := context.WithCancel(t.Context())
+	first, second := pipeClient(leaving, t, s), pipeClient(t.Context(), t, s)
+	data := sshsig(fixture.Namespace)
+
+	left := make(chan error, 1)
+	go func() { _, err := first.Sign(user.pub, data); left <- err }()
+	ask.waitAsked(t)
+	stayed := make(chan error, 1)
+	go func() { _, err := second.Sign(user.pub, data); stayed <- err }()
+	cancel()
+	leftErr := <-left
+	close(ask.hold)
+	stayedErr := <-stayed
+
+	// Require the signature that left turned away, and the one that stayed signed on the same ask
+	if leftErr == nil || stayedErr != nil || len(ask.requests()) != 1 {
+		t.Errorf("signatures = %v, %v, asked %d, want the first turned away and the second signed on one ask", leftErr, stayedErr, len(ask.requests()))
+	}
+}
+
 // A login on a connection the client never bound is turned away, as the agent cannot tell where it goes.
 func TestALoginOnAnUnboundConnectionIsTurnedAway(t *testing.T) {
 	user := aUserAgent(t)
-	cage := aCageAgent(t, user, loginKey, status.Allowed, "")
+	cage := aCageAgent(t, user, loginKey(user), status.Allowed, "")
 	data := userauth(user.pub, []byte(fixture.Reply))
 
 	_, err := cageClient(t, cage).Sign(user.pub, data)
@@ -193,7 +278,7 @@ func TestALoginOnAnUnboundConnectionIsTurnedAway(t *testing.T) {
 // A binding the host key never signed is turned away.
 func TestABindingTheHostNeverSignedIsTurnedAway(t *testing.T) {
 	user := aUserAgent(t)
-	cage := aCageAgent(t, user, loginKey, status.Allowed, "")
+	cage := aCageAgent(t, user, loginKey(user), status.Allowed, "")
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	host, _ := ssh.NewSignerFromKey(priv)
 	id := []byte(fixture.Reply)
@@ -215,7 +300,7 @@ func TestALoginOnAForwardedConnectionIsTurnedAway(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	host, _ := ssh.NewSignerFromKey(priv)
 	hosts := knownHosts(t, fixture.SSHHost, sshServer{hostKey: host})
-	cage := aCageAgent(t, user, loginKey, status.Allowed, hosts)
+	cage := aCageAgent(t, user, loginKey(user), status.Allowed, hosts)
 	id := []byte(fixture.Reply)
 	c := cageClient(t, cage)
 	// Stop when the binding is turned away
@@ -237,8 +322,8 @@ func TestALoginOnABoundConnectionGoesThrough(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	host, _ := ssh.NewSignerFromKey(priv)
 	hosts := knownHosts(t, fixture.SSHHost, sshServer{hostKey: host})
-	cage := aCageAgent(t, user, loginKey, status.Denied, hosts)
-	cage.windows.Open(approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, time.Now().Add(time.Hour))
+	cage := aCageAgent(t, user, loginKey(user), status.Denied, hosts)
+	cage.windows.Open(approval.Window{Key: user.fingerprint, Destination: fixture.SSHHost}, time.Now().Add(time.Hour))
 	id := []byte(fixture.Reply)
 	c := cageClient(t, cage)
 	// Stop when the binding is turned away
@@ -266,6 +351,16 @@ func userauth(key ssh.PublicKey, session []byte) []byte {
 		Algo       string
 		Key        []byte
 	}{session, 50, fixture.SSHUser, "ssh-connection", "publickey", true, key.Type(), key.Marshal()})
+}
+
+// sshsig is the data ssh-keygen -Y sign asks the key to sign in the namespace.
+func sshsig(namespace string) []byte {
+	return append([]byte("SSHSIG"), ssh.Marshal(struct {
+		Namespace string
+		Reserved  string
+		Hash      string
+		Digest    []byte
+	}{namespace, "", "sha512", []byte(fixture.Reply)})...)
 }
 
 // bindMsg is a session binding by the host key for the session, its signature made over signed.

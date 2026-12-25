@@ -27,3 +27,20 @@ func TestAWindowHoldsUntilItsEnd(t *testing.T) {
 		t.Errorf("open %v, listed %v, closed %v, want open until %v and gone after", open, listed, closed, fixture.InAnHour)
 	}
 }
+
+// Closing a key's windows closes every window it holds, and leaves the windows of other keys open.
+func TestClosingAKeyClosesItsWindows(t *testing.T) {
+	w := sshagent.NewWindows(func() time.Time { return fixture.Now })
+	other := approval.Window{Key: fixture.OtherFingerprint, Namespace: fixture.Namespace}
+	w.Open(approval.Window{Key: fixture.Fingerprint, Namespace: fixture.Namespace}, fixture.InAnHour)
+	w.Open(approval.Window{Key: fixture.Fingerprint, Destination: fixture.SSHHost}, fixture.InAnHour)
+	w.Open(other, fixture.InAnHour)
+
+	w.Close(fixture.Fingerprint)
+
+	listed := w.List()
+	// Require the other key's window alone
+	if len(listed) != 1 || listed[0].Window != other {
+		t.Errorf("windows = %v, want %v alone", listed, other)
+	}
+}

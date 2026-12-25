@@ -18,7 +18,7 @@ import (
 func aKeySocket(t *testing.T) hostd.Place {
 	t.Helper()
 	p := aPlace(t)
-	bound := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
+	bound := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
 	k := &hostd.Keys{
 		Bound: func() []config.Key { return bound }, Agents: sshagent.NewAgents(""), Windows: sshagent.NewWindows(nil),
 		Now: time.Now,
@@ -27,12 +27,13 @@ func aKeySocket(t *testing.T) hostd.Place {
 	return p
 }
 
-// A window opened ahead of time shows beside its key, which no agent holds.
+// A window opened ahead of time by the key's name opens for its fingerprint and shows beside the key, which no agent
+// holds.
 func TestControlOpensAWindowAheadOfTime(t *testing.T) {
 	p := aKeySocket(t)
-	win := approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}
+	win := approval.Window{Key: fixture.Fingerprint, Namespace: fixture.Namespace}
 
-	open, err := hostd.OpenWindow(t.Context(), p.Control(), win, time.Hour)
+	open, err := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, time.Hour)
 	states, listErr := hostd.KeyStates(t.Context(), p.Control())
 
 	// Stop when either answer fails
@@ -49,13 +50,27 @@ func TestControlOpensAWindowAheadOfTime(t *testing.T) {
 func TestControlTurnsAwayAWindowOutsideTheBinding(t *testing.T) {
 	p := aKeySocket(t)
 
-	_, unknown := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Fingerprint, Namespace: fixture.Namespace}, time.Hour)
+	_, unknown := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.OtherFingerprint, Namespace: fixture.Namespace}, time.Hour)
 	_, outside := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Key, Destination: fixture.OtherSSHHost}, time.Hour)
 	states, _ := hostd.KeyStates(t.Context(), p.Control())
 
 	// Require both turned away and no window open
 	if unknown == nil || outside == nil || len(states) != 1 || len(states[0].Windows) != 0 {
 		t.Errorf("unknown %v, outside %v, states %+v, want both turned away and no window", unknown, outside, states)
+	}
+}
+
+// Closing a key's windows closes every window open for its fingerprint.
+func TestControlClosesAKeysWindows(t *testing.T) {
+	p := aKeySocket(t)
+	_, openErr := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, time.Hour)
+
+	err := hostd.CloseWindows(t.Context(), p.Control(), fixture.Fingerprint)
+	states, _ := hostd.KeyStates(t.Context(), p.Control())
+
+	// Require the window gone
+	if openErr != nil || err != nil || len(states) != 1 || len(states[0].Windows) != 0 {
+		t.Errorf("OpenWindow = %v, CloseWindows = %v, states %+v, want the window closed", openErr, err, states)
 	}
 }
 

@@ -44,6 +44,13 @@ func (w *Windows) Open(win approval.Window, until time.Time) {
 	}
 }
 
+// Close closes every window of the key with the fingerprint.
+func (w *Windows) Close(fingerprint string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	maps.DeleteFunc(w.open, func(win approval.Window, _ time.Time) bool { return win.Key == fingerprint })
+}
+
 // Holds reports whether the window is open now.
 func (w *Windows) Holds(win approval.Window) bool {
 	w.mu.Lock()

@@ -24,31 +24,51 @@ const (
 	KeyAge KeyKind = "age"
 )
 
-// Key is a key the home holds. An SSH key is bound to the destinations it logs in to and the signature namespaces it
-// signs in.
+// Key is a key the home holds. An SSH key is bound by its fingerprint to the destinations it logs in to and the
+// signature namespaces it signs in.
 type Key struct {
-	// Name is the key's name. An SSH key goes by its comment or its SHA256 fingerprint in the user's agent.
+	// Name is the key's label, the comment or fingerprint it was bound by.
 	Name string `json:"name"`
 	// Kind is the key's kind, ssh or age.
 	Kind KeyKind `json:"kind"`
+	// Fingerprint is an SSH key's SHA256 fingerprint, the one name the cage's agent takes the key by.
+	Fingerprint string `json:"fingerprint,omitempty"`
 	// Destinations are the hosts the key logs in to, each by the name the host's known_hosts files list it under.
 	Destinations []string `json:"destinations,omitempty"`
 	// Namespaces are the signature namespaces the key signs in, such as git for commits.
 	Namespaces []string `json:"namespaces,omitempty"`
 }
 
-// KeyBinding names a key, its kind and what to bind it to.
+// KeyBinding names a key, its kind, an SSH key's fingerprint and what to bind it to.
 type KeyBinding struct {
 	Name         string
 	Kind         KeyKind
+	Fingerprint  string
 	Destinations []string
 	Namespaces   []string
 }
 
+// fingerprintPrefix starts every SHA256 fingerprint of an SSH key.
+const fingerprintPrefix = "SHA256:"
+
+// SplitDestination parts a destination into the user it names, empty where it allows any user, and its host.
+func SplitDestination(d string) (user, host string) {
+	// Read a user apart where the destination names one
+	if u, h, ok := strings.Cut(d, "@"); ok {
+		return u, h
+	}
+	return "", d
+}
+
 // CheckDestination holds a destination to the forms known_hosts lists a host under: a domain or an address, with a
-// port where the host listens on another than SSH's own.
+// port where the host listens on another than SSH's own, and the user it logs in as where it names one.
 func CheckDestination(d string) error {
-	host := d
+	user, host := SplitDestination(d)
+	// Turn away an empty user, or one with spaces or a second @
+	if strings.Contains(d, "@") && (user == "" || strings.ContainsAny(user, " \t\r\n@")) {
+		return fmt.Errorf("%w destination %q: name the user as in git@host, or the host alone for any user", ErrInvalid, d)
+	}
+	d = host
 	// Read a host with its port apart, where the destination names one
 	if h, port, err := net.SplitHostPort(d); err == nil {
 		n, perr := strconv.Atoi(port)
@@ -87,12 +107,16 @@ func checkKey(k Key) error {
 	// Hold each kind to what it binds
 	switch k.Kind {
 	case KeyAge:
-		// Turn away an age key bound to a host or a namespace
-		if len(k.Destinations) > 0 || len(k.Namespaces) > 0 {
-			return fmt.Errorf("%w key %s: it is an age key, and hosts and namespaces bind SSH keys alone", ErrInvalid, k.Name)
+		// Turn away an age key bound to a host, a namespace or a fingerprint
+		if len(k.Destinations) > 0 || len(k.Namespaces) > 0 || k.Fingerprint != "" {
+			return fmt.Errorf("%w key %s: it is an age key, and hosts, namespaces and fingerprints bind SSH keys alone", ErrInvalid, k.Name)
 		}
 		return nil
 	case KeySSH:
+		// Turn away an SSH key without its fingerprint
+		if !strings.HasPrefix(k.Fingerprint, fingerprintPrefix) || len(k.Fingerprint) == len(fingerprintPrefix) {
+			return fmt.Errorf("%w key %s: bind it by its SHA256 fingerprint, as o3s key add finds it", ErrInvalid, k.Name)
+		}
 		// Turn away an SSH key bound to nothing
 		if len(k.Destinations) == 0 && len(k.Namespaces) == 0 {
 			return fmt.Errorf("%w key %s: bind it to a host with --host or a namespace with --sign", ErrInvalid, k.Name)
@@ -118,9 +142,9 @@ func checkKey(k Key) error {
 }
 
 // BindKey binds a key to more destinations and namespaces, adding the key where the home lacks it, and reports
-// whether the key is new. A known key keeps its kind.
+// whether the key is new. A known key keeps its kind and its fingerprint, and each fingerprint binds under one name.
 func (c *Config) BindKey(b KeyBinding) (bool, error) {
-	k, added := Key{Name: b.Name, Kind: b.Kind}, true
+	k, added := Key{Name: b.Name, Kind: b.Kind, Fingerprint: b.Fingerprint}, true
 	i := slices.IndexFunc(c.Keys, func(k Key) bool { return k.Name == b.Name })
 	// Start from the key the home binds already
 	if i >= 0 {
@@ -129,6 +153,14 @@ func (c *Config) BindKey(b KeyBinding) (bool, error) {
 	// Turn away a binding of another kind than the key's
 	if k.Kind != b.Kind {
 		return false, fmt.Errorf("%w key %s: it is an %s key, and the binding is for an %s key", ErrInvalid, k.Name, k.Kind, b.Kind)
+	}
+	// Turn away another key under a bound name
+	if b.Fingerprint != "" && b.Fingerprint != k.Fingerprint {
+		return false, fmt.Errorf("%w key %s: it binds %s, so name the other key apart", ErrInvalid, k.Name, k.Fingerprint)
+	}
+	// Turn away a key bound already under another name
+	if j := slices.IndexFunc(c.Keys, func(o Key) bool { return o.Fingerprint != "" && o.Fingerprint == k.Fingerprint }); added && j >= 0 {
+		return false, fmt.Errorf("%w key %s: %s binds it already, so widen that one", ErrInvalid, k.Name, c.Keys[j].Name)
 	}
 	k.Destinations = merged(k.Destinations, b.Destinations)
 	k.Namespaces = merged(k.Namespaces, b.Namespaces)

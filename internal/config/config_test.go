@@ -30,8 +30,8 @@ func anUnorderedConfig() config.Config {
 		},
 		Jobs: []config.Job{aPullRequestJob(), aJob()},
 		Keys: []config.Key{
-			{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}},
-			{Name: fixture.Fingerprint, Kind: config.KeySSH, Destinations: []string{fixture.OtherSSHHost}},
+			{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}},
+			{Name: fixture.OtherFingerprint, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Destinations: []string{fixture.OtherSSHHost}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 	}

@@ -237,6 +237,28 @@ const (
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
+	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+)
+
+// The keys the cage's agent signs with, and where.
+const (
+	// Fingerprint is the SHA256 fingerprint of the key Key names.
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
+	// OtherFingerprint is the SHA256 fingerprint of a second key in the user's SSH agent.
+	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
+	// OtherKey is the name a second key is bound under.
+	OtherKey = "deploy"
+	// OtherSSHUser is a user apart from the one a key logs in as.
+	OtherSSHUser = "admin"
+	// UserDestination is a destination that names the user a key logs in as.
+	UserDestination = "git@remote.example"
+	// OtherSSHHost is a second host a key logs in to over SSH.
+	OtherSSHHost = "other.remote.example"
+	// SSHUser is the user a key logs in as.
+	SSHUser = "git"
+	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
+	OtherNamespace = "file"
 )
 
 // The rules a secret's binding carries.
@@ -321,6 +343,8 @@ const (
 	JobMemory = "1GiB"
 	// JobPIDs is how many processes a job may hold at once.
 	JobPIDs = 256
+	// AgeKey is a key on the host a job decrypts with, by its name.
+	AgeKey = "example-age"
 	// KeyKind is the kind of AgeKey.
 	KeyKind = "age"
 	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
@@ -333,24 +357,10 @@ const (
 	IniSecretsFile = "secrets/example.ini"
 	// SecretValueLines is a secret's value that spans two lines.
 	SecretValueLines = "s3cr3t\nsecond line"
-	// PlainName is a value a job receives in plain form.
-	PlainName = "EXAMPLE_PASSPHRASE"
-)
-
-// The keys the cage's agent signs with, and where.
-const (
-	// Fingerprint is a key in the user's SSH agent, by its SHA256 fingerprint.
-	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
-	// OtherSSHHost is a second host a key logs in to over SSH.
-	OtherSSHHost = "other.remote.example"
-	// SSHUser is the user a key logs in as.
-	SSHUser = "git"
-	// AgeKey is a key the home holds on this machine to decrypt with, by its name.
-	AgeKey = "store"
 	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
 	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
-	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
-	OtherNamespace = "file"
+	// PlainName is a value a job receives in plain form.
+	PlainName = "EXAMPLE_PASSPHRASE"
 )
 
 // Stores and the features they offer.
@@ -618,6 +628,15 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"FINGERPRINT":                Fingerprint,
+		"OTHER_FINGERPRINT":          OtherFingerprint,
+		"OTHER_KEY":                  OtherKey,
+		"USER_DESTINATION":           UserDestination,
+		"OTHER_SSH_USER":             OtherSSHUser,
+		"OTHER_SSH_HOST":             OtherSSHHost,
+		"SSH_USER":                   SSHUser,
+		"OTHER_NAMESPACE":            OtherNamespace,
+		"STAND_IN":                   StandIn,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
@@ -661,12 +680,8 @@ func Env() map[string]string {
 		"DOTENV_SECRETS_FILE":        DotenvSecretsFile,
 		"INI_SECRETS_FILE":           IniSecretsFile,
 		"SECRET_VALUE_LINES":         SecretValueLines,
-		"PLAIN_NAME":                 PlainName,
-		"FINGERPRINT":                Fingerprint,
-		"OTHER_SSH_HOST":             OtherSSHHost,
-		"SSH_USER":                   SSHUser,
-		"OTHER_NAMESPACE":            OtherNamespace,
 		"AGE_RECIPIENT":              AgeRecipient,
+		"PLAIN_NAME":                 PlainName,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,

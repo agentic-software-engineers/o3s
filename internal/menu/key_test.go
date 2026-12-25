@@ -17,7 +17,7 @@ import (
 func aKeyHome() Home {
 	h := aHome
 	h.Keys = []BoundKey{
-		{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready},
+		{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready},
 		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
 	}
 	return h
@@ -28,46 +28,56 @@ func TestEveryKeyDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
 		{
 			"a new key bound to two hosts and commit signing",
-			[][]string{{"key"}, {"Keys", add}, {fixture.Key}, {fixture.SSHHost + " " + fixture.OtherSSHHost}, {yes}, {yes}},
+			[][]string{{"credential"}, {"Keys", add}, {fixture.Key}, {fixture.SSHHost + " " + fixture.OtherSSHHost}, {yes}, {yes}},
 			[]string{"do", "view", "keyName", "destinations", "sign", ReviewKey},
 			[]Command{{Args: []string{"key", "add", fixture.Key, "--host", fixture.SSHHost, "--host", fixture.OtherSSHHost, "--sign", fixture.Namespace}}},
 		},
 		{
 			"a new key that signs alone",
-			[][]string{{"key"}, {"Keys", add}, {fixture.Fingerprint}, {""}, {yes}, {yes}},
+			[][]string{{"credential"}, {"Keys", add}, {fixture.Fingerprint}, {""}, {yes}, {yes}},
 			[]string{"do", "view", "keyName", "destinations", "sign", ReviewKey},
 			[]Command{{Args: []string{"key", "add", fixture.Fingerprint, "--sign", fixture.Namespace}}},
 		},
 		{
 			"a window toward a host",
-			[][]string{{"key"}, {"Keys", fixture.Key}, {openWindow}, {toHost + fixture.SSHHost}, {"1h"}, {yes}},
+			[][]string{{"credential"}, {"Keys", fixture.Key}, {openWindow}, {toHost + fixture.SSHHost}, {"1h"}, {yes}},
 			[]string{"do", "view", "action", "target", "for", ReviewKey},
 			[]Command{{Args: []string{"key", "open", fixture.Key, "--host", fixture.SSHHost, "--for", "1h"}}},
 		},
 		{
 			"a window in a namespace",
-			[][]string{{"key"}, {"Keys", fixture.Key}, {openWindow}, {inSpace + fixture.Namespace}, {"15m"}, {yes}},
+			[][]string{{"credential"}, {"Keys", fixture.Key}, {openWindow}, {inSpace + fixture.Namespace}, {"15m"}, {yes}},
 			[]string{"do", "view", "action", "target", "for", ReviewKey},
 			[]Command{{Args: []string{"key", "open", fixture.Key, "--sign", fixture.Namespace, "--for", "15m"}}},
 		},
 		{
 			"removing a key",
-			[][]string{{"key"}, {"Keys", fixture.Key}, {remove}, {yes}},
+			[][]string{{"credential"}, {"Keys", fixture.Key}, {remove}, {yes}},
 			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"key", "rm", fixture.Key, "--yes"}}},
 		},
 		{
 			"removing an age key",
-			[][]string{{"key"}, {"Keys", fixture.AgeKey}, {remove}, {yes}},
+			[][]string{{"credential"}, {"Keys", fixture.AgeKey}, {remove}, {yes}},
 			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"key", "rm", fixture.AgeKey, "--yes"}}},
 		},
 	}.check(t, aKeyHome())
 }
 
+// An SSH key's detail names the fingerprint the binding takes the key by.
+func TestAKeysDetailNamesItsFingerprint(t *testing.T) {
+	asked, _ := walk(t, aKeyHome(), []string{"credential"}, []string{"Keys", fixture.Key}, []string{back})
+
+	// Require the fingerprint among the facts
+	if !slices.Contains(asked[2].Facts, Fact{Label: "Fingerprint", Value: fixture.Fingerprint}) {
+		t.Errorf("facts = %v, want the fingerprint %s", asked[2].Facts, fixture.Fingerprint)
+	}
+}
+
 // An age key's detail names its kind and offers no window, which SSH keys alone open.
 func TestAnAgeKeyOffersNoWindow(t *testing.T) {
-	asked, _ := walk(t, aKeyHome(), []string{"key"}, []string{"Keys", fixture.AgeKey}, []string{back})
+	asked, _ := walk(t, aKeyHome(), []string{"credential"}, []string{"Keys", fixture.AgeKey}, []string{back})
 
 	got := asked[2]
 	// Require removal and Back alone

@@ -378,11 +378,15 @@ func (c Config) check() error {
 		if err := checkKey(k); err != nil {
 			return err
 		}
-		// Name a key listed twice
-		if keys[k.Name] {
+		// Name a key listed twice, by its name or its fingerprint
+		if keys[k.Name] || keys[k.Fingerprint] {
 			return fmt.Errorf("key %s is listed twice", k.Name)
 		}
 		keys[k.Name] = true
+		// Hold the fingerprint of an SSH key apart from the names
+		if k.Fingerprint != "" {
+			keys[k.Fingerprint] = true
+		}
 	}
 	hosts := map[string]bool{}
 	// Check every host

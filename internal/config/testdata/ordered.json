@@ -89,7 +89,7 @@
       },
       "keys": [
         {
-          "name": "store",
+          "name": "example-age",
           "decrypts": [
             "secrets/example.yaml"
           ]
@@ -164,7 +164,7 @@
       },
       "keys": [
         {
-          "name": "store",
+          "name": "example-age",
           "decrypts": [
             "secrets/example.yaml"
           ]
@@ -206,8 +206,9 @@
   ],
   "keys": [
     {
-      "name": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "name": "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU",
       "kind": "ssh",
+      "fingerprint": "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU",
       "destinations": [
         "other.remote.example"
       ]
@@ -215,6 +216,7 @@
     {
       "name": "work",
       "kind": "ssh",
+      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
       "destinations": [
         "remote.example"
       ],

@@ -15,9 +15,9 @@ stdout '"windows": \[\]'
 
 # An age key takes neither a window nor a host or namespace, which bind SSH keys alone
 ! exec o3s key open $AGE_KEY --sign $NAMESPACE
-stderr 'store is an age key, and windows open for SSH keys alone'
+stderr $AGE_KEY' is an age key, and windows open for SSH keys alone'
 ! exec o3s key add $AGE_KEY --host $SSH_HOST
-stderr 'store is an age key, and --host and --sign bind SSH keys alone'
+stderr $AGE_KEY' is an age key, and --host and --sign bind SSH keys alone'
 
 # A word the keys take no action by is a usage error
 ! exec o3s key nosuch
@@ -29,11 +29,11 @@ stderr 'unknown command "nosuch" for "o3s key"'
   "stores": [],
   "hosts": [],
   "keys": [
-    {"name": "store", "kind": "age"},
-    {"name": "work", "kind": "ssh", "destinations": ["remote.example"], "namespaces": ["git"]}
+    {"name": "example-age", "kind": "age"},
+    {"name": "work", "kind": "ssh", "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ", "destinations": ["remote.example"], "namespaces": ["git"]}
   ]
 }
 -- want.txt --
-NAME   KIND  AGENT    DESTINATIONS    NAMESPACES  OPEN
-store  age   missing  none            none        none
-work   ssh   unknown  remote.example  git         none
+NAME         KIND  AGENT    DESTINATIONS    NAMESPACES  OPEN
+example-age  age   missing  none            none        none
+work         ssh   unknown  remote.example  git         none
