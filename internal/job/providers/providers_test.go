@@ -156,11 +156,12 @@ func (d *docker) Share(_ context.Context, dir string) (string, error) {
 	return dir, nil
 }
 
-// commitFiles makes a repository in a folder of its own with one commit of the files beside a file of the stack, and
-// hands back the source of that commit.
+// commitFiles makes a repository in the project's folder of a folder of copies of its own, with one commit of the files
+// beside a file of the stack, and hands back the source of that commit.
 func commitFiles(t *testing.T, files map[string][]byte) job.Source {
 	t.Helper()
-	dir := t.TempDir()
+	copies := t.TempDir()
+	dir := filepath.Join(copies, filepath.FromSlash(fixture.Project))
 	repo, err := git.PlainInit(dir, false)
 	// Stop when the repository stays unmade
 	if err != nil {
@@ -188,7 +189,7 @@ func commitFiles(t *testing.T, files map[string][]byte) job.Source {
 	if err != nil {
 		t.Fatalf("Setup: Commit = %v", err)
 	}
-	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: h.String()}}, config.Job{From: config.FromMain}, dir, job.Origin{URL: fixture.Origin}, "")
+	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: h.String()}}, config.Job{Project: fixture.Project, From: config.FromMain}, copies, nil, "")
 	// Stop when the source stays unmade
 	if err != nil {
 		t.Fatalf("Setup: NewSource = %v", err)
