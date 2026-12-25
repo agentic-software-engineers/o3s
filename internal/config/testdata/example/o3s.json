@@ -31,6 +31,7 @@
   "jobs": [
     {
       "name": "apply-example",
+      "project": "example.com/example/app",
       "from": "main",
       "approve": ["policy", "plan"],
       "features": ["tool"],

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
@@ -54,6 +55,9 @@ var (
 type Job struct {
 	// Name is how the cage asks for the job.
 	Name string `json:"name"`
+	// Project is the project the job runs in, by its host, owner and name, whose read-only copy and origin the job's
+	// source comes from.
+	Project string `json:"project"`
 	// From is the ref the job runs from: main, or the head of a pull request for a job that plans alone.
 	From string `json:"from"`
 	// Approve lists what the user sees and approves before the job runs: its policy, and its plan.
@@ -241,8 +245,14 @@ func validateJob(j Job) error {
 	return nil
 }
 
-// validateRun holds what a job runs to its rules: the ref, the features, the steps of each phase, and the plan file.
+// validateRun holds what a job runs to its rules: the project, the ref, the features, the steps of each phase, and the
+// plan file.
 func validateRun(j Job) error {
+	r, err := project.Parse(j.Project)
+	// Require a project named as host/owner/name, the one form its copy and origin go by
+	if err != nil || r.Short() != j.Project {
+		return fmt.Errorf("%w project %q, want host/owner/name like github.com/owner/name", ErrInvalid, j.Project)
+	}
 	// Require one of the refs a job runs from
 	if !slices.Contains(froms, j.From) {
 		return fmt.Errorf("%w from %q, want %s", ErrInvalid, j.From, strings.Join(froms, " or "))
