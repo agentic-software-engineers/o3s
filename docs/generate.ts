@@ -47,6 +47,51 @@ const list = (items: string[], last: string) =>
 
 const read = (file: string): Schema => JSON.parse(readFileSync(file, "utf8"))
 
+// anchor gives the id the docs site makes of a heading's text, the way GitHub slugs one: lowercase, with punctuation
+// dropped and every space a hyphen
+const anchor = (heading: string) =>
+  heading
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replace(/ /g, "-")
+
+// dangling lists the anchors a page links to that none of its headings define, numbering a repeated heading's id the
+// way the docs site does
+function dangling(page: string[]): string[] {
+  const ids = new Set<string>()
+  const links: string[] = []
+  let fenced = false
+  // Read the headings and links of the prose, leaving code blocks aside
+  for (const line of page.join("\n").split("\n")) {
+    // Enter or leave a code block at its fence
+    if (line.startsWith("```")) {
+      fenced = !fenced
+      continue
+    }
+    // Pass over what a code block holds
+    if (fenced) continue
+    const heading = /^#{1,6} (.+)$/.exec(line)
+    // Record the id a heading receives, a repeat taking the first free number after its plain id
+    if (heading) {
+      const id = anchor(heading[1].replace(/`/g, ""))
+      let unique = id
+      // Count up until the id is free
+      for (let n = 1; ids.has(unique); n++) unique = `${id}-${n}`
+      ids.add(unique)
+    }
+    links.push(...[...line.matchAll(/\]\(#([^)]*)\)/g)].map((m) => m[1]))
+  }
+  return links.filter((link) => !ids.has(link))
+}
+
+// write saves a page once every link in it leads to one of its headings
+function write(file: string, page: string[]) {
+  const missing = [...new Set(dangling(page))]
+  // Stop with the anchors that lead nowhere
+  if (missing.length) throw new Error(`${file} links to anchors it never defines: ${missing.map((a) => `#${a}`).join(", ")}`)
+  writeFileSync(file, `${page.join("\n").trimEnd()}\n`)
+}
+
 // resolve finds the schema a reference points to, in the same file or in one next to it
 function resolve(ref: string, file: string): { node: Schema; file: string } {
   const [path, pointer = ""] = ref.split("#")
@@ -184,7 +229,7 @@ const page = [
   ...section(feature, "Feature metadata"),
 ]
 
-writeFileSync(out, `${page.join("\n").trimEnd()}\n`)
+write(out, page)
 
 type Flag = { name: string; shorthand?: string; type: string; default?: string; usage: string; global?: boolean }
 type Command = { usage: string; short: string; flags?: Flag[] }
@@ -221,4 +266,4 @@ const commandsPage = [
   ]),
 ]
 
-writeFileSync(commandsOut, `${commandsPage.join("\n").trimEnd()}\n`)
+write(commandsOut, commandsPage)
