@@ -59,12 +59,7 @@ func (o OAuth) Active() bool {
 
 // Host is the token endpoint's host.
 func (o OAuth) Host() string {
-	u, err := url.Parse(o.Token)
-	// Name no host for an address that fails to read
-	if err != nil {
-		return ""
-	}
-	return u.Hostname()
+	return hostOf(o.Token)
 }
 
 // validateOAuth holds a sign-in's fields to the forms the settings take, naming the first rule it breaks.
@@ -161,8 +156,32 @@ func (c Config) checkOAuth() error {
 			return fmt.Errorf("sign-in %s lacks a reason, lists one twice, or is listed twice", o.Name)
 		}
 		names[o.Name] = true
+		// Name a key endpoint on a host that binds no such sign-in while the cage runs
+		for _, k := range o.Keys {
+			// Name the first key endpoint whose host leaves the sign-in unbound
+			if host := hostOf(k.URL); !c.bindsWhileRunning(host, o.Name) {
+				return fmt.Errorf("key endpoint %s of sign-in %s is on %s, which binds no %s while the cage runs", k.URL, o.Name, host, o.Name)
+			}
+		}
 	}
 	return nil
+}
+
+// bindsWhileRunning reports whether a host the cage reaches while it runs binds the secret or sign-in by its name.
+func (c Config) bindsWhileRunning(host, name string) bool {
+	return slices.ContainsFunc(c.Hosts, func(h Host) bool {
+		return h.Needed(Run) && spelling(h.Name) == spelling(host) && slices.Contains(h.SecretNames(), name)
+	})
+}
+
+// hostOf is the host of an address, empty for one that fails to read.
+func hostOf(address string) string {
+	u, err := url.Parse(address)
+	// Name no host for an address that fails to read
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // SignIn hands back the sign-in whose token endpoint a request to the host, the port and the path reaches, and reports
