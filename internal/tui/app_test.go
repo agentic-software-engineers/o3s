@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -679,6 +681,33 @@ func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	// Require a clean leave on ctrl+c from the input, the frame drawn to the output with the trail every screen shows
 	if err != nil || !strings.Contains(stripped(out.String()), home) {
 		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// The app hands back only once the reading of the home it started is over, so nothing it read runs on after it.
+func TestAppWaitsForItsReadingOfTheHome(t *testing.T) {
+	in, typed := io.Pipe()
+	reading := make(chan struct{})
+	var read atomic.Bool
+	cfg := Config{
+		Home: func() menu.Home {
+			close(reading)
+			time.Sleep(100 * time.Millisecond)
+			read.Store(true)
+			return menu.Home{Dir: fixture.HomeDir, Exists: true}
+		},
+		Options: []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(io.Discard), tea.WithWindowSize(usualWidth, usualHeight)},
+	}
+	go func() {
+		<-reading
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+
+	_, err := Run(t.Context(), cfg)
+
+	// Require a clean leave once the reading is over
+	if err != nil || !read.Load() {
+		t.Errorf("Run() = %v, home read %v, want a clean leave after the reading", err, read.Load())
 	}
 }
 

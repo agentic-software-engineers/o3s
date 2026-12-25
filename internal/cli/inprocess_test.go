@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
 )
 
 // A command the menu runs inside the process changes the home it runs in, as the binary's process does.
@@ -63,6 +66,43 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	// Require a clean leave on ctrl+c from the input, the menu drawn to the output under its wordmark
 	if err != nil || !markRow.MatchString(ansi.Strip(out.String())) {
 		t.Errorf("Menu() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// The menu ends the reads of the stores' catalogs it started once the user leaves, so none runs on after it returns.
+func TestMenuEndsItsCatalogReadsOnLeaving(t *testing.T) {
+	aHome(t)
+	asked, ended := make(chan struct{}), make(chan struct{})
+	store := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(asked)
+		<-r.Context().Done()
+		close(ended)
+	}))
+	t.Cleanup(store.Close)
+	t.Setenv(registry.SnapshotEnv, store.URL)
+	c := config.Config{Stores: []config.Store{{ID: fixture.Store}}}
+	// Stop when the home stays unwritten
+	if err := c.Save("."); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
+	in, typed := io.Pipe()
+	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(io.Discard), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
+	go func() {
+		<-asked
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+
+	err := cli.Menu(t.Context(), cli.Page{Options: options})
+
+	// Require the catalog's read ended soon after the menu returns
+	select {
+	case <-ended:
+		// Require the leave clean
+		if err != nil {
+			t.Errorf("Menu() = %v, want a clean leave", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Errorf("Menu() = %v with the catalog's read still running, want it ended", err)
 	}
 }
 
