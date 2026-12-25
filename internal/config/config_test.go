@@ -26,7 +26,7 @@ func anUnorderedConfig() config.Config {
 				{Name: fixture.Secret, Inject: []string{"header", "body"}},
 				{Name: fixture.OtherSecret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Helper: []string{fixture.Helper}, Expires: fixture.InAnHourText},
 			}, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{fixture.HeaderSite}}}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
 		Jobs: []config.Job{aPullRequestJob(), aJob()},
 		OAuth: []config.OAuth{

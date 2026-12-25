@@ -441,7 +441,8 @@ func TestTheSchemaAgreesOnSignIns(t *testing.T) {
 	for name, entry := range entries {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
-			data := []byte(`{"stores": [], "hosts": [], "oauth": [` + entry + `]}`)
+			host := fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn, fixture.HeaderSite)
+			data := []byte(`{"stores": [], "hosts": [` + host + `], "oauth": [` + entry + `]}`)
 			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
 			_, o3sErr := config.Load(home)
 

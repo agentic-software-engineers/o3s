@@ -7,6 +7,14 @@
         22,
         443
       ],
+      "secrets": [
+        {
+          "name": "EXAMPLE_SIGNIN",
+          "inject": [
+            "header:Authorization"
+          ]
+        }
+      ],
       "neededBy": {
         "run": [
           "user"

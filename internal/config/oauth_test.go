@@ -267,3 +267,28 @@ func TestNeedOAuthKeepsTheEndpointsThatMintKeys(t *testing.T) {
 		t.Errorf("NeedOAuth() = %v, OAuth (-want +got):\n%s", err, diff)
 	}
 }
+
+// Settings whose sign-in mints a key on a host that binds no such sign-in while the cage runs fail to load, naming the
+// sign-in, the endpoint and the host, as the stand-in the mint carries reaches only a host that binds it.
+func TestLoadTurnsAwayAKeyEndpointOnAHostWithoutTheSignIn(t *testing.T) {
+	hosts := map[string]string{
+		"binding another secret": fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.Secret),
+		"binding it elsewhere":   fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"run": ["user"]}}`, fixture.OtherHost, fixture.Port, fixture.SignIn),
+		"binding it in a build":  fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"build": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn),
+	}
+	// Load the sign-in beside every host that leaves its key endpoint unbound
+	for name, host := range hosts {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			signIn := fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.Feature)
+			_ = os.WriteFile(filepath.Join(home, config.File), []byte(`{"stores": [], "hosts": [`+host+`], "oauth": [`+signIn+`]}`), 0o600)
+
+			_, err := config.Load(home)
+
+			// Require the settings turned away with the sign-in, the endpoint and the host named
+			if msg := fmt.Sprint(err); !errors.Is(err, config.ErrMalformed) || !strings.Contains(msg, fixture.SignIn) || !strings.Contains(msg, fixture.KeyEndpoint) || !strings.Contains(msg, fixture.Host+",") {
+				t.Errorf("Load() = %v, want ErrMalformed naming %s, %s and %s", err, fixture.SignIn, fixture.KeyEndpoint, fixture.Host)
+			}
+		})
+	}
+}
