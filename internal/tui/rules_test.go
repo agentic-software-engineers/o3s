@@ -2,10 +2,12 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -420,21 +422,28 @@ var docsSizes = [][2]int{{100, 24}, {60, 16}}
 
 // breaks are every break of the rules on the screens of every path of every home, the screens paths end at, the
 // loading, running and failed screens beside them, and the seeded walks from them included, on every screen of the
-// docs, and in the plans, at the sizes the menu runs at, with every key under each label the screens name it by.
+// docs, and in the plans, at the sizes the menu runs at, with every key under each label the screens name it by. The
+// walks run beside each other, one subtest per path and size, and a seeded walk that meets a break outside the known
+// ones stops with the keys that led to it.
 func breaks(t *testing.T) map[string]bool {
 	t.Helper()
+	var mu sync.Mutex
 	found := map[string]bool{}
 	labels := map[string]map[string]bool{}
 	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
-	// screen and every other key across all of them
-	note := func(m model) {
+	// screen and every other key across all of them, and hands back the screen's breaks
+	note := func(m model) []string {
 		p, lines := drawnPage(m)
+		broken := screenBreaks(m, p, lines)
+		named := hints(lines)
+		mu.Lock()
+		defer mu.Unlock()
 		// Keep every break of a rule on the screen
-		for _, b := range screenBreaks(m, p, lines) {
+		for _, b := range broken {
 			found[b] = true
 		}
 		// Keep the label of every key the screen names, a review's action named by its own verb
-		for _, h := range hints(lines) {
+		for _, h := range named {
 			// Leave out the key that takes a review's action
 			if r, isReview := m.field.(review); asked(m) && isReview && h[0] == actionKey(r.q.Action) {
 				continue
@@ -445,44 +454,59 @@ func breaks(t *testing.T) map[string]bool {
 			}
 			labels[h[0]][h[1]] = true
 		}
+		return broken
 	}
-	// Walk every home at every size
-	for _, size := range ruleSizes {
-		// Walk every path of every home
+	// Walk every path of every home at every size, each walk beside the others
+	t.Run("walks", func(t *testing.T) {
+		// Walk every home
 		for _, h := range menutest.Homes() {
 			paths, err := menutest.Walk(h.Home)
 			// Stop where the walk through the menu fails
 			if err != nil {
 				t.Fatalf("%s: %v", h.Name, err)
 			}
-			// Check every screen and the plan of every path
-			for i, p := range paths {
-				m, _ := walked(t, h.Home, p, size[0], size[1], note)
-				note(m)
-				// Check the loading, running and failed screens of a path that ends on its result
-				if m.state == done {
-					// Check every phase of the run
-					for _, phase := range phases(m) {
-						note(phase)
-					}
-				}
-				// Note every break of a rule a seeded walk from the path meets, at the usual size alone as the walks run
-				if size == [2]int{usualWidth, usualHeight} {
-					randomWalk(t, h.Home, p, i, func(m model, _ []string) { note(m) })
-				}
-				// Note every command the path runs without its review
-				for _, b := range planBreaks(p) {
-					found[b] = true
+			// Walk the home at every size
+			for _, size := range ruleSizes {
+				// Check every screen and the plan of every path in a subtest of its own
+				for i, p := range paths {
+					t.Run(fmt.Sprintf("%dx%d/%s/%03d", size[0], size[1], h.Name, i), func(t *testing.T) {
+						t.Parallel()
+						m, _ := walked(t, h.Home, p, size[0], size[1], func(m model) { note(m) })
+						note(m)
+						// Check the loading, running and failed screens of a path that ends on its result
+						if m.state == done {
+							// Check every phase of the run
+							for _, phase := range phases(m) {
+								note(phase)
+							}
+						}
+						// Walk seeded random keys from the path, at the usual size alone as the walks run
+						if size == [2]int{usualWidth, usualHeight} {
+							randomWalk(t, h.Home, p, i, func(m model, pressed []string) {
+								// Stop at every break outside the known ones, with the keys that led to it
+								for _, b := range note(m) {
+									// Stop at a break outside the known findings
+									if _, known := knownBreaks[b]; !known {
+										t.Fatalf("%s from %s after %v, on:\n%s", b, menutest.Line(p), pressed, strings.Join(screen(m), "\n"))
+									}
+								}
+							})
+						}
+						unreviewed := planBreaks(p)
+						mu.Lock()
+						defer mu.Unlock()
+						// Note every command the path runs without its review
+						for _, b := range unreviewed {
+							found[b] = true
+						}
+					})
 				}
 			}
 		}
-	}
+	})
 	// Check every screen of the docs at the sizes they hold the rules at
-	for _, size := range docsSizes {
-		// Check every screen the docs show
-		for _, m := range docsScreensAt(t, size[0], size[1]) {
-			note(m)
-		}
+	for _, m := range docsScreensAtSizes(t) {
+		note(m)
 	}
 	// Note every key outside the shared ones the screens name under more than one label
 	for k, ls := range labels {
@@ -510,9 +534,9 @@ func phases(m model) []model {
 	return []model{working, quiet, shown, failed.(model)}
 }
 
-// docsScreensAt are the screens of the home the docs show at the size given, each reached by the shortest way its
-// keys take.
-func docsScreensAt(t *testing.T, width, height int) []model {
+// docsScreensAtSizes are the screens of the home the docs show at every size the docs hold the rules at, each reached
+// by the shortest way its keys take on a map of the menu drawn once.
+func docsScreensAtSizes(t *testing.T) []model {
 	t.Helper()
 	fillTyped()
 	var out []model
@@ -527,11 +551,14 @@ func docsScreensAt(t *testing.T, width, height int) []model {
 		if err != nil {
 			t.Fatalf("%s: %v", h.Name, err)
 		}
-		// Reach every screen by its shortest way
-		for _, ways := range menutest.Shortest(nodes) {
-			m, _ := onHome(t, h.Home, width, height)
-			m, _ = drive(m, replayed(keysOf(ways))...)
-			out = append(out, m)
+		// Reach every screen at every size of the docs
+		for _, size := range docsSizes {
+			// Reach every screen by its shortest way
+			for _, ways := range menutest.Shortest(nodes) {
+				m, _ := onHome(t, h.Home, size[0], size[1])
+				m, _ = drive(m, replayed(keysOf(ways))...)
+				out = append(out, m)
+			}
 		}
 	}
 	return out
@@ -589,7 +616,8 @@ func planBreaks(p menutest.Path) []string {
 
 // The menu keeps its rules on every screen and in every plan of every path, at every size it runs at: crumbs show
 // labels, lines fit the screen, a choice offers something, a change ends on its review, and every screen keeps the
-// rules of the anatomy switched on, except the known breaks a fix still has to remove.
+// rules of the anatomy switched on, except the known breaks a fix still has to remove. Seeded random keys from a screen of
+// every path keep the menu to the same rules after every key, the same keys on every run.
 func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
 	found := breaks(t)
 
