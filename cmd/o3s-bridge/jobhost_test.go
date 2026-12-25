@@ -146,7 +146,10 @@ func hostJobs(env *testscript.Env) error {
 	go func() { served <- r.Serve(ctx) }()
 	env.Defer(func() {
 		cancel()
-		_ = <-served
+		// Note a host that fails to stop cleanly
+		if err := <-served; err != nil {
+			env.T().Log("the job socket stopped with", err)
+		}
 	})
 	// Go on once the socket listens, or hand back a socket that fails to
 	select {
