@@ -33,7 +33,7 @@ var knownBreaks = map[string]string{}
 // rule is one rule of a screen's anatomy: what it checks on a screen, and why it waits while it is switched off.
 type rule struct {
 	name  string
-	check func(m model, lines []string) []string
+	check func(m model, p page, lines []string) []string
 	// off says why the rule waits, and stays empty for a rule switched on.
 	off string
 }
@@ -92,7 +92,7 @@ func hints(lines []string) [][2]string {
 }
 
 // headerBreaks are the header's breaks: a trail that starts elsewhere than home, or shows a raw value.
-func headerBreaks(m model, _ []string) []string {
+func headerBreaks(m model, _ page, _ []string) []string {
 	crumbs := m.crumbs()
 	// Note a trail that starts elsewhere than home
 	if !strings.HasPrefix(stripped(m.trail()), home) {
@@ -106,17 +106,17 @@ func headerBreaks(m model, _ []string) []string {
 }
 
 // titleBreaks are the title's breaks: a question without a title that asks.
-func titleBreaks(m model, _ []string) []string {
+func titleBreaks(m model, p page, _ []string) []string {
 	// Note a question whose title asks nothing
-	if asked(m) && !strings.HasSuffix(m.page().title, "?") {
+	if asked(m) && !strings.HasSuffix(p.title, "?") {
 		return []string{"title asks nothing"}
 	}
 	return nil
 }
 
 // descriptionBreaks are the description's breaks: a question without one sentence that says what happens.
-func descriptionBreaks(m model, _ []string) []string {
-	d := m.page().description
+func descriptionBreaks(m model, p page, _ []string) []string {
+	d := p.description
 	// Note a question whose description is other than one sentence
 	if asked(m) && (!strings.HasSuffix(d, ".") || strings.Contains(strings.TrimSuffix(d, "."), ". ")) {
 		return []string{"description other than one sentence"}
@@ -126,7 +126,7 @@ func descriptionBreaks(m model, _ []string) []string {
 
 // contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
 // the highlighted option anywhere but directly under its row, where the list keeps it in its room.
-func contentBreaks(m model, lines []string) []string {
+func contentBreaks(m model, _ page, lines []string) []string {
 	l, isList := listed(m)
 	// Leave out every screen but a list
 	if !asked(m) || !isList {
@@ -248,7 +248,7 @@ func under(lines []string, at int, detail string) bool {
 // stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of
 // a state or of none, a blank cell, a state's word drawn as plain text, and a raw warning on a done screen the menu
 // draws itself.
-func stateBreaks(m model, lines []string) []string {
+func stateBreaks(m model, _ page, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
 	drawn := m.state == done && m.progress != nil && !m.progress.failed
@@ -323,13 +323,13 @@ var escOnly = regexp.MustCompile(`^esc (back|quit)$`)
 // reviewBreaks are the review's breaks: a change that asks Apply? or a typed confirm in place of the shared review, a
 // removal with a row the user edits, and a review whose hints name other keys than moving, editing, its action by its
 // verb, and Esc.
-func reviewBreaks(m model, lines []string) []string {
+func reviewBreaks(m model, p page, lines []string) []string {
 	// Look at a screen that asks
 	if !asked(m) {
 		return nil
 	}
 	// Note a change that ends on a confirm of its own
-	if t := m.page().title; t == "Apply?" || strings.Contains(t, "to confirm") {
+	if t := p.title; t == "Apply?" || strings.Contains(t, "to confirm") {
 		return []string{"confirm in place of the review"}
 	}
 	// Look at the hints of a review
@@ -365,7 +365,7 @@ func reviewBreaks(m model, lines []string) []string {
 
 // hintBreaks are the key hints' breaks: hints off the terminal's last line, a shared key under another label, and the
 // digits beside a list without numbers. A label names the key alone, so a break shows once wherever it shows.
-func hintBreaks(m model, lines []string) []string {
+func hintBreaks(m model, _ page, lines []string) []string {
 	var out []string
 	// Note hints off the last line, where the terminal's height is known
 	if len(lines) != m.height || len(hints(lines)) == 0 {
@@ -428,9 +428,9 @@ func breaks(t *testing.T) map[string]bool {
 	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
 	// screen and every other key across all of them
 	note := func(m model) {
-		lines := screen(m)
+		p, lines := drawnPage(m)
 		// Keep every break of a rule on the screen
-		for _, b := range screenBreaks(m, lines) {
+		for _, b := range screenBreaks(m, p, lines) {
 			found[b] = true
 		}
 		// Keep the label of every key the screen names, a review's action named by its own verb
@@ -540,7 +540,7 @@ func docsScreensAt(t *testing.T, width, height int) []model {
 // screenBreaks are the rules a screen breaks, read from the lines it shows: a crumb that shows an inner value or a
 // label's note, the rules of the screen's text, a question with an empty list to pick from, and every rule of the
 // anatomy switched on.
-func screenBreaks(m model, lines []string) []string {
+func screenBreaks(m model, p page, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
 	// Check every part of the trail, a view's tab and row each apart
@@ -563,7 +563,7 @@ func screenBreaks(m model, lines []string) []string {
 		// Check a rule switched on
 		if r.off == "" {
 			// Name every break by its rule
-			for _, b := range r.check(m, lines) {
+			for _, b := range r.check(m, p, lines) {
 				out = append(out, r.name+": "+b)
 			}
 		}

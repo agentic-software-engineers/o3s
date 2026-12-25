@@ -127,11 +127,12 @@ func TestRandomKeysKeepTheMenuToItsRules(t *testing.T) {
 		for i, p := range paths {
 			t.Run(fmt.Sprintf("%s/%03d", h.Name, i), func(t *testing.T) {
 				randomWalk(t, h.Home, p, i, func(m model, pressed []string) {
+					shown, lines := drawnPage(m)
 					// Report every break of the rules outside the known ones
-					for _, b := range screenBreaks(m, screen(m)) {
+					for _, b := range screenBreaks(m, shown, lines) {
 						// Report a break outside the known findings
 						if _, known := knownBreaks[b]; !known {
-							t.Fatalf("%s from %s after %v, on:\n%s", b, menutest.Line(p), pressed, strings.Join(screen(m), "\n"))
+							t.Fatalf("%s from %s after %v, on:\n%s", b, menutest.Line(p), pressed, strings.Join(lines, "\n"))
 						}
 					}
 				})
