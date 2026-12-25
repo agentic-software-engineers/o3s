@@ -188,7 +188,23 @@ func commitFiles(t *testing.T, files map[string][]byte) job.Source {
 	if err != nil {
 		t.Fatalf("Setup: Commit = %v", err)
 	}
-	return job.Source{Repo: dir, Commit: h.String()}
+	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: h.String()}}, config.Job{From: config.FromMain}, dir, job.Origin{URL: fixture.Origin}, "")
+	// Stop when the source stays unmade
+	if err != nil {
+		t.Fatalf("Setup: NewSource = %v", err)
+	}
+	return src
+}
+
+// pushed reads the copies on the host, its origin serving the refs given.
+type pushed struct {
+	job.Git
+	refs map[string]string
+}
+
+// RemoteRefs hands back the refs the origin serves.
+func (p pushed) RemoteRefs(context.Context, string, *job.Credential) (map[string]string, error) {
+	return p.refs, nil
 }
 
 // fileName is the name the registry protocol gives a provider's package for a version on the platform.
