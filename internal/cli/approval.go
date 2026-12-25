@@ -71,12 +71,12 @@ func newApprovalDeny() *cobra.Command {
 
 // answer sends the user's answer to the home's host process and names the entry as answered.
 func answer(cmd *cobra.Command, send func(control string) (approval.Entry, error)) error {
-	p, err := hostPlace()
-	// Hand back a home whose place fails to settle
+	control, err := hostControl()
+	// Hand back a folder that lacks a home
 	if err != nil {
 		return err
 	}
-	e, err := send(p.Control())
+	e, err := send(control)
 	// Mark a span given to a job as a usage error, and name a process out of reach
 	switch {
 	case errors.Is(err, approval.ErrJobSpan):
@@ -106,12 +106,12 @@ func answerVerb(e approval.Entry) string {
 
 // showApprovals writes the approval queue of the home's host process, as a table or as JSON.
 func showApprovals(cmd *cobra.Command, asJSON bool) error {
-	p, err := hostPlace()
-	// Hand back a home whose place fails to settle
+	control, err := hostControl()
+	// Hand back a folder that lacks a home
 	if err != nil {
 		return err
 	}
-	entries, err := hostd.Approvals(cmd.Context(), p.Control())
+	entries, err := hostd.Approvals(cmd.Context(), control)
 	// Name a process out of reach
 	if err != nil {
 		return fmt.Errorf("host process out of reach: %w", err)

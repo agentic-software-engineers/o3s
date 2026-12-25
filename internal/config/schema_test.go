@@ -4,59 +4,33 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/schematest"
+	"github.com/agentic-software-engineers/o3s/schema"
+	"github.com/agentic-software-engineers/o3s/schema/validate"
 )
 
-// theShippedSchema compiles the schema every home receives.
-func theShippedSchema(t *testing.T) *jsonschema.Schema {
-	t.Helper()
-	data, err := os.ReadFile("../home/stack/o3s.schema.json")
-	// Stop when the stack lacks a schema
-	if err != nil {
-		t.Fatalf("Setup: read the shipped schema: %v", err)
-	}
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
-	// Stop when the schema holds invalid JSON
-	if err != nil {
-		t.Fatalf("Setup: read the shipped schema: %v", err)
-	}
-	c := jsonschema.NewCompiler()
-	// Stop when the schema stays unregistered
-	if err := c.AddResource("o3s.schema.json", doc); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	schema, err := c.Compile("o3s.schema.json")
-	// Stop when the schema breaks the JSON Schema rules
-	if err != nil {
-		t.Fatalf("Setup: compile the shipped schema: %v", err)
-	}
-	return schema
-}
-
 // check validates a settings file against the schema.
-func check(t *testing.T, schema *jsonschema.Schema, data []byte) error {
+func check(t *testing.T, data []byte) error {
 	t.Helper()
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 	// Stop when the settings hold invalid JSON
-	if err != nil {
-		t.Fatalf("read settings %s: %v", data, err)
+	if !json.Valid(data) {
+		t.Fatalf("settings %s hold invalid JSON", data)
 	}
-	return schema.Validate(doc)
+	return validate.Validate(schema.Settings, data)
 }
 
 // Every settings file o3s writes passes the schema it ships.
 func TestTheSchemaAcceptsWhatO3sWrites(t *testing.T) {
-	schema := theShippedSchema(t)
 	build := config.New()
 	_, _ = build.Allow(config.Change{Name: fixture.Host, Phase: config.Build})
 	configs := map[string]config.Config{"a build host": build, "a new home": config.New(), "every field": anUnorderedConfig()}
@@ -70,7 +44,7 @@ func TestTheSchemaAcceptsWhatO3sWrites(t *testing.T) {
 			}
 			data, _ := os.ReadFile(filepath.Join(home, config.File))
 
-			err := check(t, schema, data)
+			err := check(t, data)
 
 			// Report a file o3s writes yet its schema turns away
 			if err != nil {
@@ -82,7 +56,6 @@ func TestTheSchemaAcceptsWhatO3sWrites(t *testing.T) {
 
 // The schema accepts and turns away exactly the hosts o3s does.
 func TestTheSchemaAgreesWithO3s(t *testing.T) {
-	schema := theShippedSchema(t)
 	changes := map[string]config.Change{
 		"domain":                 {Name: fixture.Host},
 		"wildcard":               {Name: fixture.OtherWildcard},
@@ -150,7 +123,7 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 			}
 			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to agree on the change
 			if (o3sErr == nil) != (schemaErr == nil) {
@@ -163,7 +136,6 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 // o3s alone turns away a range that reaches across a closed network from outside it: the schema's pattern reads where
 // a range starts, and o3s reads its width. The schema turns away only what o3s turns away as well.
 func TestO3sAloneTurnsAwayARangeAcrossAClosedOne(t *testing.T) {
-	schema := theShippedSchema(t)
 	// Hand every range to o3s and to the schema
 	for _, name := range []string{fixture.WiderThanLoopback, fixture.WiderThanStandIn} {
 		t.Run(name, func(t *testing.T) {
@@ -172,7 +144,7 @@ func TestO3sAloneTurnsAwayARangeAcrossAClosedOne(t *testing.T) {
 			host := map[string]any{"name": name, "ports": []int{fixture.Port}, "neededBy": map[string]any{"run": []string{"user"}}}
 			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require o3s to turn the range away and the schema to take it
 			if o3sErr == nil || schemaErr != nil {
@@ -184,7 +156,6 @@ func TestO3sAloneTurnsAwayARangeAcrossAClosedOne(t *testing.T) {
 
 // The schema and o3s each take a host that a phase needs, and turn away one that every phase leaves out.
 func TestTheSchemaAgreesOnPhases(t *testing.T) {
-	schema := theShippedSchema(t)
 	hosts := map[string]map[string]any{
 		"build alone":         {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"build": []string{"user"}}},
 		"build listed empty":  {"name": fixture.Host, "ports": []int{fixture.Port}, "neededBy": map[string]any{"build": []string{}, "run": []string{"user"}}},
@@ -204,7 +175,7 @@ func TestTheSchemaAgreesOnPhases(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
 			_, o3sErr := config.Load(home)
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to agree on the host
 			if (o3sErr == nil) != (schemaErr == nil) {
@@ -216,7 +187,6 @@ func TestTheSchemaAgreesOnPhases(t *testing.T) {
 
 // The schema turns away keys outside the ones o3s writes.
 func TestTheSchemaTurnsAwayUnknownKeys(t *testing.T) {
-	schema := theShippedSchema(t)
 	files := map[string]string{
 		"top level": `{"stores": [], "hosts": [], "extra": true}`,
 		"host":      fmt.Sprintf(`{"stores": [], "hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}, "extra": true}]}`, fixture.Host, fixture.Port),
@@ -225,7 +195,7 @@ func TestTheSchemaTurnsAwayUnknownKeys(t *testing.T) {
 	// Check every place an unknown key can hide
 	for name, data := range files {
 		t.Run(name, func(t *testing.T) {
-			err := check(t, schema, []byte(data))
+			err := check(t, []byte(data))
 
 			// Require the unknown key turned away
 			if err == nil {
@@ -237,7 +207,6 @@ func TestTheSchemaTurnsAwayUnknownKeys(t *testing.T) {
 
 // The schema and o3s each take both AppArmor profiles, the cage's own and unconfined, and turn away any other.
 func TestTheSchemaAgreesOnTheAppArmorProfile(t *testing.T) {
-	schema := theShippedSchema(t)
 	values := map[string]bool{config.CageProfile: true, config.Unconfined: true, "complain": false}
 	// Hand every value to o3s and to the schema
 	for value, want := range values {
@@ -247,7 +216,7 @@ func TestTheSchemaAgreesOnTheAppArmorProfile(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
 			_, o3sErr := config.Load(home)
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to take the value exactly where it is one of the two
 			if (o3sErr == nil) != want || (schemaErr == nil) != want {
@@ -259,7 +228,6 @@ func TestTheSchemaAgreesOnTheAppArmorProfile(t *testing.T) {
 
 // The schema and o3s each take both isolations, the VM and the process, and turn away any other.
 func TestTheSchemaAgreesOnTheIsolation(t *testing.T) {
-	schema := theShippedSchema(t)
 	values := map[string]bool{config.Process: true, config.VM: true, "container": false}
 	// Hand every value to o3s and to the schema
 	for value, want := range values {
@@ -269,7 +237,7 @@ func TestTheSchemaAgreesOnTheIsolation(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
 			_, o3sErr := config.Load(home)
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to take the value exactly where it is one of the two
 			if (o3sErr == nil) != want || (schemaErr == nil) != want {
@@ -282,7 +250,7 @@ func TestTheSchemaAgreesOnTheIsolation(t *testing.T) {
 // The schema names the default of every setting with a choice of values, the value o3s takes where the file leaves
 // the setting out.
 func TestTheSchemaNamesTheDefaultOfEveryChoice(t *testing.T) {
-	data, _ := os.ReadFile("../home/stack/o3s.schema.json")
+	data, _ := fs.ReadFile(schema.FS, schema.Settings)
 	var doc struct {
 		Properties map[string]struct {
 			Enum    []string `json:"enum"`
@@ -332,7 +300,7 @@ func keysOf(t *testing.T, data []byte) []string {
 // schemaKeys lists the settings the shipped schema names, in the order it names them.
 func schemaKeys(t *testing.T) []string {
 	t.Helper()
-	data, _ := os.ReadFile("../home/stack/o3s.schema.json")
+	data, _ := fs.ReadFile(schema.FS, schema.Settings)
 	var doc struct {
 		Properties json.RawMessage `json:"properties"`
 	}
@@ -378,7 +346,6 @@ func TestSaveWritesTheSchemasOrder(t *testing.T) {
 
 // The example o3s.json the docs show passes the schema and loads in o3s.
 func TestTheDocsExampleHolds(t *testing.T) {
-	schema := theShippedSchema(t)
 	home := filepath.Join(t.TempDir(), "home")
 	// Stop when the home with the example stays unwritten
 	if err := os.CopyFS(home, os.DirFS(filepath.Join("testdata", "example"))); err != nil {
@@ -386,7 +353,7 @@ func TestTheDocsExampleHolds(t *testing.T) {
 	}
 	data, _ := os.ReadFile(filepath.Join(home, config.File))
 
-	schemaErr := check(t, schema, data)
+	schemaErr := check(t, data)
 	_, o3sErr := config.Load(home)
 
 	// Require the example taken by both
@@ -397,7 +364,6 @@ func TestTheDocsExampleHolds(t *testing.T) {
 
 // The schema and o3s each take ocsf as a switch, and turn away any other kind of value.
 func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
-	schema := theShippedSchema(t)
 	values := map[string]string{"off": "false", "on": "true", "text": `"yes"`}
 	// Hand every value to o3s and to the schema
 	for name, value := range values {
@@ -407,7 +373,7 @@ func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
 			_, o3sErr := config.Load(home)
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to agree on the value
 			if (o3sErr == nil) != (schemaErr == nil) {
@@ -419,7 +385,6 @@ func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
 
 // The schema takes the cage's resources in the shapes the settings write, and turns away every other.
 func TestTheSchemaAgreesOnResources(t *testing.T) {
-	schema := theShippedSchema(t)
 	files := map[string]bool{
 		fmt.Sprintf(`{"cpus": %d, "memory": %q}`, fixture.CageCPUs, fixture.CageMemory): true,
 		`{"memory": "512MiB"}`: true,
@@ -431,7 +396,7 @@ func TestTheSchemaAgreesOnResources(t *testing.T) {
 	// Check every resources entry in a file of its own
 	for resources, want := range files {
 		t.Run(resources, func(t *testing.T) {
-			err := check(t, schema, []byte(`{"stores": [], "hosts": [], "resources": `+resources+`}`))
+			err := check(t, []byte(`{"stores": [], "hosts": [], "resources": `+resources+`}`))
 
 			// Require the schema to take exactly the shapes the settings write
 			if (err == nil) != want {
@@ -443,8 +408,8 @@ func TestTheSchemaAgreesOnResources(t *testing.T) {
 
 // Every pattern in the schema shows examples from the fixture set that fit it, which the docs print beside it.
 func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
-	data, err := os.ReadFile("../home/stack/o3s.schema.json")
-	// Stop when the stack lacks a schema
+	data, err := fs.ReadFile(schema.FS, schema.Settings)
+	// Stop when the package lacks the schema
 	if err != nil {
 		t.Fatalf("Setup: read the shipped schema: %v", err)
 	}
@@ -475,7 +440,6 @@ var schemaCatches = []string{
 // The schema takes every job o3s takes, and turns away the broken jobs it can tell from one job alone, the rules of a
 // pull request and of an apply among them.
 func TestTheSchemaAgreesOnJobs(t *testing.T) {
-	schema := theShippedSchema(t)
 	applyBinding, fileReturn := aPullRequestJob(), aPullRequestJob()
 	applyBinding.Secrets[0].Phases = []string{config.ApplyPhase}
 	fileReturn.Returns = []string{fixture.EncryptedState}
@@ -496,7 +460,7 @@ func TestTheSchemaAgreesOnJobs(t *testing.T) {
 			_, o3sErr := c.SetJob(j)
 			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{}, "jobs": []any{j}})
 
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to agree on the job
 			if (o3sErr == nil) != (schemaErr == nil) {

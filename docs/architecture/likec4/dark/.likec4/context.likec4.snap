@@ -6,7 +6,7 @@
   "_stage": "layouted",
   "sourcePath": "model.c4",
   "description": null,
-  "title": "System Context diagram for o3s",
+  "title": "Context",
   "id": "context",
   "autoLayout": {
     "direction": "TB"
