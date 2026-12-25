@@ -2,13 +2,13 @@ package schema_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/fs"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/schema"
 )
 
@@ -115,74 +115,34 @@ func TestTheFeatureSchemaRefersToSiblingsInsideFS(t *testing.T) {
 	}
 }
 
-// Validate accepts a feature's o3s metadata that follows the schema.
-func TestValidateAcceptsAFeature(t *testing.T) {
-	data := fmt.Appendf(nil, `{"run": [{"name": %q, "ports": [%d], "description": %q}]}`, fixture.Host, fixture.Port, fixture.FeatureAbout)
+// validator is the package that checks documents against the schemas, which only tests and other modules import.
+const validator = "github.com/agentic-software-engineers/o3s/schema/validate"
 
-	err := schema.Validate(schema.Feature, data)
-
-	// Report metadata the schema turns away
-	if err != nil {
-		t.Errorf("Validate(%s) = %v, want nil", data, err)
+// The binaries o3s ships read the schemas without linking the validator, so its weight stays out of every download.
+func TestTheBinariesLinkNoValidator(t *testing.T) {
+	builds := map[string][]string{
+		"github.com/agentic-software-engineers/o3s/cmd/o3s":     nil,
+		"github.com/agentic-software-engineers/o3s/cmd/o3s-web": {"GOOS=js", "GOARCH=wasm"},
 	}
-}
 
-// Validate turns away a feature's o3s metadata whose host breaks the rules the settings schema sets for it.
-func TestValidateRefusesAFeatureThatBreaksTheSettingsRules(t *testing.T) {
-	data := fmt.Appendf(nil, `{"run": [{"name": %q, "ports": [%d], "description": %q}]}`, fixture.Host, fixture.BadPort, fixture.FeatureAbout)
+	// List what every build links
+	for pkg, env := range builds {
+		t.Run(pkg, func(t *testing.T) {
+			list := exec.CommandContext(t.Context(), "go", "list", "-deps", pkg)
+			list.Env = append(os.Environ(), env...)
+			out, err := list.Output()
 
-	err := schema.Validate(schema.Feature, data)
-
-	// Report metadata the schema takes
-	if err == nil {
-		t.Errorf("Validate(%s) = nil, want an error", data)
-	}
-}
-
-// Validate accepts a home's settings that follow the schema.
-func TestValidateAcceptsSettings(t *testing.T) {
-	data := fmt.Appendf(nil, `{"hosts": [{"name": %q, "ports": [%d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port)
-
-	err := schema.Validate(schema.Settings, data)
-
-	// Report settings the schema turns away
-	if err != nil {
-		t.Errorf("Validate(%s) = %v, want nil", data, err)
-	}
-}
-
-// Validate turns away settings that name a key the schema lacks.
-func TestValidateRefusesUnknownSettings(t *testing.T) {
-	data := fmt.Appendf(nil, `{%q: true}`, fixture.Variable)
-
-	err := schema.Validate(schema.Settings, data)
-
-	// Report settings the schema takes
-	if err == nil {
-		t.Errorf("Validate(%s) = nil, want an error", data)
-	}
-}
-
-// Validate turns away a document that holds invalid JSON.
-func TestValidateRefusesInvalidJSON(t *testing.T) {
-	data := []byte(`{`)
-
-	err := schema.Validate(schema.Feature, data)
-
-	// Report a document the schema takes
-	if err == nil {
-		t.Errorf("Validate(%s) = nil, want an error", data)
-	}
-}
-
-// Validate turns away a schema name the package lacks.
-func TestValidateRefusesAnUnknownSchema(t *testing.T) {
-	name := fixture.Variable + ".schema.json"
-
-	err := schema.Validate(name, []byte(`{}`))
-
-	// Report a name the package takes
-	if err == nil {
-		t.Errorf("Validate(%s) = nil, want an error", name)
+			// Stop when the build stays unlisted
+			if err != nil {
+				t.Fatalf("go list -deps %s = %v", pkg, err)
+			}
+			// Require the validator and the library it builds on left out
+			for dep := range strings.FieldsSeq(string(out)) {
+				// Flag a package that belongs to the validator
+				if dep == validator || strings.HasPrefix(dep, "github.com/santhosh-tekuri/jsonschema") {
+					t.Errorf("%s links %s, want the validator left out", pkg, dep)
+				}
+			}
+		})
 	}
 }
