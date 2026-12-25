@@ -165,8 +165,13 @@ const named = (node?: Schema) =>
 // definition gives the name of the definition a reference points to
 const definition = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1)
 
-// title heads a definition's section with its name, capitalized
-const title = (def: string) => `${def.charAt(0).toUpperCase()}${def.slice(1)}`
+// place gives the heading of the section a definition's reference leads to, its name capitalized, and the anchor
+// links to it take
+function place(ref: string): { heading: string; anchor: string } {
+  const def = definition(ref)
+  const heading = `${def.charAt(0).toUpperCase()}${def.slice(1)}`
+  return { heading, anchor: anchor(heading) }
+}
 
 // type names the JSON type of a value, linking a named definition to its section and noting its reference in links
 function type(node: Schema, file: string, links: Set<string>): string {
@@ -176,8 +181,7 @@ function type(node: Schema, file: string, links: Set<string>): string {
     // Link the definition the items stand for, which then needs a section of its own
     if (ref) {
       links.add(ref)
-      const def = definition(ref)
-      return `array of [${def}](#${anchor(title(def))})`
+      return `array of [${definition(ref)}](#${place(ref).anchor})`
     }
     return `array of ${type(merge(node.items ?? {}, file), file, links)}`
   }
@@ -274,8 +278,14 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
 }
 
 // section writes one schema under its heading with any lines that lead into its fields, followed by a section for
-// every definition a link targets, at any depth, in the order of their names
-export function section(file: string, heading: string, lead: string[] = []): string[] {
+// every definition a link targets, at any depth, in the order of their names. Anchors maps each definition anchor of
+// the page to the definition that holds it, shared by every section of one page.
+export function section(
+  file: string,
+  heading: string,
+  lead: string[] = [],
+  anchors = new Map<string, string>(),
+): string[] {
   const schema = read(file)
   const links = new Set<string>()
   const lines = [`## ${heading}`, "", text(schema.description), "", ...lead, ...fields(schema, file, links)]
@@ -284,10 +294,16 @@ export function section(file: string, heading: string, lead: string[] = []): str
   // sections link to
   for (let ref = [...links][0]; ref !== undefined; ref = [...links].find((r) => !defs.has(r))) {
     const { node: found, file: at } = resolve(ref, file)
+    const target = `${at}#${ref.split("#")[1]}`
+    const { heading: title, anchor: id } = place(ref)
+    const holder = anchors.get(id) ?? target
+    // Stop when another definition already holds the anchor, which would send its links to the wrong section
+    if (holder !== target) throw new Error(`${holder} and ${target} both take the anchor #${id}`)
+    anchors.set(id, target)
     const raw = rebase(found, at, file)
     const node = merge(raw, file)
     const body = node.type === "object" ? fields(raw, file, links) : facts(node, file, links)
-    defs.set(ref, ["", `## ${title(definition(ref))}`, "", text(node.description), ...body])
+    defs.set(ref, ["", `## ${title}`, "", text(node.description), ...body])
   }
   // Give every linked definition its own heading to link to, in the order of their names
   const order = [...defs.keys()].sort((a, b) => (definition(a) < definition(b) ? -1 : 1))
@@ -295,8 +311,8 @@ export function section(file: string, heading: string, lead: string[] = []): str
   return lines
 }
 
-// configurationPage writes the Configuration page from both schemas
-const configurationPage = () => [
+// configurationPage writes the Configuration page from both schemas, whose definitions share one set of anchors
+const configurationPage = (anchors = new Map<string, string>()) => [
   "---",
   "title: Configuration",
   "description: The rules of your cage, from hosts to secrets.",
@@ -304,9 +320,14 @@ const configurationPage = () => [
   "",
   "Two files tell o3s what a cage may do. A home keeps its settings in `o3s.json`, and a dev container feature names what it needs at `customizations.o3s` of its `devcontainer-feature.json`. Each section here comes from the JSON schema o3s ships for that file.",
   "",
-  ...section(home, "Home settings", ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```"]),
+  ...section(
+    home,
+    "Home settings",
+    ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```"],
+    anchors,
+  ),
   "",
-  ...section(feature, "Feature metadata"),
+  ...section(feature, "Feature metadata", [], anchors),
 ]
 
 type Flag = { name: string; shorthand?: string; type: string; default?: string; usage: string; global?: boolean }

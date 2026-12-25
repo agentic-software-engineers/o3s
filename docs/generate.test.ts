@@ -20,3 +20,21 @@ test("an array of anyOf items names the type of each branch", () => {
 
   assert.ok(lines.some((l) => l.includes("| Type | array of string or integer |")), lines.join("\n"))
 })
+
+// Two different definitions that would share one anchor stop the generator.
+test("two definitions with the same anchor stop the generator", () => {
+  const file = "docs/testdata/twins.schema.json"
+
+  const run = () => section(file, "Twins")
+
+  assert.throws(run, /#item/)
+})
+
+// A link to a definition no schema holds stops the generator.
+test("a link to a missing definition stops the generator", () => {
+  const file = "docs/testdata/missing.schema.json"
+
+  const run = () => section(file, "Missing")
+
+  assert.throws(run, /defines no #\/\$defs\/absent/)
+})
