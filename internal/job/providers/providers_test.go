@@ -8,7 +8,9 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"net"
 	"net/http"
@@ -41,6 +43,12 @@ type registry struct {
 	packages map[string][]byte
 	swapped  []byte
 	answered atomic.Int32
+	// elsewhere names each package's download on another host, apart from the registry's.
+	elsewhere bool
+	// redirect answers each download with a redirect to another host.
+	redirect bool
+	// moved counts the downloads the other host answers.
+	moved atomic.Int32
 }
 
 // newRegistry raises a registry that serves the packages, each by the file name the registry protocol gives it.
@@ -53,6 +61,10 @@ func newRegistry(t *testing.T, packages map[string][]byte) *registry {
 	})
 	mux.HandleFunc("GET /v1/providers/{ns}/{type}/{version}/download/{os}/{arch}", r.describe)
 	mux.HandleFunc("GET /files/{name}", r.serve)
+	mux.HandleFunc("GET /moved/{name}", func(w http.ResponseWriter, req *http.Request) {
+		r.moved.Add(1)
+		_, _ = w.Write(r.packages[req.PathValue("name")])
+	})
 	r.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.answered.Add(1)
 		mux.ServeHTTP(w, req)
@@ -75,9 +87,18 @@ func (r *registry) describe(w http.ResponseWriter, req *http.Request) {
 		"os":           req.PathValue("os"),
 		"arch":         req.PathValue("arch"),
 		"filename":     name,
-		"download_url": "../../../../../../../files/" + name,
+		"download_url": r.downloadURL(name),
 		"shasum":       sum(data),
 	})
+}
+
+// downloadURL is where the registry says a package lies, below its own address or on the other host.
+func (r *registry) downloadURL(name string) string {
+	// Name the other host where the test moves the download there
+	if r.elsewhere {
+		return "https://" + fixture.OtherHost + "/moved/" + name
+	}
+	return "../../../../../../../files/" + name
 }
 
 // serve answers a package by its file name, or the swapped data in its place where the test swaps it.
@@ -86,6 +107,11 @@ func (r *registry) serve(w http.ResponseWriter, req *http.Request) {
 	// Answer a package the registry lacks as missing
 	if !ok {
 		http.NotFound(w, req)
+		return
+	}
+	// Send the download on to the other host where the test redirects it
+	if r.redirect {
+		http.Redirect(w, req, "https://"+fixture.OtherHost+"/moved/"+fileName(fixture.ProviderVersion), http.StatusFound)
 		return
 	}
 	// Serve the swapped data where the test swaps the package
@@ -254,6 +280,16 @@ func setup(t *testing.T, r *registry, files map[string][]byte, hosts ...config.H
 	return c, d, commitFiles(t, files)
 }
 
+// aJob is a job whose steps run in the folder of the provider lock file, reaching the registry's host on the HTTPS port.
+func aJob() config.Job {
+	return config.Job{Name: fixture.Job, Dir: fixture.JobDir, Hosts: []config.JobHost{{Name: fixture.Host, Ports: []int{httpsPort}}}}
+}
+
+// otherHost lets the other host through on the HTTPS port.
+func otherHost() config.Host {
+	return config.Host{Name: fixture.OtherHost, Ports: []int{httpsPort}, NeededBy: config.NeededBy{Run: []string{fixture.Job}}}
+}
+
 // registryHost lets the registry's host through on the HTTPS port.
 func registryHost() config.Host {
 	return config.Host{Name: fixture.Host, Ports: []int{httpsPort}, NeededBy: config.NeededBy{Run: []string{fixture.Job}}}
@@ -270,7 +306,7 @@ func TestMirrorHoldsTheProviderALockFilePins(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package in its place in the mirror
@@ -279,13 +315,15 @@ func TestMirrorHoldsTheProviderALockFilePins(t *testing.T) {
 	}
 }
 
-// A lock file at the checkout's root counts as much as one in a folder.
-func TestMirrorReadsALockFileAtTheRoot(t *testing.T) {
+// A job that names no folder has its lock file read at the checkout's root.
+func TestMirrorReadsTheLockFileAtTheRootOfAJobWithoutAFolder(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{filepath.Base(fixture.ProviderLockFile): lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	j := aJob()
+	j.Dir = ""
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, j)
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package in its place in the mirror
@@ -299,7 +337,7 @@ func TestMirrorOffersItsFolderThroughTheTransport(t *testing.T) {
 	r := newRegistry(t, nil)
 	c, d, src := setup(t, r, nil, registryHost())
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require the folder the transport shared
 	if err != nil || len(d.shared) != 1 || d.shared[0] != dir {
@@ -312,7 +350,7 @@ func TestMirrorPointsOpenTofuAtTheMirrorAlone(t *testing.T) {
 	r := newRegistry(t, nil)
 	c, _, src := setup(t, r, nil, registryHost())
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	got, readErr := os.ReadFile(filepath.Join(dir, job.ProvidersConfig))
 	want := "provider_installation {\n  filesystem_mirror {\n    path = \"" + job.ProvidersDir + "/mirror\"\n  }\n}\n"
@@ -327,7 +365,7 @@ func TestMirrorHoldsNothingWhereTheSourceNamesNoProvider(t *testing.T) {
 	r := newRegistry(t, nil)
 	c, _, src := setup(t, r, nil, registryHost())
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	entries, readErr := os.ReadDir(filepath.Join(dir, "mirror"))
 	// Require an empty mirror and a registry left alone
@@ -342,7 +380,7 @@ func TestMirrorRefusesAPackageTheLockFileLacks(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, d, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pack(t, fixture.Reply)))}, registryHost())
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal before anything is shared
 	if err == nil || len(d.shared) != 0 {
@@ -357,7 +395,7 @@ func TestMirrorRefusesADownloadThatDiffersFromItsChecksum(t *testing.T) {
 	r.swapped = pack(t, fixture.Reply)
 	c, d, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal before anything is shared
 	if err == nil || len(d.shared) != 0 {
@@ -371,7 +409,7 @@ func TestMirrorVerifiesAPackageByItsH1Hash(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pkg))}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package in the mirror
@@ -386,7 +424,7 @@ func TestMirrorRefusesAPackageThatDiffersFromItsH1Hash(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, h1(t, pack(t, fixture.Reply)))}, registryHost())
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal
 	if err == nil {
@@ -400,7 +438,7 @@ func TestMirrorRefusesALockFileEntryWithoutHashes(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion)}, registryHost())
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal before the registry is asked
 	if err == nil || r.answered.Load() != 0 {
@@ -414,7 +452,7 @@ func TestMirrorRefusesAnAddressThatClimbsOut(t *testing.T) {
 	lock := []byte("provider \"" + fixture.Host + "/../" + fixture.ProviderType + "\" {\n  version = \"" + fixture.ProviderVersion + "\"\n  hashes = [\"zh:" + sum(nil) + "\"]\n}\n")
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lock}, registryHost())
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal before the registry is asked
 	if err == nil || r.answered.Load() != 0 {
@@ -427,7 +465,7 @@ func TestMirrorRefusesALockFileThatFailsToParse(t *testing.T) {
 	r := newRegistry(t, nil)
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: []byte("provider {")}, registryHost())
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal
 	if err == nil {
@@ -441,12 +479,12 @@ func TestMirrorTakesACachedProviderWithoutTheRegistry(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 	// Stop when the first mirror fails
-	if _, err := c.Mirror(t.Context(), src); err != nil {
+	if _, err := c.Mirror(t.Context(), src, aJob()); err != nil {
 		t.Fatalf("Setup: Mirror = %v", err)
 	}
 	r.srv.Close()
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	got, readErr := mirrored(dir, fixture.ProviderVersion)
 	// Require the package from the cache
@@ -455,8 +493,8 @@ func TestMirrorTakesACachedProviderWithoutTheRegistry(t *testing.T) {
 	}
 }
 
-// Every lock file of the checkout adds the versions it pins to the one mirror.
-func TestMirrorHoldsTheProvidersOfEveryLockFile(t *testing.T) {
+// The lock file of the job's folder alone fills the mirror, every other lock file of the checkout left aside.
+func TestMirrorReadsTheLockFileOfTheJobsFolderAlone(t *testing.T) {
 	pkg, other := pack(t, fixture.Message), pack(t, fixture.Reply)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg, fileName(fixture.OtherProviderVersion): other})
 	c, _, src := setup(t, r, map[string][]byte{
@@ -464,13 +502,13 @@ func TestMirrorHoldsTheProvidersOfEveryLockFile(t *testing.T) {
 		fixture.OtherProviderLockFile: lockFile(fixture.OtherProviderVersion, "zh:"+sum(other)),
 	}, registryHost())
 
-	dir, err := c.Mirror(t.Context(), src)
+	dir, err := c.Mirror(t.Context(), src, aJob())
 
 	first, firstErr := mirrored(dir, fixture.ProviderVersion)
-	second, secondErr := mirrored(dir, fixture.OtherProviderVersion)
-	// Require both versions in the mirror
-	if err != nil || firstErr != nil || secondErr != nil || !bytes.Equal(first, pkg) || !bytes.Equal(second, other) {
-		t.Errorf("Mirror = %v, packages %v and %v, want nil and both packages", err, firstErr, secondErr)
+	_, secondErr := mirrored(dir, fixture.OtherProviderVersion)
+	// Require the version of the job's folder alone in the mirror
+	if err != nil || firstErr != nil || !bytes.Equal(first, pkg) || !errors.Is(secondErr, fs.ErrNotExist) {
+		t.Errorf("Mirror = %v, packages %v and %v, want nil and the job's package alone", err, firstErr, secondErr)
 	}
 }
 
@@ -480,10 +518,119 @@ func TestMirrorReachesTheRegistryThroughTheProxyAlone(t *testing.T) {
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))})
 
-	_, err := c.Mirror(t.Context(), src)
+	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal with the registry left alone
 	if err == nil || r.answered.Load() != 0 {
 		t.Errorf("Mirror = %v, registry answered %d, want a refusal and none", err, r.answered.Load())
+	}
+}
+
+// The registry stays out of reach where the job's hosts lack it, though the proxy lets it through.
+func TestMirrorFetchesFromTheJobsHostsAlone(t *testing.T) {
+	pkg := pack(t, fixture.Message)
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+	j := aJob()
+	j.Hosts = nil
+
+	_, err := c.Mirror(t.Context(), src, j)
+
+	// Require a refusal with the registry left alone
+	if !errors.Is(err, providers.ErrOutsideTheJob) || r.answered.Load() != 0 {
+		t.Errorf("Mirror = %v, registry answered %d, want %v and none", err, r.answered.Load(), providers.ErrOutsideTheJob)
+	}
+}
+
+// A download the registry names on a host outside the job's is turned away before it is fetched.
+func TestMirrorRefusesADownloadOnAHostOutsideTheJob(t *testing.T) {
+	pkg := pack(t, fixture.Message)
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
+	r.elsewhere = true
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost(), otherHost())
+
+	_, err := c.Mirror(t.Context(), src, aJob())
+
+	// Require a refusal with the other host left alone
+	if !errors.Is(err, providers.ErrOutsideTheJob) || r.moved.Load() != 0 {
+		t.Errorf("Mirror = %v, other host answered %d, want %v and none", err, r.moved.Load(), providers.ErrOutsideTheJob)
+	}
+}
+
+// A redirect to a host outside the job's is turned away before it is followed.
+func TestMirrorRefusesARedirectToAHostOutsideTheJob(t *testing.T) {
+	pkg := pack(t, fixture.Message)
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
+	r.redirect = true
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost(), otherHost())
+
+	_, err := c.Mirror(t.Context(), src, aJob())
+
+	// Require a refusal with the other host left alone
+	if !errors.Is(err, providers.ErrOutsideTheJob) || r.moved.Load() != 0 {
+		t.Errorf("Mirror = %v, other host answered %d, want %v and none", err, r.moved.Load(), providers.ErrOutsideTheJob)
+	}
+}
+
+// A download and a registry's document each stay within their bounds, a package within 1 GiB and a document within
+// 64 KiB.
+func TestMirrorBoundsADownloadAndADocument(t *testing.T) {
+	// Require the bounds a pull request's registry meets
+	if *providers.MaxPackage != 1<<30 || *providers.MaxDocument != 64<<10 {
+		t.Errorf("bounds %d and %d, want 1 GiB and 64 KiB", *providers.MaxPackage, *providers.MaxDocument)
+	}
+}
+
+// A package larger than its bound is turned away, and nothing is shared.
+func TestMirrorRefusesAPackageLargerThanItsBound(t *testing.T) {
+	pkg := pack(t, fixture.Message)
+	bound(t, providers.MaxPackage, int64(len(pkg)-1))
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
+	c, d, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+
+	_, err := c.Mirror(t.Context(), src, aJob())
+
+	// Require a refusal that names the bound, before anything is shared
+	if !errors.Is(err, providers.ErrTooLarge) || len(d.shared) != 0 {
+		t.Errorf("Mirror = %v, shared %v, want %v and nothing shared", err, d.shared, providers.ErrTooLarge)
+	}
+}
+
+// A registry's document larger than its bound is turned away.
+func TestMirrorRefusesADocumentLargerThanItsBound(t *testing.T) {
+	pkg := pack(t, fixture.Message)
+	bound(t, providers.MaxDocument, 8)
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
+
+	_, err := c.Mirror(t.Context(), src, aJob())
+
+	// Require a refusal that names the bound
+	if !errors.Is(err, providers.ErrTooLarge) {
+		t.Errorf("Mirror = %v, want %v", err, providers.ErrTooLarge)
+	}
+}
+
+// bound sets a bound for the test, and puts it back once the test ends.
+func bound(t *testing.T, at *int64, n int64) {
+	t.Helper()
+	was := *at
+	*at = n
+	t.Cleanup(func() { *at = was })
+}
+
+// A provider address in any case lands in the mirror in lower case, the way OpenTofu reads it.
+func TestMirrorLowersTheProvidersAddress(t *testing.T) {
+	pkg := pack(t, fixture.Message)
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
+	lock := bytes.Replace(lockFile(fixture.ProviderVersion, "zh:"+sum(pkg)), []byte(source()), []byte(strings.ToUpper(source())), 1)
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lock}, registryHost())
+
+	dir, err := c.Mirror(t.Context(), src, aJob())
+
+	got, readErr := mirrored(dir, fixture.ProviderVersion)
+	// Require the package at the lower-case path
+	if err != nil || readErr != nil || !bytes.Equal(got, pkg) {
+		t.Errorf("Mirror = %v, package %v, want nil and the registry's package", err, readErr)
 	}
 }
