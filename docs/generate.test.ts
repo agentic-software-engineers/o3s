@@ -51,13 +51,33 @@ test("a property that contradicts its referenced schema stops the generator", ()
   assert.throws(run, /type/)
 })
 
-// Two different definitions that would share one anchor stop the generator.
-test("two definitions with the same anchor stop the generator", () => {
+// Two different definitions of the same name leave their links without one section to land on.
+test("two definitions of the same name fail the page check", () => {
   const file = "docs/testdata/twins.schema.json"
 
-  const run = () => section(file, "Twins")
+  const lines = section(file, "Twins")
 
-  assert.throws(run, /#item/)
+  assert.deepEqual(dangling(lines), ["item-definition", "item-definition"])
+})
+
+// A field and a definition of the same name each keep an id of their own, and links reach the definition.
+test("a field and a definition of the same name keep apart", () => {
+  const file = "docs/testdata/namesake.schema.json"
+
+  const lines = section(file, "Namesake")
+
+  assert.ok(lines.includes("## Entry [#entry-definition]"), lines.join("\n"))
+  assert.ok(lines.some((l) => l.includes("[entry](#entry-definition)")), lines.join("\n"))
+  assert.deepEqual(dangling(lines), [])
+})
+
+// A link to an id that two headings want fails the page check.
+test("a link to an id two headings want fails the page check", () => {
+  const page = ["## Entry", "", "### `entry`", "", "See [entry](#entry)."]
+
+  const missing = dangling(page)
+
+  assert.deepEqual(missing, ["entry"])
 })
 
 // A link to a definition no schema holds stops the generator.

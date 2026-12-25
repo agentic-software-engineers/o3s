@@ -1,0 +1,11 @@
+{
+  "description": "A schema with a field and a definition of the same name.",
+  "type": "object",
+  "properties": {
+    "entries": { "description": "Every entry.", "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "entry": { "description": "A field that shares its name with a definition.", "type": "string" }
+  },
+  "$defs": {
+    "entry": { "description": "An entry.", "type": "string" }
+  }
+}
