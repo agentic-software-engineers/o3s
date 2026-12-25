@@ -1,3 +1,5 @@
+//go:build !js
+
 package home_test
 
 import (
