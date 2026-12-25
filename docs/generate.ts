@@ -3,7 +3,7 @@
 // command tree in docs/commands.json, one section per command with its usage and flags. The docs site runs it before
 // copying docs/content.
 import { readFileSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 
 type Schema = {
   $ref?: string
@@ -47,6 +47,60 @@ const list = (items: string[], last: string) =>
 
 const read = (file: string): Schema => JSON.parse(readFileSync(file, "utf8"))
 
+// anchor gives the id the docs site makes of a heading's text, the way GitHub slugs one: lowercase, with punctuation
+// dropped and every space a hyphen
+const anchor = (heading: string) =>
+  heading
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replace(/ /g, "-")
+
+// explicit matches the id a heading names for itself at its end, written [#id], the way the docs site reads it
+const explicit = /\s*\[#(?<id>[^]+?)]\s*$/
+
+// dangling lists the anchors a page links to that no heading holds alone: none of its headings receives the id, or
+// more than one heading wants it. A heading wants the id it names for itself or the one its text makes, and a repeat
+// receives the first free number after the id it wants, the way the docs site numbers it.
+export function dangling(page: string[]): string[] {
+  const ids = new Set<string>()
+  const wants = new Map<string, number>()
+  const links: string[] = []
+  let fenced = false
+  // Read the headings and links of the prose, leaving code blocks aside
+  for (const line of page.join("\n").split("\n")) {
+    // Enter or leave a code block at its fence
+    if (line.startsWith("```")) {
+      fenced = !fenced
+      continue
+    }
+    // Pass over what a code block holds
+    if (fenced) continue
+    const heading = /^#{1,6} (.+)$/.exec(line)
+    // Record the id a heading wants and the one it receives
+    if (heading) {
+      const named = explicit.exec(heading[1])?.groups?.id
+      const id = named ?? anchor(heading[1].replace(/`/g, ""))
+      wants.set(id, (wants.get(id) ?? 0) + 1)
+      let unique = id
+      // Count up until the id is free, for a heading whose text makes its id
+      for (let n = 1; !named && ids.has(unique); n++) unique = `${id}-${n}`
+      ids.add(unique)
+    }
+    links.push(...[...line.matchAll(/\]\(#([^)]*)\)/g)].map((m) => m[1]))
+  }
+  return links.filter((link) => !ids.has(link) || (wants.get(link) ?? 0) > 1)
+}
+
+// write saves a page once every link in it leads to one of its headings
+function write(file: string, page: string[]) {
+  const missing = [...new Set(dangling(page))]
+  // Stop with the anchors that lead nowhere or to more than one heading
+  if (missing.length) {
+    throw new Error(`${file} links to anchors no heading holds alone: ${missing.map((a) => `#${a}`).join(", ")}`)
+  }
+  writeFileSync(file, `${page.join("\n").trimEnd()}\n`)
+}
+
 // resolve finds the schema a reference points to, in the same file or in one next to it
 function resolve(ref: string, file: string): { node: Schema; file: string } {
   const [path, pointer = ""] = ref.split("#")
@@ -54,8 +108,33 @@ function resolve(ref: string, file: string): { node: Schema; file: string } {
   const node = pointer
     .split("/")
     .filter(Boolean)
-    .reduce((n: any, key) => n[key], read(target))
+    .reduce((n: any, key) => {
+      // Stop at a step of the pointer the schema lacks
+      if (n?.[key] === undefined) throw new Error(`${target} defines no #${pointer}, which ${file} refers to`)
+      return n[key]
+    }, read(target))
   return { node, file: target }
+}
+
+// rebase rewrites the references of a schema read from one file so they point to the same targets from another
+function rebase(node: any, from: string, to: string): any {
+  // Keep a schema read from the same file as it stands
+  if (from === to) return node
+  // Rewrite every entry of a list
+  if (Array.isArray(node)) return node.map((n) => rebase(n, from, to))
+  // Keep a plain value as it is
+  if (typeof node !== "object" || node === null) return node
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => {
+      // Point a reference at its target as seen from the other file
+      if (key === "$ref" && typeof value === "string") {
+        const [path, pointer = ""] = value.split("#")
+        const target = path ? join(dirname(from), path) : from
+        return [key, `${target === to ? "" : relative(dirname(to), target)}#${pointer}`]
+      }
+      return [key, rebase(value, from, to)]
+    }),
+  )
 }
 
 // merge folds a referenced schema into the node that refers to it, the node's own keywords taking precedence
@@ -63,7 +142,7 @@ function merge(node: Schema, file: string): Schema {
   // Keep a node that refers to nothing as it stands
   if (!node.$ref) return node
   const { node: base, file: baseFile } = resolve(node.$ref, file)
-  const resolved = merge(base, baseFile)
+  const resolved = merge(rebase(base, baseFile, file), file)
   return {
     ...resolved,
     ...node,
@@ -72,16 +151,31 @@ function merge(node: Schema, file: string): Schema {
   }
 }
 
-// named gives the definition an array's items stand for as a whole, which gets a section of its own
+// named gives the reference to the definition an array's items stand for as a whole, which gets a section of its own
 const named = (node?: Schema) =>
-  node?.$ref?.startsWith("#/$defs/") && Object.keys(node).length === 1 ? node.$ref.slice("#/$defs/".length) : undefined
+  node?.$ref && /#\/\$defs\/[^/]+$/.test(node.$ref) && Object.keys(node).length === 1 ? node.$ref : undefined
 
-// type names the JSON type of a value
-function type(node: Schema): string {
+// definition gives the name of the definition a reference points to
+const definition = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1)
+
+// place gives the heading of the section a definition's reference leads to, its name capitalized, and the id it
+// names for itself, which links to it take and no field heading makes
+function place(ref: string): { heading: string; anchor: string } {
+  const def = definition(ref)
+  return { heading: `${def.charAt(0).toUpperCase()}${def.slice(1)}`, anchor: anchor(`${def} definition`) }
+}
+
+// type names the JSON type of a value, linking a named definition to its section and noting its reference in links
+function type(node: Schema, links: Set<string>): string {
   // Describe an array by what it holds
   if (node.type === "array") {
-    const def = named(node.items)
-    return def ? `array of [${def}](#${def})` : `array of ${type(node.items ?? {})}`
+    const ref = named(node.items)
+    // Link the definition the items stand for, which then needs a section of its own
+    if (ref) {
+      links.add(ref)
+      return `array of [${definition(ref)}](#${place(ref).anchor})`
+    }
+    return `array of ${type(node.items ?? {}, links)}`
   }
   return node.type ?? (node.enum ? typeof node.enum[0] : "")
 }
@@ -115,63 +209,83 @@ function limits(node: Schema, each = ""): Rules {
   return own
 }
 
-// fields writes a section for every property of an object and of the objects inside it, each under its path
-function fields(object: Schema, file: string, path = ""): string[] {
+// facts writes the table of what a value is and may be, with extra rows after its limits, followed by every pattern
+// whole in a block of its own, named by what it asks of the value, after a block of the values it takes or, for a
+// pattern the value stays apart from, the values it refuses
+function facts(node: Schema, links: Set<string>, head: string[][] = [], tail: string[][] = []): string[] {
+  const { rows, patterns } = limits(node)
+  const lines = ["", table(["Name", "Value"], [["Type", type(node, links)], ...head, ...rows, ...tail])]
+  // Show each pattern beside its examples
+  for (const [label, pattern, examples] of patterns) {
+    const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
+    lines.push("", `${kind}:`, "", "```text", ...examples, "```", "", `${label}:`, "", "```text", pattern, "```")
+  }
+  return lines
+}
+
+// fields writes a section for every property of an object and of the objects inside it, each under its path, and
+// notes in links every definition the sections link to
+function fields(object: Schema, file: string, links: Set<string>, path = ""): string[] {
   const node = merge(object, file)
   const required = new Set(node.required ?? [])
   const apart = node.not?.required ?? []
   const lines: string[] = []
   // Describe every property, then the ones nested in it
   for (const [name, raw] of Object.entries(node.properties ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    // Pass over a property the schema rules out, which takes no value to describe
+    if (typeof raw !== "object") continue
     const prop = merge(raw, file)
     const at = path ? `${path}.${name}` : name
-    const { rows, patterns } = limits(prop)
     const needs = node.dependentRequired?.[name] ?? []
     const others = apart.includes(name) ? apart.filter((n) => n !== name) : []
-    const facts = table(
-      ["Name", "Value"],
-      [
-        ["Type", type(prop)],
-        ...(required.has(name) ? [["Required", "yes"]] : []),
-        ...rows,
-        ...(needs.length ? [["Needs", list(needs.map(code), "and")]] : []),
-        ...(others.length ? [["Never with", list(others.map(code), "or")]] : []),
-      ],
+    lines.push(
+      "",
+      `### ${code(at)}`,
+      "",
+      text(prop.description),
+      ...facts(
+        prop,
+        links,
+        required.has(name) ? [["Required", "yes"]] : [],
+        [
+          ...(needs.length ? [["Needs", list(needs.map(code), "and")]] : []),
+          ...(others.length ? [["Never with", list(others.map(code), "or")]] : []),
+        ],
+      ),
     )
-    lines.push("", `### ${code(at)}`, "", text(prop.description), "", facts)
-    // Show every pattern whole in a block of its own, named by what it asks of the value, after a block of the values
-    // it takes or, for a pattern the value stays apart from, the values it refuses
-    for (const [label, pattern, examples] of patterns) {
-      const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
-      lines.push("", `${kind}:`, "", "```text", ...examples, "```", "", `${label}:`, "", "```text", pattern, "```")
-    }
     // Open the object the property holds
-    if (prop.type === "object") lines.push(...fields(prop, file, at))
+    if (prop.type === "object") lines.push(...fields(prop, file, links, at))
     // Open the objects an array holds, unless they make a definition of their own
-    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, `${at}[]`))
+    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, links, `${at}[]`))
   }
   return lines
 }
 
 // section writes one schema under its heading with any lines that lead into its fields, followed by a section for
-// every definition its arrays name
-function section(file: string, title: string, lead: string[] = []): string[] {
+// every definition a link targets, at any depth, in the order of their names
+export function section(file: string, heading: string, lead: string[] = []): string[] {
   const schema = read(file)
-  const defs = new Set(
-    Object.values(schema.properties ?? {})
-      .map((p) => named(p.items))
-      .filter((d) => d !== undefined),
-  )
-  const lines = [`## ${title}`, "", text(schema.description), "", ...lead, ...fields(schema, file)]
-  // Give every named definition its own heading to link to
-  for (const def of [...defs].sort()) {
-    const node = schema.$defs?.[def] ?? {}
-    lines.push("", `## ${def.charAt(0).toUpperCase()}${def.slice(1)}`, "", text(node.description), ...fields(node, file))
+  const links = new Set<string>()
+  const lines = [`## ${heading}`, "", text(schema.description), "", ...lead, ...fields(schema, file, links)]
+  const defs = new Map<string, string[]>()
+  // Write each linked definition once from the file its reference leads to, taking in the definitions its own
+  // sections link to
+  for (let ref = [...links][0]; ref !== undefined; ref = [...links].find((r) => !defs.has(r))) {
+    const { node: found, file: at } = resolve(ref, file)
+    const { heading: title, anchor: id } = place(ref)
+    const raw = rebase(found, at, file)
+    const node = merge(raw, file)
+    const body = node.type === "object" ? fields(raw, file, links) : facts(node, links)
+    defs.set(ref, ["", `## ${title} [#${id}]`, "", text(node.description), ...body])
   }
+  // Give every linked definition its own heading to link to, in the order of their names
+  const order = [...defs.keys()].sort((a, b) => (definition(a) < definition(b) ? -1 : 1))
+  for (const ref of order) lines.push(...defs.get(ref)!)
   return lines
 }
 
-const page = [
+// configurationPage writes the Configuration page from both schemas
+const configurationPage = () => [
   "---",
   "title: Configuration",
   "description: The rules of your cage, from hosts to secrets.",
@@ -183,8 +297,6 @@ const page = [
   "",
   ...section(feature, "Feature metadata"),
 ]
-
-writeFileSync(out, `${page.join("\n").trimEnd()}\n`)
 
 type Flag = { name: string; shorthand?: string; type: string; default?: string; usage: string; global?: boolean }
 type Command = { usage: string; short: string; flags?: Flag[] }
@@ -199,8 +311,8 @@ function flag(f: Flag): string {
   return [`- ${names} (${f.type}): ${text(f.usage)}.`, ...facts].join(" ")
 }
 
-const tree: Record<string, Command> = JSON.parse(readFileSync(commands, "utf8")).commands
-const commandsPage = [
+// commandsPage writes the Commands page from the command tree
+const commandsPage = (tree: Record<string, Command> = JSON.parse(readFileSync(commands, "utf8")).commands) => [
   "---",
   "title: Commands",
   "description: Every o3s command with its flags.",
@@ -221,4 +333,8 @@ const commandsPage = [
   ]),
 ]
 
-writeFileSync(commandsOut, `${commandsPage.join("\n").trimEnd()}\n`)
+// Write both pages when run as the generator, leaving an import by its tests free of side effects
+if (import.meta.main) {
+  write(out, configurationPage())
+  write(commandsOut, commandsPage())
+}
