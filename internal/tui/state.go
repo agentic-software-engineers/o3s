@@ -87,17 +87,17 @@ func stateView(w status.Word) string {
 	return l.color.Render(l.symbol + " " + string(w))
 }
 
-// loads reports whether a question shows something loading, beside an option, in a column or as a fact.
+// loads reports whether a question shows something loading, in a column or as a fact.
 func loads(q menu.Question) bool {
 	options := slices.Clone(q.Options)
 	// Take the options of every tab
 	for _, t := range q.Tabs {
 		options = append(options, t.Options...)
 	}
-	// Look at every option and its columns
+	// Look at every option's columns
 	for _, o := range options {
-		// Report an option or a column that loads
-		if o.State == status.Loading || slices.ContainsFunc(o.Columns, func(c menu.Cell) bool { return c.State == status.Loading }) {
+		// Report a column that loads
+		if slices.ContainsFunc(o.Columns, func(c menu.Cell) bool { return c.State == status.Loading }) {
 			return true
 		}
 	}

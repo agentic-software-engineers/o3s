@@ -100,23 +100,56 @@ func (ds dialogs) check(t *testing.T, h Home) {
 	}
 }
 
-// The main menu of a home offers every group, each noting what it holds.
-func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
+// The main menu of a home offers every group by its name, each describing what it is in words free of counts and states.
+func TestTheMainMenuDescribesEachGroup(t *testing.T) {
 	q, _ := Next(aHome, nil)
 
 	want := []Option{
-		{Value: "approval", Note: "what waits for your answer · 0 pending"},
-		{Value: "cage", Note: "VM, stack and cage", State: status.Running},
-		{Value: "feature", Note: "tools in the cage · 0 installed"},
-		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
-		{Value: "job", Note: "work the host runs for the cage · 0"},
-		{Value: "project", Note: "repositories in the workspace · 1"},
-		{Value: "secret", Note: "values the proxy injects · 1 set · 1 waiting"},
-		{Value: "update", Note: "the cli, the stack and the features"},
+		{Value: "approval", Detail: "what waits for your answer"},
+		{Value: "cage", Detail: "VM, stack and cage"},
+		{Value: "feature", Detail: "tools in the cage"},
+		{Value: "firewall", Detail: "hosts the cage reaches"},
+		{Value: "job", Detail: "work the host runs for the cage"},
+		{Value: "project", Detail: "repositories in the workspace"},
+		{Value: "secret", Detail: "values the proxy injects"},
+		{Value: "update", Detail: "the cli, the stack and the features"},
 	}
 	// Report entries that differ
 	if diff := cmp.Diff(want, q.Options); diff != "" {
 		t.Errorf("main menu (-want +got):\n%s", diff)
+	}
+}
+
+// The duration choice describes each time it offers, and the way to type another.
+func TestTheDurationChoiceDescribesEachTime(t *testing.T) {
+	q, _ := forQuestion(true, nil)(aHome, Answers{})
+
+	want := []Option{
+		{Value: always, Label: "For good", Detail: "stays open until you remove it"},
+		{Value: "1h", Label: "1 hour", Detail: "closes on its own in an hour"},
+		{Value: "8h", Label: "8 hours", Detail: "closes on its own in 8 hours"},
+		{Value: "24h", Label: "1 day", Detail: "closes on its own in a day"},
+		{Value: typed, Label: "Type a duration…", Detail: "e.g. 90m or 2h30m"},
+	}
+	// Report options that differ
+	if diff := cmp.Diff(want, q.Options); diff != "" {
+		t.Errorf("durations (-want +got):\n%s", diff)
+	}
+}
+
+// The secret choice describes the empty choice and the new secret, and shows each known secret's state in its column.
+func TestTheSecretChoiceShowsEachSecretsState(t *testing.T) {
+	q, _ := secretQuestion(true, nil)(aHome, Answers{})
+
+	want := []Option{
+		{Value: none, Label: "None", Detail: "requests go as they are"},
+		{Value: fixture.Secret, Columns: []Cell{{State: status.Waiting}}},
+		{Value: fixture.OtherSecret, Columns: []Cell{{State: status.Set}}},
+		{Value: fresh, Label: "New secret…", Detail: "name one and set its value"},
+	}
+	// Report options that differ
+	if diff := cmp.Diff(want, q.Options); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
 	}
 }
 
@@ -950,10 +983,6 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	// Require every group but init
 	if want := []string{"approval", "cage", "feature", "firewall", "job", "project", "secret", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
-	}
-	// Require the cage's row to carry the VM's state
-	if q.Options[1].State != status.Running {
-		t.Errorf("cage state = %q", q.Options[1].State)
 	}
 	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	// Require the removal to name the VM's disks and the home's files

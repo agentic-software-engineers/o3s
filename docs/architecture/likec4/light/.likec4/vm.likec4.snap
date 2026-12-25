@@ -5,7 +5,7 @@
   "_stage": "layouted",
   "sourcePath": "model.c4",
   "description": null,
-  "title": "Deployment diagram for VM home",
+  "title": "Deployment: VM home",
   "id": "vm",
   "autoLayout": {
     "direction": "TB"
