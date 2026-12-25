@@ -6,13 +6,13 @@ import (
 	"crypto/x509"
 	"log/slog"
 	"net"
-	"os"
 
 	"golang.org/x/sync/errgroup"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dns"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -42,6 +42,9 @@ type Options struct {
 	Upstream dns.Upstream
 	// Dial reaches an address the proxy checked, and a plain dialer does where it is empty.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// Job makes the handler of the cage's job calls from the handler of the cage's own proxy, which reaches the hosts the
+	// home lists for the cage, and the cage's job calls go unserved while it is empty.
+	Job func(proxy relay.Handler) relay.Handler
 	// Listening hears once every socket of the cage and of the builds listens, where the options name it.
 	Listening func()
 }
@@ -60,17 +63,21 @@ func Serve(ctx context.Context, o Options) error {
 	live, rec := o.Live, o.Audit
 	rec.Start()
 	defer rec.Stop()
-	ca, err := loadCA(o.CA)
+	ca, err := host.LoadCA(o.CA)
 	// Carry every host sealed while the CA fails to read
 	if err != nil {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
-	run, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
+	run, runProxy, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
 	defer closeRun()
+	// Serve the cage's job calls beside its proxy where the options name a handler
+	if o.Job != nil {
+		_ = run.Handle(relay.Job, o.Job(runProxy))
+	}
 	relays := []*relay.Relay{run}
 	// Serve the builds on a transport of their own where the options name one
 	if o.Build != nil {
-		build, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
+		build, _, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS)
 		defer closeBuild()
 		relays = append(relays, build)
 	}
@@ -99,8 +106,8 @@ func Serve(ctx context.Context, o Options) error {
 }
 
 // phase makes one phase's proxy and DNS behind a relay of their own, recording their decisions on the phase's trail,
-// and hands back the relay with what closes the proxy once the relay is done.
-func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, func()) {
+// and hands back the relay, the proxy's handler, and what closes the proxy once the relay is done.
+func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service) (*relay.Relay, relay.Handler, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
 		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets,
@@ -109,20 +116,5 @@ func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t re
 	r := relay.New(t)
 	_ = r.Handle(proxyService, p.Handle)
 	_ = r.Handle(dnsService, d.Handle)
-	return r, func() { _ = p.Close() }
-}
-
-// loadCA reads the CA's key pair from its file.
-func loadCA(path string) (*tls.Certificate, error) {
-	data, err := os.ReadFile(path)
-	// Hand back a file that fails to read
-	if err != nil {
-		return nil, err
-	}
-	ca, err := tls.X509KeyPair(data, data)
-	// Hand back a key pair that fails to load
-	if err != nil {
-		return nil, err
-	}
-	return &ca, nil
+	return r, p.Handle, func() { _ = p.Close() }
 }

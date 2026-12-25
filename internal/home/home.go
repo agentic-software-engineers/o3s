@@ -180,24 +180,36 @@ func Seed(dir string) ([]string, error) {
 // pinned writes the cage at the version and digest the binary carries, and tags the cage's tools with the binary's
 // release and the digests it carries. Any other build keeps the latest of each.
 func pinned(compose []byte) []byte {
-	// Keep latest for a build that lacks a release
-	if !release.IsRelease(Version) {
-		return compose
-	}
-	// Pin the cage at its own version where the binary carries one
-	if Cage.Set() {
-		compose = bytes.ReplaceAll(compose, []byte(release.CageImage+":latest"), []byte(Cage.Ref()))
-	}
-	// Tag every tool with the release, and pin it where the binary carries its digest
-	for _, image := range tools {
-		ref := image + ":" + Version
-		// Pin the image to the digest the release built
-		if d := Digests[image]; digest.MatchString(d) {
-			ref += "@" + d
-		}
-		compose = bytes.ReplaceAll(compose, []byte(image+":latest"), []byte(ref))
+	// Name every image by its ref
+	for _, image := range append([]string{release.CageImage}, tools...) {
+		compose = bytes.ReplaceAll(compose, []byte(image+":latest"), []byte(ImageRef(image)))
 	}
 	return compose
+}
+
+// ImageRef is the ref the stack names an image by: the cage at the version and digest the binary carries, and a tool
+// at the binary's release with the digest it built. A build outside every release, or a cage awaiting its first pin,
+// keeps the latest.
+func ImageRef(image string) string {
+	latest := image + ":latest"
+	// Keep latest for a build that lacks a release
+	if !release.IsRelease(Version) {
+		return latest
+	}
+	// Pin the cage at its own version where the binary carries one
+	if image == release.CageImage {
+		// Keep the latest cage while the binary carries no pin
+		if !Cage.Set() {
+			return latest
+		}
+		return Cage.Ref()
+	}
+	ref := image + ":" + Version
+	// Pin the image to the digest the release built
+	if d := Digests[image]; digest.MatchString(d) {
+		ref += "@" + d
+	}
+	return ref
 }
 
 // digest matches a well-formed image digest.
