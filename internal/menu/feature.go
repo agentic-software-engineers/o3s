@@ -64,15 +64,16 @@ func offers(h Home) ([]Option, bool) {
 	return out, loading
 }
 
-// offerRows shows a store's features by their id, with what they do and the store, each installed one noted.
+// offerRows shows a store's features by their id, with what they do and the store, each installed one marked in a
+// column.
 func offerRows(h Home, store string, catalog []Offer) []Option {
 	out := make([]Option, 0, len(catalog))
 	// Show every feature of the store
 	for _, f := range catalog {
 		o := Option{Value: store + "/" + f.ID, Label: f.ID, Detail: words.Or(f.Description, f.Name), Columns: []Cell{{Value: path.Base(path.Dir(store))}}}
-		// Mark a feature the cage installs already
+		// Mark a feature the cage installs already in a column of its own
 		if slices.Contains(packages(h), o.Value) {
-			o.State = status.Installed
+			o.Columns = append(o.Columns, Cell{State: status.Installed})
 		}
 		out = append(out, o)
 	}

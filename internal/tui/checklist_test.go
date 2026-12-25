@@ -86,7 +86,7 @@ func TestChecklistBreaksANeedsWordsUnderThem(t *testing.T) {
 }
 
 // A checklist taller than its room keeps the option under the cursor in view with all of its needs, and leaves out the
-// line below the list first.
+// line that says what it is where the option and its needs fill the room.
 func TestChecklistKeepsTheFocusedNeedsInView(t *testing.T) {
 	f, _ := press(newChecklist(places), down)
 

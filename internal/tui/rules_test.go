@@ -125,7 +125,7 @@ func descriptionBreaks(m model, _ []string) []string {
 }
 
 // contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
-// the highlighted option anywhere but directly under its row.
+// the highlighted option anywhere but directly under its row, where the list keeps it in its room.
 func contentBreaks(m model, lines []string) []string {
 	l, isList := listed(m)
 	// Leave out every screen but a list
@@ -135,23 +135,35 @@ func contentBreaks(m model, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
 	current, highlighted := l.highlighted()
+	rows := rowTexts(lines)
 	// Check the row of every option in view
 	for _, o := range l.shown() {
-		at := rowOf(lines, o)
+		at := rowOf(rows, o)
 		// Leave out an option outside the window
 		if at < 0 {
 			continue
 		}
 		// Note words beside the option
-		if aside := beside(lines[at], o); aside != "" {
+		if aside := beside(rows[at], o); aside != "" {
 			out = append(out, "side note "+aside+": "+trail)
 		}
-		// Note a highlighted option whose detail stands elsewhere than directly under its row
-		if highlighted && o.Value == current.Value && o.Detail != "" && !under(lines, at, o.Detail) {
+		// Note a highlighted option whose detail shows elsewhere than directly under its row, which a list that fills
+		// its room leaves out first
+		if highlighted && o.Value == current.Value && o.Detail != "" && !under(lines, at, o.Detail) && !dropped(m, lines, o.Detail) {
 			out = append(out, "detail away from its row: "+trail)
 		}
 	}
 	return out
+}
+
+// dropped reports whether a list left a detail out for room: the detail shows nowhere and the field fills its room.
+func dropped(m model, lines []string, detail string) bool {
+	return !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == detail }) && full(m)
+}
+
+// full reports whether the field takes every line of its room.
+func full(m model) bool {
+	return strings.Count(m.fieldView(), "\n")+1 >= m.fieldRoom()
 }
 
 // listed is the list a screen picks from, and whether it shows one.
@@ -165,34 +177,49 @@ func listed(m model) (list, bool) {
 	case view:
 		_, l := f.current()
 		return *l, true
+	case checklist:
+		return f.list, true
 	}
 	return list{}, false
 }
 
 // rowLead is what a row starts with before its label: the pointer or its room, a number, and a mark.
-var rowLead = `^(?:❯ |↕ |  )(?:[1-9]\. )?(?:\[[ x]\] )?`
+var rowLead = regexp.MustCompile(`^(?:❯ |↕ |  )(?:[1-9]\. )?(?:\[[ x]\] )?`)
 
-// rowOf is the line an option's row stands on, the last one that starts with its label, and -1 where none does.
-func rowOf(lines []string, o menu.Option) int {
-	row := regexp.MustCompile(rowLead + regexp.QuoteMeta(o.Shown()) + `(?:\s|…|$)`)
+// rowTexts are the lines past the lead a row starts with, and empty for a line without one.
+func rowTexts(lines []string) []string {
+	out := make([]string, len(lines))
+	// Take every line past its lead
+	for i, l := range lines {
+		// Keep the text of a line a row may stand on
+		if lead := rowLead.FindString(l); lead != "" {
+			out[i] = l[len(lead):]
+		}
+	}
+	return out
+}
+
+// rowOf is the line an option's row stands on, the last one that starts with its whole label, and -1 where none does.
+func rowOf(rows []string, o menu.Option) int {
+	label := o.Shown()
 	// Look from the bottom, where the list stands below the lines above it
-	for i := len(lines) - 1; i >= 0; i-- {
-		// Take the line that starts with the option's label
-		if row.MatchString(lines[i]) {
+	for i, r := range slices.Backward(rows) {
+		rest, found := strings.CutPrefix(r, label)
+		// Take the line that starts with the whole label
+		if found && (rest == "" || strings.HasPrefix(rest, "  ") || strings.HasPrefix(rest, "…")) {
 			return i
 		}
 	}
 	return -1
 }
 
-// beside is what a row shows past its lead, label, badge, tag and columns, and empty for a row cut at the edge.
-func beside(line string, o menu.Option) string {
+// beside is what a row shows past its label, badge, tag and columns, and empty for a row cut at the edge.
+func beside(row string, o menu.Option) string {
 	// Leave out a row cut at the edge, whose last words are gone
-	if strings.HasSuffix(line, "…") {
+	if strings.HasSuffix(row, "…") {
 		return ""
 	}
-	rest := regexp.MustCompile(rowLead).ReplaceAllString(line, "")
-	parts := []string{o.Shown(), " " + o.Badge + " ", o.Tag}
+	parts := []string{o.Shown(), o.Badge, o.Tag}
 	// Take the drawn value of every column
 	for _, c := range o.Columns {
 		parts = append(parts, stripped(cellView(c)))
@@ -201,10 +228,10 @@ func beside(line string, o menu.Option) string {
 	for _, p := range parts {
 		// Leave out an absent part
 		if strings.TrimSpace(p) != "" {
-			rest = strings.Replace(rest, p, "", 1)
+			row = strings.Replace(row, p, "", 1)
 		}
 	}
-	return strings.TrimSpace(rest)
+	return strings.TrimSpace(row)
 }
 
 // under reports whether the line below a row is the detail, indented past the pointer and cut at the edge where it
