@@ -121,3 +121,19 @@ func TestRemoveTakesTheUserOffBothPhases(t *testing.T) {
 		t.Errorf("Remove() = %v, %v, hosts (-want +got):\n%s", left, err, diff)
 	}
 }
+
+// The secrets a phase binds are every one its hosts bind, each once and sorted, apart from the other phase's.
+func TestBoundSecretsListsThePhasesSecretsOnce(t *testing.T) {
+	c := config.New()
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.OtherSecret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.OtherSecret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.ThirdHost, Secrets: []config.Binding{{Name: fixture.Secret}, {Name: fixture.OtherSecret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.NewSecret}}, Phase: config.Build})
+
+	got := c.BoundSecrets(config.Run)
+
+	// Require the run's secrets, each once and sorted
+	if diff := cmp.Diff([]string{fixture.Secret, fixture.OtherSecret}, got); diff != "" {
+		t.Errorf("BoundSecrets(run) (-want +got):\n%s", diff)
+	}
+}
