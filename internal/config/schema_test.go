@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/schematest"
 )
 
@@ -500,6 +503,40 @@ func TestTheSchemaAgreesOnJobs(t *testing.T) {
 			// Require both to agree on the job
 			if (o3sErr == nil) != (schemaErr == nil) {
 				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
+// The schema and the project parser take exactly the same projects, so the shape of a job's project has one rule.
+func TestTheSchemaAndTheParserAgreeOnProjects(t *testing.T) {
+	schema := theShippedSchema(t)
+	owner, name := path.Dir(fixture.Repo), path.Base(fixture.Repo)
+	projects := map[string]string{
+		"project":                     fixture.Project,
+		"project with a subgroup":     fixture.Project + "/" + name,
+		"host with an underscore":     "_" + fixture.Project,
+		"host with a leading dot":     "." + fixture.Project,
+		"host with an empty label":    strings.Replace(fixture.Project, ".", "..", 1),
+		"host with a closing dot":     fixture.Host + "./" + fixture.Repo,
+		"name with a clone's suffix":  fixture.ClonedProject,
+		"path that climbs out":        fixture.EscapingProject,
+		"name that starts with a dot": fixture.Host + "/" + owner + "/." + name,
+	}
+	// Hand each project to the schema and to the parser
+	for label, p := range projects {
+		t.Run(label, func(t *testing.T) {
+			j := aJob()
+			j.Project = p
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{}, "jobs": []any{j}})
+			r, parseErr := project.Parse(p)
+
+			schemaErr := check(t, schema, data)
+
+			parsed := parseErr == nil && r.Short() == p
+			// Require both to agree on the project
+			if parsed != (schemaErr == nil) {
+				t.Errorf("project %q: parser takes it %v, schema says %v", p, parsed, schemaErr)
 			}
 		})
 	}
