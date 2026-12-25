@@ -135,6 +135,7 @@ type runner struct {
 	applyErr error
 	returns  []job.Return
 	dir      string
+	burst    []string
 }
 
 // Plan writes the plan's line and keeps a plan file under the fixture's hash.
@@ -143,6 +144,10 @@ func (r *runner) Plan(_ context.Context, _ config.Job, src job.Source, log io.Wr
 	defer r.mu.Unlock()
 	r.phases = append(r.phases, config.PlanPhase)
 	_, _ = io.WriteString(log, "planned\n")
+	// Write each line of the burst on its own, as a job that prints fast does
+	for _, line := range r.burst {
+		_, _ = io.WriteString(log, line)
+	}
 	path := filepath.Join(r.dir, "example.plan")
 	_ = os.WriteFile(path, []byte(fixture.PlanHash), 0o600)
 	return job.Plan{Path: path, Hash: fixture.PlanHash, Source: src}, r.planErr
@@ -185,6 +190,37 @@ type world struct {
 	asker  *asker
 	events bytes.Buffer
 	bounds jobcall.Bounds
+	notes  notes
+}
+
+// notes keeps the host's notes on its calls.
+type notes struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+// Write keeps a note.
+func (n *notes) Write(p []byte) (int, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.buf.Write(p)
+}
+
+// String is every note so far.
+func (n *notes) String() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.buf.String()
+}
+
+// aBurst is a log of many more lines than the host's frames queue, each written on its own.
+func aBurst() []string {
+	lines := make([]string, 4096)
+	// Name each line by its place
+	for i := range lines {
+		lines[i] = fmt.Sprintf("%s %d\n", fixture.PlanStep, i)
+	}
+	return lines
 }
 
 // aWorld makes a host whose home holds the jobs, whose origin serves the fixture's commit on main and on a pull request,
@@ -593,7 +629,7 @@ func (w *world) served(t *testing.T, a approval.Asker, stall time.Duration) func
 		Asker:  a,
 		Answer: time.Minute,
 		Stall:  stall,
-		Log:    slog.New(slog.DiscardHandler),
+		Log:    slog.New(slog.NewTextHandler(&w.notes, nil)),
 	})
 	return func() (net.Conn, <-chan struct{}) {
 		host, cage := net.Pipe()
@@ -662,16 +698,35 @@ func TestASecondCallForARunningJobIsTurnedAway(t *testing.T) {
 // A cage that stops reading ends the call once a frame waits past its stall, instead of holding the job.
 func TestACageThatStopsReadingEndsTheCall(t *testing.T) {
 	w := aWorld(t, aJob())
+	w.runner.burst = aBurst()
 	open := w.served(t, &asker{}, 50*time.Millisecond)
 	c, done := open()
 
 	asking(t, c, fixture.Job)
 
-	// Require the call to end while the cage reads nothing
+	// Require the call to end while the cage reads nothing, for the stall
 	select {
 	case <-done:
+		// Report a call that ended for another reason
+		if !strings.Contains(w.notes.String(), jobcall.ErrStalled.Error()) {
+			t.Errorf("notes = %q, want %v", w.notes.String(), jobcall.ErrStalled)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the call keeps waiting for a cage that stopped reading")
+	}
+}
+
+// A job that prints a burst of lines, far more than the host queues as frames, reaches a cage that keeps reading whole.
+func TestABurstOfLogReachesAReadingCageWhole(t *testing.T) {
+	w := aWorld(t, aJob())
+	w.runner.burst = aBurst()
+
+	got := w.call(t, fixture.Job, fixture.Commit, []byte(fixture.Commit))
+
+	want := "planned\n" + strings.Join(w.runner.burst, "") + "applied\n"
+	// Require every line in its order, with the call ended well
+	if got.err != nil || got.log != want {
+		t.Errorf("Call() = %v with %d bytes of log, want %d bytes", got.err, len(got.log), len(want))
 	}
 }
 
