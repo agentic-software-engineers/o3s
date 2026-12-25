@@ -26,7 +26,7 @@ var requests = map[string]approval.Request{
 	"window":  {Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour},
 	"signing": {Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour},
 	"job": {
-		Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Policy: json.RawMessage(`{"name":"` + fixture.Job + `"}`), Commit: fixture.Commit, PlanHash: fixture.PlanHash},
+		Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Project: fixture.GitHost + "/" + fixture.Repo, Policy: json.RawMessage(`{"name":"` + fixture.Job + `"}`), Commit: fixture.Commit, PlanHash: fixture.PlanHash},
 		For: 10 * time.Minute,
 	},
 }

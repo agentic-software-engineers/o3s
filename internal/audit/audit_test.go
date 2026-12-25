@@ -71,7 +71,7 @@ func aRecorder(ocsf bool) (*audit.Recorder, *rendered) {
 
 // aRun is the fixture's job in a phase, at its commit and plan.
 func aRun(phase string) audit.JobRun {
-	return audit.JobRun{ID: fixture.JobRunID, Job: fixture.Job, Phase: phase, Commit: fixture.Commit, PlanHash: fixture.PlanHash}
+	return audit.JobRun{ID: fixture.JobRunID, Job: fixture.Job, Phase: phase, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit, PlanHash: fixture.PlanHash}
 }
 
 // decisions are the decisions o3s records, one for every class and case.
@@ -85,11 +85,11 @@ var decisions = map[string]func(r *audit.Recorder){
 		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"approval of a job denied": func(r *audit.Recorder) {
-		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
+		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied, By: approval.ByTimeout})
 	},
 	"approval of a job's policy allowed": func(r *audit.Recorder) {
-		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPolicy, Commit: fixture.Commit}, For: time.Hour}
+		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPolicy, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"build query allowed": func(r *audit.Recorder) {

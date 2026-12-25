@@ -26,7 +26,7 @@ func aSigningWindow() approval.Request {
 // aJob asks to apply the fixture's job's plan at its commit for an hour.
 func aJob() approval.Request {
 	policy := json.RawMessage(`{"name":"` + fixture.Job + `"}`)
-	return approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
+	return approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Project: fixture.GitHost + "/" + fixture.Repo, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
 }
 
 // aJobPolicy asks to plan the fixture's job at its commit for an hour, before any plan exists.
@@ -73,6 +73,8 @@ func TestValidateTakesWholeRequestsAlone(t *testing.T) {
 	policyWithPlan.Job.PlanHash = fixture.PlanHash
 	noStep := aJob()
 	noStep.Job.Step = ""
+	noProject := aJob()
+	noProject.Job.Project = ""
 	otherStep := aJob()
 	otherStep.Job.Step = "apply"
 	noSpan := aJob()
@@ -92,6 +94,7 @@ func TestValidateTakesWholeRequestsAlone(t *testing.T) {
 		"a job without a plan":               {noPlan, false},
 		"a job's policy with a plan":         {policyWithPlan, false},
 		"a job without a step":               {noStep, false},
+		"a job without a project":            {noProject, false},
 		"a job at another step":              {otherStep, false},
 		"a job without a span":               {noSpan, false},
 	}

@@ -536,3 +536,132 @@ func eventSummary(line string) string {
 	}
 	return out
 }
+
+// waiting asks like asker does, but holds each ask until its context ends, telling the test once it is asked and
+// keeping the context's end.
+type waiting struct {
+	asked chan struct{}
+	ended chan error
+}
+
+// Ask tells the test, waits for the context's end, and keeps it.
+func (w *waiting) Ask(ctx context.Context, r approval.Request, _ time.Duration) (approval.Entry, error) {
+	w.asked <- struct{}{}
+	<-ctx.Done()
+	w.ended <- ctx.Err()
+	return approval.Entry{Request: r, State: status.Denied, By: approval.ByCancel}, ctx.Err()
+}
+
+// served runs a server for the world with the asker until the test ends, and hands back what opens a call to it.
+func (w *world) served(t *testing.T, a approval.Asker, stall time.Duration) func() (net.Conn, <-chan struct{}) {
+	t.Helper()
+	s := jobcall.New(jobcall.Options{
+		Home:   w.home,
+		Copies: t.TempDir(),
+		Repos:  w.repos,
+		Runner: func(audit.Trail) jobcall.Runner { return w.runner },
+		Asker:  a,
+		Answer: time.Minute,
+		Stall:  stall,
+		Log:    slog.New(slog.DiscardHandler),
+	})
+	return func() (net.Conn, <-chan struct{}) {
+		host, cage := net.Pipe()
+		done := make(chan struct{})
+		go func() {
+			s.Handle(t.Context(), host)
+			close(done)
+		}()
+		t.Cleanup(func() { _ = cage.Close() })
+		return cage, done
+	}
+}
+
+// asking sends the ask for the job at the fixture's commit with its bundle, as the cage does, and reads nothing back.
+func asking(t *testing.T, c net.Conn, name string) {
+	t.Helper()
+	bundle := []byte(fixture.Commit)
+	_ = json.NewEncoder(c).Encode(jobcall.Ask{Job: name, Project: aProject, Commit: fixture.Commit, Size: int64(len(bundle))})
+	_, _ = c.Write(bundle)
+}
+
+// A cage that hangs up while an approval waits cancels the approval.
+func TestACageThatHangsUpCancelsTheApproval(t *testing.T) {
+	w := aWorld(t, aJob())
+	a := &waiting{asked: make(chan struct{}, 1), ended: make(chan error, 1)}
+	open := w.served(t, a, time.Minute)
+	c, done := open()
+	go asking(t, c, fixture.Job)
+	<-a.asked
+
+	_ = c.Close()
+
+	// Require the approval's wait to end with the call, and the call to end
+	select {
+	case err := <-a.ended:
+		<-done
+		// Report a wait that ended for another reason
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("approval ended with %v, want it canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the approval keeps waiting after the cage hung up")
+	}
+}
+
+// A second call for a job that runs already is turned away while the first one runs.
+func TestASecondCallForARunningJobIsTurnedAway(t *testing.T) {
+	w := aWorld(t, aJob())
+	a := &waiting{asked: make(chan struct{}, 1), ended: make(chan error, 1)}
+	open := w.served(t, a, time.Minute)
+	first, _ := open()
+	go asking(t, first, fixture.Job)
+	<-a.asked
+	second, _ := open()
+	root, _ := os.OpenRoot(t.TempDir())
+	defer root.Close()
+
+	_, err := jobcall.Call(t.Context(), second, jobcall.Ask{Job: fixture.Job, Project: aProject, Commit: fixture.Commit, Size: int64(len(fixture.Commit))}, strings.NewReader(fixture.Commit), io.Discard, root)
+
+	// Require the second call turned away for the run under way
+	if err == nil || !strings.Contains(err.Error(), jobcall.ErrRunning.Error()) {
+		t.Errorf("second Call() = %v, want %v", err, jobcall.ErrRunning)
+	}
+}
+
+// A cage that stops reading ends the call once a frame waits past its stall, instead of holding the job.
+func TestACageThatStopsReadingEndsTheCall(t *testing.T) {
+	w := aWorld(t, aJob())
+	open := w.served(t, &asker{}, 50*time.Millisecond)
+	c, done := open()
+
+	asking(t, c, fixture.Job)
+
+	// Require the call to end while the cage reads nothing
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the call keeps waiting for a cage that stopped reading")
+	}
+}
+
+// An ask with a field outside the ask's own is turned away.
+func TestAnAskWithAnUnknownFieldIsTurnedAway(t *testing.T) {
+	w := aWorld(t, aJob())
+	open := w.served(t, &asker{}, time.Minute)
+	c, _ := open()
+	go func() {
+		_, _ = io.WriteString(c, `{"job":"`+fixture.Job+`","project":"`+aProject+`","commit":"`+fixture.Commit+`","size":0,"`+fixture.AbsentName+`":true}`+"\n")
+	}()
+
+	var end struct {
+		Exit  *int   `json:"exit"`
+		Error string `json:"error"`
+	}
+	err := json.NewDecoder(c).Decode(&end)
+
+	// Require the call ended with a failure that names the field
+	if err != nil || end.Exit == nil || *end.Exit == 0 || !strings.Contains(end.Error, fixture.AbsentName) || len(w.asker.requests) != 0 {
+		t.Errorf("end = %+v, %v, want the ask turned away by its unknown field", end, err)
+	}
+}
