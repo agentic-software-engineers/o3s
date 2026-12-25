@@ -345,6 +345,10 @@ const (
 	MergeRequestHead = "refs/merge-requests/1/head"
 	// Project is the project a job runs in, by its host, owner and name.
 	Project = "example.com/example/app"
+	// EscapingProject is a project whose path climbs out of its host's folder.
+	EscapingProject = "example.com/../example/app"
+	// ClonedProject is Project with the suffix of a clone's address.
+	ClonedProject = "example.com/example/app.git"
 	// ProjectOrigin is the origin of Project, which a job's source comes from.
 	ProjectOrigin = "https://example.com/example/app"
 )
@@ -667,6 +671,8 @@ func Env() map[string]string {
 		"MERGE_REQUEST_HEAD":         MergeRequestHead,
 		"PROJECT":                    Project,
 		"PROJECT_ORIGIN":             ProjectOrigin,
+		"ESCAPING_PROJECT":           EscapingProject,
+		"CLONED_PROJECT":             ClonedProject,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
