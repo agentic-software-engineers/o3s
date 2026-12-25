@@ -27,6 +27,20 @@ func TestTheFramePinsTheHintsToTheLastLine(t *testing.T) {
 	}
 }
 
+// The frame pins hints that break onto several lines to the terminal's last lines, the content's room shrunk by them.
+func TestTheFramePinsBrokenHintsToTheLastLines(t *testing.T) {
+	f := framed()
+	f.width, f.height = 60, 16
+	p := page{title: fixture.FeatureTitle, keys: []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}}
+
+	lines := strings.Split(stripped(f.draw(p)), "\n")
+
+	// Require the hints on the last two of the terminal's lines, with the gap above them, and the room left for the rest
+	if len(lines) != 16 || lines[13] != "" || !strings.HasPrefix(lines[14], "↑/↓ move") || !strings.HasSuffix(lines[15], "esc back") || f.room(p) != 16-topLines(60, 16)-headerGap-1-1-2 {
+		t.Errorf("draw() = %d lines with room %d:\n%s", len(lines), f.room(p), strings.Join(lines, "\n"))
+	}
+}
+
 // The frame draws a page's slots top to bottom: the header, the title, the description and the content.
 func TestTheFrameDrawsTheSlotsInOrder(t *testing.T) {
 	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout, content: []string{fixture.OtherFeature}, keys: []key.Binding{keyBack}}

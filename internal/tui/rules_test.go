@@ -72,15 +72,21 @@ func opening(m model) bool {
 	return asked(m) && len(m.answers) <= len(m.cfg.Start)
 }
 
-// hints are the keys the last line of a screen names, each with its label, a key cut at the edge left out.
+// hintBlock are the lines the key hints take at the bottom of a screen, below the last empty line.
+func hintBlock(lines []string) []string {
+	start := len(lines)
+	// Take the lines up from the bottom to the gap above the hints
+	for start > 0 && lines[start-1] != "" {
+		start--
+	}
+	return lines[start:]
+}
+
+// hints are the keys the lines at the bottom of a screen name, each with its label, a key cut at the edge left out.
 func hints(lines []string) [][2]string {
 	var out [][2]string
-	// Name no keys on a screen without lines
-	if len(lines) == 0 {
-		return nil
-	}
-	// Take every key the line names
-	for part := range strings.SplitSeq(lines[len(lines)-1], " · ") {
+	// Take every key the lines name
+	for part := range strings.SplitSeq(strings.Join(hintBlock(lines), " · "), " · ") {
 		k, label, found := strings.Cut(part, " ")
 		// Leave out a key cut at the edge
 		if !found || strings.HasSuffix(part, "…") {
@@ -341,15 +347,16 @@ func reviewBreaks(m model, lines []string) []string {
 		return []string{"removal edits a row: " + strings.Join(m.crumbs(), " / ")}
 	}
 	r, _ := m.field.(review)
+	shown := strings.Join(hintBlock(lines), " · ")
 	// Note a removal that names a key beside Esc while the name typed back differs
 	if r.typing() && !r.matches() {
 		// Take only Esc while Enter takes nothing
-		if !escOnly.MatchString(lines[len(lines)-1]) {
-			return []string{"review hints: " + lines[len(lines)-1]}
+		if !escOnly.MatchString(shown) {
+			return []string{"review hints: " + shown}
 		}
 		return nil
 	}
-	got := reviewHints.FindStringSubmatch(lines[len(lines)-1])
+	got := reviewHints.FindStringSubmatch(shown)
 	verb := strings.ToLower(m.q.Action.Verb)
 	takes := verb[:1]
 	// Take the action on Enter where the name is typed back
@@ -358,7 +365,7 @@ func reviewBreaks(m model, lines []string) []string {
 	}
 	// Note hints other than a review's, or an action named other than by its verb
 	if got == nil || got[3] != takes || got[4] != verb {
-		return []string{"review hints: " + lines[len(lines)-1]}
+		return []string{"review hints: " + shown}
 	}
 	return nil
 }
@@ -370,6 +377,10 @@ func hintBreaks(m model, lines []string) []string {
 	// Note hints off the last line, where the terminal's height is known
 	if len(lines) != m.height || len(hints(lines)) == 0 {
 		out = append(out, "off the last line: "+strings.Join(m.crumbs(), " / "))
+	}
+	// Note a hint line cut at the edge, which leaves the keys past it out
+	if slices.ContainsFunc(hintBlock(lines), func(l string) bool { return strings.HasSuffix(l, "…") }) {
+		out = append(out, "cut: "+strings.Join(m.crumbs(), " / "))
 	}
 	// Note a done screen that offers a next step without naming Enter as opening it
 	if m.offersNext() && !slices.Contains(hints(lines), [2]string{"enter", "open"}) {
