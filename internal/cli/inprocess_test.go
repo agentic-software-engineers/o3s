@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +19,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // A command the menu runs inside the process changes the home it runs in, as the binary's process does.
@@ -63,6 +66,31 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	// Require a clean leave on ctrl+c from the input, the menu drawn to the output under its wordmark
 	if err != nil || !markRow.MatchString(ansi.Strip(out.String())) {
 		t.Errorf("Menu() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// The menu opens on a machine whose state holds nothing of the home yet and makes none of the home's folders, as
+// reading the home writes nothing.
+func TestMenuOpensWithoutMakingTheHomesFolders(t *testing.T) {
+	aHome(t)
+	in, typed := io.Pipe()
+	out := &shows{text: "firewall", shown: make(chan struct{})}
+	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
+	go func() {
+		// Leave once the main menu shows, or once the menu had time enough to draw it
+		select {
+		case <-out.shown:
+		case <-time.After(5 * time.Second):
+		}
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+
+	err := cli.Menu(t.Context(), cli.Page{Options: options})
+
+	_, statErr := os.Stat(paths.Home(homes.Default))
+	// Require a clean leave from the main menu with the home's state folder unmade
+	if err != nil || !out.has() || !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("Menu() = %v, main menu shown %v, state folder %v, want a clean leave and no folder made", err, out.has(), statErr)
 	}
 }
 
