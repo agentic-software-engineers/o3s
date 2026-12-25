@@ -121,12 +121,20 @@ function merge(node: Schema, file: string): Schema {
 const named = (node?: Schema) =>
   node?.$ref?.startsWith("#/$defs/") && Object.keys(node).length === 1 ? node.$ref.slice("#/$defs/".length) : undefined
 
-// type names the JSON type of a value
-function type(node: Schema): string {
+// title heads a definition's section with its name, capitalized
+const title = (def: string) => `${def.charAt(0).toUpperCase()}${def.slice(1)}`
+
+// type names the JSON type of a value, linking a named definition to its section and noting it in links
+function type(node: Schema, links: Set<string>): string {
   // Describe an array by what it holds
   if (node.type === "array") {
     const def = named(node.items)
-    return def ? `array of [${def}](#${def})` : `array of ${type(node.items ?? {})}`
+    // Link the definition the items stand for, which then needs a section of its own
+    if (def) {
+      links.add(def)
+      return `array of [${def}](#${anchor(title(def))})`
+    }
+    return `array of ${type(node.items ?? {}, links)}`
   }
   return node.type ?? (node.enum ? typeof node.enum[0] : "")
 }
@@ -160,59 +168,74 @@ function limits(node: Schema, each = ""): Rules {
   return own
 }
 
-// fields writes a section for every property of an object and of the objects inside it, each under its path
-function fields(object: Schema, file: string, path = ""): string[] {
+// facts writes the table of what a value is and may be, with extra rows after its limits, followed by every pattern
+// whole in a block of its own, named by what it asks of the value, after a block of the values it takes or, for a
+// pattern the value stays apart from, the values it refuses
+function facts(node: Schema, links: Set<string>, head: string[][] = [], tail: string[][] = []): string[] {
+  const { rows, patterns } = limits(node)
+  const lines = ["", table(["Name", "Value"], [["Type", type(node, links)], ...head, ...rows, ...tail])]
+  // Show each pattern beside its examples
+  for (const [label, pattern, examples] of patterns) {
+    const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
+    lines.push("", `${kind}:`, "", "```text", ...examples, "```", "", `${label}:`, "", "```text", pattern, "```")
+  }
+  return lines
+}
+
+// fields writes a section for every property of an object and of the objects inside it, each under its path, and
+// notes in links every definition the sections link to
+function fields(object: Schema, file: string, links: Set<string>, path = ""): string[] {
   const node = merge(object, file)
   const required = new Set(node.required ?? [])
   const apart = node.not?.required ?? []
   const lines: string[] = []
   // Describe every property, then the ones nested in it
   for (const [name, raw] of Object.entries(node.properties ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    // Pass over a property the schema rules out, which takes no value to describe
+    if (typeof raw !== "object") continue
     const prop = merge(raw, file)
     const at = path ? `${path}.${name}` : name
-    const { rows, patterns } = limits(prop)
     const needs = node.dependentRequired?.[name] ?? []
     const others = apart.includes(name) ? apart.filter((n) => n !== name) : []
-    const facts = table(
-      ["Name", "Value"],
-      [
-        ["Type", type(prop)],
-        ...(required.has(name) ? [["Required", "yes"]] : []),
-        ...rows,
-        ...(needs.length ? [["Needs", list(needs.map(code), "and")]] : []),
-        ...(others.length ? [["Never with", list(others.map(code), "or")]] : []),
-      ],
+    lines.push(
+      "",
+      `### ${code(at)}`,
+      "",
+      text(prop.description),
+      ...facts(
+        prop,
+        links,
+        required.has(name) ? [["Required", "yes"]] : [],
+        [
+          ...(needs.length ? [["Needs", list(needs.map(code), "and")]] : []),
+          ...(others.length ? [["Never with", list(others.map(code), "or")]] : []),
+        ],
+      ),
     )
-    lines.push("", `### ${code(at)}`, "", text(prop.description), "", facts)
-    // Show every pattern whole in a block of its own, named by what it asks of the value, after a block of the values
-    // it takes or, for a pattern the value stays apart from, the values it refuses
-    for (const [label, pattern, examples] of patterns) {
-      const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
-      lines.push("", `${kind}:`, "", "```text", ...examples, "```", "", `${label}:`, "", "```text", pattern, "```")
-    }
     // Open the object the property holds
-    if (prop.type === "object") lines.push(...fields(prop, file, at))
+    if (prop.type === "object") lines.push(...fields(prop, file, links, at))
     // Open the objects an array holds, unless they make a definition of their own
-    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, `${at}[]`))
+    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, links, `${at}[]`))
   }
   return lines
 }
 
 // section writes one schema under its heading with any lines that lead into its fields, followed by a section for
-// every definition its arrays name
-function section(file: string, title: string, lead: string[] = []): string[] {
+// every definition a link targets, at any depth, in the order of their names
+function section(file: string, heading: string, lead: string[] = []): string[] {
   const schema = read(file)
-  const defs = new Set(
-    Object.values(schema.properties ?? {})
-      .map((p) => named(p.items))
-      .filter((d) => d !== undefined),
-  )
-  const lines = [`## ${title}`, "", text(schema.description), "", ...lead, ...fields(schema, file)]
-  // Give every named definition its own heading to link to
-  for (const def of [...defs].sort()) {
-    const node = schema.$defs?.[def] ?? {}
-    lines.push("", `## ${def.charAt(0).toUpperCase()}${def.slice(1)}`, "", text(node.description), ...fields(node, file))
+  const links = new Set<string>()
+  const lines = [`## ${heading}`, "", text(schema.description), "", ...lead, ...fields(schema, file, links)]
+  const defs = new Map<string, string[]>()
+  // Write each linked definition once, taking in the definitions its own sections link to
+  for (let def = [...links][0]; def !== undefined; def = [...links].find((d) => !defs.has(d))) {
+    const raw = schema.$defs?.[def] ?? {}
+    const node = merge(raw, file)
+    const body = node.type === "object" ? fields(raw, file, links) : facts(node, links)
+    defs.set(def, ["", `## ${title(def)}`, "", text(node.description), ...body])
   }
+  // Give every linked definition its own heading to link to
+  for (const def of [...defs.keys()].sort()) lines.push(...defs.get(def)!)
   return lines
 }
 
