@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/sops"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // Values the secret view and the encryption into a file answer with.
@@ -42,9 +43,9 @@ func encryptDialog(h Home, a Answers) (Question, bool) {
 		q := Question{Key: "key", Kind: Select, Title: "Age key", Role: "Key", About: "The key stays on this machine. The file names its recipient alone."}
 		// Offer every age key the home holds
 		for _, k := range ageKeys(h) {
-			q.Options = append(q.Options, Option{Value: k.Name})
+			q.Options = append(q.Options, Option{Value: k.Name, Detail: "encrypts to " + words.Or(shortRecipient(k.Recipient), "a recipient this machine lacks")})
 		}
-		q.Options = append(q.Options, Option{Value: newKey, Label: "+ New age key…"})
+		q.Options = append(q.Options, Option{Value: newKey, Label: "+ New age key…", Detail: "makes one on this machine"})
 		return q, false
 	}
 	// Ask the new key's name

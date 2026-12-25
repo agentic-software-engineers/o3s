@@ -61,16 +61,21 @@ func checkAgeKeyName(line string) (string, error) {
 // post-quantum recipient runs to about two thousand.
 const recipientShown = 12
 
+// shortRecipient is the start of an age key's recipient, enough to tell keys apart, and a short recipient whole.
+func shortRecipient(r string) string {
+	// Cut a long recipient after its start
+	if len(r) > recipientShown {
+		return r[:recipientShown] + "…"
+	}
+	return r
+}
+
 // agentCell shows whether an agent holds an SSH key, and the start of an age key's recipient, which no agent holds, or
 // that this machine lacks the age key.
 func agentCell(k BoundKey) Cell {
 	// Show the start of an age key's recipient where this machine holds the key
-	if k.Kind == config.KeyAge && len(k.Recipient) > recipientShown {
-		return Cell{Value: k.Recipient[:recipientShown] + "…"}
-	}
-	// Show a short recipient whole
 	if k.Kind == config.KeyAge && k.Recipient != "" {
-		return Cell{Value: k.Recipient}
+		return Cell{Value: shortRecipient(k.Recipient)}
 	}
 	// Show an age key this machine lacks as missing
 	if k.Kind == config.KeyAge {
