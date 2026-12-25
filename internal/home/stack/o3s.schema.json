@@ -92,7 +92,7 @@
           "fingerprint": {
             "description": "An SSH key's SHA256 fingerprint, which o3s key add finds in the user's agent. The cage's agent takes the key by it alone, so keys that share a comment stay apart.",
             "type": "string",
-            "pattern": "^SHA256:[A-Za-z0-9+/]{43}$",
+            "pattern": "^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$",
             "examples": ["SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY"]
           },
           "destinations": {

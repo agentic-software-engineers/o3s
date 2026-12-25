@@ -49,8 +49,9 @@ type KeyBinding struct {
 	Namespaces   []string
 }
 
-// fingerprintForm matches an SSH key's SHA256 fingerprint as ssh-add lists it: the digest in base64 without padding.
-var fingerprintForm = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
+// fingerprintForm matches an SSH key's SHA256 fingerprint as ssh-add lists it: the 32-byte digest in base64 without
+// padding, whose last character carries two clear low bits.
+var fingerprintForm = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$`)
 
 // SplitDestination parts a destination into the user it names, empty where it allows any user, and its host.
 func SplitDestination(d string) (user, host string) {
