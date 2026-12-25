@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { dangling, section } from "./generate.ts"
+import { dangling, merge, section } from "./generate.ts"
 
 // A definition linked from a schema beside the page's own gets a section with its description.
 test("a definition linked from a sibling schema gets its own section", () => {
@@ -49,6 +49,26 @@ test("a property that contradicts its referenced schema stops the generator", ()
   const run = () => section(file, "Conflict")
 
   assert.throws(run, /type/)
+})
+
+// An anyOf branch with fixed values and further rules shows those rules beside its values.
+test("an anyOf branch with values and rules shows both", () => {
+  const file = "docs/testdata/choice.schema.json"
+
+  const page = section(file, "Choice").join("\n")
+
+  assert.match(page, /\| Values \| each `none`, or a value as described below \|/)
+  assert.match(page, /\| Or values \| each one of `red` or `blue` \|/)
+  assert.match(page, /\| And length \| each at least 4 characters \|/)
+})
+
+// A property and its referenced schema that require the same field require it once.
+test("a field both schemas require is required once", () => {
+  const file = "docs/testdata/required.schema.json"
+
+  const node = merge({ $ref: "#/$defs/entry", required: ["count"] }, file)
+
+  assert.deepEqual(node.required, ["count"])
 })
 
 // Two different definitions of the same name leave their links without one section to land on.

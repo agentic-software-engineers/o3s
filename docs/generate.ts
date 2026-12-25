@@ -139,7 +139,7 @@ function rebase(node: any, from: string, to: string): any {
 }
 
 // merge folds a referenced schema into the node that refers to it, the node's own keywords taking precedence
-function merge(node: Schema, file: string): Schema {
+export function merge(node: Schema, file: string): Schema {
   // Keep a node that refers to nothing as it stands
   if (!node.$ref) return node
   const { node: base, file: baseFile } = resolve(node.$ref, file)
