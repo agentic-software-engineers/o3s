@@ -327,8 +327,9 @@ func TestResolveWaitsForARefreshNoLongerThanItsRequest(t *testing.T) {
 	k, c, _ := aKeep(t)
 	access, _ := aGrant(t, k)
 	c.move(time.Hour)
-	started, release := make(chan struct{}), make(chan struct{})
+	started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	go func() {
+		defer close(done)
 		_, _ = k.Resolve(context.Background(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
 			close(started)
 			<-release
@@ -336,7 +337,10 @@ func TestResolveWaitsForARefreshNoLongerThanItsRequest(t *testing.T) {
 		})
 	}()
 	<-started
-	defer close(release)
+	defer func() {
+		close(release)
+		<-done
+	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 
