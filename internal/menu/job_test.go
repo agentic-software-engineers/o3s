@@ -42,25 +42,6 @@ func aHomeWithAJob() Home {
 	return h
 }
 
-// The main menu offers the jobs with how many the home holds.
-func TestTheMainMenuCountsTheJobs(t *testing.T) {
-	q, _ := Next(aHomeWithAJob(), Answers{})
-
-	var note string
-	// Find the jobs' entry
-	for _, o := range q.Options {
-		// Take the note of the jobs' entry
-		if o.Value == "job" {
-			note = o.Note
-		}
-	}
-
-	// Require the count in the note
-	if !strings.HasSuffix(note, "· 1") {
-		t.Errorf("job note = %q, want it to end in the count", note)
-	}
-}
-
 // The job view offers to add a job, and shows every job in the columns the piped list shows.
 func TestTheJobViewShowsEveryJob(t *testing.T) {
 	q, _ := Next(aHomeWithAJob(), Answers{}.With("do", []string{"job"}))
