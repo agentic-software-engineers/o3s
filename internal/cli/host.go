@@ -267,13 +267,13 @@ func newHostStop() *cobra.Command {
 		Short: "Stop the home's host process",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, err := hostPlace()
-			// Hand back a home whose place fails to settle
+			control, err := hostControl()
+			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
 			// Hand back a process that fails to take the stop
-			if err := hostd.Shutdown(cmd.Context(), p.Control()); err != nil {
+			if err := hostd.Shutdown(cmd.Context(), control); err != nil {
 				return fmt.Errorf("host process out of reach: %w", err)
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "host process stopping")
@@ -289,12 +289,12 @@ func newHostStatus() *cobra.Command {
 		Short: "Show whether the home's host process runs, with its pid and version",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, err := hostPlace()
-			// Hand back a home whose place fails to settle
+			control, err := hostControl()
+			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
-			info, err := hostd.GetInfo(cmd.Context(), p.Control())
+			info, err := hostd.GetInfo(cmd.Context(), control)
 			// Report a process that stays silent
 			if err != nil {
 				return fmt.Errorf("host process out of reach: %w", err)
@@ -305,12 +305,12 @@ func newHostStatus() *cobra.Command {
 	}
 }
 
-// hostPlace settles the place of the host process of the home the command runs in.
-func hostPlace() (hostd.Place, error) {
+// hostControl works out the control socket of the host process of the home the command runs in, by reading alone.
+func hostControl() (string, error) {
 	r, err := cageHome()
 	// Hand back a folder that lacks a home
 	if err != nil {
-		return hostd.Place{}, err
+		return "", err
 	}
-	return placeOf(r)
+	return hostd.Locate(r.Name, r.Path).Control(), nil
 }

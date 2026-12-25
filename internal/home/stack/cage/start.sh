@@ -5,7 +5,7 @@
 #
 # DESCRIPTION
 #        The cage container's command: trusts this host's proxy CA, exports the markers the
-#        allowlist declares, hands the tools o3s's credential helpers, leads the way out of the
+#        host lists, hands the tools o3s's credential helpers, leads the way out of the
 #        containers inside through the bridge where the runtime allows it, then runs o3s-bridge,
 #        which carries the cage's proxy and DNS ports and those containers' connections to the
 #        host's sockets for as long as the container runs.
@@ -24,7 +24,7 @@ bash "$CAGE_DIR/check-stack.sh"
 # Trust this host's proxy CA
 update-ca-certificates >/dev/null 2>&1 || true
 
-# Export the markers the allowlist declares
+# Export the markers the host lists
 bash "$CAGE_DIR/markers.sh" || true
 
 # Hand the tools o3s's credential helpers, which answer with the marker for the hosts whose binding names them

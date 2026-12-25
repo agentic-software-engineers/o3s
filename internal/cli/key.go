@@ -18,10 +18,8 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
-	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
-	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/sshagent"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
@@ -271,7 +269,7 @@ func newKeyOpen() *cobra.Command {
 				return fmt.Errorf("the host process is down, so no window opens, start it with %s", homeCommand(r, "host start"))
 			}
 			win := approval.Window{Key: args[0], Destination: host, Namespace: ns}
-			open, err := hostd.OpenWindow(cmd.Context(), controlOf(r), win, span)
+			open, err := hostd.OpenWindow(cmd.Context(), hostd.Locate(r.Name, r.Path).Control(), win, span)
 			// Hand back a window the host process turned away
 			if err != nil {
 				return err
@@ -297,12 +295,7 @@ func closeWindows(ctx context.Context, fingerprint string) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, reportWait)
 	defer cancel()
-	_ = hostd.CloseWindows(ctx, controlOf(r), fingerprint)
-}
-
-// controlOf is the control socket of the home's host process.
-func controlOf(r homes.Record) string {
-	return hostd.Place{Sockets: paths.Sockets(r.Name)}.Control()
+	_ = hostd.CloseWindows(ctx, hostd.Locate(r.Name, r.Path).Control(), fingerprint)
 }
 
 // homeKeys lists the keys the home binds, with whether one of the user's agents the host process knows holds each and
@@ -318,7 +311,7 @@ func homeKeys(ctx context.Context, c config.Config) []menu.BoundKey {
 	if err != nil {
 		return out
 	}
-	states, err := hostd.KeyStates(ctx, controlOf(r))
+	states, err := hostd.KeyStates(ctx, hostd.Locate(r.Name, r.Path).Control())
 	// Leave the states unknown while the host process stays silent
 	if err != nil {
 		return out
@@ -414,5 +407,5 @@ func reportAgent(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, reportWait)
 	defer cancel()
-	_ = hostd.ReportAgent(ctx, controlOf(r), sock)
+	_ = hostd.ReportAgent(ctx, hostd.Locate(r.Name, r.Path).Control(), sock)
 }
