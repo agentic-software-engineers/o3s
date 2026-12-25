@@ -108,8 +108,8 @@ var malformedFingerprints = map[string]string{
 	"a print with stray bits":    fixture.Fingerprint[:len(fixture.Fingerprint)-1] + "Z",
 }
 
-// A binding whose fingerprint misses the form SHA256: followed by 43 base64 characters is turned away and leaves the
-// keys as they were.
+// A binding whose fingerprint misses the form SHA256: followed by the 43 base64 characters of a 32-byte digest is
+// turned away and leaves the keys as they were.
 func TestBindKeyTurnsAwayAMalformedFingerprint(t *testing.T) {
 	// Check every malformed fingerprint
 	for name, fp := range malformedFingerprints {
