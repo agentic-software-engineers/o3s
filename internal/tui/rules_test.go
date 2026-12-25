@@ -41,7 +41,8 @@ type rule struct {
 // anatomy are the rules of a screen's anatomy top to bottom, each switched on by an empty reason to wait.
 var anatomy = []rule{
 	{name: "header", check: headerBreaks, off: "the trail shows a hidden value as ***"},
-	{name: "title", check: titleBreaks, off: "views and lines of text still carry a noun or no title"},
+	{name: "trail", check: trailBreaks},
+	{name: "title", check: titleBreaks},
 	{name: "description", check: descriptionBreaks, off: "questions still say what happens in a summary, a detail line or not at all"},
 	{name: "content", check: contentBreaks},
 	{name: "state", check: stateBreaks},
@@ -105,13 +106,42 @@ func headerBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// titleBreaks are the title's breaks: a question without a title that asks.
+// trailBreaks are the trail's breaks: a name the user just gave that the trail leaves out on the screen after it.
+// Every screen of a walk checks the answer just before it, so each name is checked where it first joins the trail.
+func trailBreaks(m model, _ []string) []string {
+	// Look at a dialog with an answer given
+	if len(m.answers) == 0 {
+		return nil
+	}
+	last := m.answers[len(m.answers)-1]
+	q, _ := menu.Next(m.home, m.answers[:len(m.answers)-1])
+	// Note a name the user just gave that the trail leaves out
+	if q.Names && q.Key == last.Key && !slices.Contains(m.crumbs(), crumb(q, last.Values)) {
+		return []string{"trail lacks the name: " + q.Role}
+	}
+	return nil
+}
+
+// titleBreaks are the title's breaks: a question without a title that asks, named by the part the screen plays.
 func titleBreaks(m model, _ []string) []string {
 	// Note a question whose title asks nothing
 	if asked(m) && !strings.HasSuffix(m.page().title, "?") {
-		return []string{"title asks nothing"}
+		return []string{"title asks nothing: " + m.q.Role}
 	}
 	return nil
+}
+
+// titled keeps the title a question screen shows under the part it plays, leaving out the review, whose title names
+// the change it takes.
+func titled(titles map[string]map[string]bool, m model) {
+	// Keep the title of a question other than the review
+	if asked(m) && m.q.Kind != menu.Review {
+		// Start the titles of a part seen the first time
+		if titles[m.q.Role] == nil {
+			titles[m.q.Role] = map[string]bool{}
+		}
+		titles[m.q.Role][m.page().title] = true
+	}
 }
 
 // descriptionBreaks are the description's breaks: a question without one sentence that says what happens.
@@ -124,31 +154,125 @@ func descriptionBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// contentBreaks are the content's breaks: a list that explains some options and leaves others bare, and a note that
-// says recommended in place of the badge.
-func contentBreaks(m model, _ []string) []string {
-	// Leave out every screen but a list to pick from
-	if !asked(m) || m.q.Kind != menu.Select && m.q.Kind != menu.Multi {
+// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
+// the highlighted option anywhere but directly under its row, where the list keeps it in its room.
+func contentBreaks(m model, lines []string) []string {
+	l, isList := listed(m)
+	// Leave out every screen but a list
+	if !asked(m) || !isList {
 		return nil
 	}
 	var out []string
-	noted := 0
-	// Count the options a note or a state explains
-	for _, o := range m.q.Options {
-		// Count an option with a note or a state beside it
-		if o.Note != "" || o.State != "" {
-			noted++
+	trail := strings.Join(m.crumbs(), " / ")
+	current, highlighted := l.highlighted()
+	rows := rowTexts(lines)
+	// Check the row of every option in view
+	for _, o := range l.shown() {
+		at := rowOf(rows, o)
+		// Leave out an option outside the window
+		if at < 0 {
+			continue
 		}
-		// Note a note that recommends in words
-		if strings.Contains(o.Note, "(recommended)") {
-			out = append(out, "recommended as a note: "+m.q.Key)
+		// Note words beside the option
+		if aside := beside(rows[at], o); aside != "" {
+			out = append(out, "side note "+aside+": "+trail)
 		}
-	}
-	// Note a list explained in part
-	if noted > 0 && noted < len(m.q.Options) {
-		out = append(out, "options explained in part: "+m.q.Key)
+		// Note a highlighted option whose detail shows elsewhere than directly under its row, which a list that fills
+		// its room leaves out first
+		if highlighted && o.Value == current.Value && o.Detail != "" && !under(lines, at, o.Detail) && !dropped(m, lines, o.Detail) {
+			out = append(out, "detail away from its row: "+trail)
+		}
 	}
 	return out
+}
+
+// dropped reports whether a list left a detail out for room: the detail shows nowhere and the field fills its room.
+func dropped(m model, lines []string, detail string) bool {
+	return !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == detail }) && full(m)
+}
+
+// full reports whether the field takes every line of its room.
+func full(m model) bool {
+	return strings.Count(m.fieldView(), "\n")+1 >= m.fieldRoom()
+}
+
+// listed is the list a screen picks from, and whether it shows one.
+func listed(m model) (list, bool) {
+	// Take the list of each kind of field that holds one
+	switch f := m.field.(type) {
+	case choice:
+		return f.list, true
+	case multi:
+		return f.list, true
+	case view:
+		_, l := f.current()
+		return *l, true
+	case checklist:
+		return f.list, true
+	}
+	return list{}, false
+}
+
+// rowLead is what a row starts with before its label: the pointer or its room, a number, and a mark.
+var rowLead = regexp.MustCompile(`^(?:❯ |↕ |  )(?:[1-9]\. )?(?:\[[ x]\] )?`)
+
+// rowTexts are the lines past the lead a row starts with, and empty for a line without one.
+func rowTexts(lines []string) []string {
+	out := make([]string, len(lines))
+	// Take every line past its lead
+	for i, l := range lines {
+		// Keep the text of a line a row may stand on
+		if lead := rowLead.FindString(l); lead != "" {
+			out[i] = l[len(lead):]
+		}
+	}
+	return out
+}
+
+// rowOf is the line an option's row stands on, the last one that starts with its whole label, and -1 where none does.
+func rowOf(rows []string, o menu.Option) int {
+	label := o.Shown()
+	// Look from the bottom, where the list stands below the lines above it
+	for i, r := range slices.Backward(rows) {
+		rest, found := strings.CutPrefix(r, label)
+		// Take the line that starts with the whole label
+		if found && (rest == "" || strings.HasPrefix(rest, "  ") || strings.HasPrefix(rest, "…")) {
+			return i
+		}
+	}
+	return -1
+}
+
+// beside is what a row shows past its label, badge, tag and columns, and empty for a row cut at the edge.
+func beside(row string, o menu.Option) string {
+	// Leave out a row cut at the edge, whose last words are gone
+	if strings.HasSuffix(row, "…") {
+		return ""
+	}
+	parts := []string{o.Shown(), o.Badge, o.Tag}
+	// Take the drawn value of every column
+	for _, c := range o.Columns {
+		parts = append(parts, stripped(cellView(c)))
+	}
+	// Take every part the row draws out of it
+	for _, p := range parts {
+		// Leave out an absent part
+		if strings.TrimSpace(p) != "" {
+			row = strings.Replace(row, p, "", 1)
+		}
+	}
+	return strings.TrimSpace(row)
+}
+
+// under reports whether the line below a row is the detail, indented past the pointer and cut at the edge where it
+// runs long.
+func under(lines []string, at int, detail string) bool {
+	// Report a row on the last line
+	if at+1 >= len(lines) || !strings.HasPrefix(lines[at+1], "    ") {
+		return false
+	}
+	shown := strings.TrimSpace(lines[at+1])
+	return shown == detail || strings.HasSuffix(shown, "…") && strings.HasPrefix(detail, strings.TrimSuffix(shown, "…"))
 }
 
 // stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of
@@ -331,10 +455,12 @@ func breaks(t *testing.T) map[string]bool {
 	t.Helper()
 	found := map[string]bool{}
 	labels := map[string]map[string]bool{}
+	titles := map[string]map[string]bool{}
 	// note keeps every break of a screen and the label of every key it names, which the shared keys check on each
 	// screen and every other key across all of them
 	note := func(m model) {
 		lines := screen(m)
+		titled(titles, m)
 		// Keep every break of a rule on the screen
 		for _, b := range screenBreaks(m, lines) {
 			found[b] = true
@@ -396,6 +522,13 @@ func breaks(t *testing.T) map[string]bool {
 		// Note a key of its own with several labels
 		if !shared && len(ls) > 1 {
 			found["key hints: "+k+" as "+strings.Join(slices.Sorted(maps.Keys(ls)), ", ")] = true
+		}
+	}
+	// Note every part a question plays under more than one title
+	for role, ts := range titles {
+		// Note a part with several titles
+		if len(ts) > 1 {
+			found["title: "+role+" as "+strings.Join(slices.Sorted(maps.Keys(ts)), ", ")] = true
 		}
 	}
 	return found

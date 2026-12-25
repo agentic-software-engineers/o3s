@@ -188,11 +188,11 @@ func toPlace(t *testing.T, m model, c checklist, value string) model {
 	}
 	key := down
 	// Press ↑ for an option above the cursor
-	if i < c.option {
+	if i < c.cursor {
 		key = up
 	}
 	// Press until the cursor rests on the option itself
-	for c.option != i {
+	for c.cursor != i {
 		m, _ = drive(m, key)
 		c = m.field.(checklist)
 	}

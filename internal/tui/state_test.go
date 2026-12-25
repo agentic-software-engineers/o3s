@@ -40,16 +40,6 @@ func TestACellShowsItsValueThenItsState(t *testing.T) {
 	}
 }
 
-// An option shows its state after its note, set apart by a dot.
-func TestAnOptionShowsItsStateAfterItsNote(t *testing.T) {
-	shown := stripped(noteView(menu.Option{Note: fixture.Message, State: status.Running}))
-
-	// Require the note, then the state
-	if want := fixture.Message + " · ● running"; shown != want {
-		t.Errorf("noteView = %q, want %q", shown, want)
-	}
-}
-
 // An error reads in the color of a failed run, apart from a warning's.
 func TestAnErrorReadsInTheColorOfAFailedRun(t *testing.T) {
 	line := "error: " + fixture.Message

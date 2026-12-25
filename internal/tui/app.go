@@ -220,7 +220,7 @@ func (m model) askOpened() tea.Cmd {
 			// Give the answer the step its question takes
 			if s.opened {
 				q, _ := menu.Next(h, a[:i])
-				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, picks: menu.Picks(q)}
+				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, trails: menu.Trails(q)}
 			}
 		}
 		q, done := menu.Next(h, a)
@@ -293,7 +293,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.home, m.answers, m.steps, m.stale, m.revisit = menu.Home(msg), nil, nil, false, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
-			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, picks: true, opened: true}
+			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, trails: true, opened: true}
 			// Keep the step the dialog took for an answer it gave before
 			if i < len(steps) {
 				s = steps[i]
@@ -467,7 +467,7 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	switch r.outcome {
 	case answered:
 		m.answers = m.answers.With(m.q.Key, r.values)
-		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, picks: menu.Picks(m.q)})
+		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, trails: menu.Trails(m.q)})
 		m.state = loading
 		return m, m.ask()
 	case editRow:
@@ -968,23 +968,23 @@ func (m model) question() page {
 }
 
 // step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and whether the
-// answer picked the dialog that follows.
+// answer joins the trail.
 type step struct {
-	crumb string
-	kind  menu.Kind
-	picks bool
+	crumb  string
+	kind   menu.Kind
+	trails bool
 	// opened marks the step of an answer the menu opened at, whose question the dialog asks for its crumb and kind.
 	opened bool
 }
 
-// crumbs are the crumbs of the trail, which stops at the action: every answer that picked the dialog that follows,
-// the values the dialog takes left to the screens that show them.
+// crumbs are the crumbs of the trail, which stops at the action: every answer that picked the dialog that follows or
+// named what it goes on with, the other values the dialog takes left to the screens that show them.
 func (m model) crumbs() []string {
 	var out []string
-	// Take every step that picked the dialog
+	// Take every step that joins the trail
 	for _, s := range m.steps {
-		// Take a step that picked the dialog
-		if s.picks {
+		// Take a step that picked the dialog or named what it goes on with
+		if s.trails {
 			out = append(out, s.crumb)
 		}
 	}

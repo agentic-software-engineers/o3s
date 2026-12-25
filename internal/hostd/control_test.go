@@ -42,7 +42,7 @@ func aPlace(t *testing.T) hostd.Place {
 	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
 	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
 	aMachineCA(t)
-	p, err := hostd.PlaceOf(fixture.HomeName, fixture.HomeDir)
+	p, err := hostd.PlaceOf(fixture.HomeName, t.TempDir())
 	// Stop when the place fails to settle
 	if err != nil {
 		t.Fatalf("Setup: PlaceOf = %v", err)
