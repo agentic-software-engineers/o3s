@@ -230,11 +230,24 @@ func bound(t *testing.T, at *int64, n int64) {
 	t.Cleanup(func() { *at = was })
 }
 
-// The reader bounds a bundle at 1 GiB and each file it hands back at 1 MiB.
-func TestReposBoundsABundleAndAFile(t *testing.T) {
+// The reader bounds a bundle at 1 GiB, each file it hands back at 1 MiB, and a checkout at 4 GiB in all.
+func TestReposBoundsABundleAFileAndACheckout(t *testing.T) {
 	// Require the bounds of the cage's input
-	if *job.MaxBundle != 1<<30 || *job.MaxFile != 1<<20 {
-		t.Errorf("bounds %d and %d, want 1 GiB and 1 MiB", *job.MaxBundle, *job.MaxFile)
+	if *job.MaxBundle != 1<<30 || *job.MaxFile != 1<<20 || *job.MaxCheckout != 4<<30 {
+		t.Errorf("bounds %d, %d and %d, want 1 GiB, 1 MiB and 4 GiB", *job.MaxBundle, *job.MaxFile, *job.MaxCheckout)
+	}
+}
+
+// A checkout whose files add up past its bound is turned away, as a small pack of deltas can expand far past it.
+func TestReposTurnsAwayACheckoutLargerThanItsBound(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, fixture.EncryptedState: fixture.OtherJob})
+	bound(t, job.MaxCheckout, int64(len(fixture.Job)+len(fixture.OtherJob)-1))
+
+	err := job.Git{}.Archive(t.Context(), sourceOf(t, dir, commit), "src/", io.Discard)
+
+	// Require the checkout turned away
+	if !errors.Is(err, job.ErrTooLarge) {
+		t.Errorf("Archive = %v, want %v", err, job.ErrTooLarge)
 	}
 }
 
