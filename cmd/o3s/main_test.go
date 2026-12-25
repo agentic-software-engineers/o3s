@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -18,7 +16,6 @@ import (
 	"github.com/rogpeppe/go-internal/testscript"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
-	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
@@ -73,37 +70,28 @@ esac
 exit 0
 `
 
-// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with. It
-// writes a digest in place of every value, so a script sees the file holds digests alone.
+// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with in
+// the log the script names. It encrypts a document into base64, so a script sees the file holds no value in plain, and
+// opens one again.
 const fakeSOPS = `#!/bin/sh
-echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> "$WORK/sops.log"
-# Encrypt a new document or set one key, writing a digest of the value
-case "$1" in
-  encrypt) echo "ENC[$(cat | sha256sum | cut -c1-16)]" ;;
-  set) echo "$4 ENC[$(cat | sha256sum | cut -c1-16)]" >> "$3" ;;
+echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> %q
+# Encrypt a document into its base64 form, and open one again
+case "$3" in
+  encrypt) printf 'ENC[%%s]\n' "$(base64 | tr -d '\n')" ;;
+  decrypt) sed -e 's/^ENC\[//' -e 's/\]$//' | base64 -d ;;
 esac
 `
 
-// fakeSOPSRelease lays out a release of the SOPS stand-in in a folder, with the checksums it publishes, the way
-// Ensure finds a release, and hands back its address.
-func fakeSOPSRelease(dir string) (string, error) {
-	version := sops.Version()
-	asset := sops.Asset(version, runtime.GOOS, runtime.GOARCH)
-	folder := filepath.Join(dir, "v"+version)
-	// Hand back a release folder that stays uncreated
-	if err := os.MkdirAll(folder, 0o750); err != nil {
-		return "", err
+// placeFakeSOPS puts the SOPS stand-in where Ensure finds the pinned binary downloaded before, in the data folder below
+// the script's home, logging to sops.log in the script's folder.
+func placeFakeSOPS(work string) error {
+	dir := filepath.Join(work, ".local", "share", "o3s", "sops", sops.Version())
+	// Hand back a folder that stays uncreated
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
 	}
-	sum := sha256.Sum256([]byte(fakeSOPS))
-	files := map[string]string{asset: fakeSOPS, sops.Checksums(version): hex.EncodeToString(sum[:]) + "  " + asset + "\n"}
-	// Write the binary and its checksums
-	for name, content := range files {
-		// Hand back a file that stays unwritten
-		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o600); err != nil {
-			return "", err
-		}
-	}
-	return fetch.FileURL(dir), nil
+	asset := sops.Pins()[sops.PinName(runtime.GOOS, runtime.GOARCH)]
+	return os.WriteFile(filepath.Join(dir, asset), fmt.Appendf(nil, fakeSOPS, filepath.Join(work, "sops.log")), 0o700) //nolint:gosec // the scripts run the stand-in
 }
 
 // fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it. Where a script
@@ -364,12 +352,10 @@ func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 					break
 				}
 			}
-			sopsURL, err := fakeSOPSRelease(filepath.Join(env.WorkDir, ".sops"))
-			// Hand back a SOPS release that stays unwritten
-			if err != nil {
+			// Hand back a SOPS stand-in that stays unplaced
+			if err := placeFakeSOPS(env.WorkDir); err != nil {
 				return err
 			}
-			env.Setenv("O3S_SOPS_RELEASES_URL", sopsURL)
 			env.Setenv("PATH", bin+string(os.PathListSeparator)+env.Getenv("PATH"))
 			ptySetup(env)
 			work := env.WorkDir

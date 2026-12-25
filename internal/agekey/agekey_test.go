@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,5 +83,24 @@ func TestLoadNamesAMissingKeyUnknown(t *testing.T) {
 	// Require the unknown key
 	if !errors.Is(err, agekey.ErrUnknown) {
 		t.Errorf("Load() = %v, want ErrUnknown", err)
+	}
+}
+
+// The names of a home's keys read from their files, in order, and a home without keys names none.
+func TestNamesReadsTheKeysInOrder(t *testing.T) {
+	dir := t.TempDir()
+	_, _ = agekey.Create(dir, fixture.OtherKey)
+	_, _ = agekey.Create(dir, fixture.AgeKey)
+
+	got, err := agekey.Names(dir)
+	none, noneErr := agekey.Names(filepath.Join(dir, fixture.Repo))
+
+	// Require both names in order, and none for a home without keys
+	if want := []string{fixture.OtherKey, fixture.AgeKey}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Names() = %v, %v, want %v", got, err, want)
+	}
+	// Require no names and no error for a missing folder
+	if noneErr != nil || len(none) != 0 {
+		t.Errorf("Names() of a missing folder = %v, %v, want none", none, noneErr)
 	}
 }
