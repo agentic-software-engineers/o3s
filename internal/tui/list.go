@@ -169,7 +169,7 @@ func (l list) view(width, height int) []string {
 	var lines []string
 	// Label the columns above the rows
 	if w.header {
-		lines = append(lines, cut(dim.Render(l.heading(label, columns)), width))
+		lines = append(lines, cut(dim.Render(l.heading(l.headed(shown), label, columns)), width))
 	}
 	// Draw the options in the window
 	for i := w.start; i < min(w.start+w.fit, len(shown)); i++ {
@@ -260,29 +260,7 @@ func tag(text string) string {
 // lined up, and directly under the highlighted option its detail where the list shows it.
 func (l list) row(o menu.Option, i int, current, detailed bool, label int, columns []int, width int) []string {
 	var b strings.Builder
-	b.WriteString("  ")
-	// Point at the highlighted option, as held where the user carries it
-	switch {
-	case current && l.before != nil:
-		b.Reset()
-		b.WriteString(pointer.Render("↕ "))
-	case current:
-		b.Reset()
-		b.WriteString(pointer.Render("❯ "))
-	}
-	// Number an option a digit picks
-	if l.numbered && i < 9 {
-		fmt.Fprintf(&b, "%d. ", i+1)
-	}
-	// Show the mark of an option the user may mark
-	if l.marks != nil {
-		box := "[ ] "
-		// Fill the box of a marked option
-		if l.marks[o.Value] {
-			box = marked.Render("[x]") + " "
-		}
-		b.WriteString(box)
-	}
+	b.WriteString(l.lead(o, i, current))
 	b.WriteString(fitTo(badged(o), label))
 	// Line every column up with the same column of the other rows
 	for c, col := range o.Columns {
@@ -306,8 +284,58 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 	return lines
 }
 
+// lead is what a row draws before its label: the pointer where the cursor is, its number where a digit picks it, and
+// its mark where the user may mark it.
+func (l list) lead(o menu.Option, i int, current bool) string {
+	var b strings.Builder
+	b.WriteString("  ")
+	// Point at the highlighted option, as held where the user carries it
+	switch {
+	case current && l.before != nil:
+		b.Reset()
+		b.WriteString(pointer.Render("↕ "))
+	case current:
+		b.Reset()
+		b.WriteString(pointer.Render("❯ "))
+	}
+	// Number an option a digit picks
+	if l.numbered && i < 9 {
+		fmt.Fprintf(&b, "%d. ", i+1)
+	}
+	// Show the mark of an option the user may mark
+	if l.marks != nil {
+		box := "[ ] "
+		// Fill the box of a marked option
+		if l.marks[o.Value] {
+			box = marked.Render("[x]") + " "
+		}
+		b.WriteString(box)
+	}
+	return b.String()
+}
+
+// leads is the widest lead the rows draw.
+func (l list) leads(options []menu.Option) int {
+	widest := 0
+	// Measure the lead of every row
+	for i, o := range options {
+		widest = max(widest, ansi.StringWidth(l.lead(o, i, false)))
+	}
+	return widest
+}
+
+// headed are the labels of the label and of the columns the rows hold, so a column no row fills shows no label.
+func (l list) headed(options []menu.Option) []string {
+	held := 0
+	// Count the columns of the row that holds the most
+	for _, o := range options {
+		held = max(held, len(o.Columns))
+	}
+	return l.header[:min(len(l.header), held+1)]
+}
+
 // heading lines the header up with the rows below it, past the room their pointer, number and mark take.
-func (l list) heading(label int, columns []int) string {
+func (l list) heading(header []string, label int, columns []int) string {
 	var b strings.Builder
 	b.WriteString("  ")
 	// Leave the room a number takes
@@ -318,9 +346,9 @@ func (l list) heading(label int, columns []int) string {
 	if l.marks != nil {
 		b.WriteString("    ")
 	}
-	b.WriteString(fitTo(l.header[0], label))
+	b.WriteString(fitTo(header[0], label))
 	// Line every column's label up with its column
-	for c, h := range l.header[1:] {
+	for c, h := range header[1:] {
 		b.WriteString("   ")
 		// Fit a label to a column the rows hold
 		if c < len(columns) {
@@ -334,8 +362,8 @@ func (l list) heading(label int, columns []int) string {
 // fitted are the widths of the label and the columns, the columns without a state shortened from the last one on and
 // the label after them until a row fits the width, so every state stays whole and the label longest.
 func (l list) fitted(options []menu.Option, width int) (int, []int) {
-	label, columns := widths(options, l.header)
-	over := l.lead() + label - width
+	label, columns := widths(options, l.headed(options))
+	over := l.leads(options) + label - width
 	shorter := []*int{&label}
 	// Count every column in, and let the ones without a state shorten
 	for c := range columns {
@@ -363,20 +391,6 @@ const columnGap = "   "
 
 // minPart is the fewest cells a label or a column shortens to, a character and the ellipsis.
 const minPart = 2
-
-// lead is how wide the start of a row runs before its label: the pointer, the number and the mark.
-func (l list) lead() int {
-	n := 2
-	// Count the room a number takes
-	if l.numbered {
-		n += 3
-	}
-	// Count the room a mark takes
-	if l.marks != nil {
-		n += 4
-	}
-	return n
-}
 
 // fitTo cuts a value to a width with an ellipsis and fills it with spaces to the width.
 func fitTo(v string, width int) string {

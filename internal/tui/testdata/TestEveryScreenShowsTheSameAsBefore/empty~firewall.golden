@@ -5,7 +5,7 @@ home / firewall
 Firewall   Allowed    Secrets
 The cage reaches only these hosts.
 
-  HOST              PORTS   CLOSES   SECRET   NEEDED BY
+  HOST
 ❯ + Allow a host…
 
 
