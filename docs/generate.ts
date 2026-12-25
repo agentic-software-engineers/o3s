@@ -30,8 +30,8 @@ type Schema = {
   $defs?: Record<string, Schema>
 }
 
-const home = "internal/home/stack/o3s.schema.json"
-const feature = "internal/registry/feature.schema.json"
+const home = "schema/o3s.schema.json"
+const feature = "schema/feature.schema.json"
 const example = "internal/config/testdata/example/o3s.json"
 const out = "docs/content/configuration.mdx"
 const commands = "docs/commands.json"
