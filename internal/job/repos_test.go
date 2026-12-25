@@ -220,7 +220,7 @@ func (c counting) RoundTrip(r *http.Request) (*http.Response, error) {
 	return c.next.RoundTrip(r)
 }
 
-// A remote's refs come only through a client the caller gives, never the host's own.
+// A remote's refs come through the client the caller gives alone.
 func TestReposTurnsAwayARemoteWithoutAClient(t *testing.T) {
 	var asked bool
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
