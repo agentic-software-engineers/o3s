@@ -92,7 +92,7 @@ func bundleOf(t *testing.T, dir, commit string) []byte {
 func TestReposHandsBackTheFilesTheGlobMatches(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, "tool.lock": fixture.OtherJob, fixture.EncryptedState: fixture.PlanStep})
 
-	got, err := job.Git{}.Files(t.Context(), job.Source{Repo: dir, Commit: commit}, fixture.LockGlob)
+	got, err := job.Git{}.Files(t.Context(), sourceOf(t, dir, commit), fixture.LockGlob)
 
 	want := map[string][]byte{fixture.LockFile: []byte(fixture.Job), "tool.lock": []byte(fixture.OtherJob)}
 	// Require every lock file and nothing else
@@ -101,24 +101,12 @@ func TestReposHandsBackTheFilesTheGlobMatches(t *testing.T) {
 	}
 }
 
-// A commit the copy lacks fails to read, naming the commit.
-func TestReposTurnsAwayACommitTheCopyLacks(t *testing.T) {
-	dir, _ := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
-
-	_, err := job.Git{}.Files(t.Context(), job.Source{Repo: dir, Commit: fixture.Commit}, fixture.LockGlob)
-
-	// Require a failure that names the commit
-	if err == nil || !strings.Contains(err.Error(), fixture.Commit) {
-		t.Errorf("Files(%s) = %v, want a failure naming it", fixture.Commit, err)
-	}
-}
-
 // The tree of a commit comes as a tar stream of every file below the prefix, each with its content and its mode.
 func TestReposArchivesTheTreeBelowThePrefix(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, "run.sh": fixture.PlanStep})
 	var out bytes.Buffer
 
-	err := job.Git{}.Archive(t.Context(), job.Source{Repo: dir, Commit: commit}, "src/", &out)
+	err := job.Git{}.Archive(t.Context(), sourceOf(t, dir, commit), "src/", &out)
 
 	got := map[string]string{}
 	tr := tar.NewReader(&out)
@@ -146,7 +134,7 @@ func TestReposStoresABundleInANewCopy(t *testing.T) {
 
 	refs, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(bundleOf(t, dir, commit)))
 
-	files, readErr := job.Git{}.Files(t.Context(), job.Source{Repo: copyDir, Commit: commit}, fixture.LockFile)
+	files, readErr := job.Git{}.Files(t.Context(), sourceOf(t, copyDir, commit), fixture.LockFile)
 	// Require the bundle's ref and its commit's files in the copy
 	if err != nil || refs[fixture.Branch] != commit || readErr != nil || string(files[fixture.LockFile]) != fixture.Job {
 		t.Errorf("Unbundle = %v, %v, then Files = %q, %v, want %s at %s and its file", refs, err, files, readErr, fixture.Branch, commit)
@@ -234,14 +222,58 @@ func TestReposTurnsAwayARemoteWithoutAClient(t *testing.T) {
 	}
 }
 
-// A credential bound for a remote over plain HTTP is turned away before it leaves the host.
-func TestReposKeepsTheCredentialOffPlainHTTP(t *testing.T) {
+// bound sets a bound for the test, and puts it back once the test ends.
+func bound(t *testing.T, at *int64, n int64) {
+	t.Helper()
+	was := *at
+	*at = n
+	t.Cleanup(func() { *at = was })
+}
+
+// The reader bounds a bundle at 1 GiB and each file it hands back at 1 MiB.
+func TestReposBoundsABundleAndAFile(t *testing.T) {
+	// Require the bounds of the cage's input
+	if *job.MaxBundle != 1<<30 || *job.MaxFile != 1<<20 {
+		t.Errorf("bounds %d and %d, want 1 GiB and 1 MiB", *job.MaxBundle, *job.MaxFile)
+	}
+}
+
+// A bundle larger than its bound is turned away, and the copy is left unmade.
+func TestReposTurnsAwayABundleLargerThanItsBound(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
+	data := bundleOf(t, dir, commit)
+	bound(t, job.MaxBundle, int64(len(data)-1))
+	copyDir := filepath.Join(t.TempDir(), "copy")
+
+	_, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(data))
+
+	_, statErr := os.Stat(copyDir)
+	// Require the bundle turned away and no copy left
+	if !errors.Is(err, job.ErrTooLarge) || !os.IsNotExist(statErr) {
+		t.Errorf("Unbundle = %v, copy %v, want %v and no copy", err, statErr, job.ErrTooLarge)
+	}
+}
+
+// A file larger than its bound is turned away by its path.
+func TestReposTurnsAwayAFileLargerThanItsBound(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
+	bound(t, job.MaxFile, int64(len(fixture.Job)-1))
+
+	_, err := job.Git{}.Files(t.Context(), sourceOf(t, dir, commit), fixture.LockFile)
+
+	// Require the file turned away by its path
+	if !errors.Is(err, job.ErrTooLarge) || !strings.Contains(err.Error(), fixture.LockFile) {
+		t.Errorf("Files = %v, want %v naming %s", err, job.ErrTooLarge, fixture.LockFile)
+	}
+}
+
+// A remote over plain HTTP is turned away even without a credential, as a remote speaks HTTPS alone.
+func TestReposTurnsAwayAPlainHTTPRemote(t *testing.T) {
 	var asked bool
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
 	defer srv.Close()
-	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
 
-	_, err := job.Git{HTTP: srv.Client()}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+	_, err := job.Git{HTTP: srv.Client()}.RemoteRefs(t.Context(), srv.URL+"/repo.git", nil)
 
 	// Require a failure before the remote hears anything
 	if !errors.Is(err, job.ErrRemote) || asked {

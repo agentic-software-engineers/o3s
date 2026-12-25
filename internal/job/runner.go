@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -36,6 +37,8 @@ var (
 	ErrNoPlan = errors.New("the plan steps wrote no plan file")
 	// ErrPlanChanged marks a plan file whose hash differs from the one the user approved.
 	ErrPlanChanged = errors.New("the plan file differs from the approved plan")
+	// ErrPolicyChanged marks a job's policy that differs from the one its plan ran under.
+	ErrPolicyChanged = errors.New("the job's policy differs from the one its plan ran under")
 	// ErrPlanOnly marks a job that plans alone, which no apply follows.
 	ErrPlanOnly = errors.New("the job plans alone")
 	// ErrMissingValue marks a value the job's policy names that the decrypted files lack.
@@ -56,9 +59,9 @@ type Options struct {
 	Providers Providers
 	// Decrypter decrypts the job's files with keys that stay on the host.
 	Decrypter Decrypter
-	// CageImage is the cage image a job's image builds on, pinned by its digest.
+	// CageImage is the cage image a job's image builds on, which names its digest.
 	CageImage string
-	// BridgeImage is the image the bridge to the host's sockets comes from.
+	// BridgeImage is the image the bridge to the host's sockets comes from, which names its digest.
 	BridgeImage string
 	// CA signs the certificates the job's proxy shows for a host whose secret it swaps in.
 	CA *tls.Certificate
@@ -124,12 +127,17 @@ func (r *Runner) prepare(ctx context.Context, j config.Job, src Source, log io.W
 	if err != nil {
 		return prepared{}, err
 	}
-	img := ImageOf(r.o.CageImage, r.o.BridgeImage, features)
-	// Hand back an image that fails to build
-	if err := ensure(ctx, r.o.Transport, img, log); err != nil {
+	img, err := ImageOf(r.o.CageImage, r.o.BridgeImage, features)
+	// Hand back an image reference without its digest
+	if err != nil {
 		return prepared{}, err
 	}
-	return prepared{image: img.Tag, values: values}, nil
+	id, err := ensure(ctx, r.o.Transport, img, log)
+	// Hand back an image that fails to build
+	if err != nil {
+		return prepared{}, err
+	}
+	return prepared{image: id, values: values}, nil
 }
 
 // values decrypts the files the job's keys decrypt on the host, and hands back the value of each secret and plain
@@ -143,7 +151,7 @@ func (r *Runner) values(ctx context.Context, j config.Job, src Source) (map[stri
 			files, err := r.o.Repos.Files(ctx, src, path)
 			// Hand back a file the commit lacks
 			if err != nil || files[path] == nil {
-				return nil, fmt.Errorf("read %s at %s: %w", path, src.Commit, errors.Join(err, errNoFile))
+				return nil, fmt.Errorf("read %s at %s: %w", path, src.commit, errors.Join(err, errNoFile))
 			}
 			// Hand back a decrypter the host lacks
 			if r.o.Decrypter == nil {
@@ -212,17 +220,38 @@ func (r *Runner) Plan(ctx context.Context, j config.Job, src Source, log io.Writ
 	if err := atomicfile.Write(path, data, 0o600); err != nil {
 		return Plan{}, err
 	}
-	return Plan{Path: path, Hash: hash}, nil
+	policy, err := policyHash(j)
+	// Hand back a policy that fails to hash
+	if err != nil {
+		return Plan{}, err
+	}
+	return Plan{Source: src, Path: path, Hash: hash, Policy: policy}, nil
 }
 
-// Apply runs the job's apply steps in a second fresh container with exactly the approved plan file, checking its hash
-// again, and hands back the returns the apply writes. A failing step hands back the returns it wrote all the same.
-// The plan file goes once the apply ran.
-func (r *Runner) Apply(ctx context.Context, j config.Job, src Source, plan Plan, log io.Writer) ([]Return, error) {
+// policyHash hashes the job's policy as the settings hold it, as sha256:<hex>.
+func policyHash(j config.Job) (string, error) {
+	data, err := json.Marshal(j)
+	// Hand back a policy that fails to encode
+	if err != nil {
+		return "", err
+	}
+	return hashData(data), nil
+}
+
+// Apply runs the job's apply steps in a second fresh container on the plan's commit with exactly the approved plan
+// file, checking its hash and the policy's again, and hands back the returns the apply writes. A failing step hands
+// back the returns it wrote all the same. The plan file goes once the apply ran.
+func (r *Runner) Apply(ctx context.Context, j config.Job, plan Plan, log io.Writer) ([]Return, error) {
 	// Turn away a job that plans alone
 	if j.From != config.FromMain || len(j.Apply) == 0 {
 		return nil, fmt.Errorf("apply %s: %w", j.Name, ErrPlanOnly)
 	}
+	policy, err := policyHash(j)
+	// Turn away a policy other than the one the plan ran under
+	if err != nil || subtle.ConstantTimeCompare([]byte(policy), []byte(plan.Policy)) != 1 {
+		return nil, errors.Join(fmt.Errorf("%w: want %s", ErrPolicyChanged, plan.Policy), err)
+	}
+	src := plan.Source
 	data, err := os.ReadFile(plan.Path)
 	// Hand back a plan file that fails to read
 	if err != nil {

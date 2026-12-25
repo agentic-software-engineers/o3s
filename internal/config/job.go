@@ -418,8 +418,13 @@ func validateSecrets(j Job) error {
 	return nil
 }
 
-// validatePlain requires each plain value once, by an env name apart from every secret's.
+// validatePlain requires each plain value once, by an env name apart from every secret's, and keeps plain values off a
+// pull request's job, whose head could write them into its log in any form.
 func validatePlain(j Job) error {
+	// Keep a pull request's job to markers alone
+	if j.From == FromPullRequest && len(j.Plain) > 0 {
+		return fmt.Errorf("%w plain values on a pull request, whose head could write them into its log", ErrInvalid)
+	}
 	// Require each value once, by an env name
 	if err := onceEach("plain", j.Plain, envName.MatchString); err != nil {
 		return err

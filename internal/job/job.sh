@@ -57,12 +57,13 @@ for _ in $(seq 100); do
   sleep 0.1
 done
 
-# Run each step in turn in the job's folder of the checkout, stopping at the first that fails
+# Run each step in turn in the job's folder of the checkout, stopping at the first that fails, the stream of the files
+# handed back closed to it
 WORK_DIR="src/$(cat o3s/dir)"
 code=0
 while IFS= read -r -d '' step; do
   echo "[o3s] \$ $step"
-  (cd "$WORK_DIR" && bash -c "$step") || {
+  (cd "$WORK_DIR" && bash -c "$step") 3>&- || {
     code=$?
     break
   }

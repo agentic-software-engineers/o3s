@@ -339,6 +339,12 @@ const (
 	LockGlob = "**/*.lock"
 	// Branch is the ref a repository's main line goes by.
 	Branch = "refs/heads/main"
+	// PullHead is the ref a pull request's head goes by on one forge.
+	PullHead = "refs/pull/1/head"
+	// MergeRequestHead is the ref a pull request's head goes by on another forge.
+	MergeRequestHead = "refs/merge-requests/1/head"
+	// Origin is the address of a repository's origin.
+	Origin = "https://" + Host + "/" + Repo + ".git"
 )
 
 // The providers a host job's lock files name.
@@ -441,6 +447,10 @@ const (
 	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	// NewerCageVersion is a later build of the cage image.
 	NewerCageVersion = "2026.02.03.040506"
+	// BridgeDigest is the digest the bridge image is pinned at.
+	BridgeDigest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+	// NewerBridgeDigest is the digest of the later build of the bridge image.
+	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
 )
@@ -676,6 +686,9 @@ func Env() map[string]string {
 		"PROVIDER_VERSION":           ProviderVersion,
 		"OTHER_PROVIDER_VERSION":     OtherProviderVersion,
 		"PROVIDER_PLATFORM":          ProviderPlatform,
+		"PULL_HEAD":                  PullHead,
+		"MERGE_REQUEST_HEAD":         MergeRequestHead,
+		"ORIGIN":                     Origin,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
@@ -703,6 +716,8 @@ func Env() map[string]string {
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,
+		"BRIDGE_DIGEST":              BridgeDigest,
+		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
 		"MAJOR":                      Major,
