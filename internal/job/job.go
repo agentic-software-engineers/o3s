@@ -11,12 +11,29 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// Source is the approved commit a job checks out, in a read-only copy of the repository on the host.
+// Source is the approved commit a job checks out, in a read-only copy of the repository on the host. NewSource alone
+// makes one, from the commit origin serves for the job.
 type Source struct {
-	// Repo is the folder of the read-only copy of the repository on the host.
-	Repo string
-	// Commit is the full hash of the approved commit.
-	Commit string
+	repo   string
+	commit string
+}
+
+// Repo is the folder of the read-only copy of the repository on the host.
+func (s Source) Repo() string {
+	return s.repo
+}
+
+// Commit is the full hash of the approved commit.
+func (s Source) Commit() string {
+	return s.commit
+}
+
+// Origin is the remote a repository's commits are pushed to, with the credential the host presents to it.
+type Origin struct {
+	// URL is the origin's https:// address.
+	URL string
+	// Credential is what the host presents to the origin, and nothing where it is empty.
+	Credential *Credential
 }
 
 // Credential is what a host presents for a repository over HTTPS, kept on the host.
@@ -34,6 +51,8 @@ type Repos interface {
 	Files(ctx context.Context, src Source, glob string) (map[string][]byte, error)
 	// Archive writes the tree of the source's commit as a tar stream, every path below the prefix given.
 	Archive(ctx context.Context, src Source, prefix string, w io.Writer) error
+	// Holds reports a commit the read-only copy in the folder lacks.
+	Holds(ctx context.Context, repo, commit string) error
 	// Unbundle stores the objects of a git bundle in the read-only copy in the folder, making it where it is missing,
 	// and hands back the commit each of the bundle's refs names.
 	Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error)
@@ -89,8 +108,13 @@ type Decrypter interface {
 	Decrypt(ctx context.Context, key string, name string, file []byte) (map[string]string, error)
 }
 
-// Plan is a plan a job's plan steps wrote, kept on the host between the job's two containers.
+// Plan is a plan a job's plan steps wrote, kept on the host between the job's two containers, tied to the commit it ran
+// on and the policy it ran under.
 type Plan struct {
+	// Source is the commit the plan ran on, which the apply checks out.
+	Source Source
+	// Policy is the hash of the job's policy the plan ran under, as sha256:<hex>, which the apply checks again.
+	Policy string
 	// Path is where the plan file lies on the host.
 	Path string
 	// Hash is the plan file's hash, as sha256:<hex>, which the user approves and the apply checks again.
