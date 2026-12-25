@@ -36,6 +36,7 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 			ran = append(ran, c.(*inProcessCommand).args)
 			return func() tea.Msg { return fn(nil) }
 		}},
+		Tick: instantTick,
 	})
 	m.width, m.height = width, height
 	m, _ = settle(m, m.Init())
