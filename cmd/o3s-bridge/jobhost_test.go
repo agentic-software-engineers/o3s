@@ -28,6 +28,7 @@ import (
 func scriptJob(name string) config.Job {
 	return config.Job{
 		Name:     name,
+		Project:  fixture.GitHost + "/" + fixture.Repo,
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Plan:     []string{fixture.PlanStep},

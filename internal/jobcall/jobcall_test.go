@@ -32,13 +32,17 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
-// aProject is the fixture's repository as the cage names it, by host, owner and name.
-var aProject = fixture.GitHost + "/" + fixture.Repo
+// aProject is the project the jobs run in, by host, owner and name.
+const aProject = fixture.Project
+
+// anotherProject is a second project of the home's workspace, which no job runs in.
+var anotherProject = fixture.GitHost + "/" + fixture.Repo
 
 // aJob is a job that plans and applies from main, its policy and its plan approved, handing back a file and its log.
 func aJob() config.Job {
 	return config.Job{
 		Name:     fixture.Job,
+		Project:  aProject,
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Plan:     []string{fixture.InitStep, fixture.PlanStep},
@@ -56,7 +60,7 @@ func aPullRequestJob() config.Job {
 	return j
 }
 
-// aHome writes a home whose settings hold the jobs and whose workspace lists the fixture's project.
+// aHome writes a home whose settings hold the jobs and whose workspace lists the jobs' project and another one.
 func aHome(t *testing.T, jobs ...config.Job) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -66,7 +70,6 @@ func aHome(t *testing.T, jobs ...config.Job) string {
 	if err := c.Save(dir); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	repo, _ := project.Parse(aProject)
 	// Stop on a workspace that fails to start
 	if err := os.WriteFile(home.Workspace(dir), []byte(`{"folders": []}`), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
@@ -76,9 +79,13 @@ func aHome(t *testing.T, jobs ...config.Job) string {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	// Stop on a project the workspace turns away
-	if err := ws.Add(workspace.Folder{Path: repo.Path()}); err != nil {
-		t.Fatalf("Setup: %v", err)
+	// List each project in the workspace
+	for _, name := range []string{aProject, anotherProject} {
+		repo, _ := project.Parse(name)
+		// Stop on a project the workspace turns away
+		if err := ws.Add(workspace.Folder{Path: repo.Path()}); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
 	}
 	// Stop on a workspace that fails to write
 	if err := ws.Save(home.Workspace(dir)); err != nil {
@@ -428,6 +435,29 @@ func TestAProjectOutsideTheWorkspaceIsTurnedAway(t *testing.T) {
 	if got.err == nil || !strings.Contains(got.err.Error(), jobcall.ErrUnknownProject.Error()) || len(w.asker.requests) != 0 {
 		t.Errorf("Call() = %d, %v, want the project turned away", got.code, got.err)
 	}
+}
+
+// A cage that asks for a job in another project of its workspace is turned away, the job running in its own project
+// alone.
+func TestACageAskingForAnotherProjectIsTurnedAway(t *testing.T) {
+	w := aWorld(t, aJob())
+	open := w.served(t, w.asker, time.Minute)
+	c, _ := open()
+	root, _ := os.OpenRoot(t.TempDir())
+	defer root.Close()
+	a := jobcall.Ask{Job: fixture.Job, Project: anotherProject, Commit: fixture.Commit, Size: int64(len(fixture.Commit))}
+
+	_, err := jobcall.Call(t.Context(), c, a, strings.NewReader(fixture.Commit), io.Discard, root)
+
+	// Require the refusal, with nobody asked and nothing unbundled
+	if !errorNames(err, jobcall.ErrOtherProject) || len(w.asker.requests) != 0 || w.repos.bundled != nil {
+		t.Errorf("Call() = %v, want %v before any ask", err, jobcall.ErrOtherProject)
+	}
+}
+
+// errorNames reports whether the failure names the error in its words.
+func errorNames(err, want error) bool {
+	return err != nil && strings.Contains(err.Error(), want.Error())
 }
 
 // A step that fails hands the cage its exit code, with the log and the returns its apply wrote.
