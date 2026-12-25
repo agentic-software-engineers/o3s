@@ -1,40 +1,26 @@
 package registry_test
 
 import (
-	"bytes"
 	"encoding/json"
-	"os"
+	"io/fs"
 	"strings"
 	"testing"
-
-	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/schematest"
+	"github.com/agentic-software-engineers/o3s/schema"
+	"github.com/agentic-software-engineers/o3s/schema/validate"
 )
 
-// theFeatureSchema compiles the schema a feature's o3s metadata follows, loading the schemas it refers to by their path
-// next to it, the way a validator resolves them at a tag.
-func theFeatureSchema(t *testing.T) *jsonschema.Schema {
-	t.Helper()
-	schema, err := jsonschema.NewCompiler().Compile("feature.schema.json")
-	// Stop when the schema or one it refers to breaks the JSON Schema rules
-	if err != nil {
-		t.Fatalf("Setup: compile the feature schema: %v", err)
-	}
-	return schema
-}
-
 // check validates a feature's o3s metadata against the schema.
-func check(t *testing.T, schema *jsonschema.Schema, data []byte) error {
+func check(t *testing.T, data []byte) error {
 	t.Helper()
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 	// Stop when the metadata holds invalid JSON
-	if err != nil {
-		t.Fatalf("read metadata %s: %v", data, err)
+	if !json.Valid(data) {
+		t.Fatalf("metadata %s holds invalid JSON", data)
 	}
-	return schema.Validate(doc)
+	return validate.Validate(schema.Feature, data)
 }
 
 // aHost is a host with every field a host requires.
@@ -72,14 +58,8 @@ func with(entry map[string]any, key string, value any) map[string]any {
 	return entry
 }
 
-// The schema compiles under the JSON Schema rules.
-func TestTheFeatureSchemaCompiles(t *testing.T) {
-	theFeatureSchema(t)
-}
-
 // Every feature's metadata the registry tests publish passes the schema.
 func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
-	schema := theFeatureSchema(t)
 	features := map[string]string{"a tool": aTool}
 	// Check the o3s metadata of every feature
 	for name, feature := range features {
@@ -94,7 +74,7 @@ func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 				t.Fatalf("Setup: read the feature: %v", err)
 			}
 
-			err := check(t, schema, f.Customizations.O3S)
+			err := check(t, f.Customizations.O3S)
 
 			// Report metadata the registry reads yet the schema turns away
 			if err != nil {
@@ -106,7 +86,6 @@ func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 
 // The schema accepts and turns away exactly the metadata the registry does.
 func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
-	schema := theFeatureSchema(t)
 	metadata := map[string]map[string]any{
 		"build alone":      {"build": []any{aHost()}},
 		"every list":       {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
@@ -137,7 +116,7 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 			}
 
 			_, registryErr := registry.Collection(t.Context(), r.Host+"/features")
-			schemaErr := check(t, schema, data)
+			schemaErr := check(t, data)
 
 			// Require both to agree on the metadata
 			if (registryErr == nil) != (schemaErr == nil) {
@@ -149,7 +128,6 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 
 // The schema turns away metadata the registry reads past, so a feature's author learns of it before o3s does.
 func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
-	schema := theFeatureSchema(t)
 	metadata := map[string]map[string]any{
 		"content file above the folder":   {"files": []any{with(aFile(), "contentFile", fixture.EscapingContent)}},
 		"content file from the root":      {"files": []any{with(aFile(), "contentFile", "/"+fixture.ManagedContent)}},
@@ -192,7 +170,7 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			data, _ := json.Marshal(o3s)
 
-			err := check(t, schema, data)
+			err := check(t, data)
 
 			// Require the metadata turned away
 			if err == nil {
@@ -204,7 +182,7 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 
 // Every pattern in the schema shows examples from the fixture set that fit it, which the docs print beside it.
 func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
-	data, err := os.ReadFile("feature.schema.json")
+	data, err := fs.ReadFile(schema.FS, schema.Feature)
 	// Stop when the package lacks its schema
 	if err != nil {
 		t.Fatalf("Setup: read the feature schema: %v", err)

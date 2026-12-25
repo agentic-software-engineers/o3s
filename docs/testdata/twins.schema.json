@@ -1,0 +1,11 @@
+{
+  "description": "A schema whose arrays hold two different definitions of the same name.",
+  "type": "object",
+  "properties": {
+    "left": { "description": "Items defined here.", "type": "array", "items": { "$ref": "#/$defs/item" } },
+    "right": { "description": "Items defined beside this schema.", "type": "array", "items": { "$ref": "twin.schema.json#/$defs/item" } }
+  },
+  "$defs": {
+    "item": { "description": "An item defined here.", "type": "string" }
+  }
+}

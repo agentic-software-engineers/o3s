@@ -104,7 +104,7 @@
       "items": {
         "description": "A sign-in the feature's tool runs, with what it signs in to.",
         "type": "object",
-        "$ref": "../home/stack/o3s.schema.json#/$defs/oauthFields",
+        "$ref": "o3s.schema.json#/$defs/oauthFields",
         "unevaluatedProperties": false,
         "required": ["description"],
         "properties": {
@@ -126,7 +126,7 @@
     "host": {
       "description": "A host the feature needs, with the fields of a host on the o3s allowlist and what the feature reaches it for.",
       "type": "object",
-      "$ref": "../home/stack/o3s.schema.json#/$defs/hostFields",
+      "$ref": "o3s.schema.json#/$defs/hostFields",
       "unevaluatedProperties": false,
       "required": ["description"],
       "properties": {

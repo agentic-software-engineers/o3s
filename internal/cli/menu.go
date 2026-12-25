@@ -330,12 +330,7 @@ func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approv
 	if onMachine {
 		return nil
 	}
-	p, err := placeOf(r)
-	// Show an empty queue for a home whose place fails to settle
-	if err != nil {
-		return nil
-	}
-	entries, _ := hostd.Approvals(ctx, p.Control())
+	entries, _ := hostd.Approvals(ctx, hostd.Locate(r.Name, r.Path).Control())
 	return entries
 }
 
