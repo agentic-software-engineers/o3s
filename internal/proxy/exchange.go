@@ -30,10 +30,11 @@ type tokenSpec struct {
 }
 
 // tokenSpecs holds what each spec a binding's token endpoint follows defines of its answer: the registry token spec,
-// whose answer holds token and access_token as one token under two names, and OAuth 2.0 (RFC 6749, section 5.1), whose
+// whose answer holds token and access_token as one token under two names beside the refresh_token an offline token
+// asks for, and OAuth 2.0 (RFC 6749, section 5.1), whose
 // answer requires access_token beside the optional refresh_token and OpenID Connect's id_token.
 var tokenSpecs = map[string]tokenSpec{
-	config.RegistrySpec: {fields: []string{"token", "access_token"}, required: []string{"token", "access_token"}, defaultLife: true},
+	config.RegistrySpec: {fields: []string{"token", "access_token", "refresh_token"}, required: []string{"token", "access_token"}, refresh: "refresh_token", defaultLife: true},
 	config.OAuthSpec:    {fields: []string{"access_token", "refresh_token", "id_token"}, required: []string{"access_token"}, refresh: "refresh_token"},
 }
 
@@ -46,6 +47,9 @@ const maxStandIns = 64
 
 // errUnreadableExchange reports a token answer the proxy fails to read, which it keeps from the cage.
 var errUnreadableExchange = errors.New("token answer the proxy cannot read")
+
+// errShortToken reports a required token too short to keep, which the proxy keeps from the cage.
+var errShortToken = errors.New("required token too short to keep")
 
 // carriedKey marks a request that carried a secret or a stand-in to its token endpoint, holding a purchase.
 type carriedKey struct{}
@@ -244,14 +248,20 @@ func (a *answer) holdsToken(name string) bool {
 	return slices.Contains(a.spec.fields, name)
 }
 
-// standIn keeps the token the field names and hands back its stand-in. A value too short to tell apart from chance
-// stays as sent, as it holds no token worth keeping and masking it would blot out its text everywhere.
+// standIn keeps the token the field names and hands back its stand-in. A required token too short to tell apart from
+// chance fails the answer, as the proxy can keep it from the cage only whole. Any other value that short stays as sent,
+// as it holds no token worth keeping and masking it would blot out its text everywhere.
 func (a *answer) standIn(name, token string) (string, error) {
+	required := slices.Contains(a.spec.required, name)
+	// Turn away a required token too short to keep
+	if required && len(token) < minCore {
+		return "", fmt.Errorf("%w: %s", errShortToken, name)
+	}
 	// Note a token the spec requires
-	if slices.Contains(a.spec.required, name) {
+	if required {
 		a.held = true
 	}
-	// Leave a value too short to be a token as sent
+	// Leave any other value too short to be a token as sent
 	if len(token) < minCore {
 		return token, nil
 	}

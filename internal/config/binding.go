@@ -36,7 +36,8 @@ var (
 
 // The specs a token endpoint's answer follows.
 const (
-	// RegistrySpec is the registry token spec, whose answer holds its token at the top as token and access_token.
+	// RegistrySpec is the registry token spec, whose answer holds its token at the top as token and access_token,
+	// beside the refresh_token an offline token asks for.
 	RegistrySpec = "registry"
 	// OAuthSpec is OAuth 2.0 (RFC 6749, section 5.1), whose answer holds access_token, refresh_token and OpenID
 	// Connect's id_token at the top.

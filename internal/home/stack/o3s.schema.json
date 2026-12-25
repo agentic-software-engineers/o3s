@@ -151,7 +151,7 @@
       "then": { "not": { "required": ["exchange"] } },
       "properties": {
         "exchange": {
-          "description": "The endpoint of this host that hands back tokens the secret buys, such as a registry's token endpoint or an OAuth token endpoint. The proxy keeps each token its 2xx answer holds on the host and hands the cage a stand-in in its place, in the top-level fields the spec defines alone, and answers 502 where that answer fails to read or lacks its token. The path matches once cleaned, with the trailing slash trimmed, and a secret shown as the client certificate takes none.",
+          "description": "The endpoint of this host that hands back tokens the secret buys, such as a registry's token endpoint or an OAuth token endpoint. The proxy keeps each token its 2xx answer holds on the host and hands the cage a stand-in in its place, in the top-level fields the spec defines alone, and answers 502 where that answer fails to read, lacks its token, or holds one too short to keep. The path matches once cleaned, with the trailing slash trimmed, and a secret shown as the client certificate takes none.",
           "type": "object",
           "additionalProperties": false,
           "required": ["path", "spec"],
@@ -164,7 +164,7 @@
               "x-refused-examples": ["/token?service=registry", "/v4/**"]
             },
             "spec": {
-              "description": "The spec the endpoint's answer follows: registry for the registry token spec, whose answer holds token and access_token, or oauth for OAuth 2.0 (RFC 6749, section 5.1), whose answer holds access_token, refresh_token and id_token.",
+              "description": "The spec the endpoint's answer follows: registry for the registry token spec, whose answer holds token and access_token beside the refresh_token an offline token asks for, or oauth for OAuth 2.0 (RFC 6749, section 5.1), whose answer holds access_token, refresh_token and id_token.",
               "enum": ["oauth", "registry"]
             }
           }
