@@ -8,6 +8,7 @@ import { dirname, join, relative } from "node:path"
 type Schema = {
   $ref?: string
   anyOf?: Schema[]
+  const?: unknown
   default?: unknown
   dependentRequired?: Record<string, string[]>
   description?: string
@@ -134,11 +135,26 @@ function merge(node: Schema, file: string): Schema {
   if (!node.$ref) return node
   const { node: base, file: baseFile } = resolve(node.$ref, file)
   const resolved = merge(rebase(base, baseFile, file), file)
+  return overlay(resolved, node)
+}
+
+// overlay folds one schema over another that applies to the same value, its keywords taking precedence and a property
+// or items both name taking the keywords of both
+function overlay(base: Schema, top: Schema): Schema {
+  // Let a schema that rules the value out or in as a whole stand for itself
+  if (typeof base !== "object" || typeof top !== "object") return top
+  const properties = { ...base.properties }
+  // Fold each property of the top schema over the one of the same name below it
+  for (const [name, prop] of Object.entries(top.properties ?? {})) {
+    properties[name] = name in properties ? overlay(properties[name], prop) : prop
+  }
+  // Keep to the keywords either schema has, so a bare reference stays one
   return {
-    ...resolved,
-    ...node,
-    properties: { ...resolved.properties, ...node.properties },
-    required: [...(resolved.required ?? []), ...(node.required ?? [])],
+    ...base,
+    ...top,
+    ...(base.properties || top.properties ? { properties } : {}),
+    ...(base.required || top.required ? { required: [...(base.required ?? []), ...(top.required ?? [])] } : {}),
+    ...(base.items && top.items ? { items: overlay(base.items, top.items) } : {}),
   }
 }
 
@@ -153,7 +169,7 @@ const definition = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1)
 const title = (def: string) => `${def.charAt(0).toUpperCase()}${def.slice(1)}`
 
 // type names the JSON type of a value, linking a named definition to its section and noting its reference in links
-function type(node: Schema, links: Set<string>): string {
+function type(node: Schema, file: string, links: Set<string>): string {
   // Describe an array by what it holds
   if (node.type === "array") {
     const ref = named(node.items)
@@ -163,9 +179,11 @@ function type(node: Schema, links: Set<string>): string {
       const def = definition(ref)
       return `array of [${def}](#${anchor(title(def))})`
     }
-    return `array of ${type(node.items ?? {}, links)}`
+    return `array of ${type(merge(node.items ?? {}, file), file, links)}`
   }
-  const name = node.type ?? (node.enum ? typeof node.enum[0] : "")
+  // Name a value that matches one of several schemas by the distinct types of all of them
+  if (!node.type && node.anyOf) return list([...new Set(node.anyOf.map((n) => type(merge(n, file), file, links)))], "or")
+  const name = node.type ?? (node.enum ? typeof node.enum[0] : node.const !== undefined ? typeof node.const : "")
   // Stop on a value whose type the page leaves unnamed
   if (!name) throw new Error(`the schema value ${JSON.stringify(node)} names no type`)
   return name
@@ -203,9 +221,9 @@ function limits(node: Schema, each = ""): Rules {
 // facts writes the table of what a value is and may be, with extra rows after its limits, followed by every pattern
 // whole in a block of its own, named by what it asks of the value, after a block of the values it takes or, for a
 // pattern the value stays apart from, the values it refuses
-function facts(node: Schema, links: Set<string>, head: string[][] = [], tail: string[][] = []): string[] {
+function facts(node: Schema, file: string, links: Set<string>, head: string[][] = [], tail: string[][] = []): string[] {
   const { rows, patterns } = limits(node)
-  const lines = ["", table(["Name", "Value"], [["Type", type(node, links)], ...head, ...rows, ...tail])]
+  const lines = ["", table(["Name", "Value"], [["Type", type(node, file, links)], ...head, ...rows, ...tail])]
   // Show each pattern beside its examples
   for (const [label, pattern, examples] of patterns) {
     const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
@@ -236,6 +254,7 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
       text(prop.description),
       ...facts(
         prop,
+        file,
         links,
         required.has(name) ? [["Required", "yes"]] : [],
         [
@@ -247,7 +266,9 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
     // Open the object the property holds
     if (prop.type === "object") lines.push(...fields(prop, file, links, at))
     // Open the objects an array holds, unless they make a definition of their own
-    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, links, `${at}[]`))
+    if (prop.type === "array" && prop.items && !named(prop.items) && merge(prop.items, file).type === "object") {
+      lines.push(...fields(prop.items, file, links, `${at}[]`))
+    }
   }
   return lines
 }
@@ -265,7 +286,7 @@ export function section(file: string, heading: string, lead: string[] = []): str
     const { node: found, file: at } = resolve(ref, file)
     const raw = rebase(found, at, file)
     const node = merge(raw, file)
-    const body = node.type === "object" ? fields(raw, file, links) : facts(node, links)
+    const body = node.type === "object" ? fields(raw, file, links) : facts(node, file, links)
     defs.set(ref, ["", `## ${title(definition(ref))}`, "", text(node.description), ...body])
   }
   // Give every linked definition its own heading to link to, in the order of their names
