@@ -344,7 +344,7 @@ const (
 	// MergeRequestHead is the ref a pull request's head goes by on another forge.
 	MergeRequestHead = "refs/merge-requests/1/head"
 	// Origin is the address of a repository's origin.
-	Origin = "https://" + Host + "/" + Repo + ".git"
+	Origin = "https://example.com/example/app.git"
 )
 
 // The providers a host job's lock files name.
