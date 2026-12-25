@@ -27,7 +27,7 @@ var (
 func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	t.Helper()
 	var ran [][]string
-	m := newModel(t.Context(), Config{
+	m := appOn(t, Config{
 		Home: func(context.Context) menu.Home { return h },
 		Runner: InProcess{Run: func(args []string, _ io.Reader, out, _ io.Writer) (string, error) {
 			ran = append(ran, args)

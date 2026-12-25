@@ -16,7 +16,7 @@ func TestFlowPicksAHomeAmongSeveral(t *testing.T) {
 	picked := homeNamed(t, "running")
 	picked.Name = fixture.OtherHomeName
 	var to string
-	m := newModel(t.Context(), Config{
+	m := appOn(t, Config{
 		Home: func(context.Context) menu.Home {
 			// Read the picked home once the user picks one
 			if to != "" {

@@ -47,7 +47,7 @@ func TestTheSmallHeaderNamesHomeInTheTrail(t *testing.T) {
 
 // A menu that opens at a group's view starts its trail with home, as a walk there does.
 func TestAMenuOpenedAtAGroupStartsItsTrailWithHome(t *testing.T) {
-	m := newModel(t.Context(), Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Start: menu.Open("secret")})
+	m := appOn(t, Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Start: menu.Open("secret")})
 	m.width, m.height = usualWidth, usualHeight
 
 	m, _ = settle(m, m.Init())

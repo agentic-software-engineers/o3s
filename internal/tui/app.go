@@ -72,9 +72,9 @@ type (
 
 // model is the whole menu: the dialog so far, what it asks, and the output of what it runs.
 type model struct {
-	// ctx is the app's context, which ends once the user leaves.
-	ctx     context.Context
-	cfg     Config
+	cfg Config
+	// read reads the home the app runs in, within the context the app runs in.
+	read    func() menu.Home
 	home    menu.Home
 	answers menu.Answers
 	steps   []step
@@ -119,8 +119,9 @@ type model struct {
 func Run(ctx context.Context, cfg Config) ([]string, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &readings{}
-	cfg.Home = r.of(cfg.Home)
-	final, err := tea.NewProgram(newModel(ctx, cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
+	read := r.of(cfg.Home)
+	home := func() menu.Home { return read(ctx) }
+	final, err := tea.NewProgram(newModel(cfg, home), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
 	cancel()
 	r.end()
 	m, _ := final.(model)
@@ -194,10 +195,10 @@ func (m model) reread() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(m.reload(), m.awaitReread())
 }
 
-// reload reads the home anew, within the app's context.
+// reload reads the home anew.
 func (m model) reload() tea.Cmd {
-	ctx, read := m.ctx, m.cfg.Home
-	return func() tea.Msg { return homeMsg(read(ctx)) }
+	read := m.read
+	return func() tea.Msg { return homeMsg(read()) }
 }
 
 // ask works out the next question of the dialog, or that it is done asking, away from the screen.
@@ -1045,9 +1046,9 @@ func (m model) keys() []key.Binding {
 	return []key.Binding{keyLeave}
 }
 
-// newModel is the app before it reads the home, opening where the configuration says.
-func newModel(ctx context.Context, cfg Config) model {
-	return model{ctx: ctx, cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
+// newModel is the app before it reads the home, opening where the configuration says and reading the home with read.
+func newModel(cfg Config, read func() menu.Home) model {
+	return model{cfg: cfg, read: read, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
 // working says that the app works, beside the spinner that turns in the accent text while it does.

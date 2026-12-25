@@ -25,6 +25,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
+// appOn is the app on the configuration, reading its home within the test's context.
+func appOn(t *testing.T, cfg Config) model {
+	t.Helper()
+	return newModel(cfg, func() menu.Home { return cfg.Home(t.Context()) })
+}
+
 // stripped is a view stripped of its colors.
 func stripped(s string) string {
 	return ansi.Strip(s)
@@ -63,7 +69,7 @@ func settle(m model, cmd tea.Cmd) (model, bool) {
 func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	t.Helper()
 	var handed []string
-	m := newModel(t.Context(), Config{
+	m := appOn(t, Config{
 		Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Runner: Process{Command: func(args []string) *exec.Cmd {
 			line := strings.Join(args, " ")
@@ -197,7 +203,7 @@ func TestAppStepsBackFromAReview(t *testing.T) {
 // Quiet commands that succeed show the view they changed, at the row they name, their output hidden.
 func TestAppShowsTheViewAfterQuietCommands(t *testing.T) {
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func(context.Context) menu.Home {
+	m.read = func() menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Installed: []menu.Installed{{Package: fixture.Store + "/" + fixture.Feature, Tag: fixture.Major}, {Package: fixture.Store + "/" + fixture.OtherFeature, Tag: fixture.Major}}}
 	}
 	m, _ = settle(m, m.Init())
@@ -460,7 +466,7 @@ func (slowStore) Updates() ([]menu.Update, error) { return nil, nil }
 func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 	ready := false
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func(context.Context) menu.Home {
+	m.read = func() menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
 	}
 	m, _ = settle(m, m.Init())
@@ -486,7 +492,7 @@ func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 func TestAppLeavesForTheNewBinary(t *testing.T) {
 	updating := func(script string) (model, bool) {
 		m, _ := anApp(t, map[string]string{"update": script})
-		m.cfg.Home = func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }
+		m.read = func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }
 		m.answers = menu.Answers{}.With("do", []string{"update"})
 		next, cmd := m.Update(plannedMsg{{Args: []string{"update"}, Restart: true}})
 		return settle(next.(model), cmd)
@@ -614,7 +620,7 @@ func TestAppShowsThatItWorks(t *testing.T) {
 	}
 	// Check every state the app works in
 	for _, tt := range tests {
-		m := newModel(t.Context(), Config{})
+		m := appOn(t, Config{})
 		m.width, m.height, m.state, m.shown = usualWidth, usualHeight, tt.state, tt.shown
 
 		view := stripped(m.View().Content)
@@ -628,7 +634,7 @@ func TestAppShowsThatItWorks(t *testing.T) {
 
 // The spinner turns while the app works and stops once the app asks again.
 func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
-	m := newModel(t.Context(), Config{})
+	m := appOn(t, Config{})
 	tick := m.spin.Tick()
 
 	m.state = loading
@@ -646,7 +652,7 @@ func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
 // host to allow.
 func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
 	t.Helper()
-	m := newModel(t.Context(), Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
+	m := appOn(t, Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 	m, _ = drive(m, msgs...)
@@ -764,7 +770,7 @@ func (r recorded) Terminal(args []string, done func(err error, reason string) te
 
 // A runner that plays back recorded results stands in for the binary, the app showing what it recorded.
 func TestAppShowsTheResultsARunnerPlaysBack(t *testing.T) {
-	m := newModel(t.Context(), Config{
+	m := appOn(t, Config{
 		Home:       func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Background: DarkBackground,
 		Runner:     recorded{allowLine: fixture.Message + "\n"},
