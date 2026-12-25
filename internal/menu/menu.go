@@ -158,6 +158,8 @@ type Question struct {
 	// Check reads a line of text as the user types it, in plain words where it holds, and names the rule it breaks
 	// otherwise.
 	Check func(string) (string, error)
+	// Names marks a question whose answer names what the dialog goes on with, which the trail then carries.
+	Names bool
 	// Numbered numbers the options, so a digit picks one.
 	Numbered bool
 	// Tabs are the tabs a view shows. A view's default names the tab it opens at and the row it starts on.
@@ -544,8 +546,8 @@ func review(title, about string, rows []Row, action Action) Question {
 }
 
 // detail asks what to do with one row of a view, showing its facts above its actions.
-func detail(title string, facts []Fact, actions ...Option) Question {
-	return Question{Key: "action", Kind: Select, Title: title, Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
+func detail(facts []Fact, actions ...Option) Question {
+	return Question{Key: "action", Kind: Select, Title: "What do you want to do?", Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
 }
 
 // ask hands back a question until it is answered, and then ends the dialog.
