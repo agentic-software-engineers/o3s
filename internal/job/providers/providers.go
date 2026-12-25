@@ -1,5 +1,5 @@
 // Package providers fills a host job's providers from a cache on the host: it downloads each package the lock file of
-// the job's folder pins through the provider registry protocol and o3s's proxy, from the job's own hosts alone,
+// the job's folder pins through the provider registry protocol and o3s's proxy, from the job's provider hosts,
 // verifies it against the lock file's hashes, keeps it by its checksum, and offers the job a read-only filesystem
 // mirror with a CLI config that names that mirror as the one way to install, so the job reaches no registry.
 package providers
@@ -43,8 +43,8 @@ const mirrorDir = "mirror"
 // errMismatch reports a package that matches none of the hashes its lock file names.
 var errMismatch = errors.New("matches none of the lock file's hashes")
 
-// ErrOutsideTheJob marks a registry or a download on a host the job's policy keeps out.
-var ErrOutsideTheJob = errors.New("on a host outside the job's")
+// ErrOutsideTheJob marks a registry or a download on a host outside the job's provider hosts.
+var ErrOutsideTheJob = errors.New("outside the job's provider hosts")
 
 // Options are what the cache works with.
 type Options struct {
@@ -55,7 +55,7 @@ type Options struct {
 	// Repos reads the lock file of the approved commit.
 	Repos job.Repos
 	// Proxy takes each connection to a registry or a download, and lets through only the hosts its allowlist holds, each
-	// request held to the job's own hosts before it reaches the proxy.
+	// request held to the job's provider hosts before it reaches the proxy.
 	Proxy relay.Handler
 	// Roots are the CAs a registry's certificate is trusted by, and the system's when it is left empty.
 	Roots *x509.CertPool
@@ -81,8 +81,8 @@ func New(o Options) *Cache {
 	return &Cache{o: o}
 }
 
-// Mirror readies the providers the lock file of the job's folder in the source pins, fetched from the job's own hosts
-// alone, and hands back the folder on the job's Docker that holds them as a read-only mirror with the CLI config that
+// Mirror readies the providers the lock file of the job's folder in the source pins, fetched from the job's provider
+// hosts alone, and hands back the folder on the job's Docker that holds them as a read-only mirror with the CLI config that
 // points the tools at it.
 func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (string, error) {
 	name := path.Join(j.Dir, lockName)
@@ -103,7 +103,7 @@ func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (strin
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	reg := newRegistries(ctx, c.o.Proxy, c.o.Roots, j.Allowlist())
+	reg := newRegistries(ctx, c.o.Proxy, c.o.Roots, j.ProviderAllowlist())
 	defer reg.close()
 	var held []held
 	// Ready each provider version, verified against every lock file that pins it

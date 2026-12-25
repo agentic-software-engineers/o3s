@@ -66,7 +66,7 @@ func newRegistries(ctx context.Context, proxy relay.Handler, roots *x509.CertPoo
 		Proxy: func(req *http.Request) (*url.URL, error) {
 			// Keep a request to a host outside the allowlist on the host
 			if _, ok := allow.Rule(config.Run, "tcp", req.URL.Hostname(), portOf(req.URL)); !ok {
-				return nil, fmt.Errorf("%s %w", req.URL.Host, ErrOutsideTheJob)
+				return nil, fmt.Errorf(`%s is %w: add it to the job's "providers", as its "hosts" serve its containers alone`, req.URL.Hostname(), ErrOutsideTheJob)
 			}
 			return proxyAddress, nil
 		},
