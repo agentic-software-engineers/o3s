@@ -144,6 +144,9 @@
           ]
         }
       ],
+      "providers": [
+        "example.com"
+      ],
       "returns": [
         "deploy/state.enc.json",
         "log"
@@ -206,6 +209,9 @@
             443
           ]
         }
+      ],
+      "providers": [
+        "example.com"
       ],
       "returns": [
         "log"

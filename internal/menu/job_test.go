@@ -28,9 +28,10 @@ var aJob = config.Job{
 		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Host: fixture.Subdomain, Ports: []int{fixture.Port}, Phases: []string{config.PlanPhase}},
 		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Host: fixture.Subdomain, Phases: []string{config.ApplyPhase}},
 	},
-	Plain:   []string{fixture.PlainName},
-	Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-	Returns: []string{fixture.EncryptedState, config.ReturnLog},
+	Plain:     []string{fixture.PlainName},
+	Hosts:     []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
+	Providers: []string{fixture.Host},
+	Returns:   []string{fixture.EncryptedState, config.ReturnLog},
 }
 
 // aHomeWithAJob is aHome with aJob in its settings.
@@ -92,8 +93,8 @@ func TestJobRowShowsAJobTheSameEverywhere(t *testing.T) {
 	}
 }
 
-// A job's detail sums its policy up: what it runs from where, the hosts it reaches, each secret toward its host once
-// and each key, what it hands back and how it is bounded.
+// A job's detail sums its policy up: what it runs from where, the hosts it reaches, the hosts its providers come from,
+// each secret toward its host once and each key, what it hands back and how it is bounded.
 func TestAJobsDetailSumsItsPolicyUp(t *testing.T) {
 	asked, _ := walk(t, aHomeWithAJob(), []string{"job"}, []string{"Jobs", fixture.Job}, []string{back})
 
@@ -102,6 +103,7 @@ func TestAJobsDetailSumsItsPolicyUp(t *testing.T) {
 	want := []Fact{
 		{Label: "Runs", Value: "plans and applies from " + config.FromMain},
 		{Label: "Hosts", Value: fixture.Subdomain + ":443"},
+		{Label: "Providers from", Value: fixture.Host},
 		{Label: "Credentials", Value: fixture.Secret + " to " + fixture.Subdomain + " · key " + fixture.AgeKey},
 		{Label: "Returns", Value: fixture.EncryptedState + ", " + config.ReturnLog},
 		{Label: "Limits", Value: fixture.JobTime + " · 2 CPUs · " + fixture.JobMemory + " · 256 processes"},
@@ -143,6 +145,7 @@ func TestAddingAJobReviewsItsPolicy(t *testing.T) {
 		{Label: "Job", Value: fixture.OtherJob, Edit: "jobName"},
 		{Label: "Policy", Value: "plans and applies from " + config.FromMain, State: status.Valid, Edit: "policy"},
 		{Label: "Hosts", Value: fixture.Subdomain + ":443"},
+		{Label: "Providers from", Value: fixture.Host},
 		{Label: "Returns", Value: fixture.EncryptedState + ", " + config.ReturnLog},
 	}
 	// Require the review to sum the policy up with the hosts it reaches and what it hands back
