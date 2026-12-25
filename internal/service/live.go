@@ -63,15 +63,26 @@ func (l *Live) follow(loaded func(*Snapshot)) {
 }
 
 // publish tells the follower of a snapshot outside the view's lock, so it may look at the view itself, and hands the
-// snapshot out once the follower is done. The caller holds the lock, which publish lets go of.
+// snapshot out once the follower is done. A follower that panics leaves the snapshot before in place and the files
+// to read again at the next lookup. The caller holds the lock, which publish lets go of.
 func (l *Live) publish(next *Snapshot) {
 	l.following = true
 	loaded := l.loaded
 	l.mu.Unlock()
+	done := false
+	defer func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.following = false
+		// Hand the snapshot out once the follower took it, and read the files again at the next lookup otherwise
+		if done {
+			l.cur = next
+			return
+		}
+		l.seen = [2]os.FileInfo{}
+	}()
 	loaded(next)
-	l.mu.Lock()
-	l.cur, l.following = next, false
-	l.mu.Unlock()
+	done = true
 }
 
 // look reads what each file is right now, nil for a file that is missing.

@@ -128,7 +128,7 @@ func at(endpoint, host string, port int) bool {
 // endpointOf hands back the sign-in whose endpoint a request inside a tunnel reaches, and which of its endpoints.
 func (p *Proxy) endpointOf(r *http.Request, t tunnelTo) (SignIn, endpoint) {
 	// Answer a POST alone, as both endpoints take nothing else
-	if r.Method != http.MethodPost {
+	if !strings.EqualFold(r.Method, http.MethodPost) {
 		return SignIn{}, noEndpoint
 	}
 	// Look at every sign-in of the home
@@ -677,9 +677,8 @@ func (p *Proxy) markKeys(r *http.Request, t tunnelTo, c signInCarriage) *http.Re
 
 // grant turns the answer to a sign-in's request into what the cage holds: a new grant's stand-ins for the token
 // endpoint's answer, the same answer with its tokens' hashes kept under passthrough, or a stand-in for the key a
-// declared endpoint mints. A success the grants fail to take reaches the cage as an error, and so does the success of
-// any other POST to a host that serves a token endpoint that carries a grant's tokens at its top, as a token endpoint
-// takes a POST alone (RFC 6749 section 3.2). Every failed answer goes
+// declared endpoint mints. A success the grants fail to take reaches the cage as an error, and so does any other
+// success to a request beyond a read of a host that serves a token endpoint that carries a grant's tokens at its top. Every failed answer goes
 // back as it came.
 func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 	mark, marked := signInMarkOf(resp.Request)
@@ -729,7 +728,7 @@ func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 			return fmt.Errorf("%w: %w", errUnreadableExchange, err)
 		}
 		setBody(resp, out)
-	case resp.Request != nil && resp.Request.Method == http.MethodPost && p.servesTokens(t.host, t.port) && tokenMedia(media):
+	case !reads(resp.Request) && p.servesTokens(t.host, t.port) && tokenMedia(media):
 		b, err := readAnswer(resp)
 		// Turn away an answer that fails to read
 		if err != nil {
@@ -742,6 +741,12 @@ func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 		setBody(resp, b)
 	}
 	return nil
+}
+
+// reads reports whether a request only reads, as an exact GET or HEAD, which no token endpoint answers (RFC 6749 section
+// 3.2). A request in any other method, or one the proxy never saw, may reach one.
+func reads(r *http.Request) bool {
+	return r != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead)
 }
 
 // grantMedia reports whether a media type is one a token endpoint answers in: JSON or a form.
