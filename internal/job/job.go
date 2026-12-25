@@ -12,7 +12,7 @@ import (
 )
 
 // Source is the approved commit a job checks out, in a read-only copy of the repository on the host. NewSource alone
-// makes one, from the commit origin serves for the job.
+// makes one, from the commit the origin of the job's project serves for the job.
 type Source struct {
 	repo   string
 	commit string
@@ -26,14 +26,6 @@ func (s Source) Repo() string {
 // Commit is the full hash of the approved commit.
 func (s Source) Commit() string {
 	return s.commit
-}
-
-// Origin is the remote a repository's commits are pushed to, with the credential the host presents to it.
-type Origin struct {
-	// URL is the origin's https:// address.
-	URL string
-	// Credential is what the host presents to the origin, and nothing where it is empty.
-	Credential *Credential
 }
 
 // Credential is what a host presents for a repository over HTTPS, kept on the host.

@@ -16,6 +16,7 @@ import (
 // plain value, one host and two returns.
 var aJob = config.Job{
 	Name:     fixture.Job,
+	Project:  fixture.Project,
 	From:     config.FromMain,
 	Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 	Features: []string{fixture.Feature},

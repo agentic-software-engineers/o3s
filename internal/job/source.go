@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 )
@@ -21,11 +22,14 @@ const mainRef = "refs/heads/main"
 // pullHeads match the refs a forge serves each pull request's head under.
 var pullHeads = []string{"refs/pull/*/head", "refs/merge-requests/*/head"}
 
-// NewSource makes the source a job runs on from what origin serves, so a job runs pushed code alone. A job from main
-// runs origin's main, whatever the cage names. A job from a pull request runs the head the cage names, once origin
-// serves that commit as a pull request's head. The read-only copy in the folder holds the commit in both cases.
-func NewSource(ctx context.Context, repos Repos, j config.Job, repo string, origin Origin, head string) (Source, error) {
-	refs, err := repos.RemoteRefs(ctx, origin.URL, origin.Credential)
+// NewSource makes the source a job runs on from the project its policy names, so the job runs in that project alone and
+// on pushed code alone. The project's read-only copy lies below the folder of copies by its host, owner and name, and
+// its origin is the project over HTTPS, presented with the credential where one is given. A job from main runs
+// origin's main, whatever the cage names. A job from a pull request runs the head the cage names, once origin serves
+// that commit as a pull request's head. The project's copy holds the commit in both cases.
+func NewSource(ctx context.Context, repos Repos, j config.Job, copies string, cred *Credential, head string) (Source, error) {
+	repo := filepath.Join(copies, filepath.FromSlash(j.Project))
+	refs, err := repos.RemoteRefs(ctx, "https://"+j.Project, cred)
 	// Hand back an origin that fails to list its refs
 	if err != nil {
 		return Source{}, err

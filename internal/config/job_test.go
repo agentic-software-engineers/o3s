@@ -20,6 +20,7 @@ import (
 func aJob() config.Job {
 	return config.Job{
 		Name:     fixture.Job,
+		Project:  fixture.Project,
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Features: []string{fixture.Feature},
@@ -120,6 +121,11 @@ var brokenJobs = map[string]func(*config.Job){
 	"empty name":                        func(j *config.Job) { j.Name = "" },
 	"uppercase name":                    func(j *config.Job) { j.Name = strings.ToUpper(fixture.Job) },
 	"unknown from":                      func(j *config.Job) { j.From = "develop" },
+	"no project":                        func(j *config.Job) { j.Project = "" },
+	"project without its host":          func(j *config.Job) { j.Project = fixture.Repo },
+	"project as an address":             func(j *config.Job) { j.Project = fixture.ProjectOrigin },
+	"project that climbs out":           func(j *config.Job) { j.Project = fixture.EscapingProject },
+	"project with a clone's suffix":     func(j *config.Job) { j.Project = fixture.ClonedProject },
 	"empty approve":                     func(j *config.Job) { j.Approve = nil },
 	"unknown approve":                   func(j *config.Job) { j.Approve = []string{"everything"} },
 	"apply without plan approval":       func(j *config.Job) { j.Approve = []string{config.ApprovePolicy} },

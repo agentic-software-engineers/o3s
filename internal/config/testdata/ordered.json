@@ -64,6 +64,7 @@
   "jobs": [
     {
       "name": "apply-example",
+      "project": "example.com/example/app",
       "from": "main",
       "approve": [
         "policy",
@@ -148,6 +149,7 @@
     },
     {
       "name": "plan-example",
+      "project": "example.com/example/app",
       "from": "pull-request",
       "approve": [
         "policy"

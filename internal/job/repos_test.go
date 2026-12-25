@@ -27,11 +27,11 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/job"
 )
 
-// commitFiles makes a repository in a folder of its own with one commit of the files, and hands back the folder and the
-// commit. A file whose name ends in .sh is executable.
+// commitFiles makes a repository in the project's folder of a folder of copies of its own, with one commit of the files,
+// and hands back the project's folder and the commit. A file whose name ends in .sh is executable.
 func commitFiles(t *testing.T, files map[string]string) (string, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 	repo, err := git.PlainInit(dir, false)
 	// Stop when the repository stays unmade
 	if err != nil {
@@ -130,7 +130,7 @@ func TestReposArchivesTheTreeBelowThePrefix(t *testing.T) {
 // A bundle's objects land in a new copy, which then reads the commit its ref names.
 func TestReposStoresABundleInANewCopy(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
-	copyDir := filepath.Join(t.TempDir(), "copy")
+	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 
 	refs, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(bundleOf(t, dir, commit)))
 
@@ -143,7 +143,7 @@ func TestReposStoresABundleInANewCopy(t *testing.T) {
 
 // Input that lacks a bundle's header is turned away, and the copy is left unmade.
 func TestReposTurnsAwayInputThatIsNoBundle(t *testing.T) {
-	copyDir := filepath.Join(t.TempDir(), "copy")
+	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 
 	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(fixture.Job+"\n"))
 
@@ -156,7 +156,7 @@ func TestReposTurnsAwayInputThatIsNoBundle(t *testing.T) {
 
 // A bundle that needs commits the copy lacks is turned away.
 func TestReposTurnsAwayABundleThatNeedsCommitsTheCopyLacks(t *testing.T) {
-	copyDir := filepath.Join(t.TempDir(), "copy")
+	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 	header := "# v2 git bundle\n-" + fixture.Commit + "\n" + fixture.Commit + " " + fixture.Branch + "\n\n"
 
 	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(header))
@@ -230,11 +230,24 @@ func bound(t *testing.T, at *int64, n int64) {
 	t.Cleanup(func() { *at = was })
 }
 
-// The reader bounds a bundle at 1 GiB and each file it hands back at 1 MiB.
-func TestReposBoundsABundleAndAFile(t *testing.T) {
+// The reader bounds a bundle at 1 GiB, each file it hands back at 1 MiB, and a checkout at 4 GiB in all.
+func TestReposBoundsABundleAFileAndACheckout(t *testing.T) {
 	// Require the bounds of the cage's input
-	if *job.MaxBundle != 1<<30 || *job.MaxFile != 1<<20 {
-		t.Errorf("bounds %d and %d, want 1 GiB and 1 MiB", *job.MaxBundle, *job.MaxFile)
+	if *job.MaxBundle != 1<<30 || *job.MaxFile != 1<<20 || *job.MaxCheckout != 4<<30 {
+		t.Errorf("bounds %d, %d and %d, want 1 GiB, 1 MiB and 4 GiB", *job.MaxBundle, *job.MaxFile, *job.MaxCheckout)
+	}
+}
+
+// A checkout whose files add up past its bound is turned away, as a small pack of deltas can expand far past it.
+func TestReposTurnsAwayACheckoutLargerThanItsBound(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job, fixture.EncryptedState: fixture.OtherJob})
+	bound(t, job.MaxCheckout, int64(len(fixture.Job)+len(fixture.OtherJob)-1))
+
+	err := job.Git{}.Archive(t.Context(), sourceOf(t, dir, commit), "src/", io.Discard)
+
+	// Require the checkout turned away
+	if !errors.Is(err, job.ErrTooLarge) {
+		t.Errorf("Archive = %v, want %v", err, job.ErrTooLarge)
 	}
 }
 
@@ -243,7 +256,7 @@ func TestReposTurnsAwayABundleLargerThanItsBound(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
 	data := bundleOf(t, dir, commit)
 	bound(t, job.MaxBundle, int64(len(data)-1))
-	copyDir := filepath.Join(t.TempDir(), "copy")
+	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 
 	_, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(data))
 

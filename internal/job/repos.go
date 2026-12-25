@@ -29,6 +29,8 @@ var (
 	maxBundle int64 = 1 << 30
 	// maxFile is the largest file Files hands back.
 	maxFile int64 = 1 << 20
+	// maxCheckout is the largest sum of file sizes Archive writes, as a small pack of deltas can expand far past it.
+	maxCheckout int64 = 4 << 30
 )
 
 var (
@@ -128,10 +130,16 @@ func (Git) Archive(ctx context.Context, src Source, prefix string, w io.Writer) 
 		return err
 	}
 	tw := tar.NewWriter(w)
+	var total int64
 	err = tree.Files().ForEach(func(f *object.File) error {
 		// Stop once the caller gives up
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		total += f.Size
+		// Turn away a checkout whose files add up past its bound
+		if total > maxCheckout {
+			return fmt.Errorf("the checkout is %w of %d bytes", ErrTooLarge, maxCheckout)
 		}
 		h := &tar.Header{Name: prefix + f.Name, ModTime: c.Committer.When, Typeflag: tar.TypeReg, Mode: 0o644, Size: f.Size}
 		// Write a link as a link to its target, which is small

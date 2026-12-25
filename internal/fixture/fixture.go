@@ -349,8 +349,14 @@ const (
 	PullHead = "refs/pull/1/head"
 	// MergeRequestHead is the ref a pull request's head goes by on another forge.
 	MergeRequestHead = "refs/merge-requests/1/head"
-	// Origin is the address of a repository's origin.
-	Origin = "https://example.com/example/app.git"
+	// Project is the project a job runs in, by its host, owner and name.
+	Project = "example.com/example/app"
+	// EscapingProject is a project whose path climbs out of its host's folder.
+	EscapingProject = "example.com/../example/app"
+	// ClonedProject is Project with the suffix of a clone's address.
+	ClonedProject = "example.com/example/app.git"
+	// ProjectOrigin is the origin of Project, which a job's source comes from.
+	ProjectOrigin = "https://example.com/example/app"
 )
 
 // Stores and the features they offer.
@@ -674,7 +680,10 @@ func Env() map[string]string {
 		"BRANCH":                     Branch,
 		"PULL_HEAD":                  PullHead,
 		"MERGE_REQUEST_HEAD":         MergeRequestHead,
-		"ORIGIN":                     Origin,
+		"PROJECT":                    Project,
+		"PROJECT_ORIGIN":             ProjectOrigin,
+		"ESCAPING_PROJECT":           EscapingProject,
+		"CLONED_PROJECT":             ClonedProject,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
