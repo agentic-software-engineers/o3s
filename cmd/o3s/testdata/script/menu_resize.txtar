@@ -5,6 +5,7 @@ screen 'What do you want to do\?'
 ptysize 60x16
 screen '^o3s  dev  \S+ *$'
 screen '^home *$'
-screen '❯ init +make this folder a home'
+screen '❯ init *$'
+screen '^ +make this folder a home *$'
 keys esc
 ptywait

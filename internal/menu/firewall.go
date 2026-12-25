@@ -118,9 +118,9 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 func portsQuestion(host *config.Host) func(Home, Answers) (Question, bool) {
 	return func(_ Home, a Answers) (Question, bool) {
 		q := Question{Key: "ports", Kind: Select, Title: "Which ports?", Role: "Ports", Numbered: true, Options: []Option{
-			{Value: strconv.Itoa(443), Label: "443", Badge: "recommended", Note: "HTTPS"},
-			{Value: "22,443", Label: "22, 443", Note: "SSH and HTTPS"},
-			{Value: typed, Label: "Type ports…", Note: "e.g. 8443 or 22, 8443"},
+			{Value: strconv.Itoa(443), Label: "443", Badge: "recommended", Detail: "HTTPS"},
+			{Value: "22,443", Label: "22, 443", Detail: "SSH and HTTPS"},
+			{Value: typed, Label: "Type ports…", Detail: "e.g. 8443 or 22, 8443"},
 		}}
 		current := ""
 		// Start from the ports the host opens, typed where the usual ones miss them
@@ -162,13 +162,13 @@ func forQuestion(forGood bool, host *config.Host) func(Home, Answers) (Question,
 			}
 			// Offer to keep the hosts open for good where they may
 			if forGood {
-				q.Options = append(q.Options, Option{Value: always, Label: "For good", Note: "stays open until you remove it"})
+				q.Options = append(q.Options, Option{Value: always, Label: "For good", Detail: "stays open until you remove it"})
 			}
 			q.Options = append(q.Options,
-				Option{Value: "1h", Label: "1 hour", Note: "closes on its own in an hour"},
-				Option{Value: "8h", Label: "8 hours", Note: "closes on its own in 8 hours"},
-				Option{Value: "24h", Label: "1 day", Note: "closes on its own in a day"},
-				Option{Value: typed, Label: "Type a duration…", Note: "e.g. 90m or 2h30m"},
+				Option{Value: "1h", Label: "1 hour", Detail: "closes on its own in an hour"},
+				Option{Value: "8h", Label: "8 hours", Detail: "closes on its own in 8 hours"},
+				Option{Value: "24h", Label: "1 day", Detail: "closes on its own in a day"},
+				Option{Value: typed, Label: "Type a duration…", Detail: "e.g. 90m or 2h30m"},
 			)
 			return q, true
 		}
@@ -194,13 +194,13 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 			}
 			// Offer the empty choice where hosts may go bare
 			if withNone {
-				q.Options = append(q.Options, Option{Value: none, Label: "None", Note: "requests go as they are"})
+				q.Options = append(q.Options, Option{Value: none, Label: "None", Detail: "requests go as they are"})
 			}
 			// Offer every secret the home knows
 			for _, s := range h.Secrets {
-				q.Options = append(q.Options, Option{Value: s.Name, State: SecretState(s.Set)})
+				q.Options = append(q.Options, Option{Value: s.Name, Columns: []Cell{{State: SecretState(s.Set)}}})
 			}
-			q.Options = append(q.Options, Option{Value: fresh, Label: "New secret…", Note: "name one and set its value"})
+			q.Options = append(q.Options, Option{Value: fresh, Label: "New secret…", Detail: "name one and set its value"})
 			return q, true
 		}
 		// Ask for the name of a new secret
