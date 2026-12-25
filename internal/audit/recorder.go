@@ -107,27 +107,42 @@ func (r *Recorder) version() string {
 
 // In hands back the trail of one phase, which records the decisions of that phase's proxy and DNS.
 func (r *Recorder) In(p config.Phase) Trail {
-	return Trail{r: r, phase: p}
+	return Trail{r: r, side: sides[p]}
+}
+
+// Job hands back the trail of one phase of a job's run, which records the decisions of that phase's own proxy and DNS.
+func (r *Recorder) Job(run JobRun) Trail {
+	return Trail{r: r, side: jobSide(run)}
+}
+
+// Started records a phase of a job's run starting.
+func (r *Recorder) Started(run JobRun) {
+	r.record(process(activityLaunch, run, nil))
+}
+
+// Ended records a phase of a job's run ending with its exit code.
+func (r *Recorder) Ended(run JobRun, code int) {
+	r.record(process(activityTerminate, run, &code))
 }
 
 // Trail records the decisions of one phase, and records nothing while it is left empty.
 type Trail struct {
-	r     *Recorder
-	phase config.Phase
+	r    *Recorder
+	side side
 }
 
 // Connect records a tunnel over the network, tcp or udp, the cage asked for from a source, empty for the cage's own
 // tools, to a host and port, with the address the proxy connected to, empty where it connected to none.
 func (t Trail) Connect(from, network, host string, port int, addr string, v Verdict) {
-	t.r.record(connect(t.phase, from, network, host, port, addr, v))
+	t.r.record(connect(t.side, from, network, host, port, addr, v))
 }
 
 // Request records a web request from a source to a URL, with the secret the proxy swapped in where it swapped one.
 func (t Trail) Request(from, method string, u URL, v Verdict, in *Injection) {
-	t.r.record(request(t.phase, from, method, u, v, in))
+	t.r.record(request(t.side, from, method, u, v, in))
 }
 
 // Query records a lookup of a name of a record type.
 func (t Trail) Query(name, kind string, v Verdict) {
-	t.r.record(query(t.phase, name, kind, v))
+	t.r.record(query(t.side, name, kind, v))
 }

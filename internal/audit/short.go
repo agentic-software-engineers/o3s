@@ -10,6 +10,7 @@ import (
 var (
 	netActivities       = map[int]string{activityFail: "FAIL", activityOpen: "OPEN", activityRefuse: "REFUSE"}
 	lifecycleActivities = map[int]string{activityStart: "START", activityStop: "STOP"}
+	processActivities   = map[int]string{activityLaunch: "LAUNCH", activityTerminate: "TERMINATE"}
 )
 
 // defaultPorts are the ports a URL leaves unnamed for its scheme.
@@ -30,6 +31,8 @@ func short(e Event) string {
 	case classAuthorize:
 		a := e.Unmapped.Approval
 		return "AUTHZ:ASSIGN " + verdict(e) + " " + e.Privileges[0] + " for " + a.For + " [approval:" + e.Session.UID + "]"
+	case classProcess:
+		return "PROCESS:" + processActivities[e.ActivityID] + " " + e.Process.Name + " at " + shortCommit(e.Unmapped.Job.Commit) + exited(e) + " [run:" + e.Unmapped.Job.ID + "]"
 	case classLifecycle:
 		return "LIFECYCLE:" + lifecycleActivities[e.ActivityID] + " " + e.Application.Name + " " + e.Application.Version
 	}
@@ -83,10 +86,28 @@ func link(u URL) string {
 	return u.Scheme + "://" + host + u.Path
 }
 
+// exited spells the exit code of a process that ended.
+func exited(e Event) string {
+	// Name the code of a process that ended
+	if e.ExitCode != nil {
+		return " exit " + strconv.Itoa(*e.ExitCode)
+	}
+	return ""
+}
+
+// shortCommit is the first twelve characters of a commit ID, enough to tell it apart.
+func shortCommit(c string) string {
+	return c[:min(len(c), 12)]
+}
+
 // tags spells the rule and phase that decided, and the secret and its sites where the proxy swapped one in.
 func tags(e Event) string {
 	_, phase, _ := strings.Cut(e.FirewallRule.Condition, "=")
 	fields := []string{"rule:" + e.FirewallRule.Name, "phase:" + phase}
+	// Name the job whose own proxy or DNS decided
+	if job, ok := strings.CutPrefix(e.SrcEndpoint.Name, jobSource); ok {
+		fields = append([]string{"job:" + job}, fields...)
+	}
 	// Name the secret and its sites where the proxy swapped one in
 	if e.Unmapped != nil {
 		fields = append(fields, "secret:"+e.Unmapped.Secret)

@@ -22,7 +22,7 @@
     "name": "cage"
   },
   "privileges": [
-    "job apply-example at 0123456789ab"
+    "job apply-example plan at 0123456789ab"
   ],
   "session": {
     "uid": "2",
@@ -32,6 +32,7 @@
     "approval": {
       "kind": "job",
       "job": "apply-example",
+      "step": "plan",
       "commit": "0123456789abcdef0123456789abcdef01234567",
       "plan_hash": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
       "for": "1h0m0s"

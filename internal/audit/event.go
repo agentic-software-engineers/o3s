@@ -7,24 +7,28 @@ const Version = "1.10.0"
 
 // The categories, classes and activities of the events o3s records.
 const (
+	categorySystem      = 1
 	categoryIAM         = 3
 	categoryNetwork     = 4
 	categoryApplication = 6
 
+	classProcess   = 1007
 	classAuthorize = 3003
 	classNetwork   = 4001
 	classHTTP      = 4002
 	classDNS       = 4003
 	classLifecycle = 6002
 
-	activityAssign = 1
-	activityOpen   = 1
-	activityFail   = 4
-	activityRefuse = 5
-	activityQuery  = 1
-	activityStart  = 3
-	activityStop   = 4
-	activityOther  = 99
+	activityAssign    = 1
+	activityLaunch    = 1
+	activityTerminate = 2
+	activityOpen      = 1
+	activityFail      = 4
+	activityRefuse    = 5
+	activityQuery     = 1
+	activityStart     = 3
+	activityStop      = 4
+	activityOther     = 99
 )
 
 // The verdicts, severities and codes the events carry.
@@ -70,6 +74,10 @@ type Event struct {
 	User           *User       `json:"user,omitempty"`
 	Privileges     []string    `json:"privileges,omitempty"`
 	Session        *Session    `json:"session,omitempty"`
+	Actor          *Actor      `json:"actor,omitempty"`
+	Device         *Device     `json:"device,omitempty"`
+	Process        *Process    `json:"process,omitempty"`
+	ExitCode       *int        `json:"exit_code,omitempty"`
 	Unmapped       *Unmapped   `json:"unmapped,omitempty"`
 }
 
@@ -152,6 +160,34 @@ type Unmapped struct {
 	Secret   string    `json:"secret,omitempty"`
 	Sites    []string  `json:"sites,omitempty"`
 	Approval *Approval `json:"approval,omitempty"`
+	Job      *JobRun   `json:"job,omitempty"`
+}
+
+// Actor is who starts a process: o3s itself.
+type Actor struct {
+	AppName string `json:"app_name"`
+}
+
+// Device is the machine a process runs on, by the name o3s gives it, of a type o3s leaves unknown.
+type Device struct {
+	Name   string `json:"name"`
+	TypeID int    `json:"type_id"`
+}
+
+// Process is one phase of a job's run as a process: its run's ID with the phase, and the job and phase by name.
+type Process struct {
+	Name string `json:"name"`
+	UID  string `json:"uid"`
+}
+
+// JobRun is one phase of a host job's run: the run's ID, the job, the phase, the commit it runs at and the plan it
+// applies.
+type JobRun struct {
+	ID       string `json:"-"`
+	Job      string `json:"name"`
+	Phase    string `json:"phase"`
+	Commit   string `json:"commit"`
+	PlanHash string `json:"plan_hash,omitempty"`
 }
 
 // Approval is what an answered entry opens: a key toward its destination or in its namespace, or a job at its commit
@@ -162,6 +198,7 @@ type Approval struct {
 	Destination string `json:"destination,omitempty"`
 	Namespace   string `json:"namespace,omitempty"`
 	Job         string `json:"job,omitempty"`
+	Step        string `json:"step,omitempty"`
 	Commit      string `json:"commit,omitempty"`
 	PlanHash    string `json:"plan_hash,omitempty"`
 	For         string `json:"for"`
