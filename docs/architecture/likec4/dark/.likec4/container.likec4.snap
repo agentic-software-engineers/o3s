@@ -6,7 +6,7 @@
   "_stage": "layouted",
   "sourcePath": "model.c4",
   "description": null,
-  "title": "Container diagram for o3s",
+  "title": "Containers",
   "id": "container",
   "autoLayout": {
     "direction": "TB"

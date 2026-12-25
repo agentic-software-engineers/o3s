@@ -1,5 +1,6 @@
 type: deployment
 scope: vm
+title: "Deployment: VM home"
 
 place:
   machine: {at: [0, 0], size: [152, 50]}
