@@ -54,6 +54,8 @@ type Config struct {
 	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
 	// the app.
 	Options []tea.ProgramOption
+	// Tick is the clock the app's timers wait on, the program's own tick where the caller leaves it open.
+	Tick func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd
 }
 
 // Messages the app's own commands send.
@@ -347,7 +349,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	m.field = m.field.Fit(m.width, m.fieldRoom())
 	// Ask again for the rows still on their way
 	if q.Pending() {
-		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
+		return m, m.refresh()
 	}
 	return m, nil
 }
@@ -357,6 +359,16 @@ const refreshEvery = 300 * time.Millisecond
 
 // refreshMsg asks a view still waiting for rows to ask again.
 type refreshMsg struct{}
+
+// refresh asks the view again once refreshEvery passed on the app's clock.
+func (m model) refresh() tea.Cmd {
+	tick := m.cfg.Tick
+	// Wait on the program's own tick where the caller hands no clock
+	if tick == nil {
+		tick = tea.Tick
+	}
+	return tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
+}
 
 // refreshed asks the view in front of the user again, at the tab and the row the user is on, so the rows that came in
 // show where they belong.
@@ -368,7 +380,7 @@ func (m model) refreshed() (tea.Model, tea.Cmd) {
 	}
 	// Ask again later while the user holds a row, which a new view would put back
 	if v.holding() {
-		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
+		return m, m.refresh()
 	}
 	m.carry = v.place()
 	h, a := m.home, m.answers
