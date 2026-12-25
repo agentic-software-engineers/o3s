@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/schematest"
 	"github.com/agentic-software-engineers/o3s/schema"
+	"github.com/agentic-software-engineers/o3s/schema/validate"
 )
 
 // check validates a settings file against the schema.
@@ -25,7 +26,7 @@ func check(t *testing.T, data []byte) error {
 	if !json.Valid(data) {
 		t.Fatalf("settings %s hold invalid JSON", data)
 	}
-	return schema.Validate(schema.Settings, data)
+	return validate.Validate(schema.Settings, data)
 }
 
 // Every settings file o3s writes passes the schema it ships.

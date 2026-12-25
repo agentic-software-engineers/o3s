@@ -10,6 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/schematest"
 	"github.com/agentic-software-engineers/o3s/schema"
+	"github.com/agentic-software-engineers/o3s/schema/validate"
 )
 
 // check validates a feature's o3s metadata against the schema.
@@ -19,7 +20,7 @@ func check(t *testing.T, data []byte) error {
 	if !json.Valid(data) {
 		t.Fatalf("metadata %s holds invalid JSON", data)
 	}
-	return schema.Validate(schema.Feature, data)
+	return validate.Validate(schema.Feature, data)
 }
 
 // aHost is a host with every field a host requires.
