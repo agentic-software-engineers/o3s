@@ -226,11 +226,12 @@
       "required": ["approve", "from", "limits", "name", "plan", "planFile"],
       "allOf": [
         {
-          "description": "A job on a pull request plans alone: it applies nothing, binds its secrets for the plan, and hands back its log alone.",
+          "description": "A job on a pull request plans alone: it applies nothing, binds its secrets for the plan, takes no plain value, and hands back its log alone. The log's mask is a courtesy and no boundary, as the head of a pull request can write a value into the log in any form, and a host that echoes a swapped secret into the plan's log hands it out the same way.",
           "if": { "required": ["from"], "properties": { "from": { "const": "pull-request" } } },
           "then": {
             "properties": {
               "apply": { "maxItems": 0 },
+              "plain": { "maxItems": 0 },
               "returns": { "items": { "const": "log" } },
               "secrets": { "items": { "properties": { "phases": { "not": { "contains": { "const": "apply" } } } } } }
             }
@@ -340,7 +341,7 @@
           "examples": ["apply-example"]
         },
         "plain": {
-          "description": "The values the job receives in plain form, each named apart from the secrets, which reach no host.",
+          "description": "The values the job receives in plain form, each named apart from the secrets, which reach no host. A job on a pull request takes none.",
           "type": "array",
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "examples": ["EXAMPLE_PASSPHRASE"] }

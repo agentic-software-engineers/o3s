@@ -23,7 +23,17 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
+// The bounds of what the reader takes from the cage.
 var (
+	// maxBundle is the largest bundle the reader stores.
+	maxBundle int64 = 1 << 30
+	// maxFile is the largest file Files hands back.
+	maxFile int64 = 1 << 20
+)
+
+var (
+	// ErrTooLarge marks a bundle or a file larger than its bound.
+	ErrTooLarge = errors.New("larger than its bound")
 	// ErrBundle marks input that fails to read as a git bundle the copy can take.
 	ErrBundle = errors.New("not a git bundle the copy can take")
 	// ErrRemote marks a remote the reader keeps away from.
@@ -46,28 +56,34 @@ type Git struct {
 	HTTP *http.Client
 }
 
-// commit opens the copy in the source's folder and finds the source's commit in it.
-func commit(src Source) (*object.Commit, error) {
-	repo, err := git.PlainOpen(src.Repo)
+// commit opens the copy in the folder and finds the commit in it.
+func commit(dir, hash string) (*object.Commit, error) {
+	repo, err := git.PlainOpen(dir)
 	// Hand back a folder that holds no repository
 	if err != nil {
-		return nil, fmt.Errorf("open the copy in %s: %w", src.Repo, err)
+		return nil, fmt.Errorf("open the copy in %s: %w", dir, err)
 	}
 	// Turn away a commit named other than by its full hash
-	if !fullHash(src.Commit) {
-		return nil, fmt.Errorf("%w commit %q, want its full hash", config.ErrInvalid, src.Commit)
+	if !fullHash(hash) {
+		return nil, fmt.Errorf("%w commit %q, want its full hash", config.ErrInvalid, hash)
 	}
-	c, err := repo.CommitObject(plumbing.NewHash(src.Commit))
+	c, err := repo.CommitObject(plumbing.NewHash(hash))
 	// Name a commit the copy lacks
 	if err != nil {
-		return nil, fmt.Errorf("commit %s in %s: %w", src.Commit, src.Repo, err)
+		return nil, fmt.Errorf("commit %s in %s: %w", hash, dir, err)
 	}
 	return c, nil
 }
 
+// Holds reports a commit the copy in the folder lacks.
+func (Git) Holds(_ context.Context, repo, hash string) error {
+	_, err := commit(repo, hash)
+	return err
+}
+
 // Files hands back the files of the source's commit whose paths match the glob.
 func (Git) Files(ctx context.Context, src Source, glob string) (map[string][]byte, error) {
-	c, err := commit(src)
+	c, err := commit(src.repo, src.commit)
 	// Hand back a commit that fails to read
 	if err != nil {
 		return nil, err
@@ -87,6 +103,10 @@ func (Git) Files(ctx context.Context, src Source, glob string) (map[string][]byt
 		if !config.MatchPath(glob, f.Name) {
 			return nil
 		}
+		// Turn away a file larger than its bound
+		if f.Size > maxFile {
+			return fmt.Errorf("%s is %w of %d bytes", f.Name, ErrTooLarge, maxFile)
+		}
 		data, err := readBlob(f)
 		out[f.Name] = data
 		return err
@@ -97,7 +117,7 @@ func (Git) Files(ctx context.Context, src Source, glob string) (map[string][]byt
 // Archive writes the tree of the source's commit as a tar stream, every path below the prefix, each file with the
 // commit's time.
 func (Git) Archive(ctx context.Context, src Source, prefix string, w io.Writer) error {
-	c, err := commit(src)
+	c, err := commit(src.repo, src.commit)
 	// Hand back a commit that fails to read
 	if err != nil {
 		return err
@@ -113,15 +133,16 @@ func (Git) Archive(ctx context.Context, src Source, prefix string, w io.Writer) 
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		data, err := readBlob(f)
-		// Hand back a file that fails to read
-		if err != nil {
-			return err
-		}
-		h := &tar.Header{Name: prefix + f.Name, ModTime: c.Committer.When, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(data))}
-		// Write a link as a link to its target
+		h := &tar.Header{Name: prefix + f.Name, ModTime: c.Committer.When, Typeflag: tar.TypeReg, Mode: 0o644, Size: f.Size}
+		// Write a link as a link to its target, which is small
 		if f.Mode == filemode.Symlink {
-			h.Typeflag, h.Linkname, h.Mode, h.Size, data = tar.TypeSymlink, string(data), 0o777, 0, nil
+			target, err := readBlob(f)
+			// Hand back a link that fails to read
+			if err != nil {
+				return err
+			}
+			h.Typeflag, h.Linkname, h.Mode, h.Size = tar.TypeSymlink, string(target), 0o777, 0
+			return tw.WriteHeader(h)
 		}
 		// Keep a program executable
 		if f.Mode == filemode.Executable {
@@ -131,10 +152,21 @@ func (Git) Archive(ctx context.Context, src Source, prefix string, w io.Writer) 
 		if err := tw.WriteHeader(h); err != nil {
 			return err
 		}
-		_, err = tw.Write(data)
-		return err
+		return streamBlob(f, tw)
 	})
 	return errors.Join(err, tw.Close())
+}
+
+// streamBlob copies a file of a tree to the writer as it reads it.
+func streamBlob(f *object.File, w io.Writer) error {
+	r, err := f.Reader()
+	// Hand back a blob that fails to open
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	_, err = io.Copy(w, r)
+	return err
 }
 
 // readBlob reads a file of a tree whole.
@@ -157,7 +189,8 @@ type bundleHeader struct {
 // Unbundle stores the objects of a git bundle in the copy in the folder, making the copy where it is missing, and hands
 // back the commit each of the bundle's refs names. A copy it made goes again where the bundle fails.
 func (Git) Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error) {
-	br := bufio.NewReaderSize(bundle, maxHeaderLine)
+	limited := &io.LimitedReader{R: bundle, N: maxBundle + 1}
+	br := bufio.NewReaderSize(limited, maxHeaderLine)
 	h, err := readBundleHeader(br)
 	// Hand back a header that fails to read
 	if err != nil {
@@ -169,6 +202,10 @@ func (Git) Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[str
 		return nil, err
 	}
 	err = store(ctx, r, h, br)
+	// Turn away a bundle that ran past its bound
+	if limited.N <= 0 {
+		err = errors.Join(err, fmt.Errorf("the bundle is %w of %d bytes", ErrTooLarge, maxBundle))
+	}
 	// Take a copy made for the bundle away where the bundle fails
 	if err != nil && made {
 		err = errors.Join(err, os.RemoveAll(repo))
@@ -282,16 +319,12 @@ func fullHash(s string) bool {
 }
 
 // RemoteRefs lists the refs a remote serves over HTTPS with the commit each names, presenting the credential where one
-// is given. A credential never travels over plain HTTP.
+// is given. It speaks HTTPS alone.
 func (g Git) RemoteRefs(ctx context.Context, remote string, cred *Credential) (map[string]string, error) {
 	u, err := url.Parse(remote)
-	// Turn away an address other than a web one, which could reach the host's own files or keys
-	if err != nil || u.Scheme != "https" && u.Scheme != "http" {
+	// Take an https:// address alone, which keeps the host's own files and keys and plain HTTP out of reach
+	if err != nil || u.Scheme != "https" {
 		return nil, fmt.Errorf("%w: %q, want an https:// address", ErrRemote, remote)
-	}
-	// Keep a credential off plain HTTP
-	if cred != nil && u.Scheme != "https" {
-		return nil, fmt.Errorf("%w: %s carries a credential over plain HTTP", ErrRemote, u.Redacted())
 	}
 	// Reach a remote through the client the caller gives alone
 	if g.HTTP == nil {

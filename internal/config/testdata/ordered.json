@@ -193,9 +193,6 @@
           ]
         }
       ],
-      "plain": [
-        "EXAMPLE_PASSPHRASE"
-      ],
       "hosts": [
         {
           "name": "api.example.com",
