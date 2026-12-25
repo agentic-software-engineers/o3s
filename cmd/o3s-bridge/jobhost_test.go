@@ -69,15 +69,15 @@ type scriptRunner struct {
 }
 
 // Plan writes the plan's line and keeps a plan file.
-func (r scriptRunner) Plan(_ context.Context, _ config.Job, _ job.Source, log io.Writer) (job.Plan, error) {
+func (r scriptRunner) Plan(_ context.Context, _ config.Job, src job.Source, log io.Writer) (job.Plan, error) {
 	_, _ = io.WriteString(log, "planned\n")
 	path := filepath.Join(r.dir, "example.plan")
 	err := os.WriteFile(path, []byte(fixture.PlanHash), 0o600)
-	return job.Plan{Path: path, Hash: fixture.PlanHash}, err
+	return job.Plan{Path: path, Hash: fixture.PlanHash, Source: src}, err
 }
 
 // Apply writes the apply's line and hands back the state, failing for the other job.
-func (r scriptRunner) Apply(_ context.Context, j config.Job, _ job.Source, _ job.Plan, log io.Writer) ([]job.Return, error) {
+func (r scriptRunner) Apply(_ context.Context, j config.Job, _ job.Plan, log io.Writer) ([]job.Return, error) {
 	_, _ = io.WriteString(log, "applied\n")
 	// Fail the other job's apply with its own code
 	if j.Name == fixture.OtherJob {

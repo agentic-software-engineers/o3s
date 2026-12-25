@@ -106,6 +106,11 @@ func (r *repos) Unbundle(_ context.Context, _ string, bundle io.Reader) (map[str
 	return map[string]string{"HEAD": r.commit}, err
 }
 
+// Holds finds every commit in the copy.
+func (r *repos) Holds(context.Context, string, string) error {
+	return nil
+}
+
 // RemoteRefs notes the remote asked for and hands back the origin's refs.
 func (r *repos) RemoteRefs(_ context.Context, url string, _ *job.Credential) (map[string]string, error) {
 	r.mu.Lock()
@@ -126,18 +131,18 @@ type runner struct {
 }
 
 // Plan writes the plan's line and keeps a plan file under the fixture's hash.
-func (r *runner) Plan(_ context.Context, _ config.Job, _ job.Source, log io.Writer) (job.Plan, error) {
+func (r *runner) Plan(_ context.Context, _ config.Job, src job.Source, log io.Writer) (job.Plan, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.phases = append(r.phases, config.PlanPhase)
 	_, _ = io.WriteString(log, "planned\n")
 	path := filepath.Join(r.dir, "example.plan")
 	_ = os.WriteFile(path, []byte(fixture.PlanHash), 0o600)
-	return job.Plan{Path: path, Hash: fixture.PlanHash}, r.planErr
+	return job.Plan{Path: path, Hash: fixture.PlanHash, Source: src}, r.planErr
 }
 
 // Apply writes the apply's line and hands back the returns.
-func (r *runner) Apply(_ context.Context, _ config.Job, _ job.Source, _ job.Plan, log io.Writer) ([]job.Return, error) {
+func (r *runner) Apply(_ context.Context, _ config.Job, _ job.Plan, log io.Writer) ([]job.Return, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.phases = append(r.phases, config.ApplyPhase)
@@ -359,15 +364,17 @@ func TestAPullRequestJobPlansAtTheHeadOfAPullRequest(t *testing.T) {
 	}
 }
 
-// A commit the origin serves under no ref the job runs from is turned away before anyone is asked.
+// A commit other than the head of origin's main, for a job from main, or than the head of one of its pull requests,
+// for a job on one, is turned away before anyone is asked.
 func TestACommitOffTheJobsRefIsTurnedAway(t *testing.T) {
 	cases := map[string]struct {
 		j      config.Job
 		origin map[string]string
+		want   error
 	}{
-		"main elsewhere":      {aJob(), map[string]string{fixture.MainRef: fixture.OtherCommit, fixture.PullRef: fixture.Commit}},
-		"no pull request":     {aPullRequestJob(), map[string]string{fixture.MainRef: fixture.Commit}},
-		"a pull request base": {aPullRequestJob(), map[string]string{"refs/pull/7/merge": fixture.Commit}},
+		"main elsewhere":      {aJob(), map[string]string{fixture.MainRef: fixture.OtherCommit, fixture.PullRef: fixture.Commit}, jobcall.ErrNotMain},
+		"no pull request":     {aPullRequestJob(), map[string]string{fixture.MainRef: fixture.Commit}, job.ErrUnpushed},
+		"a pull request base": {aPullRequestJob(), map[string]string{"refs/pull/7/merge": fixture.Commit}, job.ErrUnpushed},
 	}
 	// Check every origin
 	for name, c := range cases {
@@ -378,8 +385,8 @@ func TestACommitOffTheJobsRefIsTurnedAway(t *testing.T) {
 			got := w.call(t, c.j.Name, fixture.Commit, []byte(fixture.Commit))
 
 			// Require a refusal that names the origin, with nobody asked
-			if got.err == nil || !strings.Contains(got.err.Error(), jobcall.ErrOffOrigin.Error()) || len(w.asker.requests) != 0 {
-				t.Errorf("Call() = %d, %v, asked %d, want the refusal before any ask", got.code, got.err, len(w.asker.requests))
+			if got.err == nil || !strings.Contains(got.err.Error(), c.want.Error()) || len(w.asker.requests) != 0 {
+				t.Errorf("Call() = %d, %v, asked %d, want %v before any ask", got.code, got.err, len(w.asker.requests), c.want)
 			}
 		})
 	}
