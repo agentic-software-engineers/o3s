@@ -7,18 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
 
 	"github.com/go-git/go-git/v5"
-	gitconfig "github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/filemode"
 	"github.com/go-git/go-git/v5/plumbing/format/packfile"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/go-git/go-git/v5/plumbing/transport"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
-	"github.com/go-git/go-git/v5/storage/memory"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 )
@@ -41,8 +41,9 @@ const maxHeaderLine = 4096
 
 // Git reads the read-only copies of repositories on the host in Go, so the host needs no git.
 type Git struct {
-	// Roots are the CAs in PEM form a remote's certificate is trusted by, on top of the system's.
-	Roots []byte
+	// HTTP reaches a remote, its every connection going through the home's proxy with the trust and credential the
+	// caller gives it.
+	HTTP *http.Client
 }
 
 // commit opens the copy in the source's folder and finds the source's commit in it.
@@ -292,20 +293,39 @@ func (g Git) RemoteRefs(ctx context.Context, remote string, cred *Credential) (m
 	if cred != nil && u.Scheme != "https" {
 		return nil, fmt.Errorf("%w: %s carries a credential over plain HTTP", ErrRemote, u.Redacted())
 	}
-	r := git.NewRemote(memory.NewStorage(), &gitconfig.RemoteConfig{Name: "origin", URLs: []string{remote}})
-	o := &git.ListOptions{CABundle: g.Roots}
+	// Reach a remote through the client the caller gives alone
+	if g.HTTP == nil {
+		return nil, fmt.Errorf("%w: %s, with no client through the home's proxy", ErrRemote, u.Redacted())
+	}
+	ep, err := transport.NewEndpoint(remote)
+	// Hand back an address the transport fails to read
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrRemote, u.Redacted(), err)
+	}
+	var auth transport.AuthMethod
 	// Present the credential where one is given
 	if cred != nil {
-		o.Auth = &githttp.BasicAuth{Username: cred.Username, Password: cred.Password}
+		auth = &githttp.BasicAuth{Username: cred.Username, Password: cred.Password}
 	}
-	list, err := r.ListContext(ctx, o)
+	session, err := githttp.NewClient(g.HTTP).NewUploadPackSession(ep, auth)
+	// Hand back a session that fails to open
+	if err != nil {
+		return nil, fmt.Errorf("list the refs of %s: %w", u.Redacted(), err)
+	}
+	defer session.Close()
+	adv, err := session.AdvertisedReferencesContext(ctx)
 	// Hand back a remote that fails to answer
+	if err != nil {
+		return nil, fmt.Errorf("list the refs of %s: %w", u.Redacted(), err)
+	}
+	all, err := adv.AllReferences()
+	// Hand back an advertisement that fails to read
 	if err != nil {
 		return nil, fmt.Errorf("list the refs of %s: %w", u.Redacted(), err)
 	}
 	refs := map[string]string{}
 	// Keep each ref that names a commit
-	for _, ref := range list {
+	for _, ref := range all {
 		// Pass over a ref that points at another ref
 		if ref.Type() != plumbing.HashReference {
 			continue
