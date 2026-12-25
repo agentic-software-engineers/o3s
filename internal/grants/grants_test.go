@@ -263,19 +263,36 @@ func TestRevokeDropsTheGrant(t *testing.T) {
 	}
 }
 
-// An answer to a request that carried a grant's stand-in hands each key back as a stand-in, and leaves every other
-// field as it came.
-func TestKeysStandInForTheKeysOfAnAnswer(t *testing.T) {
+// The answer of an endpoint that mints a key hands the declared field back as a stand-in, and leaves every other
+// field as it came, a nested one of the same name and every other key-like field included.
+func TestKeysStandInForTheDeclaredFieldAlone(t *testing.T) {
 	k, _, _ := aKeep(t)
 	access, _ := aGrant(t, k)
-	body := `{"raw_key": "` + fixture.TokenValue + `", "key_count": 1, "name": "` + fixture.TokenValue + `"}`
+	body := `{"` + fixture.KeyField + `": "` + fixture.TokenValue + `", "api_key": "` + fixture.TokenValue + `", "data": {"` + fixture.KeyField + `": "` + fixture.TokenValue + `"}, "key_count": 1}`
 
-	out, err := k.Keys(access, grants.Answer{Media: "application/json", Body: []byte(body)})
+	out, err := k.Keys(access, fixture.KeyField, grants.Answer{Media: "application/json", Body: []byte(body)})
 
 	m := fields(t, out)
-	// Require a stand-in for the key alone
-	if err != nil || !standin.Is(m["raw_key"].(string)) || m["key_count"] != float64(1) || m["name"] != fixture.TokenValue {
+	// Require a stand-in for the declared field alone
+	if err != nil || !standin.Is(m[fixture.KeyField].(string)) || m["api_key"] != fixture.TokenValue ||
+		m["data"].(map[string]any)[fixture.KeyField] != fixture.TokenValue || m["key_count"] != float64(1) {
 		t.Errorf("Keys() = %s, %v", out, err)
+	}
+}
+
+// A token endpoint's answer hands back stand-ins for the grant fields the standards define at its top alone, and
+// leaves a nested grant field and every other key-like field as it came.
+func TestGrantStandsInForTheGrantFieldsAlone(t *testing.T) {
+	k, _, _ := aKeep(t)
+	body := `{"access_token": "` + fixture.ExchangedToken + `", "session_key": "` + fixture.TokenValue + `", "client_secret": "` + fixture.TokenValue + `", "user": {"access_token": "` + fixture.TokenValue + `"}}`
+
+	out, err := k.Grant(fixture.SignIn, grants.Exchange{}, grants.Answer{Media: "application/json", Body: []byte(body)})
+
+	m := fields(t, out)
+	// Require the top-level access token standing in and every other field as it came
+	if err != nil || !standin.Is(m["access_token"].(string)) || m["session_key"] != fixture.TokenValue || m["client_secret"] != fixture.TokenValue ||
+		m["user"].(map[string]any)["access_token"] != fixture.TokenValue {
+		t.Errorf("Grant() = %s, %v", out, err)
 	}
 }
 

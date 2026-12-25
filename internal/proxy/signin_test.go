@@ -29,6 +29,14 @@ const revokePath = "/oauth/revoke"
 // apiPath is where the host serves its API, which takes the access token.
 const apiPath = "/v1/messages"
 
+// inference is the API's answer: model output whose key, token and secret fields at every depth belong to the model and
+// its tools.
+const inference = `{"api_key":"` + fixture.TokenValue + `","content":[{"type":"tool_use","input":{"api_key":"` + fixture.TokenValue +
+	`","access_token":"` + fixture.TokenValue + `","client_secret":"` + fixture.TokenValue + `"}}],"next_page_token":"` + fixture.TokenValue + `"}`
+
+// minted is the answer of the endpoint that mints a key, the key in the declared field beside fields of its own.
+const minted = `{"` + fixture.KeyField + `":"` + fixture.TokenValue + `","name":"` + fixture.Feature + `","data":{"` + fixture.KeyField + `":"` + fixture.ExchangedToken + `"}}`
+
 // authorizer is a token endpoint that hands out the fixture's tokens for a code, and new ones for its refresh token,
 // counting the refreshes it answers.
 type authorizer struct {
@@ -39,8 +47,19 @@ type authorizer struct {
 
 // serve answers the token endpoint, and every other path with its status alone.
 func (a *authorizer) serve(w http.ResponseWriter, r *http.Request) {
-	// Answer the token endpoint alone
-	if r.URL.Path != fixture.EndpointPath {
+	// Answer the API and the key endpoint with their own answers, and every other path but the token endpoint with its
+	// status alone
+	switch r.URL.Path {
+	case apiPath:
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, inference)
+		return
+	case fixture.KeyPath:
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, minted)
+		return
+	case fixture.EndpointPath:
+	default:
 		return
 	}
 	_ = r.ParseForm()
@@ -114,7 +133,7 @@ func signingIn(t *testing.T, setup signInSetup) signedIn {
 			return []proxy.Secret{binding}
 		},
 		SignIns: func() []proxy.SignIn {
-			return []proxy.SignIn{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Passthrough: setup.passthrough}}
+			return []proxy.SignIn{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}, Passthrough: setup.passthrough}}
 		},
 		Grants: keep,
 	})
@@ -309,5 +328,39 @@ func TestProxyRecordsASignInsSwapsWithoutTheirValues(t *testing.T) {
 	if !strings.Contains(s.file.String(), `"secret":"`+fixture.SignIn+`"`) || strings.Contains(records, standin.Core(access)) ||
 		strings.Contains(records, fixture.SignedToken) || strings.Contains(records, fixture.PrefixedToken) {
 		t.Errorf("records:\n%s", records)
+	}
+}
+
+// Every answer but those of the sign-in's declared endpoints reaches the cage byte for byte, so model output and tool
+// inputs that name keys, tokens or secrets stay as the host wrote them.
+func TestProxyPassesAnInferenceAnswerAsItCame(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 3600})
+	access := s.signIn(t)["access_token"].(string)
+
+	status, _, body := send(t, s.client, http.MethodPost, hostURL(apiPath), bearerOf(access), `{"model":"example"}`)
+
+	// Require the answer byte for byte
+	if status != http.StatusOK || body != inference {
+		t.Errorf("POST = %d %s, want %s", status, body, inference)
+	}
+}
+
+// The endpoint a sign-in declares for minting a key hands the cage a stand-in in the declared field alone, and the
+// stand-in goes back to the host as the key in the sign-in's header.
+func TestProxyStandsInForTheKeyADeclaredEndpointMints(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 3600})
+	access := s.signIn(t)["access_token"].(string)
+	status, _, body := send(t, s.client, http.MethodPost, hostURL(fixture.KeyPath), bearerOf(access), "")
+	first(t, s.got)
+	var m map[string]any
+	_ = json.Unmarshal([]byte(body), &m)
+	key, _ := m[fixture.KeyField].(string)
+
+	_, _, _ = send(t, s.client, http.MethodGet, hostURL(apiPath), bearerOf(key), "")
+
+	// Require the declared field standing in, every other field as it came, and the key back at the host
+	if got := first(t, s.got).Header.Get("Authorization"); status != http.StatusOK || !standin.Is(key) || m["name"] != fixture.Feature ||
+		m["data"].(map[string]any)[fixture.KeyField] != fixture.ExchangedToken || got != "Bearer "+fixture.TokenValue {
+		t.Errorf("mint = %d %s, then host read %q", status, body, got)
 	}
 }
