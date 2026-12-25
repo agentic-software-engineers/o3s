@@ -81,8 +81,8 @@ var (
 	ErrUnknownProject = errors.New("the home's workspace lists no such project")
 	// ErrUnbundled marks a commit the cage's bundle holds under none of its refs.
 	ErrUnbundled = errors.New("the bundle holds no such commit")
-	// ErrOffOrigin marks a commit the project's origin serves under no ref the job runs from.
-	ErrOffOrigin = errors.New("the origin serves the commit under no ref the job runs from")
+	// ErrNotMain marks a checkout of a job from main at another commit than the head of origin's main.
+	ErrNotMain = errors.New("the checkout is not at the head of origin's main")
 	// ErrBundleTooLarge marks a bundle past its bound.
 	ErrBundleTooLarge = errors.New("the bundle passes its bound")
 	// ErrReturnsTooLarge marks returns past their bound.

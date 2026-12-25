@@ -15,7 +15,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -29,10 +28,11 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
-// Runner runs a job's phases: the plan in a fresh container, then the apply of exactly that plan in a second one.
+// Runner runs a job's phases: the plan in a fresh container on the source, then the apply of exactly that plan, on the
+// plan's source, in a second one.
 type Runner interface {
 	Plan(ctx context.Context, j config.Job, src job.Source, log io.Writer) (job.Plan, error)
-	Apply(ctx context.Context, j config.Job, src job.Source, plan job.Plan, log io.Writer) ([]job.Return, error)
+	Apply(ctx context.Context, j config.Job, plan job.Plan, log io.Writer) ([]job.Return, error)
 }
 
 // Options are what the host answers the cage's job calls with.
@@ -62,13 +62,6 @@ type Options struct {
 	// Log takes the host's notes on each call.
 	Log *slog.Logger
 }
-
-// The refs a job runs from on its project's origin, by the ref the policy names.
-const (
-	mainRef    = "refs/heads/main"
-	pullPrefix = "refs/pull/"
-	pullSuffix = "/head"
-)
 
 // maxAsk is the longest ask the host reads.
 const maxAsk = 4096
@@ -140,13 +133,9 @@ func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames) (int, 
 	if a.Size > s.o.Bounds.Bundle {
 		return 1, bounded(ErrBundleTooLarge, s.o.Bounds.Bundle)
 	}
-	src, err := s.source(ctx, repo, a, io.LimitReader(r, a.Size))
+	src, err := s.source(ctx, repo, j, a, io.LimitReader(r, a.Size))
 	// Hand back a commit the bundle or the origin fails to prove
 	if err != nil {
-		return 1, err
-	}
-	// Prove the commit against the ref the job runs from
-	if err := s.onOrigin(ctx, repo, j, a.Commit); err != nil {
 		return 1, err
 	}
 	// Turn away a home that runs no host jobs
@@ -207,9 +196,10 @@ func (s *Server) project(name string) (project.Repository, error) {
 	return repo, nil
 }
 
-// source stores the bundle in the project's copy and hands back the commit as the job's source, once the bundle holds
-// it.
-func (s *Server) source(ctx context.Context, repo project.Repository, a Ask, bundle io.Reader) (job.Source, error) {
+// source stores the bundle in the project's copy and hands back the job's source once the bundle holds the commit and
+// origin serves it under the ref the job runs from: the head of main for a job from main, and the head of a pull
+// request for a job on one.
+func (s *Server) source(ctx context.Context, repo project.Repository, j config.Job, a Ask, bundle io.Reader) (job.Source, error) {
 	dir := filepath.Join(s.o.Copies, filepath.FromSlash(repo.Short()))
 	refs, err := s.o.Repos.Unbundle(ctx, dir, bundle)
 	// Hand back a bundle that fails to store
@@ -220,36 +210,17 @@ func (s *Server) source(ctx context.Context, repo project.Repository, a Ask, bun
 	if !slices.Contains(slices.Collect(maps.Values(refs)), a.Commit) {
 		return job.Source{}, fmt.Errorf("%w: %s", ErrUnbundled, a.Commit)
 	}
-	return job.Source{Repo: dir, Commit: a.Commit}, nil
-}
-
-// onOrigin proves the commit against the project's origin: the head of main for a job from main, and the head of a
-// pull request for a job on one.
-func (s *Server) onOrigin(ctx context.Context, repo project.Repository, j config.Job, commit string) error {
-	refs, err := s.o.Repos.RemoteRefs(ctx, "https://"+repo.Short(), s.o.Credential)
-	// Hand back an origin that fails to answer
+	origin := job.Origin{URL: "https://" + repo.Short(), Credential: s.o.Credential}
+	src, err := job.NewSource(ctx, s.o.Repos, j, dir, origin, a.Commit)
+	// Hand back a commit origin leaves unserved
 	if err != nil {
-		return err
+		return job.Source{}, err
 	}
-	// Take each ref the job runs from that names the commit
-	for ref, at := range refs {
-		// Name the ref the job runs from
-		if at == commit && runsFrom(j.From, ref) {
-			return nil
-		}
+	// Turn away a checkout at another commit than the head of origin's main
+	if src.Commit() != a.Commit {
+		return job.Source{}, fmt.Errorf("%w: origin's main is at %s, the checkout at %s", ErrNotMain, src.Commit(), a.Commit)
 	}
-	return fmt.Errorf("%w %s: %s", ErrOffOrigin, j.From, commit)
-}
-
-// runsFrom reports whether a job from the ref its policy names runs from the origin's ref.
-func runsFrom(from, ref string) bool {
-	// Read each ref the policy names in its own way
-	if from == config.FromPullRequest {
-		number, ok := strings.CutPrefix(ref, pullPrefix)
-		number, head := strings.CutSuffix(number, pullSuffix)
-		return ok && head && number != "" && !strings.Contains(number, "/")
-	}
-	return ref == mainRef
+	return src, nil
 }
 
 // run asks for the policy, plans, asks for the plan, and applies, each where the job's policy names it, and hands back
@@ -265,7 +236,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 	if err != nil {
 		return 1, err
 	}
-	ask := approval.Job{Name: j.Name, Policy: policy, Commit: src.Commit}
+	ask := approval.Job{Name: j.Name, Policy: policy, Commit: src.Commit()}
 	// Ask for the policy before the plan runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePolicy) {
 		ask.Step = approval.StepPolicy
@@ -274,7 +245,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 			return 1, err
 		}
 	}
-	run := audit.JobRun{ID: s.o.RunID(), Job: j.Name, Phase: config.PlanPhase, Commit: src.Commit}
+	run := audit.JobRun{ID: s.o.RunID(), Job: j.Name, Phase: config.PlanPhase, Commit: src.Commit()}
 	s.o.Audit.Started(run)
 	plan, err := s.o.Runner(s.o.Audit.Job(run)).Plan(ctx, j, src, log)
 	run.PlanHash = plan.Hash
@@ -297,7 +268,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 	}
 	run.Phase = config.ApplyPhase
 	s.o.Audit.Started(run)
-	returns, err := s.o.Runner(s.o.Audit.Job(run)).Apply(ctx, j, src, plan, log)
+	returns, err := s.o.Runner(s.o.Audit.Job(run)).Apply(ctx, j, plan, log)
 	s.o.Audit.Ended(run, codeOf(err))
 	return codeOf(err), errors.Join(err, out.returns(returns, s.o.Bounds.Returns))
 }
