@@ -463,7 +463,7 @@ var schemaCatches = []string{
 	"no processes", "key without a name", "key named in upper case", "key that decrypts nothing",
 	"key that decrypts from the root", "secret with a helper", "secret with an end", "secret in an unknown phase",
 	"secret with an unknown site", "secret in lower case", "plain value in lower case", "plain value twice",
-	"host with a broken name", "host without ports", "host on loopback", "return from the root", "return twice",
+	"host with a broken name", "host without ports", "host on loopback", "provider host with a broken name", "provider host on loopback", "provider host twice", "return from the root", "return twice",
 }
 
 // The schema takes every job o3s takes, and turns away the broken jobs it can tell from one job alone, the rules of a

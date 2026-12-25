@@ -33,9 +33,10 @@ func aJob() config.Job {
 			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Host: fixture.Subdomain, Ports: []int{fixture.Port}, Phases: []string{config.PlanPhase}},
 			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Host: fixture.Subdomain, Ports: []int{fixture.Port}, Phases: []string{config.ApplyPhase}},
 		},
-		Plain:   []string{fixture.PlainName},
-		Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-		Returns: []string{fixture.EncryptedState, config.ReturnLog},
+		Plain:     []string{fixture.PlainName},
+		Hosts:     []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
+		Providers: []string{fixture.Host},
+		Returns:   []string{fixture.EncryptedState, config.ReturnLog},
 	}
 }
 
@@ -165,6 +166,9 @@ var brokenJobs = map[string]func(*config.Job){
 		j.Hosts = append(j.Hosts, config.JobHost{Name: fixture.LoopbackAddress, Ports: []int{fixture.Port}})
 	},
 	"host twice":                       func(j *config.Job) { j.Hosts = append(j.Hosts, j.Hosts[0]) },
+	"provider host with a broken name": func(j *config.Job) { j.Providers = []string{"bad host!"} },
+	"provider host on loopback":        func(j *config.Job) { j.Providers = []string{fixture.LoopbackAddress} },
+	"provider host twice":              func(j *config.Job) { j.Providers = []string{fixture.Host, fixture.Host} },
 	"return from the root":             func(j *config.Job) { j.Returns = []string{"/" + fixture.EncryptedState} },
 	"return of the plan file":          func(j *config.Job) { j.Returns = []string{fixture.PlanFile} },
 	"return of a decrypted file":       func(j *config.Job) { j.Returns = []string{fixture.SecretsFile} },
@@ -357,5 +361,45 @@ func TestAJobsAllowlistHoldsItsOwnHostsAlone(t *testing.T) {
 				t.Errorf("Rule(%s:%d) = %v, want %v", d.host, d.port, got, d.want)
 			}
 		})
+	}
+}
+
+// A job's provider allowlist lets the host fetch from its provider hosts over HTTPS alone, apart from the hosts its
+// containers reach.
+func TestAJobsProviderAllowlistHoldsItsProviderHostsAlone(t *testing.T) {
+	allow := aJob().ProviderAllowlist()
+	dests := map[string]struct {
+		host string
+		port int
+		want bool
+	}{
+		"its provider host over HTTPS": {fixture.Host, config.HTTPSPort, true},
+		"its provider host on a port":  {fixture.Host, fixture.OtherPort, false},
+		"a host its containers reach":  {fixture.Subdomain, fixture.Port, false},
+		"a host outside the job":       {fixture.OtherHost, config.HTTPSPort, false},
+	}
+	// Ask the allowlist of each destination
+	for name, d := range dests {
+		t.Run(name, func(t *testing.T) {
+			_, got := allow.Rule(config.Run, "tcp", d.host, d.port)
+
+			// Require the job's provider hosts alone
+			if got != d.want {
+				t.Errorf("Rule(%s:%d) = %v, want %v", d.host, d.port, got, d.want)
+			}
+		})
+	}
+}
+
+// A job that names no provider host lets the host fetch no provider.
+func TestAJobWithoutProviderHostsFetchesNone(t *testing.T) {
+	j := aJob()
+	j.Providers = nil
+
+	_, got := j.ProviderAllowlist().Rule(config.Run, "tcp", fixture.Host, config.HTTPSPort)
+
+	// Require every host kept out
+	if got {
+		t.Errorf("Rule(%s) = true, want every host kept out", fixture.Host)
 	}
 }
