@@ -3,10 +3,10 @@
 home / firewall / Allowed / Allow a host
 
 Ports
-❯ 1. 443   recommended    HTTPS
-  2. 22, 443              SSH and HTTPS
-  3. Type ports…          e.g. 8443 or 22, 8443
-
+❯ 1. 443   recommended
+       HTTPS
+  2. 22, 443
+  3. Type ports…
 
 
 
