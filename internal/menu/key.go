@@ -98,7 +98,7 @@ func keyDialog(h Home, a Answers) (Question, bool) {
 		if k.Kind == config.KeySSH {
 			actions = slices.Insert(actions, 0, Option{Value: openWindow, Label: "Open a window…"})
 		}
-		return detail(k.Name, facts, actions...), false
+		return detail(facts, actions...), false
 	}
 	// Follow what the user chose
 	switch a.get("action") {
@@ -115,11 +115,11 @@ func keyDialog(h Home, a Answers) (Question, bool) {
 func bindKeyDialog(a Answers) (Question, bool) {
 	// Ask the name first
 	if !a.has("keyName") {
-		return Question{Key: "keyName", Kind: Input, Title: "Name", Role: "New key", About: "The key's comment or its SHA256 fingerprint, as ssh-add -l lists it.", Example: "work", Check: checkKeyName}, false
+		return Question{Key: "keyName", Kind: Input, Title: "What is the key called?", Role: "New key", Names: true, About: "The key's comment or its SHA256 fingerprint, as ssh-add -l lists it.", Example: "work", Check: checkKeyName}, false
 	}
 	// Ask the hosts it logs in to
 	if !a.has("destinations") {
-		return Question{Key: "destinations", Kind: Input, Title: "Hosts", Role: "Destinations", About: "The hosts it logs in to, as known_hosts lists them. A bare host allows any user, user@host that user alone. Several, separated by spaces, or none.", Example: "remote.example  remote.example:2222", Check: checkDestinations}, false
+		return Question{Key: "destinations", Kind: Input, Title: "Which hosts does it log in to?", Role: "Destinations", About: "The hosts it logs in to, as known_hosts lists them. A bare host allows any user, user@host that user alone. Several, separated by spaces, or none.", Example: "remote.example  remote.example:2222", Check: checkDestinations}, false
 	}
 	// Ask whether it signs commits
 	if !a.has("sign") {
@@ -143,7 +143,7 @@ func bindKeyDialog(a Answers) (Question, bool) {
 func openDialog(k BoundKey, a Answers) (Question, bool) {
 	// Ask the destination or namespace to open
 	if !a.has("target") {
-		q := Question{Key: "target", Kind: Select, Title: "Open toward", Role: "Window", Numbered: true}
+		q := Question{Key: "target", Kind: Select, Title: "Which host or namespace?", Role: "Window", Numbered: true}
 		// Offer every destination
 		for _, d := range k.Destinations {
 			q.Options = append(q.Options, Option{Value: toHost + d, Label: d, Detail: "logins to this host"})

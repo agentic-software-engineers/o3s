@@ -188,13 +188,12 @@ func (v view) carry(k tea.KeyPressMsg, l *list) (field, result, tea.Cmd) {
 	return v, result{}, nil
 }
 
-// Head is the view's title with its tabs where it has several, and what the tab in view holds.
+// Head is the view's title, its tabs where it has several, and what the tab in view holds.
 func (v view) Head() page {
 	t, _ := v.current()
-	p := page{description: t.About, tab: v.tab}
-	// Name the view and its tabs where it has several
+	p := page{title: v.q.Title, description: t.About, tab: v.tab}
+	// Name the tabs where the view has several
 	if len(v.q.Tabs) > 1 {
-		p.title = v.q.Title
 		// Name every tab
 		for _, tab := range v.q.Tabs {
 			p.tabs = append(p.tabs, tab.Name)
