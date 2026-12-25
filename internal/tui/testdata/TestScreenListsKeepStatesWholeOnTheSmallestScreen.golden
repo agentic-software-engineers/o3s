@@ -1,0 +1,36 @@
+──── discover
+
+
+
+Feature   Installed    Discover    Stores
+Every feature the stores offer. Mark the ones the cage
+installs.
+
+      FEATURE   STORE                            STATE
+❯ [ ] other     registry.with-a-rather-long-n…
+        Another tool
+  [x] tool      registry.with-a-rather-long-n…   ✓ installed
+
+
+
+
+↑/↓ move · ←/→ switch · space toggle · enter select …
+
+──── secret
+
+wed / Allow a host
+
+Secret the proxy injects
+❯ 1. None
+       requests go as they are
+  2. EXAMPLE_TOKEN   ! waiting
+  3. OTHER_TOKEN     ✓ set
+  4. New secret…
+
+
+
+
+
+
+↑/↓ move · 1-4 choose · enter select · esc back
+

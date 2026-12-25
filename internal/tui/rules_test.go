@@ -232,14 +232,32 @@ func beside(row string, o menu.Option) string {
 	for _, c := range o.Columns {
 		parts = append(parts, stripped(cellView(c)))
 	}
-	// Take every part the row draws out of it
+	// Take every part the row draws out of it, whole or shortened
 	for _, p := range parts {
 		// Leave out an absent part
 		if strings.TrimSpace(p) != "" {
-			row = strings.Replace(row, p, "", 1)
+			row = strings.Replace(row, drawnAs(row, p), "", 1)
 		}
 	}
 	return strings.TrimSpace(row)
+}
+
+// drawnAs is how a row draws a part: whole, or its longest start the row shows ending in an ellipsis.
+func drawnAs(row, part string) string {
+	r := []rune(part)
+	// Try the part whole, then ever shorter starts of it
+	for n := len(r); n > 0; n-- {
+		shown := string(r[:n])
+		// Mark a start shorter than the part as cut
+		if n < len(r) {
+			shown += "…"
+		}
+		// Take the first form the row holds
+		if strings.Contains(row, shown) {
+			return shown
+		}
+	}
+	return part
 }
 
 // under reports whether the line below a row is the detail, indented past the pointer and cut at the edge where it

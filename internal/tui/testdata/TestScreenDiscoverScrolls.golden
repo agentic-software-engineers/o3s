@@ -8,7 +8,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-00   registry.example.com
   ↓ 19 more
 
@@ -24,7 +24,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-01   registry.example.com
   ↑ 1 more · ↓ 18 more
 
@@ -40,7 +40,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-02   registry.example.com
   ↑ 2 more · ↓ 17 more
 
@@ -56,7 +56,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-03   registry.example.com
   ↑ 3 more · ↓ 16 more
 
@@ -72,7 +72,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-04   registry.example.com
   ↑ 4 more · ↓ 15 more
 
@@ -88,7 +88,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-05   registry.example.com
   ↑ 5 more · ↓ 14 more
 
@@ -104,7 +104,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-06   registry.example.com
   ↑ 6 more · ↓ 13 more
 
@@ -120,7 +120,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-07   registry.example.com
   ↑ 7 more · ↓ 12 more
 
@@ -136,7 +136,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-08   registry.example.com
   ↑ 8 more · ↓ 11 more
 
@@ -152,7 +152,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-09   registry.example.com
   ↑ 9 more · ↓ 10 more
 
@@ -168,7 +168,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-10   registry.example.com
   ↑ 10 more · ↓ 9 more
 
@@ -184,7 +184,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-11   registry.example.com
   ↑ 11 more · ↓ 8 more
 
@@ -200,7 +200,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-12   registry.example.com
   ↑ 12 more · ↓ 7 more
 
@@ -216,7 +216,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-13   registry.example.com
   ↑ 13 more · ↓ 6 more
 
@@ -232,7 +232,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-14   registry.example.com
   ↑ 14 more · ↓ 5 more
 
@@ -248,7 +248,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-15   registry.example.com
   ↑ 15 more · ↓ 4 more
 
@@ -264,7 +264,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [x] tool-15   registry.example.com
   ↑ 15 more · ↓ 4 more
 
@@ -280,7 +280,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-14   registry.example.com
   ↑ 14 more · ↓ 5 more
 
@@ -296,7 +296,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-13   registry.example.com
   ↑ 13 more · ↓ 6 more
 
@@ -312,7 +312,7 @@ Every feature the stores offer. Mark the ones the cage installs.
 ╭────────────────────────────────────────────────────────────────────────────╮
 │ ⌕ Search…                                                                  │
 ╰────────────────────────────────────────────────────────────────────────────╯
-      FEATURE   STORE
+      FEATURE   STORE                  STATE
 ❯ [ ] tool-12   registry.example.com
   ↑ 12 more · ↓ 7 more
 

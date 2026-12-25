@@ -164,7 +164,7 @@ func (l list) view(width, height int) []string {
 	if len(shown) == 0 {
 		return []string{dim.Render("  No match for \"" + l.filter + "\"")}
 	}
-	label, columns := widths(shown, l.header)
+	label, columns := l.fitted(shown, width)
 	w := l.window(height)
 	var lines []string
 	// Label the columns above the rows
@@ -283,11 +283,11 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 		}
 		b.WriteString(box)
 	}
-	b.WriteString(pad(badged(o), label))
+	b.WriteString(fitTo(badged(o), label))
 	// Line every column up with the same column of the other rows
 	for c, col := range o.Columns {
 		b.WriteString("   ")
-		b.WriteString(pad(cellView(col), columns[c]))
+		b.WriteString(fitTo(cellView(col), columns[c]))
 	}
 	lines := []string{cut(strings.TrimRight(b.String(), " "), width)}
 	// Say below the highlighted option what it is
@@ -318,17 +318,69 @@ func (l list) heading(label int, columns []int) string {
 	if l.marks != nil {
 		b.WriteString("    ")
 	}
-	b.WriteString(pad(l.header[0], label))
+	b.WriteString(fitTo(l.header[0], label))
 	// Line every column's label up with its column
 	for c, h := range l.header[1:] {
 		b.WriteString("   ")
-		// Pad a label to a column the rows hold
+		// Fit a label to a column the rows hold
 		if c < len(columns) {
-			h = pad(h, columns[c])
+			h = fitTo(h, columns[c])
 		}
 		b.WriteString(h)
 	}
 	return strings.TrimRight(b.String(), " ")
+}
+
+// fitted are the widths of the label and the columns, the columns without a state shortened from the last one on and
+// the label after them until a row fits the width, so every state stays whole and the label longest.
+func (l list) fitted(options []menu.Option, width int) (int, []int) {
+	label, columns := widths(options, l.header)
+	over := l.lead() + label - width
+	shorter := []*int{&label}
+	// Count every column in, and let the ones without a state shorten
+	for c := range columns {
+		over += len(columnGap) + columns[c]
+		// Keep a column with a state whole
+		if !slices.ContainsFunc(options, func(o menu.Option) bool { return c < len(o.Columns) && o.Columns[c].State != "" }) {
+			shorter = append(shorter, &columns[c])
+		}
+	}
+	// Shorten the last part that may shorten first, where the width is known
+	for _, part := range slices.Backward(shorter) {
+		// Stop once the row fits
+		if width <= 0 || over <= 0 {
+			break
+		}
+		by := min(over, max(*part-minPart, 0))
+		*part -= by
+		over -= by
+	}
+	return label, columns
+}
+
+// columnGap sets the columns of a row apart.
+const columnGap = "   "
+
+// minPart is the fewest cells a label or a column shortens to, a character and the ellipsis.
+const minPart = 2
+
+// lead is how wide the start of a row runs before its label: the pointer, the number and the mark.
+func (l list) lead() int {
+	n := 2
+	// Count the room a number takes
+	if l.numbered {
+		n += 3
+	}
+	// Count the room a mark takes
+	if l.marks != nil {
+		n += 4
+	}
+	return n
+}
+
+// fitTo cuts a value to a width with an ellipsis and fills it with spaces to the width.
+func fitTo(v string, width int) string {
+	return pad(cut(v, width), width)
 }
 
 // widths measures the widest label and the widest value of each column across options and the header's labels.
