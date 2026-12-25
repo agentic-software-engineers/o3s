@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
@@ -30,11 +31,12 @@ const signInPort = 443
 var authHeaders = []string{"Authorization", "Proxy-Authorization"}
 
 // SignIn is a sign-in of the home: its name, the token endpoint whose answers buy its grants, the endpoint that
-// revokes them, and whether its real tokens pass through to the cage.
+// revokes them, the endpoints that mint a key from it, and whether its real tokens pass through to the cage.
 type SignIn struct {
 	Name        string
 	Token       string
 	Revoke      string
+	Keys        []config.KeyEndpoint
 	Passthrough bool
 }
 
@@ -52,21 +54,23 @@ const (
 type signInKey struct{}
 
 // signInMark is what the answer to a sign-in's request turns into: a new grant bought at the token endpoint, the
-// hashes of tokens that pass through, or the keys an API hands back for a stand-in.
+// hashes of tokens that pass through, or the key a declared endpoint mints for a stand-in, in its declared field.
 type signInMark struct {
 	name        string
 	exchange    grants.Exchange
 	passthrough bool
 	standIn     string
+	field       string
 }
 
 // signInCarriage is what the sign-ins a host binds make of one request: the sign-ins it carries with the headers they
-// went to, the stand-in whose grant takes the keys its answer hands back, or the refusal that turns it away.
+// went to, the first stand-in it swapped with the sign-in that issued it, or the refusal that turns it away.
 type signInCarriage struct {
 	names       []string
 	sites       []string
 	passthrough bool
 	standIn     string
+	signIn      string
 	refusal     *signInRefusal
 }
 
@@ -336,7 +340,10 @@ func (p *Proxy) signIn(r *http.Request, t tunnelTo, secs []Secret) signInCarriag
 		// Note a sign-in the request carries
 		if len(sites) > 0 {
 			c.names, c.sites = append(c.names, sec.Name), append(c.sites, sites...)
-			c.standIn = cmp.Or(c.standIn, standIn)
+			// Note the first stand-in the request carried with its sign-in
+			if c.standIn == "" {
+				c.standIn, c.signIn = standIn, sec.Name
+			}
 		}
 	}
 	return c
@@ -605,19 +612,34 @@ func readAll(r *http.Request) ([]byte, error) {
 	return b, nil
 }
 
-// markKeys notes on a request the stand-in whose grant takes the keys its answer hands back, for a POST that carried a
-// sign-in's stand-in, as one that makes a key does.
-func markKeys(r *http.Request, standIn string) *http.Request {
-	// Mark a POST that carried a stand-in alone
-	if standIn == "" || r.Method != http.MethodPost {
+// markKeys notes on a request to an endpoint the sign-in declares for minting a key the stand-in it carried and the
+// field the key comes back in, so the grant takes the key. Every other request goes on unmarked, and its answer
+// reaches the cage as the host sent it.
+func (p *Proxy) markKeys(r *http.Request, t tunnelTo, c signInCarriage) *http.Request {
+	// Mark a request that carried a sign-in's stand-in alone
+	if c.standIn == "" {
 		return r
 	}
-	return r.WithContext(context.WithValue(r.Context(), signInKey{}, signInMark{standIn: standIn}))
+	// Look at the sign-in whose stand-in the request carried
+	for _, s := range p.signInsOf() {
+		// Pass over every other sign-in
+		if s.Name != c.signIn {
+			continue
+		}
+		// Mark the request where it reaches an endpoint the sign-in declares
+		for _, k := range s.Keys {
+			// Take the declared endpoint the request reaches
+			if reaches(k.URL, r, t) {
+				return r.WithContext(context.WithValue(r.Context(), signInKey{}, signInMark{name: s.Name, standIn: c.standIn, field: k.Field}))
+			}
+		}
+	}
+	return r
 }
 
 // grant turns the answer to a sign-in's request into what the cage holds: a new grant's stand-ins for the token
-// endpoint's answer, the same answer with its tokens' hashes kept under passthrough, or a stand-in for each key an API
-// hands back. A failed answer, or one that carries neither JSON nor a form, goes back as it came.
+// endpoint's answer, the same answer with its tokens' hashes kept under passthrough, or a stand-in for the key a
+// declared endpoint mints. A failed answer, or one that carries neither JSON nor a form, goes back as it came.
 func (p *Proxy) grant(resp *http.Response) error {
 	mark, ok := signInMarkOf(resp.Request)
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
@@ -645,7 +667,7 @@ func (p *Proxy) grant(resp *http.Response) error {
 	case mark.passthrough:
 		err = p.grants.Note(mark.name, a)
 	case mark.standIn != "":
-		out, err = p.grants.Keys(mark.standIn, a)
+		out, err = p.grants.Keys(mark.standIn, mark.field, a)
 	default:
 		out, err = p.grants.Grant(mark.name, mark.exchange, a)
 	}

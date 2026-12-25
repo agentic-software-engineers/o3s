@@ -192,10 +192,11 @@ func (k *Keep) Grant(name string, ex Exchange, a Answer) ([]byte, error) {
 	return out, k.save()
 }
 
-// Keys takes the answer to a request that carried a stand-in of a grant, keeps the tokens it hands back as the grant's
-// keys, and hands back the answer with a stand-in in place of each. It writes the grant before it hands the answer
-// back. An answer to a request whose stand-in the home lacks goes back as it came.
-func (k *Keep) Keys(standIn string, a Answer) ([]byte, error) {
+// Keys takes the answer of an endpoint that mints a key from a grant, for a request that carried the grant's stand-in,
+// keeps the key the declared top-level field holds as one of the grant's keys, and hands back the answer with a
+// stand-in in its place. It writes the grant before it hands the answer back. An answer to a request whose stand-in
+// the home lacks goes back as it came.
+func (k *Keep) Keys(standIn, field string, a Answer) ([]byte, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	i := k.find(standIn)
@@ -204,12 +205,8 @@ func (k *Keep) Keys(standIn string, a Answer) ([]byte, error) {
 		return a.Body, nil
 	}
 	g := k.s.Grants[i]
-	out, err := a.render(func(field, token string) (string, error) {
-		kind := kindOf(field)
-		// Keep a token under a grant's own kind as a key apart from the grant's tokens
-		if kind == Access || kind == Refresh || kind == ID {
-			kind = keyKind + field
-		}
+	out, err := a.render([]string{field}, func(field, token string) (string, error) {
+		kind := keyKind + field
 		g.Tokens[kind] = token
 		return k.issue(&g, kind, token)
 	}, nil)
@@ -226,7 +223,7 @@ func (k *Keep) Keys(standIn string, a Answer) ([]byte, error) {
 func (k *Keep) take(g *Grant, a Answer) ([]byte, error) {
 	issued := k.now()
 	var life time.Duration
-	out, err := a.render(func(field, token string) (string, error) {
+	out, err := a.render(grantFields, func(field, token string) (string, error) {
 		kind := kindOf(field)
 		g.Tokens[kind] = token
 		return k.issue(g, kind, token)
@@ -275,7 +272,7 @@ func (k *Keep) Replay(name, refresh string) (Answer, bool, error) {
 	if g.Ended {
 		return Answer{}, true, ErrEnded
 	}
-	out, err := g.Answer.render(func(field, _ string) (string, error) {
+	out, err := g.Answer.render(grantFields, func(field, _ string) (string, error) {
 		return g.Current[kindOf(field)], nil
 	}, func(float64) float64 { return FarLife.Seconds() })
 	return Answer{Media: g.Answer.Media, Body: out}, true, err
@@ -474,7 +471,7 @@ func (k *Keep) Note(name string, a Answer) error {
 	issued := k.now()
 	var sums []string
 	var life time.Duration
-	_, err := a.render(func(_, token string) (string, error) {
+	_, err := a.render(grantFields, func(_, token string) (string, error) {
 		sums = append(sums, sum(token))
 		return token, nil
 	}, func(seconds float64) float64 {

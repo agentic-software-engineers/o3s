@@ -235,7 +235,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		if si.passthrough {
 			in.Mode = audit.Passthrough
 		}
-		r = markKeys(r, si.standIn)
+		r = p.markKeys(r, t, si)
 		// Mark a request a site carried a secret in, so the tokens its answer hands back stay on the host
 		if c.buys {
 			r = markCarried(r, c.value)

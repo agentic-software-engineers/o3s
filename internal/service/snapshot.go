@@ -94,7 +94,7 @@ func (s *Snapshot) SignIns(p config.Phase) []proxy.SignIn {
 	var out []proxy.SignIn
 	// Hand over every sign-in that runs
 	for _, o := range s.running(p) {
-		out = append(out, proxy.SignIn{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Passthrough: o.Passthrough})
+		out = append(out, proxy.SignIn{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Keys: o.Keys, Passthrough: o.Passthrough})
 	}
 	return out
 }
