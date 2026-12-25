@@ -55,10 +55,15 @@ const anchor = (heading: string) =>
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
     .replace(/ /g, "-")
 
-// dangling lists the anchors a page links to that none of its headings define, numbering a repeated heading's id the
-// way the docs site does
+// explicit matches the id a heading names for itself at its end, written [#id], the way the docs site reads it
+const explicit = /\s*\[#(?<id>[^]+?)]\s*$/
+
+// dangling lists the anchors a page links to that no heading holds alone: none of its headings receives the id, or
+// more than one heading wants it. A heading wants the id it names for itself or the one its text makes, and a repeat
+// receives the first free number after the id it wants, the way the docs site numbers it.
 export function dangling(page: string[]): string[] {
   const ids = new Set<string>()
+  const wants = new Map<string, number>()
   const links: string[] = []
   let fenced = false
   // Read the headings and links of the prose, leaving code blocks aside
@@ -71,24 +76,28 @@ export function dangling(page: string[]): string[] {
     // Pass over what a code block holds
     if (fenced) continue
     const heading = /^#{1,6} (.+)$/.exec(line)
-    // Record the id a heading receives, a repeat taking the first free number after its plain id
+    // Record the id a heading wants and the one it receives
     if (heading) {
-      const id = anchor(heading[1].replace(/`/g, ""))
+      const named = explicit.exec(heading[1])?.groups?.id
+      const id = named ?? anchor(heading[1].replace(/`/g, ""))
+      wants.set(id, (wants.get(id) ?? 0) + 1)
       let unique = id
-      // Count up until the id is free
-      for (let n = 1; ids.has(unique); n++) unique = `${id}-${n}`
+      // Count up until the id is free, for a heading whose text makes its id
+      for (let n = 1; !named && ids.has(unique); n++) unique = `${id}-${n}`
       ids.add(unique)
     }
     links.push(...[...line.matchAll(/\]\(#([^)]*)\)/g)].map((m) => m[1]))
   }
-  return links.filter((link) => !ids.has(link))
+  return links.filter((link) => !ids.has(link) || (wants.get(link) ?? 0) > 1)
 }
 
 // write saves a page once every link in it leads to one of its headings
 function write(file: string, page: string[]) {
   const missing = [...new Set(dangling(page))]
-  // Stop with the anchors that lead nowhere
-  if (missing.length) throw new Error(`${file} links to anchors it never defines: ${missing.map((a) => `#${a}`).join(", ")}`)
+  // Stop with the anchors that lead nowhere or to more than one heading
+  if (missing.length) {
+    throw new Error(`${file} links to anchors no heading holds alone: ${missing.map((a) => `#${a}`).join(", ")}`)
+  }
   writeFileSync(file, `${page.join("\n").trimEnd()}\n`)
 }
 
@@ -149,12 +158,11 @@ const named = (node?: Schema) =>
 // definition gives the name of the definition a reference points to
 const definition = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1)
 
-// place gives the heading of the section a definition's reference leads to, its name capitalized, and the anchor
-// links to it take
+// place gives the heading of the section a definition's reference leads to, its name capitalized, and the id it
+// names for itself, which links to it take and no field heading makes
 function place(ref: string): { heading: string; anchor: string } {
   const def = definition(ref)
-  const heading = `${def.charAt(0).toUpperCase()}${def.slice(1)}`
-  return { heading, anchor: anchor(heading) }
+  return { heading: `${def.charAt(0).toUpperCase()}${def.slice(1)}`, anchor: anchor(`${def} definition`) }
 }
 
 // type names the JSON type of a value, linking a named definition to its section and noting its reference in links
@@ -254,14 +262,8 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
 }
 
 // section writes one schema under its heading with any lines that lead into its fields, followed by a section for
-// every definition a link targets, at any depth, in the order of their names. Anchors maps each definition anchor of
-// the page to the definition that holds it, shared by every section of one page.
-export function section(
-  file: string,
-  heading: string,
-  lead: string[] = [],
-  anchors = new Map<string, string>(),
-): string[] {
+// every definition a link targets, at any depth, in the order of their names
+export function section(file: string, heading: string, lead: string[] = []): string[] {
   const schema = read(file)
   const links = new Set<string>()
   const lines = [`## ${heading}`, "", text(schema.description), "", ...lead, ...fields(schema, file, links)]
@@ -270,16 +272,11 @@ export function section(
   // sections link to
   for (let ref = [...links][0]; ref !== undefined; ref = [...links].find((r) => !defs.has(r))) {
     const { node: found, file: at } = resolve(ref, file)
-    const target = `${at}#${ref.split("#")[1]}`
     const { heading: title, anchor: id } = place(ref)
-    const holder = anchors.get(id) ?? target
-    // Stop when another definition already holds the anchor, which would send its links to the wrong section
-    if (holder !== target) throw new Error(`${holder} and ${target} both take the anchor #${id}`)
-    anchors.set(id, target)
     const raw = rebase(found, at, file)
     const node = merge(raw, file)
     const body = node.type === "object" ? fields(raw, file, links) : facts(node, links)
-    defs.set(ref, ["", `## ${title}`, "", text(node.description), ...body])
+    defs.set(ref, ["", `## ${title} [#${id}]`, "", text(node.description), ...body])
   }
   // Give every linked definition its own heading to link to, in the order of their names
   const order = [...defs.keys()].sort((a, b) => (definition(a) < definition(b) ? -1 : 1))
@@ -287,8 +284,8 @@ export function section(
   return lines
 }
 
-// configurationPage writes the Configuration page from both schemas, whose definitions share one set of anchors
-const configurationPage = (anchors = new Map<string, string>()) => [
+// configurationPage writes the Configuration page from both schemas
+const configurationPage = () => [
   "---",
   "title: Configuration",
   "description: The rules of your cage, from hosts to secrets.",
@@ -296,14 +293,9 @@ const configurationPage = (anchors = new Map<string, string>()) => [
   "",
   "Two files tell o3s what a cage may do. A home keeps its settings in `o3s.json`, and a dev container feature names what it needs at `customizations.o3s` of its `devcontainer-feature.json`. Each section here comes from the JSON schema o3s ships for that file.",
   "",
-  ...section(
-    home,
-    "Home settings",
-    ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```"],
-    anchors,
-  ),
+  ...section(home, "Home settings", ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```"]),
   "",
-  ...section(feature, "Feature metadata", [], anchors),
+  ...section(feature, "Feature metadata"),
 ]
 
 type Flag = { name: string; shorthand?: string; type: string; default?: string; usage: string; global?: boolean }
