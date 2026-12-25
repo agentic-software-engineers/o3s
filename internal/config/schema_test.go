@@ -459,7 +459,7 @@ func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
 var schemaCatches = []string{
 	"empty name", "uppercase name", "unknown from", "apply on a pull request", "apply without plan approval", "empty approve", "unknown approve", "empty feature", "feature twice",
 	"no plan steps", "empty plan step", "empty apply step", "no plan file", "plan file from the root",
-	"plan file above the checkout", "no time", "time in words", "no processors", "memory in docker's form", "no memory",
+	"plan file above the checkout", "dir from the root", "dir above the checkout", "dir with a closing slash", "dir as a dot", "no time", "time in words", "no processors", "memory in docker's form", "no memory",
 	"no processes", "key without a name", "key named in upper case", "key that decrypts nothing",
 	"key that decrypts from the root", "secret with a helper", "secret with an end", "secret in an unknown phase",
 	"secret with an unknown site", "secret in lower case", "plain value in lower case", "plain value twice",
@@ -473,8 +473,10 @@ func TestTheSchemaAgreesOnJobs(t *testing.T) {
 	applyBinding, fileReturn := aPullRequestJob(), aPullRequestJob()
 	applyBinding.Secrets[0].Phases = []string{config.ApplyPhase}
 	fileReturn.Returns = []string{fixture.EncryptedState}
+	fromTheRoot := aJob()
+	fromTheRoot.Dir = ""
 	jobs := map[string]config.Job{
-		"plan and apply on main": aJob(), "plan on a pull request": aPullRequestJob(),
+		"plan and apply on main": aJob(), "plan on a pull request": aPullRequestJob(), "steps in the checkout's root": fromTheRoot,
 		"apply binding on a pull request": applyBinding, "file return on a pull request": fileReturn,
 	}
 	// Break a job by each rule the schema holds as well

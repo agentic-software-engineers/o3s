@@ -23,6 +23,7 @@ func aJob() config.Job {
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Features: []string{fixture.Feature},
+		Dir:      fixture.JobDir,
 		Plan:     []string{fixture.InitStep, fixture.PlanStep},
 		PlanFile: fixture.PlanFile,
 		Apply:    []string{fixture.InitStep, fixture.ApplyStep},
@@ -128,6 +129,10 @@ var brokenJobs = map[string]func(*config.Job){
 	"no plan file":                      func(j *config.Job) { j.PlanFile = "" },
 	"plan file from the root":           func(j *config.Job) { j.PlanFile = "/" + fixture.PlanFile },
 	"plan file above the checkout":      func(j *config.Job) { j.PlanFile = "../" + fixture.PlanFile },
+	"dir from the root":                 func(j *config.Job) { j.Dir = "/" + fixture.JobDir },
+	"dir above the checkout":            func(j *config.Job) { j.Dir = "../" + fixture.JobDir },
+	"dir with a closing slash":          func(j *config.Job) { j.Dir = fixture.JobDir + "/" },
+	"dir as a dot":                      func(j *config.Job) { j.Dir = "." },
 	"apply on a pull request":           func(j *config.Job) { j.From = config.FromPullRequest },
 	"no time":                           func(j *config.Job) { j.Limits.Time = "" },
 	"time of zero":                      func(j *config.Job) { j.Limits.Time = "0s" },
@@ -328,4 +333,29 @@ func jobsJSON(t *testing.T, jobs []config.Job) []string {
 		out[i] = jobJSON(t, j)
 	}
 	return out
+}
+
+// A job's allowlist lets through its own hosts on their ports while it runs, and keeps every other destination out.
+func TestAJobsAllowlistHoldsItsOwnHostsAlone(t *testing.T) {
+	allow := aJob().Allowlist()
+	dests := map[string]struct {
+		host string
+		port int
+		want bool
+	}{
+		"its host on its port":   {fixture.Subdomain, fixture.Port, true},
+		"its host on a port":     {fixture.Subdomain, fixture.OtherPort, false},
+		"a host outside the job": {fixture.OtherHost, fixture.Port, false},
+	}
+	// Ask the allowlist of each destination
+	for name, d := range dests {
+		t.Run(name, func(t *testing.T) {
+			_, got := allow.Rule(config.Run, "tcp", d.host, d.port)
+
+			// Require the job's hosts alone
+			if got != d.want {
+				t.Errorf("Rule(%s:%d) = %v, want %v", d.host, d.port, got, d.want)
+			}
+		})
+	}
 }

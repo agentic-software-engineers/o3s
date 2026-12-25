@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -75,10 +76,10 @@ const (
 // Providers readies the providers a job's checkout names, from a cache on the host that holds each verified against
 // the checksums of the checkout's lock files.
 type Providers interface {
-	// Mirror readies the providers the lock files of the source name, and hands back the folder on the transport's
-	// Docker that holds them as a read-only mirror, with the CLI config file ProvidersConfig that points the tools at
-	// it, and empty where the source names none.
-	Mirror(ctx context.Context, src Source) (string, error)
+	// Mirror readies the providers the lock file of the job's folder in the source names, fetched from the job's own
+	// hosts alone, and hands back the folder on the transport's Docker that holds them as a read-only mirror, with the
+	// CLI config file ProvidersConfig that points the tools at it, and empty where the folder names none.
+	Mirror(ctx context.Context, src Source, j config.Job) (string, error)
 }
 
 // Decrypter decrypts an encrypted file of the checkout on the host with a key that stays there.

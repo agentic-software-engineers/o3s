@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"encoding/base64"
-	"encoding/pem"
 	"errors"
 	"io"
 	"maps"
@@ -196,14 +195,42 @@ func TestReposListsARemotesRefsWithTheCredential(t *testing.T) {
 	defer srv.Close()
 	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
 
-	roots := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	client := srv.Client()
+	var sent int
+	client.Transport = counting{next: client.Transport, sent: &sent}
 
-	refs, err := job.Git{Roots: roots}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+	refs, err := job.Git{HTTP: client}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
 
 	want := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.HelperUser+":"+fixture.TokenValue))
-	// Require the branch at its commit, and the credential at the remote
-	if err != nil || refs[fixture.Branch] != fixture.Commit || auth != want {
-		t.Errorf("RemoteRefs = %v, %v with Authorization %q, want %s at %s and %q", slices.Sorted(maps.Keys(refs)), err, auth, fixture.Branch, fixture.Commit, want)
+	// Require the branch at its commit, the credential at the remote, and every request through the client given
+	if err != nil || refs[fixture.Branch] != fixture.Commit || auth != want || sent == 0 {
+		t.Errorf("RemoteRefs = %v, %v with Authorization %q over %d requests of the client, want %s at %s and %q", slices.Sorted(maps.Keys(refs)), err, auth, sent, fixture.Branch, fixture.Commit, want)
+	}
+}
+
+// counting hands each request to the next round tripper and counts it.
+type counting struct {
+	next http.RoundTripper
+	sent *int
+}
+
+// RoundTrip counts the request and hands it on.
+func (c counting) RoundTrip(r *http.Request) (*http.Response, error) {
+	*c.sent++
+	return c.next.RoundTrip(r)
+}
+
+// A remote's refs come only through a client the caller gives, never the host's own.
+func TestReposTurnsAwayARemoteWithoutAClient(t *testing.T) {
+	var asked bool
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer srv.Close()
+
+	_, err := job.Git{}.RemoteRefs(t.Context(), srv.URL+"/repo.git", nil)
+
+	// Require a failure before the remote hears anything
+	if !errors.Is(err, job.ErrRemote) || asked {
+		t.Errorf("RemoteRefs without a client = %v, remote asked %v, want %v and no request", err, asked, job.ErrRemote)
 	}
 }
 
@@ -214,7 +241,7 @@ func TestReposKeepsTheCredentialOffPlainHTTP(t *testing.T) {
 	defer srv.Close()
 	cred := &job.Credential{Username: fixture.HelperUser, Password: fixture.TokenValue}
 
-	_, err := job.Git{}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
+	_, err := job.Git{HTTP: srv.Client()}.RemoteRefs(t.Context(), srv.URL+"/repo.git", cred)
 
 	// Require a failure before the remote hears anything
 	if !errors.Is(err, job.ErrRemote) || asked {

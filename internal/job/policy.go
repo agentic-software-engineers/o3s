@@ -5,9 +5,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
 
-// jobReason is the reason the hosts of a job's policy stand in its allowlist.
-const jobReason = "job"
-
 // policy is what one phase of a job may reach: the job's hosts on their ports alone, each with the secrets its bindings
 // hold in the phase. The proxy and DNS of the phase's container follow it.
 type policy struct {
@@ -17,11 +14,7 @@ type policy struct {
 
 // newPolicy makes the policy of one phase of a job, with each secret's value from the values the host decrypted.
 func newPolicy(j config.Job, phase string, values map[string]string) policy {
-	p := policy{hosts: &config.Config{}, secrets: map[string][]proxy.Secret{}}
-	// List every host of the job, needed while its container runs
-	for _, h := range j.Hosts {
-		p.hosts.Hosts = append(p.hosts.Hosts, config.Host{Name: h.Name, Ports: h.Ports, NeededBy: config.NeededBy{Run: []string{jobReason}}})
-	}
+	p := policy{hosts: j.Allowlist(), secrets: map[string][]proxy.Secret{}}
 	// Bind each secret that holds in the phase to its host
 	for _, s := range j.Secrets {
 		// Pass over a binding of the other phase

@@ -12,6 +12,7 @@
 #        exits with the code of the first step that fails, and zero once every step succeeds.
 #
 # FILES
+#        o3s/dir      the folder of the checkout the steps run in, relative to src/
 #        o3s/env      the job's variables, as NAME=value entries each ended by a NUL
 #        o3s/steps    the phase's steps, each ended by a NUL
 #        o3s/returns  the paths in the checkout to hand back, each ended by a NUL
@@ -56,11 +57,12 @@ for _ in $(seq 100); do
   sleep 0.1
 done
 
-# Run each step in the checkout in turn, stopping at the first that fails
+# Run each step in turn in the job's folder of the checkout, stopping at the first that fails
+WORK_DIR="src/$(cat o3s/dir)"
 code=0
 while IFS= read -r -d '' step; do
   echo "[o3s] \$ $step"
-  (cd src && bash -c "$step") || {
+  (cd "$WORK_DIR" && bash -c "$step") || {
     code=$?
     break
   }
