@@ -280,9 +280,14 @@ func setup(t *testing.T, r *registry, files map[string][]byte, hosts ...config.H
 	return c, d, commitFiles(t, files)
 }
 
-// aJob is a job whose steps run in the folder of the provider lock file, reaching the registry's host on the HTTPS port.
+// aJob is a job whose steps run in the folder of the provider lock file, fetching its providers from the registry's
+// host, its containers reaching another host.
 func aJob() config.Job {
-	return config.Job{Name: fixture.Job, Dir: fixture.JobDir, Hosts: []config.JobHost{{Name: fixture.Host, Ports: []int{httpsPort}}}}
+	return config.Job{
+		Name: fixture.Job, Dir: fixture.JobDir,
+		Hosts:     []config.JobHost{{Name: fixture.Subdomain, Ports: []int{httpsPort}}},
+		Providers: []string{fixture.Host},
+	}
 }
 
 // otherHost lets the other host through on the HTTPS port.
@@ -526,23 +531,25 @@ func TestMirrorReachesTheRegistryThroughTheProxyAlone(t *testing.T) {
 	}
 }
 
-// The registry stays out of reach where the job's hosts lack it, though the proxy lets it through.
-func TestMirrorFetchesFromTheJobsHostsAlone(t *testing.T) {
+// The registry stays out of reach where the job's provider hosts lack it, though its containers' hosts and the proxy
+// hold it, and the refusal names the list to extend apart from the containers' list.
+func TestMirrorFetchesFromTheJobsProviderHostsAlone(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
 	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lockFile(fixture.ProviderVersion, "zh:"+sum(pkg))}, registryHost())
 	j := aJob()
-	j.Hosts = nil
+	j.Providers = nil
+	j.Hosts = []config.JobHost{{Name: fixture.Host, Ports: []int{httpsPort}}}
 
 	_, err := c.Mirror(t.Context(), src, j)
 
-	// Require a refusal with the registry left alone
-	if !errors.Is(err, providers.ErrOutsideTheJob) || r.answered.Load() != 0 {
-		t.Errorf("Mirror = %v, registry answered %d, want %v and none", err, r.answered.Load(), providers.ErrOutsideTheJob)
+	// Require a refusal that names both lists, with the registry left alone
+	if !errors.Is(err, providers.ErrOutsideTheJob) || !strings.Contains(fmt.Sprint(err), `"providers"`) || !strings.Contains(fmt.Sprint(err), `"hosts"`) || r.answered.Load() != 0 {
+		t.Errorf("Mirror = %v, registry answered %d, want %v naming both lists and none", err, r.answered.Load(), providers.ErrOutsideTheJob)
 	}
 }
 
-// A download the registry names on a host outside the job's is turned away before it is fetched.
+// A download the registry names on a host outside the job's provider hosts is turned away before it is fetched.
 func TestMirrorRefusesADownloadOnAHostOutsideTheJob(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
@@ -557,7 +564,7 @@ func TestMirrorRefusesADownloadOnAHostOutsideTheJob(t *testing.T) {
 	}
 }
 
-// A redirect to a host outside the job's is turned away before it is followed.
+// A redirect to a host outside the job's provider hosts is turned away before it is followed.
 func TestMirrorRefusesARedirectToAHostOutsideTheJob(t *testing.T) {
 	pkg := pack(t, fixture.Message)
 	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg})
