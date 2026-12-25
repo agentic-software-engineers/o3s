@@ -37,6 +37,7 @@ func walked(t *testing.T, h menu.Home, p menutest.Path, width, height int, check
 // Every path of the menu runs on the screen the way the model walks it: the screen asks the path's questions in
 // turn, takes its answers by the keys a user presses, and runs the commands its plan names.
 func TestEveryPathRunsOnTheScreen(t *testing.T) {
+	t.Parallel()
 	// Walk every home
 	for _, h := range menutest.Homes() {
 		paths, err := menutest.Walk(h.Home)
