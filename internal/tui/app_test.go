@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image/color"
@@ -62,8 +63,8 @@ func settle(m model, cmd tea.Cmd) (model, bool) {
 func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	t.Helper()
 	var handed []string
-	m := newModel(Config{
-		Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+	m := newModel(t.Context(), Config{
+		Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Runner: Process{Command: func(args []string) *exec.Cmd {
 			line := strings.Join(args, " ")
 			script, ok := scripts[line]
@@ -196,7 +197,7 @@ func TestAppStepsBackFromAReview(t *testing.T) {
 // Quiet commands that succeed show the view they changed, at the row they name, their output hidden.
 func TestAppShowsTheViewAfterQuietCommands(t *testing.T) {
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func() menu.Home {
+	m.cfg.Home = func(context.Context) menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Installed: []menu.Installed{{Package: fixture.Store + "/" + fixture.Feature, Tag: fixture.Major}, {Package: fixture.Store + "/" + fixture.OtherFeature, Tag: fixture.Major}}}
 	}
 	m, _ = settle(m, m.Init())
@@ -459,7 +460,7 @@ func (slowStore) Updates() ([]menu.Update, error) { return nil, nil }
 func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 	ready := false
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func() menu.Home {
+	m.cfg.Home = func(context.Context) menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
 	}
 	m, _ = settle(m, m.Init())
@@ -485,7 +486,7 @@ func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 func TestAppLeavesForTheNewBinary(t *testing.T) {
 	updating := func(script string) (model, bool) {
 		m, _ := anApp(t, map[string]string{"update": script})
-		m.cfg.Home = func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }
+		m.cfg.Home = func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }
 		m.answers = menu.Answers{}.With("do", []string{"update"})
 		next, cmd := m.Update(plannedMsg{{Args: []string{"update"}, Restart: true}})
 		return settle(next.(model), cmd)
@@ -613,7 +614,7 @@ func TestAppShowsThatItWorks(t *testing.T) {
 	}
 	// Check every state the app works in
 	for _, tt := range tests {
-		m := newModel(Config{})
+		m := newModel(t.Context(), Config{})
 		m.width, m.height, m.state, m.shown = usualWidth, usualHeight, tt.state, tt.shown
 
 		view := stripped(m.View().Content)
@@ -627,7 +628,7 @@ func TestAppShowsThatItWorks(t *testing.T) {
 
 // The spinner turns while the app works and stops once the app asks again.
 func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
-	m := newModel(Config{})
+	m := newModel(t.Context(), Config{})
 	tick := m.spin.Tick()
 
 	m.state = loading
@@ -645,7 +646,7 @@ func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
 // host to allow.
 func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
 	t.Helper()
-	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
+	m := newModel(t.Context(), Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 	m, _ = drive(m, msgs...)
@@ -671,7 +672,7 @@ func TestAppDrawsOnTheBackgroundItIsGiven(t *testing.T) {
 func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	var out bytes.Buffer
 	cfg := Config{
-		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+		Home:       func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Background: DarkBackground,
 		Options:    []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(usualWidth, usualHeight)},
 	}
@@ -690,7 +691,7 @@ func TestAppWaitsForItsReadingOfTheHome(t *testing.T) {
 	reading := make(chan struct{})
 	var read atomic.Bool
 	cfg := Config{
-		Home: func() menu.Home {
+		Home: func(context.Context) menu.Home {
 			close(reading)
 			time.Sleep(100 * time.Millisecond)
 			read.Store(true)
@@ -711,6 +712,41 @@ func TestAppWaitsForItsReadingOfTheHome(t *testing.T) {
 	}
 }
 
+// The app ends a reading of the home that waits on its context once the user leaves, so leaving stays quick.
+func TestAppEndsAReadingOfTheHomeOnLeaving(t *testing.T) {
+	in, typed := io.Pipe()
+	reading := make(chan struct{})
+	cfg := Config{
+		Home: func(ctx context.Context) menu.Home {
+			close(reading)
+			<-ctx.Done()
+			return menu.Home{}
+		},
+		Options: []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(io.Discard), tea.WithWindowSize(usualWidth, usualHeight)},
+	}
+	go func() {
+		<-reading
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+	ran := make(chan error, 1)
+
+	go func() {
+		_, err := Run(t.Context(), cfg)
+		ran <- err
+	}()
+
+	// Require a clean leave soon after ctrl+c
+	select {
+	case err := <-ran:
+		// Require the leave clean
+		if err != nil {
+			t.Errorf("Run() = %v, want a clean leave", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Errorf("Run() still waits on the reading of the home, want it ended on leaving")
+	}
+}
+
 // recorded plays back the output and the end recorded for each command, by its arguments, as a page that shows
 // recorded runs of the menu does.
 type recorded map[string]string
@@ -728,8 +764,8 @@ func (r recorded) Terminal(args []string, done func(err error, reason string) te
 
 // A runner that plays back recorded results stands in for the binary, the app showing what it recorded.
 func TestAppShowsTheResultsARunnerPlaysBack(t *testing.T) {
-	m := newModel(Config{
-		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+	m := newModel(t.Context(), Config{
+		Home:       func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Background: DarkBackground,
 		Runner:     recorded{allowLine: fixture.Message + "\n"},
 	})

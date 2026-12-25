@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 func changing(t *testing.T) (model, *menu.Home) {
 	t.Helper()
 	h := homeNamed(t, "running")
-	m := newModel(Config{Home: func() menu.Home { return h }, Runner: Process{}})
+	m := newModel(t.Context(), Config{Home: func(context.Context) menu.Home { return h }, Runner: Process{}})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 	return m, &h

@@ -64,7 +64,7 @@ func TestAnErrorReadsInTheColorOfAFailedRun(t *testing.T) {
 
 // The spinner turns in the accent text of the screen's background.
 func TestTheSpinnerTurnsInTheAccent(t *testing.T) {
-	m := newModel(Config{Background: LightBackground})
+	m := newModel(t.Context(), Config{Background: LightBackground})
 
 	shown := m.working()
 
@@ -76,7 +76,7 @@ func TestTheSpinnerTurnsInTheAccent(t *testing.T) {
 
 // A loading state turns the spinner in the accent beside its word.
 func TestALoadingStateTurnsTheSpinnerBesideItsWord(t *testing.T) {
-	m := newModel(Config{Background: LightBackground})
+	m := newModel(t.Context(), Config{Background: LightBackground})
 	m.state, m.q = asking, menu.Question{Kind: menu.Select, Title: fixture.Message, Facts: []menu.Fact{{Label: fixture.Message, State: status.Loading}}}
 	m.field = newField(m.q, m.dark)
 
@@ -90,7 +90,7 @@ func TestALoadingStateTurnsTheSpinnerBesideItsWord(t *testing.T) {
 
 // A screen that shows a loading state keeps the spinner turning.
 func TestAScreenThatLoadsKeepsTheSpinnerTurning(t *testing.T) {
-	m := newModel(Config{})
+	m := newModel(t.Context(), Config{})
 	m.state, m.q = asking, menu.Question{Kind: menu.Select, Title: fixture.Message, Facts: []menu.Fact{{Label: fixture.Message, State: status.Loading}}}
 	m.field = newField(m.q, m.dark)
 
@@ -116,7 +116,7 @@ func TestAStepInProgressTurnsBesideItsWord(t *testing.T) {
 func TestAStepInProgressTakesTheAccentOfTheBackground(t *testing.T) {
 	// Check a dark screen and a light one
 	for _, dark := range []bool{true, false} {
-		m := newModel(Config{})
+		m := newModel(t.Context(), Config{})
 		p := newProgress(making).started(menu.StepVM)
 		m.dark, m.state, m.progress = dark, running, &p
 

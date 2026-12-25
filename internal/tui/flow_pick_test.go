@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -15,8 +16,8 @@ func TestFlowPicksAHomeAmongSeveral(t *testing.T) {
 	picked := homeNamed(t, "running")
 	picked.Name = fixture.OtherHomeName
 	var to string
-	m := newModel(Config{
-		Home: func() menu.Home {
+	m := newModel(t.Context(), Config{
+		Home: func(context.Context) menu.Home {
 			// Read the picked home once the user picks one
 			if to != "" {
 				return picked

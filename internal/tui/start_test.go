@@ -14,7 +14,7 @@ func TestAMenuOpenedAtAWalkShowsItsTrail(t *testing.T) {
 	walked, _ := onHome(t, h, usualWidth, usualHeight)
 	walked, _ = drive(chosen(t, walked, "firewall"), down, enter, enter)
 
-	opened := newModel(Config{Home: walked.cfg.Home, Start: walked.answers})
+	opened := newModel(t.Context(), Config{Home: walked.cfg.Home, Start: walked.answers})
 	opened.width, opened.height = usualWidth, usualHeight
 	opened, _ = settle(opened, opened.Init())
 
