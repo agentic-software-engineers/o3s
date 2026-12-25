@@ -34,9 +34,10 @@
       "from": "main",
       "approve": ["policy", "plan"],
       "features": ["tool"],
-      "plan": ["tool init", "tool plan -out=deploy/example.plan"],
+      "dir": "deploy",
+      "plan": ["tool init", "tool plan -out=example.plan"],
       "planFile": "deploy/example.plan",
-      "apply": ["tool init", "tool apply deploy/example.plan"],
+      "apply": ["tool init", "tool apply example.plan"],
       "limits": { "time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256 },
       "keys": [{ "name": "example-age", "decrypts": ["secrets/example.yaml"] }],
       "secrets": [

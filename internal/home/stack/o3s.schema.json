@@ -255,6 +255,10 @@
           "uniqueItems": true,
           "items": { "enum": ["plan", "policy"] }
         },
+        "dir": {
+          "description": "The folder of the checkout the steps run in, relative to its root, which is where they run when it is left out. The host reads the providers' lock file of this folder.",
+          "$ref": "#/$defs/checkoutPath"
+        },
         "features": {
           "description": "The dev container features the job's image installs over the cage image, and nothing else of the cage.",
           "type": "array",

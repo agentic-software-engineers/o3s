@@ -60,6 +60,9 @@ type Job struct {
 	Approve []string `json:"approve"`
 	// Features lists the dev container features the job's image installs over the cage image.
 	Features []string `json:"features,omitempty"`
+	// Dir is the folder of the checkout the steps of both phases run in, relative to the checkout, and its root where
+	// it is empty. The host reads the providers' lock file of this folder.
+	Dir string `json:"dir,omitempty"`
 	// Plan lists the commands that write the plan, run in order in one fresh container.
 	Plan []string `json:"plan"`
 	// PlanFile is where the plan steps write the plan, relative to the checkout, which stays on the host.
@@ -114,6 +117,20 @@ type JobSecret struct {
 type JobHost struct {
 	Name  string `json:"name"`
 	Ports []int  `json:"ports"`
+}
+
+// JobReason is the reason a job's hosts stand in its allowlist.
+const JobReason = "job"
+
+// Allowlist hands back the job's hosts on their ports as an allowlist that holds while the job runs, every other
+// destination kept out.
+func (j Job) Allowlist() *Config {
+	c := &Config{}
+	// List every host of the job, needed while it runs
+	for _, h := range j.Hosts {
+		c.Hosts = append(c.Hosts, Host{Name: h.Name, Ports: h.Ports, NeededBy: NeededBy{Run: []string{JobReason}}})
+	}
+	return c
 }
 
 // IsJobName reports whether a name reads as a job's, lowercase words joined by dashes.
@@ -230,6 +247,10 @@ func validateRun(j Job) error {
 		if strings.TrimSpace(step) == "" {
 			return fmt.Errorf("%w empty step", ErrInvalid)
 		}
+	}
+	// Require the steps' folder inside the checkout, where the job names one
+	if j.Dir != "" && !inCheckout(j.Dir) {
+		return fmt.Errorf("%w dir %q, want a folder inside the checkout", ErrInvalid, j.Dir)
 	}
 	// Require the plan file inside the checkout
 	if !inCheckout(j.PlanFile) {

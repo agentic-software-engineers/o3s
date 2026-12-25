@@ -69,6 +69,7 @@ type container struct {
 	phase     string
 	image     string
 	limits    limits
+	dir       string
 	steps     []string
 	env       []string
 	ca        []byte
@@ -202,6 +203,7 @@ func (c container) input(ctx context.Context, repos Repos, src Source, w io.Writ
 		}
 	}
 	own := map[string][]byte{
+		"o3s/dir":     []byte(c.workDir()),
 		"o3s/env":     nulList(c.env),
 		"o3s/steps":   nulList(c.steps),
 		"o3s/returns": nulList(c.returns),
@@ -219,6 +221,15 @@ func (c container) input(ctx context.Context, repos Repos, src Source, w io.Writ
 		}
 	}
 	return tw.Close()
+}
+
+// workDir is the folder of the checkout the steps run in, the checkout's root where the job names none.
+func (c container) workDir() string {
+	// Run the steps in the checkout's root where the job names no folder
+	if c.dir == "" {
+		return "."
+	}
+	return c.dir
 }
 
 // copyEntry copies one entry of a tar stream to another.
