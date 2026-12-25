@@ -163,7 +163,7 @@ func dropped(m model, lines []string, detail string) bool {
 
 // full reports whether the field takes every line of its room.
 func full(m model) bool {
-	return strings.Count(m.fieldView(), "\n")+1 >= m.fieldRoom()
+	return strings.Count(m.laidOut().field, "\n")+1 >= m.fieldRoom()
 }
 
 // listed is the list a screen picks from, and whether it shows one.
