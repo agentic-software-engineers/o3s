@@ -104,8 +104,8 @@ func (a *authorizer) serve(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": fixture.SignedToken, "refresh_token": fixture.PrefixedToken, "id_token": fixture.SignedToken, "expires_in": a.life, "token_type": "Bearer"})
 }
 
-// signedIn is a proxy whose listed host is a sign-in's token endpoint and binds the sign-in in its Authorization header,
-// with its keep of grants.
+// signedIn is a proxy whose listed host is a sign-in's token endpoint and binds the sign-in in its Authorization
+// header, with its keep of grants.
 type signedIn struct {
 	intercept
 	auth  *authorizer

@@ -424,8 +424,8 @@ func (c Config) check() error {
 	return nil
 }
 
-// Save writes the settings in one stable shape and replaces the file in a single step. It turns away settings that break
-// a rule o3s writes them by, as the next load would refuse them, and leaves the file as it was.
+// Save writes the settings in one stable shape and replaces the file in a single step. It turns away settings that
+// break a rule o3s writes them by, as the next load would refuse them, and leaves the file as it was.
 func (c *Config) Save(home string) error {
 	c.Schema = schema
 	c.order()

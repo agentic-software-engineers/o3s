@@ -286,9 +286,9 @@ func (k *Keep) take(g *Grant, a Answer) ([]byte, error) {
 }
 
 // refreshed keeps the tokens of a refresh the host made itself, their end and the answer, and keeps the stand-ins the
-// cage holds, which now stand in for the new tokens. A token the answer leaves out keeps its earlier value, so a refresh
-// that rotates no refresh token keeps the one before. It turns away an answer without an access token. The caller holds
-// the lock.
+// cage holds, which now stand in for the new tokens. A token the answer leaves out keeps its earlier value, so a
+// refresh that rotates no refresh token keeps the one before. It turns away an answer without an access token. The
+// caller holds the lock.
 func (k *Keep) refreshed(g *Grant, a Answer) error {
 	_, err := k.keep(g, a, func(_, token string) (string, error) { return token, nil }, nil)
 	return err

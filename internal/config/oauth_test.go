@@ -112,7 +112,8 @@ func TestLoadTurnsAwayASignInListedTwice(t *testing.T) {
 	}
 }
 
-// A sign-in whose tool checks its tokens keeps that mark in the settings, and one with stand-ins leaves the default out.
+// A sign-in whose tool checks its tokens keeps that mark in the settings, and one with stand-ins leaves the default
+// out.
 func TestNeedOAuthKeepsWhetherTheToolTakesStandIns(t *testing.T) {
 	var c config.Config
 	_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Standins: new(true)})

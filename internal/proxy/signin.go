@@ -678,8 +678,8 @@ func (p *Proxy) markKeys(r *http.Request, t tunnelTo, c signInCarriage) *http.Re
 // grant turns the answer to a sign-in's request into what the cage holds: a new grant's stand-ins for the token
 // endpoint's answer, the same answer with its tokens' hashes kept under passthrough, or a stand-in for the key a
 // declared endpoint mints. A success the grants fail to take reaches the cage as an error, and so does any other
-// success to a request beyond a read of a host that serves a token endpoint that carries a grant's tokens at its top. Every failed answer goes
-// back as it came.
+// success to a request beyond a read of a host that serves a token endpoint that carries a grant's tokens at its top.
+// Every failed answer goes back as it came.
 func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 	mark, marked := signInMarkOf(resp.Request)
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
@@ -743,8 +743,8 @@ func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 	return nil
 }
 
-// reads reports whether a request only reads, as an exact GET or HEAD, which no token endpoint answers (RFC 6749 section
-// 3.2). A request in any other method, or one the proxy never saw, may reach one.
+// reads reports whether a request only reads, as an exact GET or HEAD, which no token endpoint answers (RFC 6749
+// section 3.2). A request in any other method, or one the proxy never saw, may reach one.
 func reads(r *http.Request) bool {
 	return r != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead)
 }
