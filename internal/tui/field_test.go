@@ -427,6 +427,18 @@ func TestListSaysWhatTheHighlightedOptionIs(t *testing.T) {
 	}
 }
 
+// A list labels only the columns its rows hold, so a column no shown row fills shows no label.
+func TestListLabelsOnlyTheColumnsItsRowsHold(t *testing.T) {
+	l := list{header: []string{"FEATURE", "STORE", "STATE"}, options: []menu.Option{{Value: fixture.Feature, Columns: []menu.Cell{{Value: fixture.Store}}}}}
+
+	got := stripped(strings.Join(l.view(usualWidth, usualHeight), "\n"))
+
+	// Require the labels of the label and the store alone
+	if !strings.HasPrefix(got, "  FEATURE   STORE\n") {
+		t.Errorf("view:\n%s", got)
+	}
+}
+
 // A list shows an option's badge beside its label and lines every column up past it.
 func TestListShowsABadgeBesideTheLabel(t *testing.T) {
 	q := menu.Question{Key: "feature", Kind: menu.Select, Title: "Features", Options: []menu.Option{
