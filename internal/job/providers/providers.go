@@ -1,6 +1,6 @@
-// Package providers fills a host job's providers from a cache on the host: it downloads each package the lock files of
-// the job's checkout pin through the provider registry protocol and o3s's proxy, verifies it against the lock files'
-// hashes, keeps it by its checksum, and offers the job a read-only filesystem mirror with a CLI config that names that
+// Package providers fills a host job's providers from a cache on the host: it downloads each package the lock file of
+// the job's folder pins through the provider registry protocol and o3s's proxy, from the job's own hosts alone,
+// verifies it against the lock file's hashes, keeps it by its checksum, and offers the job a read-only filesystem mirror with a CLI config that names that
 // mirror as the one way to install, so the job reaches no registry.
 package providers
 
@@ -21,12 +21,13 @@ import (
 
 	"golang.org/x/mod/sumdb/dirhash"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// lockGlob matches every lock file of a checkout, at its root and in every folder.
-const lockGlob = "**/.terraform.lock.hcl"
+// lockName is the name of the provider lock file in the folder a job's steps run in.
+const lockName = ".terraform.lock.hcl"
 
 // The folders of the cache on the host.
 const (
@@ -42,15 +43,19 @@ const mirrorDir = "mirror"
 // errMismatch reports a package that matches none of the hashes its lock file names.
 var errMismatch = errors.New("matches none of the lock file's hashes")
 
+// ErrOutsideTheJob marks a registry or a download on a host the job's policy keeps out.
+var ErrOutsideTheJob = errors.New("on a host outside the job's")
+
 // Options are what the cache works with.
 type Options struct {
 	// Dir is the folder on the host the cache keeps its packages and mirrors in.
 	Dir string
 	// Transport offers a mirror's folder read-only on the job's Docker.
 	Transport job.Transport
-	// Repos reads the lock files of the approved commit.
+	// Repos reads the lock file of the approved commit.
 	Repos job.Repos
-	// Proxy takes each connection to a registry or a download, and lets through only the hosts its allowlist holds.
+	// Proxy takes each connection to a registry or a download, and lets through only the hosts its allowlist holds, each
+	// request held to the job's own hosts before it reaches the proxy.
 	Proxy relay.Handler
 	// Roots are the CAs a registry's certificate is trusted by, and the system's when it is left empty.
 	Roots *x509.CertPool
@@ -59,7 +64,7 @@ type Options struct {
 	Platform string
 }
 
-// Cache readies the providers a job's checkout pins, from packages on the host verified against its lock files.
+// Cache readies the providers a job's lock file pins, from packages on the host verified against that lock file.
 type Cache struct {
 	o Options
 }
@@ -76,22 +81,29 @@ func New(o Options) *Cache {
 	return &Cache{o: o}
 }
 
-// Mirror readies the providers the lock files of the source pin, and hands back the folder on the job's Docker that
-// holds them as a read-only mirror with the CLI config that points the tools at it.
-func (c *Cache) Mirror(ctx context.Context, src job.Source) (string, error) {
-	files, err := c.o.Repos.Files(ctx, src, lockGlob)
-	// Hand back lock files that fail to read
+// Mirror readies the providers the lock file of the job's folder in the source pins, fetched from the job's own hosts
+// alone, and hands back the folder on the job's Docker that holds them as a read-only mirror with the CLI config that
+// points the tools at it.
+func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (string, error) {
+	name := path.Join(j.Dir, lockName)
+	files, err := c.o.Repos.Files(ctx, src, name)
+	// Hand back a lock file that fails to read
 	if err != nil {
 		return "", err
 	}
-	locks, err := readLocks(files)
+	mine := map[string][]byte{}
+	// Take the lock file of the job's folder alone, where the checkout holds one
+	if data, ok := files[name]; ok {
+		mine[name] = data
+	}
+	locks, err := readLocks(mine)
 	// Hand back a lock file that fails to parse
 	if err != nil {
 		return "", err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	reg := newRegistries(ctx, c.o.Proxy, c.o.Roots)
+	reg := newRegistries(ctx, c.o.Proxy, c.o.Roots, j.Allowlist())
 	defer reg.close()
 	var held []held
 	// Ready each provider version, verified against every lock file that pins it

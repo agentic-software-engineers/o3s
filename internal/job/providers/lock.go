@@ -26,7 +26,8 @@ var errNoHashes = errors.New("names no zh: or h1: hash")
 
 // lock is one provider version a lock file pins, with the hashes its package must match.
 type lock struct {
-	// host, namespace and kind make the provider's address, hostname/namespace/type.
+	// host, namespace and kind make the provider's address, hostname/namespace/type, in lower case as OpenTofu reads
+	// it.
 	host, namespace, kind string
 	// version is the exact version the lock file selects.
 	version string
@@ -92,7 +93,7 @@ func parseProvider(block *hcl.Block) (lock, error) {
 	if len(parts) != 3 || slices.ContainsFunc(parts, unsafePart) {
 		return lock{}, fmt.Errorf("provider %q is no hostname/namespace/type address", addr)
 	}
-	l := lock{host: parts[0], namespace: parts[1], kind: parts[2]}
+	l := lock{host: strings.ToLower(parts[0]), namespace: strings.ToLower(parts[1]), kind: strings.ToLower(parts[2])}
 	content, diags := block.Body.Content(&hcl.BodySchema{Attributes: []hcl.AttributeSchema{
 		{Name: "version", Required: true},
 		{Name: "constraints"},

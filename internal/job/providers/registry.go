@@ -14,8 +14,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -30,8 +32,22 @@ const (
 	providersService = "providers.v1"
 )
 
-// maxDocument is the largest JSON document a registry answers with that the client reads.
-const maxDocument = 1 << 20
+// The bounds of what the client reads from a registry, which a pull request's lock file may name.
+var (
+	// maxPackage is the largest package the client downloads.
+	maxPackage int64 = 1 << 30
+	// maxDocument is the largest JSON document of a registry the client reads.
+	maxDocument int64 = 64 << 10
+)
+
+// ErrTooLarge marks a package or a registry's document larger than its bound.
+var ErrTooLarge = errors.New("larger than its bound")
+
+// The ports a request reaches where its address names none.
+const (
+	httpsPort = 443
+	httpPort  = 80
+)
 
 // proxyAddress names the proxy in each request, whose connections the dial hands to the proxy's handler.
 var proxyAddress = &url.URL{Scheme: "http", Host: "o3s-proxy"}
@@ -43,10 +59,17 @@ type registries struct {
 }
 
 // newRegistries makes a client whose every connection goes to the proxy's handler for as long as the context lasts,
-// trusting the roots given or the system's.
-func newRegistries(ctx context.Context, proxy relay.Handler, roots *x509.CertPool) *registries {
+// trusting the roots given or the system's. Each request, a redirect's among them, reaches the proxy only where the
+// allowlist lets its host through.
+func newRegistries(ctx context.Context, proxy relay.Handler, roots *x509.CertPool, allow *config.Config) *registries {
 	t := &http.Transport{
-		Proxy: http.ProxyURL(proxyAddress),
+		Proxy: func(req *http.Request) (*url.URL, error) {
+			// Keep a request to a host outside the allowlist on the host
+			if _, ok := allow.Rule(config.Run, "tcp", req.URL.Hostname(), portOf(req.URL)); !ok {
+				return nil, fmt.Errorf("%s %w", req.URL.Host, ErrOutsideTheJob)
+			}
+			return proxyAddress, nil
+		},
 		DialContext: func(context.Context, string, string) (net.Conn, error) {
 			here, there := net.Pipe()
 			go proxy(ctx, there)
@@ -56,6 +79,19 @@ func newRegistries(ctx context.Context, proxy relay.Handler, roots *x509.CertPoo
 		ForceAttemptHTTP2: true,
 	}
 	return &registries{client: &http.Client{Transport: t}, bases: map[string]*url.URL{}}
+}
+
+// portOf is the port an address reaches, the scheme's own where it names none.
+func portOf(u *url.URL) int {
+	// Take the port the address names
+	if p, err := strconv.Atoi(u.Port()); err == nil {
+		return p
+	}
+	// Take the scheme's own port
+	if u.Scheme == "http" {
+		return httpPort
+	}
+	return httpsPort
 }
 
 // close lets go of the connections the client keeps.
@@ -137,7 +173,16 @@ func (r *registries) getJSON(ctx context.Context, at *url.URL, v any) error {
 		return err
 	}
 	defer body.Close()
-	return json.NewDecoder(io.LimitReader(body, maxDocument)).Decode(v)
+	data, err := io.ReadAll(io.LimitReader(body, maxDocument+1))
+	// Hand back a document that breaks off part way
+	if err != nil {
+		return err
+	}
+	// Turn away a document larger than its bound
+	if int64(len(data)) > maxDocument {
+		return fmt.Errorf("%s is %w of %d bytes", at.Redacted(), ErrTooLarge, maxDocument)
+	}
+	return json.Unmarshal(data, v)
 }
 
 // fetch downloads the package into a new file of the folder, and hands back its path with its SHA-256 checksum.
@@ -154,8 +199,12 @@ func (r *registries) fetch(ctx context.Context, at *url.URL, dir string) (string
 		return "", "", err
 	}
 	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(f, h), body)
-	// Hand back a download that breaks off part way, or a file that fails to close
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(body, maxPackage+1))
+	// Turn away a package larger than its bound
+	if err == nil && n > maxPackage {
+		err = fmt.Errorf("the package is %w of %d bytes", ErrTooLarge, maxPackage)
+	}
+	// Hand back a download that breaks off part way or runs past its bound, or a file that fails to close
 	if err := errors.Join(err, f.Close()); err != nil {
 		_ = os.Remove(f.Name())
 		return "", "", fmt.Errorf("download %s: %w", at.Redacted(), err)
