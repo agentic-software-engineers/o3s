@@ -21,8 +21,8 @@ type Files struct {
 	Config string
 	// Secrets is the file that holds the real values of the secrets.
 	Secrets string
-	// Grants is the file that holds the real tokens of the home's sign-ins, in the home's state on the host, and every
-	// sign-in stays sealed where it is empty.
+	// Grants is the file that holds the real tokens of the home's sign-ins, in the home's state on the host, which the
+	// service reads before it starts.
 	Grants string
 }
 

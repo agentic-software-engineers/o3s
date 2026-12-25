@@ -12,6 +12,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +26,14 @@ import (
 
 // signInPort is the port a sign-in's endpoints take where their address names none.
 const signInPort = 443
+
+// refreshTimeout bounds a refresh the host makes for a request, so a token endpoint that stalls ends the request in
+// time.
+const refreshTimeout = 30 * time.Second
+
+// exchangeFields are the fields of a token endpoint's request that carry a token to trade for another, as RFC 8693
+// section 2.1 names them, and the one place the host puts a sign-in's real token in a body.
+var exchangeFields = []string{"subject_token", "actor_token"}
 
 // authHeaders are the headers a request carries its credentials in, which a stand-in the home cannot vouch for never
 // leaves the proxy in.
@@ -136,10 +145,21 @@ func (p *Proxy) endpointOf(r *http.Request, t tunnelTo) (SignIn, endpoint) {
 	return SignIn{}, noEndpoint
 }
 
-// reaches reports whether a request inside the tunnel goes to the endpoint.
+// reaches reports whether a request inside the tunnel goes to the endpoint. Paths match in any case once each is
+// cleaned and its trailing slash trimmed, as a host may serve every spelling of the endpoint.
 func reaches(endpoint string, r *http.Request, t tunnelTo) bool {
 	u, err := url.Parse(endpoint)
-	return endpoint != "" && err == nil && at(endpoint, t.host, t.port) && u.Path == r.URL.Path
+	return endpoint != "" && err == nil && at(endpoint, t.host, t.port) && strings.EqualFold(cleanPath(u.Path), cleanPath(r.URL.Path))
+}
+
+// cleanPath hands back a path with its dot segments and repeated slashes resolved and its trailing slash trimmed.
+func cleanPath(p string) string {
+	return strings.TrimSuffix(path.Clean("/"+p), "/")
+}
+
+// servesTokens reports whether a host on the port serves the token endpoint of a sign-in whose tokens stay on the host.
+func (p *Proxy) servesTokens(host string, port int) bool {
+	return slices.ContainsFunc(p.signInsOf(), func(s SignIn) bool { return !s.Passthrough && at(s.Token, host, port) })
 }
 
 // atEndpoint serves a request to a sign-in's endpoint and reports whether it answered it. The host answers a refresh
@@ -173,7 +193,7 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 	// Answer a revoke on the host, ending the grant without a word to the endpoint
 	if kind == revokeEndpoint {
 		// Report a grant that fails to drop
-		if _, err := p.grants.Revoke(string(body)); err != nil {
+		if _, err := p.grants.Revoke(s.Name, string(body)); err != nil {
 			p.log.Warn("revoke", "secret", s.Name, "err", err)
 			http.Error(w, "o3s failed to end sign-in "+s.Name, http.StatusInternalServerError)
 			return true
@@ -195,7 +215,12 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 		http.Error(w, refused.text, refused.status)
 		return true
 	}
-	body, err = p.resolveBody(body, media, s.Name)
+	body, refused, err := p.resolveBody(r, body, media, params, s.Name, t.host)
+	// Turn away a stand-in in the body outside the fields that trade a token
+	if refused != nil {
+		p.refuseSignIn(w, r, t, refused)
+		return true
+	}
 	// Report a stand-in in the body whose token fails to come
 	if err != nil {
 		p.log.Warn("sign-in", "secret", s.Name, "err", err)
@@ -211,19 +236,36 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 }
 
 // resolveBody hands back a token endpoint's request body with the real token in place of each stand-in of the
-// sign-in, written for the body's media type, as a grant that trades a token for another takes it there.
-func (p *Proxy) resolveBody(body []byte, media, name string) ([]byte, error) {
+// sign-in, written for the body's media type, as a grant that trades a token for another takes it. It swaps a
+// stand-in that fills a top-level field that trades a token alone, and hands back the refusal of a stand-in found
+// anywhere else, which would carry the real token where the cage reads it back.
+func (p *Proxy) resolveBody(r *http.Request, body []byte, media string, params map[string]string, name, host string) ([]byte, *signInRefusal, error) {
 	text := string(body)
-	// Swap each stand-in of the sign-in the body holds
+	marker := standin.Core(p.marker)
+	swapped := map[string]bool{}
+	// Swap each stand-in of the sign-in the body holds, the marker aside
 	for _, s := range p.grants.Find(text) {
-		token, err := p.grants.Resolve(name, s.Text, p.refresher(name))
+		// Pass over the home's marker and a stand-in already swapped
+		if standin.Core(s.Text) == marker || swapped[s.Text] {
+			continue
+		}
+		fields := slices.DeleteFunc(slices.Clone(exchangeFields), func(f string) bool { return params[f] != s.Text })
+		// Turn away a stand-in anywhere but whole in a field that trades a token
+		if len(fields) == 0 || strings.Count(text, standin.Core(s.Text)) != len(fields) {
+			return nil, &signInRefusal{status: http.StatusForbidden, rule: audit.UnboundStandIn, secret: name,
+				text: "o3s keeps a stand-in of sign-in " + name + " from " + host + " outside " + strings.Join(exchangeFields, " and ")}, nil
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
+		token, err := p.grants.Resolve(ctx, name, s.Text, p.refresher(name))
+		cancel()
 		// Hand back a token that fails to come
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		text = strings.ReplaceAll(text, s.Text, escapeFor(media, token))
+		swapped[s.Text] = true
 	}
-	return []byte(text), nil
+	return []byte(text), nil, nil
 }
 
 // escapeFor writes a token as a body of the media type holds it.
@@ -395,7 +437,9 @@ func (p *Proxy) resolveIn(text string, t tunnelTo, sec Secret, now time.Time, r 
 		if rule := sec.refusal(r, t.port, now); rule != "" {
 			return "", "", &signInRefusal{status: http.StatusForbidden, rule: ruleName(sec.Name, rule), secret: sec.Name, text: fmt.Sprintf("o3s keeps %s from this request to %s, as %s forbids it", sec.Name, t.host, ruleName(sec.Name, rule))}
 		}
-		token, err := p.grants.Resolve(sec.Name, s.Text, p.refresher(sec.Name))
+		ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
+		token, err := p.grants.Resolve(ctx, sec.Name, s.Text, p.refresher(sec.Name))
+		cancel()
 		// Turn away the stand-in of a grant that ended
 		if errors.Is(err, grants.ErrEnded) {
 			return "", "", unvouched(grants.StandIn{Name: sec.Name, Ended: true}, t.host)
@@ -503,17 +547,17 @@ func (p *Proxy) standInOf(c string) grants.StandIn {
 	return found[0]
 }
 
-// refresher refreshes a grant of the sign-in at its token endpoint, with the client and the encoding of the request
-// that bought the grant.
+// refresher refreshes a grant of the sign-in at its token endpoint within the request's context, with the client and
+// the encoding of the request that bought the grant.
 func (p *Proxy) refresher(name string) grants.Upstream {
-	return func(ex grants.Exchange, refresh string) (grants.Answer, error) {
+	return func(ctx context.Context, ex grants.Exchange, refresh string) (grants.Answer, error) {
 		i := slices.IndexFunc(p.signInsOf(), func(s SignIn) bool { return s.Name == name })
 		// Refresh a sign-in the home still holds alone
 		if i < 0 {
 			return grants.Answer{}, grants.ErrRejected
 		}
 		body, media := refreshBody(ex, refresh)
-		req, err := http.NewRequestWithContext(p.ctx, http.MethodPost, p.signInsOf()[i].Token, bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.signInsOf()[i].Token, bytes.NewReader(body))
 		// Hand back a token endpoint that fails to read
 		if err != nil {
 			return grants.Answer{}, err
@@ -639,46 +683,108 @@ func (p *Proxy) markKeys(r *http.Request, t tunnelTo, c signInCarriage) *http.Re
 
 // grant turns the answer to a sign-in's request into what the cage holds: a new grant's stand-ins for the token
 // endpoint's answer, the same answer with its tokens' hashes kept under passthrough, or a stand-in for the key a
-// declared endpoint mints. A failed answer, or one that carries neither JSON nor a form, goes back as it came.
-func (p *Proxy) grant(resp *http.Response) error {
-	mark, ok := signInMarkOf(resp.Request)
+// declared endpoint mints. A success the grants fail to take reaches the cage as an error, and so does any other
+// success of a host that serves a token endpoint that carries a grant's tokens at its top. Every failed answer goes
+// back as it came.
+func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
+	mark, marked := signInMarkOf(resp.Request)
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	form := media == "application/x-www-form-urlencoded"
-	// Leave an answer as sent where it answers no sign-in's request, fails, carries no body, or carries neither JSON nor a
-	// form
-	if !ok || resp.StatusCode/100 != 2 || resp.Body == nil || resp.Body == http.NoBody ||
-		(!form && media != "application/json" && !strings.HasSuffix(media, "+json")) {
+	// Leave a failed answer as sent
+	if resp.StatusCode/100 != 2 {
 		return nil
+	}
+	// Take the answer the way the request asks
+	switch {
+	case marked && mark.passthrough:
+		// Leave an answer as sent where it carries neither JSON nor a form
+		if !grantMedia(media) || resp.Body == nil || resp.Body == http.NoBody {
+			return nil
+		}
+		b, err := readAnswer(resp)
+		// Turn away an answer that fails to read
+		if err != nil {
+			return err
+		}
+		// Keep an answer whose hashes fail to keep from the cage
+		if err := p.grants.Note(mark.name, grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}); err != nil {
+			return fmt.Errorf("%w: %w", errUnreadableExchange, err)
+		}
+		setBody(resp, b)
+	case marked:
+		// Fail an answer in a media type the grants read none of
+		if !grantMedia(media) {
+			return fmt.Errorf("%w: sign-in %s answered as %q", errUnreadableExchange, mark.name, media)
+		}
+		b, err := readAnswer(resp)
+		// Turn away an answer that fails to read
+		if err != nil {
+			return err
+		}
+		a := grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}
+		var out []byte
+		// Take a new grant, or a key a declared endpoint minted for a stand-in
+		switch mark.standIn {
+		case "":
+			out, err = p.grants.Grant(mark.name, mark.exchange, a)
+		default:
+			out, err = p.grants.Keys(mark.standIn, mark.field, a)
+		}
+		// Keep an answer the grants fail to take from the cage
+		if err != nil {
+			return fmt.Errorf("%w: %w", errUnreadableExchange, err)
+		}
+		setBody(resp, out)
+	case p.servesTokens(t.host, t.port) && tokenMedia(media):
+		b, err := readAnswer(resp)
+		// Turn away an answer that fails to read
+		if err != nil {
+			return err
+		}
+		// Keep a grant's tokens the host handed back off the token endpoint from the cage
+		if (grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}).Carries() {
+			return fmt.Errorf("%w: a grant's tokens off the token endpoint of %s", errUnreadableExchange, t.host)
+		}
+		setBody(resp, b)
+	}
+	return nil
+}
+
+// grantMedia reports whether a media type is one a token endpoint answers in: JSON or a form.
+func grantMedia(media string) bool {
+	return media == "application/json" || strings.HasSuffix(media, "+json") || media == "application/x-www-form-urlencoded"
+}
+
+// tokenMedia reports whether a media type is one a tool reads a grant's tokens from: JSON, a form, plain text, or
+// none named.
+func tokenMedia(media string) bool {
+	return grantMedia(media) || media == "" || media == "text/plain" || media == "text/json"
+}
+
+// readAnswer reads an answer's body whole, empty for an answer without one. It turns away a body in an encoding
+// beyond the one the transport unpacks itself, and one that fails or outgrows the limit.
+func readAnswer(resp *http.Response) ([]byte, error) {
+	// Read nothing from an answer without a body
+	if resp.Body == nil || resp.Body == http.NoBody {
+		return nil, nil
 	}
 	// Turn away a body in an encoding beyond the one the transport unpacks itself
 	if enc := strings.ToLower(resp.Header.Get("Content-Encoding")); enc != "" && enc != "identity" {
-		return fmt.Errorf("%w: encoded as %s", errUnreadableExchange, enc)
+		return nil, fmt.Errorf("%w: encoded as %s", errUnreadableExchange, enc)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxSwapBody+1))
 	_ = resp.Body.Close()
 	// Turn away an answer that fails or outgrows the limit
 	if err != nil || len(b) > maxSwapBody {
-		return fmt.Errorf("%w: %w", errUnreadableExchange, cmp.Or(err, errBodyTooLarge))
+		return nil, fmt.Errorf("%w: %w", errUnreadableExchange, cmp.Or(err, errBodyTooLarge))
 	}
-	a := grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}
-	out := b
-	// Take the answer the way the request asks
-	switch {
-	case mark.passthrough:
-		err = p.grants.Note(mark.name, a)
-	case mark.standIn != "":
-		out, err = p.grants.Keys(mark.standIn, mark.field, a)
-	default:
-		out, err = p.grants.Grant(mark.name, mark.exchange, a)
-	}
-	// Keep an answer the grants fail to take from the cage
-	if err != nil {
-		return fmt.Errorf("%w: %w", errUnreadableExchange, err)
-	}
-	resp.Body = io.NopCloser(bytes.NewReader(out))
-	resp.ContentLength = int64(len(out))
-	resp.Header.Set("Content-Length", strconv.Itoa(len(out)))
-	return nil
+	return b, nil
+}
+
+// setBody hands the cage an answer's body in place of the one it came with.
+func setBody(resp *http.Response, b []byte) {
+	resp.Body = io.NopCloser(bytes.NewReader(b))
+	resp.ContentLength = int64(len(b))
+	resp.Header.Set("Content-Length", strconv.Itoa(len(b)))
 }
 
 // signInMarkOf hands back what the answer to a sign-in's request turns into, and reports whether the request is one.
@@ -691,17 +797,34 @@ func signInMarkOf(r *http.Request) (signInMark, bool) {
 	return m, ok
 }
 
-// signInForms lists the forms of every real token the grants of the bound sign-ins hold, which the cage never reads.
-func (p *Proxy) signInForms(secs []Secret) [][]byte {
-	var all [][]byte
-	// Take the tokens of every sign-in with stand-ins
+// signInForms lists the forms of every real token the grants hold of the sign-ins the bindings name and of those whose
+// token or revocation endpoint the host serves, which the cage never reads.
+func (p *Proxy) signInForms(t tunnelTo, secs []Secret) [][]byte {
+	// Mask nothing while the proxy keeps no grants
+	if p.grants == nil {
+		return nil
+	}
+	var names []string
+	// Take every bound sign-in whose tokens stay on the host
 	for _, sec := range secs {
-		// Take a sign-in whose tokens stay on the host alone
-		if !sec.SignIn || sec.Passthrough || p.grants == nil {
-			continue
+		// Take a sign-in with stand-ins alone
+		if sec.SignIn && !sec.Passthrough {
+			names = append(names, sec.Name)
 		}
+	}
+	// Take every sign-in whose endpoints the host serves and whose tokens stay on the host
+	for _, s := range p.signInsOf() {
+		// Take a sign-in with stand-ins at its own endpoints alone
+		if !s.Passthrough && (at(s.Token, t.host, t.port) || at(s.Revoke, t.host, t.port)) {
+			names = append(names, s.Name)
+		}
+	}
+	slices.Sort(names)
+	var all [][]byte
+	// Add the forms of each token of each sign-in once
+	for _, name := range slices.Compact(names) {
 		// Add the forms of each token
-		for _, token := range p.grants.Tokens(sec.Name) {
+		for _, token := range p.grants.Tokens(name) {
 			all = append(all, secretForms(token)...)
 		}
 	}

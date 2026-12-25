@@ -560,11 +560,12 @@ func loadHome() (string, config.Config, *devcontainer.Config, error) {
 	return dir, c, dc, err
 }
 
-// saveHome writes the dev container config and then the settings of a home.
+// saveHome writes the settings and then the dev container config of a home, so settings that break a rule leave both
+// files as they were.
 func saveHome(dir string, c config.Config, dc *devcontainer.Config) error {
-	// Hand back a dev container config that fails to save
-	if err := dc.Save(dir); err != nil {
+	// Hand back settings that break a rule or fail to save
+	if err := c.Save(dir); err != nil {
 		return err
 	}
-	return c.Save(dir)
+	return dc.Save(dir)
 }

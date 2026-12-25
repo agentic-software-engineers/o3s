@@ -424,7 +424,8 @@ func (c Config) check() error {
 	return nil
 }
 
-// Save writes the settings in one stable shape and replaces the file in a single step.
+// Save writes the settings in one stable shape and replaces the file in a single step. It turns away settings that break
+// a rule o3s writes them by, as the next load would refuse them, and leaves the file as it was.
 func (c *Config) Save(home string) error {
 	c.Schema = schema
 	c.order()
@@ -436,6 +437,10 @@ func (c *Config) Save(home string) error {
 	// Write empty lists as lists, so the shape stays the same
 	if c.Hosts == nil {
 		c.Hosts = []Host{}
+	}
+	// Turn away settings the next load would refuse
+	if err := c.check(); err != nil {
+		return err
 	}
 	data, err := json.MarshalIndent(c, "", "  ")
 	// Hand back a config that fails to encode

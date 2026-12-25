@@ -4,11 +4,14 @@
 package grants
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,6 +52,8 @@ var (
 	ErrForeign = errors.New("stand-in of another sign-in")
 	// ErrEnded marks a grant whose refresh the token endpoint turned away, which a new sign-in replaces.
 	ErrEnded = errors.New("sign-in ended, sign in again")
+	// ErrMissing marks an answer that lacks the token its endpoint hands back.
+	ErrMissing = errors.New("answer without its token")
 )
 
 // Exchange is what the host refreshes a grant with, taken from the request that bought it: the client's id and, where
@@ -100,12 +105,12 @@ type Keep struct {
 
 	mu      sync.Mutex
 	s       stored
-	flights map[string]*sync.Mutex
+	flights map[string]chan struct{}
 }
 
 // Open reads the grants a file holds, an absent file holding none, and keeps them under the clock.
 func Open(path string, now func() time.Time) (*Keep, error) {
-	k := &Keep{path: path, now: now, flights: map[string]*sync.Mutex{}}
+	k := &Keep{path: path, now: now, flights: map[string]chan struct{}{}}
 	s, err := read(path)
 	// Hand back a file that fails to read
 	if err != nil {
@@ -149,9 +154,11 @@ func SignedIn(path, name string, now time.Time) bool {
 	return slices.ContainsFunc(s.Hashes[name], func(h Hash) bool { return h.Until.IsZero() || now.Before(h.Until) })
 }
 
-// save writes the grants in a single step, open to the owner alone. The caller holds the lock.
-func (k *Keep) save() error {
-	data, err := json.Marshal(k.s)
+// commit writes the next grants in a single step, open to the owner alone, and keeps them once they are written, so
+// a failed write leaves the grants as they were. It lets go of the refresh locks of grants that went. The caller holds
+// the lock.
+func (k *Keep) commit(next stored) error {
+	data, err := json.Marshal(next)
 	// Hand back grants that fail to encode
 	if err != nil {
 		return err
@@ -160,12 +167,40 @@ func (k *Keep) save() error {
 	if err := os.MkdirAll(filepath.Dir(k.path), 0o700); err != nil {
 		return err
 	}
-	return atomicfile.Write(k.path, data, 0o600)
+	// Hand back grants that fail to write, keeping the ones written before
+	if err := atomicfile.Write(k.path, data, 0o600); err != nil {
+		return err
+	}
+	k.s = next
+	maps.DeleteFunc(k.flights, func(id string, _ chan struct{}) bool {
+		return !slices.ContainsFunc(next.Grants, func(g Grant) bool { return g.ID == id })
+	})
+	return nil
+}
+
+// clone hands back a copy of the grants that a change can build on while the kept ones stay as they are.
+func (s stored) clone() stored {
+	out := stored{Grants: slices.Clone(s.Grants)}
+	// Copy the hashes of every sign-in where the file holds any
+	if s.Hashes != nil {
+		out.Hashes = make(map[string][]Hash, len(s.Hashes))
+		// Copy each sign-in's hashes
+		for name, hashes := range s.Hashes {
+			out.Hashes[name] = slices.Clone(hashes)
+		}
+	}
+	return out
+}
+
+// clone hands back a copy of the grant that a change can build on while the kept one stays as it is.
+func (g Grant) clone() Grant {
+	g.Tokens, g.StandIns, g.Current = maps.Clone(g.Tokens), maps.Clone(g.StandIns), maps.Clone(g.Current)
+	return g
 }
 
 // Grant takes the answer a token endpoint handed back for a request that bought a new grant, keeps its tokens under
 // the sign-in, and hands back the answer with a stand-in shaped like each token in its place. It writes the grant
-// before it hands the answer back.
+// before it hands the answer back, and turns away an answer without an access token.
 func (k *Keep) Grant(name string, ex Exchange, a Answer) ([]byte, error) {
 	id, err := standin.New()
 	// Hand back randomness that fails to draw
@@ -176,69 +211,117 @@ func (k *Keep) Grant(name string, ex Exchange, a Answer) ([]byte, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	out, err := k.take(&g, a)
-	// Hand back an answer whose stand-ins fail to draw
+	// Hand back an answer without an access token or whose stand-ins fail to draw
 	if err != nil {
 		return nil, err
 	}
-	kept := append([]Grant{g}, k.s.Grants...)
+	next := k.s.clone()
 	same := 0
-	k.s.Grants = slices.DeleteFunc(kept, func(o Grant) bool {
+	next.Grants = slices.DeleteFunc(append([]Grant{g}, next.Grants...), func(o Grant) bool {
 		// Keep the newest grants of the sign-in alone
 		if o.Name == name {
 			same++
 		}
 		return o.Name == name && same > maxGrants
 	})
-	return out, k.save()
+	// Hand back a grant that fails to write, before its stand-ins go out
+	if err := k.commit(next); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Keys takes the answer of an endpoint that mints a key from a grant, for a request that carried the grant's stand-in,
 // keeps the key the declared top-level field holds as one of the grant's keys, and hands back the answer with a
-// stand-in in its place. It writes the grant before it hands the answer back. An answer to a request whose stand-in
-// the home lacks goes back as it came.
+// stand-in in its place. It writes the grant before it hands the answer back, and turns away a stand-in the home never
+// issued and an answer without the declared field.
 func (k *Keep) Keys(standIn, field string, a Answer) ([]byte, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	i := k.find(standIn)
-	// Hand back the answer as it came where no grant issued the stand-in
+	// Turn away a stand-in the home never issued
 	if i < 0 {
-		return a.Body, nil
+		return nil, ErrUnknown
 	}
-	g := k.s.Grants[i]
+	next := k.s.clone()
+	g := next.Grants[i].clone()
+	found := false
 	out, err := a.render([]string{field}, func(field, token string) (string, error) {
+		found = true
 		kind := keyKind + field
 		g.Tokens[kind] = token
 		return k.issue(&g, kind, token)
 	}, nil)
-	// Hand back an answer whose stand-ins fail to draw
+	// Hand back an answer that fails to read or whose stand-in fails to draw
 	if err != nil {
 		return nil, err
 	}
-	k.s.Grants[i] = g
-	return out, k.save()
+	// Turn away an answer that lacks the declared field
+	if !found {
+		return nil, fmt.Errorf("%w: %s", ErrMissing, field)
+	}
+	next.Grants[i] = g
+	// Hand back a key that fails to write, before its stand-in goes out
+	if err := k.commit(next); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// take keeps an answer's tokens in the grant, its end and the answer itself, and hands back the answer with a stand-in
-// in place of each token and the stand-ins' long life in place of the real one. The caller holds the lock.
+// take keeps a new grant's tokens, its end and the answer itself, and hands back the answer with a stand-in in place of
+// each token and the stand-ins' long life in place of the real one. It turns away an answer without an access token.
+// The caller holds the lock.
 func (k *Keep) take(g *Grant, a Answer) ([]byte, error) {
-	issued := k.now()
-	var life time.Duration
-	out, err := a.render(grantFields, func(field, token string) (string, error) {
-		kind := kindOf(field)
-		g.Tokens[kind] = token
-		return k.issue(g, kind, token)
-	}, func(seconds float64) float64 {
-		life = time.Duration(seconds * float64(time.Second))
-		return FarLife.Seconds()
-	})
-	// Hand back an answer whose stand-ins fail to draw
+	out, err := k.keep(g, a, func(field, token string) (string, error) {
+		return k.issue(g, kindOf(field), token)
+	}, func(float64) float64 { return FarLife.Seconds() })
+	// Hand back an answer that fails to read or whose stand-ins fail to draw
 	if err != nil {
 		return nil, err
+	}
+	return out, nil
+}
+
+// refreshed keeps the tokens of a refresh the host made itself, their end and the answer, and keeps the stand-ins the
+// cage holds, which now stand in for the new tokens. A token the answer leaves out keeps its earlier value, so a refresh
+// that rotates no refresh token keeps the one before. It turns away an answer without an access token. The caller holds
+// the lock.
+func (k *Keep) refreshed(g *Grant, a Answer) error {
+	_, err := k.keep(g, a, func(_, token string) (string, error) { return token, nil }, nil)
+	return err
+}
+
+// keep takes the tokens and the end of a token endpoint's answer into the grant with the answer itself, and hands back
+// the answer as token and life make of it. It turns away an answer without an access token. The caller holds the lock.
+func (k *Keep) keep(g *Grant, a Answer, token func(field, value string) (string, error), life func(float64) float64) ([]byte, error) {
+	issued := k.now()
+	var lasts time.Duration
+	access := false
+	out, err := a.render(grantFields, func(field, value string) (string, error) {
+		kind := kindOf(field)
+		access = access || kind == Access
+		g.Tokens[kind] = value
+		return token(field, value)
+	}, func(seconds float64) float64 {
+		lasts = time.Duration(seconds * float64(time.Second))
+		// Hand the life on as it came where the caller keeps it
+		if life == nil {
+			return seconds
+		}
+		return life(seconds)
+	})
+	// Hand back an answer that fails to read
+	if err != nil {
+		return nil, err
+	}
+	// Turn away an answer that lacks an access token
+	if !access {
+		return nil, fmt.Errorf("%w: access_token", ErrMissing)
 	}
 	g.Until = time.Time{}
 	// End the access token with the life the answer names
-	if life > 0 {
-		g.Until = issued.Add(life)
+	if lasts > 0 {
+		g.Until = issued.Add(lasts)
 	}
 	g.Answer = a
 	return out, nil
@@ -256,9 +339,10 @@ func (k *Keep) issue(g *Grant, kind, token string) (string, error) {
 	return s, nil
 }
 
-// Replay hands back the latest answer of the grant a refresh stand-in belongs to, with the grant's newest stand-in in
-// place of each token and the stand-ins' long life, as the answer the host gives a refresh from the cage. It reports
-// whether the home issued the stand-in.
+// Replay hands back the latest answer of the grant a refresh stand-in of the sign-in belongs to, with a fresh stand-in
+// in place of each token and the stand-ins' long life, as the answer the host gives a refresh from the cage. The
+// stand-ins the grant issued just before stay good for the requests still under way, and every older one goes. It
+// writes the grant before it hands the answer back, and reports whether the home issued the stand-in.
 func (k *Keep) Replay(name, refresh string) (Answer, bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -267,28 +351,47 @@ func (k *Keep) Replay(name, refresh string) (Answer, bool, error) {
 	if i < 0 || k.s.Grants[i].Name != name {
 		return Answer{}, false, nil
 	}
-	g := k.s.Grants[i]
 	// Turn away a refresh of an ended grant, as the cage signs in again
-	if g.Ended {
+	if k.s.Grants[i].Ended {
 		return Answer{}, true, ErrEnded
 	}
+	next := k.s.clone()
+	g := next.Grants[i].clone()
+	before := maps.Clone(g.Current)
+	minted := map[string]bool{}
 	out, err := g.Answer.render(grantFields, func(field, _ string) (string, error) {
-		return g.Current[kindOf(field)], nil
+		kind := kindOf(field)
+		minted[kind] = true
+		return k.issue(&g, kind, g.Tokens[kind])
 	}, func(float64) float64 { return FarLife.Seconds() })
-	return Answer{Media: g.Answer.Media, Body: out}, true, err
+	// Hand back an answer that fails to read or whose stand-ins fail to draw
+	if err != nil {
+		return Answer{}, true, err
+	}
+	maps.DeleteFunc(g.StandIns, func(s, kind string) bool {
+		return minted[kind] && g.Current[kind] != s && before[kind] != s
+	})
+	next.Grants[i] = g
+	// Hand back stand-ins that fail to write, before they go out
+	if err := k.commit(next); err != nil {
+		return Answer{}, true, err
+	}
+	return Answer{Media: g.Answer.Media, Body: out}, true, nil
 }
 
-// Revoke drops the grant a text names by one of its stand-ins, and reports whether one did.
-func (k *Keep) Revoke(text string) (bool, error) {
+// Revoke drops the grant of the sign-in a text names by one of its stand-ins, and reports whether one did. A stand-in
+// of another sign-in leaves that sign-in's grant alone.
+func (k *Keep) Revoke(name, text string) (bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	next := k.s.clone()
 	dropped := false
-	// Drop the grant of every stand-in the text holds
+	// Drop the grant of every stand-in of the sign-in the text holds
 	for _, c := range standin.Find(text) {
-		i := k.findCore(c)
-		// Drop a grant the home holds
+		i := slices.IndexFunc(next.Grants, func(g Grant) bool { return g.Name == name && holdsCore(g, c) })
+		// Drop a grant of the sign-in the home holds
 		if i >= 0 {
-			k.s.Grants = slices.Delete(k.s.Grants, i, i+1)
+			next.Grants = slices.Delete(next.Grants, i, i+1)
 			dropped = true
 		}
 	}
@@ -296,7 +399,7 @@ func (k *Keep) Revoke(text string) (bool, error) {
 	if !dropped {
 		return false, nil
 	}
-	return true, k.save()
+	return true, k.commit(next)
 }
 
 // find hands back the index of the grant that issued a stand-in, -1 for none. The caller holds the lock.
@@ -310,16 +413,19 @@ func (k *Keep) find(standIn string) int {
 // findCore hands back the index of the grant that issued the stand-in a core names, -1 for none. The caller holds the
 // lock.
 func (k *Keep) findCore(c string) int {
-	return slices.IndexFunc(k.s.Grants, func(g Grant) bool {
-		// Look at every stand-in the grant issued
-		for s := range g.StandIns {
-			// Report the stand-in the core names
-			if standin.Core(s) == c {
-				return true
-			}
+	return slices.IndexFunc(k.s.Grants, func(g Grant) bool { return holdsCore(g, c) })
+}
+
+// holdsCore reports whether the grant issued the stand-in a core names.
+func holdsCore(g Grant, c string) bool {
+	// Look at every stand-in the grant issued
+	for s := range g.StandIns {
+		// Report the stand-in the core names
+		if standin.Core(s) == c {
+			return true
 		}
-		return false
-	})
+	}
+	return false
 }
 
 // StandIn is a stand-in a text holds, as the grant that issued it resolves it.
@@ -357,92 +463,103 @@ func (k *Keep) Find(text string) []StandIn {
 	return out
 }
 
-// Upstream refreshes a grant at its token endpoint with the real refresh token and hands back the answer, or an error
-// that reports whether the endpoint turned the refresh token away for good.
-type Upstream func(ex Exchange, refresh string) (Answer, error)
+// Upstream refreshes a grant at its token endpoint with the real refresh token within the context and hands back the
+// answer, or an error that reports whether the endpoint turned the refresh token away for good.
+type Upstream func(ctx context.Context, ex Exchange, refresh string) (Answer, error)
 
 // ErrRejected marks a refresh the token endpoint turned away for good, which ends the grant.
 var ErrRejected = errors.New("refresh turned away")
 
 // Resolve hands back the real token a stand-in of a sign-in stands in for. An access token at or near its end is
 // refreshed first through upstream, one refresh at a time for each grant, and the grant is written before the token
-// goes out.
-func (k *Keep) Resolve(name, s string, upstream Upstream) (string, error) {
+// goes out. A request waits for a refresh another request runs while its own context lasts.
+func (k *Keep) Resolve(ctx context.Context, name, s string, upstream Upstream) (string, error) {
 	k.mu.Lock()
-	i := k.find(s)
-	// Turn away a stand-in the home never issued
-	if i < 0 {
+	g, err := k.lookup(name, s)
+	// Hand back why a stand-in resolves to nothing, or a token that is still fresh
+	if err != nil || !k.due(g, g.StandIns[s]) {
 		k.mu.Unlock()
-		return "", ErrUnknown
+		return g.Tokens[g.StandIns[s]], err
 	}
-	g := k.s.Grants[i]
 	flight := k.flight(g.ID)
 	k.mu.Unlock()
-	// Turn away a stand-in of another sign-in
-	if g.Name != name {
-		return "", ErrForeign
+	// Wait for the grant's refresh, or stop once the request ends
+	select {
+	case flight <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
 	}
-	flight.Lock()
-	defer flight.Unlock()
+	defer func() { <-flight }()
+	k.mu.Lock()
+	g, err = k.lookup(name, s)
+	k.mu.Unlock()
+	// Hand back a stand-in whose grant went or ended while the request waited, or a token another refresh renewed
+	if err != nil || !k.due(g, g.StandIns[s]) {
+		return g.Tokens[g.StandIns[s]], err
+	}
+	a, err := upstream(ctx, g.Exchange, g.Tokens[Refresh])
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	i = k.find(s)
-	// Turn away a stand-in whose grant went in the meantime
+	i := k.find(s)
+	// Turn away a stand-in whose grant went while the refresh ran
 	if i < 0 {
 		return "", ErrUnknown
 	}
-	g = k.s.Grants[i]
-	kind := g.StandIns[s]
-	// Turn away a stand-in of an ended grant
-	if g.Ended {
-		return "", ErrEnded
+	next := k.s.clone()
+	g = next.Grants[i].clone()
+	// End a grant whose refresh token the endpoint turned away for good
+	if errors.Is(err, ErrRejected) {
+		g.Ended = true
+		next.Grants[i] = g
+		return "", errors.Join(ErrEnded, k.commit(next))
 	}
-	// Refresh an access token that is due, where the grant holds a refresh token
-	if kind == Access && !g.Until.IsZero() && !k.now().Before(g.Until.Add(-dueAhead)) && g.Tokens[Refresh] != "" {
-		k.mu.Unlock()
-		a, err := upstream(g.Exchange, g.Tokens[Refresh])
-		k.mu.Lock()
-		i = k.find(s)
-		// Turn away a stand-in whose grant went while the refresh ran
-		if i < 0 {
-			return "", ErrUnknown
-		}
-		g = k.s.Grants[i]
-		// End a grant whose refresh token the endpoint turned away for good
-		if errors.Is(err, ErrRejected) {
-			g.Ended = true
-			k.s.Grants[i] = g
-			return "", errors.Join(ErrEnded, k.save())
-		}
-		// Hand back a refresh that failed for now
-		if err != nil {
-			return "", err
-		}
-		// Keep the grant's refresh token where the answer hands back none
-		kept := g.Tokens[Refresh]
-		// Hand back an answer whose stand-ins fail to draw
-		if _, err := k.take(&g, a); err != nil {
-			return "", err
-		}
-		// Keep the earlier refresh token where the answer rotated none
-		if _, ok := g.Tokens[Refresh]; !ok || g.Tokens[Refresh] == "" {
-			g.Tokens[Refresh] = kept
-		}
-		k.s.Grants[i] = g
-		// Hand back a grant that fails to write, before the new token goes out
-		if err := k.save(); err != nil {
-			return "", err
-		}
+	// Hand back a refresh that failed for now
+	if err != nil {
+		return "", err
 	}
-	return g.Tokens[kind], nil
+	// Hand back an answer without an access token
+	if err := k.refreshed(&g, a); err != nil {
+		return "", err
+	}
+	next.Grants[i] = g
+	// Hand back a grant that fails to write, before the new token goes out
+	if err := k.commit(next); err != nil {
+		return "", err
+	}
+	return g.Tokens[g.StandIns[s]], nil
 }
 
-// flight hands back the lock that keeps a grant to one refresh at a time. The caller holds the lock.
-func (k *Keep) flight(id string) *sync.Mutex {
+// lookup hands back the grant of the sign-in that issued a stand-in, or why it resolves to nothing. The caller holds
+// the lock.
+func (k *Keep) lookup(name, s string) (Grant, error) {
+	i := k.find(s)
+	// Turn away a stand-in the home never issued, or one whose grant went
+	if i < 0 {
+		return Grant{}, ErrUnknown
+	}
+	g := k.s.Grants[i]
+	// Turn away a stand-in of another sign-in, or one of an ended grant
+	switch {
+	case g.Name != name:
+		return Grant{}, ErrForeign
+	case g.Ended:
+		return Grant{}, ErrEnded
+	}
+	return g, nil
+}
+
+// due reports whether a stand-in of the kind needs its grant refreshed first: an access token at or near its end, of a
+// grant that holds a refresh token.
+func (k *Keep) due(g Grant, kind string) bool {
+	return kind == Access && !g.Until.IsZero() && !k.now().Before(g.Until.Add(-dueAhead)) && g.Tokens[Refresh] != ""
+}
+
+// flight hands back the slot that keeps a grant to one refresh at a time. The caller holds the lock.
+func (k *Keep) flight(id string) chan struct{} {
 	f, ok := k.flights[id]
-	// Make the grant's lock on its first refresh
+	// Make the grant's slot on its first refresh
 	if !ok {
-		f = &sync.Mutex{}
+		f = make(chan struct{}, 1)
 		k.flights[id] = f
 	}
 	return f
@@ -457,6 +574,7 @@ func (k *Keep) Tokens(name string) []string {
 	for _, g := range k.s.Grants {
 		// Take the tokens of a grant of the sign-in
 		if g.Name == name {
+			// Take each token the grant holds
 			for _, t := range g.Tokens {
 				out = append(out, t)
 			}
@@ -489,15 +607,16 @@ func (k *Keep) Note(name string, a Answer) error {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	next := k.s.clone()
 	// Start the hashes of a sign-in that holds none
-	if k.s.Hashes == nil {
-		k.s.Hashes = map[string][]Hash{}
+	if next.Hashes == nil {
+		next.Hashes = map[string][]Hash{}
 	}
 	// Keep the hash of every token
 	for _, s := range sums {
-		k.s.Hashes[name] = append(k.s.Hashes[name], Hash{SHA256: s, Until: until})
+		next.Hashes[name] = append(next.Hashes[name], Hash{SHA256: s, Until: until})
 	}
-	return k.save()
+	return k.commit(next)
 }
 
 // Holds reports whether a token's hash is among the live hashes of a sign-in under passthrough.
@@ -527,30 +646,30 @@ func (k *Keep) Prune(modes map[string]Mode) error {
 	now := k.now()
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	before := len(k.s.Grants)
-	k.s.Grants = slices.DeleteFunc(k.s.Grants, func(g Grant) bool { return modes[g.Name] != Protected })
-	changed := len(k.s.Grants) != before
+	next := k.s.clone()
+	next.Grants = slices.DeleteFunc(next.Grants, func(g Grant) bool { return modes[g.Name] != Protected })
+	changed := len(next.Grants) != len(k.s.Grants)
 	// Keep the live hashes of every sign-in under passthrough alone
-	for name, hashes := range k.s.Hashes {
-		live := slices.DeleteFunc(slices.Clone(hashes), func(h Hash) bool {
+	for name, hashes := range next.Hashes {
+		live := slices.DeleteFunc(hashes, func(h Hash) bool {
 			return modes[name] != Passthrough || (!h.Until.IsZero() && !now.Before(h.Until))
 		})
 		// Note a sign-in whose hashes changed
-		if len(live) != len(hashes) {
+		if len(live) != len(k.s.Hashes[name]) {
 			changed = true
 		}
 		// Drop a sign-in left without hashes
 		if len(live) == 0 {
-			delete(k.s.Hashes, name)
+			delete(next.Hashes, name)
 			continue
 		}
-		k.s.Hashes[name] = live
+		next.Hashes[name] = live
 	}
 	// Leave the file alone where nothing changed
 	if !changed {
 		return nil
 	}
-	return k.save()
+	return k.commit(next)
 }
 
 // sum is the SHA-256 of a token in hex.

@@ -97,6 +97,18 @@ func (a Answer) renderForm(names []string, token func(field, value string) (stri
 	return []byte(strings.Join(out, "&")), nil
 }
 
+// Carries reports whether the answer holds a token at its top under one of the fields a token endpoint hands its tokens
+// back in, read as JSON and as a form whatever media type it names.
+func (a Answer) Carries() bool {
+	var m map[string]any
+	// Report a JSON object that holds a grant's field
+	if json.Unmarshal(a.Body, &m) == nil && slices.ContainsFunc(grantFields, func(f string) bool { return m[f] != nil && m[f] != "" }) {
+		return true
+	}
+	form, _ := url.ParseQuery(string(a.Body))
+	return slices.ContainsFunc(grantFields, func(f string) bool { return form.Get(f) != "" })
+}
+
 // seconds reads a life given as a JSON number or as text, and reports whether it reads as a positive number.
 func seconds(v any) (float64, bool) {
 	text := fmt.Sprint(v)

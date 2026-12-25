@@ -17,6 +17,10 @@ type Live struct {
 	mu    sync.Mutex
 	cur   *Snapshot
 	seen  [2]os.FileInfo
+	// loaded hears each snapshot the view takes, where one follows the view.
+	loaded func(*Snapshot)
+	// telling marks a goroutine that tells loaded of the snapshots, and pending a snapshot it has yet to tell.
+	telling, pending bool
 }
 
 // NewLive reads the home's files once and hands back the live view of them.
@@ -27,17 +31,53 @@ func NewLive(f Files, log *slog.Logger) *Live {
 	return l
 }
 
-// latest hands back the snapshot of the files as they are now, taking a fresh one once a file changed.
+// latest hands back the snapshot of the files as they are now, taking a fresh one once a file changed and telling the
+// one that follows the view of it.
 func (l *Live) latest() *Snapshot {
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	now := l.look()
-	// Take a fresh snapshot once a file changed
-	if changed(l.seen, now) {
-		l.seen = now
-		l.cur = Load(l.files, l.log)
+	// Hand back the snapshot it holds while no file changed
+	if !changed(l.seen, now) {
+		cur := l.cur
+		l.mu.Unlock()
+		return cur
 	}
-	return l.cur
+	l.seen = now
+	l.cur = Load(l.files, l.log)
+	cur := l.cur
+	l.mu.Unlock()
+	l.tell()
+	return cur
+}
+
+// follow hands each snapshot the view takes to loaded, starting with the one it holds now.
+func (l *Live) follow(loaded func(*Snapshot)) {
+	l.mu.Lock()
+	l.loaded = loaded
+	l.mu.Unlock()
+	l.tell()
+}
+
+// tell hands loaded the newest snapshot. One goroutine tells at a time, outside the view's lock, so loaded may look at
+// the view itself, and it tells again of a snapshot taken meanwhile, so loaded ends on the newest.
+func (l *Live) tell() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.pending = true
+	// Leave the snapshot to the goroutine that tells already, or keep it while nothing follows the view
+	if l.telling || l.loaded == nil {
+		return
+	}
+	l.telling = true
+	// Tell of the newest snapshot until none is pending
+	for l.pending {
+		l.pending = false
+		cur := l.cur
+		l.mu.Unlock()
+		l.loaded(cur)
+		l.mu.Lock()
+	}
+	l.telling = false
 }
 
 // look reads what each file is right now, nil for a file that is missing.

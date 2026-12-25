@@ -48,7 +48,7 @@ type Options struct {
 }
 
 // Serve runs the proxy and the DNS behind the relay with the live view of the home's files, until the context ends. A
-// socket that fails to listen at the start ends it with that failure.
+// grants file that fails to read, or a socket that fails to listen at the start, ends it with that failure.
 func Serve(ctx context.Context, o Options) error {
 	// Discard the log lines while the options leave the log empty
 	if o.Log == nil {
@@ -59,19 +59,20 @@ func Serve(ctx context.Context, o Options) error {
 		o.Upstream = dns.System()
 	}
 	live, rec := o.Live, o.Audit
+	keep, err := openGrants(live.files.Grants)
+	// Refuse to start without the grants, as the sign-ins' endpoints would open without a keep for their tokens
+	if err != nil {
+		return err
+	}
 	rec.Start()
 	defer rec.Stop()
+	live.follow((&signIns{keep: keep, rec: rec, log: o.Log}).follow)
 	ca, err := loadCA(o.CA)
 	// Carry every host sealed while the CA fails to read
 	if err != nil {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
-	keep := openGrants(live.files.Grants, o.Log)
-	var signedIn func() []proxy.SignIn
-	// Hand the cage's proxy the sign-ins while the home keeps grants
-	if keep != nil {
-		signedIn = (&signIns{live: live, keep: keep, rec: rec, log: o.Log}).SignIns
-	}
+	signedIn := func() []proxy.SignIn { return live.latest().SignIns(config.Run) }
 	run, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS, signedIn, keep)
 	defer closeRun()
 	relays := []*relay.Relay{run}

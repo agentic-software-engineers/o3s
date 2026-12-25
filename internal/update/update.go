@@ -185,11 +185,11 @@ func (p Plan) Apply(dir string) (bool, error) {
 			}
 		}
 	}
-	// Hand back a config that fails to save
-	if err := dc.Save(dir); err != nil {
+	// Hand back settings that break a rule or fail to save, leaving the dev container config as it was
+	if err := c.Save(dir); err != nil {
 		return false, err
 	}
-	return hosts, c.Save(dir)
+	return hosts, dc.Save(dir)
 }
 
 // neededBy lists the hosts that name a feature among their reasons in any phase.

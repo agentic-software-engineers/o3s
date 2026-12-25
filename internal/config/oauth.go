@@ -91,18 +91,13 @@ func validateOAuth(o OAuth) error {
 }
 
 // NeedOAuth lists a feature among who needs a sign-in, adding the sign-in where the settings lack it. A sign-in the
-// settings hold under the name keeps its token endpoint, and one that names another is turned away.
+// settings hold under the name keeps its token endpoint, and one that names another is turned away. The feature that
+// needs it alone may change its other endpoints and whether it takes stand-ins, and a feature that differs from what
+// another needs is turned away.
 func (c *Config) NeedOAuth(by string, o OAuth) error {
 	// Turn away a sign-in that breaks a rule of a field
 	if err := validateOAuth(o); err != nil {
 		return err
-	}
-	// Turn away a sign-in a host binds outside a header
-	for _, h := range c.Hosts {
-		// Name the host's first binding of the sign-in outside a header
-		if err := (Config{OAuth: []OAuth{o}}).signInSites(h); err != nil {
-			return err
-		}
 	}
 	i := slices.IndexFunc(c.OAuth, func(held OAuth) bool { return held.Name == o.Name })
 	standins := o.Standins
@@ -119,6 +114,12 @@ func (c *Config) NeedOAuth(by string, o OAuth) error {
 	// Turn away a second token endpoint under one name
 	if c.OAuth[i].Token != o.Token {
 		return fmt.Errorf("%w sign-in %s at %s, the settings hold it at %s", ErrInvalid, o.Name, o.Token, c.OAuth[i].Token)
+	}
+	held := c.OAuth[i]
+	shared := slices.ContainsFunc(held.NeededBy, func(r string) bool { return r != by })
+	// Turn away a sign-in whose fields differ from the ones another needs it with
+	if shared && (held.StandIns() != o.StandIns() || held.Revoke != o.Revoke || !slices.Equal(held.Keys, o.Keys)) {
+		return fmt.Errorf("%w sign-in %s of %s, which differs from the one the settings hold for %s", ErrInvalid, o.Name, by, strings.Join(slices.DeleteFunc(slices.Clone(held.NeededBy), func(r string) bool { return r == by }), ", "))
 	}
 	c.OAuth[i].Standins, c.OAuth[i].Revoke, c.OAuth[i].Keys = standins, o.Revoke, o.Keys
 	// Keep a reason the sign-in lists already
@@ -160,17 +161,18 @@ func (c Config) checkOAuth() error {
 		for _, k := range o.Keys {
 			// Name the first key endpoint whose host leaves the sign-in unbound
 			if host := hostOf(k.URL); !c.bindsWhileRunning(host, o.Name) {
-				return fmt.Errorf("key endpoint %s of sign-in %s is on %s, which binds no %s while the cage runs", k.URL, o.Name, host, o.Name)
+				return fmt.Errorf("key endpoint %s of sign-in %s is on %s, which binds no %s on port %d while the cage runs", k.URL, o.Name, host, o.Name, TokenPort)
 			}
 		}
 	}
 	return nil
 }
 
-// bindsWhileRunning reports whether a host the cage reaches while it runs binds the secret or sign-in by its name.
+// bindsWhileRunning reports whether a host the cage reaches on the token endpoints' port while it runs binds the
+// secret or sign-in by its name.
 func (c Config) bindsWhileRunning(host, name string) bool {
 	return slices.ContainsFunc(c.Hosts, func(h Host) bool {
-		return h.Needed(Run) && spelling(h.Name) == spelling(host) && slices.Contains(h.SecretNames(), name)
+		return h.Needed(Run) && spelling(h.Name) == spelling(host) && slices.Contains(h.Ports, TokenPort) && slices.Contains(h.SecretNames(), name)
 	})
 }
 
@@ -182,24 +184,6 @@ func hostOf(address string) string {
 		return ""
 	}
 	return u.Hostname()
-}
-
-// SignIn hands back the sign-in whose token endpoint a request to the host, the port and the path reaches, and reports
-// whether one does. The host reads in any case and the path exactly.
-func (c Config) SignIn(host string, port int, path string) (OAuth, bool) {
-	i := slices.IndexFunc(c.OAuth, func(o OAuth) bool {
-		u, err := url.Parse(o.Token)
-		// Pass over an address that fails to read
-		if err != nil {
-			return false
-		}
-		return strings.EqualFold(u.Hostname(), host) && port == TokenPort && u.Path == path
-	})
-	// Report an address no sign-in names
-	if i < 0 {
-		return OAuth{}, false
-	}
-	return c.OAuth[i], true
 }
 
 // FindSignIn hands back the sign-in the settings hold under a name, and reports whether they hold one.

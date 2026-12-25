@@ -14,22 +14,28 @@ import (
 
 // The patterns of the parts a shaped stand-in keeps from its token.
 const (
-	// kindSegments matches the segments in front of a token that name its kind, each lower-case letters and digits
-	// closed by a dash, an underscore or a dot.
-	kindSegments = "(?:[a-z0-9]+[-_.])*"
+	// kindSegments matches the segments in front of a token that name its kind, each lower-case letters followed by
+	// digits, closed by a dash, an underscore or a dot.
+	kindSegments = "(?:" + kindSegment + ")*"
+	// kindSegment matches one segment that names a token's kind.
+	kindSegment = "[a-z]+[0-9]*[-_.]"
 	// jwtParts matches a JWT's header and claims, each base64url, closed by the dot in front of the signature.
 	jwtParts = "[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\."
 )
 
-// maxKind is the longest run of segments in front of a token a stand-in keeps as its kind, so a token's random body
-// stays with the token.
-const maxKind = 16
+// The bounds of the kind a stand-in keeps from its token, so a token's random body stays with the token.
+const (
+	// maxKind is the longest run of segments in front of a token a stand-in keeps as its kind.
+	maxKind = 16
+	// maxSegment is the longest segment a kind takes, its closing mark aside, as a kind's names are short words.
+	maxSegment = 8
+)
 
 var (
 	// cores matches every core in a text.
 	cores = regexp.MustCompile(core)
-	// kindOf matches the segments in front of a token that name its kind.
-	kindOf = regexp.MustCompile("^" + kindSegments)
+	// segmentOf matches the segment at the front of a text that names a token's kind.
+	segmentOf = regexp.MustCompile("^" + kindSegment)
 )
 
 // Shaped draws a stand-in in the shape of a token, for a tool that reads its tokens. A JWT keeps its header and claims,
@@ -60,7 +66,7 @@ func ShapedUntil(token string, end time.Time) (string, error) {
 		}
 		return header + "." + claims + "." + c, nil
 	}
-	kind := kindOf.FindString(token)
+	kind := kindOf(token)
 	// Keep no kind that runs past its bound or leaves the token without a body
 	if len(kind) > maxKind || len(kind) == len(token) {
 		kind = ""
@@ -77,6 +83,21 @@ func ShapedUntil(token string, end time.Time) (string, error) {
 		s += "-" + hex.EncodeToString(b)[:short]
 	}
 	return s, nil
+}
+
+// kindOf hands back the segments in front of a token that name its kind, each a short word with its digits, up to the
+// first segment that reads otherwise.
+func kindOf(token string) string {
+	kind := ""
+	// Take each segment in turn while it reads as part of a kind
+	for {
+		segment := segmentOf.FindString(token[len(kind):])
+		// Stop at a segment that reads as no part of a kind or runs past a kind's short name
+		if segment == "" || len(segment)-1 > maxSegment {
+			return kind
+		}
+		kind += segment
+	}
 }
 
 // withExp hands back base64url claims with the end as their exp, every other claim kept with its numbers as written.

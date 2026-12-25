@@ -174,7 +174,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		Transport: transports,
 		ModifyResponse: func(resp *http.Response) error {
 			// Turn the answer to a sign-in's request into what the cage holds before it reads the answer
-			if err := p.grant(resp); err != nil {
+			if err := p.grant(resp, t); err != nil {
 				p.log.Warn("unread sign-in answer", "host", t.host, "err", err)
 				return err
 			}
@@ -184,7 +184,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 				return err
 			}
 			secs := bindingsOf(resp.Request)
-			return p.mask(resp, t.host, func() [][]byte { return append(p.formsOf(t.rule, secs), p.signInForms(secs)...) })
+			return p.mask(resp, t.host, func() [][]byte { return append(p.formsOf(t.rule, secs), p.signInForms(t, secs)...) })
 		},
 		ErrorHandler: p.unreachable,
 	}
