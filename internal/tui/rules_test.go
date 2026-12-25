@@ -124,31 +124,125 @@ func descriptionBreaks(m model, _ []string) []string {
 	return nil
 }
 
-// contentBreaks are the content's breaks: a list that explains some options and leaves others bare, and a note that
-// says recommended in place of the badge.
-func contentBreaks(m model, _ []string) []string {
-	// Leave out every screen but a list to pick from
-	if !asked(m) || m.q.Kind != menu.Select && m.q.Kind != menu.Multi {
+// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
+// the highlighted option anywhere but directly under its row, where the list keeps it in its room.
+func contentBreaks(m model, lines []string) []string {
+	l, isList := listed(m)
+	// Leave out every screen but a list
+	if !asked(m) || !isList {
 		return nil
 	}
 	var out []string
-	noted := 0
-	// Count the options a note or a state explains
-	for _, o := range m.q.Options {
-		// Count an option with a note or a state beside it
-		if o.Note != "" || o.State != "" {
-			noted++
+	trail := strings.Join(m.crumbs(), " / ")
+	current, highlighted := l.highlighted()
+	rows := rowTexts(lines)
+	// Check the row of every option in view
+	for _, o := range l.shown() {
+		at := rowOf(rows, o)
+		// Leave out an option outside the window
+		if at < 0 {
+			continue
 		}
-		// Note a note that recommends in words
-		if strings.Contains(o.Note, "(recommended)") {
-			out = append(out, "recommended as a note: "+m.q.Key)
+		// Note words beside the option
+		if aside := beside(rows[at], o); aside != "" {
+			out = append(out, "side note "+aside+": "+trail)
 		}
-	}
-	// Note a list explained in part
-	if noted > 0 && noted < len(m.q.Options) {
-		out = append(out, "options explained in part: "+m.q.Key)
+		// Note a highlighted option whose detail shows elsewhere than directly under its row, which a list that fills
+		// its room leaves out first
+		if highlighted && o.Value == current.Value && o.Detail != "" && !under(lines, at, o.Detail) && !dropped(m, lines, o.Detail) {
+			out = append(out, "detail away from its row: "+trail)
+		}
 	}
 	return out
+}
+
+// dropped reports whether a list left a detail out for room: the detail shows nowhere and the field fills its room.
+func dropped(m model, lines []string, detail string) bool {
+	return !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == detail }) && full(m)
+}
+
+// full reports whether the field takes every line of its room.
+func full(m model) bool {
+	return strings.Count(m.fieldView(), "\n")+1 >= m.fieldRoom()
+}
+
+// listed is the list a screen picks from, and whether it shows one.
+func listed(m model) (list, bool) {
+	// Take the list of each kind of field that holds one
+	switch f := m.field.(type) {
+	case choice:
+		return f.list, true
+	case multi:
+		return f.list, true
+	case view:
+		_, l := f.current()
+		return *l, true
+	case checklist:
+		return f.list, true
+	}
+	return list{}, false
+}
+
+// rowLead is what a row starts with before its label: the pointer or its room, a number, and a mark.
+var rowLead = regexp.MustCompile(`^(?:❯ |↕ |  )(?:[1-9]\. )?(?:\[[ x]\] )?`)
+
+// rowTexts are the lines past the lead a row starts with, and empty for a line without one.
+func rowTexts(lines []string) []string {
+	out := make([]string, len(lines))
+	// Take every line past its lead
+	for i, l := range lines {
+		// Keep the text of a line a row may stand on
+		if lead := rowLead.FindString(l); lead != "" {
+			out[i] = l[len(lead):]
+		}
+	}
+	return out
+}
+
+// rowOf is the line an option's row stands on, the last one that starts with its whole label, and -1 where none does.
+func rowOf(rows []string, o menu.Option) int {
+	label := o.Shown()
+	// Look from the bottom, where the list stands below the lines above it
+	for i, r := range slices.Backward(rows) {
+		rest, found := strings.CutPrefix(r, label)
+		// Take the line that starts with the whole label
+		if found && (rest == "" || strings.HasPrefix(rest, "  ") || strings.HasPrefix(rest, "…")) {
+			return i
+		}
+	}
+	return -1
+}
+
+// beside is what a row shows past its label, badge, tag and columns, and empty for a row cut at the edge.
+func beside(row string, o menu.Option) string {
+	// Leave out a row cut at the edge, whose last words are gone
+	if strings.HasSuffix(row, "…") {
+		return ""
+	}
+	parts := []string{o.Shown(), o.Badge, o.Tag}
+	// Take the drawn value of every column
+	for _, c := range o.Columns {
+		parts = append(parts, stripped(cellView(c)))
+	}
+	// Take every part the row draws out of it
+	for _, p := range parts {
+		// Leave out an absent part
+		if strings.TrimSpace(p) != "" {
+			row = strings.Replace(row, p, "", 1)
+		}
+	}
+	return strings.TrimSpace(row)
+}
+
+// under reports whether the line below a row is the detail, indented past the pointer and cut at the edge where it
+// runs long.
+func under(lines []string, at int, detail string) bool {
+	// Report a row on the last line
+	if at+1 >= len(lines) || !strings.HasPrefix(lines[at+1], "    ") {
+		return false
+	}
+	shown := strings.TrimSpace(lines[at+1])
+	return shown == detail || strings.HasSuffix(shown, "…") && strings.HasPrefix(detail, strings.TrimSuffix(shown, "…"))
 }
 
 // stateBreaks are the state's breaks: a symbol without the one word its state goes by, a word or a dash in place of

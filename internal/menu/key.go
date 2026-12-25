@@ -152,11 +152,11 @@ func openDialog(k BoundKey, a Answers) (Question, bool) {
 		q := Question{Key: "target", Kind: Select, Title: "Open toward", Role: "Window", Numbered: true}
 		// Offer every destination
 		for _, d := range k.Destinations {
-			q.Options = append(q.Options, Option{Value: toHost + d, Label: d, Note: "logins"})
+			q.Options = append(q.Options, Option{Value: toHost + d, Label: d, Detail: "logins to this host"})
 		}
 		// Offer every namespace
 		for _, ns := range k.Namespaces {
-			q.Options = append(q.Options, Option{Value: inSpace + ns, Label: ns, Note: "signatures"})
+			q.Options = append(q.Options, Option{Value: inSpace + ns, Label: ns, Detail: "signatures in this namespace"})
 		}
 		return q, false
 	}

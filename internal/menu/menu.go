@@ -2,7 +2,6 @@
 package menu
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -257,12 +256,9 @@ type Option struct {
 	Value string
 	// Label is how the option shows, its value where the label is empty.
 	Label string
-	Note  string
 	// Columns line up beside the label across the rows of a list.
 	Columns []Cell
-	// State is the state the option is in, shown after its note.
-	State status.Word
-	// Detail says in a line below the option what it is.
+	// Detail says in a line directly under the highlighted option what it is.
 	Detail string
 	// Badge marks the option beside its label, lit.
 	Badge string
@@ -380,19 +376,19 @@ func Open(path ...string) Answers {
 	return a
 }
 
-// mainMenu offers the groups that work where the menu runs, each noting what it holds: inside a home every group but
-// init, outside one init and the credentials.
+// mainMenu offers the groups that work where the menu runs by their names, each describing what it is: inside a home
+// every group but init, outside one init and the credentials.
 func mainMenu(h Home) Question {
 	entries := []Option{
-		{Value: "init", Note: "make this folder a home"},
-		{Value: "approval", Note: "what waits for your answer · " + pendingCount(h.Approvals)},
-		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
-		{Value: credential, Note: "secrets and keys the cage uses · " + credentialCounts(h)},
-		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
-		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
-		{Value: "job", Note: fmt.Sprintf("work the host runs for the cage · %d", len(h.Jobs))},
-		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
-		{Value: "update", Note: "the cli, the stack and the features"},
+		{Value: "init", Detail: "make this folder a home"},
+		{Value: "approval", Detail: "what waits for your answer"},
+		{Value: "cage", Detail: "VM, stack and cage"},
+		{Value: credential, Detail: "secrets and keys the cage uses"},
+		{Value: "feature", Detail: "tools in the cage"},
+		{Value: "firewall", Detail: "hosts the cage reaches"},
+		{Value: "job", Detail: "work the host runs for the cage"},
+		{Value: "project", Detail: "repositories in the workspace"},
+		{Value: "update", Detail: "the cli, the stack and the features"},
 	}
 	q := Question{Key: "do", Kind: Select, Title: "What do you want to do?", Role: "Opener"}
 	// Offer every group that works here
@@ -572,22 +568,3 @@ func ask(a Answers, q Question) (Question, bool) {
 // Order is what a view answers after the tab's value where the user dropped a row in a new place, followed by the row
 // and every row's value in the new order.
 const Order = "+order"
-
-// credentialCounts names how many secrets hold a value and how many wait for one, and inside a home how many keys it
-// binds.
-func credentialCounts(h Home) string {
-	set := 0
-	// Count every secret that holds a value
-	for _, s := range h.Secrets {
-		// Count a secret with a value
-		if s.Set {
-			set++
-		}
-	}
-	counts := fmt.Sprintf("%d set · %d waiting", set, len(h.Secrets)-set)
-	// Count the keys a home binds
-	if h.Exists {
-		counts += fmt.Sprintf(" · %d keys", len(h.Keys))
-	}
-	return counts
-}
