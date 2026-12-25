@@ -17,10 +17,10 @@ type Live struct {
 	mu    sync.Mutex
 	cur   *Snapshot
 	seen  [2]os.FileInfo
-	// loaded hears each snapshot the view takes, where one follows the view.
+	// loaded hears each snapshot the view takes before any lookup sees it, where one follows the view.
 	loaded func(*Snapshot)
-	// telling marks a goroutine that tells loaded of the snapshots, and pending a snapshot it has yet to tell.
-	telling, pending bool
+	// following marks a snapshot loaded hears now, while every lookup sees the one before it.
+	following bool
 }
 
 // NewLive reads the home's files once and hands back the live view of them.
@@ -31,53 +31,47 @@ func NewLive(f Files, log *slog.Logger) *Live {
 	return l
 }
 
-// latest hands back the snapshot of the files as they are now, taking a fresh one once a file changed and telling the
-// one that follows the view of it.
+// latest hands back the snapshot of the files as they are now, taking a fresh one once a file changed. The one that
+// follows the view hears of a fresh snapshot before any lookup sees it, and lookups meanwhile, its own included, see
+// the one before.
 func (l *Live) latest() *Snapshot {
 	l.mu.Lock()
 	now := l.look()
-	// Hand back the snapshot it holds while no file changed
-	if !changed(l.seen, now) {
+	// Hand back the snapshot it holds while no file changed or the follower hears of a fresh one
+	if l.following || !changed(l.seen, now) {
 		cur := l.cur
 		l.mu.Unlock()
 		return cur
 	}
 	l.seen = now
-	l.cur = Load(l.files, l.log)
-	cur := l.cur
-	l.mu.Unlock()
-	l.tell()
-	return cur
+	next := Load(l.files, l.log)
+	// Hand out the fresh snapshot at once while nothing follows the view
+	if l.loaded == nil {
+		l.cur = next
+		l.mu.Unlock()
+		return next
+	}
+	l.publish(next)
+	return next
 }
 
-// follow hands each snapshot the view takes to loaded, starting with the one it holds now.
+// follow hands each snapshot the view takes to loaded before any lookup sees it, starting with the one it holds now.
 func (l *Live) follow(loaded func(*Snapshot)) {
 	l.mu.Lock()
 	l.loaded = loaded
-	l.mu.Unlock()
-	l.tell()
+	l.publish(l.cur)
 }
 
-// tell hands loaded the newest snapshot. One goroutine tells at a time, outside the view's lock, so loaded may look at
-// the view itself, and it tells again of a snapshot taken meanwhile, so loaded ends on the newest.
-func (l *Live) tell() {
+// publish tells the follower of a snapshot outside the view's lock, so it may look at the view itself, and hands the
+// snapshot out once the follower is done. The caller holds the lock, which publish lets go of.
+func (l *Live) publish(next *Snapshot) {
+	l.following = true
+	loaded := l.loaded
+	l.mu.Unlock()
+	loaded(next)
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.pending = true
-	// Leave the snapshot to the goroutine that tells already, or keep it while nothing follows the view
-	if l.telling || l.loaded == nil {
-		return
-	}
-	l.telling = true
-	// Tell of the newest snapshot until none is pending
-	for l.pending {
-		l.pending = false
-		cur := l.cur
-		l.mu.Unlock()
-		l.loaded(cur)
-		l.mu.Lock()
-	}
-	l.telling = false
+	l.cur, l.following = next, false
+	l.mu.Unlock()
 }
 
 // look reads what each file is right now, nil for a file that is missing.

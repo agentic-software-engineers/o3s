@@ -677,8 +677,9 @@ func (p *Proxy) markKeys(r *http.Request, t tunnelTo, c signInCarriage) *http.Re
 
 // grant turns the answer to a sign-in's request into what the cage holds: a new grant's stand-ins for the token
 // endpoint's answer, the same answer with its tokens' hashes kept under passthrough, or a stand-in for the key a
-// declared endpoint mints. A success the grants fail to take reaches the cage as an error, and so does any other
-// success of a host that serves a token endpoint that carries a grant's tokens at its top. Every failed answer goes
+// declared endpoint mints. A success the grants fail to take reaches the cage as an error, and so does the success of
+// any other POST to a host that serves a token endpoint that carries a grant's tokens at its top, as a token endpoint
+// takes a POST alone (RFC 6749 section 3.2). Every failed answer goes
 // back as it came.
 func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 	mark, marked := signInMarkOf(resp.Request)
@@ -728,7 +729,7 @@ func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 			return fmt.Errorf("%w: %w", errUnreadableExchange, err)
 		}
 		setBody(resp, out)
-	case p.servesTokens(t.host, t.port) && tokenMedia(media):
+	case resp.Request != nil && resp.Request.Method == http.MethodPost && p.servesTokens(t.host, t.port) && tokenMedia(media):
 		b, err := readAnswer(resp)
 		// Turn away an answer that fails to read
 		if err != nil {

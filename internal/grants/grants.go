@@ -232,9 +232,10 @@ func (k *Keep) Grant(name string, ex Exchange, a Answer) ([]byte, error) {
 }
 
 // Keys takes the answer of an endpoint that mints a key from a grant, for a request that carried the grant's stand-in,
-// keeps the key the declared top-level field holds as one of the grant's keys, and hands back the answer with a
-// stand-in in its place. It writes the grant before it hands the answer back, and turns away a stand-in the home never
-// issued and an answer without the declared field.
+// keeps the key the declared top-level field holds as one of the grant's keys, and hands back the answer with a fresh
+// stand-in in its place. The stand-in of the key before stays good, and every older one goes. It writes the grant
+// before it hands the answer back, and turns away a stand-in the home never issued and an answer without the declared
+// field.
 func (k *Keep) Keys(standIn, field string, a Answer) ([]byte, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -246,12 +247,14 @@ func (k *Keep) Keys(standIn, field string, a Answer) ([]byte, error) {
 	next := k.s.clone()
 	g := next.Grants[i].clone()
 	found := false
-	out, err := a.render([]string{field}, func(field, token string) (string, error) {
-		found = true
-		kind := keyKind + field
-		g.Tokens[kind] = token
-		return k.issue(&g, kind, token)
-	}, nil)
+	out, err := k.renew(&g, func(mint func(kind, token string) (string, error)) ([]byte, error) {
+		return a.render([]string{field}, func(field, token string) (string, error) {
+			found = true
+			kind := keyKind + field
+			g.Tokens[kind] = token
+			return mint(kind, token)
+		}, nil)
+	})
 	// Hand back an answer that fails to read or whose stand-in fails to draw
 	if err != nil {
 		return nil, err
@@ -357,26 +360,42 @@ func (k *Keep) Replay(name, refresh string) (Answer, bool, error) {
 	}
 	next := k.s.clone()
 	g := next.Grants[i].clone()
-	before := maps.Clone(g.Current)
-	minted := map[string]bool{}
-	out, err := g.Answer.render(grantFields, func(field, _ string) (string, error) {
-		kind := kindOf(field)
-		minted[kind] = true
-		return k.issue(&g, kind, g.Tokens[kind])
-	}, func(float64) float64 { return FarLife.Seconds() })
+	out, err := k.renew(&g, func(mint func(kind, token string) (string, error)) ([]byte, error) {
+		return g.Answer.render(grantFields, func(field, _ string) (string, error) {
+			kind := kindOf(field)
+			return mint(kind, g.Tokens[kind])
+		}, func(float64) float64 { return FarLife.Seconds() })
+	})
 	// Hand back an answer that fails to read or whose stand-ins fail to draw
 	if err != nil {
 		return Answer{}, true, err
 	}
-	maps.DeleteFunc(g.StandIns, func(s, kind string) bool {
-		return minted[kind] && g.Current[kind] != s && before[kind] != s
-	})
 	next.Grants[i] = g
 	// Hand back stand-ins that fail to write, before they go out
 	if err := k.commit(next); err != nil {
 		return Answer{}, true, err
 	}
 	return Answer{Media: g.Answer.Media, Body: out}, true, nil
+}
+
+// renew hands back what render makes with a fresh stand-in for each token it mints, and keeps in the grant the
+// stand-ins each kind it minted issued just before, for the requests still under way, dropping every older one. The
+// caller holds the lock.
+func (k *Keep) renew(g *Grant, render func(mint func(kind, token string) (string, error)) ([]byte, error)) ([]byte, error) {
+	before := maps.Clone(g.Current)
+	minted := map[string]bool{}
+	out, err := render(func(kind, token string) (string, error) {
+		minted[kind] = true
+		return k.issue(g, kind, token)
+	})
+	// Hand back an answer that fails to read or whose stand-ins fail to draw
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(g.StandIns, func(s, kind string) bool {
+		return minted[kind] && g.Current[kind] != s && before[kind] != s
+	})
+	return out, nil
 }
 
 // Revoke drops the grant of the sign-in a text names by one of its stand-ins, and reports whether one did. A stand-in
