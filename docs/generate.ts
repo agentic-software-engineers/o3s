@@ -57,7 +57,7 @@ const anchor = (heading: string) =>
 
 // dangling lists the anchors a page links to that none of its headings define, numbering a repeated heading's id the
 // way the docs site does
-function dangling(page: string[]): string[] {
+export function dangling(page: string[]): string[] {
   const ids = new Set<string>()
   const links: string[] = []
   let fenced = false
@@ -222,7 +222,7 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
 
 // section writes one schema under its heading with any lines that lead into its fields, followed by a section for
 // every definition a link targets, at any depth, in the order of their names
-function section(file: string, heading: string, lead: string[] = []): string[] {
+export function section(file: string, heading: string, lead: string[] = []): string[] {
   const schema = read(file)
   const links = new Set<string>()
   const lines = [`## ${heading}`, "", text(schema.description), "", ...lead, ...fields(schema, file, links)]
@@ -239,7 +239,8 @@ function section(file: string, heading: string, lead: string[] = []): string[] {
   return lines
 }
 
-const page = [
+// configurationPage writes the Configuration page from both schemas
+const configurationPage = () => [
   "---",
   "title: Configuration",
   "description: The rules of your cage, from hosts to secrets.",
@@ -251,8 +252,6 @@ const page = [
   "",
   ...section(feature, "Feature metadata"),
 ]
-
-write(out, page)
 
 type Flag = { name: string; shorthand?: string; type: string; default?: string; usage: string; global?: boolean }
 type Command = { usage: string; short: string; flags?: Flag[] }
@@ -267,8 +266,8 @@ function flag(f: Flag): string {
   return [`- ${names} (${f.type}): ${text(f.usage)}.`, ...facts].join(" ")
 }
 
-const tree: Record<string, Command> = JSON.parse(readFileSync(commands, "utf8")).commands
-const commandsPage = [
+// commandsPage writes the Commands page from the command tree
+const commandsPage = (tree: Record<string, Command> = JSON.parse(readFileSync(commands, "utf8")).commands) => [
   "---",
   "title: Commands",
   "description: Every o3s command with its flags.",
@@ -289,4 +288,8 @@ const commandsPage = [
   ]),
 ]
 
-write(commandsOut, commandsPage)
+// Write both pages when run as the generator, leaving an import by its tests free of side effects
+if (import.meta.main) {
+  write(out, configurationPage())
+  write(commandsOut, commandsPage())
+}

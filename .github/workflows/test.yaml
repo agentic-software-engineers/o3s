@@ -106,6 +106,9 @@ jobs:
         with:
           node-version: 26.15.1
 
+      # check the generator on the fixture schemas
+      - run: node --test docs/generate.test.ts
+
       # write both pages, which checks every link against the headings first
       - run: node docs/generate.ts
 

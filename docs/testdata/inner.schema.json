@@ -1,0 +1,13 @@
+{
+  "description": "A schema that keeps the definitions the schema beside it refers to.",
+  "$defs": {
+    "group": {
+      "description": "A group of parts.",
+      "type": "object",
+      "properties": {
+        "parts": { "description": "The parts of the group.", "type": "array", "items": { "$ref": "#/$defs/part" } }
+      }
+    },
+    "part": { "description": "One part of a group.", "type": "string" }
+  }
+}
