@@ -2,7 +2,7 @@
 ~/o3s
 home / approval / 2 / Allow
 
-Allow apply-example at 0123456789ab?
+Allow apply-example plan at 0123456789ab?
 The job runs once on the host with exactly this policy and plan.
 
   Job         apply-example
