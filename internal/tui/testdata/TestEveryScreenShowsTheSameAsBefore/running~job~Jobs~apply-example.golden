@@ -3,15 +3,15 @@
 home / job / apply-example
 
 apply-example
-  Runs          plans and applies from main
-  Hosts         api.example.com:443
-  Credentials   EXAMPLE_TOKEN to api.example.com · key example-age
-  Returns       deploy/state.enc.json, log
-  Limits        10m · 2 CPUs · 1GiB · 256 processes
+  Runs             plans and applies from main
+  Hosts            api.example.com:443
+  Providers from   none
+  Credentials      EXAMPLE_TOKEN to api.example.com · key example-age
+  Returns          deploy/state.enc.json, log
+  Limits           10m · 2 CPUs · 1GiB · 256 processes
 
 ❯ Remove
   Back
-
 
 
 
