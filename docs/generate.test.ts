@@ -12,13 +12,43 @@ test("a definition linked from a sibling schema gets its own section", () => {
   assert.ok(lines.includes("One part of a group."), lines.join("\n"))
 })
 
-// An array whose items match one of several schemas names the type of every one of them.
-test("an array of anyOf items names the type of each branch", () => {
+// An array whose items match one of several schemas names the values and type of every one of them.
+test("an array of anyOf items names the values and type of each branch", () => {
   const file = "docs/testdata/choice.schema.json"
 
   const lines = section(file, "Choice")
 
-  assert.ok(lines.some((l) => l.includes("| Type | array of string or integer |")), lines.join("\n"))
+  assert.ok(lines.some((l) => l.includes("| Type | array of `all` or integer |")), lines.join("\n"))
+})
+
+// The rules of anyOf items list the values of each branch and the rules of every other branch as alternatives.
+test("the rules of anyOf items show every branch as an alternative", () => {
+  const file = "docs/testdata/choice.schema.json"
+
+  const page = section(file, "Choice").join("\n")
+
+  assert.match(page, /\| Values \| each `all`, or a value as described below \|/)
+  assert.match(page, /\| Or range \| each 1 to 9 \|/)
+  assert.match(page, /\| Values \| each `first` or `last`, or a value as described below \|/)
+  assert.match(page, /Or each matches:\n\n```text\n\^mark-\n```/)
+})
+
+// A type written as a list names every type it holds.
+test("a type written as a list joins its types", () => {
+  const file = "docs/testdata/choice.schema.json"
+
+  const lines = section(file, "Choice")
+
+  assert.ok(lines.some((l) => l.includes("| Type | integer or null |")), lines.join("\n"))
+})
+
+// A property that sets a keyword its referenced schema sets differently stops the generator.
+test("a property that contradicts its referenced schema stops the generator", () => {
+  const file = "docs/testdata/conflict.schema.json"
+
+  const run = () => section(file, "Conflict")
+
+  assert.throws(run, /type/)
 })
 
 // Two different definitions that would share one anchor stop the generator.

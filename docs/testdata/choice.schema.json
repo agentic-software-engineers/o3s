@@ -1,11 +1,23 @@
 {
-  "description": "A schema whose array holds values of several kinds.",
+  "description": "A schema whose values take one of several kinds.",
   "type": "object",
   "properties": {
+    "marks": {
+      "description": "Every mark, a fixed word or one that matches a definition.",
+      "type": "array",
+      "items": { "anyOf": [{ "enum": ["first", "last"] }, { "$ref": "#/$defs/mark" }] }
+    },
     "picks": {
       "description": "Every pick, a fixed word or a count.",
       "type": "array",
       "items": { "anyOf": [{ "const": "all" }, { "type": "integer", "minimum": 1, "maximum": 9 }] }
+    },
+    "size": {
+      "description": "A size, or nothing.",
+      "type": ["integer", "null"]
     }
+  },
+  "$defs": {
+    "mark": { "description": "A mark.", "type": "string", "pattern": "^mark-", "examples": ["mark-1"] }
   }
 }
