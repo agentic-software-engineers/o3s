@@ -1,0 +1,7 @@
+{
+  "description": "A schema whose array refers to a definition it never holds.",
+  "type": "object",
+  "properties": {
+    "items": { "description": "Items of an absent definition.", "type": "array", "items": { "$ref": "#/$defs/absent" } }
+  }
+}
