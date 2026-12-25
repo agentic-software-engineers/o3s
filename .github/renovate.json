@@ -18,7 +18,7 @@
       "versioningTemplate": "docker"
     },
     {
-      "description": "SOPS release the host runs, pinned by version, each download checked against the checksums the release publishes.",
+      "description": "SOPS release the host runs, pinned by version, with each system's binary and its checksum beside it, which the package's tests require to name the pinned release.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^internal/sops/sops\\.env$/"
@@ -44,6 +44,15 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "A SOPS release moves the version alone, and its pull request names the command that pins the new binaries and checksums.",
+      "matchDepNames": [
+        "getsops/sops"
+      ],
+      "prBodyNotes": [
+        "Run `go test ./internal/sops -update` on this branch to pin the new release's binaries and checksums in `internal/sops/sops.env`, which the tests require."
+      ]
+    },
     {
       "description": "artwork's grid, which the ase-grid check compares with the TUI's, moves in a pull request of its own, so a changed grid holds no other digest back.",
       "matchDepNames": [

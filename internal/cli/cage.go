@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/agekey"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -284,6 +285,15 @@ func newCageRm() *cobra.Command {
 			if inVM {
 				say(out, fmt.Sprintf("  - the VM %s and its disks, with the projects inside", m.name))
 				say(out, fmt.Sprintf("  - the home's files in %s", m.r.Path))
+				keys, err := agekey.Names(agekey.Dir(m.r.Name))
+				// Hand back age keys that fail to read
+				if err != nil {
+					return err
+				}
+				// Name every age key that goes with the home's files, and what it leaves closed
+				for _, k := range keys {
+					say(out, fmt.Sprintf("  - the age key %s, and files encrypted to it can no longer be opened", k))
+				}
 			} else {
 				// Hand back a folder that lacks a home
 				if _, err := cageHome(); err != nil {

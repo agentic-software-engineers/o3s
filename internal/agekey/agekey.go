@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"filippo.io/age"
 
@@ -47,6 +48,28 @@ func Dir(home string) string {
 // Path is the file of a key, in the format age's own tools write and read.
 func Path(dir, name string) string {
 	return filepath.Join(dir, name+suffix)
+}
+
+// Names reads the names of the keys in a folder, in order, none for a folder that holds no keys yet.
+func Names(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	// Name no keys for a home that holds none yet
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	// Hand back a folder that fails to read
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	// Take the name of every key file
+	for _, e := range entries {
+		// Keep a file that holds a key
+		if name, ok := strings.CutSuffix(e.Name(), suffix); ok && e.Type().IsRegular() {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }
 
 // Create makes a new age key under a name in a folder for its owner alone, and turns away a name the folder holds.
