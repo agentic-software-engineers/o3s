@@ -378,8 +378,9 @@ func hintBreaks(m model, lines []string) []string {
 	if len(lines) != m.height || len(hints(lines)) == 0 {
 		out = append(out, "off the last line: "+strings.Join(m.crumbs(), " / "))
 	}
-	// Note a hint line cut at the edge, which leaves the keys past it out
-	if slices.ContainsFunc(hintBlock(lines), func(l string) bool { return strings.HasSuffix(l, "…") }) {
+	// Note a hint line cut at the edge among other hints, which leaves the keys past it out, a single hint wider
+	// than the screen on a line of its own aside
+	if slices.ContainsFunc(hintBlock(lines), func(l string) bool { return strings.HasSuffix(l, "…") && strings.Contains(l, " · ") }) {
 		out = append(out, "cut: "+strings.Join(m.crumbs(), " / "))
 	}
 	// Note a done screen that offers a next step without naming Enter as opening it

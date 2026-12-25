@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -58,7 +59,7 @@ func TestFooterShowsEveryKeyAtEveryWidth(t *testing.T) {
 	bindings := []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}
 
 	// Check every width from the widest hint to the usual screen
-	for width := len("space toggle"); width <= usualWidth; width++ {
+	for width := len(widestHint); width <= usualWidth; width++ {
 		got := stripped(footer(width, true, bindings))
 
 		// Report a line wider than its screen, or cut at the edge
@@ -75,6 +76,25 @@ func TestFooterShowsEveryKeyAtEveryWidth(t *testing.T) {
 				t.Errorf("footer(%d) = %q lacks %q", width, got, b.Help().Key)
 			}
 		}
+	}
+}
+
+// widestHint is the widest hint of the keys the footer tests show.
+const widestHint = "enter select"
+
+// A footer narrower than a hint cuts that hint alone at the edge, on a line of its own, and keeps every other key
+// whole.
+func TestFooterCutsAHintWiderThanTheScreenAlone(t *testing.T) {
+	bindings := []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}
+	width := len(widestHint) - 1
+
+	lines := strings.Split(stripped(footer(width, true, bindings)), "\n")
+
+	// Require every line within the width, the widest hint cut on a line of its own
+	if !slices.Contains(lines, "enter sele…") || slices.ContainsFunc(lines, func(l string) bool {
+		return ansi.StringWidth(l) > width || strings.Contains(l, " · ") && strings.HasSuffix(l, "…")
+	}) {
+		t.Errorf("footer(%d) = %q", width, lines)
 	}
 }
 
