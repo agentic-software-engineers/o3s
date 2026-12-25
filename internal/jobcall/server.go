@@ -75,9 +75,6 @@ const defaultAnswer = 15 * time.Minute
 // defaultStall is how long the cage has to take each frame where the options leave it open.
 const defaultStall = 30 * time.Second
 
-// queued is how many frames wait for the cage before the log's frames give way.
-const queued = 64
-
 // Server answers the cage's job calls.
 type Server struct {
 	o Options
@@ -124,11 +121,11 @@ func (s *Server) Handle(ctx context.Context, c net.Conn) {
 	defer cancel(nil)
 	out := sending(c, s.o.Stall, cancel)
 	code, err := s.serve(ctx, bufio.NewReaderSize(c, maxAsk), out, cancel)
+	err = errors.Join(err, out.end(code, err))
 	// Note a call that ended in a failure
 	if err != nil {
 		s.o.Log.Info("job call ended", "err", err, "code", code)
 	}
-	out.end(code, err)
 }
 
 // serve reads the ask and the bundle, proves the commit, asks for each step, runs the job, and hands back the job's
@@ -355,63 +352,125 @@ func codeOf(err error) int {
 	return 1
 }
 
-// frames writes the host's answer to the cage, one frame at a time and each within the stall, so that a cage which
-// stops reading ends the call instead of holding the job.
+// frames writes the host's answer to the cage, each frame within the stall, so that a cage which stops reading ends
+// the call instead of holding the job. The log waits on the host, within its bound, and goes out in frames as large as
+// it has grown, ahead of every other frame.
 type frames struct {
-	queue chan frame
-	done  chan struct{}
+	mu     sync.Mutex
+	log    []byte
+	queue  []frame
+	closed bool
+	failed error
+	wake   chan struct{}
+	done   chan struct{}
 }
 
 // sending starts writing frames to the connection, and ends the call with ErrStalled once the cage takes a frame
 // past the stall.
 func sending(c net.Conn, stall time.Duration, cancel context.CancelCauseFunc) *frames {
-	f := &frames{queue: make(chan frame, queued), done: make(chan struct{})}
+	f := &frames{wake: make(chan struct{}, 1), done: make(chan struct{})}
 	go func() {
 		defer close(f.done)
 		enc := json.NewEncoder(c)
-		var failed error
-		// Write each frame within the stall, and let the rest go once one fails
-		for fr := range f.queue {
-			// Let the frame go once the cage fails to take one
-			if failed != nil {
+		// Write each frame as it comes, until the answer ends
+		for {
+			fr, ok, closed := f.next()
+			// Wait for the next frame, or end with the answer
+			if !ok {
+				// End the writer once the answer is complete
+				if closed {
+					return
+				}
+				<-f.wake
 				continue
 			}
 			_ = c.SetWriteDeadline(time.Now().Add(stall))
 			// End the call with the cage that failed to take the frame
-			if failed = enc.Encode(fr); failed != nil {
-				cancel(fmt.Errorf("%w: %w", ErrStalled, failed))
+			if err := enc.Encode(fr); err != nil {
+				err = fmt.Errorf("%w: %w", ErrStalled, err)
+				f.fail(err)
+				cancel(err)
 			}
 		}
 	}()
 	return f
 }
 
-// send queues one frame, waiting for room in the queue, which the writer frees within the stall per frame.
-func (f *frames) send(fr frame) {
-	f.queue <- fr
+// next takes the next frame to write: the log that waits, in one frame, and then the next of the others.
+func (f *frames) next() (frame, bool, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	// Take the frame that comes first
+	switch {
+	case len(f.log) > 0:
+		fr := frame{Log: string(f.log)}
+		f.log = nil
+		return fr, true, false
+	case len(f.queue) > 0:
+		fr := f.queue[0]
+		f.queue = f.queue[1:]
+		return fr, true, false
+	}
+	return frame{}, false, f.closed
 }
 
-// offer queues one frame where the queue has room, and reports whether it did.
-func (f *frames) offer(fr frame) bool {
-	// Queue the frame where the queue has room
+// fail keeps the failure, lets every frame still to write go, and keeps every later one from waiting.
+func (f *frames) fail(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failed, f.log, f.queue = err, nil, nil
+}
+
+// poke wakes the writer.
+func (f *frames) poke() {
+	// Wake the writer where nothing woke it yet
 	select {
-	case f.queue <- fr:
-		return true
+	case f.wake <- struct{}{}:
 	default:
-		return false
 	}
 }
 
-// end writes the call's end with the exit code and the failure that ended it, and waits until the writer is done.
-func (f *frames) end(code int, err error) {
+// send queues one frame behind the log that waits.
+func (f *frames) send(fr frame) {
+	f.mu.Lock()
+	// Queue the frame while the cage takes frames
+	if f.failed == nil {
+		f.queue = append(f.queue, fr)
+	}
+	f.mu.Unlock()
+	f.poke()
+}
+
+// logs adds a piece of the log to the log that waits, and reports whether the cage still takes frames.
+func (f *frames) logs(p []byte) bool {
+	f.mu.Lock()
+	ok := f.failed == nil
+	// Keep the piece while the cage takes frames
+	if ok {
+		f.log = append(f.log, p...)
+	}
+	f.mu.Unlock()
+	f.poke()
+	return ok
+}
+
+// end writes the call's end with the exit code and the failure that ended it, waits until the writer is done, and
+// hands back the failure that kept the cage from taking a frame.
+func (f *frames) end(code int, err error) error {
 	fr := frame{Exit: &code}
 	// Name the failure that ended the call
 	if err != nil {
 		fr.Error = err.Error()
 	}
 	f.send(fr)
-	close(f.queue)
+	f.mu.Lock()
+	f.closed = true
+	f.mu.Unlock()
+	f.poke()
 	<-f.done
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.failed
 }
 
 // returns writes each file the job hands back, once all of them together keep to the bound.
@@ -438,8 +497,8 @@ func (f *frames) logFor(j config.Job, bound int64) *logWriter {
 	return &logWriter{f: f, left: bound, bound: bound, kept: slices.Contains(j.Returns, config.ReturnLog)}
 }
 
-// logWriter carries the job's log to the cage up to its bound, and keeps the rest on the host once the cage falls
-// behind, so that the job never waits for the cage.
+// logWriter carries the job's log to the cage up to its bound, and keeps the rest on the host once the cage stalls,
+// so that the job runs at its own pace.
 type logWriter struct {
 	f      *frames
 	mu     sync.Mutex
@@ -450,25 +509,25 @@ type logWriter struct {
 	behind bool
 }
 
-// Write sends the part of the log within the bound, and notes a log that runs past it or a cage that falls behind.
+// Write sends the part of the log within the bound, and notes a log that runs past it or a cage that stalled.
 func (w *logWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	// Leave the log on the host where the job keeps it there, past its bound, or past a cage that fell behind
+	// Leave the log on the host where the job keeps it there, past its bound, or past a cage that stalled
 	if !w.kept || w.over || w.behind {
 		return len(p), nil
 	}
 	part := p[:min(int64(len(p)), w.left)]
 	w.left -= int64(len(part))
 	w.over = len(part) < len(p)
-	// Send the part within the bound, while the cage keeps up
+	// Send the part within the bound, while the cage takes frames
 	if len(part) > 0 {
-		w.behind = !w.f.offer(frame{Log: string(part)})
+		w.behind = !w.f.logs(part)
 	}
 	return len(p), nil
 }
 
-// overflow names a log that ran past its bound or that the cage fell behind on.
+// overflow names a log that ran past its bound or that a stalled cage left on the host.
 func (w *logWriter) overflow() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
