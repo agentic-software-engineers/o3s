@@ -165,7 +165,10 @@ function type(node: Schema, links: Set<string>): string {
     }
     return `array of ${type(node.items ?? {}, links)}`
   }
-  return node.type ?? (node.enum ? typeof node.enum[0] : "")
+  const name = node.type ?? (node.enum ? typeof node.enum[0] : "")
+  // Stop on a value whose type the page leaves unnamed
+  if (!name) throw new Error(`the schema value ${JSON.stringify(node)} names no type`)
+  return name
 }
 
 type Rules = { rows: string[][]; patterns: [string, string, string[]][] }

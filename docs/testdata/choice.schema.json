@@ -1,0 +1,11 @@
+{
+  "description": "A schema whose array holds values of several kinds.",
+  "type": "object",
+  "properties": {
+    "picks": {
+      "description": "Every pick, a fixed word or a count.",
+      "type": "array",
+      "items": { "anyOf": [{ "const": "all" }, { "type": "integer", "minimum": 1, "maximum": 9 }] }
+    }
+  }
+}
