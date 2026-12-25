@@ -37,6 +37,17 @@ const (
 	ByUser By = "user"
 )
 
+// Step names which part of a job's run an approval opens.
+type Step string
+
+// The steps of a job's run, sorted by their word.
+const (
+	// StepPlan is the plan a job's apply runs, bound to the plan's hash.
+	StepPlan Step = "plan"
+	// StepPolicy is the job's policy at its commit, which its plan runs under before any plan exists.
+	StepPolicy Step = "policy"
+)
+
 // ErrInvalid reports a request that names too little, or more than one kind, to file.
 var ErrInvalid = errors.New("invalid approval request")
 
@@ -50,16 +61,19 @@ type Window struct {
 	Namespace string `json:"namespace,omitempty"`
 }
 
-// Job is a run on the host from a policy at a commit, bound to the hash of its plan.
+// Job is one step of a run on the host from a policy at a commit: its policy before the plan, or its plan, bound to the
+// plan's hash, before the apply.
 type Job struct {
 	// Name is the job's name in the home's settings.
 	Name string `json:"name"`
+	// Step is the part of the run the approval opens.
+	Step Step `json:"step"`
 	// Policy is the job's whole policy as the home's settings hold it.
 	Policy json.RawMessage `json:"policy,omitempty"`
 	// Commit is the full commit ID the job runs from.
 	Commit string `json:"commit"`
-	// PlanHash is the hash of the plan the job applies.
-	PlanHash string `json:"planHash"`
+	// PlanHash is the hash of the plan the job applies, which the plan step names and the policy step leaves out.
+	PlanHash string `json:"planHash,omitempty"`
 }
 
 // Request is what a producer asks the user to allow: exactly one window or job, open for a span of time.
@@ -100,21 +114,31 @@ func (r Request) Validate() error {
 		}
 	default:
 		j := r.Job
-		// Require a job's name, commit and plan hash
-		if j.Name == "" || j.Commit == "" || j.PlanHash == "" {
-			return fmt.Errorf("%w: a job names its policy, commit and plan hash", ErrInvalid)
+		// Require a job's name and commit
+		if j.Name == "" || j.Commit == "" {
+			return fmt.Errorf("%w: a job names its policy and commit", ErrInvalid)
+		}
+		// Require a plan hash on the plan step alone
+		switch j.Step {
+		case StepPlan, StepPolicy:
+			// Name the step whose plan hash falls short or stands in excess
+			if (j.Step == StepPlan) != (j.PlanHash != "") {
+				return fmt.Errorf("%w: the plan step names its plan hash and the policy step none", ErrInvalid)
+			}
+		default:
+			return fmt.Errorf("%w: a job's step is %s or %s", ErrInvalid, StepPlan, StepPolicy)
 		}
 	}
 	return nil
 }
 
-// Opens says in a few words what the request opens: a key toward its destination or in its namespace, or a job at
-// its commit.
+// Opens says in a few words what the request opens: a key toward its destination or in its namespace, or a job's step
+// at its commit.
 func (r Request) Opens() string {
 	// Say each kind in its own words
 	switch {
 	case r.Job != nil:
-		return r.Job.Name + " at " + shortCommit(r.Job.Commit)
+		return r.Job.Name + " " + string(r.Job.Step) + " at " + shortCommit(r.Job.Commit)
 	case r.Window != nil && r.Window.Namespace != "":
 		return r.Window.Key + " signs " + r.Window.Namespace
 	case r.Window != nil:

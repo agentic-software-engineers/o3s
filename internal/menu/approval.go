@@ -122,7 +122,7 @@ func allowEntryReview(e approval.Entry, a Answers) Question {
 }
 
 // entryRows are the rows that name what an entry opens: a window's key and its destination or namespace, or a job's
-// name, commit and plan hash.
+// name, commit and the plan hash its plan step binds, the step itself named in the entry's title.
 func entryRows(e approval.Entry) []Row {
 	// Name the key and where it signs for a window
 	if w := e.Window; w != nil {
@@ -134,7 +134,12 @@ func entryRows(e approval.Entry) []Row {
 		return append(rows, Row{Label: "Destination", Value: w.Destination})
 	}
 	j := e.Job
-	return []Row{{Label: "Job", Value: j.Name}, {Label: "Commit", Value: j.Commit}, {Label: "Plan hash", Value: j.PlanHash}}
+	rows := []Row{{Label: "Job", Value: j.Name}, {Label: "Commit", Value: j.Commit}}
+	// Name the plan hash the plan step binds
+	if j.PlanHash != "" {
+		rows = append(rows, Row{Label: "Plan hash", Value: j.PlanHash})
+	}
+	return rows
 }
 
 // policyRows shows each field of a job's policy on a row of its own, sorted by name, its value as compact JSON.
