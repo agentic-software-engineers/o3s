@@ -244,7 +244,7 @@ const (
 // The keys the cage's agent signs with, and where.
 const (
 	// Fingerprint is the SHA256 fingerprint of the key Key names.
-	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY"
 	// OtherFingerprint is the SHA256 fingerprint of a second key in the user's SSH agent.
 	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
 	// OtherKey is the name a second key is bound under.

@@ -95,7 +95,8 @@ func TestBindKeyAddsAnAgeKey(t *testing.T) {
 	}
 }
 
-// malformedFingerprints are fingerprints that miss the form SHA256: followed by 43 base64 characters.
+// malformedFingerprints are fingerprints that miss the form SHA256: followed by the 43 base64 characters of a
+// 32-byte digest.
 var malformedFingerprints = map[string]string{
 	"a print without its digest": "SHA256:",
 	"a print one short":          fixture.Fingerprint[:len(fixture.Fingerprint)-1],
@@ -104,6 +105,7 @@ var malformedFingerprints = map[string]string{
 	"a print in lower case":      "sha256:" + strings.TrimPrefix(fixture.Fingerprint, "SHA256:"),
 	"a print with a line break":  fixture.Fingerprint[:len(fixture.Fingerprint)-1] + "\n",
 	"a print in hex":             "SHA256:" + strings.Repeat("0a", 32),
+	"a print with stray bits":    fixture.Fingerprint[:len(fixture.Fingerprint)-1] + "Z",
 }
 
 // A binding whose fingerprint misses the form SHA256: followed by 43 base64 characters is turned away and leaves the
