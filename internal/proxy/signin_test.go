@@ -520,3 +520,17 @@ func TestProxyMasksASignInsTokensOnItsEndpointsHost(t *testing.T) {
 		t.Errorf("GET = %d %q, want the token masked", status, body)
 	}
 }
+
+// A GET to the token endpoint's host reaches the cage whole however large its answer, as a token endpoint takes a
+// POST alone.
+func TestProxyPassesALargeAnswerOfTheTokenEndpointsHost(t *testing.T) {
+	large := `{"data":"` + strings.Repeat("a", 9<<20) + `"}`
+	s := signingIn(t, signInSetup{life: 3600, answers: map[string]canned{exchangePath: {"application/json", large}}})
+
+	status, _, body := send(t, s.client, http.MethodGet, hostURL(exchangePath), nil, "")
+
+	// Require the answer whole
+	if status != http.StatusOK || len(body) != len(large) {
+		t.Errorf("GET = %d with %d bytes, want %d", status, len(body), len(large))
+	}
+}

@@ -445,6 +445,24 @@ func TestGrantTurnsAwayAnAnswerWithoutAnAccessToken(t *testing.T) {
 	}
 }
 
+// Every key a grant mints keeps the stand-ins of the key before alone, so the stand-ins a grant holds stay few however
+// often the cage mints a key.
+func TestKeysLetsGoOfKeyStandInsTwoMintsOld(t *testing.T) {
+	k, _, path := aKeep(t)
+	access, _ := aGrant(t, k)
+	keyed := grants.Answer{Media: "application/json", Body: []byte(`{"` + fixture.KeyField + `":"` + fixture.TokenValue + `"}`)}
+	out, _ := k.Keys(access, fixture.KeyField, keyed)
+	_, _ = k.Keys(access, fixture.KeyField, keyed)
+
+	_, err := k.Keys(access, fixture.KeyField, keyed)
+
+	_, resolveErr := k.Resolve(t.Context(), fixture.SignIn, fields(t, out)[fixture.KeyField].(string), nil)
+	// Require the first key's stand-in gone and two keys' worth held beside the grant's own
+	if err != nil || !errors.Is(resolveErr, grants.ErrUnknown) || held(t, path) != 4 {
+		t.Errorf("Keys() = %v, then Resolve(first key) = %v with %d stand-ins held", err, resolveErr, held(t, path))
+	}
+}
+
 // A key endpoint's answer goes to the cage only with a stand-in in its declared field, and only for a stand-in the
 // home issued.
 func TestKeysTurnsAwayWhatItCannotStandInFor(t *testing.T) {
