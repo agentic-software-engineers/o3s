@@ -1,13 +1,15 @@
 // Command o3s-bridge runs inside the cage: it carries the cage's proxy and DNS ports to the host's sockets, tunnels the
 // connections the packet filter redirects from the containers inside to the hosts they name, and opens the tunnels ssh
 // asks for through the proxy. Under the names of git's and docker's credential helpers it answers them with the home's
-// marker, and while it serves it keeps npm's and pip's credentials in step with the allowlist.
+// marker, and while it serves it keeps npm's and pip's credentials in step with the allowlist. Under the job command's
+// name it asks the host for a host job at the checkout's commit.
 //
 //	o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR] [-transparent ADDR] [-credentials DIR]
 //	o3s-bridge connect HOST PORT [-sockets DIR]
 //	o3s-bridge copy DIR
 //	git-credential-o3s get|store|erase
 //	docker-credential-o3s get|store|erase|list|version
+//	o3s-job run [-sockets DIR] NAME
 package main
 
 import (
@@ -27,6 +29,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
+	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 	"github.com/agentic-software-engineers/o3s/internal/selfcopy"
 )
 
@@ -62,6 +65,8 @@ func realMain() int {
 		return helper(broker.Broker.Git, false)
 	case broker.DockerProgram:
 		return helper(broker.Broker.Docker, true)
+	case jobcall.Program:
+		return jobCommand(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	}
 	// Report a failure with a failing status
 	if err := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
@@ -95,7 +100,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	case args[0] == "connect" && fs.NArg() == 2:
 		return cagebridge.Connect(ctx, filepath.Join(*sockets, "proxy.sock"), fs.Arg(0), fs.Arg(1), in, out)
 	case args[0] == "copy" && fs.NArg() == 1:
-		return selfcopy.Into(fs.Arg(0), broker.GitProgram, broker.DockerProgram)
+		return selfcopy.Into(fs.Arg(0), broker.GitProgram, broker.DockerProgram, jobcall.Program)
 	}
 	return errUsage
 }

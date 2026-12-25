@@ -4,9 +4,10 @@
 #        helpers.sh — hand the cage's tools o3s's credential helpers
 #
 # DESCRIPTION
-#        Links git's and docker's helpers from the tool volume onto the path under the names
-#        their protocols look for, and writes the docker config helpers.env points docker at:
-#        the config docker kept so far and the user's own, with o3s as the one credential store.
+#        Links git's and docker's helpers and the job command from the tool volume onto the
+#        path under the names their protocols and the cage's tools look for, and writes the
+#        docker config helpers.env points docker at: the config docker kept so far and the
+#        user's own, with o3s as the one credential store.
 #
 # SEE ALSO
 #        helpers.env, o3s.json, start.sh
@@ -20,8 +21,8 @@ BIN_DIR="${O3S_BIN_DIR:-/usr/local/bin}"
 DOCKER_DIR="${O3S_DOCKER_DIR:-/etc/o3s/docker}"
 USER_DOCKER_CONFIG="${O3S_USER_DOCKER_CONFIG:-/home/ubuntu/.docker/config.json}"
 
-# Put each helper on the path under its protocol's name
-for name in git-credential-o3s docker-credential-o3s; do
+# Put each helper on the path under its protocol's name, and the job command under its own
+for name in git-credential-o3s docker-credential-o3s o3s-job; do
   ln -sfn "$TOOLS_DIR/$name" "$BIN_DIR/$name"
 done
 
