@@ -24,7 +24,7 @@ func TestFlowInitGoesFromTheIsolationStraightToTheReview(t *testing.T) {
 	m, _ = drive(m, enter)
 
 	// Require the review, naming the home inside its VM with its isolation, its name and its start at boot on rows of their own
-	requireLines(t, m, "Create the o3s home o3s?", "The home runs its cage inside its own VM.", "  Isolation       VM", "  Name            o3s", "  Start at boot   No", "", "❯ Create          makes the home", "↑/↓ move · c create · esc back")
+	requireLines(t, m, "Create the home?", "The home runs its cage inside its own VM.", "  Isolation       VM", "  Name            o3s", "  Start at boot   No", "", "❯ Create          makes the home", "↑/↓ move · c create · esc back")
 
 	m, _ = drive(m, esc, esc)
 
@@ -46,7 +46,7 @@ func TestFlowInitEditsTheNameFromTheReview(t *testing.T) {
 	m, _ = drive(m, append([]tea.Msg{clearAll}, append(typed(fixture.HomeName), enter)...)...)
 
 	// Require the review on the name's row with the name given
-	requireLines(t, m, "Create the o3s home "+fixture.HomeName+"?", "❯ Name            "+fixture.HomeName, "  Start at boot   No")
+	requireLines(t, m, "Create the home?", "❯ Name            "+fixture.HomeName, "  Start at boot   No")
 }
 
 // The review's start at boot asks whether the home starts at boot, left at the user's own start, and returns to the
@@ -58,12 +58,12 @@ func TestFlowInitEditsTheStartAtBootFromTheReview(t *testing.T) {
 	m, _ = drive(m, up, enter)
 
 	// Require the start at boot, left to the user's own start
-	requireLines(t, m, "Start this home at boot?", "The machine starts the home's cage once it boots, before anyone logs in.", "  1. Yes", "❯ 2. No")
+	requireLines(t, m, "Start the home at boot?", "The machine starts the home's cage once it boots, before anyone logs in.", "  1. Yes", "❯ 2. No")
 
 	m, _ = drive(m, up, enter)
 
 	// Require the review with the start at boot
-	requireLines(t, m, "Create the o3s home o3s?", "❯ Start at boot   Yes")
+	requireLines(t, m, "Create the home?", "❯ Start at boot   Yes")
 }
 
 // Where the review's isolation changes, init asks the isolation again from the one taken and returns to the review
@@ -77,7 +77,7 @@ func TestFlowInitReturnsToTheReviewFromAChangedPlace(t *testing.T) {
 	m, _ = drive(m, up, up, enter, down, enter)
 
 	// Require the review with the process, the name and the start at boot as they were
-	requireLines(t, m, "Create the o3s home "+fixture.HomeName+"?", "The home runs its cage on this machine's kernel.", "❯ Isolation       Process", "  Name            "+fixture.HomeName, "  Start at boot   Yes")
+	requireLines(t, m, "Create the home?", "The home runs its cage on this machine's kernel.", "❯ Isolation       Process", "  Name            "+fixture.HomeName, "  Start at boot   Yes")
 }
 
 // init's trail stops at init on every screen, the review, the steps and the done screen included, and the home's name
@@ -87,8 +87,8 @@ func TestFlowInitKeepsItsTrailAtInit(t *testing.T) {
 	m, _ = drive(m, keys("init", enter, enter)...)
 	m, _ = drive(m, renaming...)
 
-	// Require the review on init's trail, naming the home
-	requireLines(t, m, "home / init", "Create the o3s home "+fixture.HomeName+"?")
+	// Require the review on init's trail, naming the home on its row
+	requireLines(t, m, "home / init", "Create the home?", "❯ Name            "+fixture.HomeName)
 
 	m, _ = drive(m, keys("c")...)
 

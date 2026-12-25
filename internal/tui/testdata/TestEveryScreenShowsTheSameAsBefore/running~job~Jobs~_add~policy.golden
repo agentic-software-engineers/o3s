@@ -1,8 +1,8 @@
 
 ~/o3s
-home / job / Add a job
+home / job / Add a job / plan-example
 
-Policy
+What is the job's policy?
 The job's policy as JSON on one line, as o3s job add reads it.
 
 e.g. {"from": "main", "approve": ["policy", "plan"], "plan": […], …}
