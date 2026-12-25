@@ -235,6 +235,7 @@ func applies(context.Context, container, io.Writer) (map[string][]byte, int) {
 func aRunJob() config.Job {
 	return config.Job{
 		Name:     fixture.Job,
+		Project:  fixture.Project,
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Features: []string{fixture.Feature},

@@ -223,7 +223,7 @@
       "description": "A job's policy: what it runs, from which ref, with which features and limits, and what it reaches, decrypts and hands back.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["approve", "from", "limits", "name", "plan", "planFile"],
+      "required": ["approve", "from", "limits", "name", "plan", "planFile", "project"],
       "allOf": [
         {
           "description": "A job on a pull request plans alone: it applies nothing, binds its secrets for the plan, takes no plain value, and hands back its log alone. The log's mask is a courtesy and no boundary, as the head of a pull request can write a value into the log in any form, and a host that echoes a swapped secret into the plan's log hands it out the same way.",
@@ -355,6 +355,14 @@
         "planFile": {
           "description": "Where the plan steps write the plan. It stays on the host between the containers and never reaches the cage.",
           "$ref": "#/$defs/checkoutPath"
+        },
+        "project": {
+          "description": "The project the job runs in, by its host, owner and name. The job's source comes from this project's read-only copy on the host and its origin alone, whatever the cage asks.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(/[A-Za-z0-9._-]+){2,}$",
+          "not": { "pattern": "/\\.+(/|$)|\\.git$" },
+          "examples": ["example.com/example/app"],
+          "x-refused-examples": ["example.com/../example/app", "example.com/example/app.git"]
         },
         "providers": {
           "description": "The hosts the host fetches the job's providers from over HTTPS, its registries and their downloads, each once, and none where it is left out. The containers read the providers from a read-only mirror and reach none of these hosts.",
