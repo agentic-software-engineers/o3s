@@ -3,7 +3,7 @@
 // command tree in docs/commands.json, one section per command with its usage and flags. The docs site runs it before
 // copying docs/content.
 import { readFileSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 
 type Schema = {
   $ref?: string
@@ -99,8 +99,33 @@ function resolve(ref: string, file: string): { node: Schema; file: string } {
   const node = pointer
     .split("/")
     .filter(Boolean)
-    .reduce((n: any, key) => n[key], read(target))
+    .reduce((n: any, key) => {
+      // Stop at a step of the pointer the schema lacks
+      if (n?.[key] === undefined) throw new Error(`${target} defines no #${pointer}, which ${file} refers to`)
+      return n[key]
+    }, read(target))
   return { node, file: target }
+}
+
+// rebase rewrites the references of a schema read from one file so they point to the same targets from another
+function rebase(node: any, from: string, to: string): any {
+  // Keep a schema read from the same file as it stands
+  if (from === to) return node
+  // Rewrite every entry of a list
+  if (Array.isArray(node)) return node.map((n) => rebase(n, from, to))
+  // Keep a plain value as it is
+  if (typeof node !== "object" || node === null) return node
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => {
+      // Point a reference at its target as seen from the other file
+      if (key === "$ref" && typeof value === "string") {
+        const [path, pointer = ""] = value.split("#")
+        const target = path ? join(dirname(from), path) : from
+        return [key, `${target === to ? "" : relative(dirname(to), target)}#${pointer}`]
+      }
+      return [key, rebase(value, from, to)]
+    }),
+  )
 }
 
 // merge folds a referenced schema into the node that refers to it, the node's own keywords taking precedence
@@ -108,7 +133,7 @@ function merge(node: Schema, file: string): Schema {
   // Keep a node that refers to nothing as it stands
   if (!node.$ref) return node
   const { node: base, file: baseFile } = resolve(node.$ref, file)
-  const resolved = merge(base, baseFile)
+  const resolved = merge(rebase(base, baseFile, file), file)
   return {
     ...resolved,
     ...node,
@@ -117,21 +142,25 @@ function merge(node: Schema, file: string): Schema {
   }
 }
 
-// named gives the definition an array's items stand for as a whole, which gets a section of its own
+// named gives the reference to the definition an array's items stand for as a whole, which gets a section of its own
 const named = (node?: Schema) =>
-  node?.$ref?.startsWith("#/$defs/") && Object.keys(node).length === 1 ? node.$ref.slice("#/$defs/".length) : undefined
+  node?.$ref && /#\/\$defs\/[^/]+$/.test(node.$ref) && Object.keys(node).length === 1 ? node.$ref : undefined
+
+// definition gives the name of the definition a reference points to
+const definition = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1)
 
 // title heads a definition's section with its name, capitalized
 const title = (def: string) => `${def.charAt(0).toUpperCase()}${def.slice(1)}`
 
-// type names the JSON type of a value, linking a named definition to its section and noting it in links
+// type names the JSON type of a value, linking a named definition to its section and noting its reference in links
 function type(node: Schema, links: Set<string>): string {
   // Describe an array by what it holds
   if (node.type === "array") {
-    const def = named(node.items)
+    const ref = named(node.items)
     // Link the definition the items stand for, which then needs a section of its own
-    if (def) {
-      links.add(def)
+    if (ref) {
+      links.add(ref)
+      const def = definition(ref)
       return `array of [${def}](#${anchor(title(def))})`
     }
     return `array of ${type(node.items ?? {}, links)}`
@@ -227,15 +256,18 @@ export function section(file: string, heading: string, lead: string[] = []): str
   const links = new Set<string>()
   const lines = [`## ${heading}`, "", text(schema.description), "", ...lead, ...fields(schema, file, links)]
   const defs = new Map<string, string[]>()
-  // Write each linked definition once, taking in the definitions its own sections link to
-  for (let def = [...links][0]; def !== undefined; def = [...links].find((d) => !defs.has(d))) {
-    const raw = schema.$defs?.[def] ?? {}
+  // Write each linked definition once from the file its reference leads to, taking in the definitions its own
+  // sections link to
+  for (let ref = [...links][0]; ref !== undefined; ref = [...links].find((r) => !defs.has(r))) {
+    const { node: found, file: at } = resolve(ref, file)
+    const raw = rebase(found, at, file)
     const node = merge(raw, file)
     const body = node.type === "object" ? fields(raw, file, links) : facts(node, links)
-    defs.set(def, ["", `## ${title(def)}`, "", text(node.description), ...body])
+    defs.set(ref, ["", `## ${title(definition(ref))}`, "", text(node.description), ...body])
   }
-  // Give every linked definition its own heading to link to
-  for (const def of [...defs.keys()].sort()) lines.push(...defs.get(def)!)
+  // Give every linked definition its own heading to link to, in the order of their names
+  const order = [...defs.keys()].sort((a, b) => (definition(a) < definition(b) ? -1 : 1))
+  for (const ref of order) lines.push(...defs.get(ref)!)
   return lines
 }
 
