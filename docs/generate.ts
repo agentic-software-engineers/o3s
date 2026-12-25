@@ -138,7 +138,8 @@ function rebase(node: any, from: string, to: string): any {
   )
 }
 
-// merge folds a referenced schema into the node that refers to it, the node's own keywords taking precedence
+// merge folds a referenced schema into the node that refers to it, so a value meets the rules of both the node and
+// its reference
 export function merge(node: Schema, file: string): Schema {
   // Keep a node that refers to nothing as it stands
   if (!node.$ref) return node
@@ -182,7 +183,7 @@ function overlay(base: Schema, top: Schema): Schema {
     ...base,
     ...top,
     ...(base.properties || top.properties ? { properties } : {}),
-    ...(base.required || top.required ? { required: [...(base.required ?? []), ...(top.required ?? [])] } : {}),
+    ...(base.required || top.required ? { required: [...new Set([...(base.required ?? []), ...(top.required ?? [])])] } : {}),
     ...(base.items && top.items ? { items: overlay(base.items, top.items) } : {}),
   }
 }
@@ -203,6 +204,10 @@ function place(ref: string): { heading: string; anchor: string } {
 
 // fixed gives the values a schema allows one by one, through its enum or its const
 const fixed = (node: Schema) => node.enum ?? (node.const !== undefined ? [node.const] : undefined)
+
+// bare tells whether a schema allows its fixed values alone, with no rule beyond its type and annotations
+const bare = (node: Schema) =>
+  fixed(node) !== undefined && Object.keys(node).every((key) => ["const", "enum", "type"].includes(key) || annotations.has(key))
 
 // type names the JSON type of a value, linking a named definition to its section and noting its reference in links
 function type(node: Schema, file: string, links: Set<string>): string {
@@ -237,6 +242,7 @@ function limits(node: Schema, file: string, each = ""): Rules {
   const s = (n: number) => (n > 1 ? "s" : "")
   const rows: [unknown, string, () => string][] = [
     [node.enum, "Values", () => `${each}${node.enum!.length > 1 ? "one of" : "only"} ${list(node.enum!.map(code), "or")}`],
+    [node.const !== undefined, "Values", () => `${each}only ${code(node.const)}`],
     [node.default !== undefined, "Default", () => code(JSON.stringify(node.default))],
     [node.minimum !== undefined && node.maximum !== undefined, "Range", () => `${each}${node.minimum} to ${node.maximum}`],
     [node.minLength, "Length", () => `${each}at least ${node.minLength} character${s(node.minLength!)}`],
@@ -259,13 +265,14 @@ function limits(node: Schema, file: string, each = ""): Rules {
   return own
 }
 
-// alternatives gathers the rules of the schemas a value may match, one of them enough: the values the fixed ones allow
-// on one row, then the rules of each other schema, its first rule led by "Or" once something comes before it and the
-// rest by "And"
+// alternatives gathers the rules of the schemas a value may match, one of them enough: the values of the schemas that
+// allow fixed values alone on one row, then the rules of each other schema, its first rule led by "Or" once something
+// comes before it and the rest by "And"
 function alternatives(branches: Schema[], file: string, each: string): Rules {
   const merged = branches.map((n) => merge(n, file))
-  const values = merged.flatMap((n) => fixed(n) ?? [])
-  const others = merged.filter((n) => !fixed(n))
+  const plain = merged.filter(bare)
+  const values = plain.flatMap((n) => fixed(n)!)
+  const others = merged.filter((n) => !bare(n))
   const out: Rules = { rows: [], patterns: [] }
   // List the fixed values first, pointing on to the other schemas where there are any
   if (values.length) {
