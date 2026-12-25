@@ -25,7 +25,7 @@ func aQueueAsking(t *testing.T) (hostd.Place, <-chan approval.Entry) {
 	heard := make(chan approval.Entry, 2)
 	requests := []approval.Request{
 		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour},
-		{Job: &approval.Job{Name: fixture.Job, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour},
+		{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour},
 	}
 	// File each request in turn, so the IDs follow their order
 	for i, r := range requests {

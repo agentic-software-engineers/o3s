@@ -69,6 +69,11 @@ func aRecorder(ocsf bool) (*audit.Recorder, *rendered) {
 	return r, out
 }
 
+// aRun is the fixture's job in a phase, at its commit and plan.
+func aRun(phase string) audit.JobRun {
+	return audit.JobRun{ID: fixture.JobRunID, Job: fixture.Job, Phase: phase, Commit: fixture.Commit, PlanHash: fixture.PlanHash}
+}
+
 // decisions are the decisions o3s records, one for every class and case.
 var decisions = map[string]func(r *audit.Recorder){
 	"approval of a window allowed": func(r *audit.Recorder) {
@@ -80,8 +85,12 @@ var decisions = map[string]func(r *audit.Recorder){
 		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"approval of a job denied": func(r *audit.Recorder) {
-		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
+		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied, By: approval.ByTimeout})
+	},
+	"approval of a job's policy allowed": func(r *audit.Recorder) {
+		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPolicy, Commit: fixture.Commit}, For: time.Hour}
+		r.Approval(approval.Entry{Request: j, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"build query allowed": func(r *audit.Recorder) {
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
@@ -115,6 +124,19 @@ var decisions = map[string]func(r *audit.Recorder){
 	},
 	"connect unreached": func(r *audit.Recorder) {
 		r.In(config.Run).Connect("", "tcp", fixture.Host, fixture.Port, "", audit.Unreached(fixture.Host))
+	},
+	"job apply ended": func(r *audit.Recorder) {
+		r.Ended(aRun(config.ApplyPhase), 1)
+	},
+	"job plan started": func(r *audit.Recorder) {
+		r.Started(aRun(config.PlanPhase))
+	},
+	"job query refused": func(r *audit.Recorder) {
+		r.Job(aRun(config.PlanPhase)).Query(fixture.RefusedName, "A", audit.Listed("", false))
+	},
+	"job request with a secret": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Subdomain, Path: "/", Port: fixture.Port, Scheme: "https"}
+		r.Job(aRun(config.ApplyPhase)).Request("", http.MethodPost, u, audit.Listed(fixture.Subdomain, true), &audit.Injection{Secret: fixture.Secret, Sites: []string{fixture.HeaderSite}})
 	},
 	"query allowed": func(r *audit.Recorder) {
 		r.In(config.Run).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))

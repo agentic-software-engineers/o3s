@@ -3,6 +3,7 @@ package menu
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func aHomeAsking() Home {
 	policy := json.RawMessage(`{"name":"` + fixture.Job + `","hosts":[{"name":"` + fixture.Host + `","ports":[443]}],"run":["make apply"]}`)
 	h.Approvals = []approval.Entry{
 		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
-		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
 		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser},
 	}
 	return h
@@ -110,7 +111,7 @@ func TestAnAnsweredEntryOffersNoAnswer(t *testing.T) {
 	}
 }
 
-// Allowing a job reviews its whole policy beside its commit and plan hash, field by field.
+// Allowing a job's plan reviews its whole policy beside its commit and plan hash, field by field, the step in its title.
 func TestAllowingAJobReviewsItsPolicy(t *testing.T) {
 	asked, _ := walk(t, aHomeAsking(), []string{"approval"}, []string{queueTab, fixture.OtherApprovalID}, []string{allow}, []string{""})
 
@@ -128,8 +129,8 @@ func TestAllowingAJobReviewsItsPolicy(t *testing.T) {
 	if diff := cmp.Diff(want, got.Rows); diff != "" {
 		t.Errorf("rows (-want +got):\n%s", diff)
 	}
-	// Require the action that allows
-	if got.Action.Verb != "Allow" {
+	// Require the step in the title and the action that allows
+	if !strings.Contains(got.Title, string(approval.StepPlan)) || got.Action.Verb != "Allow" {
 		t.Errorf("action = %+v, want Allow", got.Action)
 	}
 }
