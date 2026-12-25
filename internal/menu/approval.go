@@ -3,7 +3,6 @@ package menu
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -90,7 +89,7 @@ func spanQuestion(e approval.Entry) func(Home, Answers) (Question, bool) {
 		// Ask the span first, the window's own on top
 		if !a.has("for") {
 			q, _ := forQuestion(false, nil)(h, a)
-			q.Options = append([]Option{{Value: asAsked, Label: "As asked", Note: "closes on its own in " + spoken(e.For)}}, q.Options...)
+			q.Options = append([]Option{{Value: asAsked, Label: "As asked", Detail: "closes on its own in " + spoken(e.For)}}, q.Options...)
 			q.Default = []string{asAsked}
 			return q, true
 		}
@@ -202,17 +201,4 @@ func approvalPlan(a Answers) []Command {
 		return []Command{{Args: []string{"approval", "deny", picked[0]}}}
 	}
 	return nil
-}
-
-// pendingCount names how many entries wait for the user's answer.
-func pendingCount(entries []approval.Entry) string {
-	n := 0
-	// Count every entry that waits
-	for _, e := range entries {
-		// Count an entry in the pending state
-		if e.State == status.Pending {
-			n++
-		}
-	}
-	return fmt.Sprintf("%d pending", n)
 }

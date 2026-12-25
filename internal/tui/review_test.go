@@ -214,7 +214,7 @@ func TestFlowReviewEditsARowInPlace(t *testing.T) {
 	m, _ = drive(m, up, up, up, enter)
 
 	// Require the ports asked from the answer they hold
-	requireLines(t, m, "Ports", "❯ 1. 443   recommended    HTTPS")
+	requireLines(t, m, "Ports", "❯ 1. 443   recommended", "       HTTPS")
 
 	m, _ = drive(m, typed("2")...)
 

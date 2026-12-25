@@ -3,13 +3,13 @@
 home
 
 What do you want to do?
-❯ credential   secrets and keys the cage uses · 1 set · 1 waiting · 3 keys
-  feature      tools in the cage · 2 installed
-  firewall     hosts the cage reaches · 4 allowed
-  job          work the host runs for the cage · 1
-  project      repositories in the workspace · 1
-  update       the cli, the stack and the features
-
+❯ credential
+    secrets and keys the cage uses
+  feature
+  firewall
+  job
+  project
+  update
 
 
 

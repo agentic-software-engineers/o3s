@@ -3,7 +3,8 @@
 [!unix] skip 'the pseudo-terminal runs on unix'
 pty o3s
 screen 'What do you want to do\?'
-screen '❯ init +make this folder a home'
+screen '❯ init *$'
+screen '^ +make this folder a home *$'
 screen '  home *$'
 keys esc
 ptywait
