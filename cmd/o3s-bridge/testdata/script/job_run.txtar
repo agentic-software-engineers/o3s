@@ -1,3 +1,6 @@
+# The job service answers on a Unix socket, as in the cage
+[!unix] skip
+
 # A checkout of the project whose origin the home's workspace lists, at a commit on main
 env GIT_AUTHOR_NAME=$GUEST_USER GIT_AUTHOR_EMAIL=$GUEST_USER@$HOST GIT_COMMITTER_NAME=$GUEST_USER GIT_COMMITTER_EMAIL=$GUEST_USER@$HOST
 exec git init -q -b main repo

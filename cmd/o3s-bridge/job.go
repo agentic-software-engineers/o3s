@@ -14,7 +14,6 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 	"github.com/agentic-software-engineers/o3s/internal/project"
-	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // errJobUsage reports a command line outside the job command's.
@@ -70,7 +69,7 @@ func runJob(ctx context.Context, args []string, out, errOut io.Writer) (int, err
 		return 1, err
 	}
 	defer bundle.Close()
-	conn, err := relay.Unix{Dir: *sockets}.Dial(ctx, relay.Job)
+	conn, err := dialJob(ctx, *sockets)
 	// Hand back a host out of reach
 	if err != nil {
 		return 1, err
