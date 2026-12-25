@@ -91,6 +91,27 @@ jobs:
             exit 1
           }
 
+  docs:
+    # generate the Configuration and Commands pages from the schemas and the command tree, and fail where a page links
+    # to an anchor none of its headings define
+    runs-on: ubuntu-latest
+    steps:
+      # check out the generator and the files it reads
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # provide the Node runtime the generator runs on
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      # check the generator on the fixture schemas
+      - run: node --test docs/generate.test.ts
+
+      # write both pages, which checks every link against the headings first
+      - run: node docs/generate.ts
+
   golangci-lint:
     # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
     strategy:
