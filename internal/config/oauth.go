@@ -21,11 +21,24 @@ type OAuth struct {
 	// Standins is false for a tool that checks its tokens, which a stand-in fails, so it runs only while its tokens pass
 	// through. Empty takes stand-ins.
 	Standins *bool `json:"standins,omitempty"`
+	// Keys are the endpoints whose answers mint a long-lived key from the sign-in, each with the field the key comes
+	// back in.
+	Keys []KeyEndpoint `json:"keys,omitempty"`
 	// Passthrough lets the sign-in's real tokens reach the cage, which the user sets.
 	Passthrough bool `json:"passthrough,omitempty"`
 	// NeededBy lists who needs the sign-in: the user or a feature by its id.
 	NeededBy []string `json:"neededBy"`
 }
+
+// KeyEndpoint is an endpoint whose 2xx answer mints a long-lived key from a sign-in: its address, in the token
+// endpoint's form, and the one top-level field of the answer that holds the key.
+type KeyEndpoint struct {
+	URL   string `json:"url"`
+	Field string `json:"field"`
+}
+
+// keyField matches the name of one top-level field of a JSON or form answer.
+var keyField = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // tokenEndpoint matches a token endpoint's address: HTTPS to a host on its default port, with a path and neither a
 // query nor a fragment.
@@ -68,6 +81,17 @@ func validateOAuth(o OAuth) error {
 	if o.Revoke != "" && !tokenEndpoint.MatchString(o.Revoke) {
 		return fmt.Errorf("%w revocation endpoint %q of %s, want an address like https://example.com/oauth/revoke", ErrInvalid, o.Revoke, o.Name)
 	}
+	// Require each key endpoint in the token endpoint's form, with one top-level field
+	for _, k := range o.Keys {
+		// Name a key endpoint whose address breaks the form
+		if !tokenEndpoint.MatchString(k.URL) {
+			return fmt.Errorf("%w key endpoint %q of %s, want an address like https://example.com/api/keys", ErrInvalid, k.URL, o.Name)
+		}
+		// Name a key field that is no single top-level name
+		if !keyField.MatchString(k.Field) {
+			return fmt.Errorf("%w key field %q of %s at %s, want one top-level field like raw_key", ErrInvalid, k.Field, o.Name, k.URL)
+		}
+	}
 	return nil
 }
 
@@ -93,7 +117,7 @@ func (c *Config) NeedOAuth(by string, o OAuth) error {
 	}
 	// Add a sign-in the settings lack
 	if i < 0 {
-		c.OAuth = append(c.OAuth, OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Standins: standins, NeededBy: []string{by}})
+		c.OAuth = append(c.OAuth, OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Keys: o.Keys, Standins: standins, NeededBy: []string{by}})
 		c.order()
 		return nil
 	}
@@ -101,7 +125,7 @@ func (c *Config) NeedOAuth(by string, o OAuth) error {
 	if c.OAuth[i].Token != o.Token {
 		return fmt.Errorf("%w sign-in %s at %s, the settings hold it at %s", ErrInvalid, o.Name, o.Token, c.OAuth[i].Token)
 	}
-	c.OAuth[i].Standins, c.OAuth[i].Revoke = standins, o.Revoke
+	c.OAuth[i].Standins, c.OAuth[i].Revoke, c.OAuth[i].Keys = standins, o.Revoke, o.Keys
 	// Keep a reason the sign-in lists already
 	if !slices.Contains(c.OAuth[i].NeededBy, by) {
 		c.OAuth[i].NeededBy = append(slices.Clone(c.OAuth[i].NeededBy), by)

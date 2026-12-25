@@ -121,6 +121,13 @@ type OAuth struct {
 	Revoke string `json:"revoke"`
 	// Standins is false for a tool that checks its tokens, and empty for one that takes stand-ins.
 	Standins *bool `json:"standins"`
+	// Keys are the endpoints whose answers mint a long-lived key from the sign-in.
+	Keys []config.KeyEndpoint `json:"keys"`
+}
+
+// Setting is the sign-in as the home's settings hold it.
+func (o OAuth) Setting() config.OAuth {
+	return config.OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Standins: o.Standins, Keys: o.Keys}
 }
 
 // Collection fetches a store's collection with the user's registry logins, or reads it from the page's snapshot of

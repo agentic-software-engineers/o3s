@@ -123,7 +123,7 @@ func change(c config.Config, dc *devcontainer.Config, tag string, s registry.Set
 	}
 	// Keep the tokens of every sign-in the feature now runs on the host, leaving one that breaks a rule to the apply
 	for _, o := range s.OAuth {
-		_ = after.NeedOAuth(pkg, config.OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Standins: o.Standins})
+		_ = after.NeedOAuth(pkg, o.Setting())
 	}
 	fc.hosts = !sameHosts(c.Hosts, after.Hosts) || !slices.EqualFunc(c.OAuth, after.OAuth, sameOAuth)
 	// Compare every variable the feature sets with the config's
@@ -180,7 +180,7 @@ func (p Plan) Apply(dir string) (bool, error) {
 		// Keep the tokens of every sign-in the feature now runs on the host
 		for _, o := range fc.setup.OAuth {
 			// Name the sign-in that breaks a rule, the files left as they were
-			if err := c.NeedOAuth(fc.Package, config.OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Standins: o.Standins}); err != nil {
+			if err := c.NeedOAuth(fc.Package, o.Setting()); err != nil {
 				return false, fmt.Errorf("%s signs in with %s: %s", fc.Package, o.Name, err.Error())
 			}
 		}
@@ -228,5 +228,5 @@ func isMajor(tag string) bool {
 
 // sameOAuth reports whether two sign-ins match in every field.
 func sameOAuth(a, b config.OAuth) bool {
-	return a.Name == b.Name && a.Token == b.Token && a.Revoke == b.Revoke && a.StandIns() == b.StandIns() && a.Passthrough == b.Passthrough && slices.Equal(a.NeededBy, b.NeededBy)
+	return a.Name == b.Name && a.Token == b.Token && a.Revoke == b.Revoke && a.StandIns() == b.StandIns() && a.Passthrough == b.Passthrough && slices.Equal(a.Keys, b.Keys) && slices.Equal(a.NeededBy, b.NeededBy)
 }

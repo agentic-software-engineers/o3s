@@ -156,6 +156,30 @@
           "examples": ["https://example.com/oauth/revoke"],
           "x-refused-examples": ["http://example.com/oauth/revoke", "https://example.com/oauth/revoke?token=x"]
         },
+        "keys": {
+          "description": "The endpoints whose 2xx answer mints a long-lived key from the sign-in. The proxy hands the cage a stand-in for the one top-level field each names, keeps the key with the sign-in's tokens, and swaps it back in the headers of the hosts that bind the sign-in. Every other answer passes as the host sent it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "field"],
+            "properties": {
+              "url": {
+                "description": "The endpoint's address, in the token endpoint's form.",
+                "type": "string",
+                "pattern": "^https://[A-Za-z0-9.-]+/[^?#\\s]*$",
+                "examples": ["https://example.com/api/keys"]
+              },
+              "field": {
+                "description": "The one top-level field of the answer that holds the key.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "examples": ["raw_key"],
+                "x-refused-examples": ["data.raw_key"]
+              }
+            }
+          }
+        },
         "standins": {
           "description": "Set to false for a tool that checks its tokens, which a stand-in fails. Such a sign-in stays off, its token host closed, until the user lets its real tokens pass into the cage with o3s secret passthrough.",
           "type": "boolean",
