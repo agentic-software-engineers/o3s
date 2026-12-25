@@ -457,7 +457,7 @@ func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
 
 // schemaCatches names the broken jobs the schema turns away as well as o3s, each rule it can tell from one job alone.
 var schemaCatches = []string{
-	"empty name", "uppercase name", "unknown from", "apply on a pull request", "apply without plan approval", "empty approve", "unknown approve", "empty feature", "feature twice",
+	"empty name", "uppercase name", "unknown from", "no project", "project without its host", "project as an address", "project that climbs out", "apply on a pull request", "apply without plan approval", "empty approve", "unknown approve", "empty feature", "feature twice",
 	"no plan steps", "empty plan step", "empty apply step", "no plan file", "plan file from the root",
 	"plan file above the checkout", "dir from the root", "dir above the checkout", "dir with a closing slash", "dir as a dot", "no time", "time in words", "no processors", "memory in docker's form", "no memory",
 	"no processes", "key without a name", "key named in upper case", "key that decrypts nothing",
