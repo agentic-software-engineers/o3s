@@ -1,8 +1,10 @@
 package config_test
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -90,6 +92,48 @@ func TestBindKeyAddsAnAgeKey(t *testing.T) {
 	// Require the age key bound as asked
 	if err != nil || !added || !cmp.Equal(want, c.Keys) {
 		t.Errorf("BindKey() = %v, %v, keys %v, want true, nil and %v", added, err, c.Keys, want)
+	}
+}
+
+// malformedFingerprints are fingerprints that miss the form SHA256: followed by 43 base64 characters.
+var malformedFingerprints = map[string]string{
+	"a print without its digest": "SHA256:",
+	"a print one short":          fixture.Fingerprint[:len(fixture.Fingerprint)-1],
+	"a print one long":           fixture.Fingerprint + "A",
+	"a print in url base64":      fixture.Fingerprint[:len(fixture.Fingerprint)-1] + "-",
+	"a print in lower case":      "sha256:" + strings.TrimPrefix(fixture.Fingerprint, "SHA256:"),
+	"a print with a line break":  fixture.Fingerprint[:len(fixture.Fingerprint)-1] + "\n",
+	"a print in hex":             "SHA256:" + strings.Repeat("0a", 32),
+}
+
+// A binding whose fingerprint misses the form SHA256: followed by 43 base64 characters is turned away and leaves the
+// keys as they were.
+func TestBindKeyTurnsAwayAMalformedFingerprint(t *testing.T) {
+	// Check every malformed fingerprint
+	for name, fp := range malformedFingerprints {
+		var c config.Config
+
+		_, err := c.BindKey(config.KeyBinding{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fp, Namespaces: []string{fixture.Namespace}})
+
+		// Require the error that marks a broken rule and no key bound
+		if !errors.Is(err, config.ErrInvalid) || len(c.Keys) != 0 {
+			t.Errorf("%s: BindKey() = %v, keys %v, want ErrInvalid and none", name, err, c.Keys)
+		}
+	}
+}
+
+// A settings file that binds a key by a malformed fingerprint is malformed.
+func TestParseTurnsAwayAMalformedFingerprint(t *testing.T) {
+	// Check every malformed fingerprint in a file of its own
+	for name, fp := range malformedFingerprints {
+		data, _ := json.Marshal(map[string]any{"hosts": []any{}, "stores": []any{}, "keys": []any{map[string]any{"name": fixture.Key, "kind": "ssh", "fingerprint": fp, "namespaces": []string{fixture.Namespace}}}})
+
+		_, err := config.Parse(data)
+
+		// Require the error that marks a broken entry
+		if !errors.Is(err, config.ErrMalformed) {
+			t.Errorf("%s: Parse() = %v, want ErrMalformed", name, err)
+		}
 	}
 }
 
