@@ -149,6 +149,8 @@ type Binding struct {
 	Paths []string `json:"paths,omitempty"`
 	// Ports are the ports of its host a request with the secret may reach, every port of the host where empty.
 	Ports []int `json:"ports,omitempty"`
+	// Exchange declares the endpoint of the host that hands back tokens bought with the secret, none where empty.
+	Exchange Exchange `json:"exchange,omitzero"`
 	// Helper lists the credential helpers that hand the secret's marker to the tools in the cage.
 	Helper []string `json:"helper,omitempty"`
 	// Username is the name the helpers answer beside the marker, o3s where it is empty.

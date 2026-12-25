@@ -209,9 +209,10 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		if c.secret != "" {
 			in = &audit.Injection{Secret: c.secret, Sites: c.sites}
 		}
-		// Mark a request a site carried a secret in, so the tokens its answer hands back stay on the host
+		// Mark a request to a token endpoint a site carried its secret in, so the tokens its answer hands back stay on the
+		// host
 		if c.buys {
-			r = markCarried(r, c.value)
+			r = markCarried(r, c.value, c.spec)
 		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)

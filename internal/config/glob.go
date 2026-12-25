@@ -1,6 +1,9 @@
 package config
 
-import "strings"
+import (
+	"path"
+	"strings"
+)
 
 // globStar is the segment of a path glob that stands for any number of segments.
 const globStar = "**"
@@ -10,6 +13,17 @@ const globStar = "**"
 // the cage picks the path.
 func MatchPath(glob, path string) bool {
 	return matchSegments(strings.Split(glob, "/"), strings.Split(path, "/"))
+}
+
+// MatchEndpoint reports whether a request's path reaches an endpoint's path, both read once cleaned and with the
+// trailing slash trimmed, the way a host reads them.
+func MatchEndpoint(endpoint, requested string) bool {
+	return endpoint != "" && requested != "" && cleanEndpoint(endpoint) == cleanEndpoint(requested)
+}
+
+// cleanEndpoint reads a path from the root once cleaned, without its trailing slash.
+func cleanEndpoint(p string) string {
+	return strings.TrimSuffix(path.Clean("/"+p), "/")
 }
 
 // matchSegments reports whether the segments of a path match those of a glob. The glob splits at each ** into runs of

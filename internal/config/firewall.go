@@ -246,6 +246,11 @@ func rebind(b, n Binding, ch Change) (Binding, []Diff) {
 		diffs = append(diffs, Diff{Field: field + "ports", Old: JoinPorts(b.Ports), New: JoinPorts(n.Ports)})
 		b.Ports = n.Ports
 	}
+	// Take a new token endpoint, reporting the one it replaces
+	if n.Exchange != (Exchange{}) && n.Exchange != b.Exchange {
+		diffs = append(diffs, Diff{Field: field + "exchange", Old: b.Exchange.String(), New: n.Exchange.String()})
+		b.Exchange = n.Exchange
+	}
 	// Take a new username, reporting the one it replaces
 	if n.Username != "" && n.Username != b.Username {
 		diffs = append(diffs, Diff{Field: field + "username", Old: b.Username, New: n.Username})

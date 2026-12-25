@@ -147,7 +147,28 @@
       "description": "The fields every secret binding carries, wherever it is named: the secret, where the proxy places it, and the rules it travels under.",
       "type": "object",
       "required": ["name"],
+      "if": { "required": ["inject"], "properties": { "inject": { "contains": { "const": "cert" } } } },
+      "then": { "not": { "required": ["exchange"] } },
       "properties": {
+        "exchange": {
+          "description": "The endpoint of this host that hands back tokens the secret buys, such as a registry's token endpoint or an OAuth token endpoint. The proxy keeps each token its 2xx answer holds on the host and hands the cage a stand-in in its place, in the top-level fields the spec defines alone, and answers 502 where that answer fails to read or lacks its token. The path matches once cleaned, with the trailing slash trimmed, and a secret shown as the client certificate takes none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "spec"],
+          "properties": {
+            "path": {
+              "description": "The endpoint's path, without a glob or a query.",
+              "type": "string",
+              "pattern": "^/[^?#*\\s]*$",
+              "examples": ["/token"],
+              "x-refused-examples": ["/token?service=registry", "/v4/**"]
+            },
+            "spec": {
+              "description": "The spec the endpoint's answer follows: registry for the registry token spec, whose answer holds token and access_token, or oauth for OAuth 2.0 (RFC 6749, section 5.1), whose answer holds access_token, refresh_token and id_token.",
+              "enum": ["oauth", "registry"]
+            }
+          }
+        },
         "expires": {
           "description": "When the binding ends, in UTC with whole seconds, at or before its host closes. A binding left without one ends with its host.",
           "type": "string",
