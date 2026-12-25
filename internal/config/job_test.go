@@ -334,3 +334,28 @@ func jobsJSON(t *testing.T, jobs []config.Job) []string {
 	}
 	return out
 }
+
+// A job's allowlist lets through its own hosts on their ports while it runs, and keeps every other destination out.
+func TestAJobsAllowlistHoldsItsOwnHostsAlone(t *testing.T) {
+	allow := aJob().Allowlist()
+	dests := map[string]struct {
+		host string
+		port int
+		want bool
+	}{
+		"its host on its port":   {fixture.Subdomain, fixture.Port, true},
+		"its host on a port":     {fixture.Subdomain, fixture.OtherPort, false},
+		"a host outside the job": {fixture.OtherHost, fixture.Port, false},
+	}
+	// Ask the allowlist of each destination
+	for name, d := range dests {
+		t.Run(name, func(t *testing.T) {
+			_, got := allow.Rule(config.Run, "tcp", d.host, d.port)
+
+			// Require the job's hosts alone
+			if got != d.want {
+				t.Errorf("Rule(%s:%d) = %v, want %v", d.host, d.port, got, d.want)
+			}
+		})
+	}
+}
