@@ -1,7 +1,7 @@
 // Package providers fills a host job's providers from a cache on the host: it downloads each package the lock file of
 // the job's folder pins through the provider registry protocol and o3s's proxy, from the job's own hosts alone,
-// verifies it against the lock file's hashes, keeps it by its checksum, and offers the job a read-only filesystem mirror with a CLI config that names that
-// mirror as the one way to install, so the job reaches no registry.
+// verifies it against the lock file's hashes, keeps it by its checksum, and offers the job a read-only filesystem
+// mirror with a CLI config that names that mirror as the one way to install, so the job reaches no registry.
 package providers
 
 import (
