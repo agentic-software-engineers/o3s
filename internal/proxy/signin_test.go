@@ -534,3 +534,22 @@ func TestProxyPassesALargeAnswerOfTheTokenEndpointsHost(t *testing.T) {
 		t.Errorf("GET = %d with %d bytes, want %d", status, len(body), len(large))
 	}
 }
+
+// A token endpoint's request in any case of its method still buys a grant the cage holds stand-ins of, or is turned
+// away, and its answer never reaches the cage with the real tokens.
+func TestProxyHoldsATokenRequestInAnyCaseOfItsMethod(t *testing.T) {
+	// Send the code exchange with each spelling of its method in a proxy of its own
+	for _, method := range []string{"post", "Post"} {
+		t.Run(method, func(t *testing.T) {
+			s := signingIn(t, signInSetup{life: 3600})
+			form := url.Values{"grant_type": {"authorization_code"}, "code": {"code"}, "client_id": {fixture.Feature}}
+
+			status, _, body := send(t, s.client, method, hostURL(fixture.EndpointPath), formHeader(), form.Encode())
+
+			// Require stand-ins or a refusal, and no real token
+			if status != http.StatusOK && status != http.StatusBadGateway || strings.Contains(body, fixture.SignedToken) || strings.Contains(body, fixture.PrefixedToken) {
+				t.Errorf("%s = %d %s, want stand-ins or a refusal", method, status, body)
+			}
+		})
+	}
+}
