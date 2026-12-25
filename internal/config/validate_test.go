@@ -40,6 +40,12 @@ func TestAllowRejectsAChangeOutsideTheRules(t *testing.T) {
 		{name: "binding past its host", change: config.Change{Name: fixture.Subdomain, Expires: fixture.InAnHourText, Secrets: []config.Binding{{Name: fixture.Secret, Expires: fixture.InTwoHoursText}}}},
 		{name: "two client certificates", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}}, {Name: fixture.OtherSecret, Inject: []string{"cert"}}}}},
 		{name: "cert beside a site", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert", "header"}}}}},
+		{name: "token endpoint outside the root", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: "token", Spec: config.RegistrySpec}}}}},
+		{name: "token endpoint with a query", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath + "?service=1", Spec: config.RegistrySpec}}}}},
+		{name: "token endpoint as a glob", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.PathGlob, Spec: config.RegistrySpec}}}}},
+		{name: "token endpoint without a path", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Spec: config.RegistrySpec}}}}},
+		{name: "token endpoint of an unknown spec", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: "saml"}}}}},
+		{name: "token endpoint of a client certificate", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}}}}},
 	}
 	// Check every change against the same empty config
 	for _, tt := range tests {

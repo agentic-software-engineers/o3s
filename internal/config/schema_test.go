@@ -127,6 +127,12 @@ func TestTheSchemaAgreesWithO3s(t *testing.T) {
 		"cert beside a site":     {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert", "header"}}}},
 		"binding ports":          {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{fixture.Port}}}},
 		"binding port zero":      {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{0}}}},
+		"token endpoint":         {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: config.OAuthSpec}}}},
+		"token endpoint glob":    {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.PathGlob, Spec: config.RegistrySpec}}}},
+		"token endpoint query":   {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath + "?service=1", Spec: config.RegistrySpec}}}},
+		"token endpoint no path": {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Spec: config.RegistrySpec}}}},
+		"token endpoint spec":    {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: "saml"}}}},
+		"token endpoint of cert": {Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}}}},
 	}
 	// Hand every change to o3s and to the schema
 	for name, ch := range changes {

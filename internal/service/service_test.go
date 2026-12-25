@@ -225,6 +225,23 @@ func TestSnapshotHandsARangesSecretToAnAddressInIt(t *testing.T) {
 	}
 }
 
+// A binding's token endpoint reaches the proxy with its secret, so the proxy rewrites the answers of that endpoint alone.
+func TestSnapshotHandsOverTheTokenEndpointABindingDeclares(t *testing.T) {
+	exchange := config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}
+	ch := carrying(fixture.Host, fixture.Secret)
+	ch.Secrets[0].Exchange = exchange
+	h := homeWith(t, []config.Change{ch}, fixture.Secret+"="+fixture.TokenValue)
+	s := service.Load(h.files, h.logger())
+
+	rule, _ := s.Rule(config.Run, "tcp", fixture.Host, fixture.Port)
+	got := s.Secrets(config.Run, rule)
+
+	// Require the endpoint beside the secret
+	if diff := cmp.Diff([]proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}, Exchange: exchange}}, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", rule, diff)
+	}
+}
+
 // A secret shown as the client certificate reaches its host whole, its lines read back from the one quoted line that
 // holds them.
 func TestSnapshotHandsACertSecretOverWhole(t *testing.T) {

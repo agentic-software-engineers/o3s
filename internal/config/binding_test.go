@@ -108,6 +108,46 @@ func TestAllowReplacesTheRulesABindingNames(t *testing.T) {
 	}
 }
 
+// A new binding keeps the token endpoint it declares, with the spec its answer follows.
+func TestAllowKeepsTheTokenEndpointABindingDeclares(t *testing.T) {
+	c := aConfigThatAllows(aHostThatBinds())
+	exchange := config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}
+
+	_, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: exchange}}})
+
+	// Stop when the binding is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the endpoint on the binding
+	if diff := cmp.Diff([]config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Exchange: exchange}}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// Changing a binding's token endpoint replaces it and reports the one it replaces.
+func TestAllowReplacesTheTokenEndpointABindingNames(t *testing.T) {
+	old := config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}
+	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Exchange: old}))
+	exchange := config.Exchange{Path: fixture.TokenPath, Spec: config.OAuthSpec}
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: exchange}}})
+
+	// Stop when the change is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the new endpoint on the binding
+	if got := c.Hosts[0].Secrets[0].Exchange; got != exchange {
+		t.Errorf("exchange = %+v, want %+v", got, exchange)
+	}
+	want := []config.Diff{{Field: "secrets." + fixture.Secret + ".exchange", Old: old.String(), New: exchange.String()}}
+	// Require the replaced endpoint in the report
+	if diff := cmp.Diff(want, diffs); diff != "" {
+		t.Errorf("diffs (-want +got):\n%s", diff)
+	}
+}
+
 // A binding keeps its methods in upper case and its header names in their canonical form, each once.
 func TestAllowSpellsABindingOneWay(t *testing.T) {
 	var c config.Config

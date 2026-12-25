@@ -43,6 +43,10 @@
           "paths": [
             "/v4/**"
           ],
+          "exchange": {
+            "path": "/token",
+            "spec": "registry"
+          },
           "helper": [
             "git"
           ],
