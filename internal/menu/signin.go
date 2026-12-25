@@ -121,7 +121,7 @@ func signInDialog(h Home, a Answers, s SignIn) (Question, bool) {
 		if s.Passthrough {
 			action = Option{Value: protect, Label: "Protect its tokens"}
 		}
-		return detail(s.Name, signInFacts(h, s), action), false
+		return detail(signInFacts(h, s), action), false
 	}
 	rows := []Row{{Label: "Sign-in", Value: s.Name}, {Label: "Hosts", Value: words.Or(words.JoinAnd(carrying(h, s.Name)), none)}}
 	// Review the change the user chose

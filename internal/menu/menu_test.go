@@ -1071,7 +1071,7 @@ func TestInitReviewsTheDefaultsRightAfterTheIsolation(t *testing.T) {
 		t.Error("Check(\"Not A Name\") = nil, want it turned away")
 	}
 	// Require the start at boot asked as a confirmation left at no
-	if boot.Key != "boot" || boot.Kind != Confirm || boot.Title != "Start this home at boot?" || !slices.Equal(boot.Default, []string{"no"}) {
+	if boot.Key != "boot" || boot.Kind != Confirm || boot.Title != "Start the home at boot?" || !slices.Equal(boot.Default, []string{"no"}) {
 		t.Errorf("boot question = %q %v %q %v, want boot asked as a confirmation left at no", boot.Key, boot.Kind, boot.Title, boot.Default)
 	}
 }
@@ -1151,7 +1151,7 @@ func TestInitReviewsTheNewHome(t *testing.T) {
 		if where != InBrowser {
 			rows = append(rows, Row{Label: "Start at boot", Value: "No", Edit: "boot"})
 		}
-		want := review("Create the o3s home "+fixture.HomeName+"?", place[1], rows, Action{Verb: "Create", Note: "makes the home"})
+		want := review("Create the home?", place[1], rows, Action{Verb: "Create", Note: "makes the home"})
 		// Report a review that differs
 		if diff := cmp.Diff(want, q, cmpopts.IgnoreFields(Row{}, "Question")); diff != "" {
 			t.Errorf("%s: review (-want +got):\n%s", where, diff)

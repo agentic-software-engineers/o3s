@@ -41,7 +41,7 @@ func approvalView(h Home) Question {
 	for _, e := range h.Approvals {
 		t.Options = append(t.Options, Option{Value: e.ID, Columns: ApprovalRow(e)})
 	}
-	return Question{Key: "view", Kind: View, Title: "Approval", Role: "Approval", Tabs: []Tab{t}}
+	return Question{Key: "view", Kind: View, Title: "Which request?", Role: "Approval", Tabs: []Tab{t}}
 }
 
 // approvalDialog asks how to answer an entry, starting at the queue's view.
@@ -64,7 +64,7 @@ func approvalDialog(h Home, a Answers) (Question, bool) {
 		if e.State == status.Pending {
 			actions = []Option{{Value: allow, Label: "Allow"}, {Value: deny, Label: "Deny"}}
 		}
-		return detail(e.Opens(), approvalFacts(e), actions...), false
+		return detail(approvalFacts(e), actions...), false
 	}
 	// Follow the answer the user chose
 	switch a.get("action") {

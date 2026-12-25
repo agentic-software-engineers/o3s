@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall / Allowed / example.net
 
-example.net
+What do you want to do?
   Ports       443
   Closes      ! expired
   Secret      VERIFIED_SIGNIN, in the header ! passthrough

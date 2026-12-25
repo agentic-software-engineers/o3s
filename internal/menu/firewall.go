@@ -47,7 +47,7 @@ func firewallView(h Home) Question {
 	if expired {
 		allowed.Keys = []Key{{Key: "p", Help: "prune expired", Value: prune}}
 	}
-	return Question{Key: "view", Kind: View, Title: "Firewall", Role: "Firewall", Tabs: []Tab{allowed, secrets}}
+	return Question{Key: "view", Kind: View, Title: "Which host?", Role: "Firewall", Tabs: []Tab{allowed, secrets}}
 }
 
 // firewallDialog asks what allowing, changing, removing or pruning hosts needs, starting at the firewall's view.
@@ -64,7 +64,7 @@ func firewallDialog(h Home, a Answers) (Question, bool) {
 	case picked[0] == add:
 		// Ask for the hosts first
 		if !a.has("hosts") {
-			return Question{Key: "hosts", Kind: Input, Title: "Hosts", Role: "New host", About: "A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by spaces.", Example: "example.com  *.example.com  192.0.2.1  198.51.100.0/24", Check: checkHosts}, false
+			return Question{Key: "hosts", Kind: Input, Title: "Which hosts?", Role: "New host", Names: true, About: "A name, a wildcard, an IPv4 address or an IPv4 range. Several, separated by spaces.", Example: "example.com  *.example.com  192.0.2.1  198.51.100.0/24", Check: checkHosts}, false
 		}
 		return allowDialog(h, a, strings.Fields(a.get("hosts")))
 	case picked[0] == prune:
@@ -99,7 +99,7 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 		if host.Removable() {
 			actions = append(actions, Option{Value: remove, Label: "Remove"})
 		}
-		return detail(name, hostFacts(h, host), actions...), false
+		return detail(hostFacts(h, host), actions...), false
 	}
 	var step func(Home, Answers) (Question, bool)
 	// Ask what the chosen change needs, starting from the value the host holds
@@ -126,7 +126,7 @@ func hostDialog(h Home, a Answers, name string) (Question, bool) {
 // host opens where it changes one, and reports whether it asks.
 func portsQuestion(host *config.Host) func(Home, Answers) (Question, bool) {
 	return func(_ Home, a Answers) (Question, bool) {
-		q := Question{Key: "ports", Kind: Select, Title: "Ports", Role: "Ports", Numbered: true, Options: []Option{
+		q := Question{Key: "ports", Kind: Select, Title: "Which ports?", Role: "Ports", Numbered: true, Options: []Option{
 			{Value: strconv.Itoa(443), Label: "443", Badge: "recommended", Detail: "HTTPS"},
 			{Value: "22,443", Label: "22, 443", Detail: "SSH and HTTPS"},
 			{Value: typed, Label: "Type ports…", Detail: "e.g. 8443 or 22, 8443"},
@@ -147,7 +147,7 @@ func portsQuestion(host *config.Host) func(Home, Answers) (Question, bool) {
 		}
 		// Ask for the ports the user types
 		if a.get("ports") == typed && !a.has("portsTyped") {
-			typedQ := Question{Key: "portsTyped", Completes: "ports", Kind: Input, Title: "Ports", Role: "Ports", About: "Ports from 1 to 65535, separated by commas.", Example: "22, 443, 8443", Check: checkPorts}
+			typedQ := Question{Key: "portsTyped", Completes: "ports", Kind: Input, Title: "Which ports?", Role: "Ports", About: "Ports from 1 to 65535, separated by commas.", Example: "22, 443, 8443", Check: checkPorts}
 			// Start the typing from the host's ports
 			if current != "" {
 				typedQ.Default = []string{strings.ReplaceAll(current, ",", ", ")}
@@ -164,7 +164,7 @@ func forQuestion(forGood bool, host *config.Host) func(Home, Answers) (Question,
 	return func(_ Home, a Answers) (Question, bool) {
 		// Ask how long first
 		if !a.has("for") {
-			q := Question{Key: "for", Kind: Select, Title: "For how long", Role: "Duration", Numbered: true}
+			q := Question{Key: "for", Kind: Select, Title: "For how long?", Role: "Duration", Numbered: true}
 			// Start at for good where the host stays open for good
 			if host != nil && host.Expires == "" {
 				q.Default = []string{always}
@@ -183,7 +183,7 @@ func forQuestion(forGood bool, host *config.Host) func(Home, Answers) (Question,
 		}
 		// Ask for the time the user types
 		if a.get("for") == typed && !a.has("forTyped") {
-			return Question{Key: "forTyped", Completes: "for", Kind: Input, Title: "For how long", Role: "Duration", About: "Seconds alone, or a duration.", Example: "90s  20m  1h  1h30m", Check: checkFor}, true
+			return Question{Key: "forTyped", Completes: "for", Kind: Input, Title: "For how long?", Role: "Duration", About: "Seconds alone, or a duration.", Example: "90s  20m  1h  1h30m", Check: checkFor}, true
 		}
 		return Question{}, false
 	}
@@ -196,7 +196,7 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 	return func(h Home, a Answers) (Question, bool) {
 		// Ask the secret first
 		if !a.has("secret") {
-			q := Question{Key: "secret", Kind: Select, Title: "Secret the proxy injects", Role: "Secret", Numbered: true}
+			q := Question{Key: "secret", Kind: Select, Title: "Which secret?", Role: "Secret", Numbered: true}
 			// Start at the secret the host carries, or at none for a bare host
 			if host != nil {
 				q.Default = []string{words.Or(firstSecret(*host), none)}
@@ -214,7 +214,7 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 		}
 		// Ask for the name of a new secret
 		if a.get("secret") == fresh && !a.has("secretName") {
-			return Question{Key: "secretName", Completes: "secret", Kind: Input, Title: "Secret name", Role: "New secret", About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, true
+			return Question{Key: "secretName", Completes: "secret", Kind: Input, Title: "What is the secret called?", Role: "New secret", Names: true, About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, true
 		}
 		// Ask the value of a new secret, so the hosts carry it from the start
 		if name := chosenSecret(a); a.get("secret") == fresh && !a.has(valueKey(name)) {
@@ -687,14 +687,14 @@ func injectQuestion(a Answers, current []string) (Question, bool) {
 	}
 	// Ask how the secret goes first
 	if !a.has("carry") {
-		return Question{Key: "carry", Kind: Select, Title: "How the secret goes", Role: "Injection", Numbered: true, Default: []string{way}, Options: []Option{
+		return Question{Key: "carry", Kind: Select, Title: "How does the proxy inject the secret?", Role: "Injection", Numbered: true, Default: []string{way}, Options: []Option{
 			{Value: request, Label: "In the request", Detail: "In a header, the query or the body of each request."},
 			{Value: config.Cert, Label: "As the client certificate", Detail: "From a secret that holds the certificate with its key in PEM form."},
 		}}, true
 	}
 	// Ask the sites of a request
 	if a.get("carry") == request && !a.has("inject") {
-		return Question{Key: "inject", Kind: Multi, Title: "Where in the request", Role: "Sites", Options: []Option{
+		return Question{Key: "inject", Kind: Multi, Title: "Where in the request?", Role: "Sites", Options: []Option{
 			{Value: "header", Detail: "In a request header."},
 			{Value: "query", Detail: "In the query of the address."},
 			{Value: "body", Detail: "In the request body."},

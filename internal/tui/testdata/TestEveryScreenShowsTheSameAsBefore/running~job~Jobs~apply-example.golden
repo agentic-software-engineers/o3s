@@ -2,7 +2,7 @@
 ~/o3s
 home / job / apply-example
 
-apply-example
+What do you want to do?
   Runs          plans and applies from main
   Hosts         api.example.com:443
   Credentials   EXAMPLE_TOKEN to api.example.com · key example-age
