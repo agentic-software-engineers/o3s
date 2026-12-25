@@ -28,6 +28,7 @@
     "job": {
       "name": "apply-example",
       "phase": "apply",
+      "project": "github.com/example/app",
       "commit": "0123456789abcdef0123456789abcdef01234567",
       "plan_hash": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
     }

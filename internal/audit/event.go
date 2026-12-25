@@ -180,12 +180,13 @@ type Process struct {
 	UID  string `json:"uid"`
 }
 
-// JobRun is one phase of a host job's run: the run's ID, the job, the phase, the commit it runs at and the plan it
-// applies.
+// JobRun is one phase of a host job's run: the run's ID, the job, the phase, the project and commit it runs at, and
+// the plan it applies.
 type JobRun struct {
 	ID       string `json:"-"`
 	Job      string `json:"name"`
 	Phase    string `json:"phase"`
+	Project  string `json:"project"`
 	Commit   string `json:"commit"`
 	PlanHash string `json:"plan_hash,omitempty"`
 }
@@ -199,6 +200,7 @@ type Approval struct {
 	Namespace   string `json:"namespace,omitempty"`
 	Job         string `json:"job,omitempty"`
 	Step        string `json:"step,omitempty"`
+	Project     string `json:"project,omitempty"`
 	Commit      string `json:"commit,omitempty"`
 	PlanHash    string `json:"plan_hash,omitempty"`
 	For         string `json:"for"`

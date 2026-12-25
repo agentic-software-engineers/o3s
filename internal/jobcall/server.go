@@ -2,6 +2,7 @@ package jobcall
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -59,6 +60,8 @@ type Options struct {
 	RunID func() string
 	// Bounds are the bounds of each call's streams.
 	Bounds Bounds
+	// Stall is how long the cage has to take each frame of the answer, and half a minute where it is zero.
+	Stall time.Duration
 	// Log takes the host's notes on each call.
 	Log *slog.Logger
 }
@@ -69,9 +72,19 @@ const maxAsk = 4096
 // defaultAnswer is how long the user has to answer each step where the options leave it open.
 const defaultAnswer = 15 * time.Minute
 
+// defaultStall is how long the cage has to take each frame where the options leave it open.
+const defaultStall = 30 * time.Second
+
+// queued is how many frames wait for the cage before the log's frames give way.
+const queued = 64
+
 // Server answers the cage's job calls.
 type Server struct {
 	o Options
+	// mu guards running.
+	mu sync.Mutex
+	// running holds each job that runs now, so that each job's state serves one run at a time.
+	running map[string]bool
 }
 
 // New makes a server with the options, filling the ones left empty.
@@ -88,8 +101,12 @@ func New(o Options) *Server {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
+	// Give the cage half a minute per frame where the options leave the time open
+	if o.Stall <= 0 {
+		o.Stall = defaultStall
+	}
 	o.Bounds = o.Bounds.orDefaults()
-	return &Server{o: o}
+	return &Server{o: o, running: map[string]bool{}}
 }
 
 // randomID is a random ID of sixteen hex digits.
@@ -99,11 +116,14 @@ func randomID() string {
 	return hex.EncodeToString(b)
 }
 
-// Handle answers one call on the connection, and closes it at the call's end.
+// Handle answers one call on the connection, and closes it at the call's end. The call ends with the cage: a cage that
+// hangs up or stops reading cancels the job's steps.
 func (s *Server) Handle(ctx context.Context, c net.Conn) {
 	defer c.Close()
-	out := &frames{enc: json.NewEncoder(c)}
-	code, err := s.serve(ctx, bufio.NewReaderSize(c, maxAsk), out)
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	out := sending(c, s.o.Stall, cancel)
+	code, err := s.serve(ctx, bufio.NewReaderSize(c, maxAsk), out, cancel)
 	// Note a call that ended in a failure
 	if err != nil {
 		s.o.Log.Info("job call ended", "err", err, "code", code)
@@ -113,7 +133,7 @@ func (s *Server) Handle(ctx context.Context, c net.Conn) {
 
 // serve reads the ask and the bundle, proves the commit, asks for each step, runs the job, and hands back the job's
 // exit code with the failure that ended it.
-func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames) (int, error) {
+func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames, cancel context.CancelCauseFunc) (int, error) {
 	a, err := readAsk(r)
 	// Hand back an ask that fails to read
 	if err != nil {
@@ -124,6 +144,12 @@ func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames) (int, 
 	if err != nil {
 		return 1, err
 	}
+	release, err := s.hold(j.Name)
+	// Turn away a job that runs already
+	if err != nil {
+		return 1, err
+	}
+	defer release()
 	repo, err := s.project(a.Project)
 	// Hand back a project the workspace lacks
 	if err != nil {
@@ -142,9 +168,33 @@ func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames) (int, 
 	if s.o.Runner == nil {
 		return 1, ErrNoRunner
 	}
+	go watch(r, cancel)
 	log := out.logFor(j, s.o.Bounds.Log)
-	code, err := s.run(ctx, j, src, log, out)
-	return code, errors.Join(err, log.overflow())
+	code, err := s.run(ctx, j, repo, src, log, out)
+	return code, errors.Join(err, context.Cause(ctx), log.overflow())
+}
+
+// hold marks the job as running until the release it hands back, and turns away a job that runs already.
+func (s *Server) hold(name string) (func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// Turn away a second run of the job
+	if s.running[name] {
+		return nil, fmt.Errorf("%w: %s", ErrRunning, name)
+	}
+	s.running[name] = true
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.running, name)
+	}, nil
+}
+
+// watch reads the connection past the bundle, where the cage sends nothing more, and ends the call once the cage
+// hangs up.
+func watch(r io.Reader, cancel context.CancelCauseFunc) {
+	_, _ = io.Copy(io.Discard, r)
+	cancel(ErrHungUp)
 }
 
 // readAsk reads the ask, a line of JSON.
@@ -154,9 +204,11 @@ func readAsk(r *bufio.Reader) (Ask, error) {
 	if err != nil {
 		return Ask{}, fmt.Errorf("read the ask: %w", err)
 	}
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.DisallowUnknownFields()
 	var a Ask
-	// Hand back an ask in another shape
-	if err := json.Unmarshal(line, &a); err != nil {
+	// Hand back an ask in another shape, or with a field outside the ask's own
+	if err := dec.Decode(&a); err != nil {
 		return Ask{}, fmt.Errorf("read the ask: %w", err)
 	}
 	return a, nil
@@ -225,7 +277,7 @@ func (s *Server) source(ctx context.Context, repo project.Repository, j config.J
 
 // run asks for the policy, plans, asks for the plan, and applies, each where the job's policy names it, and hands back
 // the job's exit code with the failure that ended it.
-func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.Writer, out *frames) (int, error) {
+func (s *Server) run(ctx context.Context, j config.Job, repo project.Repository, src job.Source, log io.Writer, out *frames) (int, error) {
 	policy, err := json.Marshal(j)
 	// Hand back a policy that fails to render
 	if err != nil {
@@ -236,7 +288,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 	if err != nil {
 		return 1, err
 	}
-	ask := approval.Job{Name: j.Name, Policy: policy, Commit: src.Commit()}
+	ask := approval.Job{Name: j.Name, Project: repo.Short(), Policy: policy, Commit: src.Commit()}
 	// Ask for the policy before the plan runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePolicy) {
 		ask.Step = approval.StepPolicy
@@ -245,7 +297,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 			return 1, err
 		}
 	}
-	run := audit.JobRun{ID: s.o.RunID(), Job: j.Name, Phase: config.PlanPhase, Commit: src.Commit()}
+	run := audit.JobRun{ID: s.o.RunID(), Job: j.Name, Phase: config.PlanPhase, Project: repo.Short(), Commit: src.Commit()}
 	s.o.Audit.Started(run)
 	plan, err := s.o.Runner(s.o.Audit.Job(run)).Plan(ctx, j, src, log)
 	run.PlanHash = plan.Hash
@@ -301,20 +353,54 @@ func codeOf(err error) int {
 	return 1
 }
 
-// frames writes the host's answer, one frame at a time.
+// frames writes the host's answer to the cage, one frame at a time and each within the stall, so that a cage which
+// stops reading ends the call instead of holding the job.
 type frames struct {
-	mu  sync.Mutex
-	enc *json.Encoder
+	queue chan frame
+	done  chan struct{}
 }
 
-// send writes one frame.
+// sending starts writing frames to the connection, and ends the call with ErrStalled once the cage takes a frame
+// past the stall.
+func sending(c net.Conn, stall time.Duration, cancel context.CancelCauseFunc) *frames {
+	f := &frames{queue: make(chan frame, queued), done: make(chan struct{})}
+	go func() {
+		defer close(f.done)
+		enc := json.NewEncoder(c)
+		var failed error
+		// Write each frame within the stall, and let the rest go once one fails
+		for fr := range f.queue {
+			// Let the frame go once the cage fails to take one
+			if failed != nil {
+				continue
+			}
+			_ = c.SetWriteDeadline(time.Now().Add(stall))
+			// End the call with the cage that failed to take the frame
+			if failed = enc.Encode(fr); failed != nil {
+				cancel(fmt.Errorf("%w: %w", ErrStalled, failed))
+			}
+		}
+	}()
+	return f
+}
+
+// send queues one frame, waiting for room in the queue, which the writer frees within the stall per frame.
 func (f *frames) send(fr frame) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	_ = f.enc.Encode(fr)
+	f.queue <- fr
 }
 
-// end writes the call's end with the exit code and the failure that ended it.
+// offer queues one frame where the queue has room, and reports whether it did.
+func (f *frames) offer(fr frame) bool {
+	// Queue the frame where the queue has room
+	select {
+	case f.queue <- fr:
+		return true
+	default:
+		return false
+	}
+}
+
+// end writes the call's end with the exit code and the failure that ended it, and waits until the writer is done.
 func (f *frames) end(code int, err error) {
 	fr := frame{Exit: &code}
 	// Name the failure that ended the call
@@ -322,6 +408,8 @@ func (f *frames) end(code int, err error) {
 		fr.Error = err.Error()
 	}
 	f.send(fr)
+	close(f.queue)
+	<-f.done
 }
 
 // returns writes each file the job hands back, once all of them together keep to the bound.
@@ -348,41 +436,46 @@ func (f *frames) logFor(j config.Job, bound int64) *logWriter {
 	return &logWriter{f: f, left: bound, bound: bound, kept: slices.Contains(j.Returns, config.ReturnLog)}
 }
 
-// logWriter carries the job's log to the cage up to its bound.
+// logWriter carries the job's log to the cage up to its bound, and keeps the rest on the host once the cage falls
+// behind, so that the job never waits for the cage.
 type logWriter struct {
-	f     *frames
-	mu    sync.Mutex
-	kept  bool
-	left  int64
-	bound int64
-	over  bool
+	f      *frames
+	mu     sync.Mutex
+	kept   bool
+	left   int64
+	bound  int64
+	over   bool
+	behind bool
 }
 
-// Write sends the part of the log within the bound, and notes a log that runs past it.
+// Write sends the part of the log within the bound, and notes a log that runs past it or a cage that falls behind.
 func (w *logWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	// Leave the log on the host where the job keeps it there, or past its bound
-	if !w.kept || w.over {
+	// Leave the log on the host where the job keeps it there, past its bound, or past a cage that fell behind
+	if !w.kept || w.over || w.behind {
 		return len(p), nil
 	}
 	part := p[:min(int64(len(p)), w.left)]
 	w.left -= int64(len(part))
 	w.over = len(part) < len(p)
-	// Send the part within the bound
+	// Send the part within the bound, while the cage keeps up
 	if len(part) > 0 {
-		w.f.send(frame{Log: string(part)})
+		w.behind = !w.f.offer(frame{Log: string(part)})
 	}
 	return len(p), nil
 }
 
-// overflow names a log that ran past its bound.
+// overflow names a log that ran past its bound or that the cage fell behind on.
 func (w *logWriter) overflow() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	// Name the bound the log passed
-	if w.over {
+	// Name the way the log stopped
+	switch {
+	case w.over:
 		return bounded(ErrLogTooLarge, w.bound)
+	case w.behind:
+		return fmt.Errorf("%w: the rest of the log stays on the host", ErrStalled)
 	}
 	return nil
 }

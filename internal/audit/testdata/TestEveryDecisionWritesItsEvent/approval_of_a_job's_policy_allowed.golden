@@ -34,6 +34,7 @@
       "kind": "job",
       "job": "apply-example",
       "step": "policy",
+      "project": "github.com/example/app",
       "commit": "0123456789abcdef0123456789abcdef01234567",
       "for": "1h0m0s"
     }

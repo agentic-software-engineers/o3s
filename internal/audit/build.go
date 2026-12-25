@@ -83,7 +83,8 @@ var sides = map[config.Phase]side{
 // jobSource leads the name a job asks by, before the job's own name.
 const jobSource = "job "
 
-// jobSide is the side of a job's phase: the job asks by its name, through a proxy and DNS of its own.
+// jobSide is the side of a job's phase: the job asks by its name, through a proxy and DNS of its own that answer on the
+// proxy and dns sockets of the job's own folder.
 func jobSide(run JobRun) side {
 	return side{phase: run.Phase, source: jobSource + run.Job, proxy: relay.Proxy, dns: relay.DNS}
 }
@@ -249,7 +250,7 @@ func approved(e approval.Entry) *Approval {
 	if w := e.Window; w != nil {
 		a.Key, a.Destination, a.Namespace = w.Key, w.Destination, w.Namespace
 	} else if j := e.Job; j != nil {
-		a.Job, a.Step, a.Commit, a.PlanHash = j.Name, string(j.Step), j.Commit, j.PlanHash
+		a.Job, a.Step, a.Project, a.Commit, a.PlanHash = j.Name, string(j.Step), j.Project, j.Commit, j.PlanHash
 	}
 	return a
 }

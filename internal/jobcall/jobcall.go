@@ -89,6 +89,12 @@ var (
 	ErrReturnsTooLarge = errors.New("the returns pass their bound")
 	// ErrLogTooLarge marks a log past its bound, the rest of which stays on the host.
 	ErrLogTooLarge = errors.New("the log passes its bound, and the rest stays on the host")
+	// ErrRunning marks a call for a job that runs already, each job running once at a time.
+	ErrRunning = errors.New("the job runs already")
+	// ErrHungUp marks a cage that ended the call while the job ran.
+	ErrHungUp = errors.New("the cage ended the call")
+	// ErrStalled marks a cage that read the host's answer too slowly, the rest of which stays on the host.
+	ErrStalled = errors.New("the cage reads the answer too slowly")
 	// ErrNoRunner marks a home whose machine runs no host jobs.
 	ErrNoRunner = errors.New("this home runs no host jobs")
 )

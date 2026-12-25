@@ -68,6 +68,8 @@ type Job struct {
 	Name string `json:"name"`
 	// Step is the part of the run the approval opens.
 	Step Step `json:"step"`
+	// Project is the project the job runs in, by its host, owner and name.
+	Project string `json:"project"`
 	// Policy is the job's whole policy as the home's settings hold it.
 	Policy json.RawMessage `json:"policy,omitempty"`
 	// Commit is the full commit ID the job runs from.
@@ -114,9 +116,9 @@ func (r Request) Validate() error {
 		}
 	default:
 		j := r.Job
-		// Require a job's name and commit
-		if j.Name == "" || j.Commit == "" {
-			return fmt.Errorf("%w: a job names its policy and commit", ErrInvalid)
+		// Require a job's name, project and commit
+		if j.Name == "" || j.Project == "" || j.Commit == "" {
+			return fmt.Errorf("%w: a job names its policy, project and commit", ErrInvalid)
 		}
 		// Require a plan hash on the plan step alone
 		switch j.Step {

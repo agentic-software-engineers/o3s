@@ -3,7 +3,7 @@
 home / approval / 2
 
 apply-example plan at 0123456789ab
-  Job         apply-example
+  Project     github.com/example/app
   Commit      0123456789abcdef0123456789abcdef01234567
   Plan hash   sha256:4444444444444444444444444444444444444444444444444444444444…
   For         10 minutes
