@@ -15,12 +15,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
-	"github.com/agentic-software-engineers/o3s/internal/homes"
-	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
 // A command the menu runs inside the process changes the home it runs in, as the binary's process does.
@@ -69,10 +69,12 @@ func TestMenuRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	}
 }
 
-// The menu opens on a machine whose state holds nothing of the home yet and makes none of the home's folders, as
+// The menu opens on a home whose host process never ran and leaves the state and runtime folders as they stand, as
 // reading the home writes nothing.
 func TestMenuOpensWithoutMakingTheHomesFolders(t *testing.T) {
 	aHome(t)
+	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
+	before := folders(t, os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_RUNTIME_DIR"))
 	in, typed := io.Pipe()
 	out := &shows{text: "firewall", shown: make(chan struct{})}
 	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
@@ -87,11 +89,32 @@ func TestMenuOpensWithoutMakingTheHomesFolders(t *testing.T) {
 
 	err := cli.Menu(t.Context(), cli.Page{Options: options})
 
-	_, statErr := os.Stat(paths.Home(homes.Default))
-	// Require a clean leave from the main menu with the home's state folder unmade
-	if err != nil || !out.has() || !errors.Is(statErr, fs.ErrNotExist) {
-		t.Errorf("Menu() = %v, main menu shown %v, state folder %v, want a clean leave and no folder made", err, out.has(), statErr)
+	after := folders(t, os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_RUNTIME_DIR"))
+	// Require a clean leave from the main menu with every folder as it stood
+	if diff := cmp.Diff(before, after); err != nil || !out.has() || diff != "" {
+		t.Errorf("Menu() = %v, main menu shown %v, folders (-before +after):\n%s\nwant a clean leave and the folders as they stood", err, out.has(), diff)
 	}
+}
+
+// folders lists every folder below the roots.
+func folders(t *testing.T, roots ...string) []string {
+	t.Helper()
+	var all []string
+	// Walk each root
+	for _, root := range roots {
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error { //nolint:gosec // the test walks the folders it made
+			// Name each folder the walk reaches
+			if err == nil && d.IsDir() {
+				all = append(all, path)
+			}
+			return err
+		})
+		// Stop when a root fails to walk
+		if err != nil {
+			t.Fatalf("Setup: WalkDir(%s) = %v", root, err)
+		}
+	}
+	return all
 }
 
 // markRow matches a row of the wordmark, a run of braille cells.
