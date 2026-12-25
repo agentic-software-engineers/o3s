@@ -247,6 +247,10 @@ const (
 	PrefixedToken = "ex-tok01-Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_"
 	// TokenPrefix is the kind PrefixedToken's first segments name.
 	TokenPrefix = "ex-tok01-"
+	// RandomToken is a token whose first segment is random, with letters after its digits.
+	RandomToken = "f47ac10b-Q2xZr8LmVt3NpKw7YdHs5JcBf"
+	// LongSegmentToken is a token whose first segment runs longer than a kind's name.
+	LongSegmentToken = "abcdefghijkl-0123456789abcdef0123456789abcdef"
 	// SignIn is a sign-in whose tokens the proxy keeps on the host.
 	SignIn = "EXAMPLE_SIGNIN"
 	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
@@ -635,6 +639,8 @@ func Env() map[string]string {
 		"KEY_FIELD":                  KeyField,
 		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
 		"TOKEN_PREFIX":               TokenPrefix,
+		"RANDOM_TOKEN":               RandomToken,
+		"LONG_SEGMENT_TOKEN":         LongSegmentToken,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,

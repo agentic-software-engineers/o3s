@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -37,19 +38,43 @@ const inference = `{"api_key":"` + fixture.TokenValue + `","content":[{"type":"t
 // minted is the answer of the endpoint that mints a key, the key in the declared field beside fields of its own.
 const minted = `{"` + fixture.KeyField + `":"` + fixture.TokenValue + `","name":"` + fixture.Feature + `","data":{"` + fixture.KeyField + `":"` + fixture.ExchangedToken + `"}}`
 
+// exchangePath is a path on the token endpoint's host other than the endpoint itself.
+const exchangePath = "/oauth/session"
+
+// tokenExchange is the grant type of a request that trades a token for another, as RFC 8693 section 2.1 names it.
+const tokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
+
+// canned is an answer a test sets for a path: its media type, none where it is empty, and its body.
+type canned struct {
+	media string
+	body  string
+}
+
 // authorizer is a token endpoint that hands out the fixture's tokens for a code, and new ones for its refresh token,
-// counting the refreshes it answers.
+// counting the refreshes it answers. A path the test sets an answer for gets that answer.
 type authorizer struct {
 	life      int
+	answers   map[string]canned
 	refreshes atomic.Int32
 	reject    atomic.Bool
 }
 
 // serve answers the token endpoint, and every other path with its status alone.
 func (a *authorizer) serve(w http.ResponseWriter, r *http.Request) {
+	at := strings.TrimSuffix(strings.ToLower(path.Clean(r.URL.Path)), "/")
+	// Answer a path the test sets an answer for with that answer
+	if c, ok := a.answers[at]; ok {
+		w.Header()["Content-Type"] = nil
+		// Name the media type the test sets
+		if c.media != "" {
+			w.Header().Set("Content-Type", c.media)
+		}
+		_, _ = io.WriteString(w, c.body)
+		return
+	}
 	// Answer the API and the key endpoint with their own answers, and every other path but the token endpoint with its
 	// status alone
-	switch r.URL.Path {
+	switch at {
 	case apiPath:
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, inference)
@@ -88,18 +113,19 @@ type signedIn struct {
 	grant string
 }
 
-// signInSetup is what a test's sign-in runs under.
+// signInSetup is what a test's sign-in runs under, with the answers it sets for paths of the host.
 type signInSetup struct {
 	life        int
 	passthrough bool
 	unbound     bool
 	methods     []string
+	answers     map[string]canned
 }
 
 // signingIn starts a proxy for the setup with a token endpoint behind it.
 func signingIn(t *testing.T, setup signInSetup) signedIn {
 	t.Helper()
-	a := &authorizer{life: setup.life}
+	a := &authorizer{life: setup.life, answers: setup.answers}
 	s, got := recording(t, a.serve)
 	ca, roots := certtest.CA(t)
 	upstreamRoots := x509.NewCertPool()
@@ -195,7 +221,7 @@ func TestProxySwapsASignInsStandInIntoItsHeader(t *testing.T) {
 	}
 }
 
-// The cage's own refresh is answered on the host with the stand-ins it holds, and the token endpoint never hears of it.
+// The cage's own refresh is answered on the host with fresh stand-ins, and the token endpoint never hears of it.
 func TestProxyAnswersTheCagesRefreshItself(t *testing.T) {
 	s := signingIn(t, signInSetup{life: 3600})
 	answer := s.signIn(t)
@@ -205,9 +231,10 @@ func TestProxyAnswersTheCagesRefreshItself(t *testing.T) {
 
 	var got map[string]any
 	_ = json.Unmarshal([]byte(body), &got)
-	// Require the same stand-ins and no refresh upstream
-	if status != http.StatusOK || got["access_token"] != answer["access_token"] || got["refresh_token"] != answer["refresh_token"] || s.auth.refreshes.Load() != 0 {
-		t.Errorf("refresh = %d %s with %d refreshes upstream, want the stand-ins the cage holds", status, body, s.auth.refreshes.Load())
+	access, _ := got["access_token"].(string)
+	// Require fresh stand-ins and no refresh upstream
+	if status != http.StatusOK || !standin.Is(access) || access == answer["access_token"] || got["refresh_token"] == answer["refresh_token"] || s.auth.refreshes.Load() != 0 {
+		t.Errorf("refresh = %d %s with %d refreshes upstream, want fresh stand-ins", status, body, s.auth.refreshes.Load())
 	}
 }
 
@@ -362,5 +389,134 @@ func TestProxyStandsInForTheKeyADeclaredEndpointMints(t *testing.T) {
 	if got := first(t, s.got).Header.Get("Authorization"); status != http.StatusOK || !standin.Is(key) || m["name"] != fixture.Feature ||
 		m["data"].(map[string]any)[fixture.KeyField] != fixture.ExchangedToken || got != "Bearer "+fixture.TokenValue {
 		t.Errorf("mint = %d %s, then host read %q", status, body, got)
+	}
+}
+
+// A success of a sign-in's endpoint that the grants cannot take reaches the cage as a 502, never as the host sent it.
+func TestProxyTurnsAwayASignInsAnswerItCannotTake(t *testing.T) {
+	tokens := `{"access_token":"` + fixture.SignedToken + `","refresh_token":"` + fixture.PrefixedToken + `"}`
+	tests := map[string]struct {
+		path   string
+		answer canned
+	}{
+		"in plain text":           {fixture.EndpointPath, canned{"text/plain", tokens}},
+		"without a media type":    {fixture.EndpointPath, canned{"", tokens}},
+		"as text/json":            {fixture.EndpointPath, canned{"text/json", tokens}},
+		"without an access token": {fixture.EndpointPath, canned{"application/json", `{"refresh_token":"` + fixture.PrefixedToken + `"}`}},
+		"a key without its field": {fixture.KeyPath, canned{"application/json", `{"name":"` + fixture.Feature + `","key":"` + fixture.TokenValue + `"}`}},
+	}
+	// Answer every way in a proxy of its own
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := signingIn(t, signInSetup{life: 3600, answers: map[string]canned{tt.path: tt.answer}})
+			header, sent := formHeader(), url.Values{"grant_type": {"authorization_code"}, "code": {"code"}}.Encode()
+			// Mint the key for the grant's own stand-in
+			if tt.path == fixture.KeyPath {
+				header, sent = bearerOf(s.signIn(t)["access_token"].(string)), ""
+			}
+
+			status, _, body := send(t, s.client, http.MethodPost, hostURL(tt.path), header, sent)
+
+			// Require a 502 that holds no token of the host's answer
+			if status != http.StatusBadGateway || strings.Contains(body, fixture.SignedToken) || strings.Contains(body, fixture.PrefixedToken) || strings.Contains(body, fixture.TokenValue) {
+				t.Errorf("POST %s = %d %q, want %d", tt.path, status, body, http.StatusBadGateway)
+			}
+		})
+	}
+}
+
+// The token endpoint takes its code exchange in every spelling of its path, so its answer still reaches the cage
+// with stand-ins.
+func TestProxyKnowsTheTokenEndpointInEverySpelling(t *testing.T) {
+	// Exchange the code at each spelling in a proxy of its own
+	for _, spelled := range []string{fixture.EndpointPath + "/", strings.ToUpper(fixture.EndpointPath), "/oauth//token", "/oauth/x/../token"} {
+		t.Run(spelled, func(t *testing.T) {
+			s := signingIn(t, signInSetup{life: 3600})
+			form := url.Values{"grant_type": {"authorization_code"}, "code": {"code"}, "client_id": {fixture.Feature}}
+
+			status, _, body := send(t, s.client, http.MethodPost, hostURL(spelled), formHeader(), form.Encode())
+
+			// Require stand-ins alone
+			if status != http.StatusOK || strings.Contains(body, fixture.SignedToken) || strings.Contains(body, fixture.PrefixedToken) {
+				t.Errorf("POST %s = %d %s, want stand-ins", spelled, status, body)
+			}
+		})
+	}
+}
+
+// Any other success of the token endpoint's host that carries a grant's tokens at its top reaches the cage as a 502.
+func TestProxyTurnsAwayAGrantOffTheTokenEndpoint(t *testing.T) {
+	tests := map[string]canned{
+		"as JSON":       {"application/json", `{"access_token":"` + fixture.SignedToken + `"}`},
+		"as a form":     {"application/x-www-form-urlencoded", "refresh_token=" + fixture.PrefixedToken},
+		"in plain text": {"text/plain", `{"id_token":"` + fixture.SignedToken + `"}`},
+	}
+	// Answer every way in a proxy of its own
+	for name, answer := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := signingIn(t, signInSetup{life: 3600, answers: map[string]canned{exchangePath: answer}})
+
+			status, _, body := send(t, s.client, http.MethodPost, hostURL(exchangePath), formHeader(), "")
+
+			// Require a 502 that holds no token
+			if status != http.StatusBadGateway || strings.Contains(body, fixture.SignedToken) || strings.Contains(body, fixture.PrefixedToken) {
+				t.Errorf("POST %s = %d %q, want %d", exchangePath, status, body, http.StatusBadGateway)
+			}
+		})
+	}
+}
+
+// A token exchange hands the endpoint the real token in the field that trades it, as RFC 8693 names it.
+func TestProxyTradesAStandInInATokenExchange(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 3600})
+	access := s.signIn(t)["access_token"].(string)
+	form := url.Values{"grant_type": {tokenExchange}, "subject_token": {access}, "client_id": {fixture.Feature}}
+
+	status, _, _ := send(t, s.client, http.MethodPost, hostURL(fixture.EndpointPath), formHeader(), form.Encode())
+
+	// Require the real token in the field that trades it
+	if got, _ := url.ParseQuery(first(t, s.got).Body); status != http.StatusOK || got.Get("subject_token") != fixture.SignedToken {
+		t.Errorf("POST = %d, endpoint read %v", status, got)
+	}
+}
+
+// A stand-in in any other field of a request to the token endpoint is turned away with a 403, and the endpoint never
+// hears of it, so no answer can echo the real token back.
+func TestProxyTurnsAwayAStandInOutsideATokenExchange(t *testing.T) {
+	tests := map[string]func(access string) url.Values{
+		"as the code": func(access string) url.Values {
+			return url.Values{"grant_type": {"authorization_code"}, "code": {access}}
+		},
+		"beside the subject token": func(access string) url.Values {
+			return url.Values{"grant_type": {tokenExchange}, "subject_token": {access}, "scope": {access}}
+		},
+	}
+	// Send every request in a proxy of its own
+	for name, form := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := signingIn(t, signInSetup{life: 3600})
+			access := s.signIn(t)["access_token"].(string)
+
+			status, _, body := send(t, s.client, http.MethodPost, hostURL(fixture.EndpointPath), formHeader(), form(access).Encode())
+
+			// Require a 403 that names the sign-in and nothing upstream
+			if status != http.StatusForbidden || !strings.Contains(body, fixture.SignIn) || len(s.got) != 0 {
+				t.Errorf("POST = %d %q with %d requests upstream, want %d", status, body, len(s.got), http.StatusForbidden)
+			}
+		})
+	}
+}
+
+// The host that serves a sign-in's token endpoint never hands the cage the sign-in's real tokens, even where it binds
+// no sign-in.
+func TestProxyMasksASignInsTokensOnItsEndpointsHost(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 3600, unbound: true, answers: map[string]canned{exchangePath: {"text/plain", "signed in as " + fixture.SignedToken}}})
+	_ = s.signIn(t)
+
+	status, _, body := send(t, s.client, http.MethodGet, hostURL(exchangePath), nil, "")
+
+	// Require the answer without the real token
+	if status != http.StatusOK || strings.Contains(body, fixture.SignedToken) {
+		t.Errorf("GET = %d %q, want the token masked", status, body)
 	}
 }

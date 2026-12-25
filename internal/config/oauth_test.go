@@ -185,9 +185,9 @@ func TestSetPassthroughTurnsAwayANameWithoutASignIn(t *testing.T) {
 	}
 }
 
-// A host's binding of a sign-in places its tokens in a header alone, so the body, the query and a client certificate
-// are turned away with the sign-in named.
-func TestAllowHoldsASignInsBindingToTheHeader(t *testing.T) {
+// A host's binding of a sign-in places its tokens in a header alone, so settings that bind it in the body, the query
+// or a client certificate fail to save, with the sign-in named and the file as it was.
+func TestSaveHoldsASignInsBindingToTheHeader(t *testing.T) {
 	sites := map[string]struct {
 		inject []string
 		ok     bool
@@ -203,33 +203,90 @@ func TestAllowHoldsASignInsBindingToTheHeader(t *testing.T) {
 	// Bind the sign-in in every way
 	for name, s := range sites {
 		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
 			var c config.Config
 			_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint})
+			_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: s.inject}}})
 
-			_, err := c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: s.inject}}})
+			err := c.Save(home)
 
-			// Require a header taken, and any other site turned away as invalid with the sign-in named
-			if s.ok && err != nil || !s.ok && (!errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), fixture.SignIn)) {
-				t.Errorf("Allow(%v) = %v, want ok %v", s.inject, err, s.ok)
+			_, statErr := os.Stat(filepath.Join(home, config.File))
+			// Require a header saved, and any other site turned away as invalid with the sign-in named and nothing written
+			if s.ok && err != nil || !s.ok && (!errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), fixture.SignIn) || statErr == nil) {
+				t.Errorf("Save(%v) = %v, want ok %v", s.inject, err, s.ok)
 			}
 		})
 	}
 }
 
-// A feature's host that binds a sign-in outside the header is turned away, whichever of the two lands first.
-func TestFeaturesHoldASignInsBindingToTheHeader(t *testing.T) {
+// A feature's host that binds a sign-in outside the header fails to save, whichever of the two lands first.
+func TestSaveHoldsAFeaturesSignInToTheHeader(t *testing.T) {
 	signIn := config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint}
-	host := config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{config.BodySite}}}}
+	host := config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{config.BodySite}}}}
 	var signInFirst, hostFirst config.Config
 	_ = signInFirst.NeedOAuth(fixture.Feature, signIn)
+	_ = signInFirst.Need(fixture.Feature, host)
 	_ = hostFirst.Need(fixture.Feature, host)
+	_ = hostFirst.NeedOAuth(fixture.Feature, signIn)
 
-	afterSignIn := signInFirst.Need(fixture.Feature, host)
-	afterHost := hostFirst.NeedOAuth(fixture.Feature, signIn)
+	afterSignIn := signInFirst.Save(t.TempDir())
+	afterHost := hostFirst.Save(t.TempDir())
 
 	// Require both orders turned away as invalid
 	if !errors.Is(afterSignIn, config.ErrInvalid) || !errors.Is(afterHost, config.ErrInvalid) {
-		t.Errorf("Need() = %v, NeedOAuth() = %v, want ErrInvalid from both", afterSignIn, afterHost)
+		t.Errorf("Save() = %v and %v, want ErrInvalid from both", afterSignIn, afterHost)
+	}
+}
+
+// Taking a host off leaves no settings behind that the next load refuses, as the save holds the settings that remain
+// to every rule.
+func TestSaveTurnsAwaySettingsTheLoadRefuses(t *testing.T) {
+	home := t.TempDir()
+	var c config.Config
+	_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}})
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn}}})
+	_ = c.Save(home)
+	before, _ := os.ReadFile(filepath.Join(home, config.File))
+	_, _ = c.Remove(fixture.Host)
+
+	err := c.Save(home)
+
+	after, _ := os.ReadFile(filepath.Join(home, config.File))
+	_, loadErr := config.Load(home)
+	// Require the save turned away, naming the key endpoint, and the file as it was and still loading
+	if err == nil || !strings.Contains(err.Error(), fixture.KeyEndpoint) || string(after) != string(before) || loadErr != nil {
+		t.Errorf("Save() = %v, then Load() = %v", err, loadErr)
+	}
+}
+
+// A feature may change the sign-in it needs alone, and one that needs a sign-in another feature needs too is turned
+// away where its endpoints or its stand-ins differ.
+func TestNeedOAuthTurnsAwayASignInThatDiffersFromAnothers(t *testing.T) {
+	keys := []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}
+	tests := map[string]struct {
+		by   string
+		o    config.OAuth
+		want error
+	}{
+		"the same feature, other keys": {fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint}, nil},
+		"another feature, alike":       {fixture.OtherFeature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: keys}, nil},
+		"another feature, no keys":     {fixture.OtherFeature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint}, config.ErrInvalid},
+		"another feature, no revoke":   {fixture.OtherFeature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Keys: keys}, config.ErrInvalid},
+		"another feature, checking":    {fixture.OtherFeature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: keys, Standins: new(false)}, config.ErrInvalid},
+	}
+	// Need the sign-in in every way after the feature that needs it first
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			var c config.Config
+			_ = c.NeedOAuth(fixture.Feature, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: keys})
+
+			err := c.NeedOAuth(tt.by, tt.o)
+
+			// Require the sign-in taken or turned away as invalid
+			if !errors.Is(err, tt.want) {
+				t.Errorf("NeedOAuth() = %v, want %v", err, tt.want)
+			}
+		})
 	}
 }
 
@@ -275,6 +332,7 @@ func TestLoadTurnsAwayAKeyEndpointOnAHostWithoutTheSignIn(t *testing.T) {
 		"binding another secret": fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.Secret),
 		"binding it elsewhere":   fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"run": ["user"]}}`, fixture.OtherHost, fixture.Port, fixture.SignIn),
 		"binding it in a build":  fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"build": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn),
+		"binding it off 443":     fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.OtherPort, fixture.SignIn),
 	}
 	// Load the sign-in beside every host that leaves its key endpoint unbound
 	for name, host := range hosts {

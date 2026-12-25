@@ -39,6 +39,26 @@ func TestAShapedStandInKeepsATokensPrefixAndLength(t *testing.T) {
 	}
 }
 
+// A token whose first segment reads as random, or runs past a kind's short name, keeps none of it in its stand-in.
+func TestAShapedStandInKeepsNoRandomSegmentAsAKind(t *testing.T) {
+	tests := map[string]string{
+		"letters after digits": fixture.RandomToken,
+		"a long segment":       fixture.LongSegmentToken,
+	}
+	// Shape a stand-in for every token
+	for name, token := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := standin.Shaped(token)
+
+			first, _, _ := strings.Cut(token, "-")
+			// Require a plain stand-in that keeps nothing of the token
+			if err != nil || !strings.HasPrefix(got, "o3s-") || strings.Contains(got, first) || !standin.Is(got) {
+				t.Errorf("Shaped(%q) = %q, %v, want a plain stand-in", token, got, err)
+			}
+		})
+	}
+}
+
 // A token without a kind in front takes a plain stand-in, grown to the token's length.
 func TestAShapedStandInOfAPlainTokenReachesItsLength(t *testing.T) {
 	token := strings.Repeat("Zq9", 40)

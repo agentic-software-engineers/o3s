@@ -1,10 +1,12 @@
 package grants_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -109,7 +111,7 @@ func TestGrantWritesAFileTheNextProcessReads(t *testing.T) {
 		t.Fatalf("Open() = %v", err)
 	}
 	info, _ := os.Stat(path)
-	got, err := again.Resolve(fixture.SignIn, access, nil)
+	got, err := again.Resolve(t.Context(), fixture.SignIn, access, nil)
 	// Require the owner alone to read the file, and the token back from it
 	if info.Mode().Perm() != 0o600 || err != nil || got != fixture.SignedToken {
 		t.Errorf("file mode %v, Resolve() = %q, %v", info.Mode().Perm(), got, err)
@@ -122,7 +124,7 @@ func TestResolveRefreshesADueTokenOnceForEveryRequest(t *testing.T) {
 	access, _ := aGrant(t, k)
 	c.move(time.Hour)
 	var calls atomic.Int32
-	upstream := func(grants.Exchange, string) (grants.Answer, error) {
+	upstream := func(context.Context, grants.Exchange, string) (grants.Answer, error) {
 		calls.Add(1)
 		time.Sleep(10 * time.Millisecond)
 		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
@@ -132,7 +134,7 @@ func TestResolveRefreshesADueTokenOnceForEveryRequest(t *testing.T) {
 	got := make([]string, 8)
 	// Ask for the token from many requests at once
 	for i := range got {
-		wg.Go(func() { got[i], _ = k.Resolve(fixture.SignIn, access, upstream) })
+		wg.Go(func() { got[i], _ = k.Resolve(t.Context(), fixture.SignIn, access, upstream) })
 	}
 	wg.Wait()
 
@@ -150,7 +152,7 @@ func TestResolveRefreshesWithTheRealRefreshToken(t *testing.T) {
 	var asked grants.Exchange
 	var sent string
 
-	_, err := k.Resolve(fixture.SignIn, access, func(ex grants.Exchange, refresh string) (grants.Answer, error) {
+	_, err := k.Resolve(t.Context(), fixture.SignIn, access, func(_ context.Context, ex grants.Exchange, refresh string) (grants.Answer, error) {
 		asked, sent = ex, refresh
 		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	})
@@ -167,7 +169,7 @@ func TestResolveWritesTheRotationBeforeTheTokenGoesOut(t *testing.T) {
 	access, _ := aGrant(t, k)
 	c.move(time.Hour)
 
-	_, err := k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
+	_, err := k.Resolve(t.Context(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
 		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	})
 
@@ -184,7 +186,7 @@ func TestResolveRefreshesATokenPastItsEnd(t *testing.T) {
 	access, _ := aGrant(t, k)
 	c.move(30 * 24 * time.Hour)
 
-	got, err := k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
+	got, err := k.Resolve(t.Context(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
 		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
 	})
 
@@ -199,11 +201,11 @@ func TestResolveEndsAGrantWhoseRefreshIsTurnedAway(t *testing.T) {
 	k, c, path := aKeep(t)
 	access, _ := aGrant(t, k)
 	c.move(time.Hour)
-	_, _ = k.Resolve(fixture.SignIn, access, func(grants.Exchange, string) (grants.Answer, error) {
+	_, _ = k.Resolve(t.Context(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
 		return grants.Answer{}, grants.ErrRejected
 	})
 
-	_, err := k.Resolve(fixture.SignIn, access, nil)
+	_, err := k.Resolve(t.Context(), fixture.SignIn, access, nil)
 
 	// Require the grant ended and the sign-in out
 	if !errors.Is(err, grants.ErrEnded) || grants.SignedIn(path, fixture.SignIn, c.now()) {
@@ -225,7 +227,7 @@ func TestResolveTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 	// Resolve every stand-in
 	for label, tt := range tests {
 		t.Run(label, func(t *testing.T) {
-			_, err := k.Resolve(tt.name, tt.standIn, nil)
+			_, err := k.Resolve(t.Context(), tt.name, tt.standIn, nil)
 
 			// Require the stand-in turned away for its reason
 			if !errors.Is(err, tt.want) {
@@ -235,17 +237,167 @@ func TestResolveTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 	}
 }
 
-// The cage's own refresh gets the grant's latest answer back with the stand-ins it holds and their long life.
-func TestReplayHandsBackTheCurrentStandIns(t *testing.T) {
+// The cage's own refresh gets the grant's latest answer back with fresh stand-ins and their long life, and the
+// stand-ins it held before still resolve for the requests under way.
+func TestReplayHandsTheCageFreshStandIns(t *testing.T) {
 	k, _, _ := aKeep(t)
 	access, refresh := aGrant(t, k)
 
 	out, ok, err := k.Replay(fixture.SignIn, refresh)
 
 	m := fields(t, out.Body)
-	// Require the stand-ins the cage holds and the long life
-	if !ok || err != nil || m["access_token"] != access || m["refresh_token"] != refresh || m["expires_in"] != grants.FarLife.Seconds() {
-		t.Errorf("Replay() = %s, %v, %v", out, ok, err)
+	earlier, resolveErr := k.Resolve(t.Context(), fixture.SignIn, access, nil)
+	// Require fresh stand-ins, the long life, and the earlier access stand-in still good
+	if !ok || err != nil || !standin.Is(m["access_token"].(string)) || m["access_token"] == access || m["refresh_token"] == refresh ||
+		m["expires_in"] != grants.FarLife.Seconds() || resolveErr != nil || earlier != fixture.SignedToken {
+		t.Errorf("Replay() = %s, %v, %v, then Resolve() = %q, %v", out.Body, ok, err, earlier, resolveErr)
+	}
+}
+
+// Every refresh from the cage keeps the stand-ins of the one before alone, so the stand-ins a grant holds stay few.
+func TestReplayLetsGoOfStandInsTwoRefreshesOld(t *testing.T) {
+	k, _, path := aKeep(t)
+	access, refresh := aGrant(t, k)
+	out, _, _ := k.Replay(fixture.SignIn, refresh)
+
+	_, _, err := k.Replay(fixture.SignIn, fields(t, out.Body)["refresh_token"].(string))
+
+	_, resolveErr := k.Resolve(t.Context(), fixture.SignIn, access, nil)
+	// Require the first stand-ins gone and two refreshes' worth held
+	if err != nil || !errors.Is(resolveErr, grants.ErrUnknown) || held(t, path) != 4 {
+		t.Errorf("Replay() = %v, then Resolve(first) = %v with %d stand-ins held", err, resolveErr, held(t, path))
+	}
+}
+
+// held counts the stand-ins the grants in the file issued.
+func held(t *testing.T, path string) int {
+	t.Helper()
+	data, _ := os.ReadFile(path)
+	var s struct {
+		Grants []struct {
+			StandIns map[string]string `json:"standIns"`
+		} `json:"grants"`
+	}
+	// Stop when the file reads as no grants
+	if err := json.Unmarshal(data, &s); err != nil {
+		t.Fatalf("grants file %s: %v", data, err)
+	}
+	n := 0
+	// Count the stand-ins of every grant
+	for _, g := range s.Grants {
+		n += len(g.StandIns)
+	}
+	return n
+}
+
+// A refresh the host makes itself keeps the stand-ins the cage holds, which now stand in for the new tokens.
+func TestResolveKeepsTheStandInsThroughARefresh(t *testing.T) {
+	k, c, path := aKeep(t)
+	access, _ := aGrant(t, k)
+	c.move(time.Hour)
+
+	got, err := k.Resolve(t.Context(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
+		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
+	})
+
+	// Require the new token behind the same stand-in, and no stand-in added
+	if err != nil || got != fixture.ExchangedToken || held(t, path) != 2 {
+		t.Errorf("Resolve() = %q, %v with %d stand-ins held", got, err, held(t, path))
+	}
+}
+
+// A refresh whose answer lacks an access token fails, and the grant keeps the token it held.
+func TestResolveTurnsAwayARefreshWithoutAnAccessToken(t *testing.T) {
+	k, c, _ := aKeep(t)
+	access, _ := aGrant(t, k)
+	c.move(time.Hour)
+
+	_, err := k.Resolve(t.Context(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
+		return anAnswer("", fixture.RefreshToken), nil
+	})
+
+	// Require the answer turned away and the real refresh token kept
+	if !errors.Is(err, grants.ErrMissing) || !slices.Contains(k.Tokens(fixture.SignIn), fixture.PrefixedToken) {
+		t.Errorf("Resolve() = %v, tokens %v", err, k.Tokens(fixture.SignIn))
+	}
+}
+
+// A request that waits for another request's refresh stops once its own context ends.
+func TestResolveWaitsForARefreshNoLongerThanItsRequest(t *testing.T) {
+	k, c, _ := aKeep(t)
+	access, _ := aGrant(t, k)
+	c.move(time.Hour)
+	started, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_, _ = k.Resolve(context.Background(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
+			close(started)
+			<-release
+			return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
+		})
+	}()
+	<-started
+	defer close(release)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+
+	_, err := k.Resolve(ctx, fixture.SignIn, access, nil)
+
+	// Require the waiting request to end with its context
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Resolve() = %v, want %v", err, context.DeadlineExceeded)
+	}
+}
+
+// A refresh hands the endpoint the request's context, so the request's end bounds the refresh too.
+func TestResolveRefreshesWithinTheRequestsContext(t *testing.T) {
+	k, c, _ := aKeep(t)
+	access, _ := aGrant(t, k)
+	c.move(time.Hour)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	var bounded bool
+
+	_, err := k.Resolve(ctx, fixture.SignIn, access, func(ctx context.Context, _ grants.Exchange, _ string) (grants.Answer, error) {
+		_, bounded = ctx.Deadline()
+		return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
+	})
+
+	// Require the refresh bounded by the request's end
+	if err != nil || !bounded {
+		t.Errorf("Resolve() = %v, refresh bounded %v", err, bounded)
+	}
+}
+
+// A change whose file fails to write leaves the grants as they were, so no token goes out that the file lacks.
+func TestAFailedWriteLeavesTheGrantsAsTheyWere(t *testing.T) {
+	tests := map[string]func(k *grants.Keep, c *clock, access string) error{
+		"a key": func(k *grants.Keep, _ *clock, access string) error {
+			_, err := k.Keys(access, fixture.KeyField, grants.Answer{Media: "application/json", Body: []byte(`{"` + fixture.KeyField + `":"` + fixture.ExchangedToken + `"}`)})
+			return err
+		},
+		"a refresh": func(k *grants.Keep, c *clock, access string) error {
+			c.move(time.Hour)
+			_, err := k.Resolve(context.Background(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) {
+				return anAnswer(fixture.ExchangedToken, fixture.RefreshToken), nil
+			})
+			return err
+		},
+	}
+	// Fail each change on a file that cannot be written
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			k, c, path := aKeep(t)
+			access, _ := aGrant(t, k)
+			_ = os.Remove(path)
+			_ = os.Mkdir(path, 0o700)
+
+			err := change(k, c, access)
+
+			// Require the change failed and its token nowhere in the grants
+			if err == nil || slices.Contains(k.Tokens(fixture.SignIn), fixture.ExchangedToken) {
+				t.Errorf("change = %v, tokens %v", err, k.Tokens(fixture.SignIn))
+			}
+		})
 	}
 }
 
@@ -254,12 +406,66 @@ func TestRevokeDropsTheGrant(t *testing.T) {
 	k, _, _ := aKeep(t)
 	access, refresh := aGrant(t, k)
 
-	dropped, err := k.Revoke("token=" + refresh)
+	dropped, err := k.Revoke(fixture.SignIn, "token="+refresh)
 
-	_, resolveErr := k.Resolve(fixture.SignIn, access, nil)
+	_, resolveErr := k.Resolve(t.Context(), fixture.SignIn, access, nil)
 	// Require the grant gone
 	if !dropped || err != nil || !errors.Is(resolveErr, grants.ErrUnknown) {
 		t.Errorf("Revoke() = %v, %v, then Resolve() = %v", dropped, err, resolveErr)
+	}
+}
+
+// A revoke for one sign-in leaves the grants of every other sign-in alone, whichever stand-ins its text holds.
+func TestRevokeLeavesTheGrantsOfOtherSignIns(t *testing.T) {
+	k, _, _ := aKeep(t)
+	access, refresh := aGrant(t, k)
+
+	dropped, err := k.Revoke(fixture.VerifiedSignIn, "token="+refresh)
+
+	got, resolveErr := k.Resolve(t.Context(), fixture.SignIn, access, nil)
+	// Require nothing dropped and the grant still good
+	if dropped || err != nil || resolveErr != nil || got != fixture.SignedToken {
+		t.Errorf("Revoke() = %v, %v, then Resolve() = %q, %v", dropped, err, got, resolveErr)
+	}
+}
+
+// An answer whose access token never came buys no grant, as the cage would hold nothing to stand in for it.
+func TestGrantTurnsAwayAnAnswerWithoutAnAccessToken(t *testing.T) {
+	k, c, path := aKeep(t)
+
+	_, err := k.Grant(fixture.SignIn, grants.Exchange{}, anAnswer("", fixture.PrefixedToken))
+
+	// Require the answer turned away and no grant kept
+	if !errors.Is(err, grants.ErrMissing) || grants.SignedIn(path, fixture.SignIn, c.now()) {
+		t.Errorf("Grant() = %v, want ErrMissing and no grant", err)
+	}
+}
+
+// A key endpoint's answer goes to the cage only with a stand-in in its declared field, and only for a stand-in the
+// home issued.
+func TestKeysTurnsAwayWhatItCannotStandInFor(t *testing.T) {
+	k, _, _ := aKeep(t)
+	access, _ := aGrant(t, k)
+	keyed := grants.Answer{Media: "application/json", Body: []byte(`{"` + fixture.KeyField + `":"` + fixture.TokenValue + `"}`)}
+	tests := map[string]struct {
+		standIn string
+		answer  grants.Answer
+		want    error
+	}{
+		"without the declared field": {access, grants.Answer{Media: "application/json", Body: []byte(`{"name":"` + fixture.Feature + `"}`)}, grants.ErrMissing},
+		"with the field empty":       {access, grants.Answer{Media: "application/json", Body: []byte(`{"` + fixture.KeyField + `":""}`)}, grants.ErrMissing},
+		"for an unknown stand-in":    {fixture.StandIn, keyed, grants.ErrUnknown},
+	}
+	// Take every answer
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			out, err := k.Keys(tt.standIn, fixture.KeyField, tt.answer)
+
+			// Require the answer turned away for its reason
+			if !errors.Is(err, tt.want) || out != nil {
+				t.Errorf("Keys() = %s, %v, want %v", out, err, tt.want)
+			}
+		})
 	}
 }
 

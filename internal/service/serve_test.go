@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -344,5 +345,126 @@ func TestServeRecordsEachSwitchOfPassthrough(t *testing.T) {
 	// Require the start, a tunnel, the switch and the next tunnel
 	if diff := cmp.Diff([]float64{6002, 4001, 6002, 4001}, h.audited(t)); diff != "" {
 		t.Errorf("audit file classes (-want +got):\n%s", diff)
+	}
+}
+
+// A grants file that fails to read stops the service before it serves, naming the file, so no sign-in's endpoint
+// opens without a keep for its tokens.
+func TestServeRefusesToStartOnUnreadableGrants(t *testing.T) {
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	h.signIns(t, signIn(fixture.SignIn, true, false))
+	_ = os.MkdirAll(filepath.Dir(h.files.Grants), 0o700)
+	_ = os.WriteFile(h.files.Grants, []byte(`{"grants": [`), 0o600)
+	live := service.NewLive(h.files, h.logger())
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	err := service.Serve(ctx, service.Options{
+		Live:      live,
+		Transport: relay.Unix{Dir: sockettest.Dir(t)},
+		Log:       h.logger(),
+		Audit:     audit.New(audit.Options{Log: h.logger(), File: h.audit, OCSF: live.OCSF, Version: fixture.Version}),
+		Listening: func() { t.Error("the service listens on unreadable grants") },
+	})
+
+	// Require the service stopped, naming the grants file
+	if err == nil || !strings.Contains(err.Error(), h.files.Grants) {
+		t.Errorf("Serve() = %v, want a failure naming %s", err, h.files.Grants)
+	}
+}
+
+// A sign-in whose tokens pass through from the start lands in the audit file right after the service's start.
+func TestServeRecordsASignInPassingThroughFromTheStart(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	h.switchOCSF(t)
+	h.signIns(t, signIn(fixture.SignIn, true, true))
+	run, _ := serving(t, h, upstream)
+
+	_ = connectStatus(t, dialing(t, run, relay.Proxy), fixture.Host)
+
+	// Require the start, the sign-in passing through, and the tunnel
+	if diff := cmp.Diff([]float64{6002, 6002, 4001}, h.audited(t)); diff != "" {
+		t.Errorf("audit file classes (-want +got):\n%s", diff)
+	}
+}
+
+// A switch of passthrough lands in the audit file once the service next reads the settings, whichever lookup reads
+// them.
+func TestServeRecordsASwitchOfPassthroughOnAnyLookup(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	build := open(fixture.OtherHost)
+	build.Phase = config.Build
+	h := homeWith(t, []config.Change{open(fixture.Host), build})
+	h.switchOCSF(t)
+	h.signIns(t, signIn(fixture.SignIn, true, false))
+	_, builds, _ := servingBoth(t, h, upstream)
+
+	h.signIns(t, signIn(fixture.SignIn, true, true))
+	_ = connectStatus(t, dialing(t, builds, relay.BuildProxy), fixture.OtherHost)
+
+	// Require the start, the switch, and the build's tunnel
+	if diff := cmp.Diff([]float64{6002, 6002, 4001}, h.audited(t)); diff != "" {
+		t.Errorf("audit file classes (-want +got):\n%s", diff)
+	}
+}
+
+// Neither the log nor the audit file holds a sign-in's real token after a grant and a refresh, while the swap is on
+// record.
+func TestServeKeepsASignInsTokensOutOfTheRecords(t *testing.T) {
+	var refreshes atomic.Int32
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Answer the token endpoint alone, every other path with its status
+		if r.URL.Path != fixture.EndpointPath {
+			return
+		}
+		_ = r.ParseForm()
+		w.Header().Set("Content-Type", "application/json")
+		// Answer a refresh with new tokens, and a code with tokens due at once
+		if r.PostForm.Get("grant_type") == "refresh_token" {
+			refreshes.Add(1)
+			_, _ = io.WriteString(w, `{"access_token":"`+fixture.ExchangedToken+`","refresh_token":"`+fixture.RefreshToken+`","expires_in":3600}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"access_token":"`+fixture.SignedToken+`","refresh_token":"`+fixture.PrefixedToken+`","expires_in":60}`)
+	}))
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.SignIn, config.HeaderSite)})
+	h.switchOCSF(t)
+	h.signIns(t, config.OAuth{Name: fixture.SignIn, Token: fixture.TokenEndpoint, NeededBy: []string{"user"}})
+	u, roots := serving(t, h, upstream)
+	c := cageClient(t, u, roots)
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {"code"}, "client_id": {fixture.Feature}}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, fixture.TokenEndpoint, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := c.Do(req)
+	// Stop when the sign-in gets no answer
+	if err != nil {
+		t.Fatalf("Setup: sign-in = %v", err)
+	}
+	var answer struct {
+		AccessToken string `json:"access_token"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&answer)
+	_ = resp.Body.Close()
+	api, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+fixture.Host+"/", nil)
+	api.Header.Set("Authorization", "Bearer "+answer.AccessToken)
+
+	resp, err = c.Do(api)
+
+	// Stop when the request gets no answer
+	if err != nil {
+		t.Fatalf("GET = %v", err)
+	}
+	_ = resp.Body.Close()
+	h.audit.mu.Lock()
+	records := h.log.String() + h.audit.w.(*bytes.Buffer).String()
+	h.audit.mu.Unlock()
+	// Require the refresh made, the sign-in on record, and no real token anywhere
+	if refreshes.Load() != 1 || !strings.Contains(records, fixture.SignIn) || strings.Contains(records, fixture.SignedToken) ||
+		strings.Contains(records, fixture.PrefixedToken) || strings.Contains(records, fixture.ExchangedToken) || strings.Contains(records, fixture.RefreshToken) {
+		t.Errorf("%d refreshes, records:\n%s", refreshes.Load(), records)
 	}
 }
