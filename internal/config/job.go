@@ -77,8 +77,12 @@ type Job struct {
 	Secrets []JobSecret `json:"secrets,omitempty"`
 	// Plain lists the values the job receives in plain form, which reach no host.
 	Plain []string `json:"plain,omitempty"`
-	// Hosts lists every host the job may reach, every other destination blocked.
+	// Hosts lists every host the job's containers may reach, every other destination blocked.
 	Hosts []JobHost `json:"hosts,omitempty"`
+	// Providers lists the hosts the host fetches the job's providers from over HTTPS, its registries and their
+	// downloads, and none where it is empty. The containers read the providers from a read-only mirror and reach none
+	// of these hosts.
+	Providers []string `json:"providers,omitempty"`
 	// Returns lists the files the job hands back to the cage from the checkout, and log for its redacted log.
 	Returns []string `json:"returns,omitempty"`
 }
@@ -119,8 +123,11 @@ type JobHost struct {
 	Ports []int  `json:"ports"`
 }
 
-// JobReason is the reason a job's hosts stand in its allowlist.
+// JobReason is the reason a job's hosts stand in its allowlists.
 const JobReason = "job"
+
+// HTTPSPort is the port the host fetches a job's providers on.
+const HTTPSPort = 443
 
 // Allowlist hands back the job's hosts on their ports as an allowlist that holds while the job runs, every other
 // destination kept out.
@@ -129,6 +136,17 @@ func (j Job) Allowlist() *Config {
 	// List every host of the job, needed while it runs
 	for _, h := range j.Hosts {
 		c.Hosts = append(c.Hosts, Host{Name: h.Name, Ports: h.Ports, NeededBy: NeededBy{Run: []string{JobReason}}})
+	}
+	return c
+}
+
+// ProviderAllowlist hands back the hosts the host fetches the job's providers from, over HTTPS, as an allowlist that
+// keeps every other destination out, the hosts of the job's containers among them.
+func (j Job) ProviderAllowlist() *Config {
+	c := &Config{}
+	// List every provider host on the HTTPS port
+	for _, name := range j.Providers {
+		c.Hosts = append(c.Hosts, Host{Name: name, Ports: []int{HTTPSPort}, NeededBy: NeededBy{Run: []string{JobReason}}})
 	}
 	return c
 }
@@ -212,7 +230,7 @@ func validateJob(j Job) error {
 	if !jobName.MatchString(j.Name) {
 		return fmt.Errorf("%w job name %q, want lowercase words joined by dashes like apply-example", ErrInvalid, j.Name)
 	}
-	checks := []func(Job) error{validateRun, validateApproval, validateLimits, validateKeys, validateHosts, validateSecrets, validatePlain, validateReturns}
+	checks := []func(Job) error{validateRun, validateApproval, validateLimits, validateKeys, validateHosts, validateProviders, validateSecrets, validatePlain, validateReturns}
 	// Hold the job to every group of rules in turn
 	for _, check := range checks {
 		// Name the first rule the job breaks, with the job it breaks it in
@@ -331,6 +349,24 @@ func validateHosts(j Job) error {
 			return fmt.Errorf("%w host %s lacks a port or is listed twice", ErrInvalid, h.Name)
 		}
 		seen[spelling(h.Name)] = true
+	}
+	return nil
+}
+
+// validateProviders requires each provider host once in any spelling, on the allowlist's terms over HTTPS.
+func validateProviders(j Job) error {
+	seen := map[string]bool{}
+	// Check every provider host
+	for _, name := range j.Providers {
+		// Require a host on the allowlist's terms
+		if err := validate(Change{Name: name, Ports: []int{HTTPSPort}}); err != nil {
+			return fmt.Errorf("providers: %w", err)
+		}
+		// Require each host once in any spelling
+		if seen[spelling(name)] {
+			return fmt.Errorf("%w provider host %s listed twice", ErrInvalid, name)
+		}
+		seen[spelling(name)] = true
 	}
 	return nil
 }

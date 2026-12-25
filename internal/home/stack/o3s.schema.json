@@ -355,6 +355,12 @@
           "description": "Where the plan steps write the plan. It stays on the host between the containers and never reaches the cage.",
           "$ref": "#/$defs/checkoutPath"
         },
+        "providers": {
+          "description": "The hosts the host fetches the job's providers from over HTTPS, its registries and their downloads, each once, and none where it is left out. The containers read the providers from a read-only mirror and reach none of these hosts.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hostFields/properties/name" }
+        },
         "returns": {
           "description": "What the job hands back to the cage: files from the checkout of its last container, such as its state encrypted, and log for its redacted log. The plan file, every file a key decrypts and every folder that holds one stay on the host, and a job on a pull request hands back its log alone.",
           "type": "array",
