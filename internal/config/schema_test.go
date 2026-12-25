@@ -473,11 +473,14 @@ func TestTheSchemaAgreesOnJobs(t *testing.T) {
 	applyBinding, fileReturn := aPullRequestJob(), aPullRequestJob()
 	applyBinding.Secrets[0].Phases = []string{config.ApplyPhase}
 	fileReturn.Returns = []string{fixture.EncryptedState}
+	plainValue := aPullRequestJob()
+	plainValue.Plain = []string{fixture.PlainName}
 	fromTheRoot := aJob()
 	fromTheRoot.Dir = ""
 	jobs := map[string]config.Job{
 		"plan and apply on main": aJob(), "plan on a pull request": aPullRequestJob(), "steps in the checkout's root": fromTheRoot,
 		"apply binding on a pull request": applyBinding, "file return on a pull request": fileReturn,
+		"plain value on a pull request": plainValue,
 	}
 	// Break a job by each rule the schema holds as well
 	for _, name := range schemaCatches {

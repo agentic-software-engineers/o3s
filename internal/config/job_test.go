@@ -46,6 +46,7 @@ func aPullRequestJob() config.Job {
 	j.Name, j.From, j.Apply, j.Approve = fixture.OtherJob, config.FromPullRequest, nil, []string{config.ApprovePolicy}
 	j.Secrets = j.Secrets[:1]
 	j.Returns = []string{config.ReturnLog}
+	j.Plain = nil
 	return j
 }
 
@@ -222,6 +223,20 @@ func TestSetJobTurnsAwayAFileReturnOnAPullRequest(t *testing.T) {
 	_, err := c.SetJob(j)
 
 	// Require the return turned away with its reason
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "pull request") {
+		t.Errorf("SetJob(%s) = %v, want ErrInvalid naming the pull request", fixture.OtherJob, err)
+	}
+}
+
+// A pull-request job takes no plain value, as the head of a pull request could write it into the log in any form.
+func TestSetJobTurnsAwayAPlainValueOnAPullRequest(t *testing.T) {
+	var c config.Config
+	j := aPullRequestJob()
+	j.Plain = []string{fixture.PlainName}
+
+	_, err := c.SetJob(j)
+
+	// Require the plain value turned away with its reason
 	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "pull request") {
 		t.Errorf("SetJob(%s) = %v, want ErrInvalid naming the pull request", fixture.OtherJob, err)
 	}

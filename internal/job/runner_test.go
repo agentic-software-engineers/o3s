@@ -118,6 +118,7 @@ func (f *fakeDocker) Docker(ctx context.Context, args []string, in io.Reader, ou
 		if !slices.Contains(f.built, args[len(args)-1]) {
 			return exitCode(1)
 		}
+		_, _ = io.WriteString(out, imageID(args[len(args)-1])+"\n")
 		return nil
 	case "info":
 		info := f.info
@@ -278,7 +279,7 @@ func newSetup(t *testing.T, do map[string]behavior) setup {
 		CageImage: cageRef, BridgeImage: bridgeRef, CA: &ca, Marker: fixture.Marker,
 		Env: []string{"HTTPS_PROXY=http://proxy.o3s.internal:3128"}, Trust: []string{"SSL_CERT_FILE"},
 	}
-	return setup{runner: job.New(o), fake: fake, src: job.Source{Repo: repo, Commit: commit}, decrypter: dec, state: state, opts: o}
+	return setup{runner: job.New(o), fake: fake, src: sourceOf(t, repo, commit), decrypter: dec, state: state, opts: o}
 }
 
 // withSteps hands back the behaviors keyed by the first step of each phase.
@@ -405,13 +406,60 @@ func TestApplyTakesTheApprovedPlanAndHandsBackTheReturns(t *testing.T) {
 		t.Fatalf("Setup: Plan = %v", err)
 	}
 
-	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	c := s.fake.runs[1]
 	want := []job.Return{{Path: fixture.EncryptedState, Data: []byte(stateContent)}}
 	// Require the plan file in the apply's checkout, and the state back
 	if err != nil || len(s.fake.runs) != 2 || string(c.files["src/"+fixture.PlanFile]) != planContent || !slices.EqualFunc(returns, want, sameReturn) {
 		t.Errorf("Apply = %v, %v with plan %q in %d containers, want %v and the plan in a second", returns, err, c.files["src/"+fixture.PlanFile], len(s.fake.runs), want)
+	}
+}
+
+// A plan carries the commit it ran on and the hash of the job's policy, so the apply runs on what the user approved.
+func TestPlanTiesThePlanToItsCommitAndPolicy(t *testing.T) {
+	s := newSetup(t, withSteps(plans, applies))
+
+	plan, err := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+
+	// Require the plan's commit and a policy hash
+	if err != nil || plan.Source != s.src || !strings.HasPrefix(plan.Policy, "sha256:") {
+		t.Errorf("Plan = %+v, %v, want the source %s and a policy hash", plan, err, s.src.Commit())
+	}
+}
+
+// The apply checks out the commit the plan ran on.
+func TestApplyChecksOutThePlansCommit(t *testing.T) {
+	s := newSetup(t, withSteps(plans, applies))
+	plan, err := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+	// Stop when the plan fails
+	if err != nil {
+		t.Fatalf("Setup: Plan = %v", err)
+	}
+	repo, commit := commitFiles(t, map[string]string{fixture.SecretsFile: fixture.Job, fixture.LockFile: fixture.OtherJob})
+	plan.Source = sourceOf(t, repo, commit)
+
+	_, _ = s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
+
+	got := string(s.fake.runs[1].files["src/"+fixture.LockFile])
+	// Require the checkout of the plan's commit
+	if got != fixture.OtherJob {
+		t.Errorf("apply took %s = %q, want the plan's commit with %q", fixture.LockFile, got, fixture.OtherJob)
+	}
+}
+
+// A policy that changed since the plan runs no apply.
+func TestApplyTurnsAwayAChangedPolicy(t *testing.T) {
+	s := newSetup(t, withSteps(plans, applies))
+	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+	j := aRunJob()
+	j.Apply = append(j.Apply, fixture.InitStep)
+
+	_, err := s.runner.Apply(t.Context(), j, plan, io.Discard)
+
+	// Require the changed policy named, and no second container
+	if !errors.Is(err, job.ErrPolicyChanged) || len(s.fake.runs) != 1 {
+		t.Errorf("Apply = %v with %d containers, want %v and one", err, len(s.fake.runs), job.ErrPolicyChanged)
 	}
 }
 
@@ -426,7 +474,7 @@ func TestApplyTurnsAwayAChangedPlan(t *testing.T) {
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 	_ = os.WriteFile(plan.Path, []byte(fixture.OtherJob), 0o600)
 
-	_, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	_, err := s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	// Require the changed plan named, and no second container
 	if !errors.Is(err, job.ErrPlanChanged) || len(s.fake.runs) != 1 {
@@ -441,7 +489,7 @@ func TestApplyTurnsAwayAPullRequestsJob(t *testing.T) {
 	j.From, j.Apply = config.FromPullRequest, nil
 	plan, _ := s.runner.Plan(t.Context(), j, s.src, io.Discard)
 
-	_, err := s.runner.Apply(t.Context(), j, s.src, plan, io.Discard)
+	_, err := s.runner.Apply(t.Context(), j, plan, io.Discard)
 
 	// Require the apply refused before any container
 	if err == nil || len(s.fake.runs) != 1 {
@@ -458,7 +506,7 @@ func TestApplyHandsBackTheReturnsOfAFailingStep(t *testing.T) {
 	s := newSetup(t, withSteps(plans, failsWithState))
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 
-	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	var step *job.StepError
 	// Require the state back and the step's code
@@ -475,7 +523,7 @@ func TestApplyTurnsAwayAFileOutsideTheReturns(t *testing.T) {
 	s := newSetup(t, withSteps(plans, extra))
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 
-	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	// Require a failure that names the file, and nothing handed back
 	if err == nil || !strings.Contains(err.Error(), fixture.LockFile) || len(returns) != 0 {
@@ -544,13 +592,19 @@ func TestRunBuildsTheImageOnce(t *testing.T) {
 	s := newSetup(t, withSteps(plans, applies))
 
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
-	_, _ = s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	_, _ = s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	image := s.fake.runs[1].args[len(s.fake.runs[1].args)-4]
-	// Require one build, of the image both containers run
-	if len(s.fake.built) != 1 || s.fake.built[0] != image || !strings.HasPrefix(image, job.ImageName+":") {
-		t.Errorf("built %q, containers ran %s, want one build of it", s.fake.built, image)
+	// Require one build, and both containers on the ID it made rather than its tag
+	if len(s.fake.built) != 1 || !strings.HasPrefix(s.fake.built[0], job.ImageName+":") || image != imageID(s.fake.built[0]) {
+		t.Errorf("built %q, containers ran %s, want one build and its ID", s.fake.built, image)
 	}
+}
+
+// imageID is the ID the fake Docker gives the image it built under a tag.
+func imageID(tag string) string {
+	sum := sha256.Sum256([]byte(tag))
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // A container that outlives the deadline is killed, and the job fails on its deadline.
@@ -665,7 +719,7 @@ func TestApplyTurnsAwayAReturnThatIsAFolder(t *testing.T) {
 	s := newSetup(t, withSteps(plans, folder))
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 
-	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	// Require a failure that names the return, and nothing back
 	if !errors.Is(err, job.ErrNotAFile) || !strings.Contains(err.Error(), fixture.EncryptedState) || len(returns) != 0 {
@@ -681,7 +735,7 @@ func TestApplyTurnsAwayAReturnThatIsALink(t *testing.T) {
 	s := newSetup(t, withSteps(plans, link))
 	plan, _ := s.runner.Plan(t.Context(), aRunJob(), s.src, io.Discard)
 
-	returns, err := s.runner.Apply(t.Context(), aRunJob(), s.src, plan, io.Discard)
+	returns, err := s.runner.Apply(t.Context(), aRunJob(), plan, io.Discard)
 
 	// Require a failure that names the return, and nothing back
 	if !errors.Is(err, job.ErrNotAFile) || !strings.Contains(err.Error(), fixture.EncryptedState) || len(returns) != 0 {
