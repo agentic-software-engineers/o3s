@@ -41,7 +41,8 @@ func TestMatchPathReadsSegments(t *testing.T) {
 	}
 }
 
-// A request reaches an endpoint where both paths read alike once cleaned, with the trailing slash trimmed.
+// A request reaches an endpoint where both paths read alike once cleaned, with the trailing slash trimmed, in any
+// case.
 func TestMatchEndpointReadsTheCleanPath(t *testing.T) {
 	tests := []struct {
 		endpoint, path string
@@ -53,6 +54,7 @@ func TestMatchEndpointReadsTheCleanPath(t *testing.T) {
 		{fixture.TokenPath, "/" + fixture.TokenPath, true},
 		{fixture.TokenPath, "/./" + fixture.TokenPath, true},
 		{fixture.TokenPath, fixture.OutsidePath + "/../.." + fixture.TokenPath, true},
+		{fixture.TokenPath, strings.ToUpper(fixture.TokenPath), true},
 		{fixture.TokenPath, fixture.TokenPath + "s", false},
 		{fixture.TokenPath, fixture.TokenPath + fixture.InsidePath, false},
 		{fixture.TokenPath, "/", false},
