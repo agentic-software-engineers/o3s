@@ -28,6 +28,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 )
 
 // plainPort is the port plain web traffic takes.
@@ -235,6 +236,23 @@ func rawRequest(t *testing.T, p *proxy.Proxy, request string) (int, *bufio.Reade
 	return resp.StatusCode, r, c
 }
 
+// refusalOf sends the request as written to the proxy and hands back the status, the verdict and the text of its
+// answer.
+func refusalOf(t *testing.T, p *proxy.Proxy, request string) (int, string, string) {
+	t.Helper()
+	c := connect(t, p)
+	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+	go func() { _, _ = io.WriteString(c, request) }()
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	// Stop when the proxy gives no answer
+	if err != nil {
+		t.Fatalf("read the proxy's answer = %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, resp.Header.Get(refusal.Header), string(body)
+}
+
 // A listed host answers through the tunnel the cage opens to it.
 func TestProxyTunnelsToAListedHost(t *testing.T) {
 	p, u, _ := proxying(t, listed(fixture.Port))
@@ -313,6 +331,32 @@ func TestProxyReportsAnUnreachableHost(t *testing.T) {
 	// Require the 502 Bad Gateway status
 	if status != http.StatusBadGateway {
 		t.Errorf("CONNECT %s to nowhere = %d, want %d", addr, status, http.StatusBadGateway)
+	}
+}
+
+// A tunnel the allowlist turns away names its verdict in the answer.
+func TestProxyNamesTheVerdictOfARefusedTunnel(t *testing.T) {
+	p, _, _ := proxying(t, listed(fixture.Port))
+	addr := net.JoinHostPort(fixture.RefusedName, strconv.Itoa(fixture.Port))
+
+	status, verdict, _ := refusalOf(t, p, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
+
+	// Require the refusal with the allowlist's verdict
+	if status != http.StatusForbidden || verdict != audit.Unlisted {
+		t.Errorf("CONNECT %s = %d %q, want %d %q", addr, status, verdict, http.StatusForbidden, audit.Unlisted)
+	}
+}
+
+// A listed host out of reach is named in the answer, with the verdict that it stayed unreached.
+func TestProxyNamesAnUnreachableHostInItsAnswer(t *testing.T) {
+	p, _, _ := proxying(t, listed(fixture.Port))
+	addr := net.JoinHostPort(fixture.Host, strconv.Itoa(fixture.Port))
+
+	_, verdict, body := refusalOf(t, p, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
+
+	// Require the host in the reason and the verdict
+	if verdict != refusal.Unreached || !strings.Contains(body, addr) {
+		t.Errorf("CONNECT %s to nowhere = %q %q, want %q and the host", addr, verdict, body, refusal.Unreached)
 	}
 }
 

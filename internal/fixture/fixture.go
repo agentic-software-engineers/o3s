@@ -38,6 +38,8 @@ const (
 	Message = "hello from the cage"
 	// Reply is what a service on the host sends back.
 	Reply = "hello from the host"
+	// Refusal is the reason the proxy gives for a tunnel it turns away.
+	Refusal = "the allowlist leaves the host out"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
 	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
@@ -559,6 +561,7 @@ func Env() map[string]string {
 		"NEXT_HOST":                  NextHost,
 		"MESSAGE":                    Message,
 		"REPLY":                      Reply,
+		"REFUSAL":                    Refusal,
 		"SOCKET_DIR":                 SocketDir,
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,

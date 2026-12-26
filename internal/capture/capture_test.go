@@ -3,11 +3,15 @@ package capture_test
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -15,11 +19,13 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/capsule"
 	"github.com/agentic-software-engineers/o3s/internal/capture"
 	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 	"github.com/agentic-software-engineers/o3s/internal/fakeip"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 )
 
 // proxy stands in for the host's proxy on a TCP listener of its own, so a tunnel passes half-closes on: it records
@@ -82,9 +88,9 @@ func (p *proxy) serve(c net.Conn) {
 	p.asked = append(p.asked, req.Method+" "+req.Host)
 	refused, first := p.refused[req.Host], p.speaksFirst[req.Host]
 	p.mu.Unlock()
-	// Refuse a target the test names
+	// Refuse a target the test names, with the reason and the verdict
 	if refused {
-		_, _ = io.WriteString(c, "HTTP/1.1 403 Forbidden\r\n\r\n")
+		_, _ = fmt.Fprintf(c, "HTTP/1.1 403 Forbidden\r\n%s: %s\r\nContent-Length: %d\r\n\r\n%s", refusal.Header, audit.Unlisted, len(fixture.Refusal), fixture.Refusal)
 		return
 	}
 	_, _ = io.WriteString(c, "HTTP/1.1 200 OK\r\n\r\n")
@@ -198,18 +204,33 @@ func serveStreams(t *testing.T, c *capture.Capture) string {
 // roundTrip sends the message through a captured connection and reads what comes back until the far side ends.
 func roundTrip(t *testing.T, addr string) string {
 	t.Helper()
+	got, _ := exchange(t, addr)
+	return got
+}
+
+// exchange sends the message through a captured connection and reads what comes back until the far side ends, with
+// the way it ended.
+func exchange(t *testing.T, addr string) (string, error) {
+	t.Helper()
+	conn := dialCapture(t, addr)
+	_, _ = io.WriteString(conn, fixture.Message)
+	_ = conn.(*net.TCPConn).CloseWrite()
+	got, err := io.ReadAll(conn)
+	return string(got), err
+}
+
+// dialCapture opens a connection to the capture's listener for the test's lifetime.
+func dialCapture(t *testing.T, addr string) net.Conn {
+	t.Helper()
 	var d net.Dialer
 	conn, err := d.DialContext(t.Context(), "tcp", addr)
 	// Stop when the connection fails to open
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	defer conn.Close()
+	t.Cleanup(func() { _ = conn.Close() })
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-	_, _ = io.WriteString(conn, fixture.Message)
-	_ = conn.(*net.TCPConn).CloseWrite()
-	got, _ := io.ReadAll(conn)
-	return string(got)
+	return conn
 }
 
 // A flow to a stand-in address reaches the proxy as a tunnel to the name the address stands for.
@@ -294,19 +315,41 @@ func TestStreamsEndAFlowToAnUnknownStandIn(t *testing.T) {
 	}
 }
 
-// A flow the proxy refuses ends without any byte through.
-func TestStreamsEndAFlowTheProxyRefuses(t *testing.T) {
-	p := &proxy{refused: map[string]bool{fixture.RefusedName + ":443": true}}
+// refusedFlow is a capture whose flows arrive for the refused name's stand-in address on the port, and whose proxy
+// refuses that name.
+func refusedFlow(t *testing.T, p *proxy, port uint16) *capture.Capture {
+	t.Helper()
+	p.refused = map[string]bool{net.JoinHostPort(fixture.RefusedName, strconv.Itoa(int(port))): true}
 	var origin netip.AddrPort
 	c, store := aCapture(t, p, &origin)
 	addr, _ := store.Address(fixture.RefusedName)
-	origin = netip.AddrPortFrom(addr, 443)
+	origin = netip.AddrPortFrom(addr, port)
+	return c
+}
 
-	got := roundTrip(t, serveStreams(t, c))
+// A TLS flow the proxy refuses reads the access_denied alert.
+func TestStreamsAnswerARefusedTLSFlowWithAccessDenied(t *testing.T) {
+	c := refusedFlow(t, &proxy{}, fixture.Port)
+	conn := dialCapture(t, serveStreams(t, c))
 
-	// Require the flow ended after the refusal
-	if got != "" || len(p.targets()) != 1 {
-		t.Errorf("echo %q, proxy asked %q, want one refused tunnel", got, p.targets())
+	err := tls.Client(conn, &tls.Config{ServerName: fixture.RefusedName, MinVersion: tls.VersionTLS12}).HandshakeContext(t.Context())
+
+	// Require the handshake ended by the alert
+	if err == nil || !strings.Contains(err.Error(), "tls: access denied") {
+		t.Errorf("handshake = %v, want the access_denied alert", err)
+	}
+}
+
+// A flow the proxy refuses in a protocol the capture leaves unnamed ends with a reset, without any byte through.
+func TestStreamsResetAFlowTheProxyRefusesInAnotherProtocol(t *testing.T) {
+	p := &proxy{}
+	c := refusedFlow(t, p, fixture.Port)
+
+	got, err := exchange(t, serveStreams(t, c))
+
+	// Require a reset after the one refused tunnel
+	if got != "" || err == nil || errors.Is(err, io.EOF) || len(p.targets()) != 1 {
+		t.Errorf("echo %q, %v, proxy asked %q, want a reset after one refused tunnel", got, err, p.targets())
 	}
 }
 
