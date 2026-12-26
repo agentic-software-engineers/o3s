@@ -337,6 +337,8 @@ const (
 	PlanFile = "deploy/example.plan"
 	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
 	EncryptedState = "deploy/state.enc.json"
+	// JobProxy is the proxy a job's steps reach the network through, the bridge in its container.
+	JobProxy = "http://127.0.0.1:3128"
 	// JobTime is how long a job may run before its deadline stops it.
 	JobTime = "10m"
 	// JobCPUs is how many processors a job may use.
@@ -697,6 +699,7 @@ func Env() map[string]string {
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
 		"ENCRYPTED_STATE":            EncryptedState,
+		"JOB_PROXY":                  JobProxy,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,

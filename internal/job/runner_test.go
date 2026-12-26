@@ -282,7 +282,7 @@ func newSetup(t *testing.T, do map[string]behavior) setup {
 	o := job.Options{
 		Home: home, State: state, Transport: fake, Repos: job.Git{}, Decrypter: dec,
 		CageImage: cageRef, BridgeImage: bridgeRef, CA: &ca, Marker: fixture.Marker,
-		Env: []string{"HTTPS_PROXY=http://proxy.o3s.internal:3128"}, Trust: []string{"SSL_CERT_FILE"},
+		Env: []string{"HTTPS_PROXY=" + fixture.JobProxy}, Trust: []string{"SSL_CERT_FILE"},
 	}
 	return setup{runner: job.New(o), fake: fake, src: sourceOf(t, repo, commit), decrypter: dec, state: state, opts: o}
 }
