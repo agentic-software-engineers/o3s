@@ -235,12 +235,11 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 // anywhere else, which would carry the real token where the cage reads it back.
 func (p *Proxy) resolveBody(r *http.Request, body []byte, media string, params map[string]string, name, host string) ([]byte, *signInRefusal, error) {
 	text := string(body)
-	marker := standin.Core(p.marker)
 	swapped := map[string]bool{}
-	// Swap each stand-in of the sign-in the body holds, the marker aside
+	// Swap each stand-in of the sign-in the body holds
 	for _, s := range p.grants.Find(text) {
-		// Pass over the home's marker and a stand-in already swapped
-		if standin.Core(s.Text) == marker || swapped[s.Text] {
+		// Pass over a stand-in already swapped
+		if swapped[s.Text] {
 			continue
 		}
 		fields := slices.DeleteFunc(slices.Clone(exchangeFields), func(f string) bool { return params[f] != s.Text })
@@ -305,12 +304,8 @@ func (p *Proxy) replay(w http.ResponseWriter, r *http.Request, t tunnelTo, name,
 
 // vouch hands back the refusal of a text that holds a stand-in no grant of the sign-in vouches for, or nil.
 func (p *Proxy) vouch(text, name, host string) *signInRefusal {
-	// Look at every stand-in the text holds, the marker aside
+	// Look at every stand-in the text holds, a secret's marker among them
 	for _, s := range p.grants.Find(text) {
-		// Pass over the home's marker
-		if standin.Core(s.Text) == standin.Core(p.marker) {
-			continue
-		}
 		// Turn away a stand-in of another sign-in or none
 		if s.Name != name {
 			return unvouched(s, host)
@@ -507,19 +502,14 @@ func (p *Proxy) unvouchedIn(r *http.Request, host string, secs []Secret) *signIn
 	for _, sec := range secs {
 		headers = append(headers, signInHeaders(sec.Sites)...)
 	}
-	marker := standin.Core(p.marker)
 	// Look at every value of every header
 	for _, name := range headers {
 		// Look at each value on its own, in the clear and inside a Basic credential
 		for _, v := range r.Header.Values(name) {
 			_, raw, _ := basicCredential(v)
-			// Look at every stand-in the value holds, the marker aside
-			for _, c := range standin.Find(v + " " + raw) {
-				// Pass over the home's marker
-				if c == marker {
-					continue
-				}
-				return unvouched(p.standInOf(c), host)
+			// Turn away the first stand-in the value still holds, a marker of a secret the host leaves unbound among them
+			if found := standin.Find(v + " " + raw); len(found) > 0 {
+				return unvouched(p.standInOf(found[0]), host)
 			}
 		}
 	}

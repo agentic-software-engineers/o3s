@@ -61,8 +61,9 @@ type Options struct {
 	CA *tls.Certificate
 	// Roots are the CAs the proxy trusts a host's certificate by, and the system's when it is left empty.
 	Roots *x509.CertPool
-	// Marker is the placeholder the cage sends in place of every secret.
-	Marker string
+	// MarkerKey is the home's key, from which the marker the cage sends in place of each secret derives, and no marker
+	// is swapped while it is left empty.
+	MarkerKey string
 	// Secrets hands back the secrets an allowlist entry binds, with where each goes and the rules it keeps to, and none
 	// for an entry that binds none.
 	Secrets func(rule string) []Secret
@@ -85,7 +86,7 @@ type Proxy struct {
 	conns     *handed
 	srv       *http.Server
 	fwd       *httputil.ReverseProxy
-	marker    string
+	markerKey string
 	secrets   func(rule string) []Secret
 	certs     *certs
 	secure    *http.Transport
@@ -99,7 +100,7 @@ type Proxy struct {
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), markerKey: o.MarkerKey, secrets: o.Secrets, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}

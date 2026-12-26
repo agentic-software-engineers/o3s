@@ -1,15 +1,18 @@
-// Package standin defines what the cage holds in place of a token a host hands back: a core of random hex the proxy
-// draws, alone or in the shape of the token it stands in for, which the cage's credential helpers recognize.
+// Package standin defines what the cage holds in place of a secret or of a token a host hands back: a core of hex the
+// proxy draws or derives, alone or in the shape of the token it stands in for, which the cage's credential helpers
+// recognize.
 package standin
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
 	"strconv"
 )
 
-// prefix starts every stand-in, as it starts the home's marker.
+// prefix starts every stand-in, a secret's marker among them.
 const prefix = "o3s-"
 
 // size is how many random bytes a stand-in carries, as lower-case hex after its prefix.
@@ -30,6 +33,25 @@ func New() (string, error) {
 		return "", err
 	}
 	return prefix + hex.EncodeToString(b), nil
+}
+
+// NewKey draws a fresh key for a home, from which the marker of each of its secrets derives.
+func NewKey() (string, error) {
+	b := make([]byte, size)
+	// Hand back randomness that fails to draw
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// Marker derives the marker the cage holds in place of one secret of a home: the HMAC-SHA256 of the secret's name under
+// the home's key, in a stand-in's shape. Each secret gets a marker of its own, the same one every time, and the marker
+// of one secret tells nothing of another's.
+func Marker(key, secret string) string {
+	mac := hmac.New(sha256.New, []byte(key))
+	_, _ = mac.Write([]byte(secret))
+	return prefix + hex.EncodeToString(mac.Sum(nil))
 }
 
 // Is reports whether a value takes one of a stand-in's exact shapes.

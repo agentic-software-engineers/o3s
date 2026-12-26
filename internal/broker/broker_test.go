@@ -117,9 +117,9 @@ func TestHandsTheMarkerForANameBelowABoundWildcard(t *testing.T) {
 	}
 }
 
-// A home without a marker hands out nothing, as the cage then lacks one to send.
+// A cage without markers hands out nothing, as it then lacks one to send.
 func TestHandsNothingWithoutAMarker(t *testing.T) {
-	b := broker.New(home(bound(fixture.Host, fixture.Helper)), "", fixture.Now)
+	b := broker.New(home(bound(fixture.Host, fixture.Helper)), nil, fixture.Now)
 
 	got := b.Hands(fixture.Helper, fixture.Host, fixture.Port)
 

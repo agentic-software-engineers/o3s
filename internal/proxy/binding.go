@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
 // carriage is what the bindings of a host make of one request: the secrets it carries with the sites they went to and
@@ -83,10 +84,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	return c, nil
 }
 
-// swapIn puts a secret where the marker stands in its sites, and each token the entry holds for it where its
+// swapIn puts a secret where its own marker stands in its sites, and each token the entry holds for it where its
 // stand-in stands, and hands back the sites they went to, each once.
 func (p *Proxy) swapIn(r *http.Request, entry string, sec Secret) ([]string, error) {
-	sites, err := swap(r, sec.Sites, []string{p.marker, sec.Value})
+	sites, err := swap(r, sec.Sites, []string{p.markerOf(sec), sec.Value})
 	// Hand back a request too large to carry the secret
 	if err != nil {
 		return nil, err
@@ -102,13 +103,23 @@ func (p *Proxy) swapIn(r *http.Request, entry string, sec Secret) ([]string, err
 	return sites, err
 }
 
-// markersOf lists what stands in for a secret in a request: the marker, and the stand-in of each token the entry holds
-// for it.
+// markerOf hands back the marker the cage sends in place of a secret, derived from the home's key and the secret's name,
+// and empty while the proxy holds no key.
+func (p *Proxy) markerOf(sec Secret) string {
+	// Leave the marker empty until the proxy holds the home's key
+	if p.markerKey == "" {
+		return ""
+	}
+	return standin.Marker(p.markerKey, sec.Name)
+}
+
+// markersOf lists what stands in for a secret in a request: its own marker, and the stand-in of each token the entry
+// holds for it.
 func (p *Proxy) markersOf(entry string, sec Secret) []string {
 	var markers []string
-	// Take the marker where the proxy has one
-	if p.marker != "" {
-		markers = append(markers, p.marker)
+	// Take the secret's marker where the proxy derives one
+	if m := p.markerOf(sec); m != "" {
+		markers = append(markers, m)
 	}
 	return append(markers, markersOf(p.exchanged.live(entry, sec.Value))...)
 }

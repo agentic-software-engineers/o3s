@@ -133,7 +133,7 @@ func TestServeDrawsTheKeyTheMarkersComeFrom(t *testing.T) {
 	key, keyErr := os.ReadFile(p.MarkerKey())
 	data, err := os.ReadFile(filepath.Join(p.Home, secrets.FilledFile))
 	// Require a drawn key and the secret's marker under it
-	if want := fixture.Secret + "=" + standin.Marker(string(key), fixture.Secret) + "\n"; keyErr != nil || len(key) == 0 || err != nil || string(data) != want {
+	if want := fixture.Secret + "=" + standin.Marker(strings.TrimSpace(string(key)), fixture.Secret) + "\n"; keyErr != nil || len(key) == 0 || err != nil || string(data) != want {
 		t.Errorf("key = %q, %v, list = %q, %v, want a drawn key and %q", key, keyErr, data, err, want)
 	}
 }

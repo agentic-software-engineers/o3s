@@ -62,7 +62,7 @@ func exported(t *testing.T, profile string, names ...string) []string {
 	for _, name := range names {
 		shown.WriteString(`printf '%s\n' "${` + name + `:-}";`)
 	}
-	out, err := exec.CommandContext(t.Context(), "bash", "-c", `. "$1"; `+shown.String(), "bash", path).CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), "bash", "-c", `. "$1"; `+shown.String(), "bash", path).CombinedOutput() //nolint:gosec // the shell reads the profile the test wrote
 	// Stop when the shell fails to read the profile
 	if err != nil {
 		t.Fatalf("bash = %v\n%s", err, out)

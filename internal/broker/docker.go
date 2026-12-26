@@ -29,10 +29,10 @@ type credentials struct {
 }
 
 // Docker answers one action of the docker credential helper protocol: a get for a registry whose binding names docker
-// with the marker as the secret and every other get with the fixed not-found error, a store of that same marker or of a
-// stand-in for a token the registry handed back with silence and a store of any other credential with a failure that
-// names how o3s keeps it on the host, an erase with silence, as the cage keeps no credential, and a list with the
-// registries it answers.
+// with the marker of the bound secret as the secret and every other get with the fixed not-found error, a store of a
+// marker or of a stand-in for a token the registry handed back with silence and a store of any other credential with
+// a failure that names how o3s keeps it on the host, an erase with silence, as the cage keeps no credential, and a list
+// with the registries it answers.
 func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 	// Carry out the action the protocol names
 	switch action {
@@ -48,12 +48,12 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 			return errMissingServerURL
 		}
 		host, port := serverHost(server)
-		user, ok := b.username(Docker, host, port)
+		cred, ok := b.answer(Docker, host, port)
 		// Answer a registry the helper serves none of as the store lacking it
 		if !ok {
 			return ErrNotFound
 		}
-		return json.NewEncoder(out).Encode(credentials{ServerURL: server, Username: user, Secret: b.marker}) //nolint:gosec // the secret the protocol carries is the marker
+		return json.NewEncoder(out).Encode(credentials{ServerURL: server, Username: cred.username, Secret: cred.marker}) //nolint:gosec // the secret the protocol carries is the marker
 	case "store":
 		var c credentials
 		// Turn away a request that fails to read
@@ -63,7 +63,7 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 		host, port := serverHost(c.ServerURL)
 		// Take back the marker the helper hands out for the registry, or the stand-in a login stores for the token the
 		// registry handed back, and turn away every other credential
-		if (c.Secret != b.marker && !standin.Is(c.Secret)) || !b.Hands(Docker, host, port) {
+		if !standin.Is(c.Secret) || !b.Hands(Docker, host, port) {
 			return errKeptOnHost
 		}
 		return nil
@@ -74,7 +74,8 @@ func (b Broker) Docker(action string, in io.Reader, out io.Writer) error {
 		list := map[string]string{}
 		// Name each registry the helper serves
 		for _, h := range b.registries(Docker) {
-			list[h.Name], _ = usernameOf(h, names(Docker))
+			cred, _ := b.answerOf(h, names(Docker))
+			list[h.Name] = cred.username
 		}
 		return json.NewEncoder(out).Encode(list)
 	case "version":
