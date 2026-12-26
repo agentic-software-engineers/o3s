@@ -15,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 )
@@ -43,7 +44,7 @@ type aHome struct {
 func homeWith(t *testing.T, changes []config.Change, secretLines ...string) aHome {
 	t.Helper()
 	dir := t.TempDir()
-	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
+	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File)}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
 	h.allow(t, changes...)
 	h.secrets(t, secretLines...)
 	return h
@@ -354,5 +355,117 @@ func TestSnapshotHandsOverEveryBindingWithItsRules(t *testing.T) {
 	// Require every binding in its order, each with its rules and its end
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Secrets(%s) (-want +got):\n%s", fixture.Host, diff)
+	}
+}
+
+// signIn is a sign-in the user needs, whose token endpoint is on the host and whose revocation endpoint is on the
+// other, with stand-ins where standins is true.
+func signIn(name string, standins, passthrough bool) config.OAuth {
+	o := config.OAuth{Name: name, Token: "https://" + fixture.OtherHost + fixture.EndpointPath, Revoke: "https://" + fixture.ThirdHost + "/oauth/revoke", Passthrough: passthrough, NeededBy: []string{"user"}}
+	// Mark a sign-in whose tool checks its tokens
+	if !standins {
+		o.Standins = new(false)
+	}
+	return o
+}
+
+// signIns rewrites the allowlist's sign-ins to the ones given.
+func (h aHome) signIns(t *testing.T, oauth ...config.OAuth) {
+	t.Helper()
+	c, err := config.Load(filepath.Dir(h.files.Config))
+	// Stop when the allowlist fails to read
+	if err != nil {
+		t.Fatalf("Setup: Load = %v", err)
+	}
+	c.OAuth = oauth
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(filepath.Dir(h.files.Config)); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+}
+
+// A sign-in that runs lets the cage reach its token and revocation endpoints on the HTTPS port while the cage runs,
+// and one that is off lets it reach neither.
+func TestSnapshotAdmitsTheEndpointsOfASignInThatRuns(t *testing.T) {
+	tests := map[string]struct {
+		oauth config.OAuth
+		want  bool
+	}{
+		"with stand-ins":        {signIn(fixture.SignIn, true, false), true},
+		"passing through":       {signIn(fixture.VerifiedSignIn, false, true), true},
+		"off":                   {signIn(fixture.VerifiedSignIn, false, false), false},
+		"protected and allowed": {signIn(fixture.SignIn, true, true), true},
+	}
+	// Load each sign-in in a home of its own
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			h := homeWith(t, nil)
+			h.signIns(t, tt.oauth)
+
+			s := service.Load(h.files, h.logger())
+
+			got := []bool{allows(s, config.Run, fixture.OtherHost), allows(s, config.Run, fixture.ThirdHost), allows(s, config.Build, fixture.OtherHost)}
+			// Require both endpoints while the cage runs alone
+			if diff := cmp.Diff([]bool{tt.want, tt.want, false}, got); diff != "" {
+				t.Errorf("token, revoke, build allowed (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// A host's binding of a sign-in reaches the proxy as a sign-in without a value, in its mode.
+func TestSnapshotHandsOverABoundSignIn(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.SignIn, fixture.HeaderSite), carrying(fixture.NewHost, fixture.VerifiedSignIn, fixture.HeaderSite)})
+	h.signIns(t, signIn(fixture.SignIn, true, false), signIn(fixture.VerifiedSignIn, false, true))
+	s := service.Load(h.files, h.logger())
+
+	got := append(s.Secrets(config.Run, fixture.Host), s.Secrets(config.Run, fixture.NewHost)...)
+
+	want := []proxy.Secret{
+		{Name: fixture.SignIn, Sites: []string{fixture.HeaderSite}, SignIn: true},
+		{Name: fixture.VerifiedSignIn, Sites: []string{fixture.HeaderSite}, SignIn: true, Passthrough: true},
+	}
+	// Require both sign-ins, the one passing through marked
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Secrets (-want +got):\n%s", diff)
+	}
+}
+
+// A sign-in that is off leaves the host's other secrets to go as before, so an API key still reaches its host while
+// the sign-in beside it waits for passthrough.
+func TestSnapshotLeavesOutTheBindingOfASignInThatIsOff(t *testing.T) {
+	host := config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{
+		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}},
+		{Name: fixture.VerifiedSignIn, Inject: []string{fixture.HeaderSite}},
+	}}
+	h := homeWith(t, []config.Change{host}, fixture.Secret+"="+fixture.TokenValue)
+	h.signIns(t, signIn(fixture.VerifiedSignIn, false, false))
+
+	got := service.Load(h.files, h.logger()).Secrets(config.Run, fixture.Host)
+
+	want := []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite}}}
+	// Require the secret alone
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", fixture.Host, diff)
+	}
+}
+
+// The proxy hears of every sign-in that runs while the cage runs, with its endpoints and its mode, and of none while
+// the cage's image builds.
+func TestSnapshotListsTheSignInsThatRun(t *testing.T) {
+	h := homeWith(t, nil)
+	h.signIns(t, signIn(fixture.SignIn, true, false), signIn(fixture.VerifiedSignIn, false, false), signIn(fixture.Secret, false, true))
+	s := service.Load(h.files, h.logger())
+
+	got := map[config.Phase][]proxy.SignIn{config.Run: s.SignIns(config.Run), config.Build: s.SignIns(config.Build)}
+
+	token, revoke := "https://"+fixture.OtherHost+fixture.EndpointPath, "https://"+fixture.ThirdHost+"/oauth/revoke"
+	want := map[config.Phase][]proxy.SignIn{config.Build: nil, config.Run: {
+		{Name: fixture.SignIn, Token: token, Revoke: revoke},
+		{Name: fixture.Secret, Token: token, Revoke: revoke, Passthrough: true},
+	}}
+	// Require the sign-ins that run, in the cage alone
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("SignIns (-want +got):\n%s", diff)
 	}
 }

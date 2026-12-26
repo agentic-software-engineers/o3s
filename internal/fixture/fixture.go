@@ -239,6 +239,34 @@ const (
 	Marker = "o3s-00112233445566778899aabbccddeeff"
 	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
+	SignedToken = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.c2lnbmF0dXJlLW9mLXRoZS1pc3N1ZXI"
+	// SignedTokenParts is the header and the claims of SignedToken, which its stand-in keeps.
+	SignedTokenParts = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ."
+	// PrefixedToken is a token whose kind its first segments name, which a tool checks with its length.
+	PrefixedToken = "ex-tok01-Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_"
+	// TokenPrefix is the kind PrefixedToken's first segments name.
+	TokenPrefix = "ex-tok01-"
+	// RandomToken is a token whose first segment is random, with letters after its digits.
+	RandomToken = "f47ac10b-Q2xZr8LmVt3NpKw7YdHs5JcBf"
+	// LongSegmentToken is a token whose first segment runs longer than a kind's name.
+	LongSegmentToken = "abcdefghijkl-0123456789abcdef0123456789abcdef"
+	// SignIn is a sign-in whose tokens the proxy keeps on the host.
+	SignIn = "EXAMPLE_SIGNIN"
+	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
+	VerifiedSignIn = "VERIFIED_SIGNIN"
+	// TokenEndpoint is the address a sign-in's tokens come from.
+	TokenEndpoint = "https://example.com/oauth/token"
+	// RevokeEndpoint is the address a sign-in's tokens are revoked at.
+	RevokeEndpoint = "https://example.com/oauth/revoke"
+	// EndpointPath is the path of TokenEndpoint.
+	EndpointPath = "/oauth/token"
+	// KeyEndpoint is the address where a sign-in mints a long-lived key.
+	KeyEndpoint = "https://example.com/api/keys"
+	// KeyPath is the path of KeyEndpoint.
+	KeyPath = "/api/keys"
+	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
+	KeyField = "raw_key"
 )
 
 // The keys the cage's agent signs with, and where.
@@ -631,6 +659,20 @@ func Env() map[string]string {
 		"SSH_USER":                   SSHUser,
 		"OTHER_NAMESPACE":            OtherNamespace,
 		"STAND_IN":                   StandIn,
+		"SIGNED_TOKEN":               SignedToken,
+		"PREFIXED_TOKEN":             PrefixedToken,
+		"SIGN_IN":                    SignIn,
+		"VERIFIED_SIGN_IN":           VerifiedSignIn,
+		"TOKEN_ENDPOINT":             TokenEndpoint,
+		"REVOKE_ENDPOINT":            RevokeEndpoint,
+		"ENDPOINT_PATH":              EndpointPath,
+		"KEY_ENDPOINT":               KeyEndpoint,
+		"KEY_PATH":                   KeyPath,
+		"KEY_FIELD":                  KeyField,
+		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
+		"TOKEN_PREFIX":               TokenPrefix,
+		"RANDOM_TOKEN":               RandomToken,
+		"LONG_SEGMENT_TOKEN":         LongSegmentToken,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,

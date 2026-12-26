@@ -1,16 +1,12 @@
 package proxy
 
 import (
-	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"mime"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
@@ -105,12 +102,6 @@ func purchaseOf(sec Secret, r *http.Request) (purchase, bool) {
 		return purchase{}, false
 	}
 	return bought, true
-}
-
-// reads reports whether a request only reads, as an exact GET or HEAD, which no token endpoint answers. A request in
-// any other method may reach one.
-func reads(r *http.Request) bool {
-	return r.Method == http.MethodGet || r.Method == http.MethodHead
 }
 
 // standIn is what the cage holds in place of a token a host handed back for the secret.
@@ -231,16 +222,6 @@ func carried(r *http.Request) (purchase, bool) {
 	return bought, ok
 }
 
-// tokenMedia reports whether a media type is one a tool reads a token from: JSON, a form, plain text, or none named.
-func tokenMedia(media string) bool {
-	return jsonMedia(media) || media == "application/x-www-form-urlencoded" || media == "" || media == "text/plain"
-}
-
-// jsonMedia reports whether a media type is JSON.
-func jsonMedia(media string) bool {
-	return media == "application/json" || strings.HasSuffix(media, "+json")
-}
-
 // exchange keeps every token a successful answer to a request that carried a secret hands back, under the secret, and
 // rewrites the answer with a stand-in in place of each. Where the binding declares no token endpoint, it takes every
 // token field at any depth of a JSON or form answer as it streams. The declared endpoint's answer it reads whole, takes
@@ -262,12 +243,12 @@ func (p *Proxy) exchange(resp *http.Response, entry string) error {
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	form := media == "application/x-www-form-urlencoded"
 	// Turn away a declared endpoint's answer that carries neither JSON nor a form
-	if declared && !form && !jsonMedia(media) {
+	if declared && !grantMedia(media) {
 		_ = resp.Body.Close()
 		return fmt.Errorf("%w: typed %q", errUnreadableExchange, media)
 	}
 	// Leave any other answer as sent where it carries no body, or neither JSON nor a form
-	if !declared && (resp.Body == nil || resp.Body == http.NoBody || (!form && !jsonMedia(media))) {
+	if !declared && (resp.Body == nil || resp.Body == http.NoBody || !grantMedia(media)) {
 		return nil
 	}
 	// Turn away a body in an encoding beyond the one the transport unpacks itself
@@ -319,39 +300,21 @@ func (p *Proxy) exchange(resp *http.Response, entry string) error {
 // form, and hands every other answer on as sent.
 func guardOffEndpoint(resp *http.Response, bought purchase) error {
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	// Leave an answer as sent where it carries no body, or a media type no tool reads a token from
-	if resp.Body == nil || resp.Body == http.NoBody || !tokenMedia(media) {
+	// Leave an answer as sent where it carries a media type no tool reads a token from
+	if !tokenMedia(media) {
 		return nil
 	}
-	// Turn away a body in an encoding beyond the one the transport unpacks itself
-	if enc := strings.ToLower(resp.Header.Get("Content-Encoding")); enc != "" && enc != "identity" {
-		_ = resp.Body.Close()
-		return fmt.Errorf("%w: encoded as %s", errUnreadableExchange, enc)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSwapBody+1))
-	_ = resp.Body.Close()
-	// Turn away an answer that breaks or outgrows the limit
-	if err != nil || len(body) > maxSwapBody {
-		return fmt.Errorf("%w: %w", errUnreadableExchange, cmp.Or(err, errBodyTooLarge))
+	b, err := readAnswer(resp)
+	// Turn away an answer that fails to read
+	if err != nil {
+		return err
 	}
 	// Turn away an answer that hands back a token
-	if carriesToken(body, tokenSpecs[bought.spec].fields) {
+	if (grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}).Carries(tokenSpecs[bought.spec].fields) {
 		return errTokenOffEndpoint
 	}
-	resp.Body = io.NopCloser(bytes.NewReader(body))
+	setBody(resp, b)
 	return nil
-}
-
-// carriesToken reports whether a body holds a value at its top under one of the fields, read as JSON and as a form
-// whatever media type it names.
-func carriesToken(body []byte, fields []string) bool {
-	var m map[string]any
-	// Report a JSON object that holds one of the fields
-	if json.Unmarshal(body, &m) == nil && slices.ContainsFunc(fields, func(f string) bool { return m[f] != nil && m[f] != "" }) {
-		return true
-	}
-	form, _ := url.ParseQuery(string(body))
-	return slices.ContainsFunc(fields, func(f string) bool { return form.Get(f) != "" })
 }
 
 // answer keeps the tokens one answer hands back, one stand-in for each token, and sets when its access tokens end. A

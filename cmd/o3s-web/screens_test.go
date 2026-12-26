@@ -21,10 +21,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
@@ -77,6 +79,28 @@ func served(t *testing.T) {
 	t.Setenv(registry.SnapshotEnv, snapshotBase)
 }
 
+// signIn gives every sign-in the home shows signed in a grant in the home's state, as a sign-in in the cage leaves it.
+func signIn(t *testing.T, home string, ins []menu.SignIn) {
+	t.Helper()
+	keep, err := grants.Open(filepath.Join(paths.Home(home), grants.File), time.Now)
+	// Stop on grants that fail to open
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Sign in every sign-in the home shows signed in
+	for _, in := range ins {
+		// Pass over a sign-in that holds no grant
+		if !in.SignedIn {
+			continue
+		}
+		answer := grants.Answer{Media: "application/json", Body: []byte(`{"access_token":"` + fixture.SignedToken + `","expires_in":3600}`)}
+		// Stop on a grant that fails to write
+		if _, err := keep.Grant(in.Name, grants.Exchange{}, answer); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+	}
+}
+
 // seeded makes the browser's home the test homes show beside a machine home: hosts open for good, for a while and
 // past their end, a secret set and one waiting, its keys, a store, both its features installed with an option set,
 // a project, and a job.
@@ -96,7 +120,7 @@ func seeded(t *testing.T) {
 	shown := menutest.Homes()
 	full := shown[slices.IndexFunc(shown, func(h menutest.Home) bool { return h.Name == menutest.BrowserHome })].Home
 	c := config.New()
-	c.Stores, c.Hosts, c.Jobs = []config.Store{{ID: fixture.Store}}, full.Hosts, full.Jobs
+	c.Stores, c.Hosts, c.Jobs, c.OAuth = []config.Store{{ID: fixture.Store}}, full.Hosts, full.Jobs, menutest.OAuth()
 	// Hold every key the test home holds
 	for _, k := range full.Keys {
 		c.Keys = append(c.Keys, k.Key)
@@ -105,6 +129,7 @@ func seeded(t *testing.T) {
 	if err := c.Save(r.Path); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+	signIn(t, r.Name, full.SignIns)
 	dc, err := devcontainer.Load(r.Path)
 	// Stop on a dev container init left out
 	if err != nil {

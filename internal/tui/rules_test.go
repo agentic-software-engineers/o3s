@@ -60,8 +60,23 @@ var hintLabels = map[string]string{"↑/↓": "move", "enter": "select", "esc": 
 // numberedRow is a row a digit picks.
 var numberedRow = regexp.MustCompile(`^(❯ |  )[1-9]\. `)
 
-// stateMark is a state's symbol standing apart, with the word after it.
-var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!])(?: (\S+))?`)
+// stateMark is a state's symbol standing apart, with the word after it, a state of several words read whole.
+var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!])(?: (` + stateWords() + `))?`)
+
+// stateWords matches the word a state goes by, the states of several words first and longest first, so each reads
+// whole.
+func stateWords() string {
+	var several []string
+	// Take every state of several words
+	for _, w := range status.All {
+		// Take a state whose word holds a space
+		if strings.Contains(string(w), " ") {
+			several = append(several, regexp.QuoteMeta(string(w)))
+		}
+	}
+	slices.SortFunc(several, func(a, b string) int { return len(b) - len(a) })
+	return strings.Join(append(several, `\S+`), "|")
+}
 
 // stateStandIn is a word or a dash that stands in for a state or for none.
 var stateStandIn = regexp.MustCompile(`(?i)\bempty\b|(?:^|\s)–(?:\s|$)`)
