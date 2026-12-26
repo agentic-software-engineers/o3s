@@ -82,7 +82,7 @@ func TestASignInsDetailOffersPassthroughOrProtection(t *testing.T) {
 	// Open the sign-in's detail in every home
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			asked, _ := walk(t, tt.h, []string{"secret"}, []string{"Secrets", fixture.SignIn}, []string{back})
+			asked, _ := walk(t, tt.h, []string{"credential"}, []string{"Secrets", fixture.SignIn}, []string{back})
 
 			got := asked[2].Options
 			// Require the one action, no value to set, and Back last
@@ -126,7 +126,7 @@ func TestEverySignInDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"passthrough from the secret view",
-			[][]string{{"secret"}, {"Secrets", fixture.VerifiedSignIn}, {passthrough}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.VerifiedSignIn}, {passthrough}, {yes}},
 			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"secret", "passthrough", fixture.VerifiedSignIn, "--yes"}}},
 		},
@@ -141,9 +141,9 @@ func TestEverySignInDialogEndsInItsCommand(t *testing.T) {
 	}.check(t, passing)
 }
 
-// The secret view lists every sign-in by its state beside the secrets.
+// The credential view's secrets tab lists every sign-in by its state beside the secrets.
 func TestTheSecretViewShowsEverySignIn(t *testing.T) {
-	q, _ := Next(aSignInHome(), Answers{}.With("do", []string{"secret"}))
+	q, _ := Next(aSignInHome(), Answers{}.With("do", []string{"credential"}))
 
 	var got []string
 	// Take the name of every row past the add row

@@ -28,8 +28,10 @@ type Home struct {
 	// machine home.
 	OnMachine bool
 	// Now is the moment the menu reads the home at, which end times count from.
-	Now     time.Time
-	Hosts   []config.Host
+	Now   time.Time
+	Hosts []config.Host
+	// Keys are the keys the home binds, with what the host process knows of them.
+	Keys    []BoundKey
 	Secrets []Secret
 	// SignIns are the home's sign-ins, which hold no value, as the host keeps their tokens.
 	SignIns []SignIn
@@ -358,11 +360,17 @@ func Plan(h Home, a Answers) []Command {
 	return plan(h, a)
 }
 
-// Open is the answers that open the menu at a group's view, the stores opening at the feature view's Stores tab.
+// Open is the answers that open the menu at a group's view, the stores opening at the feature view's Stores tab, and
+// the secrets and the keys at the credential view's tab of theirs.
 func Open(path ...string) Answers {
 	var a Answers
-	// Open at the group the path names
-	if len(path) > 0 {
+	// Open at the group the path names, the secrets and the keys at their tab of the credentials
+	switch {
+	case len(path) > 0 && path[0] == "secret":
+		return a.With("do", []string{credential}).With("tab", []string{secretsTab})
+	case len(path) > 0 && path[0] == "key":
+		return a.With("do", []string{credential}).With("tab", []string{keysTab})
+	case len(path) > 0:
 		a = a.With("do", []string{path[0]})
 	}
 	// Open at the feature view's Stores tab for the stores
@@ -373,17 +381,17 @@ func Open(path ...string) Answers {
 }
 
 // mainMenu offers the groups that work where the menu runs by their names, each describing what it is: inside a home
-// every group but init, outside one init and the secrets.
+// every group but init, outside one init and the credentials.
 func mainMenu(h Home) Question {
 	entries := []Option{
 		{Value: "init", Detail: "make this folder a home"},
 		{Value: "approval", Detail: "what waits for your answer"},
 		{Value: "cage", Detail: "VM, stack and cage"},
+		{Value: credential, Detail: "secrets and keys the cage uses"},
 		{Value: "feature", Detail: "tools in the cage"},
 		{Value: "firewall", Detail: "hosts the cage reaches"},
 		{Value: "job", Detail: "work the host runs for the cage"},
 		{Value: "project", Detail: "repositories in the workspace"},
-		{Value: "secret", Detail: "values the proxy injects"},
 		{Value: "update", Detail: "the cli, the stack and the features"},
 	}
 	q := Question{Key: "do", Kind: Select, Title: "What do you want to do?", Role: "Opener"}
@@ -398,7 +406,7 @@ func mainMenu(h Home) Question {
 }
 
 // works reports whether a group works where the menu runs: init outside a home, the approvals and the cage beside any
-// home whose machine runs it here, the secrets on this machine always, and every other group inside a home.
+// home whose machine runs it here, the credentials on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
 	inVM := h.VM != ""
 	// Judge each group by where it acts
@@ -407,7 +415,7 @@ func works(h Home, group string) bool {
 		return !h.Exists && !inVM
 	case "approval", "cage":
 		return (h.Exists || inVM) && !h.OnMachine
-	case "secret":
+	case credential:
 		return true
 	}
 	return h.Exists
@@ -447,12 +455,12 @@ func next(h Home, a Answers) (Question, bool) {
 		return featureDialog(h, a)
 	case "firewall":
 		return firewallDialog(h, a)
+	case credential:
+		return credentialDialog(h, a)
 	case "job":
 		return jobDialog(h, a)
 	case "project":
 		return projectDialog(h, a)
-	case "secret":
-		return secretDialog(h, a)
 	case "update":
 		return updateDialog(h, a)
 	}
@@ -487,12 +495,12 @@ func plan(h Home, a Answers) []Command {
 		return featurePlan(h, a)
 	case "firewall":
 		return firewallPlan(h, a)
+	case credential:
+		return credentialPlan(h, a)
 	case "job":
 		return jobPlan(a)
 	case "project":
 		return projectPlan(h, a)
-	case "secret":
-		return secretPlan(h, a)
 	case "update":
 		return updatePlan(h, a)
 	}

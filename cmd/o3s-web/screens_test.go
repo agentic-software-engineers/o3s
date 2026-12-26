@@ -102,8 +102,8 @@ func signIn(t *testing.T, home string, ins []menu.SignIn) {
 }
 
 // seeded makes the browser's home the test homes show beside a machine home: hosts open for good, for a while and
-// past their end, a secret set and one waiting, a store, both its features installed with an option set, a project,
-// and a job.
+// past their end, a secret set and one waiting, its keys, a store, both its features installed with an option set,
+// a project, and a job.
 func seeded(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -121,6 +121,10 @@ func seeded(t *testing.T) {
 	full := shown[slices.IndexFunc(shown, func(h menutest.Home) bool { return h.Name == menutest.BrowserHome })].Home
 	c := config.New()
 	c.Stores, c.Hosts, c.Jobs, c.OAuth = []config.Store{{ID: fixture.Store}}, full.Hosts, full.Jobs, menutest.OAuth()
+	// Hold every key the test home holds
+	for _, k := range full.Keys {
+		c.Keys = append(c.Keys, k.Key)
+	}
 	// Stop on settings that fail to write
 	if err := c.Save(r.Path); err != nil {
 		t.Fatalf("Setup: %v", err)
@@ -371,9 +375,9 @@ func pressed(k string) string {
 // keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>", "jobName": "<job>", "policy": "<policy>"} {
+	for key, word := range menutest.TypedWords {
 		lines, _ := menutest.Typed(key)
-		typedFor[word] = lines[0]
+		typedFor["<"+word+">"] = lines[0]
 	}
 	data, err := os.ReadFile(docsMenu)
 	// Stop on a map that fails to read

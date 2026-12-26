@@ -29,6 +29,10 @@ func anUnorderedConfig() config.Config {
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{fixture.HeaderSite}}}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 		},
 		Jobs: []config.Job{aPullRequestJob(), aJob()},
+		Keys: []config.Key{
+			{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}},
+			{Name: fixture.OtherFingerprint, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Destinations: []string{fixture.OtherSSHHost}},
+		},
 		OAuth: []config.OAuth{
 			{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{fixture.Feature}},
 			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}, NeededBy: []string{fixture.Feature}},

@@ -62,6 +62,8 @@ type Config struct {
 	Isolation string `json:"isolation,omitempty"`
 	// Jobs are the policies of the jobs the cage may ask the host to run.
 	Jobs []Job `json:"jobs,omitempty"`
+	// Keys are the keys in the user's SSH agent the cage may sign with, each bound to its destinations and namespaces.
+	Keys []Key `json:"keys,omitempty"`
 	// OAuth lists the sign-ins whose tokens the proxy keeps on the host.
 	OAuth []OAuth `json:"oauth,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
@@ -379,6 +381,23 @@ func (c Config) check() error {
 			return fmt.Errorf("store %q is empty or listed twice", s.ID)
 		}
 		stores[s.ID] = true
+	}
+	keys := map[string]bool{}
+	// Check every key
+	for _, k := range c.Keys {
+		// Name a key that breaks a rule of its fields
+		if err := checkKey(k); err != nil {
+			return err
+		}
+		// Name a key listed twice, by its name or its fingerprint
+		if keys[k.Name] || keys[k.Fingerprint] {
+			return fmt.Errorf("key %s is listed twice", k.Name)
+		}
+		keys[k.Name] = true
+		// Hold the fingerprint of an SSH key apart from the names
+		if k.Fingerprint != "" {
+			keys[k.Fingerprint] = true
+		}
 	}
 	hosts := map[string]bool{}
 	// Check every host
