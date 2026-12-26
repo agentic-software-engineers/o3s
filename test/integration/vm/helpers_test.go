@@ -4,7 +4,10 @@ package vm_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,6 +35,98 @@ func anO3s(t *testing.T) string {
 		t.Fatalf("Setup: go build = %v\n%s", err, out)
 	}
 	return path
+}
+
+// reportShare is the share of the time left to go test's deadline a VM test keeps, past its steps' deadline, to report
+// the step that stalled and run its cleanups, the VM's deletion among them.
+const reportShare = 10
+
+// aVM sets up a test of the named VM in the real hypervisor: it deletes the VM at the test's end, keeping its logs
+// where the test fails, and hands back the driver the test runs its steps through, each bounded by the test's
+// deadline.
+func aVM(t *testing.T, d vm.Driver, name string) vm.Driver {
+	t.Helper()
+	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	keepingTheVMsLogs(t, name)
+	end, ok := t.Deadline()
+	return steps{
+		Driver:   d,
+		deadline: stepsDeadline(end, ok, time.Now()),
+		stalled:  func(step string) { t.Errorf("%s stalled until the test's deadline", step) },
+	}
+}
+
+// stepsDeadline is when a VM test's steps end, a share of the time left ahead of go test's deadline, and no time at
+// all where go test runs without one.
+func stepsDeadline(end time.Time, ok bool, now time.Time) time.Time {
+	// Leave the steps unbounded where go test runs without a deadline
+	if !ok {
+		return time.Time{}
+	}
+	return end.Add(-end.Sub(now) / reportShare)
+}
+
+// steps is a driver whose every step ends at the deadline, naming the step under way when it comes as the one that
+// stalled.
+type steps struct {
+	vm.Driver
+	deadline time.Time
+	stalled  func(step string)
+}
+
+// run runs the step under the deadline and names it where it was under way when the deadline came.
+func (s steps) run(ctx context.Context, step string, do func(context.Context) error) error {
+	// Run the step as it is where the test has no deadline
+	if s.deadline.IsZero() {
+		return do(ctx)
+	}
+	began := time.Now()
+	ctx, cancel := context.WithDeadline(ctx, s.deadline)
+	defer cancel()
+	err := do(ctx)
+	// Name the step that spans the deadline
+	if began.Before(s.deadline) && !time.Now().Before(s.deadline) {
+		s.stalled(step)
+	}
+	return err
+}
+
+// Status reads where the VM stands, within the deadline.
+func (s steps) Status(ctx context.Context, name string) (string, error) {
+	var status string
+	err := s.run(ctx, fmt.Sprintf("Status(%q)", name), func(ctx context.Context) error {
+		var err error
+		status, err = s.Driver.Status(ctx, name)
+		return err
+	})
+	return status, err
+}
+
+// Create makes the VM, within the deadline.
+func (s steps) Create(ctx context.Context, m vm.Machine) error {
+	return s.run(ctx, fmt.Sprintf("Create(%q)", m.Name), func(ctx context.Context) error { return s.Driver.Create(ctx, m) })
+}
+
+// Start boots the VM, within the deadline.
+func (s steps) Start(ctx context.Context, name string) error {
+	return s.run(ctx, fmt.Sprintf("Start(%q)", name), func(ctx context.Context) error { return s.Driver.Start(ctx, name) })
+}
+
+// Exec runs the command in the VM, within the deadline.
+func (s steps) Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error {
+	return s.run(ctx, fmt.Sprintf("Exec(%q)", args), func(ctx context.Context) error {
+		return s.Driver.Exec(ctx, name, in, out, errOut, args...)
+	})
+}
+
+// Stop powers the VM off, within the deadline.
+func (s steps) Stop(ctx context.Context, name string) error {
+	return s.run(ctx, fmt.Sprintf("Stop(%q)", name), func(ctx context.Context) error { return s.Driver.Stop(ctx, name) })
+}
+
+// Delete removes the VM, within the deadline.
+func (s steps) Delete(ctx context.Context, name string) error {
+	return s.run(ctx, fmt.Sprintf("Delete(%q)", name), func(ctx context.Context) error { return s.Driver.Delete(ctx, name) })
 }
 
 // keepingTheVMsLogs copies the VM's logs, its console's among them, into a folder by the test's name in the folder the

@@ -4,7 +4,6 @@
 package vm_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -74,11 +73,9 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := aDriver(t)
 	name := fixture.VMName
+	d := aVM(t, aDriver(t), name)
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
-	keepingTheVMsLogs(t, name)
 	created := time.Now()
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
@@ -242,11 +239,9 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := aDriver(t)
 	name := fixture.VMName
+	d := aVM(t, aDriver(t), name)
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
-	keepingTheVMsLogs(t, name)
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
 		t.Fatalf("Create() = %v", err)
