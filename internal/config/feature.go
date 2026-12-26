@@ -62,8 +62,10 @@ func (c *Config) Need(by string, ch Change) error {
 	return nil
 }
 
-// Release takes a feature off every host in every phase and hands back the hosts it drops once they are left unneeded.
+// Release takes a feature off every host in every phase and off every sign-in, and hands back the hosts it drops once
+// they are left unneeded.
 func (c *Config) Release(by string) []string {
+	c.releaseOAuth(by)
 	var dropped []string
 	kept := c.Hosts[:0:0]
 	// Take the feature off every host

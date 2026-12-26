@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -65,6 +66,10 @@ type Options struct {
 	// Secrets hands back the secrets an allowlist entry binds, with where each goes and the rules it keeps to, and none
 	// for an entry that binds none.
 	Secrets func(rule string) []Secret
+	// SignIns hands back the home's sign-ins, whose endpoints the proxy answers and whose stand-ins it swaps.
+	SignIns func() []SignIn
+	// Grants keeps the real tokens of the home's sign-ins, and every sign-in stays sealed while it is left empty.
+	Grants *grants.Keep
 }
 
 // Proxy serves the cage's connections one by one, as the relay hands them over.
@@ -87,12 +92,14 @@ type Proxy struct {
 	upgrade   *http.Transport
 	declined  *declined
 	exchanged *exchanges
+	signIns   func() []SignIn
+	grants    *grants.Keep
 }
 
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now)}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}
@@ -203,7 +210,7 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	// Open the traffic of a host whose entry carries a secret the proxy swaps in, once its addresses lead outward, apart
 	// from a source whose client turned the proxy's certificate for the host down
-	if len(p.secretsOf(rule)) > 0 && !p.declined.has(source, host) {
+	if (len(p.secretsOf(rule)) > 0 || p.signInHost(host, port)) && !p.declined.has(source, host) {
 		// Turn away a host whose addresses lead inward or stay unknown
 		if _, err := p.outward(r.Context(), host, rule); err != nil {
 			p.audit.Connect(source, "tcp", host, port, "", failed(rule, err))

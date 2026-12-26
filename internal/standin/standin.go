@@ -1,5 +1,5 @@
-// Package standin defines what the cage holds in place of a token a host hands back for a secret: one shape, which the
-// proxy draws and the cage's credential helpers recognize.
+// Package standin defines what the cage holds in place of a token a host hands back: a core of random hex the proxy
+// draws, alone or in the shape of the token it stands in for, which the cage's credential helpers recognize.
 package standin
 
 import (
@@ -15,8 +15,12 @@ const prefix = "o3s-"
 // size is how many random bytes a stand-in carries, as lower-case hex after its prefix.
 const size = 32
 
-// shape matches a stand-in whole: its prefix and its random bytes as lower-case hex.
-var shape = regexp.MustCompile("^" + prefix + "[0-9a-f]{" + strconv.Itoa(hex.EncodedLen(size)) + "}$")
+// core is the part every stand-in carries: its prefix and its random bytes as lower-case hex.
+var core = prefix + "[0-9a-f]{" + strconv.Itoa(hex.EncodedLen(size)) + "}"
+
+// shape matches a stand-in whole: a core alone, a core after the segments that name a token's kind with lower-case hex
+// grown on, or a core as the signature of a JWT whose header and claims it keeps.
+var shape = regexp.MustCompile("^(?:" + core + "|" + kindSegments + core + "(?:-[0-9a-f]+)?|" + jwtParts + core + ")$")
 
 // New draws a fresh stand-in.
 func New() (string, error) {
@@ -28,7 +32,7 @@ func New() (string, error) {
 	return prefix + hex.EncodeToString(b), nil
 }
 
-// Is reports whether a value takes a stand-in's exact shape.
+// Is reports whether a value takes one of a stand-in's exact shapes.
 func Is(value string) bool {
 	return shape.MatchString(value)
 }

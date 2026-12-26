@@ -908,13 +908,23 @@ func (m model) outputRoom(keys []key.Binding) int {
 	return m.frame().room(page{}, keys)
 }
 
+// outputShows reports whether the screen shows the output: a run's output once it reaches the screen, and the output
+// of a change in steps once a step failed, the steps standing in its place until then.
+func (m model) outputShows() bool {
+	// Show the output of a change in steps where a step failed
+	if m.progress != nil {
+		return m.progress.failed
+	}
+	return !m.busy()
+}
+
 // paneHeight is the room the output has on this frame, and whether the output pages: the room the paging keys leave
-// where the output runs longer than it, and the whole room otherwise, so the hints the screen shows are the hints the
-// room counts.
+// where the output on the screen runs longer than it, and the whole room otherwise, so the hints the screen shows are
+// the hints the room counts.
 func (m model) paneHeight() (int, bool) {
 	paged := m.outputRoom(m.runKeys(true))
-	// Page through output longer than the room the paging keys leave
-	if m.out.overflows(m.width, paged) {
+	// Page through output on the screen longer than the room the paging keys leave
+	if m.outputShows() && m.out.overflows(m.width, paged) {
 		return paged, true
 	}
 	return m.outputRoom(m.runKeys(false)), false
@@ -1072,10 +1082,6 @@ func (m model) runKeys(paging bool) []key.Binding {
 	if m.offersNext() {
 		return []key.Binding{keyOpen, keyBack}
 	}
-	// Name going back alone where a change in steps succeeded
-	if m.progress != nil && m.progress.finished {
-		return []key.Binding{keyBack}
-	}
 	// Name scrolling where the output runs longer than the screen
 	if paging {
 		keys = append(keys, keyMove, keyPage)
@@ -1104,8 +1110,12 @@ func (m model) askingKeys(paging bool) []key.Binding {
 	return keys
 }
 
-// scroll pages through the output in the room it has on this frame.
+// scroll pages through the output on the screen in the room it has on this frame.
 func (m *model) scroll(k tea.KeyPressMsg) {
+	// Page only output the screen shows
+	if !m.outputShows() {
+		return
+	}
 	height, _ := m.paneHeight()
 	m.out.scroll(k, m.width, height)
 }
@@ -1136,7 +1146,7 @@ func (m model) page() page {
 		switch {
 		case m.progress != nil:
 			p = m.stepsPage()
-		case !m.busy():
+		case m.outputShows():
 			p.content = []string{m.outputView()}
 		}
 	case loading:
@@ -1160,7 +1170,7 @@ func (m model) stepsPage() page {
 	switch {
 	case m.offersNext():
 		p.content = append(p.content, "", m.progress.next(m.width))
-	case m.progress.failed:
+	case m.outputShows():
 		p.content = append(p.content, "", m.outputView())
 	}
 	return p

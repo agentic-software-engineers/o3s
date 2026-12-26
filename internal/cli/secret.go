@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
@@ -21,7 +22,7 @@ import (
 // newSecret builds the commands that show, store and remove the values the proxy injects.
 func newSecret() *cobra.Command {
 	s := group("secret", "Show, store or remove the values the proxy injects", showSecrets)
-	s.AddCommand(edits(newSecretAdd()), edits(newSecretRm()))
+	s.AddCommand(edits(newSecretAdd()), edits(newSecretPassthrough()), edits(newSecretProtect()), edits(newSecretRm()))
 	return s
 }
 
@@ -42,6 +43,13 @@ func newSecretAdd() *cobra.Command {
 			// Turn away a project or key without the file they belong to
 			if target.project != "" || target.key != "" {
 				return fmt.Errorf("%w: --project and --key go with --sops", ErrUsage)
+			}
+			// Turn away a sign-in, which holds no value, as the host keeps its tokens
+			if c, err := homeConfig(); err == nil {
+				// Name the sign-in the settings hold under the name
+				if _, ok := c.FindSignIn(name); ok {
+					return fmt.Errorf("%w: %s is a sign-in, which holds no value, as the host keeps its tokens", ErrUsage, name)
+				}
 			}
 			in := cmd.InOrStdin()
 			// Turn away a value typed at a terminal, so it stays out of the screen and the history
@@ -160,12 +168,15 @@ func showSecrets(cmd *cobra.Command) error {
 	}
 	slices.Sort(names)
 	names = slices.Compact(names)
+	ins := homeSignIns(c, time.Now())
 	w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(menu.SecretHeader, "\t"))
-	// Write a row per name
+	// Write a row per name, a sign-in with its state in place of a value
 	for _, name := range names {
 		_, set := store.Value(name)
-		fmt.Fprintln(w, strings.Join(append([]string{name}, menu.Plain(menu.SecretRow(set, hostsNaming(name)))...), "\t"))
+		row := menu.SecretRow(set, hostsNaming(name))
+		row[0] = valueState(ins, name, set)
+		fmt.Fprintln(w, strings.Join(append([]string{name}, menu.Plain(row)...), "\t"))
 	}
 	return w.Flush()
 }
