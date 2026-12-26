@@ -25,6 +25,7 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/lima-vm/go-qcow2reader v0.8.0
 	github.com/mdlayher/vsock v1.4.0
+	github.com/muesli/cancelreader v0.2.2
 	github.com/pbnjay/memory v0.0.0-20210728143218-7b4eea64cf58
 	github.com/rogpeppe/go-internal v1.16.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
@@ -57,7 +58,6 @@ require (
 	github.com/lucasb-eyer/go-colorful v1.5.0 // indirect
 	github.com/mattn/go-runewidth v0.0.34 // indirect
 	github.com/mdlayher/socket v0.8.0 // indirect
-	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/opencontainers/runtime-spec v1.3.0 // indirect

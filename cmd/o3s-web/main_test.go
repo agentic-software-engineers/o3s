@@ -17,6 +17,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
+	"github.com/muesli/cancelreader"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -159,6 +160,80 @@ func TestACommandOnTheTerminalTakesTheTextWithoutItsMark(t *testing.T) {
 		t.Errorf("input() = %v, %v, Run() = %v, command read %q, want %q", firstErr, secondErr, runErr, c.got, want)
 	}
 }
+
+// A command the menu hands the terminal to reads all the page types, the first line typed before it starts to read,
+// while the menu's read that the program canceled on the way, still waiting on the input, ends and takes nothing.
+func TestACommandOnTheTerminalReadsBeforeTheMenusCanceledRead(t *testing.T) {
+	k := newKeys()
+	entered := make(chan struct{})
+	menuInput, err := uv.NewCancelReader(entering{k, entered})
+	// Stop on an input the menu fails to read through
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	type read struct {
+		n   int
+		err error
+	}
+	menuRead := make(chan read, 1)
+	go func() {
+		n, err := menuInput.Read(make([]byte, 64))
+		menuRead <- read{n, err}
+	}()
+	<-entered
+	menuInput.Cancel()
+	want := strings.Repeat(typedLine, 2)
+	c := &reading{want: len(want)}
+	handed := k.hand(c)
+	handed.SetStdin(k)
+	first, _ := typed(k)(js.Undefined(), []js.Value{js.ValueOf(typedLine)}).(js.Value)
+	ran := make(chan error, 1)
+	go func() { ran <- handed.Run() }()
+
+	took := []bool{settledIn(t, first), tookIn(t, k, typedLine)}
+	_ = k.Close()
+
+	// Require both lines taken by the command and the menu's read ended with nothing
+	if got, runErr := <-menuRead, <-ran; !took[0] || !took[1] || runErr != nil || c.got != want || got.n != 0 || !errors.Is(got.err, cancelreader.ErrCanceled) {
+		t.Errorf("took %v, Run() = %v, command read %q, menu read %d bytes and %v, want both taken, %q and the menu's read canceled", took, runErr, c.got, got.n, got.err, want)
+	}
+}
+
+// entering is the input of a reader that says once it starts to read, so a test cancels the reader while it waits.
+type entering struct {
+	keys    *keys
+	entered chan struct{}
+}
+
+// Read says the reader started, then reads the keys.
+func (e entering) Read(p []byte) (int, error) {
+	close(e.entered)
+	return e.keys.Read(p)
+}
+
+// tookIn types the text and reports whether its input settled while the test waits, as a page awaits the promise.
+func tookIn(t *testing.T, k *keys, text string) bool {
+	t.Helper()
+	took, _ := typed(k)(js.Undefined(), []js.Value{js.ValueOf(text)}).(js.Value)
+	return settledIn(t, took)
+}
+
+// settledIn reports whether the promise of an input resolved while the test waits.
+func settledIn(t *testing.T, took js.Value) bool {
+	t.Helper()
+	ended := make(chan error, 1)
+	go func() { ended <- settled(t, took) }()
+	// Wait for the input to settle within the test's patience
+	select {
+	case err := <-ended:
+		return err == nil
+	case <-time.After(inputPatience):
+		return false
+	}
+}
+
+// inputPatience is how long the test waits for an input to settle before it names the input lost.
+const inputPatience = 5 * time.Second
 
 // typedLine is a line the page types while a command has the terminal, ended by Enter.
 const typedLine = "x\r"
