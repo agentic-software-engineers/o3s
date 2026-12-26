@@ -30,8 +30,8 @@ func press(f field, msgs ...tea.Msg) (field, result) {
 // features is a long store's list as the feature question offers it.
 var features = menu.Question{Key: "feature", Kind: menu.Multi, Title: "Features", Options: longer([]menu.Option{{Value: "claude-code"}, {Value: "codex"}, {Value: "go"}, {Value: "golangci-lint"}, {Value: "rust"}})}
 
-// groups is a long choice of groups with notes.
-var groups = menu.Question{Key: "do", Kind: menu.Select, Title: "What do you want to do?", Options: longer([]menu.Option{{Value: "firewall", Note: "allow hosts"}, {Value: "secret", Note: "values"}, {Value: "store", Note: "stores"}})}
+// groups is a long choice of groups with details.
+var groups = menu.Question{Key: "do", Kind: menu.Select, Title: "What do you want to do?", Options: longer([]menu.Option{{Value: "firewall", Detail: "allow hosts"}, {Value: "secret", Detail: "values"}, {Value: "store", Detail: "stores"}})}
 
 // A long list names how many options wait above and below its window, within the height it has.
 func TestListNamesTheOptionsBeyondItsWindow(t *testing.T) {
@@ -427,11 +427,54 @@ func TestListSaysWhatTheHighlightedOptionIs(t *testing.T) {
 	}
 }
 
-// A list shows an option's badge beside its label and lines every note up past it.
+// A list labels only the columns its rows hold, so a column no shown row fills shows no label.
+func TestListLabelsOnlyTheColumnsItsRowsHold(t *testing.T) {
+	l := list{header: []string{"FEATURE", "STORE", "STATE"}, options: []menu.Option{{Value: fixture.Feature, Columns: []menu.Cell{{Value: fixture.Store}}}}}
+
+	got := stripped(strings.Join(l.view(usualWidth, usualHeight), "\n"))
+
+	// Require the labels of the label and the store alone
+	if !strings.HasPrefix(got, "  FEATURE   STORE\n") {
+		t.Errorf("view:\n%s", got)
+	}
+}
+
+// A list that holds only an action row, without a column, shows no labels above it.
+func TestAListOfAnActionAloneShowsNoLabels(t *testing.T) {
+	l := list{header: []string{"HOST", "PORTS"}, options: []menu.Option{{Value: "+add", Label: "+ Allow a host…"}}}
+
+	got := stripped(strings.Join(l.view(usualWidth, usualHeight), "\n"))
+
+	// Require the action row alone
+	if got != "❯ + Allow a host…" {
+		t.Errorf("view:\n%s", got)
+	}
+}
+
+// A numbered list lines the label of every row up, a row past the ninth without its number included.
+func TestANumberedListLinesEveryLabelUp(t *testing.T) {
+	var options []menu.Option
+	// Offer more options than digits pick
+	for i := range 10 {
+		options = append(options, menu.Option{Value: fmt.Sprintf("%s-%02d", fixture.Feature, i)})
+	}
+	l := list{numbered: true, options: options}
+
+	lines := l.view(usualWidth, usualHeight)
+
+	first, _, _ := strings.Cut(stripped(lines[0]), fixture.Feature)
+	tenth, _, _ := strings.Cut(stripped(lines[9]), fixture.Feature)
+	// Require the tenth label where the first one stands
+	if ansi.StringWidth(first) != ansi.StringWidth(tenth) {
+		t.Errorf("labels out of line:\n%s\n%s", lines[0], lines[9])
+	}
+}
+
+// A list shows an option's badge beside its label and lines every column up past it.
 func TestListShowsABadgeBesideTheLabel(t *testing.T) {
 	q := menu.Question{Key: "feature", Kind: menu.Select, Title: "Features", Options: []menu.Option{
-		{Value: fixture.Feature, Badge: "recommended", Note: "the tool"},
-		{Value: fixture.OtherFeature, Note: "another tool"},
+		{Value: fixture.Feature, Badge: "recommended", Columns: []menu.Cell{{Value: "the tool"}}},
+		{Value: fixture.OtherFeature, Columns: []menu.Cell{{Value: "another tool"}}},
 	}}
 
 	lines := strings.Split(strings.ReplaceAll(stripped(newChoice(q).View(usualWidth, usualHeight)), "❯", " "), "\n")
@@ -440,9 +483,9 @@ func TestListShowsABadgeBesideTheLabel(t *testing.T) {
 	if !strings.Contains(lines[0], fixture.Feature+"   recommended ") {
 		t.Errorf("first row lacks its badge: %q", lines[0])
 	}
-	// Require both notes in one column
+	// Require both columns in line
 	if strings.Index(lines[0], "the tool") != strings.Index(lines[1], "another tool") {
-		t.Errorf("notes out of line:\n%s\n%s", lines[0], lines[1])
+		t.Errorf("columns out of line:\n%s\n%s", lines[0], lines[1])
 	}
 }
 

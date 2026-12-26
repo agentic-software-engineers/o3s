@@ -25,6 +25,10 @@
     "workspaceFolder": "/home/ubuntu/o3s",
     // Prepare this host before every start, with its proxy CA, the cage's confinement, the values compose reads and the host process
     "initializeCommand": "o3s init",
+    // The cage's own SSH agent in VS Code's terminals and tasks, in place of the agent the editor forwards
+    "remoteEnv": {
+        "SSH_AUTH_SOCK": "/run/o3s/agent.sock"
+    },
     // Probe that egress leads through the host process alone on every container start
     "postStartCommand": "bash .devcontainer/cage/check-egress.sh",
     // VSCode settings

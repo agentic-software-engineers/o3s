@@ -1,8 +1,8 @@
 
 ~/o3s
-home / firewall / Allowed / Allow a host
+… / Allowed / Allow a host / new.example.net *.example.org
 
-How the secret goes
+How does the proxy inject the secret?
 ❯ 1. In the request
        In a header, the query or the body of each request.
   2. As the client certificate

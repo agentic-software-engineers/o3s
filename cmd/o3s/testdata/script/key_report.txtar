@@ -1,0 +1,26 @@
+[!exec:ssh-agent] skip 'ssh-agent is out of reach'
+[!exec:ssh-keygen] skip 'ssh-keygen is out of reach'
+
+# The key binds by its fingerprint from the shell's agent
+useragent $KEY
+exec o3s key add $KEY --sign $NAMESPACE
+env AGENT_SOCK=$SSH_AUTH_SOCK
+env SSH_AUTH_SOCK=
+
+# A host process started without the user's agent learns of it from the next command in a shell that has it
+exec o3s --home o3s host serve &
+hostanswers
+exec o3s key
+stdout '^work +ssh +missing '
+env SSH_AUTH_SOCK=$AGENT_SOCK
+exec o3s key
+stdout '^work +ssh +ready '
+exec o3s host stop
+wait
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": []
+}

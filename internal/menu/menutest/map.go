@@ -308,6 +308,21 @@ func (m mapper) command(c menu.Command, a menu.Answers) string {
 // chosen names the placeholder each choice stands as in a command.
 var chosen = map[string]string{"ports": "port", "portsTyped": "port", "for": "duration", "forTyped": "duration", "inject": "site"}
 
+// TypedWords names the placeholder each typed question stands as in the map, by the question's key.
+var TypedWords = map[string]string{
+	"destinations": "destination",
+	"file":         "file",
+	"forTyped":     "duration",
+	"hosts":        "host",
+	"jobName":      "job",
+	"keyName":      "key",
+	"policy":       "policy",
+	"portsTyped":   "port",
+	"repos":        "repo",
+	"secretName":   "secret",
+	"store":        "store",
+}
+
 // word is a placeholder's word, a plain value as it is.
 func word(v string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(v, "<"), ">")
@@ -318,10 +333,12 @@ func word(v string) string {
 func placeholders(h menu.Home) menu.Words {
 	var out menu.Words
 	// Take every typed line by what it holds
-	for key, word := range map[string]string{"hosts": "host", "portsTyped": "port", "forTyped": "duration", "secretName": "secret", "name": "secret", "store": "store", "repos": "repo", "jobName": "job", "policy": "policy"} {
+	for key, word := range TypedWords {
 		lines, _ := Typed(key)
 		out = out.With(word, lines...)
 	}
+	names, _ := Typed("name")
+	out = out.With("secret", names...)
 	lines, _ := Typed("repos")
 	// Take the host every typed repository clones from, which the firewall's line names
 	for _, line := range lines {

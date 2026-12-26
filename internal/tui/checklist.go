@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -14,22 +15,19 @@ import (
 
 // checklist takes one of a question's options whose needs the machine meets. Every option shows its needs below it,
 // each on a row of its own with its name, what the machine has and its state, or its state and what to do, so the rows
-// read the same without color, and the line below the list says what the option under the cursor is.
+// read the same without color, and the option under the cursor says what it is directly under its row, as in every
+// list.
 type checklist struct {
 	q menu.Question
-	// option is the option the cursor rests on.
-	option int
+	list
 }
 
 // newChecklist starts a checklist with the cursor on the question's default.
 func newChecklist(q menu.Question) checklist {
-	c := checklist{q: q}
+	c := checklist{q: q, options: q.Options}
 	// Start on the default where the question names one
-	for i, o := range q.Options {
-		// Rest on the option the default names
-		if len(q.Default) > 0 && o.Value == q.Default[0] {
-			c.option = i
-		}
+	if len(q.Default) > 0 {
+		c.cursor = max(slices.IndexFunc(q.Options, func(o menu.Option) bool { return o.Value == q.Default[0] }), 0)
 	}
 	return c
 }
@@ -47,15 +45,12 @@ func (c checklist) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	case "esc":
 		return c, result{outcome: back}, nil
 	case "enter":
-		o := c.q.Options[c.option]
 		// Take an option whose needs the machine meets
-		if need.Missing(o.Needs) == nil {
+		if o, ok := c.highlighted(); ok && need.Missing(o.Needs) == nil {
 			return c, result{outcome: answered, values: []string{o.Value}}, nil
 		}
-	case "up":
-		c.option = max(c.option-1, 0)
-	case "down":
-		c.option = min(c.option+1, len(c.q.Options)-1)
+	default:
+		c.move(k.String(), k.Text, false)
 	}
 	return c, result{}, nil
 }
@@ -68,41 +63,46 @@ func (c checklist) Head() page {
 // needGap sets a need's name apart from what the machine has or what to do.
 const needGap = "   "
 
-// View draws every option with its needs and the line that says what the option under the cursor is, and where they
-// run taller than the room, the options around the one under the cursor with all of its needs, the line below left out
-// first.
+// View draws every option with its needs, the option under the cursor saying what it is directly under its row, and
+// where they run taller than the room, the options around the one under the cursor with all of its needs, the line
+// that says what it is left out where the option and its needs lack room for it.
 func (c checklist) View(width, height int) string {
-	var lines []string
-	// at is where each option's rows start, and the end of the last option's rows last
-	at := make([]int, 0, len(c.q.Options)+1)
-	// Draw every option and its needs
-	for i := range c.q.Options {
-		at = append(at, len(lines))
-		lines = append(lines, c.rows(i, width)...)
+	lines, at := c.lines(width, true)
+	// Leave out the line that says what the option is where the option under the cursor and its needs fill the room
+	if height > 0 && at[c.cursor+1]-at[c.cursor] > height {
+		lines, at = c.lines(width, false)
 	}
-	at = append(at, len(lines))
-	// Keep the line that says what the option is where the room holds it
-	if len(lines)+2 <= height || height <= 0 {
-		return strings.Join(append(lines, "", cut("  "+dim.Render(c.q.Options[c.option].Detail), width)), "\n")
+	// Show every row where the room holds them
+	if len(lines) <= height || height <= 0 {
+		return strings.Join(lines, "\n")
 	}
 	top := 0
 	// Start at a later option until the one under the cursor shows whole
-	for top < c.option && at[c.option+1]-at[top] > height {
+	for top < c.cursor && at[c.cursor+1]-at[top] > height {
 		top++
 	}
 	return strings.Join(lines[at[top]:min(len(lines), at[top]+height)], "\n")
 }
 
-// rows draws an option with its badge, and below it every need on a row of its own: its name, then what the machine has
-// and its state where met, or its state and what to do where missing, the words broken under them where they run long.
-func (c checklist) rows(i, width int) []string {
-	o := c.q.Options[i]
-	lead := "  "
-	// Point at the option the cursor rests on
-	if i == c.option {
-		lead = pointer.Render("❯ ")
+// lines draws every option with its needs, and where detailed the line that says what the option under the cursor is,
+// and hands back where each option's rows start, the end of the last option's rows last.
+func (c checklist) lines(width int, detailed bool) ([]string, []int) {
+	var lines []string
+	at := make([]int, 0, len(c.options)+1)
+	label, _ := widths(c.options, nil)
+	// Draw every option and its needs
+	for i, o := range c.options {
+		at = append(at, len(lines))
+		lines = append(lines, c.row(o, i, i == c.cursor, detailed, label, nil, width)...)
+		lines = append(lines, c.needs(o, width)...)
 	}
-	rows := []string{cut(lead+shown(o.Shown(), i == c.option)+badge(o.Badge), width)}
+	return lines, append(at, len(lines))
+}
+
+// needs draws every need of an option on a row of its own: its name, then what the machine has and its state where
+// met, or its state and what to do where missing, the words broken under them where they run long.
+func (c checklist) needs(o menu.Option, width int) []string {
+	var rows []string
 	names, has := c.widths()
 	// Draw every need on a row of its own
 	for _, n := range o.Needs {
@@ -151,15 +151,6 @@ func (c checklist) widths() (names, has int) {
 		}
 	}
 	return names, has
-}
-
-// shown is a row's name, marked where the cursor rests on it.
-func shown(name string, focused bool) string {
-	// Mark the name under the cursor
-	if focused {
-		return marked.Render(name)
-	}
-	return name
 }
 
 // badge is an option's lit badge after its label, and nothing where it has none.

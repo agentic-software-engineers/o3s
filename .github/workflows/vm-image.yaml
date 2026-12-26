@@ -3,15 +3,34 @@ on:
   # build and boot the base image on a pull request that changes its definition or the code that runs it
   pull_request:
     paths:
-      - images/vm/**
+      - cmd/o3s-bridge/**
+      - cmd/o3s-nri/**
+      - go.mod
+      - go.sum
       - images/bridge/**
       - images/nri/**
+      - images/vm/**
       - internal/atomicfile/**
+      - internal/broker/**
+      - internal/cagebridge/**
       - internal/clock/**
+      - internal/config/**
+      - internal/dnswire/**
+      - internal/fakeip/**
       - internal/fetch/**
+      - internal/home/**
+      - internal/paths/**
+      - internal/project/**
       - internal/relay/**
+      - internal/release/**
+      - internal/secrets/**
+      - internal/selfcopy/**
+      - internal/size/**
       - internal/sshproxy/**
+      - internal/standin/**
       - internal/vm/**
+      - internal/words/**
+      - schema/**
       - test/integration/vm/**
       - vz.entitlements
       - .github/workflows/vm-image-build.yaml

@@ -51,7 +51,7 @@ func jobView(h Home) Question {
 	for _, j := range h.Jobs {
 		t.Options = append(t.Options, Option{Value: j.Name, Columns: JobRow(j)})
 	}
-	return Question{Key: "view", Kind: View, Title: "Job", Role: "Job", Tabs: []Tab{t}}
+	return Question{Key: "view", Kind: View, Title: "Which job?", Role: "Job", Tabs: []Tab{t}}
 }
 
 // jobDialog shows a job's whole policy and asks whether to remove it, starting at the job view.
@@ -77,7 +77,7 @@ func jobDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Show the job's policy and what the user can do with it
 	if !a.has("action") {
-		return detail(name, jobFacts(j), Option{Value: remove, Label: "Remove"}), false
+		return detail(jobFacts(j), Option{Value: remove, Label: "Remove"}), false
 	}
 	// Review the removal the user chose
 	if a.get("action") == remove {
@@ -90,11 +90,11 @@ func jobDialog(h Home, a Answers) (Question, bool) {
 func jobAddDialog(a Answers) (Question, bool) {
 	// Ask the name first
 	if !a.has("jobName") {
-		return Question{Key: "jobName", Kind: Input, Title: "Name", Role: "New job", About: "Lowercase words joined by dashes, the name the cage asks for the job by.", Example: "apply-example", Check: checkJobName}, false
+		return Question{Key: "jobName", Kind: Input, Title: "What is the job called?", Role: "New job", Names: true, About: "Lowercase words joined by dashes, the name the cage asks for the job by.", Example: "apply-example", Check: checkJobName}, false
 	}
 	// Ask the policy
 	if !a.has("policy") {
-		return Question{Key: "policy", Kind: Input, Title: "Policy", Role: "Policy", About: "The job's policy as JSON on one line, as o3s job add reads it.", Example: `{"from": "main", "approve": ["policy", "plan"], "plan": […], …}`, Check: checkJobPolicy}, false
+		return Question{Key: "policy", Kind: Input, Title: "What is the job's policy?", Role: "Policy", About: "The job's policy as JSON on one line, as o3s job add reads it.", Example: `{"from": "main", "approve": ["policy", "plan"], "plan": […], …}`, Check: checkJobPolicy}, false
 	}
 	name := strings.TrimSpace(a.get("jobName"))
 	rows := []Row{{Label: "Job", Value: name, Edit: "jobName"}}

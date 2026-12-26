@@ -2,7 +2,7 @@
 ~/o3s
 home / approval / 2
 
-apply-example at 0123456789ab
+What do you want to do?
   Job         apply-example
   Commit      0123456789abcdef0123456789abcdef01234567
   Plan hash   sha256:4444444444444444444444444444444444444444444444444444444444…

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -61,9 +63,36 @@ case "$*" in
   exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2 ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
   exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
+  exec*" test -e /"*) [ -e "$WORK/cage${*##* }" ] || exit 1 ;;
+  exec*" cat /"*) cat "$WORK/cage${*##* }" ;;
+  exec*" install -D -m 0644 /dev/stdin /"*) file="$WORK/cage${*##* }"; mkdir -p "${file%/*}"; cat > "$file" ;;
 esac
 exit 0
 `
+
+// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with in
+// the log the script names. It encrypts a document into base64, so a script sees the file holds no value in plain, and
+// opens one again.
+const fakeSOPS = `#!/bin/sh
+echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> %q
+# Encrypt a document into its base64 form, and open one again
+case "$3" in
+  encrypt) printf 'ENC[%%s]\n' "$(base64 | tr -d '\n')" ;;
+  decrypt) sed -e 's/^ENC\[//' -e 's/\]$//' | base64 -d ;;
+esac
+`
+
+// placeFakeSOPS puts the SOPS stand-in where Ensure finds the pinned binary downloaded before, in the data folder below
+// the script's home, logging to sops.log in the script's folder.
+func placeFakeSOPS(work string) error {
+	dir := filepath.Join(work, ".local", "share", "o3s", "sops", sops.Version())
+	// Hand back a folder that stays uncreated
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	asset := sops.Pins()[sops.PinName(runtime.GOOS, runtime.GOARCH)]
+	return os.WriteFile(filepath.Join(dir, asset), fmt.Appendf(nil, fakeSOPS, filepath.Join(work, "sops.log")), 0o700) //nolint:gosec // the scripts run the stand-in
+}
 
 // fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it. Where a script
 // lets o3s run the host process, a start runs the unit's command with the unit's variables, its pid in
@@ -204,6 +233,7 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	cmds := map[string]func(ts *testscript.TestScript, neg bool, args []string){}
 	maps.Copy(cmds, hostCmds)
 	maps.Copy(cmds, ptyCmds)
+	maps.Copy(cmds, keyCmds)
 	cmds["approvals"] = cmdApprovals
 	cmds["home"] = homeCmd
 	cmds["viewof"] = viewOfCmd
@@ -321,6 +351,10 @@ func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 					env.Setenv("O3S_DIR", dir)
 					break
 				}
+			}
+			// Hand back a SOPS stand-in that stays unplaced
+			if err := placeFakeSOPS(env.WorkDir); err != nil {
+				return err
 			}
 			env.Setenv("PATH", bin+string(os.PathListSeparator)+env.Getenv("PATH"))
 			ptySetup(env)

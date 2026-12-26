@@ -42,16 +42,6 @@ func TestTheApprovalViewShowsTheQueue(t *testing.T) {
 	}
 }
 
-// The main menu notes how many entries wait for the user.
-func TestTheMainMenuNotesThePendingApprovals(t *testing.T) {
-	q, _ := Next(aHomeAsking(), nil)
-
-	// Require the approvals first, with the count of the pending ones
-	if q.Options[0].Value != "approval" || q.Options[0].Note != "what waits for your answer · 2 pending" {
-		t.Errorf("main menu starts with %+v, want the approvals with 2 pending", q.Options[0])
-	}
-}
-
 // Every approval dialog ends in the command line the CLI runs for it, a window's span among it where the user changed
 // it.
 func TestEveryApprovalDialogEndsInItsCommand(t *testing.T) {

@@ -1,5 +1,6 @@
 type: context
 scope: o3s
+title: Context
 
 place:
   developer: {at: [0, 3], size: [14, 7]}
