@@ -18,7 +18,7 @@
 #        image holds, each with its version, as o3s-vm-<arch>.packages.txt.
 #
 # SEE ALSO
-#        provision.sh, seal.sh, check.sh, internal/vm/versions.env, internal/vm/rootfs,
+#        provision.sh, seal.sh, check.sh, fetch.sh, internal/vm/versions.env, internal/vm/rootfs,
 #        .github/workflows/vm-image.yaml
 
 set -euo pipefail
@@ -44,6 +44,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 versions="${here}/../../internal/vm/versions.env"
 # shellcheck source=../../internal/vm/versions.env
 . "${versions}"
+# The one download function, which retries a transient failure
+# shellcheck source=fetch.sh
+. "${here}/fetch.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 arch="$(dpkg --print-architecture)"
@@ -77,7 +80,7 @@ else
 fi
 
 # Fetch the cloud image, checked against its digest, as a sparse raw disk at the image's size
-curl -fsSLo "${work}/cloud.img" "${!cloud_image}"
+fetch "${!cloud_image}" "${work}/cloud.img"
 echo "${!cloud_image_sum}  ${work}/cloud.img" | sha256sum -c
 qemu-img convert -f qcow2 -O raw "${work}/cloud.img" "${work}/${name}"
 rm "${work}/cloud.img"
@@ -85,7 +88,7 @@ qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 
 # Gather what the build VM installs on a payload disk
 mkdir -p "${work}/payload/release"
-cp -R "${here}/rootfs" "${here}/o3s-seal.service" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
+cp -R "${here}/rootfs" "${here}/fetch.sh" "${here}/o3s-seal.service" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
 # Lay the guest files every VM carries over the image's own
 cp -R "${here}/../../internal/vm/rootfs/." "${work}/payload/rootfs/"
 # Carry the variables the cage's tools read the trust store by, for every command in the VM
