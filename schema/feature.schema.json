@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "o3s feature metadata",
+  "description": "What o3s sets up in the cage for a dev container feature, written at customizations.o3s of its devcontainer-feature.json. Every entry names what it is for in its description.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "build": {
+      "description": "The hosts the feature needs while it builds the cage's image.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/host" }
+    },
+    "env": {
+      "description": "The variables the feature sets for every process in the cage.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "name", "value"],
+        "properties": {
+          "description": {
+            "description": "What the variable is for.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "description": "The variable's name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "description": "The variable's value, where ${stateDir} stands for the state dir o3s chose.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "files": {
+      "description": "The files o3s places in the tool's managed or system layer, so the tool's own config stays writable.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contentFile", "description", "name", "target"],
+        "properties": {
+          "contentFile": {
+            "description": "The file that holds the content, relative to the feature's folder and inside it.",
+            "type": "string",
+            "pattern": "^[^/]",
+            "examples": ["o3s/settings.json"],
+            "not": { "pattern": "(^|/)\\.\\.(/|$)" },
+            "x-refused-examples": ["../o3s/settings.json"]
+          },
+          "description": {
+            "description": "What the file is for.",
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "description": "The file's name.",
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "description": "The absolute path where the file lands, a fixed place outside the state dir.",
+            "type": "string",
+            "pattern": "^/",
+            "examples": ["/etc/example/settings.json"],
+            "not": { "pattern": "\\$\\{stateDir\\}" },
+            "x-refused-examples": ["/srv/${stateDir}/settings.json"]
+          }
+        }
+      }
+    },
+    "job": {
+      "description": "The hosts the feature's tools reach when a host job runs them, which the cage's allowlist leaves out.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/host" }
+    },
+    "keys": {
+      "description": "The keys on the host the feature's tools use in a host job, each by its name and kind. A key stays on the host, where o3s uses it for the job.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "name"],
+        "properties": {
+          "kind": {
+            "description": "The kind of key.",
+            "enum": ["age", "ssh"]
+          },
+          "name": {
+            "description": "The key's name on the host.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "examples": ["example-age"]
+          }
+        }
+      }
+    },
+    "run": {
+      "description": "The hosts the feature needs while the cage runs.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/host" }
+    }
+  },
+  "$defs": {
+    "host": {
+      "description": "A host the feature needs, with the fields of a host on the o3s allowlist and what the feature reaches it for.",
+      "type": "object",
+      "$ref": "o3s.schema.json#/$defs/hostFields",
+      "unevaluatedProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": {
+          "description": "What the feature reaches the host for.",
+          "type": "string",
+          "minLength": 1
+        },
+        "secrets": {
+          "description": "The secrets the proxy injects for this host, which stay bound for as long as the feature is installed.",
+          "items": { "properties": { "expires": false } }
+        }
+      }
+    }
+  }
+}

@@ -22,7 +22,7 @@ const (
 func cageDialog(h Home, a Answers) (Question, bool) {
 	// Ask what to do with the cage first
 	if !a.has("action") {
-		return Question{Key: "action", Kind: Select, Title: "Cage", Role: "Cage", Facts: cageFacts(h), Options: cageActions(h)}, false
+		return Question{Key: "action", Kind: Select, Title: "What do you want to do?", Role: "Cage", Facts: cageFacts(h), Options: cageActions(h)}, false
 	}
 	part := "cage"
 	// Name the VM of a home that lives in one

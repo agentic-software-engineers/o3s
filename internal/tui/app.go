@@ -54,6 +54,8 @@ type Config struct {
 	// Options set up the program the app runs in, such as the input, the output and the size of a page that embeds
 	// the app.
 	Options []tea.ProgramOption
+	// Tick is the clock the app's timers wait on, the program's own tick where the caller leaves it open.
+	Tick func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd
 }
 
 // Messages the app's own commands send.
@@ -179,7 +181,7 @@ func (m model) askOpened() tea.Cmd {
 			// Give the answer the step its question takes
 			if s.opened {
 				q, _ := menu.Next(h, a[:i])
-				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, picks: menu.Picks(q)}
+				steps[i] = step{crumb: crumb(q, a[i].Values), kind: q.Kind, trails: menu.Trails(q)}
 			}
 		}
 		q, done := menu.Next(h, a)
@@ -252,7 +254,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.home, m.answers, m.steps, m.stale, m.revisit = menu.Home(msg), nil, nil, false, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
-			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, picks: true, opened: true}
+			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, trails: true, opened: true}
 			// Keep the step the dialog took for an answer it gave before
 			if i < len(steps) {
 				s = steps[i]
@@ -347,7 +349,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	m.field = m.field.Fit(m.width, m.fieldRoom())
 	// Ask again for the rows still on their way
 	if q.Pending() {
-		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
+		return m, m.refresh()
 	}
 	return m, nil
 }
@@ -357,6 +359,16 @@ const refreshEvery = 300 * time.Millisecond
 
 // refreshMsg asks a view still waiting for rows to ask again.
 type refreshMsg struct{}
+
+// refresh asks the view again once refreshEvery passed on the app's clock.
+func (m model) refresh() tea.Cmd {
+	tick := m.cfg.Tick
+	// Wait on the program's own tick where the caller hands no clock
+	if tick == nil {
+		tick = tea.Tick
+	}
+	return tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
+}
 
 // refreshed asks the view in front of the user again, at the tab and the row the user is on, so the rows that came in
 // show where they belong.
@@ -368,7 +380,7 @@ func (m model) refreshed() (tea.Model, tea.Cmd) {
 	}
 	// Ask again later while the user holds a row, which a new view would put back
 	if v.holding() {
-		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return refreshMsg{} })
+		return m, m.refresh()
 	}
 	m.carry = v.place()
 	h, a := m.home, m.answers
@@ -387,15 +399,19 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// Follow the key in the state the app is in
 	switch m.state {
 	case asking:
-		// Page through a preview longer than its room, the question staying in view
-		if (k.String() == "pgup" || k.String() == "pgdown") && m.previewOverflows() {
-			step := m.previewRoom()
-			// Page back where the key asks it
-			if k.String() == "pgup" {
-				step = -step
+		// Page through a preview on the paging keys, the question staying in view
+		if k.String() == "pgup" || k.String() == "pgdown" {
+			l := m.laidOut()
+			// Page a preview longer than its room
+			if l.overflows() {
+				step := l.previewRoom
+				// Page back where the key asks it
+				if k.String() == "pgup" {
+					step = -step
+				}
+				m.previewTop = min(max(m.previewTop+step, 0), len(l.preview)-l.previewRoom)
+				return m, nil
 			}
-			m.previewTop = min(max(m.previewTop+step, 0), len(m.previewLines())-m.previewRoom())
-			return m, nil
 		}
 		var r result
 		var cmd tea.Cmd
@@ -426,7 +442,7 @@ func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	switch r.outcome {
 	case answered:
 		m.answers = m.answers.With(m.q.Key, r.values)
-		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, picks: menu.Picks(m.q)})
+		m.steps = append(m.steps, step{crumb: crumb(m.q, r.values), kind: m.q.Kind, trails: menu.Trails(m.q)})
 		m.state = loading
 		return m, m.ask()
 	case editRow:
@@ -873,11 +889,6 @@ func (m model) summaryLines() []string {
 	return wrapped(m.q.Summary, m.width)
 }
 
-// fieldView draws the field's content in the room the screen leaves it.
-func (m model) fieldView() string {
-	return m.field.View(m.width, m.fieldRoom())
-}
-
 // questionRoom is the room the frame leaves the question's content below its heading.
 func (m model) questionRoom() int {
 	return m.frame().room(m.field.Head())
@@ -885,33 +896,50 @@ func (m model) questionRoom() int {
 
 // fieldRoom is the room the screen leaves the field's content below the start of a preview and the summary.
 func (m model) fieldRoom() int {
-	room := m.questionRoom() - len(m.summaryLines())
+	return m.fieldRoomBeside(m.questionRoom(), m.previewLines(), m.summaryLines())
+}
+
+// fieldRoomBeside is the room the question's room leaves the field's content below the start of the preview and the
+// summary given.
+func (m model) fieldRoomBeside(room int, preview, summary []string) int {
+	room -= len(summary)
 	// Keep room for the start of a preview and the gap below it
 	if len(m.q.Preview) > 0 {
-		room -= min(len(m.previewLines()), minPaneLines) + 1
+		room -= min(len(preview), minPaneLines) + 1
 	}
 	return max(room, minPaneLines)
 }
 
-// previewRoom is how many lines the preview gets beside the summary and the answers.
-func (m model) previewRoom() int {
-	field := strings.Count(m.fieldView(), "\n") + 1
-	return max(m.questionRoom()-field-len(m.summaryLines())-1, minPaneLines)
+// layout is a question laid out for one frame: the preview and the summary broken to the width, the field drawn in
+// the room the screen leaves it, and the room the preview gets beside them.
+type layout struct {
+	preview, summary []string
+	field            string
+	previewRoom      int
 }
 
-// previewOverflows reports whether a question's preview runs longer than its room.
-func (m model) previewOverflows() bool {
-	return len(m.previewLines()) > m.previewRoom()
+// laidOut lays the question out once, so a frame draws its field a single time and shares it with the key hints.
+func (m model) laidOut() layout {
+	room := m.questionRoom()
+	l := layout{preview: m.previewLines(), summary: m.summaryLines()}
+	l.field = m.field.View(m.width, m.fieldRoomBeside(room, l.preview, l.summary))
+	l.previewRoom = max(room-(strings.Count(l.field, "\n")+1)-len(l.summary)-1, minPaneLines)
+	return l
 }
 
-// question is the page of the question: its heading, then the preview in the room it has, the summary and the
-// answers, which stay in view.
-func (m model) question() page {
-	lines := m.previewLines()
+// overflows reports whether the preview runs longer than its room.
+func (l layout) overflows() bool {
+	return len(l.preview) > l.previewRoom
+}
+
+// question is the page of the question laid out: its heading, then the preview in the room it has, the summary and
+// the answers, which stay in view.
+func (m model) question(l layout) page {
+	lines := l.preview
 	// Show the part of a long preview the user paged to
-	if m.previewOverflows() {
-		top := min(m.previewTop, len(lines)-m.previewRoom())
-		lines = lines[top : top+m.previewRoom()]
+	if l.overflows() {
+		top := min(m.previewTop, len(lines)-l.previewRoom)
+		lines = lines[top : top+l.previewRoom]
 	}
 	var out []string
 	// Leave a gap between the preview and what stays in view
@@ -919,31 +947,31 @@ func (m model) question() page {
 		out = append(out, lines...)
 		out = append(out, "")
 	}
-	out = append(out, m.summaryLines()...)
-	out = append(out, m.fieldView())
+	out = append(out, l.summary...)
+	out = append(out, l.field)
 	p := m.field.Head()
 	p.content = out
 	return p
 }
 
 // step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and whether the
-// answer picked the dialog that follows.
+// answer joins the trail.
 type step struct {
-	crumb string
-	kind  menu.Kind
-	picks bool
+	crumb  string
+	kind   menu.Kind
+	trails bool
 	// opened marks the step of an answer the menu opened at, whose question the dialog asks for its crumb and kind.
 	opened bool
 }
 
-// crumbs are the crumbs of the trail, which stops at the action: every answer that picked the dialog that follows,
-// the values the dialog takes left to the screens that show them.
+// crumbs are the crumbs of the trail, which stops at the action: every answer that picked the dialog that follows or
+// named what it goes on with, the other values the dialog takes left to the screens that show them.
 func (m model) crumbs() []string {
 	var out []string
-	// Take every step that picked the dialog
+	// Take every step that joins the trail
 	for _, s := range m.steps {
-		// Take a step that picked the dialog
-		if s.picks {
+		// Take a step that picked the dialog or named what it goes on with
+		if s.trails {
 			out = append(out, s.crumb)
 		}
 	}
@@ -958,8 +986,8 @@ func (m model) trail() string {
 	return strings.Join(append([]string{home}, m.crumbs()...), separator)
 }
 
-// keys are the keys the screen takes now, as the hints name them.
-func (m model) keys() []key.Binding {
+// keys are the keys the screen takes now, as the hints name them, a question's by the layout it shows in.
+func (m model) keys(l layout) []key.Binding {
 	// Name the keys of the state the app is in
 	switch m.state {
 	case asking:
@@ -975,7 +1003,7 @@ func (m model) keys() []key.Binding {
 			}
 		}
 		// Name the keys that page a long preview
-		if m.previewOverflows() {
+		if l.overflows() {
 			keys = append(keys, keyPage)
 		}
 		return keys
@@ -1020,10 +1048,12 @@ func (m model) working() string {
 // page is what the screen shows in the frame's slots in the state the app is in.
 func (m model) page() page {
 	p := page{content: []string{m.working()}}
+	var l layout
 	// Fill the slots of the state
 	switch m.state {
 	case asking:
-		p = m.question()
+		l = m.laidOut()
+		p = m.question(l)
 	case running, done:
 		// Show the steps of a command in steps, and the output where it reaches the screen
 		switch {
@@ -1034,7 +1064,7 @@ func (m model) page() page {
 		}
 	case loading:
 	}
-	p.keys = m.keys()
+	p.keys = m.keys(l)
 	frame := accentText(m.dark).Render(strings.TrimSpace(m.spin.View()))
 	content := make([]string, len(p.content))
 	// Draw the spinner's current frame and the accent in every place a state holds for them

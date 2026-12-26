@@ -1,0 +1,10 @@
+{
+  "description": "A schema whose property narrows a definition to a different type.",
+  "type": "object",
+  "properties": {
+    "entry": { "$ref": "#/$defs/entry", "properties": { "count": { "type": "string" } } }
+  },
+  "$defs": {
+    "entry": { "description": "An entry.", "type": "object", "properties": { "count": { "type": "integer" } } }
+  }
+}
