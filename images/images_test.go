@@ -40,11 +40,11 @@ func goImages(t *testing.T) []image {
 		}
 		img := image{dir: "images/" + filepath.Dir(file)}
 		// Take the packages each build line names and the sources each copy from the context names
-		for line := range strings.Lines(string(data)) {
+		for line := range strings.Lines(strings.ReplaceAll(string(data), "\\\n", " ")) {
 			fields := strings.Fields(line)
-			// Take the command package of a Go build
-			if strings.Contains(line, "go build ") {
-				img.commands = append(img.commands, fields[len(fields)-1])
+			// Take the command packages of a Go build a RUN line starts
+			if len(fields) > 0 && fields[0] == "RUN" {
+				img.commands = append(img.commands, builtPackages(fields[1:])...)
 			}
 			// Take the sources of a copy from the build context, the last field its target
 			if len(fields) > 2 && fields[0] == "COPY" && !strings.HasPrefix(fields[1], "--") {
@@ -56,8 +56,52 @@ func goImages(t *testing.T) []image {
 			images = append(images, img)
 		}
 	}
+	// Require a Dockerfile that builds Go, so the checks always hold an image
+	if len(images) == 0 {
+		t.Fatalf("Setup: no Dockerfile in %v runs go build", files)
+	}
 	return images
 }
+
+// valued names the build flags that take their value as the next word.
+var valued = map[string]bool{
+	"-asmflags": true, "-buildmode": true, "-gcflags": true, "-ldflags": true, "-mod": true,
+	"-o": true, "-overlay": true, "-p": true, "-pgo": true, "-tags": true, "-toolexec": true,
+}
+
+// builtPackages hands back the packages each go build in a shell command names, its flags and their values left out.
+func builtPackages(words []string) []string {
+	var packages []string
+	// Find each go build and read the arguments up to the end of its command
+	for i := 0; i+1 < len(words); i++ {
+		// Skip every word that starts no go build
+		if words[i] != "go" || words[i+1] != "build" {
+			continue
+		}
+		// Read the arguments that follow, a flag's value with it
+		for j := i + 2; j < len(words); j++ {
+			word := words[j]
+			// Close the build's arguments at the shell's next command
+			if word == "&&" || word == "||" || word == ";" || word == "|" {
+				break
+			}
+			// Step over a flag, and over the next word where the flag takes it as its value
+			if strings.HasPrefix(word, "-") {
+				name, _, inline := strings.Cut(word, "=")
+				// Step over the value the flag takes as the next word
+				if valued[name] && !inline {
+					j++
+				}
+				continue
+			}
+			packages = append(packages, strings.TrimSuffix(word, ";"))
+		}
+	}
+	return packages
+}
+
+// arches are the architectures the images ship for, each a build of its own.
+var arches = []string{"amd64", "arm64"}
 
 // format prints the directory of each package the module itself holds.
 const format = "{{if and .Module .Module.Main}}{{.Dir}}{{end}}"
@@ -71,27 +115,31 @@ func sources(t *testing.T, commands []string) []string {
 		t.Fatalf("Setup: resolve the root = %v", err)
 	}
 	found := []string{"go.mod", "go.sum"}
-	// List the packages each command's build for the image's platform reads
-	for _, command := range commands {
-		list := exec.CommandContext(t.Context(), "go", "list", "-deps", "-f", format, command)
-		list.Dir = root
-		list.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0")
-		out, err := list.Output()
-		// Stop when the build stays unlisted
-		if err != nil {
-			t.Fatalf("Setup: go list -deps %s = %v", command, err)
-		}
-		// Name every package directory relative to the root
-		for dir := range strings.FieldsSeq(string(out)) {
-			rel, err := filepath.Rel(top, dir)
-			// Stop when a package lies outside the root
+	// List the packages each command's build reads on every architecture the images ship for
+	for _, arch := range arches {
+		// List the packages one command's build reads
+		for _, command := range commands {
+			list := exec.CommandContext(t.Context(), "go", "list", "-deps", "-f", format, command)
+			list.Dir = root
+			list.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0")
+			out, err := list.Output()
+			// Stop when the build stays unlisted
 			if err != nil {
-				t.Fatalf("Setup: place %s under the root = %v", dir, err)
+				t.Fatalf("Setup: GOARCH=%s go list -deps %s = %v", arch, command, err)
 			}
-			found = append(found, filepath.ToSlash(rel))
+			// Name every package directory relative to the root
+			for dir := range strings.FieldsSeq(string(out)) {
+				rel, err := filepath.Rel(top, dir)
+				// Stop when a package lies outside the root
+				if err != nil {
+					t.Fatalf("Setup: place %s under the root = %v", dir, err)
+				}
+				found = append(found, filepath.ToSlash(rel))
+			}
 		}
 	}
-	return found
+	slices.Sort(found)
+	return slices.Compact(found)
 }
 
 // pathsFilter hands back the paths whose changes start the workflow on a pull request.
