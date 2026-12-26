@@ -26,8 +26,8 @@ import (
 // exchangeTimeout bounds one query's trip to the host's DNS and back.
 const exchangeTimeout = 5 * time.Second
 
-// firstByteWait bounds how long a refused flow takes to send the first byte that names its protocol.
-const firstByteWait = time.Second
+// sniffWait bounds how long a refused flow takes to send the bytes that name its protocol.
+const sniffWait = time.Second
 
 // Dial opens a connection to one of the host's services.
 type Dial func(ctx context.Context) (net.Conn, error)
@@ -139,16 +139,11 @@ func (c *Capture) carry(ctx context.Context, conn net.Conn) {
 	wg.Wait()
 }
 
-// kindOf names the protocol a connection opens with by its first byte, waiting a moment at most for it.
+// kindOf names the protocol a connection opens with by its opening bytes, waiting a moment at most for them.
 func kindOf(conn net.Conn) refusal.Kind {
-	_ = conn.SetReadDeadline(time.Now().Add(firstByteWait))
+	_ = conn.SetReadDeadline(time.Now().Add(sniffWait))
 	defer func() { _ = conn.SetReadDeadline(time.Time{}) }()
-	first := make([]byte, 1)
-	// Leave a connection unnamed whose first byte stays away
-	if _, err := io.ReadFull(conn, first); err != nil {
-		return refusal.Other
-	}
-	return refusal.Classify(first[0])
+	return refusal.Sniff(bufio.NewReader(conn))
 }
 
 // closeWrite passes the end of one direction on as a half-close where the connection allows it, so the other

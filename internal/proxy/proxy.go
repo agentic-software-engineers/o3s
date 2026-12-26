@@ -198,8 +198,9 @@ func (p *Proxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	rule, ok := p.rule("tcp", host, port)
 	// Turn away a host outside the policy
 	if !ok {
-		p.audit.Connect(source, "tcp", host, port, "", audit.Listed(rule, ok))
-		refuse(w, host, port)
+		v := audit.Listed(rule, ok)
+		p.audit.Connect(source, "tcp", host, port, "", v)
+		refuse(w, v, host, port)
 		return
 	}
 	// Open the traffic of a host whose entry carries a secret the proxy swaps in, once its addresses lead outward, apart
@@ -254,8 +255,9 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 	rule, ok := p.rule("tcp", host, port)
 	// Turn away a host outside the policy
 	if !ok {
-		p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, ok), nil)
-		refuse(w, host, port)
+		v := audit.Listed(rule, ok)
+		p.audit.Request("", r.Method, urlOf(r, host, port), v, nil)
+		refuse(w, v, host, port)
 		return
 	}
 	// Turn away a host whose addresses lead inward
@@ -288,10 +290,16 @@ func (p *Proxy) rule(network, host string, port int) (string, bool) {
 	return p.policy.Rule(network, host, port)
 }
 
-// refuse answers a request for a host outside the allowlist on the port.
-func refuse(w http.ResponseWriter, host string, port int) {
-	w.Header().Set(refusal.Header, audit.Unlisted)
-	http.Error(w, fmt.Sprintf("o3s refused %s, which the allowlist does not hold", net.JoinHostPort(host, strconv.Itoa(port))), http.StatusForbidden)
+// refuse answers a request for a host outside the allowlist on the port, naming the verdict.
+func refuse(w http.ResponseWriter, v audit.Verdict, host string, port int) {
+	deny(w, v, http.StatusForbidden, fmt.Sprintf("o3s refused %s, which the allowlist does not hold", net.JoinHostPort(host, strconv.Itoa(port))))
+}
+
+// deny answers an ask the verdict turns away with the status and the text, and names the verdict as the audit
+// records it.
+func deny(w http.ResponseWriter, v audit.Verdict, status int, text string) {
+	w.Header().Set(refusal.Header, v.Name())
+	http.Error(w, text, status)
 }
 
 // urlOf is where a request goes as an event names it, its query left out.
@@ -311,15 +319,14 @@ func urlOf(r *http.Request, host string, port int) audit.URL {
 
 // unreachable reports a listed host out of the proxy's reach.
 func (p *Proxy) unreachable(w http.ResponseWriter, r *http.Request, err error) {
+	v := failed("", err)
 	// Refuse a host whose address leads inward, as the policy would
-	if errors.Is(err, errInward) {
-		w.Header().Set(refusal.Header, audit.Inward)
-		http.Error(w, "o3s refused "+r.Host+", whose address leads inward", http.StatusForbidden)
+	if !v.Allowed {
+		deny(w, v, http.StatusForbidden, "o3s refused "+r.Host+", whose address leads inward")
 		return
 	}
 	p.log.Warn("unreachable", "host", r.Host, "err", err)
-	w.Header().Set(refusal.Header, refusal.Unreached)
-	http.Error(w, "o3s failed to reach "+r.Host, http.StatusBadGateway)
+	deny(w, v, http.StatusBadGateway, "o3s failed to reach "+r.Host)
 }
 
 // rewrite sends a forwarded request to the host and port its address names, spelled as the policy checked them.

@@ -186,8 +186,9 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		named, _, err := target(r.Host, t.port)
 		// Turn away a request for another host, keeping the secret with the host it belongs to
 		if err != nil || named != t.host {
-			p.audit.Request(t.source, r.Method, urlOf(r, cmp.Or(named, r.Host), t.port), audit.Denied(audit.Misdirected), nil)
-			http.Error(w, "o3s carries this tunnel to "+t.host+" alone", http.StatusMisdirectedRequest)
+			v := audit.Denied(audit.Misdirected)
+			p.audit.Request(t.source, r.Method, urlOf(r, cmp.Or(named, r.Host), t.port), v, nil)
+			deny(w, v, http.StatusMisdirectedRequest, "o3s carries this tunnel to "+t.host+" alone")
 			return
 		}
 		secs := p.secretsOf(t.rule)
@@ -200,8 +201,9 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		}
 		// Turn away a request that carries a marker its binding forbids, naming the rule, before it leaves the proxy
 		if c.refused != "" {
-			p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Denied(c.refused), &audit.Injection{Secret: c.secret})
-			http.Error(w, fmt.Sprintf("o3s keeps %s from this request to %s, as %s forbids it", c.secret, t.host, c.refused), http.StatusForbidden)
+			v := audit.Denied(c.refused)
+			p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), v, &audit.Injection{Secret: c.secret})
+			deny(w, v, http.StatusForbidden, fmt.Sprintf("o3s keeps %s from this request to %s, as %s forbids it", c.secret, t.host, c.refused))
 			return
 		}
 		var in *audit.Injection

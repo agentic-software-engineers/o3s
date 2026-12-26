@@ -85,12 +85,7 @@ func redirect(ctx context.Context, c net.Conn, sock string, port func(net.Conn) 
 func name(ctx context.Context, c net.Conn) (string, refusal.Kind, []byte) {
 	var seen bytes.Buffer
 	r := bufio.NewReader(io.TeeReader(c, &seen))
-	first, err := r.Peek(1)
-	// Leave a connection unnamed that ends before its first byte
-	if err != nil {
-		return "", refusal.Other, seen.Bytes()
-	}
-	kind := refusal.Classify(first[0])
+	kind := refusal.Sniff(r)
 	// Name a TLS connection by the server its ClientHello asks for
 	if kind == refusal.TLS {
 		var host string
@@ -102,8 +97,12 @@ func name(ctx context.Context, c net.Conn) (string, refusal.Kind, []byte) {
 		}).HandshakeContext(ctx)
 		return host, kind, seen.Bytes()
 	}
+	// Leave a connection unnamed that opens with neither TLS nor HTTP
+	if kind != refusal.HTTP {
+		return "", kind, seen.Bytes()
+	}
 	req, err := http.ReadRequest(r)
-	// Leave a connection unnamed that speaks neither TLS nor HTTP
+	// Leave a connection unnamed whose request fails to read
 	if err != nil {
 		return "", refusal.Other, seen.Bytes()
 	}

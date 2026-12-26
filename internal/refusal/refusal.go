@@ -1,8 +1,11 @@
 // Package refusal answers a flow the proxy turned away in the protocol the flow speaks, so its client names the
-// reason: a TLS client reads an alert, an HTTP client the proxy's own answer, and any other client a reset.
+// reason: a TLS client reads an alert, an HTTP client the proxy's own answer, and any other client a reset. An
+// answered flow stays open for up to a second while its client reads the answer and hangs up. A caller that sniffs a
+// flow it has yet to read, as the capture does, waits up to a second more for the bytes that name its protocol.
 package refusal
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -14,11 +17,8 @@ import (
 )
 
 // Header names, on the proxy's answer to a tunnel or request it turns away, the verdict as the audit names it: the rule
-// that turned it away, or Unreached for a listed host the proxy failed to reach.
+// that turned it away, or the audit's name for a listed host the proxy failed to reach.
 const Header = "O3s-Refusal"
-
-// Unreached is the verdict on a listed host the proxy failed to reach.
-const Unreached = "unreached"
 
 // ErrRefused reports a tunnel the proxy turns away.
 var ErrRefused = errors.New("the proxy refused the tunnel")
@@ -29,11 +29,16 @@ const maxReason = 4 << 10
 // lingerFor bounds how long an answered flow stays open for its client to read the answer and hang up.
 const lingerFor = time.Second
 
-// The TLS record type and alerts a refusal sends.
+// maxMethod bounds the length of the method an HTTP request opens with.
+const maxMethod = 16
+
+// The TLS record types, the handshake message and the alerts a refusal reads and sends.
 const (
 	recordHandshake = 0x16
 	recordAlert     = 0x15
-	alertFatal      = 2
+	// clientHello is the handshake type of the message a TLS client opens with.
+	clientHello = 0x01
+	alertFatal  = 2
 	// alertAccessDenied tells a client that access control turned the connection away.
 	alertAccessDenied = 49
 	// alertInternalError tells a client that the far side failed on its own account.
@@ -43,13 +48,13 @@ const (
 // Kind is the protocol a flow opens with.
 type Kind int
 
-// The protocols a flow's first byte names.
+// The protocols a flow's opening bytes name.
 const (
-	// Other is a protocol the first byte leaves unnamed.
+	// Other is a protocol the opening bytes leave unnamed.
 	Other Kind = iota
-	// TLS opens with a handshake record.
+	// TLS opens with a handshake record that carries a ClientHello.
 	TLS
-	// HTTP opens with a request line, whose method is an upper-case token.
+	// HTTP opens with a request line, whose method is an upper-case token followed by a space.
 	HTTP
 )
 
@@ -58,16 +63,40 @@ func (k Kind) String() string {
 	return [...]string{"other", "TLS", "HTTP"}[k]
 }
 
-// Classify names the protocol a flow opens with by its first byte.
-func Classify(first byte) Kind {
-	// Name the protocol by the shape of its first byte
-	switch {
-	// Read a handshake record as TLS
-	case first == recordHandshake:
-		return TLS
-	// Read an upper-case letter as the method of an HTTP request
-	case first >= 'A' && first <= 'Z':
-		return HTTP
+// Sniff names the protocol a flow opens with from the bytes the reader holds, peeking at them so they stay for the
+// next read: a handshake record whose message is a ClientHello names TLS, and a method of upper-case letters and
+// hyphens followed by its space names HTTP. The flow's read deadline bounds the wait for those bytes.
+func Sniff(r *bufio.Reader) Kind {
+	first, err := r.Peek(1)
+	// Leave a flow unnamed that ends before its first byte
+	if err != nil {
+		return Other
+	}
+	// Read a handshake record as TLS where it carries a ClientHello
+	if first[0] == recordHandshake {
+		head, err := r.Peek(6)
+		// Name TLS by the handshake message the record opens with
+		if err == nil && head[5] == clientHello {
+			return TLS
+		}
+		return Other
+	}
+	// Read the method one byte at a time, up to the space that ends it
+	for n := 1; n <= maxMethod+1; n++ {
+		b, err := r.Peek(n)
+		// Leave a flow unnamed that ends inside its first word
+		if err != nil {
+			return Other
+		}
+		c := b[n-1]
+		// Name HTTP once a method ends in its space
+		if c == ' ' && n > 1 {
+			return HTTP
+		}
+		// Leave a flow unnamed whose first word holds a byte a method lacks
+		if (c < 'A' || c > 'Z') && (c != '-' || n == 1) {
+			return Other
+		}
 	}
 	return Other
 }
