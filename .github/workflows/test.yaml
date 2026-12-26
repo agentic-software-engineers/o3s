@@ -211,7 +211,7 @@ jobs:
       # check the release config, so a broken one fails here, ahead of the release
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: v2.20.6
+          version: v2.20.7
           args: check
 
       # check the installer with the shellcheck the runner image ships
@@ -284,7 +284,7 @@ jobs:
       # build every binary, sign the macOS ones and list the checksums the way a release does
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: v2.20.6
+          version: v2.20.7
           args: release --snapshot --clean
         env:
           O3S_WASM_EXEC: ${{ steps.wasm.outputs.exec }}
