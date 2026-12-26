@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -51,22 +52,70 @@ type nameservers []string
 // Nameservers hands back the list.
 func (n nameservers) Nameservers() ([]string, error) { return n, nil }
 
+// portTries is how many fresh ports the nameserver tries before it gives up.
+const portTries = 8
+
+// errEndedEarly is how background work ends when it stops without returning.
+var errEndedEarly = errors.New("the work ended without returning")
+
+// onePort opens a UDP socket on a loopback port the system picks and a TCP listener on the same port, moving on to
+// a fresh port when the system refuses either, as it does for a port in a range it keeps for itself, and hands back
+// both or the last refusal once the tries run out.
+func onePort(datagram func(string) (net.PacketConn, error), stream func(string) (net.Listener, error)) (net.PacketConn, net.Listener, error) {
+	var err error
+	// Try fresh ports until both kinds open on one of them
+	for range portTries {
+		var pc net.PacketConn
+		pc, err = datagram(net.JoinHostPort(fixture.LoopbackAddress, "0"))
+		// Move on when the system refuses a UDP port
+		if err != nil {
+			continue
+		}
+		var l net.Listener
+		l, err = stream(pc.LocalAddr().String())
+		// Hand back both once the port opens for TCP as well
+		if err == nil {
+			return pc, l, nil
+		}
+		_ = pc.Close()
+	}
+	return nil, nil, fmt.Errorf("a port for UDP and TCP after %d tries: %w", portTries, err)
+}
+
+// inBackground runs the work on a goroutine of its own and hands back what stops it, which cancels the work, waits
+// for its end and hands back how it ended, the early end included.
+func inBackground(work func(context.Context) error) func() error {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		err := errEndedEarly
+		defer func() { done <- err }()
+		err = work(ctx)
+	}()
+	var once sync.Once
+	var err error
+	return func() error {
+		once.Do(func() {
+			cancel()
+			err = <-done
+		})
+		return err
+	}
+}
+
 // aNameserver serves DNS over UDP and TCP on one port for the test's lifetime, as a host's nameserver does, answering
 // every address query with the fixture's address, and hands back its address.
 func aNameserver(t *testing.T) string {
 	t.Helper()
 	var lc net.ListenConfig
-	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	// Stop when the listener fails to open
+	pc, l, err := onePort(
+		func(addr string) (net.PacketConn, error) { return lc.ListenPacket(t.Context(), "udp", addr) },
+		func(addr string) (net.Listener, error) { return lc.Listen(t.Context(), "tcp", addr) })
+	// Stop when no port opens for both kinds
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
-	pc, err := lc.ListenPacket(t.Context(), "udp", l.Addr().String())
-	// Stop when the nameserver's port fails to open for UDP as well
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
 	t.Cleanup(func() { _ = pc.Close() })
 	go func() {
 		// Answer every connection until the listener closes
@@ -151,10 +200,9 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 	ca, _ := certtest.CA(t)
 	caFile := filepath.Join(dir, "ca.pem")
 	_ = os.WriteFile(caFile, certtest.PEM(t, ca), 0o600)
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() {
-		done <- service.Serve(ctx, service.Options{
+	upstreamDNS := aNameserver(t)
+	stop := inBackground(func(ctx context.Context) error {
+		return service.Serve(ctx, service.Options{
 			Live:      service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File)}, slog.New(slog.DiscardHandler)),
 			CA:        caFile,
 			Marker:    fixture.Marker,
@@ -162,7 +210,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 			Build:     v,
 			Log:       slog.New(slog.DiscardHandler),
 			Resolver:  resolver{},
-			Upstream:  nameservers{aNameserver(t)},
+			Upstream:  nameservers{upstreamDNS},
 			Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
 				var d net.Dialer
 				// Send datagrams to the test's echo
@@ -172,19 +220,18 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 				return d.DialContext(ctx, network, upstream.Listener.Addr().String())
 			},
 		})
-	}()
+	})
 	var once sync.Once
-	stop := func() {
+	stopped := func() {
 		once.Do(func() {
-			cancel()
 			// Report a host service that fails to stop cleanly
-			if err := <-done; err != nil {
+			if err := stop(); err != nil {
 				t.Errorf("the host service = %v, want a clean stop", err)
 			}
 		})
 	}
-	t.Cleanup(stop)
-	return stop
+	t.Cleanup(stopped)
+	return stopped
 }
 
 // throughTheProxy asks for the host from inside the VM through the cage's proxy socket, and hands back what came back.
