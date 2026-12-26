@@ -91,6 +91,11 @@ func (r *Recorder) Stop() {
 	r.record(lifecycle(activityStop, r.version()))
 }
 
+// Passthrough records a sign-in's real tokens starting or stopping to pass through to the cage.
+func (r *Recorder) Passthrough(secret string, on bool) {
+	r.record(passthrough(secret, on, r.version()))
+}
+
 // Approval records the answer to an approval, the user's own or its timeout's.
 func (r *Recorder) Approval(e approval.Entry) {
 	r.record(answer(e))

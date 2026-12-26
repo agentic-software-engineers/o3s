@@ -97,7 +97,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer wg.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile}
+	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile, Grants: p.Grants()}
 	live := service.NewLive(files, o.Log)
 	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
 	queue := approval.New(approval.Options{Answered: rec.Approval})

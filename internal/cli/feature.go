@@ -61,7 +61,14 @@ func newFeatureAdd() *cobra.Command {
 						return fmt.Errorf("%s needs %s: %s", pkg, h.Name, err.Error())
 					}
 				}
-				hosts = hosts || len(s.Hosts) > 0
+				// Keep the tokens of every sign-in the feature runs on the host
+				for _, o := range s.OAuth {
+					// Name the sign-in that breaks a rule, the files left as they were
+					if err := c.NeedOAuth(pkg, o.Setting()); err != nil {
+						return fmt.Errorf("%s signs in with %s: %s", pkg, o.Name, err.Error())
+					}
+				}
+				hosts = hosts || len(s.Hosts) > 0 || len(s.OAuth) > 0
 				dc.SetFeature(pkg, s.Ref.String(), s.Options)
 				// Set every variable the feature brings
 				for _, e := range s.Env {
@@ -472,8 +479,8 @@ func addLines(s registry.Setup, store secrets.Store) ([]string, []string) {
 		// Name every secret, and warn while one waits for its value
 		for _, b := range h.Secrets {
 			named.WriteString("  " + b.Name)
-			// Warn about a secret that lacks a value
-			if _, ok := store.Value(b.Name); !ok {
+			// Warn about a secret that lacks a value, leaving out the sign-ins, which hold none
+			if _, ok := store.Value(b.Name); !ok && !slices.ContainsFunc(s.OAuth, func(o registry.OAuth) bool { return o.Name == b.Name }) {
 				named.WriteString(" !")
 				waiting = append(waiting, b.Name)
 			}
@@ -553,11 +560,12 @@ func loadHome() (string, config.Config, *devcontainer.Config, error) {
 	return dir, c, dc, err
 }
 
-// saveHome writes the dev container config and then the settings of a home.
+// saveHome writes the settings and then the dev container config of a home, so settings that break a rule leave both
+// files as they were.
 func saveHome(dir string, c config.Config, dc *devcontainer.Config) error {
-	// Hand back a dev container config that fails to save
-	if err := dc.Save(dir); err != nil {
+	// Hand back settings that break a rule or fail to save
+	if err := c.Save(dir); err != nil {
 		return err
 	}
-	return c.Save(dir)
+	return dc.Save(dir)
 }

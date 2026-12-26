@@ -644,20 +644,22 @@ func TestAProjectsRemovalNamesWhatGoes(t *testing.T) {
 // A host shows the same row piped and in its view: ports, when it closes, its secret with whether it holds its
 // value, and who needs it.
 func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
+	signedIn := config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
 	tests := []struct {
-		host    config.Host
-		waiting bool
-		want    []Cell
+		host  config.Host
+		value status.Word
+		want  []Cell
 	}{
-		{aHome.Hosts[0], false, []Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}},
-		{aHome.Hosts[1], true, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: "waiting"}, {Value: "user"}}},
-		{aHome.Hosts[2], false, []Cell{{Value: port}, {State: status.Expired}, {Value: none}, {Value: "user"}}},
-		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, false, []Cell{{Value: port}, {Value: "in 1h"}, {Value: none}, {Value: "user"}}},
+		{aHome.Hosts[0], status.Set, []Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}},
+		{aHome.Hosts[1], status.Waiting, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: "waiting"}, {Value: "user"}}},
+		{aHome.Hosts[2], status.Set, []Cell{{Value: port}, {State: status.Expired}, {Value: none}, {Value: "user"}}},
+		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, status.Set, []Cell{{Value: port}, {Value: "in 1h"}, {Value: none}, {Value: "user"}}},
+		{signedIn, "", []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.SignIn}, {Value: "user"}}},
 	}
 	// Check every host
 	for _, tt := range tests {
 		// Report a row that differs
-		if diff := cmp.Diff(tt.want, HostRow(tt.host, tt.waiting, fixture.Now)); diff != "" {
+		if diff := cmp.Diff(tt.want, HostRow(tt.host, tt.value, fixture.Now)); diff != "" {
 			t.Errorf("HostRow(%s) (-want +got):\n%s", tt.host.Name, diff)
 		}
 	}

@@ -30,6 +30,8 @@ const (
 	activityQuery     = 1
 	activityStart     = 3
 	activityStop      = 4
+	activityEnable    = 6
+	activityDisable   = 7
 	activityOther     = 99
 )
 
@@ -168,11 +170,13 @@ type Session struct {
 	ExpirationTime int64  `json:"expiration_time,omitempty"`
 }
 
-// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in and the sites it went to,
-// the name standing in for the value, the approval the user answered, the job's run, or the signature a key gave.
+// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in, the sites it went to and
+// the mode of a sign-in, the name standing in for the value, the approval the user answered, the job's run, or the
+// signature a key gave.
 type Unmapped struct {
 	Secret   string    `json:"secret,omitempty"`
 	Sites    []string  `json:"sites,omitempty"`
+	Mode     string    `json:"mode,omitempty"`
 	Approval *Approval `json:"approval,omitempty"`
 	Job      *JobRun   `json:"job,omitempty"`
 	// Signature is the signature the cage asked a key for.

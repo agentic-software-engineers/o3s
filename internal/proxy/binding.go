@@ -36,6 +36,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	var names []string
 	// Swap in each secret its binding allows, in the order the host binds them
 	for _, sec := range secs {
+		// Leave a sign-in to its own swap, as its stand-ins go in its headers alone
+		if sec.SignIn {
+			continue
+		}
 		rule := sec.refusal(r, port, now)
 		cert := slices.Contains(sec.Sites, Cert)
 		// Turn away every request a client certificate's rules forbid

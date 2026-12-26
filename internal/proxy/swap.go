@@ -41,6 +41,10 @@ type Secret struct {
 	Ports []int
 	// Until is when the binding ends, zero for one that ends with its host.
 	Until time.Time
+	// SignIn marks a sign-in, whose stand-ins the proxy swaps for the real tokens its grants hold, in its headers alone.
+	SignIn bool
+	// Passthrough marks a sign-in whose real tokens the cage holds, which the binding's rules hold by their hashes.
+	Passthrough bool
 }
 
 // maxSwapBody is the largest body the proxy reads whole to swap a secret into.
