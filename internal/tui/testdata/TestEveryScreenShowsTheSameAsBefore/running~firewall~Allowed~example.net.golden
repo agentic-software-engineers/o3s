@@ -5,7 +5,7 @@ home / firewall / Allowed / example.net
 What do you want to do?
   Ports       443
   Closes      ! expired
-  Secret      none
+  Secret      VERIFIED_SIGNIN, in the header ! passthrough
   Needed by   user
 
 ❯ Change ports

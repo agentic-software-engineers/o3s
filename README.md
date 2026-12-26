@@ -86,6 +86,8 @@ o3s autostart enable
 
 Your security model lives in one file, which hosts the cage reaches and which secrets it uses. Their values stay on the host, and the proxy injects them on the way out.
 
+A cage forwards no ports, so an agent CLI signs in there with its device or paste-code flow, such as `codex login --device-auth`, the paste-code flow of Claude Code's `/login`, or the device flow mistral-vibe picks in a dev container.
+
 ```jsonc
 {
   "$schema": "./.devcontainer/o3s.schema.json",

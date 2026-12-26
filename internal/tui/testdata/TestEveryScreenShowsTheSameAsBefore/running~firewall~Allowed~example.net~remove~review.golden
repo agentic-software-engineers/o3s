@@ -7,9 +7,9 @@ The cage stops reaching the host.
 
   Host     example.net
   Ports    443
+  Secret   VERIFIED_SIGNIN stops being injected
 
 ❯ Remove   takes the host off the firewall
-
 
 
 
