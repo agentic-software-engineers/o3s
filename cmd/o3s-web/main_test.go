@@ -161,7 +161,7 @@ func TestThePageStartsTheMenuAtAScreen(t *testing.T) {
 		return nil
 	})
 	defer write.Release()
-	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write, "at": "secret"})
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write, "at": "credential"})
 
 	session = api().Call("start", options)
 	// Leave once the menu had time enough to draw the screen

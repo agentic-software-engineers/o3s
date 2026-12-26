@@ -241,6 +241,26 @@ const (
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 )
 
+// The keys the cage's agent signs with, and where.
+const (
+	// Fingerprint is the SHA256 fingerprint of the key Key names.
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ"
+	// OtherFingerprint is the SHA256 fingerprint of a second key in the user's SSH agent.
+	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
+	// OtherKey is the name a second key is bound under.
+	OtherKey = "deploy"
+	// OtherSSHUser is a user apart from the one a key logs in as.
+	OtherSSHUser = "admin"
+	// UserDestination is a destination that names the user a key logs in as.
+	UserDestination = "git@remote.example"
+	// OtherSSHHost is a second host a key logs in to over SSH.
+	OtherSSHHost = "other.remote.example"
+	// SSHUser is the user a key logs in as.
+	SSHUser = "git"
+	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
+	OtherNamespace = "file"
+)
+
 // The rules a secret's binding carries.
 const (
 	// Method is a method a binding lets through.
@@ -600,6 +620,14 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"FINGERPRINT":                Fingerprint,
+		"OTHER_FINGERPRINT":          OtherFingerprint,
+		"OTHER_KEY":                  OtherKey,
+		"USER_DESTINATION":           UserDestination,
+		"OTHER_SSH_USER":             OtherSSHUser,
+		"OTHER_SSH_HOST":             OtherSSHHost,
+		"SSH_USER":                   SSHUser,
+		"OTHER_NAMESPACE":            OtherNamespace,
 		"STAND_IN":                   StandIn,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
