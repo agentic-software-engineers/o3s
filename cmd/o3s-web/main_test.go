@@ -9,11 +9,13 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall/js"
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
@@ -161,8 +163,9 @@ func TestACommandOnTheTerminalTakesTheTextWithoutItsMark(t *testing.T) {
 	}
 }
 
-// A command the menu hands the terminal to reads all the page types, the first line typed before it starts to read,
-// while the menu's read that the program canceled on the way, still waiting on the input, ends and takes nothing.
+// A command the menu hands the terminal to reads all the page types, the first line typed while the program still
+// hands the terminal over, while the menu's read that the program canceled on the way, still waiting on the input,
+// ends and takes nothing.
 func TestACommandOnTheTerminalReadsBeforeTheMenusCanceledRead(t *testing.T) {
 	k := newKeys()
 	entered := make(chan struct{})
@@ -181,12 +184,13 @@ func TestACommandOnTheTerminalReadsBeforeTheMenusCanceledRead(t *testing.T) {
 		menuRead <- read{n, err}
 	}()
 	<-entered
-	menuInput.Cancel()
 	want := strings.Repeat(typedLine, 2)
 	c := &reading{want: len(want)}
 	handed := k.hand(c)
-	handed.SetStdin(k)
+	menuInput.Cancel()
 	first, _ := typed(k)(js.Undefined(), []js.Value{js.ValueOf(typedLine)}).(js.Value)
+	runtime.Gosched()
+	handed.SetStdin(k)
 	ran := make(chan error, 1)
 	go func() { ran <- handed.Run() }()
 
@@ -196,6 +200,33 @@ func TestACommandOnTheTerminalReadsBeforeTheMenusCanceledRead(t *testing.T) {
 	// Require both lines taken by the command and the menu's read ended with nothing
 	if got, runErr := <-menuRead, <-ran; !took[0] || !took[1] || runErr != nil || c.got != want || got.n != 0 || !errors.Is(got.err, cancelreader.ErrCanceled) {
 		t.Errorf("took %v, Run() = %v, command read %q, menu read %d bytes and %v, want both taken, %q and the menu's read canceled", took, runErr, c.got, got.n, got.err, want)
+	}
+}
+
+// A hand-over that fails to release the terminal gives the input back to the menu, which reads what the page types
+// next.
+func TestTheMenuReadsAgainAfterAHandOverThatFailed(t *testing.T) {
+	k := newKeys()
+	handed := k.hand(&reading{})
+	released := errors.New("the terminal stays with the menu")
+	back := handed.ended(func(err error) tea.Msg { return err })(released)
+	typed(k)(js.Undefined(), []js.Value{js.ValueOf(typedLine)})
+	got := make(chan string, 1)
+	go func() {
+		read := make([]byte, 64)
+		n, _ := k.Read(read)
+		got <- string(read[:n])
+	}()
+
+	// Require the callback's message and the menu reading the line
+	select {
+	case line := <-got:
+		// Require the line the page typed, and the reason handed on
+		if err, _ := back.(error); !errors.Is(err, released) || !strings.HasPrefix(line, typedLine) {
+			t.Errorf("ended() = %v, menu read %q, want %v and %q first", back, line, released, typedLine)
+		}
+	case <-time.After(inputPatience):
+		t.Errorf("the menu reads nothing after a hand-over that failed")
 	}
 }
 
