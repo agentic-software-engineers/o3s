@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
@@ -159,12 +160,12 @@ func keepingTheVMsLogs(t *testing.T, name string) {
 	})
 }
 
-// started starts the VM, which returns once the guest says it is up, and hands back how long that took.
-func started(t *testing.T, d vm.Driver, name string) time.Duration {
+// started starts the test's VM, which returns once the guest says it is up, and hands back how long that took.
+func started(t *testing.T, d vm.Driver) time.Duration {
 	t.Helper()
 	start := time.Now()
 	// Stop when the VM fails to come up
-	if err := d.Start(t.Context(), name); err != nil {
+	if err := d.Start(t.Context(), fixture.VMName); err != nil {
 		t.Fatalf("Start() = %v", err)
 	}
 	return time.Since(start)

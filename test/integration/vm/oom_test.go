@@ -88,7 +88,7 @@ func TestTheHostLearnsOfAGuestOOMKill(t *testing.T) {
 	if err := d.Create(t.Context(), m); err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
-	started(t, d, name)
+	started(t, d)
 	var log lockedLog
 	logged := oom.Log(slog.New(slog.NewJSONHandler(&log, nil)))
 	kills := make(chan oom.Kill, 4)

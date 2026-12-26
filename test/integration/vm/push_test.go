@@ -81,7 +81,7 @@ func TestAHomesFilesReachItsVM(t *testing.T) {
 	if err := d.Create(t.Context(), vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}); err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
-	started(t, d, name)
+	started(t, d)
 	withThisO3s(t, d, name, o3s)
 	dir, cert := aHostHome(t)
 	receive := []string{guestO3s, "home", "receive", fixture.HomeName}
