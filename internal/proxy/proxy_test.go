@@ -355,8 +355,8 @@ func TestProxyNamesAnUnreachableHostInItsAnswer(t *testing.T) {
 	_, verdict, body := refusalOf(t, p, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
 
 	// Require the host in the reason and the verdict
-	if verdict != refusal.Unreached || !strings.Contains(body, addr) {
-		t.Errorf("CONNECT %s to nowhere = %q %q, want %q and the host", addr, verdict, body, refusal.Unreached)
+	if verdict != audit.Unreachable || !strings.Contains(body, addr) {
+		t.Errorf("CONNECT %s to nowhere = %q %q, want %q and the host", addr, verdict, body, audit.Unreachable)
 	}
 }
 

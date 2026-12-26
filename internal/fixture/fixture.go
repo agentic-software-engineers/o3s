@@ -66,6 +66,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "remote.example"
+	// SSHBanner is the line an SSH client opens with, a comment after its version.
+	SSHBanner = "SSH-2.0-Example_1.0 example\r\n"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 	// CageUser is the user the cage's tools run as, as the stack names it.
@@ -569,6 +571,7 @@ func Env() map[string]string {
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
+		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),

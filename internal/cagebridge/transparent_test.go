@@ -190,7 +190,7 @@ func TestTransparentAnswersARefusedTLSTunnelWithAccessDenied(t *testing.T) {
 // A TLS connection to a host the proxy fails to reach reads the internal_error alert.
 func TestTransparentAnswersAnUnreachedTLSTunnelWithInternalError(t *testing.T) {
 	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
-	refusingProxy(t, sock, http.StatusBadGateway, refusal.Unreached)
+	refusingProxy(t, sock, http.StatusBadGateway, audit.Unreachable)
 	l := loopback(t, "127.0.0.1")
 	transparent(t, l, sock, fixture.Port)
 	c := dial(t, l)

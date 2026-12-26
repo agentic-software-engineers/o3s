@@ -204,16 +204,16 @@ func serveStreams(t *testing.T, c *capture.Capture) string {
 // roundTrip sends the message through a captured connection and reads what comes back until the far side ends.
 func roundTrip(t *testing.T, addr string) string {
 	t.Helper()
-	got, _ := exchange(t, addr)
+	got, _ := exchange(t, addr, fixture.Message)
 	return got
 }
 
-// exchange sends the message through a captured connection and reads what comes back until the far side ends, with
-// the way it ended.
-func exchange(t *testing.T, addr string) (string, error) {
+// exchange sends the text through a captured connection and reads what comes back until the far side ends, with the
+// way it ended.
+func exchange(t *testing.T, addr, text string) (string, error) {
 	t.Helper()
 	conn := dialCapture(t, addr)
-	_, _ = io.WriteString(conn, fixture.Message)
+	_, _ = io.WriteString(conn, text)
 	_ = conn.(*net.TCPConn).CloseWrite()
 	got, err := io.ReadAll(conn)
 	return string(got), err
@@ -345,7 +345,20 @@ func TestStreamsResetAFlowTheProxyRefusesInAnotherProtocol(t *testing.T) {
 	p := &proxy{}
 	c := refusedFlow(t, p, fixture.Port)
 
-	got, err := exchange(t, serveStreams(t, c))
+	got, err := exchange(t, serveStreams(t, c), fixture.Message)
+
+	// Require a reset after the one refused tunnel
+	if got != "" || err == nil || errors.Is(err, io.EOF) || len(p.targets()) != 1 {
+		t.Errorf("echo %q, %v, proxy asked %q, want a reset after one refused tunnel", got, err, p.targets())
+	}
+}
+
+// An SSH flow the proxy refuses ends with a reset, without any byte through.
+func TestStreamsResetARefusedSSHFlow(t *testing.T) {
+	p := &proxy{}
+	c := refusedFlow(t, p, fixture.OtherPort)
+
+	got, err := exchange(t, serveStreams(t, c), fixture.SSHBanner)
 
 	// Require a reset after the one refused tunnel
 	if got != "" || err == nil || errors.Is(err, io.EOF) || len(p.targets()) != 1 {

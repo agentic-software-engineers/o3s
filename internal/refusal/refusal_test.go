@@ -64,17 +64,27 @@ func handshake(t *testing.T, client net.Conn) error {
 	return tls.Client(client, &tls.Config{ServerName: fixture.RefusedName, MinVersion: tls.VersionTLS12}).HandshakeContext(t.Context())
 }
 
-// The first byte of a flow names its protocol: a handshake record names TLS, an upper-case letter an HTTP request.
-func TestClassifyNamesTheProtocolOfTheFirstByte(t *testing.T) {
-	cases := map[byte]refusal.Kind{0x16: refusal.TLS, 'G': refusal.HTTP, 'P': refusal.HTTP, fixture.Message[0]: refusal.Other, 0x00: refusal.Other}
+// A flow's opening bytes name its protocol: a ClientHello record names TLS, a method and its space name HTTP, and
+// every other opening names neither.
+func TestSniffNamesTheProtocolAFlowOpensWith(t *testing.T) {
+	cases := map[string]refusal.Kind{
+		"\x16\x03\x01\x02\x00\x01": refusal.TLS,
+		"\x16\x03\x01\x02\x00\x02": refusal.Other,
+		"GET / HTTP/1.1\r\n":       refusal.HTTP,
+		"M-SEARCH * HTTP/1.1\r\n":  refusal.HTTP,
+		fixture.SSHBanner:          refusal.Other,
+		fixture.Message:            refusal.Other,
+		"GET":                      refusal.Other,
+		"":                         refusal.Other,
+	}
 
-	// Check each first byte on its own
-	for first, want := range cases {
-		got := refusal.Classify(first)
+	// Check each opening on its own
+	for opening, want := range cases {
+		got := refusal.Sniff(bufio.NewReader(strings.NewReader(opening)))
 
-		// Report a byte read as another protocol
+		// Report an opening read as another protocol
 		if got != want {
-			t.Errorf("Classify(%#x) = %v, want %v", first, got, want)
+			t.Errorf("Sniff(%q) = %v, want %v", opening, got, want)
 		}
 	}
 }
@@ -113,7 +123,7 @@ func TestAnswerSendsAccessDeniedToARefusedTLSFlow(t *testing.T) {
 // A TLS client whose host stays out of reach reads the internal_error alert.
 func TestAnswerSendsInternalErrorToAnUnreachedTLSFlow(t *testing.T) {
 	client, server := pair(t)
-	answering(server, refusal.TLS, refused(http.StatusBadGateway, refusal.Unreached))
+	answering(server, refusal.TLS, refused(http.StatusBadGateway, audit.Unreachable))
 
 	err := handshake(t, client)
 
