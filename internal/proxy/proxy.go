@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -289,6 +290,7 @@ func (p *Proxy) rule(network, host string, port int) (string, bool) {
 
 // refuse answers a request for a host outside the allowlist on the port.
 func refuse(w http.ResponseWriter, host string, port int) {
+	w.Header().Set(refusal.Header, audit.Unlisted)
 	http.Error(w, fmt.Sprintf("o3s refused %s, which the allowlist does not hold", net.JoinHostPort(host, strconv.Itoa(port))), http.StatusForbidden)
 }
 
@@ -311,11 +313,13 @@ func urlOf(r *http.Request, host string, port int) audit.URL {
 func (p *Proxy) unreachable(w http.ResponseWriter, r *http.Request, err error) {
 	// Refuse a host whose address leads inward, as the policy would
 	if errors.Is(err, errInward) {
+		w.Header().Set(refusal.Header, audit.Inward)
 		http.Error(w, "o3s refused "+r.Host+", whose address leads inward", http.StatusForbidden)
 		return
 	}
 	p.log.Warn("unreachable", "host", r.Host, "err", err)
-	w.WriteHeader(http.StatusBadGateway)
+	w.Header().Set(refusal.Header, refusal.Unreached)
+	http.Error(w, "o3s failed to reach "+r.Host, http.StatusBadGateway)
 }
 
 // rewrite sends a forwarded request to the host and port its address names, spelled as the policy checked them.

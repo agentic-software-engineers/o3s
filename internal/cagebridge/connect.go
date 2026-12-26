@@ -3,15 +3,13 @@ package cagebridge
 import (
 	"bufio"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-)
 
-// ErrRefused reports a tunnel the proxy turns away.
-var ErrRefused = errors.New("the proxy refused the tunnel")
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
+)
 
 // closeWriter is a connection that can end its writing side alone.
 type closeWriter interface {
@@ -59,11 +57,12 @@ func tunnel(ctx context.Context, sock, addr, source string) (net.Conn, *bufio.Re
 		_ = c.Close()
 		return nil, nil, err
 	}
-	_ = resp.Body.Close()
-	// Turn away a tunnel the proxy refuses
+	// Turn away a tunnel the proxy refuses, with the proxy's answer
 	if resp.StatusCode != http.StatusOK {
+		e := refusal.Read(resp, addr)
 		_ = c.Close()
-		return nil, nil, fmt.Errorf("%w: %s to %s", ErrRefused, resp.Status, addr)
+		return nil, nil, e
 	}
+	_ = resp.Body.Close()
 	return c, r, nil
 }
