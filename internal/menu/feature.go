@@ -33,7 +33,7 @@ func featureView(h Home, a Answers) Question {
 		installed.Options = append(installed.Options, Option{Value: f.Package, Label: path.Base(f.Package), Columns: InstalledRow(f, h.Hosts)})
 	}
 	rows, loading := offers(h)
-	discover := Tab{Name: discoverTab, About: "Every feature the stores offer. Mark the ones the cage installs.", Empty: "No store offers a feature. Add one on the Stores tab.", Header: []string{"FEATURE", "STORE"}, Multi: true, Options: rows, Marked: packages(h), Loading: loading}
+	discover := Tab{Name: discoverTab, About: "Every feature the stores offer. Mark the ones the cage installs.", Empty: "No store offers a feature. Add one on the Stores tab.", Header: []string{"FEATURE", "STORE", "STATE"}, Multi: true, Options: rows, Marked: packages(h), Loading: loading}
 	// Say that the features are on their way while the stores answer
 	if loading && len(rows) == 0 {
 		discover.Empty = "Loading the stores' features…"

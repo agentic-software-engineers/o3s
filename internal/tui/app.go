@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -34,8 +35,8 @@ const (
 
 // Config is what the app reads and runs.
 type Config struct {
-	// Home reads the home the menu runs in, anew for each dialog.
-	Home func() menu.Home
+	// Home reads the home the menu runs in, anew for each dialog, within a context that ends once the user leaves.
+	Home func(ctx context.Context) menu.Home
 	// Runner runs the commands the dialogs plan.
 	Runner Runner
 	// Pick switches the home the menu works on, which Home reads from then on.
@@ -73,7 +74,9 @@ type (
 
 // model is the whole menu: the dialog so far, what it asks, and the output of what it runs.
 type model struct {
-	cfg     Config
+	cfg Config
+	// read reads the home the app runs in, within the context the app runs in.
+	read    func() menu.Home
 	home    menu.Home
 	answers menu.Answers
 	steps   []step
@@ -114,11 +117,49 @@ type model struct {
 }
 
 // Run shows the menu until the user leaves, or until commands replaced the binary it runs, where it hands back the path
-// of the group whose view the new binary opens at.
+// of the group whose view the new binary opens at. It hands back once every reading of the home it started is over.
 func Run(ctx context.Context, cfg Config) ([]string, error) {
-	final, err := tea.NewProgram(newModel(cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
+	ctx, cancel := context.WithCancel(ctx)
+	r := &readings{}
+	read := r.of(cfg.Home)
+	home := func() menu.Home { return read(ctx) }
+	final, err := tea.NewProgram(newModel(cfg, home), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
+	cancel()
+	r.end()
 	m, _ := final.(model)
 	return m.reopen, err
+}
+
+// readings are the app's readings of the home, which run while the app runs, and which the app waits for before it
+// hands back.
+type readings struct {
+	mu    sync.Mutex
+	ended bool
+	wg    sync.WaitGroup
+}
+
+// of reads the home as read does while the app runs, and hands back an empty home without reading once it ended.
+func (r *readings) of(read func(context.Context) menu.Home) func(context.Context) menu.Home {
+	return func(ctx context.Context) menu.Home {
+		r.mu.Lock()
+		// Leave the home unread once the app ended
+		if r.ended {
+			r.mu.Unlock()
+			return menu.Home{}
+		}
+		r.wg.Add(1)
+		r.mu.Unlock()
+		defer r.wg.Done()
+		return read(ctx)
+	}
+}
+
+// end lets no reading start from now on and hands back once every reading under way is over.
+func (r *readings) end() {
+	r.mu.Lock()
+	r.ended = true
+	r.mu.Unlock()
+	r.wg.Wait()
 }
 
 // Init reads the home for the first dialog, and asks the terminal for its background where the caller leaves it open.
@@ -158,7 +199,7 @@ func (m model) reread() (tea.Model, tea.Cmd) {
 
 // reload reads the home anew.
 func (m model) reload() tea.Cmd {
-	read := m.cfg.Home
+	read := m.read
 	return func() tea.Msg { return homeMsg(read()) }
 }
 
@@ -239,7 +280,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.out.size(m.width, m.paneHeight())
 		// Fit the field that asks to the new size
 		if m.state == asking {
 			m.field = m.field.Fit(m.width, m.fieldRoom())
@@ -273,7 +313,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.queue, m.failed, m.ran, m.shown = msg, false, 0, false
 		m.restart = slices.ContainsFunc(m.queue, func(c menu.Command) bool { return c.Restart })
 		m.out, m.progress = pane{}, nil
-		m.out.size(m.width, m.paneHeight())
 		m.state = running
 		return m.runNext()
 	case lineMsg:
@@ -428,9 +467,9 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.resume, m.carry = m.group(), m.place()
 			return m, m.reload()
 		}
-		m.out.scroll(k)
+		m.scroll(k)
 	case running:
-		m.out.scroll(k)
+		m.scroll(k)
 	case loading:
 	}
 	return m, nil
@@ -588,7 +627,6 @@ func (m model) runNext() (tea.Model, tea.Cmd) {
 	if c.Progress != nil {
 		p := newProgress(*c.Progress)
 		m.progress = &p
-		m.out.size(m.width, m.paneHeight())
 	}
 	m.out.add(dim.Render("$ o3s " + echoed(c.Args)))
 	// Hand the terminal to a command that needs it, and come back when it ends
@@ -860,14 +898,32 @@ func (m model) frame() frame {
 	return frame{width: m.width, height: m.height, dark: m.dark, version: m.cfg.Version, place: cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), trail: m.trail()}
 }
 
-// paneHeight is the room the output has below the header, above the key hints, and below the steps and the gap after
-// them where a command runs in steps.
-func (m model) paneHeight() int {
+// outputRoom is the room the output has below the header, below the steps and the gap after them where a command runs
+// in steps, and above the hints of the keys given.
+func (m model) outputRoom(keys []key.Binding) int {
 	// Leave the steps their room
 	if m.progress != nil {
-		return m.frame().room(page{title: m.progress.Title}) - len(m.progress.Steps) - 1
+		return m.frame().room(page{title: m.progress.title()}, keys) - len(m.progress.rows(m.width)) - 1
 	}
-	return m.frame().room(page{})
+	return m.frame().room(page{}, keys)
+}
+
+// paneHeight is the room the output has on this frame, and whether the output pages: the room the paging keys leave
+// where the output runs longer than it, and the whole room otherwise, so the hints the screen shows are the hints the
+// room counts.
+func (m model) paneHeight() (int, bool) {
+	paged := m.outputRoom(m.runKeys(true))
+	// Page through output longer than the room the paging keys leave
+	if m.out.overflows(m.width, paged) {
+		return paged, true
+	}
+	return m.outputRoom(m.runKeys(false)), false
+}
+
+// outputView draws the output in the room it has on this frame.
+func (m model) outputView() string {
+	height, _ := m.paneHeight()
+	return m.out.View(m.width, height)
 }
 
 // previewLines are the lines a question shows above it, broken to the width.
@@ -889,9 +945,10 @@ func (m model) summaryLines() []string {
 	return wrapped(m.q.Summary, m.width)
 }
 
-// questionRoom is the room the frame leaves the question's content below its heading.
+// questionRoom is the room the frame leaves the question's content below its heading, above the hints of the keys it
+// names with paging counted in wherever the question shows a preview, so the room holds once a long preview pages.
 func (m model) questionRoom() int {
-	return m.frame().room(m.field.Head())
+	return m.frame().room(m.field.Head(), m.askingKeys(len(m.q.Preview) > 0))
 }
 
 // fieldRoom is the room the screen leaves the field's content below the start of a preview and the summary.
@@ -991,51 +1048,71 @@ func (m model) keys(l layout) []key.Binding {
 	// Name the keys of the state the app is in
 	switch m.state {
 	case asking:
-		keys := slices.Clone(m.field.Keys())
-		// Name Esc as leaving where it steps back from the screen the menu opened at
-		if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
-			// Swap the step back for leaving
-			for i, k := range keys {
-				// Take the binding of Esc
-				if k.Help().Key == "esc" {
-					keys[i] = keyQuit
-				}
-			}
-		}
-		// Name the keys that page a long preview
-		if l.overflows() {
-			keys = append(keys, keyPage)
-		}
-		return keys
-	case running:
-		// Name scrolling where the output runs longer than the screen
-		if m.out.overflows() {
-			return []key.Binding{keyMove, keyPage, keyLeave}
-		}
-		return []key.Binding{keyLeave}
-	case done:
-		var keys []key.Binding
-		// Name opening the next step where a change in steps offers one
-		if m.offersNext() {
-			return []key.Binding{keyOpen, keyBack}
-		}
-		// Name going back alone where a change in steps succeeded
-		if m.progress != nil && m.progress.finished {
-			return []key.Binding{keyBack}
-		}
-		// Name scrolling where the output runs longer than the screen
-		if m.out.overflows() {
-			keys = append(keys, keyMove, keyPage)
-		}
-		return append(keys, keyBack)
+		return m.askingKeys(l.overflows())
+	case running, done:
+		_, paging := m.paneHeight()
+		return m.runKeys(paging)
 	case loading:
 	}
 	return []key.Binding{keyLeave}
 }
 
-// newModel is the app before it reads the home, opening where the configuration says.
-func newModel(cfg Config) model {
-	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
+// runKeys are the keys of a run under way or ended, with the keys that page the output where paging is given.
+func (m model) runKeys(paging bool) []key.Binding {
+	// Name the keys of a run under way, which the user leaves
+	if m.state == running {
+		// Name scrolling where the output runs longer than the screen
+		if paging {
+			return []key.Binding{keyMove, keyPage, keyLeave}
+		}
+		return []key.Binding{keyLeave}
+	}
+	var keys []key.Binding
+	// Name opening the next step where a change in steps offers one
+	if m.offersNext() {
+		return []key.Binding{keyOpen, keyBack}
+	}
+	// Name going back alone where a change in steps succeeded
+	if m.progress != nil && m.progress.finished {
+		return []key.Binding{keyBack}
+	}
+	// Name scrolling where the output runs longer than the screen
+	if paging {
+		keys = append(keys, keyMove, keyPage)
+	}
+	return append(keys, keyBack)
+}
+
+// askingKeys are the keys of the question asked, Esc as leaving on the screen the menu opened at, and the keys that
+// page a long preview where paging is given.
+func (m model) askingKeys(paging bool) []key.Binding {
+	keys := slices.Clone(m.field.Keys())
+	// Name Esc as leaving where it steps back from the screen the menu opened at
+	if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
+		// Swap the step back for leaving
+		for i, k := range keys {
+			// Take the binding of Esc
+			if k.Help().Key == "esc" {
+				keys[i] = keyQuit
+			}
+		}
+	}
+	// Name the keys that page a long preview
+	if paging {
+		keys = append(keys, keyPage)
+	}
+	return keys
+}
+
+// scroll pages through the output in the room it has on this frame.
+func (m *model) scroll(k tea.KeyPressMsg) {
+	height, _ := m.paneHeight()
+	m.out.scroll(k, m.width, height)
+}
+
+// newModel is the app before it reads the home, opening where the configuration says and reading the home with read.
+func newModel(cfg Config, read func() menu.Home) model {
+	return model{cfg: cfg, read: read, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
 // working says that the app works, beside the spinner that turns in the accent text while it does.
@@ -1060,7 +1137,7 @@ func (m model) page() page {
 		case m.progress != nil:
 			p = m.stepsPage()
 		case !m.busy():
-			p.content = []string{m.out.View()}
+			p.content = []string{m.outputView()}
 		}
 	case loading:
 	}
@@ -1084,7 +1161,7 @@ func (m model) stepsPage() page {
 	case m.offersNext():
 		p.content = append(p.content, "", m.progress.next(m.width))
 	case m.progress.failed:
-		p.content = append(p.content, "", m.out.View())
+		p.content = append(p.content, "", m.outputView())
 	}
 	return p
 }
