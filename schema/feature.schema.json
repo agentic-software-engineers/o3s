@@ -98,6 +98,24 @@
         }
       }
     },
+    "oauth": {
+      "description": "The sign-ins whose tokens the proxy keeps on the host, each bound by its name on the run hosts its tokens may reach.",
+      "type": "array",
+      "items": {
+        "description": "A sign-in the feature's tool runs, with what it signs in to.",
+        "type": "object",
+        "$ref": "o3s.schema.json#/$defs/oauthFields",
+        "unevaluatedProperties": false,
+        "required": ["description"],
+        "properties": {
+          "description": {
+            "description": "What the tool signs in to.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "run": {
       "description": "The hosts the feature needs while the cage runs.",
       "type": "array",

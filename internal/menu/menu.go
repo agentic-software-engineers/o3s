@@ -33,6 +33,8 @@ type Home struct {
 	// Keys are the keys the home binds, with what the host process knows of them.
 	Keys    []BoundKey
 	Secrets []Secret
+	// SignIns are the home's sign-ins, which hold no value, as the host keeps their tokens.
+	SignIns []SignIn
 	Stores  []string
 	// Installed are the features the cage installs, in the order it installs them.
 	Installed []Installed
@@ -494,7 +496,7 @@ func plan(h Home, a Answers) []Command {
 	case "firewall":
 		return firewallPlan(h, a)
 	case credential:
-		return credentialPlan(a)
+		return credentialPlan(h, a)
 	case "job":
 		return jobPlan(a)
 	case "project":

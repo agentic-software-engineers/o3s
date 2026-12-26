@@ -293,9 +293,9 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		h.Dir = r.Path
 	}
 	c, err := config.Load(r.Path)
-	// Take the home's hosts and stores where it holds settings
+	// Take the home's hosts, sign-ins and stores where it holds settings
 	if err == nil {
-		h.Exists, h.Hosts, h.Jobs, h.Keys = true, c.Hosts, c.Jobs, homeKeys(ctx, c)
+		h.Exists, h.Hosts, h.Jobs, h.Keys, h.SignIns = true, c.Hosts, c.Jobs, homeKeys(ctx, c), signIns(c, r.Name, now)
 		// Offer every store by its id
 		for _, s := range c.Stores {
 			h.Stores = append(h.Stores, s.ID)
@@ -324,7 +324,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 			h.Projects = append(h.Projects, p.Short())
 		}
 	}
-	h.Secrets = menuSecrets(h.Hosts)
+	h.Secrets = menuSecrets(h.Hosts, c)
 	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
 	return h
 }
@@ -415,8 +415,8 @@ func stackFacts(ctx context.Context, r homes.Record, exists bool) []menu.Fact {
 }
 
 // menuSecrets lists every secret the hosts carry or the secrets file names, once each, noting whether it holds a
-// value.
-func menuSecrets(hosts []config.Host) []menu.Secret {
+// value, and leaves out the sign-ins, which hold none.
+func menuSecrets(hosts []config.Host, c config.Config) []menu.Secret {
 	var names []string
 	// Take every secret a host carries
 	for _, host := range hosts {
@@ -431,6 +431,10 @@ func menuSecrets(hosts []config.Host) []menu.Secret {
 	var out []menu.Secret
 	// Offer every secret once, noting whether it holds a value
 	for _, name := range slices.Compact(names) {
+		// Leave out a sign-in
+		if _, ok := c.FindSignIn(name); ok {
+			continue
+		}
 		_, set := store.Value(name)
 		out = append(out, menu.Secret{Name: name, Set: set})
 	}

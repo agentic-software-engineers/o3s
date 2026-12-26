@@ -38,6 +38,8 @@ var (
 	ErrUnknownStore = errors.New("unknown store")
 	// ErrOwnedByFeatures marks a host that features alone brought, so removing them removes it.
 	ErrOwnedByFeatures = errors.New("needed by features alone")
+	// ErrUnknownSignIn marks a name the settings hold no sign-in under.
+	ErrUnknownSignIn = errors.New("unknown sign-in")
 )
 
 // The names in a host's needed-by list apart from the features: what the user added by hand, and what o3s's own tools
@@ -62,6 +64,8 @@ type Config struct {
 	Jobs []Job `json:"jobs,omitempty"`
 	// Keys are the keys in the user's SSH agent the cage may sign with, each bound to its destinations and namespaces.
 	Keys []Key `json:"keys,omitempty"`
+	// OAuth lists the sign-ins whose tokens the proxy keeps on the host.
+	OAuth []OAuth `json:"oauth,omitempty"`
 	// OCSF writes every allow decision as an OCSF event to the home's audit file where it is set.
 	OCSF bool `json:"ocsf,omitempty"`
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
@@ -297,6 +301,13 @@ func (c *Config) leaveDefaultsOut() {
 	if c.Isolation == VM {
 		c.Isolation = ""
 	}
+	// Read a sign-in that takes stand-ins as one that leaves the mark out
+	for i := range c.OAuth {
+		// Leave out the mark that holds its default
+		if c.OAuth[i].StandIns() {
+			c.OAuth[i].Standins = nil
+		}
+	}
 }
 
 // stored is the settings file as o3s reads it, whose hosts may still name who needs them the way an earlier o3s wrote.
@@ -418,10 +429,22 @@ func (c Config) check() error {
 		}
 		jobs[j.Name] = true
 	}
+	// Name a sign-in that breaks a rule of its own
+	if err := c.checkOAuth(); err != nil {
+		return err
+	}
+	// Name a host that binds a sign-in outside a header
+	for _, h := range c.Hosts {
+		// Name the host's first binding of a sign-in outside a header
+		if err := c.signInSites(h); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
-// Save writes the settings in one stable shape and replaces the file in a single step.
+// Save writes the settings in one stable shape and replaces the file in a single step. It turns away settings that
+// break a rule o3s writes them by, as the next load would refuse them, and leaves the file as it was.
 func (c *Config) Save(home string) error {
 	c.Schema = schema
 	c.order()
@@ -433,6 +456,10 @@ func (c *Config) Save(home string) error {
 	// Write empty lists as lists, so the shape stays the same
 	if c.Hosts == nil {
 		c.Hosts = []Host{}
+	}
+	// Turn away settings the next load would refuse
+	if err := c.check(); err != nil {
+		return err
 	}
 	data, err := json.MarshalIndent(c, "", "  ")
 	// Hand back a config that fails to encode
