@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -34,8 +35,8 @@ const (
 
 // Config is what the app reads and runs.
 type Config struct {
-	// Home reads the home the menu runs in, anew for each dialog.
-	Home func() menu.Home
+	// Home reads the home the menu runs in, anew for each dialog, within a context that ends once the user leaves.
+	Home func(ctx context.Context) menu.Home
 	// Runner runs the commands the dialogs plan.
 	Runner Runner
 	// Pick switches the home the menu works on, which Home reads from then on.
@@ -73,7 +74,9 @@ type (
 
 // model is the whole menu: the dialog so far, what it asks, and the output of what it runs.
 type model struct {
-	cfg     Config
+	cfg Config
+	// read reads the home the app runs in, within the context the app runs in.
+	read    func() menu.Home
 	home    menu.Home
 	answers menu.Answers
 	steps   []step
@@ -114,11 +117,49 @@ type model struct {
 }
 
 // Run shows the menu until the user leaves, or until commands replaced the binary it runs, where it hands back the path
-// of the group whose view the new binary opens at.
+// of the group whose view the new binary opens at. It hands back once every reading of the home it started is over.
 func Run(ctx context.Context, cfg Config) ([]string, error) {
-	final, err := tea.NewProgram(newModel(cfg), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
+	ctx, cancel := context.WithCancel(ctx)
+	r := &readings{}
+	read := r.of(cfg.Home)
+	home := func() menu.Home { return read(ctx) }
+	final, err := tea.NewProgram(newModel(cfg, home), append([]tea.ProgramOption{tea.WithContext(ctx)}, cfg.Options...)...).Run()
+	cancel()
+	r.end()
 	m, _ := final.(model)
 	return m.reopen, err
+}
+
+// readings are the app's readings of the home, which run while the app runs, and which the app waits for before it
+// hands back.
+type readings struct {
+	mu    sync.Mutex
+	ended bool
+	wg    sync.WaitGroup
+}
+
+// of reads the home as read does while the app runs, and hands back an empty home without reading once it ended.
+func (r *readings) of(read func(context.Context) menu.Home) func(context.Context) menu.Home {
+	return func(ctx context.Context) menu.Home {
+		r.mu.Lock()
+		// Leave the home unread once the app ended
+		if r.ended {
+			r.mu.Unlock()
+			return menu.Home{}
+		}
+		r.wg.Add(1)
+		r.mu.Unlock()
+		defer r.wg.Done()
+		return read(ctx)
+	}
+}
+
+// end lets no reading start from now on and hands back once every reading under way is over.
+func (r *readings) end() {
+	r.mu.Lock()
+	r.ended = true
+	r.mu.Unlock()
+	r.wg.Wait()
 }
 
 // Init reads the home for the first dialog, and asks the terminal for its background where the caller leaves it open.
@@ -158,7 +199,7 @@ func (m model) reread() (tea.Model, tea.Cmd) {
 
 // reload reads the home anew.
 func (m model) reload() tea.Cmd {
-	read := m.cfg.Home
+	read := m.read
 	return func() tea.Msg { return homeMsg(read()) }
 }
 
@@ -1033,9 +1074,9 @@ func (m model) keys(l layout) []key.Binding {
 	return []key.Binding{keyLeave}
 }
 
-// newModel is the app before it reads the home, opening where the configuration says.
-func newModel(cfg Config) model {
-	return model{cfg: cfg, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
+// newModel is the app before it reads the home, opening where the configuration says and reading the home with read.
+func newModel(cfg Config, read func() menu.Home) model {
+	return model{cfg: cfg, read: read, resume: cfg.Resume, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), dark: cfg.Background != LightBackground}
 }
 
 // working says that the app works, beside the spinner that turns in the accent text while it does.
