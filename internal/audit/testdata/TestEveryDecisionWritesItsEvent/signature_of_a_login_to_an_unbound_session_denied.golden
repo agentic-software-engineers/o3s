@@ -29,7 +29,7 @@
   "unmapped": {
     "signature": {
       "key": "work",
-      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY",
       "rule": "unbound-session"
     }
   }

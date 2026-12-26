@@ -32,6 +32,6 @@ wait
   "stores": [],
   "hosts": [],
   "keys": [
-    {"name": "work", "kind": "ssh", "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ", "destinations": ["remote.example"], "namespaces": ["git"]}
+    {"name": "work", "kind": "ssh", "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY", "destinations": ["remote.example"], "namespaces": ["git"]}
   ]
 }

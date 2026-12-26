@@ -214,7 +214,7 @@
     {
       "name": "work",
       "kind": "ssh",
-      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWZ",
+      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY",
       "destinations": [
         "remote.example"
       ],

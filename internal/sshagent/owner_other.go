@@ -1,8 +1,15 @@
-//go:build !unix
+//go:build !linux && !darwin
 
 package sshagent
 
-// owned turns away every socket, since the user's agents are Unix sockets on the systems o3s relays them on.
+import "net"
+
+// owned turns away every socket, since o3s reads a socket's owner and its peer on Linux and macOS alone.
 func owned(string) error {
+	return ErrNotOwned
+}
+
+// peerOwned turns away every peer, since o3s reads a socket's owner and its peer on Linux and macOS alone.
+func peerOwned(net.Conn) error {
 	return ErrNotOwned
 }
