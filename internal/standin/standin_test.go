@@ -66,3 +66,30 @@ func TestAnotherKeyYieldsAnotherMarker(t *testing.T) {
 		t.Errorf("NewKey = %q, %v, Marker = %q, want a fresh key with a marker of its own", key, err, got)
 	}
 }
+
+// A value reads as a secret's marker in the bare core alone, so a shaped stand-in never reads as one.
+func TestAValueReadsAsAMarkerAsABareCoreAlone(t *testing.T) {
+	tests := map[string]struct {
+		value string
+		want  bool
+	}{
+		"a secret's marker":        {fixture.SecretMarker, true},
+		"a stand-in of a kind":     {"kind_" + fixture.SecretMarker, false},
+		"a stand-in of a JWT":      {fixture.SignedTokenParts + fixture.SecretMarker, false},
+		"a stand-in grown on":      {fixture.SecretMarker + "-00", false},
+		"a marker with a space":    {fixture.SecretMarker + " ", false},
+		"a real token":             {fixture.TokenValue, false},
+		"the key a marker is from": {fixture.MarkerKey, false},
+	}
+	// Read each value on its own
+	for label, tt := range tests {
+		t.Run(label, func(t *testing.T) {
+			got := standin.IsMarker(tt.value)
+
+			// Require the bare core alone to read as a marker
+			if got != tt.want {
+				t.Errorf("IsMarker(%q) = %t, want %t", tt.value, got, tt.want)
+			}
+		})
+	}
+}

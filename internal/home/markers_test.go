@@ -3,9 +3,11 @@
 package home_test
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -114,5 +116,50 @@ func TestMarkersExposeNoneBeforeTheHostListsTheSecrets(t *testing.T) {
 	// Require no secret exposed
 	if strings.Contains(profile, "export ") {
 		t.Errorf("profile:\n%s\nwant no export", profile)
+	}
+}
+
+// exportLine matches a line of the profile that sets a variable to a marker.
+var exportLine = regexp.MustCompile(`(?m)^export ([A-Z_][A-Z0-9_]*)="([^"]*)"$`)
+
+// The cage and the host read the list alike, so a line the one takes the other takes, and a line the one passes over
+// the other passes over.
+func TestMarkersAndTheHostReadTheListAlike(t *testing.T) {
+	marker := fixture.SecretMarker
+	tests := map[string]string{
+		"a name and its marker":     fixture.Secret + "=" + marker + "\n",
+		"a stand-in of a kind":      fixture.Secret + "=kind_" + marker + "\n",
+		"a stand-in of a JWT":       fixture.Secret + "=" + fixture.SignedTokenParts + marker + "\n",
+		"a stand-in grown on":       fixture.Secret + "=" + marker + "-00\n",
+		"a space before the name":   " " + fixture.Secret + "=" + marker + "\n",
+		"a space after the marker":  fixture.Secret + "=" + marker + " \n",
+		"a carriage return":         fixture.Secret + "=" + marker + "\r\n",
+		"a name in lower case":      strings.ToLower(fixture.Secret) + "=" + marker + "\n",
+		"a name that starts with 1": "1" + fixture.Secret + "=" + marker + "\n",
+		"a value outside the form":  fixture.Secret + "=" + fixture.SecretValue + "\n",
+		"a last line without break": fixture.Secret + "=" + marker,
+	}
+	// Read each line with both readers
+	for label, line := range tests {
+		t.Run(label, func(t *testing.T) {
+			profile := runMarkers(t, &line)
+			path := filepath.Join(t.TempDir(), secrets.FilledFile)
+			// Stop when the list stays unwritten
+			if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+				t.Fatalf("Setup: %v", err)
+			}
+
+			host, err := secrets.ReadFilled(path)
+
+			cage := map[string]string{}
+			// Gather every variable the cage's profile sets
+			for _, m := range exportLine.FindAllStringSubmatch(profile, -1) {
+				cage[m[1]] = m[2]
+			}
+			// Require both readers to take the same pairs
+			if err != nil || !maps.Equal(host, cage) {
+				t.Errorf("line %q: host reads %v, %v, cage reads %v", line, host, err, cage)
+			}
+		})
 	}
 }

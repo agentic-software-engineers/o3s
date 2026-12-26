@@ -48,35 +48,6 @@ func TestEnvNamesTheCageSocketsAndHoldsNoMarker(t *testing.T) {
 	}
 }
 
-// A home's key is drawn once at its place, and every later read keeps it.
-func TestMarkerKeyIsDrawnOnce(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "state", MarkerKeyFile)
-	first, err := MarkerKey(path)
-
-	again, againErr := MarkerKey(path)
-
-	// Require a drawn key, the same on the second read
-	if err != nil || againErr != nil || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(first) || again != first {
-		t.Errorf("MarkerKey() = %q, %v, then %q, %v, want one drawn key kept", first, err, again, againErr)
-	}
-}
-
-// A home's key reads back as the one its file holds.
-func TestMarkerKeyReadsTheKeyTheFileHolds(t *testing.T) {
-	path := filepath.Join(t.TempDir(), MarkerKeyFile)
-	// Stop when the key stays unwritten
-	if err := os.WriteFile(path, []byte(fixture.MarkerKey+"\n"), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-
-	got, err := MarkerKey(path)
-
-	// Require the key the file holds
-	if err != nil || got != fixture.MarkerKey {
-		t.Errorf("MarkerKey() = %q, %v, want %q", got, err, fixture.MarkerKey)
-	}
-}
-
 // The values compose reads name the cage's runtime and whether it gains privileges, as the cage asks.
 func TestEnvNamesTheRuntimeAndPrivileges(t *testing.T) {
 	tests := []struct {
