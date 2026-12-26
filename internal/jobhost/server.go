@@ -158,7 +158,7 @@ func (s *Server) serve(ctx context.Context, r *bufio.Reader, out *frames, cancel
 	}
 	// Turn away a bundle past its bound before reading it
 	if a.Size > s.o.Bounds.Bundle {
-		return 1, bounded(ErrBundleTooLarge, s.o.Bounds.Bundle)
+		return 1, job.BundleTooLarge(s.o.Bounds.Bundle)
 	}
 	src, err := s.source(ctx, j, a, io.LimitReader(r, a.Size))
 	// Hand back a commit the bundle or the origin fails to prove
@@ -203,14 +203,18 @@ func readAsk(r *bufio.Reader) (jobcall.Ask, error) {
 	line, err := r.ReadSlice('\n')
 	// Hand back an ask that ends early or runs past its bound
 	if err != nil {
-		return jobcall.Ask{}, fmt.Errorf("read the ask: %w", err)
+		return jobcall.Ask{}, fmt.Errorf("%w: %w", ErrMalformedAsk, err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(line))
 	dec.DisallowUnknownFields()
 	var a jobcall.Ask
 	// Hand back an ask in another shape, or with a field outside the ask's own
 	if err := dec.Decode(&a); err != nil {
-		return jobcall.Ask{}, fmt.Errorf("read the ask: %w", err)
+		return jobcall.Ask{}, fmt.Errorf("%w: %w", ErrMalformedAsk, err)
+	}
+	// Turn away a bundle of fewer than no bytes
+	if a.Size < 0 {
+		return jobcall.Ask{}, fmt.Errorf("%w: a bundle of %d bytes", ErrMalformedAsk, a.Size)
 	}
 	return a, nil
 }
@@ -249,12 +253,11 @@ func (s *Server) listed(name string) error {
 	return nil
 }
 
-// source stores the bundle in the copy of the project the job's policy names and hands back the job's source once the bundle holds the commit and
-// origin serves it under the ref the job runs from: the head of main for a job from main, and the head of a pull
-// request for a job on one.
+// source stores the bundle in the copy of the project the job's policy names, and hands back the job's source once the
+// bundle holds the commit and the source proves it against origin.
 func (s *Server) source(ctx context.Context, j config.Job, a jobcall.Ask, bundle io.Reader) (job.Source, error) {
 	dir := filepath.Join(s.o.Copies, filepath.FromSlash(j.Project))
-	refs, err := s.o.Repos.Unbundle(ctx, dir, bundle)
+	refs, err := s.o.Repos.Unbundle(ctx, dir, bundle, s.o.Bounds.Bundle)
 	// Hand back a bundle that fails to store
 	if err != nil {
 		return job.Source{}, fmt.Errorf("store the bundle: %w", err)
@@ -263,16 +266,7 @@ func (s *Server) source(ctx context.Context, j config.Job, a jobcall.Ask, bundle
 	if !slices.Contains(slices.Collect(maps.Values(refs)), a.Commit) {
 		return job.Source{}, fmt.Errorf("%w: %s", ErrUnbundled, a.Commit)
 	}
-	src, err := job.NewSource(ctx, s.o.Repos, j, s.o.Copies, s.o.Credential, a.Commit)
-	// Hand back a commit origin leaves unserved
-	if err != nil {
-		return job.Source{}, err
-	}
-	// Turn away a checkout at another commit than the head of origin's main
-	if src.Commit() != a.Commit {
-		return job.Source{}, fmt.Errorf("%w: origin's main is at %s, the checkout at %s", ErrNotMain, src.Commit(), a.Commit)
-	}
-	return src, nil
+	return job.NewSource(ctx, s.o.Repos, j, s.o.Copies, s.o.Credential, a.Commit)
 }
 
 // run asks for the policy, plans, asks for the plan, and applies, each where the job's policy names it, and hands back
@@ -289,7 +283,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 		return 1, err
 	}
 	ask := approval.Job{Name: j.Name, Project: j.Project, Policy: policy, Commit: src.Commit()}
-	// jobcall.Ask for the policy before the plan runs, where the policy names it
+	// Ask for the policy before the plan runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePolicy) {
 		ask.Step = approval.StepPolicy
 		// Hand back a policy the user leaves unapproved
@@ -310,7 +304,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 	if j.From != config.FromMain || len(j.Apply) == 0 {
 		return 0, os.Remove(plan.Path)
 	}
-	// jobcall.Ask for the plan before the apply runs, where the policy names it
+	// Ask for the plan before the apply runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePlan) {
 		ask.Step, ask.PlanHash = approval.StepPlan, plan.Hash
 		// Hand back a plan the user leaves unapproved, its file gone

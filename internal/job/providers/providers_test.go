@@ -189,7 +189,7 @@ func commitFiles(t *testing.T, files map[string][]byte) job.Source {
 	if err != nil {
 		t.Fatalf("Setup: Commit = %v", err)
 	}
-	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: h.String()}}, config.Job{Project: fixture.Project, From: config.FromMain}, copies, nil, "")
+	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: h.String()}}, config.Job{Project: fixture.Project, From: config.FromMain}, copies, nil, h.String())
 	// Stop when the source stays unmade
 	if err != nil {
 		t.Fatalf("Setup: NewSource = %v", err)

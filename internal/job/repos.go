@@ -25,8 +25,6 @@ import (
 
 // The bounds of what the reader takes from the cage.
 var (
-	// maxBundle is the largest bundle the reader stores.
-	maxBundle int64 = 1 << 30
 	// maxFile is the largest file Files hands back.
 	maxFile int64 = 1 << 20
 	// maxCheckout is the largest sum of file sizes Archive writes, as a small pack of deltas can expand far past it.
@@ -41,6 +39,11 @@ var (
 	// ErrRemote marks a remote the reader keeps away from.
 	ErrRemote = errors.New("remote out of the reader's reach")
 )
+
+// BundleTooLarge names a bundle past its bound in bytes.
+func BundleTooLarge(bound int64) error {
+	return fmt.Errorf("the bundle is %w of %d bytes", ErrTooLarge, bound)
+}
 
 // The first lines of the bundle formats the reader takes, as gitformat-bundle names them.
 const (
@@ -194,10 +197,11 @@ type bundleHeader struct {
 	refs  map[string]string
 }
 
-// Unbundle stores the objects of a git bundle in the copy in the folder, making the copy where it is missing, and hands
-// back the commit each of the bundle's refs names. A copy it made goes again where the bundle fails.
-func (Git) Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error) {
-	limited := &io.LimitedReader{R: bundle, N: maxBundle + 1}
+// Unbundle stores the objects of a git bundle of up to the bound in bytes in the copy in the folder, making the copy
+// where it is missing, and hands back the commit each of the bundle's refs names. A copy it made goes again where the
+// bundle fails.
+func (Git) Unbundle(ctx context.Context, repo string, bundle io.Reader, bound int64) (map[string]string, error) {
+	limited := &io.LimitedReader{R: bundle, N: bound + 1}
 	br := bufio.NewReaderSize(limited, maxHeaderLine)
 	h, err := readBundleHeader(br)
 	// Hand back a header that fails to read
@@ -212,7 +216,7 @@ func (Git) Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[str
 	err = store(ctx, r, h, br)
 	// Turn away a bundle that ran past its bound
 	if limited.N <= 0 {
-		err = errors.Join(err, fmt.Errorf("the bundle is %w of %d bytes", ErrTooLarge, maxBundle))
+		err = errors.Join(err, BundleTooLarge(bound))
 	}
 	// Take a copy made for the bundle away where the bundle fails
 	if err != nil && made {

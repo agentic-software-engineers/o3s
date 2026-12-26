@@ -51,10 +51,8 @@ var (
 	ErrUnknownProject = errors.New("the home's workspace lists no such project")
 	// ErrUnbundled marks a commit the cage's bundle holds under none of its refs.
 	ErrUnbundled = errors.New("the bundle holds no such commit")
-	// ErrNotMain marks a checkout of a job from main at another commit than the head of origin's main.
-	ErrNotMain = errors.New("the checkout is not at the head of origin's main")
-	// ErrBundleTooLarge marks a bundle past its bound.
-	ErrBundleTooLarge = errors.New("the bundle passes its bound")
+	// ErrMalformedAsk marks an ask that fails to read, or that names a bundle of fewer than no bytes.
+	ErrMalformedAsk = errors.New("the ask is malformed")
 	// ErrReturnsTooLarge marks returns past their bound.
 	ErrReturnsTooLarge = errors.New("the returns pass their bound")
 	// ErrLogTooLarge marks a log past its bound, the rest of which stays on the host.

@@ -22,6 +22,7 @@ on:
       - internal/jobcall/**
       - internal/paths/**
       - internal/project/**
+      - internal/proxyname/**
       - internal/relay/**
       - internal/release/**
       - internal/secrets/**

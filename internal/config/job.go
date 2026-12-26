@@ -452,8 +452,8 @@ func validatePlain(j Job) error {
 // validateReturns requires each return once, the log or a file inside the checkout, and keeps on the host the plan
 // file, every file a key decrypts and every folder that holds one. A pull request's job hands back its log alone.
 func validateReturns(j Job) error {
-	// Require each return once, inside the checkout
-	if err := onceEach("returns", j.Returns, func(r string) bool { return r == ReturnLog || inCheckout(r) }); err != nil {
+	// Require each return once, inside the checkout and outside git's own folder, which the cage's git runs from
+	if err := onceEach("returns", j.Returns, func(r string) bool { return r == ReturnLog || inCheckout(r) && !inGit(r) }); err != nil {
 		return err
 	}
 	// Keep a pull request's job to its log, as the files its head writes stay on the host
@@ -490,6 +490,11 @@ func onceEach(field string, list []string, ok func(string) bool) error {
 		seen[v] = true
 	}
 	return nil
+}
+
+// inGit reports whether a path lies in a folder of git's own, by any case, as a case-blind file system sees it.
+func inGit(p string) bool {
+	return slices.ContainsFunc(strings.Split(p, "/"), func(part string) bool { return strings.EqualFold(part, ".git") })
 }
 
 // inCheckout reports whether a path names a file inside the checkout: relative, slash-separated and clean.

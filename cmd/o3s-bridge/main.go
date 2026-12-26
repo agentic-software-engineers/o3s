@@ -30,6 +30,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/jobcall"
+	"github.com/agentic-software-engineers/o3s/internal/proxyname"
 	"github.com/agentic-software-engineers/o3s/internal/selfcopy"
 )
 
@@ -44,9 +45,6 @@ const (
 	// Every address of the cage, where the packet filter redirects the connections of the containers inside
 	defaultTransparent = "0.0.0.0:3129"
 )
-
-// proxyName is the name the proxy answers to, from the cage and from every container inside it.
-const proxyName = "proxy.o3s.internal"
 
 // errUsage reports a command line outside the bridge's commands.
 var errUsage = errors.New("usage: o3s-bridge serve [-sockets DIR] [-proxy ADDR,...] [-dns ADDR,...] [-transparent ADDR] [-credentials DIR] | o3s-bridge connect HOST PORT [-sockets DIR] | o3s-bridge copy DIR")
@@ -173,7 +171,9 @@ func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, t
 		if err != nil {
 			return err
 		}
-		wg.Go(func() { _ = cagebridge.Datagrams(ctx, pc, dnsSock, cagebridge.ProxyName(proxyName, cagebridge.Facing)) })
+		wg.Go(func() {
+			_ = cagebridge.Datagrams(ctx, pc, dnsSock, cagebridge.ProxyName(proxyname.Host, cagebridge.Facing))
+		})
 		l, err := lc.Listen(ctx, "tcp", addr)
 		// Hand back a DNS port that fails to listen over TCP
 		if err != nil {
