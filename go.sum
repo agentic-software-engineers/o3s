@@ -2,8 +2,6 @@ charm.land/bubbles/v2 v2.2.2 h1:lXTAX9eRzW4t92r+pG4qTzkV1vU6rIO6TaIoETFf7v4=
 charm.land/bubbles/v2 v2.2.2/go.mod h1:fuhrxpXZGQ6D+Yl2cr+/72Vyp/JNhpZFqsuIEmUiyLk=
 charm.land/bubbletea/v2 v2.4.1 h1:ffowP0sl4LYVQ4iTi3EcIStTwveDREAunEGcKowMpbo=
 charm.land/bubbletea/v2 v2.4.1/go.mod h1:GJzNiZR8969YDfjt6ZXUEgtQqyT1OSzNhazhTvPUPhA=
-charm.land/cvt v1.0.1 h1:5XCAASh9/eueKFGvmNNPSYE6BdyL4tprCxj32rF/cgk=
-charm.land/cvt v1.0.1/go.mod h1:VmWCH9cBBYB2XNYAKJfM/7Q5zwQd9hQGt8JbURfWTJs=
 charm.land/cvt v1.1.0 h1:uRQG3z0WCJ07obT0mrJaxQ6oL0F/Z0nyvlEaU7HdVPg=
 charm.land/cvt v1.1.0/go.mod h1:/fZYFMDxvQy1W80QcNdccJjExqiC3XnvUZLPPnmurZs=
 charm.land/lipgloss/v2 v2.1.1 h1:F+vKWis9Kz3MFRsbICSDFtT1ZwVL+8f+36Dtg+OpKwc=
@@ -24,8 +22,6 @@ github.com/charmbracelet/colorprofile v0.4.3 h1:QPa1IWkYI+AOB+fE+mg/5/4HRMZcaXex
 github.com/charmbracelet/colorprofile v0.4.3/go.mod h1:/zT4BhpD5aGFpqQQqw7a+VtHCzu+zrQtt1zhMt9mR4Q=
 github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1 h1:Z9ApCiNzFXqSzJWAdwXOrss2LNM00b6X+I7yx+7QAdk=
 github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1/go.mod h1:aJDVk+WOVM1K04rdc/71PMPoUGfjxjhvXfP3Pjz1Zio=
-github.com/charmbracelet/x/ansi v0.12.1 h1:t526opocejCxlII/OZ3AAwl8VFsg8zyEo9QWJoPkl9U=
-github.com/charmbracelet/x/ansi v0.12.1/go.mod h1:DG/hpOnaI2QJ/KMMqLL2h0KVhluuJLazf8973P+Vy5w=
 github.com/charmbracelet/x/ansi v0.12.2 h1:T/us5aJ67sybCnXMHAE4cnt2CuWANO4LhTT2Lj4Nx9g=
 github.com/charmbracelet/x/ansi v0.12.2/go.mod h1:VriA6uP9b0coGYbav+i7CTkODxogU13dbMUUOcG9z4c=
 github.com/charmbracelet/x/exp/golden v0.1.0 h1:qgUxGaHX4I8Fg077vD+54+qFmDWrgO19lTCQLblHWko=
@@ -87,8 +83,6 @@ github.com/lima-vm/go-qcow2reader v0.8.0 h1:9XiPUbOt+mBjwwDZ1B7E6V8bHNjYs0/k6qQw
 github.com/lima-vm/go-qcow2reader v0.8.0/go.mod h1:Ai9fcmE2dXF6YFomrSCttveOT1x3+x5eG7AfIUUnSqw=
 github.com/lucasb-eyer/go-colorful v1.5.0 h1:sMisPWYMqx44KOS7A8m6jWeQhQ5utSHdfif04hL5FKQ=
 github.com/lucasb-eyer/go-colorful v1.5.0/go.mod h1:R4dSotOR9KMtayYi1e77YzuveK+i7ruzyGqttikkLy0=
-github.com/mattn/go-runewidth v0.0.33 h1:BoxdQzNnvDw9D2HeR+cOAY/d+SsyN7kVARRr/D40ftM=
-github.com/mattn/go-runewidth v0.0.33/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
 github.com/mattn/go-runewidth v0.0.34 h1:/ycPEArDBhLjLY+ftw9LkAbJXvsBNDvDxKDDDHE6mOk=
 github.com/mattn/go-runewidth v0.0.34/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
 github.com/mdlayher/socket v0.8.0 h1:1lIVvHAs3sT623kPkPDa+I0nLVusskwnpWzp6ZUcNyc=

@@ -34,10 +34,10 @@ func credentialDialog(h Home, a Answers) (Question, bool) {
 }
 
 // credentialPlan builds the command lines of the tab the user picked in.
-func credentialPlan(a Answers) []Command {
+func credentialPlan(h Home, a Answers) []Command {
 	// Build the plan of the tab
 	if tab, _ := view(a); tab == keysTab {
 		return keyPlan(a)
 	}
-	return secretPlan(a)
+	return secretPlan(h, a)
 }

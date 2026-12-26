@@ -31,11 +31,16 @@ func firewallView(h Home) Question {
 	secrets := Tab{Name: "Secrets", About: "The proxy injects each secret on the requests its rules allow.", Empty: "No host binds a secret yet.", Header: BindingHeader}
 	// Show every host with its ports, when it closes, its secrets and who needs it, and each of its secrets with its rules
 	for _, host := range h.Hosts {
-		allowed.Options = append(allowed.Options, Option{Value: host.Name, Columns: HostRow(host, anyWaits(h, host), h.Now)})
+		allowed.Options = append(allowed.Options, Option{Value: host.Name, Columns: HostRow(host, hostValue(h, host), h.Now)})
 		expired = expired || host.Expired(h.Now)
-		// Show each secret the host binds, leading to the host's detail
+		// Show each secret the host binds, leading to the host's detail, and each sign-in, leading to its own
 		for _, b := range host.Secrets {
-			secrets.Options = append(secrets.Options, Option{Value: host.Name, Label: b.Name, Columns: BindingRow(host, b, waits(h, b.Name), h.Now)})
+			pick := host.Name
+			// Lead a sign-in's binding to the sign-in
+			if _, ok := h.signIn(b.Name); ok {
+				pick = signInPick(b.Name, host.Name)
+			}
+			secrets.Options = append(secrets.Options, Option{Value: pick, Label: b.Name, Columns: BindingRow(host, b, valueOf(h, b.Name), h.Now)})
 		}
 	}
 	// Offer to prune where a host has expired
@@ -64,6 +69,10 @@ func firewallDialog(h Home, a Answers) (Question, bool) {
 		return allowDialog(h, a, strings.Fields(a.get("hosts")))
 	case picked[0] == prune:
 		return ask(a, pruneReview(h))
+	}
+	// Lead a sign-in's binding to the sign-in
+	if s, ok := pickedSignIn(h, picked[0]); ok {
+		return signInDialog(h, a, s)
 	}
 	return hostDialog(h, a, picked[0])
 }
@@ -225,11 +234,15 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 }
 
 // firewallPlan builds the commands the firewall's dialogs lead to.
-func firewallPlan(_ Home, a Answers) []Command {
+func firewallPlan(h Home, a Answers) []Command {
 	_, picked := view(a)
 	// Go back to the view where the pick is empty or the user stepped back
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
+	}
+	// Build the command of a sign-in's change
+	if s, ok := pickedSignIn(h, picked[0]); ok {
+		return signInPlan(a, s)
 	}
 	taken := confirmed(a)
 	// Take a removal, which loses nothing the cage keeps, on the check every removal shares
@@ -424,7 +437,7 @@ func hostFacts(h Home, host config.Host) []Fact {
 	}
 	// Name each secret, where it goes, the rules it keeps to, when it ends, and whether it holds its value
 	for _, b := range host.Secrets {
-		facts = append(facts, Fact{Label: "Secret", Value: b.Name + ", " + BindingReading(host, b, h.Now), State: SecretState(!waits(h, b.Name))})
+		facts = append(facts, Fact{Label: "Secret", Value: b.Name + ", " + BindingReading(host, b, h.Now), State: valueOf(h, b.Name)})
 	}
 	return append(facts, Fact{Label: "Needed by", Value: words.JoinAnd(NeededBy(host))})
 }
@@ -446,29 +459,50 @@ func spoken(d time.Duration) string {
 // HostHeader labels a host's row, piped and in the firewall's view.
 var HostHeader = []string{"HOST", "PORTS", "CLOSES", "SECRET", "NEEDED BY"}
 
-// HostRow is how a host shows in a row of the firewall, piped or in its view: its ports, when it closes, its secret
-// with whether it holds its value, and who needs it.
-func HostRow(host config.Host, waiting bool, now time.Time) []Cell {
-	return []Cell{{Value: config.JoinPorts(host.Ports)}, closing(host, now), secretCell(host, waiting), {Value: strings.Join(NeededBy(host), ", ")}}
+// HostRow is how a host shows in a row of the firewall, piped or in its view: its ports, when it closes, its secrets
+// with the state of their values, and who needs it.
+func HostRow(host config.Host, value status.Word, now time.Time) []Cell {
+	return []Cell{{Value: config.JoinPorts(host.Ports)}, closing(host, now), secretCell(host, value), {Value: strings.Join(NeededBy(host), ", ")}}
 }
 
-// secretCell names the secrets a host binds with whether one waits for its value, or none.
-func secretCell(host config.Host, waiting bool) Cell {
+// secretCell names the secrets a host binds with the state of their values, or none.
+func secretCell(host config.Host, value status.Word) Cell {
 	// Name a host that binds no secret
 	if len(host.Secrets) == 0 {
 		return Cell{Value: none}
 	}
-	return Cell{Value: strings.Join(host.SecretNames(), ", "), State: SecretState(!waiting)}
+	return Cell{Value: strings.Join(host.SecretNames(), ", "), State: value}
+}
+
+// HostValue is the state of the values a host's secrets hold: waiting where one waits for its value, set where every
+// secret holds one, and none for a host that binds sign-ins alone, which hold no value.
+func HostValue(host config.Host, waits, signIn func(name string) bool) status.Word {
+	// Name the state of the values the host's secrets hold
+	switch names := host.SecretNames(); {
+	case slices.ContainsFunc(names, waits):
+		return status.Waiting
+	case slices.ContainsFunc(names, func(name string) bool { return !signIn(name) }):
+		return status.Set
+	}
+	return ""
+}
+
+// hostValue is the state of the values a host's secrets hold, as the home knows them.
+func hostValue(h Home, host config.Host) status.Word {
+	return HostValue(host, func(name string) bool { return waits(h, name) }, func(name string) bool {
+		_, ok := h.signIn(name)
+		return ok
+	})
 }
 
 // BindingHeader labels a secret's binding row, piped and in the firewall's view.
 var BindingHeader = []string{"SECRET", "VALUE", "HOST", "INJECT", "METHODS", "PATHS", "HELPERS", "ENDS"}
 
 // BindingRow is how a secret a host binds shows in a row, piped or in the firewall's view: whether it holds its value,
-// the host, where it goes, the methods, paths and helpers it keeps to, and when it ends.
-func BindingRow(host config.Host, b config.Binding, waiting bool, now time.Time) []Cell {
+// or a sign-in's state, the host, where it goes, the methods, paths and helpers it keeps to, and when it ends.
+func BindingRow(host config.Host, b config.Binding, value status.Word, now time.Time) []Cell {
 	return []Cell{
-		{State: SecretState(!waiting)},
+		{State: value},
 		{Value: host.Name},
 		{Value: strings.Join(b.Inject, ", ")},
 		{Value: words.Or(strings.Join(b.Methods, ", "), every)},
@@ -555,11 +589,6 @@ func injectOf(host config.Host, secret string) []string {
 	return host.Secrets[i].Inject
 }
 
-// anyWaits reports whether a secret a host binds waits for its value.
-func anyWaits(h Home, host config.Host) bool {
-	return slices.ContainsFunc(host.SecretNames(), func(name string) bool { return waits(h, name) })
-}
-
 // closing is when a host closes: for good, in a while, or expired once its end has come.
 func closing(host config.Host, now time.Time) Cell {
 	// Name a host whose end has come as expired
@@ -605,6 +634,12 @@ func SecretRow(set bool, hosts []string) []Cell {
 	return []Cell{{State: SecretState(set)}, {Value: words.Or(strings.Join(hosts, ", "), none)}}
 }
 
+// SignInRow is how a sign-in shows in a row, piped or in the secret view: its state in place of a value, and the hosts
+// that bind it.
+func SignInRow(s SignIn, hosts []string) []Cell {
+	return []Cell{{State: s.State()}, {Value: words.Or(strings.Join(hosts, ", "), none)}}
+}
+
 // SecretState is the state of a secret's value: set, or waiting for one.
 func SecretState(set bool) status.Word {
 	// Name a secret that holds a value
@@ -614,9 +649,10 @@ func SecretState(set bool) status.Word {
 	return status.Waiting
 }
 
-// waits reports whether a host's secret waits for its value.
+// waits reports whether a host's secret waits for its value, which a sign-in never does.
 func waits(h Home, secret string) bool {
-	return secret != "" && !slices.ContainsFunc(h.Secrets, func(s Secret) bool { return s.Name == secret && s.Set })
+	_, signIn := h.signIn(secret)
+	return secret != "" && !signIn && !slices.ContainsFunc(h.Secrets, func(s Secret) bool { return s.Name == secret && s.Set })
 }
 
 // chosenInject hands back where a secret goes: the client certificate, or the sites of a request the user picked.

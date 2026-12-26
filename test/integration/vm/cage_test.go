@@ -28,6 +28,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/dnswire"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/service"
@@ -202,7 +203,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 	upstreamDNS := aNameserver(t)
 	stop := inBackground(func(ctx context.Context) error {
 		return service.Serve(ctx, service.Options{
-			Live:      service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, slog.New(slog.DiscardHandler)),
+			Live:      service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File)}, slog.New(slog.DiscardHandler)),
 			CA:        caFile,
 			Marker:    fixture.Marker,
 			Transport: v,

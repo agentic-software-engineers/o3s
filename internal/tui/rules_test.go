@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -50,6 +52,7 @@ var anatomy = []rule{
 	{name: "state", check: stateBreaks},
 	{name: "review", check: reviewBreaks},
 	{name: "room", check: roomBreaks},
+	{name: "paging", check: pagingBreaks},
 	{name: "key hints", check: hintBreaks},
 }
 
@@ -60,8 +63,23 @@ var hintLabels = map[string]string{"↑/↓": "move", "enter": "select", "esc": 
 // numberedRow is a row a digit picks.
 var numberedRow = regexp.MustCompile(`^(❯ |  )[1-9]\. `)
 
-// stateMark is a state's symbol standing apart, with the word after it.
-var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!])(?: (\S+))?`)
+// stateMark is a state's symbol standing apart, with the word after it, a state of several words read whole.
+var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!])(?: (` + stateWords() + `))?`)
+
+// stateWords matches the word a state goes by, the states of several words first and longest first, so each reads
+// whole.
+func stateWords() string {
+	var several []string
+	// Take every state of several words
+	for _, w := range status.All {
+		// Take a state whose word holds a space
+		if strings.Contains(string(w), " ") {
+			several = append(several, regexp.QuoteMeta(string(w)))
+		}
+	}
+	slices.SortFunc(several, func(a, b string) int { return len(b) - len(a) })
+	return strings.Join(append(several, `\S+`), "|")
+}
 
 // stateStandIn is a word or a dash that stands in for a state or for none.
 var stateStandIn = regexp.MustCompile(`(?i)\bempty\b|(?:^|\s)–(?:\s|$)`)
@@ -427,6 +445,40 @@ func reviewBreaks(m model, p page, lines []string) []string {
 		return []string{"review hints: " + shown}
 	}
 	return nil
+}
+
+// pagingKeys are the keys that page through a run's output, each with the key presses it takes.
+var pagingKeys = []struct {
+	binding key.Binding
+	presses []tea.KeyPressMsg
+}{
+	{binding: keyMove, presses: []tea.KeyPressMsg{{Code: tea.KeyUp}, {Code: tea.KeyDown}}},
+	{binding: keyPage, presses: []tea.KeyPressMsg{{Code: tea.KeyPgUp}, {Code: tea.KeyPgDown}}},
+}
+
+// pagingBreaks are the paging keys' breaks on the screen of a run: a key the hints name that leaves the screen as it
+// is, and a key that pages the screen while the hints leave it out, so the hints name the paging keys exactly where
+// the output on the screen pages.
+func pagingBreaks(m model, _ page, lines []string) []string {
+	// Check the screens of a run, a question naming the keys of its own field
+	if m.state != running && m.state != done {
+		return nil
+	}
+	var out []string
+	// Check every paging key against what it does to the screen
+	for _, p := range pagingKeys {
+		k := p.binding
+		named := slices.Contains(hints(lines), [2]string{k.Help().Key, k.Help().Desc})
+		pages := slices.ContainsFunc(p.presses, func(press tea.KeyPressMsg) bool {
+			next, _ := m.Update(press)
+			return !slices.Equal(screen(next.(model)), lines)
+		})
+		// Note a key named without paging, and one that pages unnamed
+		if named != pages {
+			out = append(out, fmt.Sprintf("%s named %t, pages %t: %s", k.Help().Key, named, pages, strings.Join(m.crumbs(), " / ")))
+		}
+	}
+	return out
 }
 
 // roomBreaks are the content's breaks of the room the frame counts for the keys the screen shows, so the content and

@@ -467,6 +467,43 @@ func TestARunLongerThanTheScreenFitsItsRoom(t *testing.T) {
 	}
 }
 
+// Every screen of a run names the keys that move and page exactly where the output on it pages: a run's output and
+// the output of a change in steps that failed, while the steps of a change under way, of one that offers its next
+// step and of one that finished hide the output and name no paging, at every width.
+func TestTheHintsNamePagingWhereTheOutputPages(t *testing.T) {
+	ended := making
+	ended.Next = nil
+	phases := map[string]func(m *model){
+		"run":            func(m *model) { m.state, m.shown = running, true },
+		"run done":       func(m *model) { m.state, m.shown = done, true },
+		"steps running":  func(m *model) { p := newProgress(making); m.state, m.progress = running, &p },
+		"steps offering": func(m *model) { p := newProgress(making); p.finished = true; m.state, m.progress = done, &p },
+		"steps finished": func(m *model) { p := newProgress(ended); p.finished = true; m.state, m.progress = done, &p },
+		"steps failed":   func(m *model) { p := newProgress(making); p.failed = true; m.state, m.progress = done, &p },
+	}
+	// Draw every phase at every width, with output past the screen's height
+	for _, width := range []int{narrow, usualWidth} {
+		// Draw every phase of a run
+		for name, phase := range phases {
+			m, _ := anApp(t, nil)
+			m.width, m.height = width, usualHeight
+			phase(&m)
+			// Add the output past the screen's height
+			for i := range usualHeight * 2 {
+				m.out.add(fmt.Sprintf("line %d", i))
+			}
+
+			p, lines := drawnPage(m)
+			breaks := pagingBreaks(m, p, lines)
+
+			// Require the hints to name the paging keys exactly where the output pages
+			if len(breaks) > 0 {
+				t.Errorf("width %d, %s: %v:\n%s", width, name, breaks, strings.Join(lines, "\n"))
+			}
+		}
+	}
+}
+
 // fits requires the screen to hold the terminal's height and its content to fit the room the frame counts for the
 // keys it shows.
 func fits(t *testing.T, width int, at string, m model) {

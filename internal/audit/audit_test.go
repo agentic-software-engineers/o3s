@@ -155,6 +155,17 @@ var decisions = map[string]func(r *audit.Recorder){
 		in := &audit.Injection{Secret: fixture.Secret, Sites: []string{"header:authorization", "query"}}
 		r.In(config.Run).Request(fixture.Source, http.MethodPost, u, audit.Listed(fixture.Subdomain, true), in)
 	},
+	"request with a sign-in passing through": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Host, Path: fixture.EndpointPath, Port: fixture.Port, Scheme: "https"}
+		in := &audit.Injection{Secret: fixture.SignIn, Mode: audit.Passthrough}
+		r.In(config.Run).Request("", http.MethodPost, u, audit.Listed(fixture.Host, true), in)
+	},
+	"request with an unvouched stand-in": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Host, Path: "/v1", Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request("", http.MethodGet, u, audit.Denied(audit.UnknownStandIn), nil)
+	},
+	"passthrough on":  func(r *audit.Recorder) { r.Passthrough(fixture.SignIn, true) },
+	"passthrough off": func(r *audit.Recorder) { r.Passthrough(fixture.SignIn, false) },
 	"service started": func(r *audit.Recorder) { r.Start() },
 	"service stopped": func(r *audit.Recorder) { r.Stop() },
 }
