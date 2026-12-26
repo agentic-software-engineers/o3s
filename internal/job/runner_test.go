@@ -28,6 +28,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 )
 
 // container is what one fake container saw: its arguments, the files it took on stdin, and the folder its sockets lie
@@ -187,6 +188,9 @@ func (f *fakeDocker) run(ctx context.Context, args []string, in io.Reader, out, 
 	}
 	return nil
 }
+
+// The sops values a home keeps open a job's secrets files, so a runner takes them as its decrypter.
+var _ job.Decrypter = sops.Values{}
 
 // fakeDecrypter opens every file to the same values, recording each key and file it was asked for.
 type fakeDecrypter struct {

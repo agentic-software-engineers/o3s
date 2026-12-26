@@ -357,6 +357,18 @@ const (
 	KeyKind = "age"
 	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
 	SecretsFile = "secrets/example.yaml"
+	// JSONSecretsFile is an encrypted JSON file, relative to the checkout.
+	JSONSecretsFile = "secrets/example.json"
+	// DotenvSecretsFile is an encrypted file of env lines, relative to the checkout.
+	DotenvSecretsFile = "secrets/example.env"
+	// IniSecretsFile is a file in a format without a top-level key for a single value.
+	IniSecretsFile = "secrets/example.ini"
+	// SecretValueLines is a secret's value that spans two lines.
+	SecretValueLines = "s3cr3t\nsecond line"
+	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
+	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
+	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
 	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
@@ -377,6 +389,24 @@ const (
 	ClonedProject = "example.com/example/app.git"
 	// ProjectOrigin is the origin of Project, which a job's source comes from.
 	ProjectOrigin = "https://example.com/example/app"
+)
+
+// The providers a host job's lock files name.
+const (
+	// ProviderLockFile is a provider lock file of a job's checkout, relative to the checkout.
+	ProviderLockFile = "deploy/.terraform.lock.hcl"
+	// OtherProviderLockFile is a second provider lock file of the checkout, apart from ProviderLockFile.
+	OtherProviderLockFile = "other/.terraform.lock.hcl"
+	// ProviderNamespace is the namespace of a provider a lock file names.
+	ProviderNamespace = "examplecorp"
+	// ProviderType is the type of a provider a lock file names.
+	ProviderType = "widget"
+	// ProviderVersion is the version of the provider a lock file pins.
+	ProviderVersion = "1.2.3"
+	// OtherProviderVersion is a second version of the provider, apart from ProviderVersion.
+	OtherProviderVersion = "1.3.0"
+	// ProviderPlatform is the operating system and architecture a job's providers run on.
+	ProviderPlatform = "linux_amd64"
 )
 
 // Stores and the features they offer.
@@ -703,11 +733,24 @@ func Env() map[string]string {
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
+		"JSON_SECRETS_FILE":          JSONSecretsFile,
+		"DOTENV_SECRETS_FILE":        DotenvSecretsFile,
+		"INI_SECRETS_FILE":           IniSecretsFile,
+		"SECRET_VALUE_LINES":         SecretValueLines,
+		"AGE_RECIPIENT":              AgeRecipient,
+		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
 		"JOB_DIR":                    JobDir,
 		"LOCK_FILE":                  LockFile,
 		"LOCK_GLOB":                  LockGlob,
 		"BRANCH":                     Branch,
+		"PROVIDER_LOCK_FILE":         ProviderLockFile,
+		"OTHER_PROVIDER_LOCK_FILE":   OtherProviderLockFile,
+		"PROVIDER_NAMESPACE":         ProviderNamespace,
+		"PROVIDER_TYPE":              ProviderType,
+		"PROVIDER_VERSION":           ProviderVersion,
+		"OTHER_PROVIDER_VERSION":     OtherProviderVersion,
+		"PROVIDER_PLATFORM":          ProviderPlatform,
 		"PULL_HEAD":                  PullHead,
 		"MERGE_REQUEST_HEAD":         MergeRequestHead,
 		"PROJECT":                    Project,
