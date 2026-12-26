@@ -312,7 +312,7 @@ func (r *Runner) phase(ctx context.Context, j config.Job, src Source, p prepared
 			return nil, err
 		}
 	}
-	// Point the tools at the mirror where the checkout names providers
+	// Point the tools at the mirror the cache readied
 	if mirror != "" {
 		env = append(env, providersConfigVar+"="+ProvidersDir+"/"+ProvidersConfig)
 	}
