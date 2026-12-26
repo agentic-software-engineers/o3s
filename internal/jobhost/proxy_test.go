@@ -1,4 +1,4 @@
-package jobcall_test
+package jobhost_test
 
 import (
 	"bufio"
@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
-	"github.com/agentic-software-engineers/o3s/internal/jobcall"
+	"github.com/agentic-software-engineers/o3s/internal/jobhost"
 )
 
 // tunnel stands in for the home's proxy: it takes one CONNECT, notes the host it names, and carries the connection
@@ -49,7 +49,7 @@ func TestProxyClientReachesARemoteThroughTheProxy(t *testing.T) {
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
 	asked := make(chan string, 1)
-	c := jobcall.ProxyClient(tunnel(server.Listener.Addr().String(), asked), roots)
+	c := jobhost.ProxyClient(tunnel(server.Listener.Addr().String(), asked), roots)
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+fixture.Host+"/", nil)
 
 	resp, err := c.Do(req)

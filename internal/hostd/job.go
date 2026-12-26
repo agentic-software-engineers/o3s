@@ -11,7 +11,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/job"
-	"github.com/agentic-software-engineers/o3s/internal/jobcall"
+	"github.com/agentic-software-engineers/o3s/internal/jobhost"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -36,8 +36,8 @@ func jobs(p Place, transport job.Transport, asker approval.Asker, rec *audit.Rec
 		if caErr == nil {
 			roots.AddCert(ca.Leaf)
 		}
-		repos := job.Git{HTTP: jobcall.ProxyClient(proxy, roots)}
-		o := jobcall.Options{
+		repos := job.Git{HTTP: jobhost.ProxyClient(proxy, roots)}
+		o := jobhost.Options{
 			Home:       p.Home,
 			Copies:     filepath.Join(p.State, "jobs", "copies"),
 			Repos:      repos,
@@ -48,7 +48,7 @@ func jobs(p Place, transport job.Transport, asker approval.Asker, rec *audit.Rec
 		}
 		// Run the home's jobs where it names a transport and its CA reads
 		if transport != nil && caErr == nil {
-			o.Runner = func(trail audit.Trail) jobcall.Runner {
+			o.Runner = func(trail audit.Trail) jobhost.Runner {
 				return job.New(job.Options{
 					Home:        p.Home,
 					State:       filepath.Join(p.State, "jobs", "plans"),
@@ -65,6 +65,6 @@ func jobs(p Place, transport job.Transport, asker approval.Asker, rec *audit.Rec
 				})
 			}
 		}
-		return jobcall.New(o).Handle
+		return jobhost.New(o).Handle
 	}
 }

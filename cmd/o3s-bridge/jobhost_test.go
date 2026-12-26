@@ -19,7 +19,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/job"
-	"github.com/agentic-software-engineers/o3s/internal/jobcall"
+	"github.com/agentic-software-engineers/o3s/internal/jobhost"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -133,11 +133,11 @@ func hostJobs(env *testscript.Env) error {
 	if err := ws.Save(home.Workspace(dir)); err != nil {
 		return err
 	}
-	s := jobcall.New(jobcall.Options{
+	s := jobhost.New(jobhost.Options{
 		Home:   dir,
 		Copies: filepath.Join(env.WorkDir, "copies"),
 		Repos:  &origin{},
-		Runner: func(audit.Trail) jobcall.Runner { return scriptRunner{dir: env.WorkDir} },
+		Runner: func(audit.Trail) jobhost.Runner { return scriptRunner{dir: env.WorkDir} },
 		Asker:  allowing{},
 		Answer: time.Minute,
 		Log:    slog.New(slog.DiscardHandler),

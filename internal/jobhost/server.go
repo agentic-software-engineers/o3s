@@ -1,4 +1,4 @@
-package jobcall
+package jobhost
 
 import (
 	"bufio"
@@ -24,6 +24,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/job"
+	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
@@ -198,18 +199,18 @@ func watch(r io.Reader, cancel context.CancelCauseFunc) {
 }
 
 // readAsk reads the ask, a line of JSON.
-func readAsk(r *bufio.Reader) (Ask, error) {
+func readAsk(r *bufio.Reader) (jobcall.Ask, error) {
 	line, err := r.ReadSlice('\n')
 	// Hand back an ask that ends early or runs past its bound
 	if err != nil {
-		return Ask{}, fmt.Errorf("read the ask: %w", err)
+		return jobcall.Ask{}, fmt.Errorf("read the ask: %w", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(line))
 	dec.DisallowUnknownFields()
-	var a Ask
+	var a jobcall.Ask
 	// Hand back an ask in another shape, or with a field outside the ask's own
 	if err := dec.Decode(&a); err != nil {
-		return Ask{}, fmt.Errorf("read the ask: %w", err)
+		return jobcall.Ask{}, fmt.Errorf("read the ask: %w", err)
 	}
 	return a, nil
 }
@@ -251,7 +252,7 @@ func (s *Server) listed(name string) error {
 // source stores the bundle in the copy of the project the job's policy names and hands back the job's source once the bundle holds the commit and
 // origin serves it under the ref the job runs from: the head of main for a job from main, and the head of a pull
 // request for a job on one.
-func (s *Server) source(ctx context.Context, j config.Job, a Ask, bundle io.Reader) (job.Source, error) {
+func (s *Server) source(ctx context.Context, j config.Job, a jobcall.Ask, bundle io.Reader) (job.Source, error) {
 	dir := filepath.Join(s.o.Copies, filepath.FromSlash(j.Project))
 	refs, err := s.o.Repos.Unbundle(ctx, dir, bundle)
 	// Hand back a bundle that fails to store
@@ -288,7 +289,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 		return 1, err
 	}
 	ask := approval.Job{Name: j.Name, Project: j.Project, Policy: policy, Commit: src.Commit()}
-	// Ask for the policy before the plan runs, where the policy names it
+	// jobcall.Ask for the policy before the plan runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePolicy) {
 		ask.Step = approval.StepPolicy
 		// Hand back a policy the user leaves unapproved
@@ -309,7 +310,7 @@ func (s *Server) run(ctx context.Context, j config.Job, src job.Source, log io.W
 	if j.From != config.FromMain || len(j.Apply) == 0 {
 		return 0, os.Remove(plan.Path)
 	}
-	// Ask for the plan before the apply runs, where the policy names it
+	// jobcall.Ask for the plan before the apply runs, where the policy names it
 	if slices.Contains(j.Approve, config.ApprovePlan) {
 		ask.Step, ask.PlanHash = approval.StepPlan, plan.Hash
 		// Hand back a plan the user leaves unapproved, its file gone
@@ -358,7 +359,7 @@ func codeOf(err error) int {
 type frames struct {
 	mu     sync.Mutex
 	log    []byte
-	queue  []frame
+	queue  []jobcall.Frame
 	closed bool
 	failed error
 	wake   chan struct{}
@@ -397,13 +398,13 @@ func sending(c net.Conn, stall time.Duration, cancel context.CancelCauseFunc) *f
 }
 
 // next takes the next frame to write: the log that waits, in one frame, and then the next of the others.
-func (f *frames) next() (frame, bool, bool) {
+func (f *frames) next() (jobcall.Frame, bool, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	// Take the frame that comes first
 	switch {
 	case len(f.log) > 0:
-		fr := frame{Log: string(f.log)}
+		fr := jobcall.Frame{Log: string(f.log)}
 		f.log = nil
 		return fr, true, false
 	case len(f.queue) > 0:
@@ -411,7 +412,7 @@ func (f *frames) next() (frame, bool, bool) {
 		f.queue = f.queue[1:]
 		return fr, true, false
 	}
-	return frame{}, false, f.closed
+	return jobcall.Frame{}, false, f.closed
 }
 
 // fail keeps the failure, lets every frame still to write go, and keeps every later one from waiting.
@@ -431,7 +432,7 @@ func (f *frames) poke() {
 }
 
 // send queues one frame behind the log that waits.
-func (f *frames) send(fr frame) {
+func (f *frames) send(fr jobcall.Frame) {
 	f.mu.Lock()
 	// Queue the frame while the cage takes frames
 	if f.failed == nil {
@@ -457,7 +458,7 @@ func (f *frames) logs(p []byte) bool {
 // end writes the call's end with the exit code and the failure that ended it, waits until the writer is done, and
 // hands back the failure that kept the cage from taking a frame.
 func (f *frames) end(code int, err error) error {
-	fr := frame{Exit: &code}
+	fr := jobcall.Frame{Exit: &code}
 	// Name the failure that ended the call
 	if err != nil {
 		fr.Error = err.Error()
@@ -486,7 +487,7 @@ func (f *frames) returns(files []job.Return, bound int64) error {
 	}
 	// Write each file
 	for _, r := range files {
-		f.send(frame{Return: &file{Path: r.Path, Data: r.Data}})
+		f.send(jobcall.Frame{Return: &jobcall.File{Path: r.Path, Data: r.Data}})
 	}
 	return nil
 }

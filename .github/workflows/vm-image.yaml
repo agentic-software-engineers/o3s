@@ -19,6 +19,7 @@ on:
       - internal/fakeip/**
       - internal/fetch/**
       - internal/home/**
+      - internal/jobcall/**
       - internal/paths/**
       - internal/project/**
       - internal/relay/**

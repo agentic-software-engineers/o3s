@@ -1,4 +1,4 @@
-package jobcall_test
+package jobhost_test
 
 import (
 	"bytes"
@@ -27,6 +27,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/jobcall"
+	"github.com/agentic-software-engineers/o3s/internal/jobhost"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
@@ -189,7 +190,7 @@ type world struct {
 	runner *runner
 	asker  *asker
 	events bytes.Buffer
-	bounds jobcall.Bounds
+	bounds jobhost.Bounds
 	notes  notes
 }
 
@@ -247,11 +248,11 @@ type result struct {
 func (w *world) call(t *testing.T, name, commit string, bundle []byte) result {
 	t.Helper()
 	rec := audit.New(audit.Options{File: &w.events, OCSF: func() bool { return true }, Now: func() time.Time { return fixture.Now }})
-	s := jobcall.New(jobcall.Options{
+	s := jobhost.New(jobhost.Options{
 		Home:   w.home,
 		Copies: t.TempDir(),
 		Repos:  w.repos,
-		Runner: func(audit.Trail) jobcall.Runner { return w.runner },
+		Runner: func(audit.Trail) jobhost.Runner { return w.runner },
 		Asker:  w.asker,
 		Audit:  rec,
 		Answer: time.Minute,
@@ -374,7 +375,7 @@ func TestADeniedStepRunsNothingAfterIt(t *testing.T) {
 			got := w.call(t, fixture.Job, fixture.Commit, []byte(fixture.Commit))
 
 			// Require a refusal that names the denial
-			if got.err == nil || !strings.Contains(got.err.Error(), jobcall.ErrDenied.Error()) || got.code == 0 {
+			if got.err == nil || !strings.Contains(got.err.Error(), jobhost.ErrDenied.Error()) || got.code == 0 {
 				t.Errorf("Call() = %d, %v, want the denial", got.code, got.err)
 			}
 			// Require the phases before the denial alone
@@ -415,7 +416,7 @@ func TestACommitOffTheJobsRefIsTurnedAway(t *testing.T) {
 		origin map[string]string
 		want   error
 	}{
-		"main elsewhere":      {aJob(), map[string]string{fixture.MainRef: fixture.OtherCommit, fixture.PullRef: fixture.Commit}, jobcall.ErrNotMain},
+		"main elsewhere":      {aJob(), map[string]string{fixture.MainRef: fixture.OtherCommit, fixture.PullRef: fixture.Commit}, jobhost.ErrNotMain},
 		"no pull request":     {aPullRequestJob(), map[string]string{fixture.MainRef: fixture.Commit}, job.ErrUnpushed},
 		"a pull request base": {aPullRequestJob(), map[string]string{"refs/pull/7/merge": fixture.Commit}, job.ErrUnpushed},
 	}
@@ -442,8 +443,8 @@ func TestACallOutsideTheHomeIsTurnedAway(t *testing.T) {
 		want         error
 	}{
 		"an unknown job":       {fixture.AbsentName, fixture.Commit, config.ErrUnknownJob},
-		"a commit unbundled":   {fixture.Job, fixture.OtherCommit, jobcall.ErrUnbundled},
-		"a commit of no shape": {fixture.Job, "HEAD", jobcall.ErrUnbundled},
+		"a commit unbundled":   {fixture.Job, fixture.OtherCommit, jobhost.ErrUnbundled},
+		"a commit of no shape": {fixture.Job, "HEAD", jobhost.ErrUnbundled},
 	}
 	// Check every call
 	for name, c := range cases {
@@ -468,7 +469,7 @@ func TestAProjectOutsideTheWorkspaceIsTurnedAway(t *testing.T) {
 	got := w.call(t, fixture.Job, fixture.Commit, []byte(fixture.Commit))
 
 	// Require the refusal, with nobody asked
-	if got.err == nil || !strings.Contains(got.err.Error(), jobcall.ErrUnknownProject.Error()) || len(w.asker.requests) != 0 {
+	if got.err == nil || !strings.Contains(got.err.Error(), jobhost.ErrUnknownProject.Error()) || len(w.asker.requests) != 0 {
 		t.Errorf("Call() = %d, %v, want the project turned away", got.code, got.err)
 	}
 }
@@ -486,8 +487,8 @@ func TestACageAskingForAnotherProjectIsTurnedAway(t *testing.T) {
 	_, err := jobcall.Call(t.Context(), c, a, strings.NewReader(fixture.Commit), io.Discard, root)
 
 	// Require the refusal, with nobody asked and nothing unbundled
-	if !errorNames(err, jobcall.ErrOtherProject) || len(w.asker.requests) != 0 || w.repos.bundled != nil {
-		t.Errorf("Call() = %v, want %v before any ask", err, jobcall.ErrOtherProject)
+	if !errorNames(err, jobhost.ErrOtherProject) || len(w.asker.requests) != 0 || w.repos.bundled != nil {
+		t.Errorf("Call() = %v, want %v before any ask", err, jobhost.ErrOtherProject)
 	}
 }
 
@@ -526,12 +527,12 @@ func TestALogLeftOutOfTheReturnsStaysOnTheHost(t *testing.T) {
 // The bundle, the returns and the log each stay within their bound, and a call past one is turned away by name.
 func TestEveryStreamKeepsToItsBound(t *testing.T) {
 	cases := map[string]struct {
-		bounds jobcall.Bounds
+		bounds jobhost.Bounds
 		want   error
 	}{
-		"bundle":  {jobcall.Bounds{Bundle: 4}, jobcall.ErrBundleTooLarge},
-		"returns": {jobcall.Bounds{Returns: 4}, jobcall.ErrReturnsTooLarge},
-		"log":     {jobcall.Bounds{Log: 4}, jobcall.ErrLogTooLarge},
+		"bundle":  {jobhost.Bounds{Bundle: 4}, jobhost.ErrBundleTooLarge},
+		"returns": {jobhost.Bounds{Returns: 4}, jobhost.ErrReturnsTooLarge},
+		"log":     {jobhost.Bounds{Log: 4}, jobhost.ErrLogTooLarge},
 	}
 	// Check every bound
 	for name, c := range cases {
@@ -621,11 +622,11 @@ func (w *waiting) Ask(ctx context.Context, r approval.Request, _ time.Duration) 
 // served runs a server for the world with the asker until the test ends, and hands back what opens a call to it.
 func (w *world) served(t *testing.T, a approval.Asker, stall time.Duration) func() (net.Conn, <-chan struct{}) {
 	t.Helper()
-	s := jobcall.New(jobcall.Options{
+	s := jobhost.New(jobhost.Options{
 		Home:   w.home,
 		Copies: t.TempDir(),
 		Repos:  w.repos,
-		Runner: func(audit.Trail) jobcall.Runner { return w.runner },
+		Runner: func(audit.Trail) jobhost.Runner { return w.runner },
 		Asker:  a,
 		Answer: time.Minute,
 		Stall:  stall,
@@ -690,8 +691,8 @@ func TestASecondCallForARunningJobIsTurnedAway(t *testing.T) {
 	_, err := jobcall.Call(t.Context(), second, jobcall.Ask{Job: fixture.Job, Project: aProject, Commit: fixture.Commit, Size: int64(len(fixture.Commit))}, strings.NewReader(fixture.Commit), io.Discard, root)
 
 	// Require the second call turned away for the run under way
-	if err == nil || !strings.Contains(err.Error(), jobcall.ErrRunning.Error()) {
-		t.Errorf("second Call() = %v, want %v", err, jobcall.ErrRunning)
+	if err == nil || !strings.Contains(err.Error(), jobhost.ErrRunning.Error()) {
+		t.Errorf("second Call() = %v, want %v", err, jobhost.ErrRunning)
 	}
 }
 
@@ -708,8 +709,8 @@ func TestACageThatStopsReadingEndsTheCall(t *testing.T) {
 	select {
 	case <-done:
 		// Report a call that ended for another reason
-		if !strings.Contains(w.notes.String(), jobcall.ErrStalled.Error()) {
-			t.Errorf("notes = %q, want %v", w.notes.String(), jobcall.ErrStalled)
+		if !strings.Contains(w.notes.String(), jobhost.ErrStalled.Error()) {
+			t.Errorf("notes = %q, want %v", w.notes.String(), jobhost.ErrStalled)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the call keeps waiting for a cage that stopped reading")
