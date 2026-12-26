@@ -18,7 +18,7 @@ var ageKeyOption = Option{Value: addAge, Label: "+ Make an age key…"}
 func ageKeyDialog(a Answers) (Question, bool) {
 	// Ask the name first
 	if !a.has("keyName") {
-		return Question{Key: "keyName", Kind: Input, Title: "Name", Role: "New age key", About: "Lowercase words joined by dashes, the way a job names it.", Example: "infra-age", Check: checkAgeKeyName}, false
+		return Question{Key: "keyName", Kind: Input, Title: "What is the key called?", Role: "New age key", Names: true, About: "Lowercase words joined by dashes, the way a job names it.", Example: "infra-age", Check: checkAgeKeyName}, false
 	}
 	name := strings.TrimSpace(a.get("keyName"))
 	rows := []Row{{Label: "Key", Value: name, Edit: "keyName"}, {Label: "Kind", Value: string(config.KeyAge)}}

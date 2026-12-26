@@ -23,11 +23,11 @@ var encryptOption = Option{Value: encrypt, Label: "+ Encrypt into a file…"}
 func encryptDialog(h Home, a Answers) (Question, bool) {
 	// Ask the name first
 	if !a.has("name") {
-		return Question{Key: "name", Kind: Input, Title: "Name", Role: "New secret", About: "The key the value goes under in the file.", Example: "GH_TOKEN", Check: checkSecretName}, false
+		return Question{Key: "name", Kind: Input, Title: "What is the secret called?", Role: "New secret", Names: true, About: "The key the value goes under in the file.", Example: "GH_TOKEN", Check: checkSecretName}, false
 	}
 	// Ask the project the file lies in
 	if !a.has("project") {
-		q := Question{Key: "project", Kind: Select, Title: "Project", Role: "Project"}
+		q := Question{Key: "project", Kind: Select, Title: "Which project?", Role: "Project", Names: true}
 		// Offer every project the workspace lists
 		for _, p := range h.Projects {
 			q.Options = append(q.Options, Option{Value: p})
@@ -36,11 +36,11 @@ func encryptDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Ask the file inside the project
 	if !a.has("file") {
-		return Question{Key: "file", Kind: Input, Title: "File", Role: "SOPS file", About: "A path inside the project. A new file starts with this value.", Example: "secrets/app.yaml", Check: checkSOPSFile}, false
+		return Question{Key: "file", Kind: Input, Title: "Which file holds the secret?", Role: "SOPS file", Names: true, About: "A path inside the project. A new file starts with this value.", Example: "secrets/app.yaml", Check: checkSOPSFile}, false
 	}
 	// Ask the age key the file is encrypted to, offering a new one
 	if !a.has("key") {
-		q := Question{Key: "key", Kind: Select, Title: "Age key", Role: "Key", About: "The key stays on this machine. The file names its recipient alone."}
+		q := Question{Key: "key", Kind: Select, Title: "Which age key does the file open with?", Role: "Key", Names: true, About: "The key stays on this machine. The file names its recipient alone."}
 		// Offer every age key the home holds
 		for _, k := range ageKeys(h) {
 			q.Options = append(q.Options, Option{Value: k.Name, Detail: "encrypts to " + words.Or(shortRecipient(k.Recipient), "a recipient this machine lacks")})
@@ -50,12 +50,12 @@ func encryptDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Ask the new key's name
 	if a.get("key") == newKey && !a.has("keyName") {
-		return Question{Key: "keyName", Kind: Input, Title: "Key name", Role: "New age key", About: "Lowercase words joined by dashes, the way a job names it.", Example: "infra-age", Check: checkAgeKeyName}, false
+		return Question{Key: "keyName", Kind: Input, Title: "What is the key called?", Role: "New age key", Names: true, About: "Lowercase words joined by dashes, the way a job names it.", Example: "infra-age", Check: checkAgeKeyName}, false
 	}
 	name := strings.TrimSpace(a.get("name"))
 	// Ask the value
 	if !a.has("value") {
-		return Question{Key: "value", Kind: Hidden, Title: "Value for " + name, Role: "Value"}, false
+		return Question{Key: "value", Kind: Hidden, Title: "What is the secret's value?", Role: "Value"}, false
 	}
 	file := path.Join(a.get("project"), strings.TrimSpace(a.get("file")))
 	key, note := chosenKey(a), "encrypts the value on this machine"
