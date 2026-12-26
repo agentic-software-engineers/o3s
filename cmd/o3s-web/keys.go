@@ -16,16 +16,27 @@ import (
 
 // keys is the menu's input: what the page's terminal hands over, read by the menu as it comes. A page's call adds to
 // it at once and leaves the waiting to the menu, as a call from the page holds the page until it returns. Each text
-// the user typed ends in a mark of its own, which the menu meets once it took the whole text.
+// the user typed ends in a mark of its own, which the menu meets once it took the whole text, and which a command on
+// the terminal passes over as it reads.
 type keys struct {
 	mu     sync.Mutex
 	more   *sync.Cond
 	buf    bytes.Buffer
 	closed bool
+	// taken counts the bytes read so far, the place in the input the marks stand at.
+	taken int64
+	// marks are the marks still ahead of the reader, in the order they stand.
+	marks []mark
 	// marked counts the marks handed over so far, which number them.
 	marked int
-	// waiting holds what waits for each mark, by its number, until the menu meets the mark.
+	// waiting holds what waits for each mark, by its number, until a reader meets the mark.
 	waiting map[int]chan struct{}
+}
+
+// mark is a mark in the input: its number and the bytes it spans.
+type mark struct {
+	n          int
+	start, end int64
 }
 
 // newKeys is an input that holds nothing yet.
@@ -39,8 +50,8 @@ func newKeys() *keys {
 // reads as a terminal's reply, in order with the keys around it.
 const markStart, markEnd = "\x1b]7790;took;", "\a"
 
-// typed adds what the user typed on the page's terminal, and hands back a channel that closes once the menu took all
-// of it.
+// typed adds what the user typed on the page's terminal, and hands back a channel that closes once the menu or a
+// command on the terminal took all of it.
 func (k *keys) typed(text string) <-chan struct{} {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -52,7 +63,10 @@ func (k *keys) typed(text string) <-chan struct{} {
 	}
 	k.marked++
 	k.waiting[k.marked] = took
-	k.buf.WriteString(text + markStart + strconv.Itoa(k.marked) + markEnd)
+	k.buf.WriteString(text)
+	start := k.taken + int64(k.buf.Len())
+	k.buf.WriteString(markStart + strconv.Itoa(k.marked) + markEnd)
+	k.marks = append(k.marks, mark{n: k.marked, start: start, end: k.taken + int64(k.buf.Len())})
 	k.more.Broadcast()
 	return took
 }
@@ -70,15 +84,20 @@ func (k *keys) took(_ tea.Model, msg tea.Msg) tea.Msg {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	// Free what waits for the mark
+	k.met(n)
+	return nil
+}
+
+// met frees what waits for the mark, with the lock held.
+func (k *keys) met(n int) {
+	// Free the wait of a mark that has one
 	if took, ok := k.waiting[n]; ok {
 		close(took)
 		delete(k.waiting, n)
 	}
-	return nil
 }
 
-// add adds what the user typed on the page's terminal.
+// add adds what the page's terminal reports, such as its size, which carries no mark.
 func (k *keys) add(text string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -92,19 +111,93 @@ func (k *keys) resize(cols, rows int) {
 	k.add(fmt.Sprintf("\x1b[48;%d;%d;0;0t", rows, cols))
 }
 
-// Read waits for what the page hands over, and ends once the menu is done.
-func (k *keys) Read(p []byte) (int, error) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	// Wait for the page's next input while the menu runs
+// wait waits for the page's next input while the menu runs, with the lock held, and reports whether any came.
+func (k *keys) wait() bool {
+	// Wait while the input holds nothing and the menu runs
 	for k.buf.Len() == 0 && !k.closed {
 		k.more.Wait()
 	}
+	return k.buf.Len() > 0
+}
+
+// Read hands the menu what the page hands over, the marks among it, and ends once the menu is done.
+func (k *keys) Read(p []byte) (int, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	// End the input once the menu is done
-	if k.buf.Len() == 0 {
+	if !k.wait() {
 		return 0, io.EOF
 	}
-	return k.buf.Read(p)
+	n, _ := k.buf.Read(p)
+	k.taken += int64(n)
+	// Leave the marks the menu read in full to its filter
+	for len(k.marks) > 0 && k.marks[0].end <= k.taken {
+		k.marks = k.marks[1:]
+	}
+	return n, nil
+}
+
+// hand gives a command the menu hands the terminal to an input that reads what the page types without the marks, each
+// mark freeing its wait as the command reaches it.
+func (k *keys) hand(c tea.ExecCommand) tea.ExecCommand {
+	return handed{ExecCommand: c, keys: k}
+}
+
+// handed is a command on the terminal whose input leaves the marks out.
+type handed struct {
+	tea.ExecCommand
+	keys *keys
+}
+
+// SetStdin hands the command the page's input without the marks, in the place of the program's input.
+func (h handed) SetStdin(io.Reader) {
+	h.ExecCommand.SetStdin(unmarked{h.keys})
+}
+
+// unmarked reads the page's input past its marks.
+type unmarked struct {
+	keys *keys
+}
+
+// Read hands over the text up to the next mark, passes over every mark it reaches, the one right after the text
+// included, and ends once the menu is done.
+func (u unmarked) Read(p []byte) (int, error) {
+	k := u.keys
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	// Read on until there is text to hand over
+	for {
+		k.passMarks()
+		// End the input once the menu is done
+		if !k.wait() {
+			return 0, io.EOF
+		}
+		k.passMarks()
+		room := int64(k.buf.Len())
+		// Stop at the next mark
+		if len(k.marks) > 0 {
+			room = k.marks[0].start - k.taken
+		}
+		// Hand over the text before the next mark
+		if room > 0 {
+			n, _ := k.buf.Read(p[:min(int64(len(p)), room)])
+			k.taken += int64(n)
+			k.passMarks()
+			return n, nil
+		}
+	}
+}
+
+// passMarks passes over the marks that stand where the reader is, freeing the wait of each, with the lock held.
+func (k *keys) passMarks() {
+	// Pass every mark the reader reached
+	for len(k.marks) > 0 && k.marks[0].start <= k.taken {
+		m := k.marks[0]
+		k.buf.Next(int(m.end - k.taken))
+		k.taken = m.end
+		k.marks = k.marks[1:]
+		k.met(m.n)
+	}
 }
 
 // Close ends the input, which frees the menu's reader once the menu is done.

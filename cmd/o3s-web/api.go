@@ -120,7 +120,9 @@ func start(_ js.Value, args []js.Value) any {
 			defer k.Close()
 			reread, stop := page.running()
 			defer stop()
-			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program})
+			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program, Exec: func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd {
+				return tea.Exec(k.hand(c), fn)
+			}})
 		}),
 	})
 }
