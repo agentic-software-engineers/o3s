@@ -18,15 +18,17 @@ const (
 	classDNS          = 4003
 	classLifecycle    = 6002
 
-	activityAssign = 1
-	activityLogon  = 1
-	activityOpen   = 1
-	activityFail   = 4
-	activityRefuse = 5
-	activityQuery  = 1
-	activityStart  = 3
-	activityStop   = 4
-	activityOther  = 99
+	activityAssign  = 1
+	activityLogon   = 1
+	activityOpen    = 1
+	activityFail    = 4
+	activityRefuse  = 5
+	activityQuery   = 1
+	activityStart   = 3
+	activityStop    = 4
+	activityEnable  = 6
+	activityDisable = 7
+	activityOther   = 99
 )
 
 // The verdicts, severities and codes the events carry.
@@ -160,11 +162,12 @@ type Session struct {
 	ExpirationTime int64  `json:"expiration_time,omitempty"`
 }
 
-// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in and the sites it went to,
-// the name standing in for the value, or the approval the user answered.
+// Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in, the sites it went to and
+// the mode of a sign-in, the name standing in for the value, or the approval the user answered.
 type Unmapped struct {
 	Secret   string    `json:"secret,omitempty"`
 	Sites    []string  `json:"sites,omitempty"`
+	Mode     string    `json:"mode,omitempty"`
 	Approval *Approval `json:"approval,omitempty"`
 	// Signature is the signature the cage asked a key for.
 	Signature *SignatureFields `json:"signature,omitempty"`
