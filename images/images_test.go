@@ -227,3 +227,15 @@ func TestTheVMImageWorkflowRunsOnEverySourceOfItsImages(t *testing.T) {
 		t.Errorf("%s paths filter misses %v, want an entry for each", workflow, slices.Compact(missing))
 	}
 }
+
+// A build's arguments end with the word a semicolon closes, so the next command's words stay out of its packages.
+func TestABuildEndsAtTheSemicolonThatClosesItsLastWord(t *testing.T) {
+	words := strings.Fields("go build -o /out/a ./cmd/a; echo ./cmd/b")
+
+	packages := builtPackages(words)
+
+	// Require the one package the build names
+	if !slices.Equal(packages, []string{"./cmd/a"}) {
+		t.Errorf("builtPackages(%q) = %q, want [./cmd/a]", words, packages)
+	}
+}
