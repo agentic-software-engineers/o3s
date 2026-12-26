@@ -34,6 +34,52 @@ var (
 	Helpers = []string{"docker", "git", "npm", "pip"}
 )
 
+// RegistrySpec is the registry token spec, the one spec a token endpoint's answer follows, whose answer holds its token
+// at the top as token and access_token, beside the refresh_token an offline token asks for.
+const RegistrySpec = "registry"
+
+// ExchangeSpecs lists the specs a token endpoint's answer may follow.
+var ExchangeSpecs = []string{RegistrySpec}
+
+// endpointPath matches the path of an endpoint, which starts at the root and leaves globs, the query and the fragment
+// out.
+var endpointPath = regexp.MustCompile(`^/[^?#*\s]*$`)
+
+// Exchange declares the endpoint of a binding's host that hands back tokens bought with the secret, and the spec its
+// answer follows, which names the fields that hold a token.
+type Exchange struct {
+	// Path is the endpoint's path, without its query.
+	Path string `json:"path"`
+	// Spec is the spec the endpoint's answer follows.
+	Spec string `json:"spec"`
+}
+
+// String names the endpoint by its spec and path, empty for none.
+func (e Exchange) String() string {
+	return strings.TrimSpace(e.Spec + " " + e.Path)
+}
+
+// validateExchange holds a binding's token endpoint to the form the allowlist takes, naming the rule it breaks.
+func validateExchange(b Binding) error {
+	// Take a binding that declares no endpoint as it stands
+	if b.Exchange == (Exchange{}) {
+		return nil
+	}
+	// Require a path that starts at the root, without a glob or a query
+	if !endpointPath.MatchString(b.Exchange.Path) {
+		return fmt.Errorf("%w exchange path %q on %s, want a path like /token without a glob or a query", ErrInvalid, b.Exchange.Path, b.Name)
+	}
+	// Require a spec the proxy reads
+	if !slices.Contains(ExchangeSpecs, b.Exchange.Spec) {
+		return fmt.Errorf("%w exchange spec %q on %s, want %s", ErrInvalid, b.Exchange.Spec, b.Name, strings.Join(ExchangeSpecs, " or "))
+	}
+	// Keep a token endpoint off a client certificate, which buys no tokens
+	if slices.Contains(b.Inject, Cert) {
+		return fmt.Errorf("%w exchange on %s, whose secret goes as the client certificate", ErrInvalid, b.Name)
+	}
+	return nil
+}
+
 // DefaultUsername is the name the helpers answer beside the marker where a binding names none.
 const DefaultUsername = "o3s"
 
@@ -96,7 +142,7 @@ func validateBinding(host string, b Binding) error {
 	if b.Expires != "" && !validEndTime(b.Expires) {
 		return fmt.Errorf("%w expires %q on %s, want UTC with whole seconds like %s", ErrInvalid, b.Expires, b.Name, EndTimeLayout)
 	}
-	return nil
+	return validateExchange(b)
 }
 
 // validSite reports whether the proxy knows a site, a header by its name among them.

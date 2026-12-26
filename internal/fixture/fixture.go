@@ -305,6 +305,8 @@ const (
 	InsidePath = "/v4/zones/records"
 	// OutsidePath is a path outside PathGlob.
 	OutsidePath = "/v3/zones"
+	// TokenPath is the path of the endpoint where a host hands out tokens in exchange for its secret.
+	TokenPath = "/token"
 	// EmptySegmentPath is a path whose segment SegmentGlob's wildcard leaves empty.
 	EmptySegmentPath = "/v4//records"
 	// EncodedSlashPath is a path that hides a slash inside the segment SegmentGlob's wildcard takes.
@@ -677,6 +679,7 @@ func Env() map[string]string {
 		"SEGMENT_GLOB":               SegmentGlob,
 		"INSIDE_PATH":                InsidePath,
 		"OUTSIDE_PATH":               OutsidePath,
+		"TOKEN_PATH":                 TokenPath,
 		"EMPTY_SEGMENT_PATH":         EmptySegmentPath,
 		"ENCODED_SLASH_PATH":         EncodedSlashPath,
 		"ENCODED_BACKSLASH_PATH":     EncodedBackslashPath,

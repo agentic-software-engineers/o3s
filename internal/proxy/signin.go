@@ -735,7 +735,7 @@ func (p *Proxy) grant(resp *http.Response, t tunnelTo) error {
 			return err
 		}
 		// Keep a grant's tokens the host handed back off the token endpoint from the cage
-		if (grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}).Carries() {
+		if (grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}).Carries(grants.GrantFields) {
 			return fmt.Errorf("%w: a grant's tokens off the token endpoint of %s", errUnreadableExchange, t.host)
 		}
 		setBody(resp, b)

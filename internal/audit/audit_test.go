@@ -155,6 +155,14 @@ var decisions = map[string]func(r *audit.Recorder){
 		in := &audit.Injection{Secret: fixture.Secret, Sites: []string{"header:authorization", "query"}}
 		r.In(config.Run).Request(fixture.Source, http.MethodPost, u, audit.Listed(fixture.Subdomain, true), in)
 	},
+	"request with an unreadable exchange": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Subdomain, Path: fixture.TokenPath, Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request(fixture.Source, http.MethodGet, u, audit.Denied(audit.UnreadableExchange), &audit.Injection{Secret: fixture.Secret})
+	},
+	"request with a token off the endpoint": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Subdomain, Path: fixture.TokenPath + ".json", Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request(fixture.Source, http.MethodPost, u, audit.Denied(audit.TokenOffEndpoint), &audit.Injection{Secret: fixture.Secret})
+	},
 	"request with a sign-in passing through": func(r *audit.Recorder) {
 		u := audit.URL{Hostname: fixture.Host, Path: fixture.EndpointPath, Port: fixture.Port, Scheme: "https"}
 		in := &audit.Injection{Secret: fixture.SignIn, Mode: audit.Passthrough}

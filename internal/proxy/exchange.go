@@ -13,15 +13,33 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
 // The names of the fields that hold a token, in lower case without underscores, as the registry token spec, OAuth 2.0
-// (RFC 6749, section 5.1) and OpenID Connect name them.
+// (RFC 6749, section 5.1) and OpenID Connect name them. A binding without a token endpoint takes a stand-in for each
+// at any depth of every answer its secret buys.
 var tokenNames = []string{"token", "accesstoken", "refreshtoken", "idtoken"}
 
 // refreshName is the name of the field that holds a refresh token, which has no end of its own.
 const refreshName = "refreshtoken"
+
+// tokenSpec is what a token endpoint's spec defines of its answer: the top-level fields that hold a token, and the
+// ones of them the answer holds at least one of.
+type tokenSpec struct {
+	fields   []string
+	required []string
+}
+
+// tokenSpecs holds what each spec a binding's token endpoint follows defines of its answer: the registry token spec,
+// whose answer holds token and access_token as one token under two names, beside the refresh_token an offline token
+// asks for.
+var tokenSpecs = map[string]tokenSpec{
+	config.RegistrySpec: {fields: []string{"token", "access_token", "refresh_token"}, required: []string{"token", "access_token"}},
+}
 
 // defaultTokenLife is how long a registry's token lasts where its answer names no lifetime, as the registry token spec
 // sets it.
@@ -34,11 +52,57 @@ const maxStandIns = 64
 // breaks fails whole.
 const primeSize = 32 << 10
 
-// errUnreadableExchange reports a token answer the proxy fails to read, which it keeps from the cage.
-var errUnreadableExchange = errors.New("token answer the proxy cannot read")
+var (
+	// errUnreadableExchange reports a token answer the proxy fails to read, which it keeps from the cage.
+	errUnreadableExchange = errors.New("token answer the proxy cannot read")
+	// errTokenOffEndpoint reports an answer that hands back a token off its binding's token endpoint, which the proxy
+	// keeps from the cage.
+	errTokenOffEndpoint = errors.New("token answer off the token endpoint")
+)
 
-// carriedKey marks a request that carried a secret or a stand-in to the host, holding the secret.
+// carriedKey marks a request that carried a secret or a stand-in to the host, holding a purchase.
 type carriedKey struct{}
+
+// reach is where a request that carried a secret stands to the token endpoint its binding declares.
+type reach int
+
+// The places a request that carried a secret reaches.
+const (
+	// anywhere is a request whose binding declares no token endpoint, so every answer may hand back tokens.
+	anywhere reach = iota
+	// atEndpoint is a request to the binding's token endpoint.
+	atEndpoint
+	// offEndpoint is a request elsewhere on the host that may still reach a token endpoint, as it does more than read.
+	offEndpoint
+)
+
+// purchase is what a request carried: the secret that buys the tokens its answer hands back, the secret's name, the
+// spec its token endpoint's answer follows, and where the request stands to that endpoint.
+type purchase struct {
+	secret string
+	name   string
+	spec   string
+	reach  reach
+}
+
+// purchaseOf is what a request that carried the secret buys, and reports whether its answer may hand back tokens: every
+// answer where the binding declares no token endpoint, the endpoint's answer, and the answer to a request elsewhere
+// that does more than read.
+func purchaseOf(sec Secret, r *http.Request) (purchase, bool) {
+	bought := purchase{secret: sec.Value, name: sec.Name, spec: sec.Exchange.Spec}
+	// Place the request by the endpoint the binding declares
+	switch {
+	case sec.Exchange.Path == "":
+		bought.reach = anywhere
+	case config.MatchEndpoint(sec.Exchange.Path, r.URL.Path):
+		bought.reach = atEndpoint
+	case !reads(r):
+		bought.reach = offEndpoint
+	default:
+		return purchase{}, false
+	}
+	return bought, true
+}
 
 // standIn is what the cage holds in place of a token a host handed back for the secret.
 type standIn struct {
@@ -143,40 +207,62 @@ func standInSites(sites []string) []string {
 	return slices.DeleteFunc(slices.Clone(sites), func(s string) bool { return s == Query || s == Cert })
 }
 
-// markCarried notes on the request the secret it carries, itself or by a stand-in, so its answer counts as an exchange
-// bought with that secret.
-func markCarried(r *http.Request, secret string) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), carriedKey{}, secret))
+// markCarried notes on the request what it carried, so its answer counts as an exchange bought with that secret.
+func markCarried(r *http.Request, bought purchase) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), carriedKey{}, bought))
 }
 
-// carried hands back the secret a request carried, itself or by a stand-in, and reports whether it carried one.
-func carried(r *http.Request) (string, bool) {
+// carried hands back what a request carried, and reports whether it carried a secret whose answer may buy tokens.
+func carried(r *http.Request) (purchase, bool) {
 	// Report a request the proxy never saw
 	if r == nil {
-		return "", false
+		return purchase{}, false
 	}
-	secret, ok := r.Context().Value(carriedKey{}).(string)
-	return secret, ok
+	bought, ok := r.Context().Value(carriedKey{}).(purchase)
+	return bought, ok
 }
 
-// exchange keeps every token a successful JSON or form-encoded answer to a request that carried a secret hands back,
-// under the secret, and rewrites the answer as it streams with a stand-in in place of each. An answer that breaks
-// before the proxy hands any of it on fails whole, and one that breaks later ends the connection.
+// exchange keeps every token a successful answer to a request that carried a secret hands back, under the secret, and
+// rewrites the answer with a stand-in in place of each. Where the binding declares no token endpoint, it takes every
+// token field at any depth of a JSON or form answer as it streams. The declared endpoint's answer it reads whole, takes
+// the top-level fields its spec defines alone, and fails whole where it reads as neither JSON nor a form, lacks its
+// token, or holds a token it cannot keep. An answer elsewhere on that host to a request that does more than read fails
+// where it hands back a token. An answer that breaks before the proxy hands any of it on fails whole, and one that
+// breaks later ends the connection.
 func (p *Proxy) exchange(resp *http.Response, entry string) error {
+	bought, ok := carried(resp.Request)
+	// Leave an answer as sent where it answers a request without a secret, fails, or answers a HEAD
+	if !ok || resp.StatusCode/100 != 2 || resp.Request.Method == http.MethodHead {
+		return nil
+	}
+	// Check an answer off the token endpoint for a token it hands back
+	if bought.reach == offEndpoint {
+		return guardOffEndpoint(resp, bought)
+	}
+	declared := bought.reach == atEndpoint
 	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	form := media == "application/x-www-form-urlencoded"
-	secret, ok := carried(resp.Request)
-	// Leave an answer as sent where it answers a request without a secret, fails, carries no body, or carries neither
-	// JSON nor a form
-	if !ok || resp.StatusCode/100 != 2 || resp.Body == nil || resp.Body == http.NoBody ||
-		resp.Request.Method == http.MethodHead || (!form && media != "application/json" && !strings.HasSuffix(media, "+json")) {
+	// Turn away a declared endpoint's answer that carries neither JSON nor a form
+	if declared && !grantMedia(media) {
+		_ = resp.Body.Close()
+		return fmt.Errorf("%w: typed %q", errUnreadableExchange, media)
+	}
+	// Leave any other answer as sent where it carries no body, or neither JSON nor a form
+	if !declared && (resp.Body == nil || resp.Body == http.NoBody || !grantMedia(media)) {
 		return nil
 	}
 	// Turn away a body in an encoding beyond the one the transport unpacks itself
 	if enc := strings.ToLower(resp.Header.Get("Content-Encoding")); enc != "" && enc != "identity" {
+		_ = resp.Body.Close()
 		return fmt.Errorf("%w: encoded as %s", errUnreadableExchange, enc)
 	}
-	a := &answer{keep: p.exchanged, entry: entry, secret: secret, issued: p.exchanged.now()}
+	a := &answer{keep: p.exchanged, entry: entry, secret: bought.secret, issued: p.exchanged.now()}
+	size := primeSize
+	// Hold a declared endpoint's answer to its spec, read whole
+	if declared {
+		spec := tokenSpecs[bought.spec]
+		a.spec, a.registry, size = &spec, true, maxSwapBody
+	}
 	var rw *rewriter
 	// Read a form pair by pair and every other answer as JSON
 	if form {
@@ -185,9 +271,19 @@ func (p *Proxy) exchange(resp *http.Response, entry string) error {
 		rw = newJSONRewriter(resp.Body, a)
 	}
 	// Fail the whole answer where it breaks before the proxy hands any of it on
-	if err := rw.prime(primeSize); err != nil {
+	if err := rw.prime(size); err != nil {
 		_ = resp.Body.Close()
 		return fmt.Errorf("%w: %w", errUnreadableExchange, err)
+	}
+	// Fail a declared endpoint's answer that outgrows the limit
+	if declared && !rw.done {
+		_ = resp.Body.Close()
+		return fmt.Errorf("%w: %w", errUnreadableExchange, errBodyTooLarge)
+	}
+	// Fail a declared endpoint's answer that lacks its token
+	if declared && !a.held {
+		_ = resp.Body.Close()
+		return fmt.Errorf("%w: no %s at its top", errUnreadableExchange, strings.Join(a.spec.required, " or "))
 	}
 	resp.Body = rw
 	resp.Header.Del("Content-Length")
@@ -200,17 +296,41 @@ func (p *Proxy) exchange(resp *http.Response, entry string) error {
 	return nil
 }
 
-// answer keeps the tokens one answer hands back, one stand-in for each token, and sets when its access tokens end.
+// guardOffEndpoint fails an answer that hands back a token in a top-level field of the spec, read whole as JSON or a
+// form, and hands every other answer on as sent.
+func guardOffEndpoint(resp *http.Response, bought purchase) error {
+	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	// Leave an answer as sent where it carries a media type no tool reads a token from
+	if !tokenMedia(media) {
+		return nil
+	}
+	b, err := readAnswer(resp)
+	// Turn away an answer that fails to read
+	if err != nil {
+		return err
+	}
+	// Turn away an answer that hands back a token
+	if (grants.Answer{Media: resp.Header.Get("Content-Type"), Body: b}).Carries(tokenSpecs[bought.spec].fields) {
+		return errTokenOffEndpoint
+	}
+	setBody(resp, b)
+	return nil
+}
+
+// answer keeps the tokens one answer hands back, one stand-in for each token, and sets when its access tokens end. A
+// declared endpoint's answer follows its spec, and notes whether it held a token its spec requires.
 type answer struct {
 	keep   *exchanges
 	entry  string
 	secret string
+	spec   *tokenSpec
 
 	markers  map[string]string
 	access   []string
 	issued   time.Time
 	life     time.Duration
 	registry bool
+	held     bool
 }
 
 // tokenName reports whether a field's name, in any case and with or without underscores, names a token.
@@ -223,9 +343,41 @@ func normalName(name string) string {
 	return strings.ReplaceAll(strings.ToLower(name), "_", "")
 }
 
+// specField reports whether the spec of a declared endpoint's answer defines a top-level field by the exact name.
+func (a *answer) specField(name string) bool {
+	return a.spec != nil && slices.Contains(a.spec.fields, name)
+}
+
+// checkField holds a top-level member of a declared endpoint's answer to its spec: a field of the spec holds text, and
+// no name spells one of them in another case.
+func (a *answer) checkField(name string, text bool) error {
+	// Take every member of an answer that follows no spec
+	if a.spec == nil {
+		return nil
+	}
+	// Turn away a field of the spec that holds other than text
+	if a.specField(name) && !text {
+		return fmt.Errorf("%s holds other than text", name)
+	}
+	// Turn away a name that spells a field of the spec in another case
+	if !a.specField(name) && slices.ContainsFunc(a.spec.fields, func(f string) bool { return strings.EqualFold(f, name) }) {
+		return fmt.Errorf("%s spells a token field in another case", name)
+	}
+	return nil
+}
+
 // standIn keeps the token the field names and hands back its stand-in. A value too short to tell apart from chance
-// stays as sent, as it holds no token worth keeping and masking it would blot out its text everywhere.
+// fails a declared endpoint's answer, as the proxy can keep it from the cage only whole, and stays as sent in any
+// other answer, as it holds no token worth keeping and masking it would blot out its text everywhere.
 func (a *answer) standIn(name, token string) (string, error) {
+	// Turn away a declared endpoint's token too short to keep
+	if a.spec != nil && len(token) < minCore {
+		return "", fmt.Errorf("%s too short to keep", name)
+	}
+	// Note a token the spec requires
+	if a.spec != nil && slices.Contains(a.spec.required, name) {
+		a.held = true
+	}
 	// Leave a value too short to be a token as sent
 	if len(token) < minCore {
 		return token, nil
@@ -292,4 +444,16 @@ func (a *answer) until() time.Time {
 		return time.Time{}
 	}
 	return a.issued.Add(cmp.Or(a.life, defaultTokenLife))
+}
+
+// refuseExchange records the refusal of an answer whose tokens the proxy keeps from the cage, naming the rule and the
+// secret that bought it, beside the allow its request took.
+func (p *Proxy) refuseExchange(r *http.Request, t tunnelTo, err error) {
+	bought, _ := carried(r)
+	rule := audit.UnreadableExchange
+	// Name an answer that handed back a token off the token endpoint by its own rule
+	if errors.Is(err, errTokenOffEndpoint) {
+		rule = audit.TokenOffEndpoint
+	}
+	p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Denied(rule), &audit.Injection{Secret: bought.name})
 }

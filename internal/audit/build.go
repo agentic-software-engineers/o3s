@@ -20,6 +20,10 @@ const (
 	Misdirected = "misdirected"
 	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
 	Sealed = "sealed"
+	// UnreadableExchange turns away an answer that buys tokens with a secret, which the proxy cannot keep the tokens of.
+	UnreadableExchange = "exchange.unreadable"
+	// TokenOffEndpoint turns away an answer that hands back a token off its binding's token endpoint.
+	TokenOffEndpoint = "exchange.offendpoint"
 	// UnknownStandIn turns away a stand-in in an auth header that no grant of the home issued.
 	UnknownStandIn = "standin.unknown"
 	// EndedStandIn turns away a stand-in of a sign-in whose grant ended.

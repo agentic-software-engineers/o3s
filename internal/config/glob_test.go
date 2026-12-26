@@ -41,6 +41,34 @@ func TestMatchPathReadsSegments(t *testing.T) {
 	}
 }
 
+// A request reaches an endpoint where both paths read alike once cleaned, with the trailing slash trimmed, in any
+// case.
+func TestMatchEndpointReadsTheCleanPath(t *testing.T) {
+	tests := []struct {
+		endpoint, path string
+		want           bool
+	}{
+		{fixture.TokenPath, fixture.TokenPath, true},
+		{fixture.TokenPath, fixture.TokenPath + "/", true},
+		{fixture.TokenPath + "/", fixture.TokenPath, true},
+		{fixture.TokenPath, "/" + fixture.TokenPath, true},
+		{fixture.TokenPath, "/./" + fixture.TokenPath, true},
+		{fixture.TokenPath, fixture.OutsidePath + "/../.." + fixture.TokenPath, true},
+		{fixture.TokenPath, strings.ToUpper(fixture.TokenPath), true},
+		{fixture.TokenPath, fixture.TokenPath + "s", false},
+		{fixture.TokenPath, fixture.TokenPath + fixture.InsidePath, false},
+		{fixture.TokenPath, "/", false},
+		{fixture.TokenPath, "", false},
+	}
+	// Match every path against its endpoint
+	for _, tt := range tests {
+		// Report a match that differs
+		if got := config.MatchEndpoint(tt.endpoint, tt.path); got != tt.want {
+			t.Errorf("MatchEndpoint(%q, %q) = %v, want %v", tt.endpoint, tt.path, got, tt.want)
+		}
+	}
+}
+
 // A path glob agrees with a matcher that tries every split, on globs and paths drawn at random.
 func TestMatchPathAgreesWithTheMatcherThatTriesEverySplit(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // a seeded draw repeats the same cases on every run

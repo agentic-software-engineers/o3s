@@ -175,7 +175,25 @@ func client(t *testing.T, p *proxy.Proxy, servers ...*httptest.Server) *http.Cli
 		ForceAttemptHTTP2: true,
 	}
 	t.Cleanup(tr.CloseIdleConnections)
-	return &http.Client{Transport: tr, Timeout: 5 * time.Second}
+	return &http.Client{Transport: tr, Timeout: clientTimeout(t)}
+}
+
+// reportMargin is how long before the test run's deadline a client gives up, so the test still reports its own failure.
+const reportMargin = 10 * time.Second
+
+// openTimeout is how long a client waits for an answer where the test run names no deadline.
+const openTimeout = time.Minute
+
+// clientTimeout is how long a test's client waits for an answer: up to the run's deadline less the margin to report,
+// so a slow machine under the race detector still finishes, and openTimeout where the run names no deadline.
+func clientTimeout(t *testing.T) time.Duration {
+	t.Helper()
+	deadline, ok := t.Deadline()
+	// Wait the open timeout where the run names no deadline
+	if !ok {
+		return openTimeout
+	}
+	return max(time.Until(deadline)-reportMargin, time.Second)
 }
 
 // replying is a test server that answers every request with the reply.
