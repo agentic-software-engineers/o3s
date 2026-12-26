@@ -112,6 +112,33 @@
         }
       }
     },
+    "oauth": {
+      "description": "The sign-ins whose tokens the proxy keeps on the host. A 2xx answer from a sign-in's token endpoint hands the cage a stand-in for every token in it, and a host that binds the sign-in by its name under secrets takes the tokens back in place of the stand-ins.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/$defs/oauthFields",
+        "unevaluatedProperties": false,
+        "required": ["neededBy"],
+        "properties": {
+          "passthrough": {
+            "description": "Set to true to let the sign-in's real tokens reach the cage, where the tool holds them itself. The proxy then keeps no token and swaps no stand-in for the sign-in, while the rules of the hosts that bind it still hold. o3s secret passthrough sets it and o3s secret protect takes it off.",
+            "type": "boolean",
+            "default": false
+          },
+          "neededBy": {
+            "description": "Who needs this sign-in: the user or a feature by its id.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
     "ocsf": {
       "description": "Set to true to write every allow decision as an OCSF event to the home's audit file, audit.jsonl beside the host process's log. The log names each decision either way.",
       "type": "boolean"
@@ -152,6 +179,62 @@
     }
   },
   "$defs": {
+    "oauthFields": {
+      "description": "A sign-in's token endpoint and the name hosts bind it under.",
+      "type": "object",
+      "required": ["name", "token"],
+      "properties": {
+        "name": {
+          "description": "The sign-in's name, which a host's secrets list binds it under, with the rules its tokens travel by. Its tokens travel in a header alone, header or header:<name>, and the sign-in holds no value in the secrets file, as the host keeps its tokens.",
+          "type": "string",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "examples": ["EXAMPLE_SIGNIN"]
+        },
+        "token": {
+          "description": "The token endpoint's address, HTTPS on port 443 with a path and neither a query nor a fragment. The cage reaches its host on 443 while the sign-in runs. The proxy keeps the tokens of its 2xx answers on the host and swaps the sign-in's stand-ins back in the requests it receives.",
+          "type": "string",
+          "pattern": "^https://[A-Za-z0-9.-]+/[^?#\\s]*$",
+          "examples": ["https://example.com/oauth/token"],
+          "x-refused-examples": ["http://example.com/oauth/token", "https://example.com:8443/oauth/token", "https://example.com/oauth/token?grant=code"]
+        },
+        "revoke": {
+          "description": "The revocation endpoint's address, in the token endpoint's form. The host answers a revoke from the cage itself and drops the grant at once, without revoking upstream, as a provider's revoke may end the account's other sessions.",
+          "type": "string",
+          "pattern": "^https://[A-Za-z0-9.-]+/[^?#\\s]*$",
+          "examples": ["https://example.com/oauth/revoke"],
+          "x-refused-examples": ["http://example.com/oauth/revoke", "https://example.com/oauth/revoke?token=x"]
+        },
+        "keys": {
+          "description": "The endpoints whose 2xx answer mints a long-lived key from the sign-in. The proxy hands the cage a stand-in for the one top-level field each names, keeps the key with the sign-in's tokens, and swaps it back in the headers of the hosts that bind the sign-in. Every other answer passes as the host sent it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "field"],
+            "properties": {
+              "url": {
+                "description": "The endpoint's address, in the token endpoint's form.",
+                "type": "string",
+                "pattern": "^https://[A-Za-z0-9.-]+/[^?#\\s]*$",
+                "examples": ["https://example.com/api/keys"]
+              },
+              "field": {
+                "description": "The one top-level field of the answer that holds the key.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "examples": ["raw_key"],
+                "x-refused-examples": ["data.raw_key"]
+              }
+            }
+          }
+        },
+        "standins": {
+          "description": "Set to false for a tool that checks its tokens, which a stand-in fails. Such a sign-in stays off, its token host closed, until the user lets its real tokens pass into the cage with o3s secret passthrough.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "hostFields": {
       "description": "The fields every host on the allowlist carries, wherever it is named: the name it goes by, its ports and the secrets the proxy injects there.",
       "type": "object",
@@ -209,7 +292,7 @@
           "items": { "enum": ["docker", "git", "npm", "pip"] }
         },
         "inject": {
-          "description": "Where in a request the proxy places the secret: header, every header, header:<name>, that header alone, query or body, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form. The header by default.",
+          "description": "Where in a request the proxy places the secret: header, every header, header:<name>, that header alone, query or body, or cert alone, which shows the secret to the host as the client certificate with its key in PEM form. The header by default, and a header alone for a sign-in.",
           "type": "array",
           "uniqueItems": true,
           "items": {

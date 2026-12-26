@@ -15,6 +15,7 @@
         22,
         443
       ],
+      "secrets": [{"name": "EXAMPLE_SIGNIN", "inject": ["header:Authorization"]}],
       "by": [
         "user"
       ]
@@ -61,6 +62,22 @@
       "by": [
         "user"
       ]
+    }
+  ],
+  "oauth": [
+    {
+      "name": "EXAMPLE_SIGNIN",
+      "token": "https://example.com/oauth/token",
+      "revoke": "https://example.com/oauth/revoke",
+      "keys": [{"url": "https://example.com/api/keys", "field": "raw_key"}],
+      "neededBy": ["tool"]
+    },
+    {
+      "name": "VERIFIED_SIGNIN",
+      "token": "https://example.com/oauth/token",
+      "standins": false,
+      "passthrough": true,
+      "neededBy": ["tool"]
     }
   ],
   "resources": {
