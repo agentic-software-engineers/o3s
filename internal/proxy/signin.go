@@ -210,16 +210,10 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 		deny(w, v, refused.status, refused.text)
 		return true
 	}
-	body, refused, err := p.resolveBody(r, body, media, params, s.Name, t.host)
-	// Turn away a stand-in in the body outside the fields that trade a token
+	body, refused := p.resolveBody(r, t, body, media, params, s.Name)
+	// Turn away a stand-in in the body outside the fields that trade a token, or whose token fails to come
 	if refused != nil {
 		p.refuseSignIn(w, r, t, refused)
-		return true
-	}
-	// Report a stand-in in the body whose token fails to come
-	if err != nil {
-		p.log.Warn("sign-in", "secret", s.Name, "err", err)
-		http.Error(w, "o3s failed to hand sign-in "+s.Name+" its token", http.StatusBadGateway)
 		return true
 	}
 	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
@@ -233,8 +227,9 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 // resolveBody hands back a token endpoint's request body with the real token in place of each stand-in of the
 // sign-in, written for the body's media type, as a grant that trades a token for another takes it. It swaps a
 // stand-in that fills a top-level field that trades a token alone, and hands back the refusal of a stand-in found
-// anywhere else, which would carry the real token where the cage reads it back.
-func (p *Proxy) resolveBody(r *http.Request, body []byte, media string, params map[string]string, name, host string) ([]byte, *signInRefusal, error) {
+// anywhere else, which would carry the real token where the cage reads it back, or of a stand-in whose token fails to
+// come.
+func (p *Proxy) resolveBody(r *http.Request, t tunnelTo, body []byte, media string, params map[string]string, name string) ([]byte, *signInRefusal) {
 	text := string(body)
 	marker := standin.Core(p.marker)
 	swapped := map[string]bool{}
@@ -248,19 +243,17 @@ func (p *Proxy) resolveBody(r *http.Request, body []byte, media string, params m
 		// Turn away a stand-in anywhere but whole in a field that trades a token
 		if len(fields) == 0 || strings.Count(text, standin.Core(s.Text)) != len(fields) {
 			return nil, &signInRefusal{status: http.StatusForbidden, rule: audit.UnboundStandIn, secret: name,
-				text: "o3s keeps a stand-in of sign-in " + name + " from " + host + " outside " + strings.Join(exchangeFields, " and ")}, nil
+				text: "o3s keeps a stand-in of sign-in " + name + " from " + t.host + " outside " + strings.Join(exchangeFields, " and ")}
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
-		token, err := p.grants.Resolve(ctx, name, s.Text, p.refresher(name))
-		cancel()
-		// Hand back a token that fails to come
-		if err != nil {
-			return nil, nil, err
+		token, refused := p.resolve(r, t, name, s.Text)
+		// Hand back the refusal of a stand-in whose token fails to come
+		if refused != nil {
+			return nil, refused
 		}
 		text = strings.ReplaceAll(text, s.Text, escapeFor(media, token))
 		swapped[s.Text] = true
 	}
-	return []byte(text), nil, nil
+	return []byte(text), nil
 }
 
 // escapeFor writes a token as a body of the media type holds it.
@@ -435,22 +428,33 @@ func (p *Proxy) resolveIn(text string, t tunnelTo, sec Secret, now time.Time, r 
 		if rule := sec.refusal(r, t.port, now); rule != "" {
 			return "", "", &signInRefusal{status: http.StatusForbidden, rule: ruleName(sec.Name, rule), secret: sec.Name, text: fmt.Sprintf("o3s keeps %s from this request to %s, as %s forbids it", sec.Name, t.host, ruleName(sec.Name, rule))}
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
-		token, err := p.grants.Resolve(ctx, sec.Name, s.Text, p.refresher(sec.Name))
-		cancel()
-		// Turn away the stand-in of a grant that ended
-		if errors.Is(err, grants.ErrEnded) {
-			return "", "", unvouched(grants.StandIn{Name: sec.Name, Ended: true}, t.host)
-		}
-		// Report a refresh that failed for now
-		if err != nil {
-			p.log.Warn("refresh", "secret", sec.Name, "err", err)
-			return "", "", &signInRefusal{status: http.StatusBadGateway, rule: t.rule, unreached: true, secret: sec.Name, text: "o3s failed to refresh sign-in " + sec.Name + " for " + t.host}
+		token, refused := p.resolve(r, t, sec.Name, s.Text)
+		// Hand back the refusal of a stand-in whose token fails to come
+		if refused != nil {
+			return "", "", refused
 		}
 		text = strings.ReplaceAll(text, s.Text, token)
 		first = cmp.Or(first, s.Text)
 	}
 	return text, first, nil
+}
+
+// resolve hands back the real token of a sign-in's stand-in, refreshed where it is due, or the refusal of a stand-in
+// whose grant ended or whose refresh failed for now.
+func (p *Proxy) resolve(r *http.Request, t tunnelTo, name, standIn string) (string, *signInRefusal) {
+	ctx, cancel := context.WithTimeout(r.Context(), refreshTimeout)
+	defer cancel()
+	token, err := p.grants.Resolve(ctx, name, standIn, p.refresher(name))
+	// Turn away the stand-in of a grant that ended
+	if errors.Is(err, grants.ErrEnded) {
+		return "", unvouched(grants.StandIn{Name: name, Ended: true}, t.host)
+	}
+	// Report a refresh that failed for now
+	if err != nil {
+		p.log.Warn("refresh", "secret", name, "err", err)
+		return "", &signInRefusal{status: http.StatusBadGateway, rule: t.rule, unreached: true, secret: name, text: "o3s failed to refresh sign-in " + name + " for " + t.host}
+	}
+	return token, nil
 }
 
 // swapCredential applies a swap to a header value in the clear, or to the credential inside a Basic value, and hands
