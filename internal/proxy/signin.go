@@ -148,7 +148,7 @@ func (p *Proxy) endpointOf(r *http.Request, t tunnelTo) (SignIn, endpoint) {
 // cleaned and its trailing slash trimmed, as a host may serve every spelling of the endpoint.
 func reaches(endpoint string, r *http.Request, t tunnelTo) bool {
 	u, err := url.Parse(endpoint)
-	return endpoint != "" && err == nil && at(endpoint, t.host, t.port) && config.MatchEndpoint(strings.ToLower(u.Path), strings.ToLower(r.URL.Path))
+	return endpoint != "" && err == nil && at(endpoint, t.host, t.port) && config.MatchEndpoint(u.Path, r.URL.Path)
 }
 
 // servesTokens reports whether a host on the port serves the token endpoint of a sign-in whose tokens stay on the host.

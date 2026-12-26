@@ -15,10 +15,10 @@ func MatchPath(glob, path string) bool {
 	return matchSegments(strings.Split(glob, "/"), strings.Split(path, "/"))
 }
 
-// MatchEndpoint reports whether a request's path reaches an endpoint's path, both read once cleaned and with the
-// trailing slash trimmed, the way a host reads them.
+// MatchEndpoint reports whether a request's path reaches an endpoint's path, both read once cleaned, with the trailing
+// slash trimmed and in any case, so every spelling a host may read as the endpoint matches it.
 func MatchEndpoint(endpoint, requested string) bool {
-	return endpoint != "" && requested != "" && cleanEndpoint(endpoint) == cleanEndpoint(requested)
+	return endpoint != "" && requested != "" && strings.EqualFold(cleanEndpoint(endpoint), cleanEndpoint(requested))
 }
 
 // cleanEndpoint reads a path from the root once cleaned, without its trailing slash.
