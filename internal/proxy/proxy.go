@@ -305,8 +305,13 @@ func refuse(w http.ResponseWriter, v audit.Verdict, host string, port int) {
 // deny answers an ask the verdict turns away with the status and the text, and names the verdict as the audit
 // records it.
 func deny(w http.ResponseWriter, v audit.Verdict, status int, text string) {
-	w.Header().Set(refusal.Header, v.Name())
+	nameVerdict(w, v)
 	http.Error(w, text, status)
+}
+
+// nameVerdict puts the verdict on an answer as the audit records it, for an answer the protocol shapes itself.
+func nameVerdict(w http.ResponseWriter, v audit.Verdict) {
+	w.Header().Set(refusal.Header, v.Name())
 }
 
 // urlOf is where a request goes as an event names it, its query left out.
