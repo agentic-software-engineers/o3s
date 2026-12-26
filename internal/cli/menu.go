@@ -53,8 +53,9 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		return err
 	}
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	reopen, err := tui.Run(ctx, tui.Config{
-		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
 		Start:   menu.Open(path...),
 		Resume:  menu.Open(resume...),
 		Pick:    func(name string) { homeName = name },
@@ -92,6 +93,7 @@ type Page struct {
 // leaves.
 func Menu(ctx context.Context, p Page) error {
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	var resume menu.Answers
 	// Follow the map's path to the screen the page names
 	if p.At != "" {
@@ -113,7 +115,7 @@ func Menu(ctx context.Context, p Page) error {
 		return reason, err
 	}
 	_, err := tui.Run(ctx, tui.Config{
-		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
 		Resume:  resume,
 		Reread:  p.Reread,
 		Runner:  runner,
