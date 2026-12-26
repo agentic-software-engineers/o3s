@@ -21,6 +21,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
@@ -324,6 +325,39 @@ func TestProxyTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 			// Require a 403 that names what it is about, and no request to the API
 			if status != http.StatusForbidden || !strings.Contains(body, tt.names) || strings.Contains(body, sent) {
 				t.Errorf("GET = %d %q, want %d naming %s", status, body, http.StatusForbidden, tt.names)
+			}
+		})
+	}
+}
+
+// Every sign-in refusal names its verdict: a stand-in in an auth header, a stand-in in a body and a refresh stand-in
+// the home never issued.
+func TestProxyNamesTheVerdictOfASignInRefusal(t *testing.T) {
+	tests := map[string]struct {
+		method, path string
+		header       http.Header
+		body         func(access string) string
+		want         string
+	}{
+		"in an auth header": {http.MethodGet, apiPath, bearerOf(fixture.StandIn), func(string) string { return "" }, audit.UnknownStandIn},
+		"in a body": {http.MethodPost, fixture.EndpointPath, formHeader(), func(access string) string {
+			return url.Values{"grant_type": {"authorization_code"}, "code": {access}}.Encode()
+		}, audit.UnboundStandIn},
+		"as a refresh": {http.MethodPost, fixture.EndpointPath, formHeader(), func(string) string {
+			return url.Values{"grant_type": {"refresh_token"}, "refresh_token": {fixture.StandIn}}.Encode()
+		}, audit.UnknownStandIn},
+	}
+	// Send every refusal in a proxy of its own
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			s := signingIn(t, signInSetup{life: 3600})
+			access := s.signIn(t)["access_token"].(string)
+
+			_, header, _ := send(t, s.client, tt.method, hostURL(tt.path), tt.header, tt.body(access))
+
+			// Require the verdict the audit records
+			if got := header.Get(refusal.Header); got != tt.want {
+				t.Errorf("refusal names %q, want %q", got, tt.want)
 			}
 		})
 	}
