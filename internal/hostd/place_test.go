@@ -2,6 +2,7 @@ package hostd_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -85,5 +86,19 @@ func TestPlaceKeepsTheBuildSocketsApart(t *testing.T) {
 	// Require the builds' folder inside the sockets folder, standing, apart from the cage's
 	if err != nil || statErr != nil || !info.IsDir() || filepath.Dir(p.Build) != p.Sockets || p.Build == p.Cage {
 		t.Errorf("PlaceOf = %+v, %v, build folder %v, want a folder of its own inside %q", p, err, statErr, p.Sockets)
+	}
+}
+
+// Working out where a home's host process keeps its files names the same folders as settling its place, and makes none.
+func TestLocateMakesNoFolder(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	t.Setenv("XDG_STATE_HOME", sockettest.Dir(t))
+
+	p := hostd.Locate(fixture.HomeName, fixture.HomeDir)
+
+	_, err := os.Stat(p.State)
+	// Require the home's folders named and none of them made
+	if p.State != paths.Home(fixture.HomeName) || p.Sockets != paths.Sockets(fixture.HomeName) || p.Cage != paths.CageSockets(fixture.HomeName) || p.Build != paths.BuildSockets(fixture.HomeName) || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Locate = %+v, state folder %v, want the home's folders named and none made", p, err)
 	}
 }

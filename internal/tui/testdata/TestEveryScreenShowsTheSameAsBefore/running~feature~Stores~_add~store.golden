@@ -2,7 +2,7 @@
 ~/o3s
 home / feature / Stores / Add a store
 
-Store
+Which store?
 A registry path that holds dev container features.
 
 e.g. ghcr.io/devcontainers/features
