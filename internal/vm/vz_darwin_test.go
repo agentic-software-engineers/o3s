@@ -21,6 +21,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
@@ -162,23 +163,67 @@ type fakeVZ struct {
 	forced   chan struct{}
 	// clock is the host's end of the guest's clock port, which the guest leaves unserved where it is empty.
 	clock net.Conn
+	// listening carries each port the host takes the guest's connections on, once it listens there.
+	listening chan uint32
+	// dials carries each guest port the host opens a connection to.
+	dials chan uint32
 }
 
 // aFakeVZ makes a fake VM whose guest takes a request to power off or refuses it, with its device's sockets in a short
 // folder.
 func aFakeVZ(t *testing.T, takes bool) *fakeVZ {
 	t.Helper()
-	return &fakeVZ{dir: sockettest.Dir(t), takes: takes, stopped: make(chan error, 1), requests: make(chan struct{}, 1), forced: make(chan struct{}, 1)}
+	return &fakeVZ{
+		dir: sockettest.Dir(t), takes: takes, stopped: make(chan error, 1), requests: make(chan struct{}, 1), forced: make(chan struct{}, 1),
+		listening: make(chan uint32, 64), dials: make(chan uint32, 64),
+	}
 }
 
-// Listen takes the guest's connections to a port on a socket of its own.
+// Listen takes the guest's connections to a port on a socket of its own, and names the port once it listens.
 func (f *fakeVZ) Listen(port uint32) (net.Listener, error) {
-	return (&net.ListenConfig{}).Listen(context.Background(), "unix", filepath.Join(f.dir, strconv.Itoa(int(port))))
+	l, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", f.guestSide(port))
+	f.listening <- port
+	return l, err
 }
 
-// Connect hands over the host's end of the guest's clock port where the test gives one, and finds every other guest
-// port unserved.
+// guestSide is the socket the fake guest opens its connections to a host port on.
+func (f *fakeVZ) guestSide(port uint32) string {
+	return filepath.Join(f.dir, strconv.Itoa(int(port)))
+}
+
+// awaitListening waits until the host listens on a port for the guest's connections.
+func (f *fakeVZ) awaitListening(t *testing.T, port uint32) {
+	t.Helper()
+	// Take each port the host listens on until the one wanted arrives
+	for {
+		select {
+		case p := <-f.listening:
+			// End the wait at the port wanted
+			if p == port {
+				return
+			}
+		case <-t.Context().Done():
+			t.Fatalf("Setup: the host never listened on port %d", port)
+		}
+	}
+}
+
+// sayUp opens the fake guest's connection to the host's ready port, as the guest does once it is up.
+func (f *fakeVZ) sayUp(t *testing.T) {
+	t.Helper()
+	c, err := (&net.Dialer{}).DialContext(t.Context(), "unix", f.guestSide(relay.ReadyPort))
+	// Stop when the host's ready port turns the guest away
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	_, _ = io.WriteString(c, "ready\n")
+	_ = c.Close()
+}
+
+// Connect names each guest port the host dials, hands over the host's end of the guest's clock port where the test
+// gives one, and finds every other guest port unserved.
 func (f *fakeVZ) Connect(_ context.Context, port uint32) (net.Conn, error) {
+	f.dials <- port
 	// Hand over the clock's connection where the test gives one
 	if port == GuestClockPort && f.clock != nil {
 		return f.clock, nil
@@ -221,8 +266,26 @@ func TestRunVZEndsAtTheGuestsPowerOff(t *testing.T) {
 	}
 }
 
-// A VM's process sends the guest the host's wall clock on the guest's clock port while the VM runs.
-func TestRunVZSendsTheGuestTheHostsClock(t *testing.T) {
+// A VM's process leaves every guest port alone until the guest says it is up, so the host reaches into a guest whose
+// vsock device is live.
+func TestRunVZDialsNoGuestPortBeforeTheGuestIsUp(t *testing.T) {
+	f := aFakeVZ(t, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	ran := make(chan error, 1)
+
+	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard) }()
+	f.awaitListening(t, relay.ReadyPort)
+	cancel()
+	err := <-ran
+
+	// Require no dial into the guest and a clean end
+	if len(f.dials) != 0 || err != nil {
+		t.Errorf("dials %d, runVZ() = %v, want no dial into a guest that is yet to say it is up and a clean end", len(f.dials), err)
+	}
+}
+
+// A VM's process sends the guest the host's wall clock on the guest's clock port once the guest says it is up.
+func TestRunVZSendsTheGuestTheHostsClockOnceItIsUp(t *testing.T) {
 	f := aFakeVZ(t, true)
 	guest, host := net.Pipe()
 	f.clock = host
@@ -230,6 +293,8 @@ func TestRunVZSendsTheGuestTheHostsClock(t *testing.T) {
 	ran := make(chan error, 1)
 
 	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard) }()
+	f.awaitListening(t, relay.ReadyPort)
+	f.sayUp(t)
 	line, readErr := bufio.NewReader(guest).ReadString('\n')
 	cancel()
 	err := <-ran
