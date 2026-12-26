@@ -246,7 +246,7 @@ deployment {
 
 views {
   view container of o3s {
-    title 'Container diagram for o3s'
+    title 'Containers'
     include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.capture, o3s.forward, o3s.host
     include developer -> editor with {
       title 'works in'
@@ -333,7 +333,7 @@ names of'
     }
   }
   view context of o3s {
-    title 'System Context diagram for o3s'
+    title 'Context'
     include developer, editor, o3s, internet
     include developer -> editor with {
       title 'works in'
@@ -368,7 +368,7 @@ names of'
     }
   }
   deployment view process {
-    title 'Deployment diagram for process home'
+    title 'Deployment: process home'
     include process.machine, process.net, process.machine.editor, process.machine.cli, process.machine.engine, process.machine.host, process.net.internet, process.machine.engine.runtime, process.machine.engine.runtime.cage
     include process.machine.cli -> process.machine.engine.runtime.cage with {
       title 'builds and starts'
@@ -427,7 +427,7 @@ names of'
     }
   }
   deployment view vm {
-    title 'Deployment diagram for VM home'
+    title 'Deployment: VM home'
     include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.capture, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.sysbox.cage
     include vm.machine.cli -> vm.machine.host with {
       title 'starts the host process of'

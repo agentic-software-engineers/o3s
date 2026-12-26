@@ -32,6 +32,8 @@ type Options struct {
 	Build relay.Transport
 	// Log takes the service's log lines.
 	Log *slog.Logger
+	// Agent serves the cage's SSH agent connections, which go unserved while it is empty.
+	Agent relay.Handler
 	// Audit records every decision, its start and its stop, and the service records nothing while it is empty.
 	Audit *audit.Recorder
 	// Resolver finds the addresses of a listed name, and the system's does where it is empty.
@@ -70,6 +72,10 @@ func Serve(ctx context.Context, o Options) error {
 	}
 	run, runProxy, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS)
 	defer closeRun()
+	// Serve the cage its SSH agent where the options name one
+	if o.Agent != nil {
+		_ = run.Handle(relay.Agent, o.Agent)
+	}
 	// Serve the cage's job calls beside its proxy where the options name a handler
 	if o.Job != nil {
 		_ = run.Handle(relay.Job, o.Job(runProxy))

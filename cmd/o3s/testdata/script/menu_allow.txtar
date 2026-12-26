@@ -4,16 +4,17 @@ exec o3s init --guest
 cd $WORK/o3s
 pty o3s
 screen '❯ approval'
-keys down down down enter
+keys down down down down enter
 screen 'The cage reaches only these hosts'
 keys enter
 screen 'A name, a wildcard, an IPv4 address or an IPv4 range'
 keys $NEW_HOST enter
-screen '1\. 443 +recommended +HTTPS'
+screen '❯ 1\. 443 +recommended *$'
+screen '^ +HTTPS *$'
 keys 1
-screen 'For how long'
+screen 'For how long\?'
 keys 1
-screen 'Secret the proxy injects'
+screen 'Which secret\?'
 keys 1
 screen 'Allow '${NEW_HOST@R}'\?'
 keys a

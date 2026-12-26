@@ -1,8 +1,8 @@
 
 ~/o3s
-home / firewall / Allowed / Allow a host
+… / Allowed / Allow a host / new.example.net *.example.org
 
-For how long
+For how long?
 Seconds alone, or a duration.
 
 e.g. 90s  20m  1h  1h30m

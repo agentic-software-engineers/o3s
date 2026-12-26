@@ -33,6 +33,8 @@ func short(e Event) string {
 		return "AUTHZ:ASSIGN " + verdict(e) + " " + e.Privileges[0] + " for " + a.For + " [approval:" + e.Session.UID + "]"
 	case classProcess:
 		return "PROCESS:" + processActivities[e.ActivityID] + " " + e.Process.Name + " at " + shortCommit(e.Unmapped.Job.Commit) + exited(e) + " [run:" + e.Unmapped.Job.ID + "]"
+	case classAuthenticate:
+		return signed(e)
 	case classLifecycle:
 		return "LIFECYCLE:" + lifecycleActivities[e.ActivityID] + " " + e.Application.Name + " " + e.Application.Version
 	}

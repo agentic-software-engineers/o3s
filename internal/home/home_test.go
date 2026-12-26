@@ -17,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/schema"
 )
 
 // anInitializedHome hands a test a folder o3s has just made into a home.
@@ -90,6 +91,19 @@ func TestInitCopiesTheStack(t *testing.T) {
 	// Stop when the stack stays unwalked
 	if err != nil {
 		t.Fatalf("WalkDir = %v", err)
+	}
+}
+
+// A new home carries the settings schema the schema package publishes, the one its editor checks o3s.json against.
+func TestInitWritesThePublishedSettingsSchema(t *testing.T) {
+	dir := anInitializedHome(t)
+	want, _ := fs.ReadFile(schema.FS, schema.Settings)
+
+	got, err := os.ReadFile(filepath.Join(dir, ".devcontainer", schema.Settings))
+
+	// Require the published schema as it stands
+	if err != nil || !bytes.Equal(want, got) {
+		t.Errorf("home schema = %v, differs from the published schema", err)
 	}
 }
 

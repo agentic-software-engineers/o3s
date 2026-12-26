@@ -12,15 +12,17 @@ const (
 	categoryNetwork     = 4
 	categoryApplication = 6
 
-	classProcess   = 1007
-	classAuthorize = 3003
-	classNetwork   = 4001
-	classHTTP      = 4002
-	classDNS       = 4003
-	classLifecycle = 6002
+	classProcess      = 1007
+	classAuthenticate = 3002
+	classAuthorize    = 3003
+	classNetwork      = 4001
+	classHTTP         = 4002
+	classDNS          = 4003
+	classLifecycle    = 6002
 
 	activityAssign    = 1
 	activityLaunch    = 1
+	activityLogon     = 1
 	activityTerminate = 2
 	activityOpen      = 1
 	activityFail      = 4
@@ -41,6 +43,9 @@ const (
 	severityLow         = 2
 	directionOutbound   = 2
 	rcodeNXDomain       = 3
+	statusSuccess       = 1
+	statusFailure       = 2
+	authProtocolOther   = 99
 )
 
 // The profiles an event declares beyond its class.
@@ -65,6 +70,7 @@ type Event struct {
 	FirewallRule   *Rule       `json:"firewall_rule,omitempty"`
 	SrcEndpoint    *Endpoint   `json:"src_endpoint,omitempty"`
 	DstEndpoint    *Endpoint   `json:"dst_endpoint,omitempty"`
+	Service        *Service    `json:"service,omitempty"`
 	ProxyEndpoint  *Endpoint   `json:"proxy_endpoint,omitempty"`
 	ConnectionInfo *Connection `json:"connection_info,omitempty"`
 	HTTPRequest    *Request    `json:"http_request,omitempty"`
@@ -78,6 +84,9 @@ type Event struct {
 	Device         *Device     `json:"device,omitempty"`
 	Process        *Process    `json:"process,omitempty"`
 	ExitCode       *int        `json:"exit_code,omitempty"`
+	AuthProtocolID int         `json:"auth_protocol_id,omitempty"`
+	AuthProtocol   string      `json:"auth_protocol,omitempty"`
+	StatusID       int         `json:"status_id,omitempty"`
 	Unmapped       *Unmapped   `json:"unmapped,omitempty"`
 }
 
@@ -99,6 +108,11 @@ type Rule struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Condition string `json:"condition,omitempty"`
+}
+
+// Service is the service an authentication is for, by its name.
+type Service struct {
+	Name string `json:"name"`
 }
 
 // Endpoint is one side of a connection, named, addressed or both.
@@ -155,12 +169,14 @@ type Session struct {
 }
 
 // Unmapped holds what OCSF leaves to the product: the name of the secret the proxy swapped in and the sites it went to,
-// the name standing in for the value, or the approval the user answered.
+// the name standing in for the value, the approval the user answered, the job's run, or the signature a key gave.
 type Unmapped struct {
 	Secret   string    `json:"secret,omitempty"`
 	Sites    []string  `json:"sites,omitempty"`
 	Approval *Approval `json:"approval,omitempty"`
 	Job      *JobRun   `json:"job,omitempty"`
+	// Signature is the signature the cage asked a key for.
+	Signature *SignatureFields `json:"signature,omitempty"`
 }
 
 // Actor is who starts a process: o3s itself.
@@ -189,6 +205,16 @@ type JobRun struct {
 	Project  string `json:"project"`
 	Commit   string `json:"commit"`
 	PlanHash string `json:"plan_hash,omitempty"`
+}
+
+// SignatureFields name the key a signature asked for, the destination or namespace it was for, and the rule that
+// decided it.
+type SignatureFields struct {
+	Key         string `json:"key"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	Namespace   string `json:"namespace,omitempty"`
+	Rule        string `json:"rule"`
 }
 
 // Approval is what an answered entry opens: a key toward its destination or in its namespace, or a job at its commit

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/tailscale/hujson"
@@ -18,6 +19,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/schema"
 )
 
 // ErrExists marks a folder that already holds a home.
@@ -88,7 +90,8 @@ type file struct {
 	data []byte
 }
 
-// stack hands back every file of the stack a home holds, its config free of features.
+// stack hands back every file of the stack a home holds, its config free of features and the settings schema the
+// schema package publishes beside it, sorted by path.
 func stack() ([]file, error) {
 	var stack []file
 	err := fs.WalkDir(files, source, func(path string, d fs.DirEntry, err error) error {
@@ -117,7 +120,13 @@ func stack() ([]file, error) {
 		stack = append(stack, file{path: strings.TrimPrefix(path, source+"/"), data: data})
 		return nil
 	})
-	return stack, err
+	// Hand back a stack that fails to walk
+	if err != nil {
+		return nil, err
+	}
+	stack = append(stack, file{path: schema.Settings, data: Schema()})
+	slices.SortFunc(stack, func(a, b file) int { return strings.Compare(a.path, b.path) })
+	return stack, nil
 }
 
 // hooked names the release binary's own path as the start hook, so the editor finds it whatever its PATH holds.

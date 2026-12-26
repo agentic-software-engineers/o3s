@@ -96,6 +96,11 @@ func (r *Recorder) Approval(e approval.Entry) {
 	r.record(answer(e))
 }
 
+// Signature records a signature the cage asked a key for, let through or turned away.
+func (r *Recorder) Signature(s Signature) {
+	r.record(signature(s))
+}
+
 // version is the o3s version the recorder names, empty for a recorder left out.
 func (r *Recorder) version() string {
 	// Name an empty version for a recorder left out

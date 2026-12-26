@@ -53,8 +53,9 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		return err
 	}
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	reopen, err := tui.Run(ctx, tui.Config{
-		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
 		Start:   menu.Open(path...),
 		Resume:  menu.Open(resume...),
 		Pick:    func(name string) { homeName = name },
@@ -86,12 +87,15 @@ type Page struct {
 	Reread <-chan struct{}
 	// Options set up the program, such as the input, the output and the size of the page's terminal.
 	Options []tea.ProgramOption
+	// Exec hands the terminal to a command, the program's own way where it is left empty.
+	Exec func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd
 }
 
 // Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
 // leaves.
 func Menu(ctx context.Context, p Page) error {
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	var resume menu.Answers
 	// Follow the map's path to the screen the page names
 	if p.At != "" {
@@ -103,6 +107,7 @@ func Menu(ctx context.Context, p Page) error {
 		}
 	}
 	runner := InProcess(ctx)
+	runner.Exec = p.Exec
 	run := runner.Run
 	runner.Run = func(args []string, in io.Reader, out, errOut io.Writer) (string, error) {
 		reason, err := run(args, in, out, errOut)
@@ -113,7 +118,7 @@ func Menu(ctx context.Context, p Page) error {
 		return reason, err
 	}
 	_, err := tui.Run(ctx, tui.Config{
-		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
 		Resume:  resume,
 		Reread:  p.Reread,
 		Runner:  runner,
@@ -290,7 +295,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	c, err := config.Load(r.Path)
 	// Take the home's hosts and stores where it holds settings
 	if err == nil {
-		h.Exists, h.Hosts, h.Jobs = true, c.Hosts, c.Jobs
+		h.Exists, h.Hosts, h.Jobs, h.Keys = true, c.Hosts, c.Jobs, homeKeys(ctx, c)
 		// Offer every store by its id
 		for _, s := range c.Stores {
 			h.Stores = append(h.Stores, s.ID)
@@ -330,12 +335,7 @@ func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approv
 	if onMachine {
 		return nil
 	}
-	p, err := placeOf(r)
-	// Show an empty queue for a home whose place fails to settle
-	if err != nil {
-		return nil
-	}
-	entries, _ := hostd.Approvals(ctx, p.Control())
+	entries, _ := hostd.Approvals(ctx, hostd.Locate(r.Name, r.Path).Control())
 	return entries
 }
 

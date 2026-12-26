@@ -1,4 +1,4 @@
-# Carry the proxy and dns sockets of the cage to the host over vsock, from early in the boot for as long as the VM runs
+# Carry the agent, proxy and dns sockets of the cage to the host over vsock, from early in the boot for as long as the VM runs
 [Unit]
 Description=Carry the cage's way out to the host
 Before=docker.service o3s-ready.service

@@ -214,7 +214,7 @@ func TestFlowReviewEditsARowInPlace(t *testing.T) {
 	m, _ = drive(m, up, up, up, enter)
 
 	// Require the ports asked from the answer they hold
-	requireLines(t, m, "Ports", "❯ 1. 443   recommended    HTTPS")
+	requireLines(t, m, "Which ports?", "❯ 1. 443   recommended", "       HTTPS")
 
 	m, _ = drive(m, typed("2")...)
 
@@ -245,8 +245,9 @@ func TestFlowReviewRunsTheChangeOnItsAction(t *testing.T) {
 	}
 }
 
-// The trail stops at the action, the answers left to the review's rows, on the review and after it alike.
-func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
+// The trail stops at the action and the name the user gave, the other answers left to the review's rows, on the
+// review and after it alike.
+func TestFlowReviewTrailStopsAtTheActionAndTheName(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 	m = reviewing(t, m)
 	onReview := stripped(m.trail())
@@ -254,7 +255,7 @@ func TestFlowReviewTrailStopsAtTheAction(t *testing.T) {
 	m, _ = drive(m, typed("a")...)
 
 	// Require the trail of the action on both screens
-	if want := "home / firewall / Allowed / Allow a host"; onReview != want || stripped(m.trail()) != want {
+	if want := "home / firewall / Allowed / Allow a host / " + fixture.NewHost; onReview != want || stripped(m.trail()) != want {
 		t.Errorf("trail = %q then %q, want %q", onReview, stripped(m.trail()), want)
 	}
 }

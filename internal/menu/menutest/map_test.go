@@ -107,7 +107,7 @@ func TestEveryScreenOpensFromItsPath(t *testing.T) {
 
 // A path that picks a row the home lacks names the row.
 func TestAPathNamesTheRowTheHomeLacks(t *testing.T) {
-	path := menu.Answers{{Key: "do", Values: []string{"secret"}}, {Key: "view", Values: []string{"Secrets", "<secret>"}}}
+	path := menu.Answers{{Key: "do", Values: []string{"credential"}}, {Key: "view", Values: []string{"Secrets", "<secret>"}}}
 	h := full()
 	h.Secrets = nil
 

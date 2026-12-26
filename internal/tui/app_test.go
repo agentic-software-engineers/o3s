@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image/color"
@@ -9,7 +10,9 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -21,6 +24,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
+
+// appOn is the app on the configuration, reading its home within the test's context.
+func appOn(t *testing.T, cfg Config) model {
+	t.Helper()
+	return newModel(cfg, func() menu.Home { return cfg.Home(t.Context()) })
+}
 
 // stripped is a view stripped of its colors.
 func stripped(s string) string {
@@ -56,12 +65,17 @@ func settle(m model, cmd tea.Cmd) (model, bool) {
 	return m, false
 }
 
+// instantTick is a clock whose timers end at once, at the fixture's time, so a test waits on no real timer.
+func instantTick(_ time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
+	return func() tea.Msg { return fn(fixture.Now) }
+}
+
 // anApp is the app on a home, running each command as a shell line that echoes it, or the script given for it.
 func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	t.Helper()
 	var handed []string
-	m := newModel(Config{
-		Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+	m := appOn(t, Config{
+		Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Runner: Process{Command: func(args []string) *exec.Cmd {
 			line := strings.Join(args, " ")
 			script, ok := scripts[line]
@@ -74,6 +88,7 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 			handed = append(handed, strings.Join(cmd.Args[4:], " "))
 			return func() tea.Msg { return fn(nil) }
 		}},
+		Tick: instantTick,
 	})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
@@ -194,7 +209,7 @@ func TestAppStepsBackFromAReview(t *testing.T) {
 // Quiet commands that succeed show the view they changed, at the row they name, their output hidden.
 func TestAppShowsTheViewAfterQuietCommands(t *testing.T) {
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func() menu.Home {
+	m.read = func() menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Installed: []menu.Installed{{Package: fixture.Store + "/" + fixture.Feature, Tag: fixture.Major}, {Package: fixture.Store + "/" + fixture.OtherFeature, Tag: fixture.Major}}}
 	}
 	m, _ = settle(m, m.Init())
@@ -430,6 +445,42 @@ func TestAppRedrawsALineTheCommandRedraws(t *testing.T) {
 	}
 }
 
+// A run longer than the screen draws its output in the room the frame counts for the hints it shows, from its first
+// line through the end of the run, at every width, so the screen holds the terminal's height exactly.
+func TestARunLongerThanTheScreenFitsItsRoom(t *testing.T) {
+	// Run at every width, the hints breaking onto two lines at the narrow one
+	for _, width := range []int{narrow, usualWidth} {
+		m, _ := anApp(t, nil)
+		m = allowing(t, m)
+		next, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: usualHeight})
+		next, _ = next.(model).Update(plannedMsg{{Args: strings.Fields(allowLine)}})
+		m = next.(model)
+		fits(t, width, "start", m)
+		// Add the output line by line, past the screen's height
+		for i := range usualHeight * 2 {
+			next, _ = m.Update(lineMsg{text: fmt.Sprintf("line %d", i)})
+			m = next.(model)
+			fits(t, width, fmt.Sprintf("line %d", i), m)
+		}
+		next, _ = m.Update(endMsg{})
+		fits(t, width, "end", next.(model))
+	}
+}
+
+// fits requires the screen to hold the terminal's height and its content to fit the room the frame counts for the
+// keys it shows.
+func fits(t *testing.T, width int, at string, m model) {
+	t.Helper()
+	p := m.page()
+	room := m.frame().room(p, p.keys)
+	shown := strings.Count(strings.Join(p.content, "\n"), "\n") + 1
+	lines := strings.Count(m.View().Content, "\n") + 1
+	// Require the content within its room and the screen at the terminal's height
+	if shown > room || lines != m.height {
+		t.Errorf("width %d, %s: %d content lines in a room of %d, %d screen lines, want at most %d and %d:\n%s", width, at, shown, room, lines, room, m.height, stripped(m.View().Content))
+	}
+}
+
 // slowStore is a store whose catalog comes in once it is told to, offering one feature.
 type slowStore struct{ ready *bool }
 
@@ -453,11 +504,33 @@ func (slowStore) Remove(string) (menu.Preview, error) { return menu.Preview{}, n
 // Updates shows an empty list of what is newer.
 func (slowStore) Updates() ([]menu.Update, error) { return nil, nil }
 
+// A view waiting for rows waits for its next ask on the clock the caller hands the app.
+func TestAViewWaitingForRowsWaitsOnTheAppsClock(t *testing.T) {
+	ready := false
+	var waited []time.Duration
+	m, _ := anApp(t, nil)
+	m.read = func() menu.Home {
+		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
+	}
+	m.cfg.Tick = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
+		waited = append(waited, d)
+		return instantTick(d, fn)
+	}
+
+	m, _ = settle(m, m.Init())
+	chosen(t, m, "feature")
+
+	// Require one wait for the next ask, as long as the app waits between asks
+	if diff := cmp.Diff([]time.Duration{refreshEvery}, waited); diff != "" {
+		t.Errorf("waits on the clock (-want +got):\n%s", diff)
+	}
+}
+
 // A view waiting for rows asks again at the tab the user is on, and shows the rows once they come in.
 func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 	ready := false
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func() menu.Home {
+	m.read = func() menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
 	}
 	m, _ = settle(m, m.Init())
@@ -483,7 +556,7 @@ func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 func TestAppLeavesForTheNewBinary(t *testing.T) {
 	updating := func(script string) (model, bool) {
 		m, _ := anApp(t, map[string]string{"update": script})
-		m.cfg.Home = func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }
+		m.read = func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }
 		m.answers = menu.Answers{}.With("do", []string{"update"})
 		next, cmd := m.Update(plannedMsg{{Args: []string{"update"}, Restart: true}})
 		return settle(next.(model), cmd)
@@ -611,7 +684,7 @@ func TestAppShowsThatItWorks(t *testing.T) {
 	}
 	// Check every state the app works in
 	for _, tt := range tests {
-		m := newModel(Config{})
+		m := appOn(t, Config{})
 		m.width, m.height, m.state, m.shown = usualWidth, usualHeight, tt.state, tt.shown
 
 		view := stripped(m.View().Content)
@@ -625,7 +698,7 @@ func TestAppShowsThatItWorks(t *testing.T) {
 
 // The spinner turns while the app works and stops once the app asks again.
 func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
-	m := newModel(Config{})
+	m := appOn(t, Config{})
 	tick := m.spin.Tick()
 
 	m.state = loading
@@ -643,7 +716,7 @@ func TestAppTurnsTheSpinnerWhileItWorks(t *testing.T) {
 // host to allow.
 func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
 	t.Helper()
-	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
+	m := appOn(t, Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Background: bg})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 	m, _ = drive(m, msgs...)
@@ -669,7 +742,7 @@ func TestAppDrawsOnTheBackgroundItIsGiven(t *testing.T) {
 func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	var out bytes.Buffer
 	cfg := Config{
-		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+		Home:       func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Background: DarkBackground,
 		Options:    []tea.ProgramOption{tea.WithInput(strings.NewReader("\x03")), tea.WithOutput(&out), tea.WithWindowSize(usualWidth, usualHeight)},
 	}
@@ -679,6 +752,68 @@ func TestAppRunsOnTheProgramTheCallerHandsIt(t *testing.T) {
 	// Require a clean leave on ctrl+c from the input, the frame drawn to the output with the trail every screen shows
 	if err != nil || !strings.Contains(stripped(out.String()), home) {
 		t.Errorf("Run() = %v, output:\n%q\nwant a clean leave and the menu drawn", err, out.String())
+	}
+}
+
+// The app hands back only once the reading of the home it started is over, so nothing it read runs on after it.
+func TestAppWaitsForItsReadingOfTheHome(t *testing.T) {
+	in, typed := io.Pipe()
+	reading := make(chan struct{})
+	var read atomic.Bool
+	cfg := Config{
+		Home: func(context.Context) menu.Home {
+			close(reading)
+			time.Sleep(100 * time.Millisecond)
+			read.Store(true)
+			return menu.Home{Dir: fixture.HomeDir, Exists: true}
+		},
+		Options: []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(io.Discard), tea.WithWindowSize(usualWidth, usualHeight)},
+	}
+	go func() {
+		<-reading
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+
+	_, err := Run(t.Context(), cfg)
+
+	// Require a clean leave once the reading is over
+	if err != nil || !read.Load() {
+		t.Errorf("Run() = %v, home read %v, want a clean leave after the reading", err, read.Load())
+	}
+}
+
+// The app ends a reading of the home that waits on its context once the user leaves, so leaving stays quick.
+func TestAppEndsAReadingOfTheHomeOnLeaving(t *testing.T) {
+	in, typed := io.Pipe()
+	reading := make(chan struct{})
+	cfg := Config{
+		Home: func(ctx context.Context) menu.Home {
+			close(reading)
+			<-ctx.Done()
+			return menu.Home{}
+		},
+		Options: []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(io.Discard), tea.WithWindowSize(usualWidth, usualHeight)},
+	}
+	go func() {
+		<-reading
+		_, _ = typed.Write([]byte("\x03"))
+	}()
+	ran := make(chan error, 1)
+
+	go func() {
+		_, err := Run(t.Context(), cfg)
+		ran <- err
+	}()
+
+	// Require a clean leave soon after ctrl+c
+	select {
+	case err := <-ran:
+		// Require the leave clean
+		if err != nil {
+			t.Errorf("Run() = %v, want a clean leave", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Errorf("Run() still waits on the reading of the home, want it ended on leaving")
 	}
 }
 
@@ -699,8 +834,8 @@ func (r recorded) Terminal(args []string, done func(err error, reason string) te
 
 // A runner that plays back recorded results stands in for the binary, the app showing what it recorded.
 func TestAppShowsTheResultsARunnerPlaysBack(t *testing.T) {
-	m := newModel(Config{
-		Home:       func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
+	m := appOn(t, Config{
+		Home:       func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Background: DarkBackground,
 		Runner:     recorded{allowLine: fixture.Message + "\n"},
 	})

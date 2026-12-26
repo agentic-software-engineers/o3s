@@ -23,6 +23,7 @@ type Files struct {
 // Snapshot is one consistent read of the allowlist and the secrets.
 type Snapshot struct {
 	hosts []config.Host
+	keys  []config.Key
 	store secrets.Store
 	ocsf  bool
 }
@@ -37,7 +38,7 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 		log.Error("allowlist unreadable, refusing every host", "err", err)
 		return s
 	}
-	s.hosts, s.ocsf = c.Hosts, c.OCSF
+	s.hosts, s.keys, s.ocsf = c.Hosts, c.Keys, c.OCSF
 	store, err := secrets.Load(f.Secrets)
 	// Send every secret empty while the secrets fail to read
 	if err != nil {
@@ -89,6 +90,11 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Until: until})
 	}
 	return out
+}
+
+// Keys hands back the keys the home binds.
+func (s *Snapshot) Keys() []config.Key {
+	return s.keys
 }
 
 // OCSF reports whether the home's settings ask for every decision as an OCSF event in the audit file.

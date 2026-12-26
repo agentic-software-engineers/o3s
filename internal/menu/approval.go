@@ -3,7 +3,6 @@ package menu
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -42,7 +41,7 @@ func approvalView(h Home) Question {
 	for _, e := range h.Approvals {
 		t.Options = append(t.Options, Option{Value: e.ID, Columns: ApprovalRow(e)})
 	}
-	return Question{Key: "view", Kind: View, Title: "Approval", Role: "Approval", Tabs: []Tab{t}}
+	return Question{Key: "view", Kind: View, Title: "Which request?", Role: "Approval", Tabs: []Tab{t}}
 }
 
 // approvalDialog asks how to answer an entry, starting at the queue's view.
@@ -65,7 +64,7 @@ func approvalDialog(h Home, a Answers) (Question, bool) {
 		if e.State == status.Pending {
 			actions = []Option{{Value: allow, Label: "Allow"}, {Value: deny, Label: "Deny"}}
 		}
-		return detail(e.Opens(), approvalFacts(e), actions...), false
+		return detail(approvalFacts(e), actions...), false
 	}
 	// Follow the answer the user chose
 	switch a.get("action") {
@@ -90,7 +89,7 @@ func spanQuestion(e approval.Entry) func(Home, Answers) (Question, bool) {
 		// Ask the span first, the window's own on top
 		if !a.has("for") {
 			q, _ := forQuestion(false, nil)(h, a)
-			q.Options = append([]Option{{Value: asAsked, Label: "As asked", Note: "closes on its own in " + spoken(e.For)}}, q.Options...)
+			q.Options = append([]Option{{Value: asAsked, Label: "As asked", Detail: "closes on its own in " + spoken(e.For)}}, q.Options...)
 			q.Default = []string{asAsked}
 			return q, true
 		}
@@ -207,17 +206,4 @@ func approvalPlan(a Answers) []Command {
 		return []Command{{Args: []string{"approval", "deny", picked[0]}}}
 	}
 	return nil
-}
-
-// pendingCount names how many entries wait for the user's answer.
-func pendingCount(entries []approval.Entry) string {
-	n := 0
-	// Count every entry that waits
-	for _, e := range entries {
-		// Count an entry in the pending state
-		if e.State == status.Pending {
-			n++
-		}
-	}
-	return fmt.Sprintf("%d pending", n)
 }

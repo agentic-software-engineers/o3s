@@ -92,6 +92,18 @@ var decisions = map[string]func(r *audit.Recorder){
 		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPolicy, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
+	"signature of a login allowed": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, User: fixture.SSHUser, Destination: fixture.SSHHost, Rule: audit.Window, Allowed: true})
+	},
+	"signature in a namespace denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Namespace: fixture.OtherNamespace, Rule: audit.Elsewhere})
+	},
+	"signature of a login to an unbound session denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, User: fixture.SSHUser, Rule: audit.UnboundSession})
+	},
+	"signature of an unread request denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Rule: audit.Unknown})
+	},
 	"build query allowed": func(r *audit.Recorder) {
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
 	},
