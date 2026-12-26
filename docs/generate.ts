@@ -8,6 +8,7 @@ import { dirname, join, relative } from "node:path"
 type Schema = {
   $ref?: string
   anyOf?: Schema[]
+  const?: unknown
   default?: unknown
   dependentRequired?: Record<string, string[]>
   description?: string
@@ -25,7 +26,7 @@ type Schema = {
   properties?: Record<string, Schema>
   required?: string[]
   title?: string
-  type?: string
+  type?: string | string[]
   uniqueItems?: boolean
   $defs?: Record<string, Schema>
 }
@@ -137,17 +138,53 @@ function rebase(node: any, from: string, to: string): any {
   )
 }
 
-// merge folds a referenced schema into the node that refers to it, the node's own keywords taking precedence
-function merge(node: Schema, file: string): Schema {
+// merge folds a referenced schema into the node that refers to it, so a value meets the rules of both the node and
+// its reference
+export function merge(node: Schema, file: string): Schema {
   // Keep a node that refers to nothing as it stands
   if (!node.$ref) return node
   const { node: base, file: baseFile } = resolve(node.$ref, file)
   const resolved = merge(rebase(base, baseFile, file), file)
+  const { $ref, ...rest } = node
+  return overlay(resolved, rest)
+}
+
+// annotations names the keywords that describe a value without ruling on it, which a referring schema may restate
+const annotations = new Set(["$comment", "default", "description", "examples", "title", "x-refused-examples"])
+
+// folded names the keywords overlay combines from both schemas instead of comparing them
+const folded = new Set(["items", "properties", "required"])
+
+// overlay folds one schema over another that applies to the same value, so the value meets both, combining their
+// properties, items and required names and stopping where the two rule on a keyword differently
+function overlay(base: Schema, top: Schema): Schema {
+  const [below, above] = [base as Schema | boolean, top as Schema | boolean]
+  // Let a schema that refuses every value refuse it in the fold too
+  if (below === false || above === false) return false as unknown as Schema
+  // Keep the rules of the other schema where one takes every value
+  if (below === true || above === true) return (below === true ? top : base)
+  // Stop on two references, whose targets the fold cannot compare
+  if (base.$ref && top.$ref) throw new Error(`both schemas refer on, to ${base.$ref} and ${top.$ref}`)
+  // Stop on a rule the two schemas set differently, which a fold would otherwise settle for one of them
+  for (const [key, value] of Object.entries(top)) {
+    const ruled = key in base && !folded.has(key) && !annotations.has(key)
+    // Name the keyword and both values
+    if (ruled && JSON.stringify((base as any)[key]) !== JSON.stringify(value)) {
+      throw new Error(`both schemas set ${key}, to ${JSON.stringify((base as any)[key])} and ${JSON.stringify(value)}`)
+    }
+  }
+  const properties = { ...base.properties }
+  // Fold each property of the top schema over the one of the same name below it
+  for (const [name, prop] of Object.entries(top.properties ?? {})) {
+    properties[name] = name in properties ? overlay(properties[name], prop) : prop
+  }
+  // Keep to the keywords either schema has, so a bare reference stays one
   return {
-    ...resolved,
-    ...node,
-    properties: { ...resolved.properties, ...node.properties },
-    required: [...(resolved.required ?? []), ...(node.required ?? [])],
+    ...base,
+    ...top,
+    ...(base.properties || top.properties ? { properties } : {}),
+    ...(base.required || top.required ? { required: [...new Set([...(base.required ?? []), ...(top.required ?? [])])] } : {}),
+    ...(base.items && top.items ? { items: overlay(base.items, top.items) } : {}),
   }
 }
 
@@ -165,8 +202,15 @@ function place(ref: string): { heading: string; anchor: string } {
   return { heading: `${def.charAt(0).toUpperCase()}${def.slice(1)}`, anchor: anchor(`${def} definition`) }
 }
 
+// fixed gives the values a schema allows one by one, through its enum or its const
+const fixed = (node: Schema) => node.enum ?? (node.const !== undefined ? [node.const] : undefined)
+
+// bare tells whether a schema allows its fixed values alone, with no rule beyond its type and annotations
+const bare = (node: Schema) =>
+  fixed(node) !== undefined && Object.keys(node).every((key) => ["const", "enum", "type"].includes(key) || annotations.has(key))
+
 // type names the JSON type of a value, linking a named definition to its section and noting its reference in links
-function type(node: Schema, links: Set<string>): string {
+function type(node: Schema, file: string, links: Set<string>): string {
   // Describe an array by what it holds
   if (node.type === "array") {
     const ref = named(node.items)
@@ -175,46 +219,88 @@ function type(node: Schema, links: Set<string>): string {
       links.add(ref)
       return `array of [${definition(ref)}](#${place(ref).anchor})`
     }
-    return `array of ${type(node.items ?? {}, links)}`
+    return `array of ${type(merge(node.items ?? {}, file), file, links)}`
   }
-  return node.type ?? (node.enum ? typeof node.enum[0] : "")
+  // Name a value that matches one of several schemas by the values or the type of each of them
+  if (!node.type && node.anyOf) {
+    const names = node.anyOf.map((n) => merge(n, file)).flatMap((n) => fixed(n)?.map(code) ?? [type(n, file, links)])
+    return list([...new Set(names)], "or")
+  }
+  // Name a value of several types by every one of them
+  if (Array.isArray(node.type)) return list(node.type, "or")
+  const name = node.type ?? (node.enum ? typeof node.enum[0] : node.const !== undefined ? typeof node.const : "")
+  // Stop on a value whose type the page leaves unnamed
+  if (!name) throw new Error(`the schema value ${JSON.stringify(node)} names no type`)
+  return name
 }
 
 type Rules = { rows: string[][]; patterns: [string, string, string[]][] }
 
 // limits gathers what a value may be as table rows, and its patterns apart with the examples that match each, prefixed
 // for the values an array holds
-function limits(node: Schema, each = ""): Rules {
+function limits(node: Schema, file: string, each = ""): Rules {
   const s = (n: number) => (n > 1 ? "s" : "")
   const rows: [unknown, string, () => string][] = [
     [node.enum, "Values", () => `${each}${node.enum!.length > 1 ? "one of" : "only"} ${list(node.enum!.map(code), "or")}`],
+    [node.const !== undefined, "Values", () => `${each}only ${code(node.const)}`],
     [node.default !== undefined, "Default", () => code(JSON.stringify(node.default))],
     [node.minimum !== undefined && node.maximum !== undefined, "Range", () => `${each}${node.minimum} to ${node.maximum}`],
     [node.minLength, "Length", () => `${each}at least ${node.minLength} character${s(node.minLength!)}`],
     [node.minItems || node.uniqueItems, "Items", () => list([...(node.minItems ? [`at least ${node.minItems}`] : []), ...(node.uniqueItems ? ["unique"] : [])], "and")],
     [node.minProperties, "Properties", () => `at least ${node.minProperties}`],
   ]
-  const matches = [node, ...(node.anyOf ?? [])].filter((n) => n.pattern)
   const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+  const branches = node.anyOf ? alternatives(node.anyOf, file, each) : { rows: [], patterns: [] }
   const patterns: [string, string, string[]][] = [
-    ...matches.map((n, i): [string, string, string[]] => [label(`${each}${i ? "or matches" : "matches"}`), n.pattern!, (n.examples ?? []).map(String)]),
+    ...(node.pattern ? [[label(`${each}matches`), node.pattern, (node.examples ?? []).map(String)] as [string, string, string[]]] : []),
+    ...branches.patterns,
     ...(node.not?.pattern ? [[label(`${each}never matches`), node.not.pattern, (node["x-refused-examples"] ?? []).map(String)] as [string, string, string[]]] : []),
   ]
-  const own = { rows: rows.filter(([set]) => set).map(([, name, value]) => [name, value()]), patterns }
+  const own = { rows: [...rows.filter(([set]) => set).map(([, name, value]) => [name, value()]), ...branches.rows], patterns }
   // Carry on to the values an array holds
   if (node.type === "array" && node.items && !named(node.items)) {
-    const items = limits(node.items, "each ")
+    const items = limits(merge(node.items, file), file, "each ")
     return { rows: [...own.rows, ...items.rows], patterns: [...own.patterns, ...items.patterns] }
   }
   return own
 }
 
+// alternatives gathers the rules of the schemas a value may match, one of them enough: the values of the schemas that
+// allow fixed values alone on one row, then the rules of each other schema, its first rule led by "Or" once something
+// comes before it and the rest by "And"
+function alternatives(branches: Schema[], file: string, each: string): Rules {
+  const merged = branches.map((n) => merge(n, file))
+  const plain = merged.filter(bare)
+  const values = plain.flatMap((n) => fixed(n)!)
+  const others = merged.filter((n) => !bare(n))
+  const out: Rules = { rows: [], patterns: [] }
+  // List the fixed values first, pointing on to the other schemas where there are any
+  if (values.length) {
+    const words = others.length
+      ? `${list(values.map(code), "or")}, or a value as described below`
+      : `${values.length > 1 ? "one of" : "only"} ${list(values.map(code), "or")}`
+    out.rows.push(["Values", `${each}${words}`])
+  }
+  // Add the rules of every other schema as one more alternative
+  for (const branch of others) {
+    const { rows, patterns } = limits(branch, file, each)
+    const after = out.rows.length + out.patterns.length > 0
+    const lead = (name: string, i: number) => {
+      const word = i ? "And" : after ? "Or" : ""
+      return word ? `${word} ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name
+    }
+    out.rows.push(...rows.map(([name, value], i) => [lead(name, i), value]))
+    out.patterns.push(...patterns.map(([name, p, ex], i): [string, string, string[]] => [lead(name, rows.length + i), p, ex]))
+  }
+  return out
+}
+
 // facts writes the table of what a value is and may be, with extra rows after its limits, followed by every pattern
 // whole in a block of its own, named by what it asks of the value, after a block of the values it takes or, for a
 // pattern the value stays apart from, the values it refuses
-function facts(node: Schema, links: Set<string>, head: string[][] = [], tail: string[][] = []): string[] {
-  const { rows, patterns } = limits(node)
-  const lines = ["", table(["Name", "Value"], [["Type", type(node, links)], ...head, ...rows, ...tail])]
+function facts(node: Schema, file: string, links: Set<string>, head: string[][] = [], tail: string[][] = []): string[] {
+  const { rows, patterns } = limits(node, file)
+  const lines = ["", table(["Name", "Value"], [["Type", type(node, file, links)], ...head, ...rows, ...tail])]
   // Show each pattern beside its examples
   for (const [label, pattern, examples] of patterns) {
     const kind = `${label.toLowerCase().endsWith("never matches") ? "Refused example" : "Example"}${examples.length > 1 ? "s" : ""}`
@@ -245,6 +331,7 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
       text(prop.description),
       ...facts(
         prop,
+        file,
         links,
         required.has(name) ? [["Required", "yes"]] : [],
         [
@@ -256,7 +343,9 @@ function fields(object: Schema, file: string, links: Set<string>, path = ""): st
     // Open the object the property holds
     if (prop.type === "object") lines.push(...fields(prop, file, links, at))
     // Open the objects an array holds, unless they make a definition of their own
-    if (prop.type === "array" && prop.items?.type === "object" && !named(prop.items)) lines.push(...fields(prop.items, file, links, `${at}[]`))
+    if (prop.type === "array" && prop.items && !named(prop.items) && merge(prop.items, file).type === "object") {
+      lines.push(...fields(prop.items, file, links, `${at}[]`))
+    }
   }
   return lines
 }
@@ -275,7 +364,7 @@ export function section(file: string, heading: string, lead: string[] = []): str
     const { heading: title, anchor: id } = place(ref)
     const raw = rebase(found, at, file)
     const node = merge(raw, file)
-    const body = node.type === "object" ? fields(raw, file, links) : facts(node, links)
+    const body = node.type === "object" ? fields(raw, file, links) : facts(node, file, links)
     defs.set(ref, ["", `## ${title} [#${id}]`, "", text(node.description), ...body])
   }
   // Give every linked definition its own heading to link to, in the order of their names

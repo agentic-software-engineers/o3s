@@ -208,6 +208,27 @@
       ]
     }
   ],
+  "keys": [
+    {
+      "name": "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU",
+      "kind": "ssh",
+      "fingerprint": "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU",
+      "destinations": [
+        "other.remote.example"
+      ]
+    },
+    {
+      "name": "work",
+      "kind": "ssh",
+      "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY",
+      "destinations": [
+        "remote.example"
+      ],
+      "namespaces": [
+        "git"
+      ]
+    }
+  ],
   "resources": {
     "cpus": 2,
     "memory": "2GiB"

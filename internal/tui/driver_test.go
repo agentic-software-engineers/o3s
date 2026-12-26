@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -26,8 +27,8 @@ var (
 func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	t.Helper()
 	var ran [][]string
-	m := newModel(Config{
-		Home: func() menu.Home { return h },
+	m := appOn(t, Config{
+		Home: func(context.Context) menu.Home { return h },
 		Runner: InProcess{Run: func(args []string, _ io.Reader, out, _ io.Writer) (string, error) {
 			ran = append(ran, args)
 			_, err := fmt.Fprintln(out, strings.Join(append([]string{"ran"}, args...), " "))
@@ -36,6 +37,7 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 			ran = append(ran, c.(*inProcessCommand).args)
 			return func() tea.Msg { return fn(nil) }
 		}},
+		Tick: instantTick,
 	})
 	m.width, m.height = width, height
 	m, _ = settle(m, m.Init())
@@ -45,19 +47,27 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 // screen is what the app shows, stripped of colors, the wordmark and each line's padding at its end, so the masthead
 // reads as the version, the place and the trail.
 func screen(m model) []string {
-	lines := strings.Split(stripped(m.View().Content), "\n")
+	_, lines := drawnPage(m)
+	return lines
+}
+
+// drawnPage is the page the app shows and the lines the screen reads from it, drawn once, so every check of a screen
+// shares one drawing.
+func drawnPage(m model) (page, []string) {
+	p := m.page()
+	lines := strings.Split(stripped(m.frame().draw(p)), "\n")
 	// Trim the padding of every line
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(l, " ")
 	}
-	return besideWordmark(lines)
+	return p, besideWordmark(lines)
 }
 
 // drawn is a field as the frame draws it on a screen of the size, stripped of colors.
 func drawn(f field, width, height int) string {
 	fr := frame{width: width, height: height}
 	p := f.Head()
-	p.content, p.keys = []string{f.View(width, fr.room(p))}, f.Keys()
+	p.content, p.keys = []string{f.View(width, fr.room(p, f.Keys()))}, f.Keys()
 	return stripped(fr.draw(p))
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -402,6 +403,27 @@ func TestTheSchemaAgreesOnResources(t *testing.T) {
 			// Require the schema to take exactly the shapes the settings write
 			if (err == nil) != want {
 				t.Errorf("schema on %s = %v, want taken %v", resources, err, want)
+			}
+		})
+	}
+}
+
+// The schema takes a key's fingerprint exactly where o3s does.
+func TestTheSchemaAgreesOnFingerprints(t *testing.T) {
+	prints := maps.Clone(malformedFingerprints)
+	prints["a print as ssh-add lists it"] = fixture.Fingerprint
+	prints["another print"] = fixture.OtherFingerprint
+	// Hand every fingerprint to o3s and to the schema
+	for name, fp := range prints {
+		t.Run(name, func(t *testing.T) {
+			data, _ := json.Marshal(map[string]any{"hosts": []any{}, "stores": []any{}, "keys": []any{map[string]any{"name": fixture.Key, "kind": "ssh", "fingerprint": fp, "namespaces": []string{fixture.Namespace}}}})
+			_, o3sErr := config.Parse(data)
+
+			schemaErr := check(t, data)
+
+			// Require both to agree on the fingerprint
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
 			}
 		})
 	}

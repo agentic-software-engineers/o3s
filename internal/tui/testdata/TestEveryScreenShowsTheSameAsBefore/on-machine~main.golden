@@ -3,12 +3,12 @@
 home
 
 What do you want to do?
-❯ feature
-    tools in the cage
+❯ credential
+    secrets and keys the cage uses
+  feature
   firewall
   job
   project
-  secret
   update
 
 

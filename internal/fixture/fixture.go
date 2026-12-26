@@ -241,6 +241,26 @@ const (
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 )
 
+// The keys the cage's agent signs with, and where.
+const (
+	// Fingerprint is the SHA256 fingerprint of the key Key names.
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY"
+	// OtherFingerprint is the SHA256 fingerprint of a second key in the user's SSH agent.
+	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
+	// OtherKey is the name a second key is bound under.
+	OtherKey = "deploy"
+	// OtherSSHUser is a user apart from the one a key logs in as.
+	OtherSSHUser = "admin"
+	// UserDestination is a destination that names the user a key logs in as.
+	UserDestination = "git@remote.example"
+	// OtherSSHHost is a second host a key logs in to over SSH.
+	OtherSSHHost = "other.remote.example"
+	// SSHUser is the user a key logs in as.
+	SSHUser = "git"
+	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
+	OtherNamespace = "file"
+)
+
 // The rules a secret's binding carries.
 const (
 	// Method is a method a binding lets through.
@@ -345,6 +365,8 @@ const (
 	NestedStore = "registry.example.com/group/features"
 	// ShortStore is a store named without its registry's host, which the default registry serves.
 	ShortStore = "example/features"
+	// LongStore is a store whose registry's host runs wider than a narrow terminal leaves a column.
+	LongStore = "registry.with-a-rather-long-name.example.com/features"
 	// Feature is a feature that needs hosts, a secret and options.
 	Feature = "tool"
 	// OtherFeature is a plain second feature.
@@ -600,6 +622,14 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"FINGERPRINT":                Fingerprint,
+		"OTHER_FINGERPRINT":          OtherFingerprint,
+		"OTHER_KEY":                  OtherKey,
+		"USER_DESTINATION":           UserDestination,
+		"OTHER_SSH_USER":             OtherSSHUser,
+		"OTHER_SSH_HOST":             OtherSSHHost,
+		"SSH_USER":                   SSHUser,
+		"OTHER_NAMESPACE":            OtherNamespace,
 		"STAND_IN":                   StandIn,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
@@ -646,6 +676,7 @@ func Env() map[string]string {
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
 		"SHORT_STORE":                ShortStore,
+		"LONG_STORE":                 LongStore,
 		"FEATURE":                    Feature,
 		"OTHER_FEATURE":              OtherFeature,
 		"THIRD_FEATURE":              ThirdFeature,

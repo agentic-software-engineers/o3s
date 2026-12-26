@@ -30,6 +30,8 @@ func short(e Event) string {
 	case classAuthorize:
 		a := e.Unmapped.Approval
 		return "AUTHZ:ASSIGN " + verdict(e) + " " + e.Privileges[0] + " for " + a.For + " [approval:" + e.Session.UID + "]"
+	case classAuthenticate:
+		return signed(e)
 	case classLifecycle:
 		return "LIFECYCLE:" + lifecycleActivities[e.ActivityID] + " " + e.Application.Name + " " + e.Application.Version
 	}

@@ -1,0 +1,38 @@
+# Piped, the keys list with their destinations and namespaces, their agent unknown while the host process is down
+exec o3s key
+cmp stdout want.txt
+! stderr .
+
+# --json hands the keys to a script
+exec o3s key --json
+stdout '"name": "work"'
+stdout '"kind": "ssh"'
+stdout '"kind": "age"'
+stdout '"destinations": \['
+stdout '"agent": "unknown"'
+stdout '"windows": \[\]'
+
+# An age key takes neither a window nor a host or namespace, which bind SSH keys alone
+! exec o3s key open $AGE_KEY --sign $NAMESPACE
+stderr $AGE_KEY' is an age key, and windows open for SSH keys alone'
+! exec o3s key add $AGE_KEY --host $SSH_HOST
+stderr $AGE_KEY' is an age key, and --host and --sign bind SSH keys alone'
+
+# A word the keys take no action by is a usage error
+! exec o3s key nosuch
+stderr 'unknown command "nosuch" for "o3s key"'
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [],
+  "keys": [
+    {"name": "example-age", "kind": "age"},
+    {"name": "work", "kind": "ssh", "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY", "destinations": ["remote.example"], "namespaces": ["git"]}
+  ]
+}
+-- want.txt --
+NAME         KIND  AGENT    DESTINATIONS    NAMESPACES  OPEN
+example-age  age   unknown  none            none        none
+work         ssh   unknown  remote.example  git         none

@@ -19,7 +19,7 @@ type page struct {
 }
 
 // frame is the one layout every screen draws through, top to bottom: the header, the title, the description, the
-// content and choices, and the key hints on the terminal's last line.
+// content and choices, and the key hints on the terminal's last lines.
 type frame struct {
 	width, height int
 	// dark marks a dark background, which the wordmark draws for.
@@ -32,11 +32,12 @@ type frame struct {
 const (
 	// headerGap sets the header apart from the title.
 	headerGap = 1
-	// hintLines are the gap above the key hints and the line they take.
-	hintLines = 2
+	// hintGap sets the key hints apart from the content above them.
+	hintGap = 1
 )
 
-// draw draws the page in the frame, the key hints pinned to the terminal's last line where its height is known.
+// draw draws the page in the frame, the key hints pinned to the terminal's last lines where its height is known, and
+// the content in the room above them, so the screen keeps to the terminal's height.
 func (f frame) draw(p page) string {
 	lines := strings.Split(screenTop(f.width, f.height, f.dark, f.version, f.place, f.trail), "\n")
 	lines = append(lines, make([]string, headerGap)...)
@@ -45,9 +46,16 @@ func (f frame) draw(p page) string {
 	if len(p.content) > 0 {
 		lines = append(lines, strings.Split(strings.Join(p.content, "\n"), "\n")...)
 	}
-	last := max(f.height, len(lines)+hintLines) - 1
-	lines = append(lines, make([]string, last-len(lines))...)
-	return strings.Join(append(lines, footer(f.width, f.dark, p.keys)), "\n")
+	hints := footer(f.width, f.dark, p.keys)
+	taken := strings.Count(hints, "\n") + 1
+	first := len(lines) + hintGap
+	// Pin the hints to the terminal's last lines where its height is known, the content cut to the room above them
+	if f.height > 0 {
+		first = max(f.height-taken, 0)
+		lines = lines[:min(len(lines), max(first-hintGap, 0))]
+	}
+	lines = append(lines, make([]string, first-len(lines))...)
+	return strings.Join(append(lines, hints), "\n")
 }
 
 // heading draws the title with the tabs beside it, the description broken to the width, and the gap that sets a
@@ -69,9 +77,11 @@ func (f frame) heading(p page) []string {
 	return lines
 }
 
-// room is how many lines of content the frame leaves a page below its heading and above the key hints.
-func (f frame) room(p page) int {
-	return f.height - topLines(f.width, f.height) - headerGap - len(f.heading(p)) - hintLines
+// room is how many lines of content the frame leaves a page below its heading and above the hints of the keys given,
+// which break onto as many lines as the width needs.
+func (f frame) room(heading page, keys []key.Binding) int {
+	hints := strings.Count(footer(f.width, f.dark, keys), "\n") + 1
+	return f.height - topLines(f.width, f.height) - headerGap - len(f.heading(heading)) - hintGap - hints
 }
 
 // tabBar draws a view's tabs beside its title, the one in view lit.
