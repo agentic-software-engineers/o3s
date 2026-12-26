@@ -108,6 +108,7 @@ func jobAddDialog(a Answers) (Question, bool) {
 		rows = append(rows,
 			Row{Label: "Policy", Value: policySummary(j), State: status.Valid, Edit: "policy"},
 			Row{Label: "Hosts", Value: listed(jobHostTexts(j.Hosts), ", ")},
+			Row{Label: "Providers from", Value: listed(j.Providers, ", ")},
 			Row{Label: "Returns", Value: listed(j.Returns, ", ")},
 		)
 	} else {
@@ -184,8 +185,8 @@ func jobPlan(a Answers) []Command {
 	return []Command{{Args: []string{"job", "rm", picked[0], "--yes"}}}
 }
 
-// jobFacts sum a job's policy up in a few lines: what it runs from where, the hosts it reaches, the credentials it
-// uses, what it hands back and how it is bounded.
+// jobFacts sum a job's policy up in a few lines: what it runs from where, the hosts it reaches, the hosts its providers
+// come from, the credentials it uses, what it hands back and how it is bounded.
 func jobFacts(j config.Job) []Fact {
 	l := j.Limits
 	cpus := fmt.Sprintf("%d CPUs", l.CPUs)
@@ -196,6 +197,7 @@ func jobFacts(j config.Job) []Fact {
 	return []Fact{
 		{Label: "Runs", Value: policySummary(j)},
 		{Label: "Hosts", Value: listed(jobHostTexts(j.Hosts), ", ")},
+		{Label: "Providers from", Value: listed(j.Providers, ", ")},
 		{Label: "Credentials", Value: listed(credentialTexts(j), " · ")},
 		{Label: "Returns", Value: listed(j.Returns, ", ")},
 		{Label: "Limits", Value: fmt.Sprintf("%s · %s · %s · %d processes", l.Time, cpus, l.Memory, l.PIDs)},

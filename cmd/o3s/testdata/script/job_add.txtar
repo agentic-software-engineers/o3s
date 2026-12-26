@@ -30,10 +30,10 @@ stderr 'unknown field "image"'
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
 -- policy.json --
-{"from": "main", "approve": ["policy", "plan"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "apply": ["tool init", "tool apply deploy/example.plan"], "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}, "secrets": [{"name": "EXAMPLE_TOKEN", "host": "api.example.com", "inject": ["header:Authorization"], "methods": ["GET"], "phases": ["plan"]}], "hosts": [{"name": "api.example.com", "ports": [443]}], "returns": ["deploy/state.enc.json", "log"]}
+{"project": "example.com/example/app", "from": "main", "approve": ["policy", "plan"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "apply": ["tool init", "tool apply deploy/example.plan"], "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}, "secrets": [{"name": "EXAMPLE_TOKEN", "host": "api.example.com", "inject": ["header:Authorization"], "methods": ["GET"], "phases": ["plan"]}], "hosts": [{"name": "api.example.com", "ports": [443]}], "returns": ["deploy/state.enc.json", "log"]}
 -- named.json --
-{"name": "plan-example", "from": "pull-request", "approve": ["policy"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}}
+{"name": "plan-example", "project": "example.com/example/app", "from": "pull-request", "approve": ["policy"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}}
 -- broken.json --
-{"from": "main", "approve": ["policy"], "plan": ["tool init"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 0}}
+{"project": "example.com/example/app", "from": "main", "approve": ["policy"], "plan": ["tool init"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 0}}
 -- unknown.json --
-{"image": "ubuntu", "from": "pull-request", "approve": ["policy"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}}
+{"image": "ubuntu", "project": "example.com/example/app", "from": "pull-request", "approve": ["policy"], "features": ["tool"], "plan": ["tool init", "tool plan -out=deploy/example.plan"], "planFile": "deploy/example.plan", "limits": {"time": "10m", "cpus": 2, "memory": "1GiB", "pids": 256}}
