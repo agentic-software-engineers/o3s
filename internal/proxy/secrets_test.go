@@ -39,13 +39,15 @@ type received struct {
 	Body   string
 }
 
-// recording starts a TLS test server that hands every request it reads to the test, and answers with the handler.
+// recording starts a TLS test server that hands every request it reads to the test, and answers with the handler,
+// which reads the body as it came.
 func recording(t *testing.T, answer http.HandlerFunc) (*httptest.Server, <-chan received) {
 	t.Helper()
 	got := make(chan received, 8)
 	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		got <- received{Header: r.Header.Clone(), Query: r.URL.RawQuery, Body: string(b)}
+		r.Body = io.NopCloser(bytes.NewReader(b))
 		answer(w, r)
 	}))
 	s.EnableHTTP2 = true

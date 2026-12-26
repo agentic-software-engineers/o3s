@@ -337,6 +337,15 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # compare go.mod and go.sum with what tidy writes, which weighs every system and build tag at once, and show each
+      # difference
+      - name: Check that the module is tidy
+        run: |
+          go mod tidy -diff || {
+            echo "::error::go.mod or go.sum differs from what go mod tidy writes, run go mod tidy"
+            exit 1
+          }
+
       # offer the tests vsock to this machine itself, open to the runner user
       - name: Set up vsock
         run: |

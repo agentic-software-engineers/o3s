@@ -186,6 +186,7 @@ func TestTheSchemaTurnsAwayUnknownKeys(t *testing.T) {
 		"top level": `{"stores": [], "hosts": [], "extra": true}`,
 		"host":      fmt.Sprintf(`{"stores": [], "hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}, "extra": true}]}`, fixture.Host, fixture.Port),
 		"store":     fmt.Sprintf(`{"stores": [{"id": %[1]q, "extra": true}], "hosts": []}`, fixture.Store),
+		"sign-in":   fmt.Sprintf(`{"stores": [], "hosts": [], "oauth": [{"name": %[1]q, "token": %[2]q, "neededBy": ["user"], "extra": true}]}`, fixture.SignIn, fixture.TokenEndpoint),
 	}
 	// Check every place an unknown key can hide
 	for name, data := range files {
@@ -371,6 +372,49 @@ func TestTheSchemaAgreesOnTheOCSFSwitch(t *testing.T) {
 			schemaErr := check(t, data)
 
 			// Require both to agree on the value
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
+// The schema takes a sign-in in exactly the shapes o3s loads, and turns away every other.
+func TestTheSchemaAgreesOnSignIns(t *testing.T) {
+	entries := map[string]string{
+		"a sign-in":             fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"lowercase name":        fmt.Sprintf(`{"name": "example_signin", "token": %q, "neededBy": [%q]}`, fixture.TokenEndpoint, fixture.Feature),
+		"plain HTTP":            fmt.Sprintf(`{"name": %q, "token": "http://%s%s", "neededBy": [%q]}`, fixture.SignIn, fixture.Host, fixture.EndpointPath, fixture.Feature),
+		"token with a query":    fmt.Sprintf(`{"name": %q, "token": "%s?grant=code", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"without who needs it":  fmt.Sprintf(`{"name": %q, "token": %q}`, fixture.SignIn, fixture.TokenEndpoint),
+		"nobody needs it":       fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": []}`, fixture.SignIn, fixture.TokenEndpoint),
+		"with a description":    fmt.Sprintf(`{"name": %q, "token": %q, "neededBy": [%q], "description": "Sign-in"}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"without a token":       fmt.Sprintf(`{"name": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.Feature),
+		"token on its own port": fmt.Sprintf(`{"name": %q, "token": "https://%s:8443%s", "neededBy": [%q]}`, fixture.SignIn, fixture.Host, fixture.EndpointPath, fixture.Feature),
+		"verified":              fmt.Sprintf(`{"name": %q, "token": %q, "standins": false, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"passing through":       fmt.Sprintf(`{"name": %q, "token": %q, "passthrough": true, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"stand-ins as text":     fmt.Sprintf(`{"name": %q, "token": %q, "standins": "no", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"passthrough as text":   fmt.Sprintf(`{"name": %q, "token": %q, "passthrough": "yes", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Feature),
+		"revoked":               fmt.Sprintf(`{"name": %q, "token": %q, "revoke": %q, "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.Feature),
+		"minting a key":         fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.Feature),
+		"key over plain HTTP":   fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": "http://%s%s", "field": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.Host, fixture.KeyPath, fixture.KeyField, fixture.Feature),
+		"key in a nested field": fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": "data.raw_key"}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.Feature),
+		"key without a field":   fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.Feature),
+		"key with another key":  fmt.Sprintf(`{"name": %q, "token": %q, "keys": [{"url": %q, "field": %q, "extra": true}], "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.Feature),
+		"revoked with a query":  fmt.Sprintf(`{"name": %q, "token": %q, "revoke": "%s?token=x", "neededBy": [%q]}`, fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.Feature),
+	}
+	// Hand every sign-in to o3s and to the schema
+	for name, entry := range entries {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			host := fmt.Sprintf(`{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "neededBy": {"run": ["user"]}}`, fixture.Host, fixture.Port, fixture.SignIn, fixture.HeaderSite)
+			data := []byte(`{"stores": [], "hosts": [` + host + `], "oauth": [` + entry + `]}`)
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
+
+			schemaErr := check(t, data)
+
+			// Require both to agree on the sign-in
 			if (o3sErr == nil) != (schemaErr == nil) {
 				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
 			}
