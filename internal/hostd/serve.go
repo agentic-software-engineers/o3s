@@ -90,6 +90,11 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	if err != nil {
 		return err
 	}
+	key, err := host.MarkerKey(p.MarkerKey())
+	// Hand back a key that fails to read or to appear, which every secret's marker derives from
+	if err != nil {
+		return err
+	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	ctx, stop := context.WithCancel(ctx)
@@ -102,7 +107,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	signer := sshagent.New(ctx, sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})
 	controls := Controls{Stop: stop, Approvals: queue, Keys: &keys}
 	// List the secrets that hold a value beside the allowlist before the cage's sockets listen, and keep it current
-	list := listFilled(p.Home, secretsFile, o.Log)
+	list := listFilled(p.Home, secretsFile, key, o.Log)
 	wg.Go(func() { list.run(ctx) })
 	// Push the home's files into its VM on every change and when asked, where the options ask for it
 	if o.Push != nil {
@@ -120,7 +125,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		served <- service.Serve(ctx, service.Options{
 			Live:      live,
 			CA:        host.CAFile(paths.Proxy()),
-			Marker:    host.Marker(p.Home),
+			MarkerKey: key,
 			Transport: t,
 			Build:     build,
 			Log:       o.Log,

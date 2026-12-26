@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
@@ -39,7 +40,7 @@ func hashOf(token string) string {
 // probe runs the probe in the cage of the home's test in a mode against a URL and hands back what it printed.
 func probe(t *testing.T, mode, target string) (string, error) {
 	t.Helper()
-	out, err := stacktest.Exec(t, "cage", stacktest.ProbePath, "-ca", stacktest.ProbeCA, mode, target)
+	out, err := stacktest.Exec(t, "cage", stacktest.ProbePath, "-ca", stacktest.ProbeCA, "-secret", fixture.Secret, mode, target)
 	return strings.TrimSpace(out), err
 }
 
@@ -75,10 +76,18 @@ func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
 	stacktest.AProbeIn(t, "cage", caPEM)
 	// Keep the test that holds the home, which every subtest's probe runs in
 	home := t
-	marker, err := stacktest.Exec(t, "cage", "printenv", "O3S_MARKER")
-	// Stop when the cage's marker stays unread
-	if err != nil || strings.TrimSpace(marker) == "" {
-		t.Fatalf("Setup: the cage's marker = %q, %v", marker, err)
+	list, err := stacktest.Exec(t, "cage", "cat", broker.FilledFile)
+	var marker string
+	// Take the marker on the secret's own line
+	for line := range strings.Lines(list) {
+		// Keep the marker the secret's line names
+		if m, ok := strings.CutPrefix(strings.TrimSpace(line), fixture.Secret+"="); ok {
+			marker = m
+		}
+	}
+	// Stop when the secret's marker stays unread
+	if err != nil || marker == "" {
+		t.Fatalf("Setup: the cage's list = %q, %v, want the marker of %s", list, err, fixture.Secret)
 	}
 
 	t.Run("swaps the secret in for its own host", func(t *testing.T) {

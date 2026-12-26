@@ -117,13 +117,13 @@ func TestProxyRefusesDatagramsToAHostWithASecret(t *testing.T) {
 	u.routeTo(fixture.Host, fixture.Port, echoing(t))
 	logger := slog.New(slog.DiscardHandler)
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{datagrams(fixture.Port)}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		Log:      logger,
-		Audit:    audit.New(audit.Options{Log: logger}).In(config.Run),
-		CA:       &ca,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{datagrams(fixture.Port)}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		Log:       logger,
+		Audit:     audit.New(audit.Options{Log: logger}).In(config.Run),
+		CA:        &ca,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(rule string) []proxy.Secret {
 			// Bind the secret to the listed host alone
 			if rule != fixture.Host {

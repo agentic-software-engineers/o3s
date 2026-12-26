@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// Git answers one action of the git credential protocol: a get for a host whose binding names git with the marker as
-// the password, every other get with no values, and every other action with silence, as the protocol lets a helper
-// ignore it.
+// Git answers one action of the git credential protocol: a get for a host whose binding names git with the marker of
+// the bound secret as the password, every other get with no values, and every other action with silence, as the
+// protocol lets a helper ignore it.
 func (b Broker) Git(action string, in io.Reader, out io.Writer) error {
 	attrs := readGitAttributes(in)
 	// Answer a get alone, leaving a store, an erase and any later action as they came
@@ -17,7 +17,7 @@ func (b Broker) Git(action string, in io.Reader, out io.Writer) error {
 		return nil
 	}
 	host, port := hostPort(attrs["host"], impliedPort(attrs["protocol"]))
-	user, ok := b.username(Git, host, port)
+	c, ok := b.answer(Git, host, port)
 	// Answer no values for a host the helper serves none of
 	if host == "" || port == 0 || !ok {
 		return nil
@@ -25,11 +25,11 @@ func (b Broker) Git(action string, in io.Reader, out io.Writer) error {
 	// Name the username where the request lacks one, keeping one the request names
 	if attrs["username"] == "" {
 		// Hand back an answer that fails to write
-		if _, err := fmt.Fprintf(out, "username=%s\n", user); err != nil {
+		if _, err := fmt.Fprintf(out, "username=%s\n", c.username); err != nil {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(out, "password=%s\n", b.marker)
+	_, err := fmt.Fprintf(out, "password=%s\n", c.marker)
 	return err
 }
 

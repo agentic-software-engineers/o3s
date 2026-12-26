@@ -29,7 +29,7 @@ func sumsOf(t *testing.T, dir string) string {
 }
 
 // cageEnv are the values a start writes for compose, the ones a cage takes at create time.
-var cageEnv = "O3S_STACK=" + fixture.HomeName + "\nO3S_RUNTIME=runc\nO3S_CPUS=" + strconv.Itoa(fixture.CageCPUs) + "\nO3S_MARKER=" + fixture.Marker + "\n"
+var cageEnv = "O3S_STACK=" + fixture.HomeName + "\nO3S_RUNTIME=runc\nO3S_CPUS=" + strconv.Itoa(fixture.CageCPUs) + "\n"
 
 // edited adds a line to a file of a home's stack, by its path inside the stack folder.
 func edited(t *testing.T, dir, path string) {
@@ -181,7 +181,7 @@ func TestDigestMovesWithTheValuesAlone(t *testing.T) {
 		moves     bool
 	}{
 		{"the same values", string(sums), cageEnv, false},
-		{"the values in another order", string(sums), "O3S_MARKER=" + fixture.Marker + "\nO3S_CPUS=" + strconv.Itoa(fixture.CageCPUs) + "\nO3S_RUNTIME=runc\nO3S_STACK=" + fixture.HomeName + "\n", false},
+		{"the values in another order", string(sums), "O3S_CPUS=" + strconv.Itoa(fixture.CageCPUs) + "\nO3S_RUNTIME=runc\nO3S_STACK=" + fixture.HomeName + "\n", false},
 		{"the digest's own line", string(sums), "O3S_STACK_DIGEST=" + fixture.StackDigest + "\n" + cageEnv, false},
 		{"another runtime", string(sums), strings.Replace(cageEnv, "O3S_RUNTIME=runc", "O3S_RUNTIME=sysbox-runc", 1), true},
 		{"another limit", string(sums), strings.Replace(cageEnv, "O3S_CPUS="+strconv.Itoa(fixture.CageCPUs), "O3S_CPUS=0", 1), true},

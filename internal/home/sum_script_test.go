@@ -64,7 +64,7 @@ func TestCheckStackPassesTheStackTheCageWasMadeFrom(t *testing.T) {
 // A cage starts on the values it was made from in another order.
 func TestCheckStackPassesTheValuesInAnotherOrder(t *testing.T) {
 	dir, digest := aStampedHome(t)
-	valuesFor(t, dir, "O3S_STACK_DIGEST="+digest+"\nO3S_MARKER="+fixture.Marker+"\nO3S_CPUS="+strconv.Itoa(fixture.CageCPUs)+"\nO3S_RUNTIME=runc\nO3S_STACK="+fixture.HomeName+"\n")
+	valuesFor(t, dir, "O3S_STACK_DIGEST="+digest+"\nO3S_CPUS="+strconv.Itoa(fixture.CageCPUs)+"\nO3S_RUNTIME=runc\nO3S_STACK="+fixture.HomeName+"\n")
 
 	out, err := checkStack(t, dir, digest)
 

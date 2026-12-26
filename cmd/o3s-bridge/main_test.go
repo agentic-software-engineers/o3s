@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // An empty or unknown command line, or a command with the wrong arguments, is turned away with the usage.
@@ -76,15 +77,20 @@ func TestServeKeepsTheCredentialsFromItsStart(t *testing.T) {
 		t.Fatalf("Setup: write the allowlist = %v", err)
 	}
 	t.Setenv(broker.ConfigVariable, config)
-	t.Setenv(broker.MarkerVariable, fixture.Marker)
+	filled := filepath.Join(dir, secrets.FilledFile)
+	// Stop when the list of filled secrets stays unwritten
+	if err := os.WriteFile(filled, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"), 0o600); err != nil {
+		t.Fatalf("Setup: write the list = %v", err)
+	}
+	t.Setenv(broker.FilledVariable, filled)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
 	_ = run(ctx, []string{"serve", "-sockets", filepath.Join(dir, "absent"), "-credentials", credentials}, strings.NewReader(""), io.Discard, io.Discard)
 
 	got, err := os.ReadFile(filepath.Join(credentials, broker.NpmrcFile))
-	// Require npm's file with the bound registry
-	if err != nil || !strings.Contains(string(got), fixture.Host) {
-		t.Errorf("npmrc = %q, %v, want %s in it", got, err, fixture.Host)
+	// Require npm's file with the bound registry and its secret's marker
+	if err != nil || !strings.Contains(string(got), fixture.Host) || !strings.Contains(string(got), fixture.SecretMarker) {
+		t.Errorf("npmrc = %q, %v, want %s with %s in it", got, err, fixture.Host, fixture.SecretMarker)
 	}
 }

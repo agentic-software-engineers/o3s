@@ -17,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vm/vmtest"
@@ -25,15 +26,16 @@ import (
 // guestO3s is where the test puts this o3s inside the VM, in place of the one the image installs.
 const guestO3s = "/tmp/o3s"
 
-// aHostHome lays out a home on the host with its marker, and the proxy's CA beside it, and hands back the home's folder
-// and the certificate's path.
+// aHostHome lays out a home on the host with its list of filled secrets, and the proxy's CA beside it, and hands back
+// the home's folder and the certificate's path.
 func aHostHome(t *testing.T) (string, string) {
 	t.Helper()
 	dir, proxy := t.TempDir(), t.TempDir()
 	_, initErr := home.Init(dir)
+	listErr := os.WriteFile(filepath.Join(dir, secrets.FilledFile), []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"), 0o600)
 	_, caErr := host.CA(proxy)
-	// Stop when the home, its marker or the CA fail to appear
-	if err := errors.Join(initErr, host.Mark(dir), caErr); err != nil {
+	// Stop when the home, its list or the CA fail to appear
+	if err := errors.Join(initErr, listErr, caErr); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	return dir, host.CertFile(proxy)
@@ -66,7 +68,7 @@ func inTheGuest(t *testing.T, p string) string {
 }
 
 // A home's files reach its VM through the driver's shell, which holds the contract its fake keeps: the home's folder,
-// the proxy's certificate and the marker land where the VM's stack reads them, the VM records the home as one its host
+// the proxy's certificate and the list of filled secrets land where the VM's stack reads them, the VM records the home as one its host
 // owns, and a change on the host reaches the VM on the next push.
 func TestAHomesFilesReachItsVM(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
@@ -100,15 +102,15 @@ func TestAHomesFilesReachItsVM(t *testing.T) {
 		crt, _ := os.ReadFile(cert)
 		got, gotErr := guest(t, d, name, "cat", homeFolder+"/o3s.json")
 		gotCert, certErr := guest(t, d, name, "cat", guestCert)
-		marker, markerErr := guest(t, d, name, "grep", "^O3S_MARKER=", path.Join(homeFolder, host.EnvName))
+		list, listErr := guest(t, d, name, "cat", path.Join(homeFolder, secrets.FilledFile))
 		record, recordErr := guest(t, d, name, "cat", guestRecord)
 		// Require the home's settings and the certificate in the VM
 		if err != nil || gotErr != nil || got != string(settings) || certErr != nil || gotCert != string(crt) {
 			t.Errorf("Push() = %v, o3s.json in the VM = %q, %v, ca.crt %v, want the host's", err, got, gotErr, certErr)
 		}
-		// Require the host's marker alone among the values
-		if markerErr != nil || strings.TrimSpace(marker) != "O3S_MARKER="+host.Marker(dir) {
-			t.Errorf("marker in the VM = %q, %v, want %s", marker, markerErr, host.Marker(dir))
+		// Require the host's list of filled secrets with each secret's marker
+		if want := fixture.Secret + "=" + fixture.SecretMarker + "\n"; listErr != nil || list != want {
+			t.Errorf("list in the VM = %q, %v, want %q", list, listErr, want)
 		}
 		// Require the home recorded as one its host owns
 		if recordErr != nil || !strings.Contains(record, `"guest": true`) {

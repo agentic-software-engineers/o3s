@@ -248,18 +248,19 @@ func TestFilledListsTheNamesThatHoldAValue(t *testing.T) {
 	}
 }
 
-// The list beside a home's allowlist names every bound secret that holds a value, one per line, and none of the
-// values.
-func TestWriteFilledNamesTheSecretsWithoutTheirValues(t *testing.T) {
-	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=%s\n%s=\n", fixture.Secret, fixture.SecretValue, fixture.NewSecret)))
+// The list beside a home's allowlist pairs every bound secret that holds a value with its own marker, one per line,
+// and holds none of the values.
+func TestWriteFilledPairsEachSecretWithItsOwnMarker(t *testing.T) {
+	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=%s\n%s=%s\n%s=\n", fixture.Secret, fixture.SecretValue, fixture.OtherSecret, fixture.SecretValue, fixture.NewSecret)))
 	home := t.TempDir()
 
-	err := secrets.WriteFilled(home, s, []string{fixture.Secret, fixture.NewSecret})
+	err := secrets.WriteFilled(home, s, []string{fixture.Secret, fixture.OtherSecret, fixture.NewSecret}, fixture.MarkerKey)
 
 	data, _ := os.ReadFile(filepath.Join(home, secrets.FilledFile))
-	// Require the name that holds a value alone, without its value
-	if err != nil || string(data) != fixture.Secret+"\n" {
-		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, fixture.Secret+"\n")
+	want := fixture.Secret + "=" + fixture.SecretMarker + "\n" + fixture.OtherSecret + "=" + fixture.OtherSecretMarker + "\n"
+	// Require each name that holds a value beside its own marker, without its value
+	if err != nil || string(data) != want {
+		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, want)
 	}
 }
 
@@ -269,12 +270,28 @@ func TestWriteFilledLeavesOutTheSecretsTheHomeLeavesUnbound(t *testing.T) {
 	s := load(t, aSecretsFile(t, header+fmt.Sprintf("%s=%s\n%s=%s\n", fixture.Secret, fixture.SecretValue, fixture.OtherSecret, fixture.SecretValue)))
 	home := t.TempDir()
 
-	err := secrets.WriteFilled(home, s, []string{fixture.Secret})
+	err := secrets.WriteFilled(home, s, []string{fixture.Secret}, fixture.MarkerKey)
 
 	data, _ := os.ReadFile(filepath.Join(home, secrets.FilledFile))
 	// Require the bound name alone
-	if err != nil || string(data) != fixture.Secret+"\n" {
-		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, fixture.Secret+"\n")
+	if want := fixture.Secret + "=" + fixture.SecretMarker + "\n"; err != nil || string(data) != want {
+		t.Errorf("WriteFilled = %v, file %q, want %q", err, data, want)
+	}
+}
+
+// The list reads back as each secret's marker by its name, a line outside the list's form left out.
+func TestReadFilledHandsBackEachSecretsMarker(t *testing.T) {
+	path := filepath.Join(t.TempDir(), secrets.FilledFile)
+	// Stop when the list stays unwritten
+	if err := os.WriteFile(path, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"+fixture.NewSecret+"\n"+fixture.OtherSecret+"="+fixture.OtherSecretMarker+"\n"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got, err := secrets.ReadFilled(path)
+
+	// Require each marker by its secret's name
+	if diff := cmp.Diff(map[string]string{fixture.Secret: fixture.SecretMarker, fixture.OtherSecret: fixture.OtherSecretMarker}, got); err != nil || diff != "" {
+		t.Errorf("ReadFilled = %v (-want +got):\n%s", err, diff)
 	}
 }
 
@@ -283,11 +300,11 @@ func TestWriteFilledEmptiesTheListOnceNoSecretHoldsAValue(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, secrets.FilledFile)
 	// Stop when the earlier list stays unwritten
-	if err := os.WriteFile(path, []byte(fixture.Secret+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	err := secrets.WriteFilled(home, secrets.Store{}, []string{fixture.Secret})
+	err := secrets.WriteFilled(home, secrets.Store{}, []string{fixture.Secret}, fixture.MarkerKey)
 
 	data, readErr := os.ReadFile(path)
 	// Require an empty list in place

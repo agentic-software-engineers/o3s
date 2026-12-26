@@ -143,14 +143,14 @@ func signingIn(t *testing.T, setup signInSetup) signedIn {
 	}
 	binding := proxy.Secret{Name: fixture.SignIn, SignIn: true, Passthrough: setup.passthrough, Sites: []string{proxy.Header + ":Authorization"}, Methods: setup.methods}
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		Log:      logger,
-		Audit:    rec.In(config.Run),
-		CA:       &ca,
-		Roots:    upstreamRoots,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		Log:       logger,
+		Audit:     rec.In(config.Run),
+		CA:        &ca,
+		Roots:     upstreamRoots,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(string) []proxy.Secret {
 			// Leave the sign-in unbound where the test asks
 			if setup.unbound {
@@ -305,8 +305,9 @@ func TestProxyTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 		standIn func(s signedIn) string
 		names   string
 	}{
-		"unknown":           {signInSetup{life: 3600}, func(signedIn) string { return fixture.StandIn }, fixture.Host},
-		"from another home": {signInSetup{life: 3600}, func(signedIn) string { other, _ := standin.Shaped(fixture.SignedToken); return other }, fixture.Host},
+		"unknown":                 {signInSetup{life: 3600}, func(signedIn) string { return fixture.StandIn }, fixture.Host},
+		"another secret's marker": {signInSetup{life: 3600}, func(signedIn) string { return fixture.SecretMarker }, fixture.Host},
+		"from another home":       {signInSetup{life: 3600}, func(signedIn) string { other, _ := standin.Shaped(fixture.SignedToken); return other }, fixture.Host},
 		"ended": {signInSetup{life: 60}, func(s signedIn) string {
 			s.auth.reject.Store(true)
 			return s.signIn(t)["access_token"].(string)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
 // carriage is what the bindings of a host make of one request: the secrets it carries with the sites they went to and
@@ -17,10 +18,9 @@ type carriage struct {
 	secret string
 	// sites are where the secrets went, cert where one goes as the client certificate.
 	sites []string
-	// value is the first secret a site of the request carried, which buys the tokens its answer hands back. A client
-	// certificate owns none.
-	value string
-	// buys reports whether a site of the request carried a secret, so its answer's tokens stay under value.
+	// bought is what the first secret a site of the request carried buys with its answer.
+	bought purchase
+	// buys reports whether the answer may hand back tokens the secret bought.
 	buys bool
 	// refused names the rule that turns the request away, empty where none does.
 	refused string
@@ -34,6 +34,7 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	var c carriage
 	var forbidden []Secret
 	var names []string
+	decided := false
 	// Swap in each secret its binding allows, in the order the host binds them
 	for _, sec := range secs {
 		// Leave a sign-in to its own swap, as its stand-ins go in its headers alone
@@ -56,9 +57,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if err != nil {
 			return carriage{}, err
 		}
-		// Let the first secret a site of the request carried own the tokens its answer hands back
-		if len(sites) > 0 && !c.buys {
-			c.value, c.buys = sec.Value, true
+		// Let the first secret a site of the request carried decide what its answer buys
+		if len(sites) > 0 && !decided {
+			decided = true
+			c.bought, c.buys = purchaseOf(sec, r)
 		}
 		// Name the client certificate on every request it goes with
 		if cert {
@@ -82,10 +84,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	return c, nil
 }
 
-// swapIn puts a secret where the marker stands in its sites, and each token the entry holds for it where its
+// swapIn puts a secret where its own marker stands in its sites, and each token the entry holds for it where its
 // stand-in stands, and hands back the sites they went to, each once.
 func (p *Proxy) swapIn(r *http.Request, entry string, sec Secret) ([]string, error) {
-	sites, err := swap(r, sec.Sites, []string{p.marker, sec.Value})
+	sites, err := swap(r, sec.Sites, []string{p.markerOf(sec), sec.Value})
 	// Hand back a request too large to carry the secret
 	if err != nil {
 		return nil, err
@@ -101,13 +103,23 @@ func (p *Proxy) swapIn(r *http.Request, entry string, sec Secret) ([]string, err
 	return sites, err
 }
 
-// markersOf lists what stands in for a secret in a request: the marker, and the stand-in of each token the entry holds
-// for it.
+// markerOf hands back the marker the cage sends in place of a secret, derived from the home's key and the secret's name,
+// and empty while the proxy holds no key.
+func (p *Proxy) markerOf(sec Secret) string {
+	// Leave the marker empty until the proxy holds the home's key
+	if p.markerKey == "" {
+		return ""
+	}
+	return standin.Marker(p.markerKey, sec.Name)
+}
+
+// markersOf lists what stands in for a secret in a request: its own marker, and the stand-in of each token the entry
+// holds for it.
 func (p *Proxy) markersOf(entry string, sec Secret) []string {
 	var markers []string
-	// Take the marker where the proxy has one
-	if p.marker != "" {
-		markers = append(markers, p.marker)
+	// Take the secret's marker where the proxy derives one
+	if m := p.markerOf(sec); m != "" {
+		markers = append(markers, m)
 	}
 	return append(markers, markersOf(p.exchanged.live(entry, sec.Value))...)
 }

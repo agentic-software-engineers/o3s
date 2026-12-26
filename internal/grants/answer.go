@@ -11,9 +11,9 @@ import (
 	"strings"
 )
 
-// grantFields are the top-level fields a token endpoint's answer hands its tokens back in, as RFC 6749 section 5.1 and
+// GrantFields are the top-level fields a token endpoint's answer hands its tokens back in, as RFC 6749 section 5.1 and
 // OpenID Connect Core section 3.1.3.3 define them.
-var grantFields = []string{"access_token", "refresh_token", "id_token"}
+var GrantFields = []string{"access_token", "refresh_token", "id_token"}
 
 // lifeField is the field an answer names its access token's life in, as RFC 6749 section 5.1 names it.
 const lifeField = "expires_in"
@@ -97,16 +97,16 @@ func (a Answer) renderForm(names []string, token func(field, value string) (stri
 	return []byte(strings.Join(out, "&")), nil
 }
 
-// Carries reports whether the answer holds a token at its top under one of the fields a token endpoint hands its tokens
-// back in, read as JSON and as a form whatever media type it names.
-func (a Answer) Carries() bool {
+// Carries reports whether the answer holds a value at its top under one of the fields, read as JSON and as a form
+// whatever media type it names.
+func (a Answer) Carries(fields []string) bool {
 	var m map[string]any
-	// Report a JSON object that holds a grant's field
-	if json.Unmarshal(a.Body, &m) == nil && slices.ContainsFunc(grantFields, func(f string) bool { return m[f] != nil && m[f] != "" }) {
+	// Report a JSON object that holds one of the fields
+	if json.Unmarshal(a.Body, &m) == nil && slices.ContainsFunc(fields, func(f string) bool { return m[f] != nil && m[f] != "" }) {
 		return true
 	}
 	form, _ := url.ParseQuery(string(a.Body))
-	return slices.ContainsFunc(grantFields, func(f string) bool { return form.Get(f) != "" })
+	return slices.ContainsFunc(fields, func(f string) bool { return form.Get(f) != "" })
 }
 
 // seconds reads a life given as a JSON number or as text, and reports whether it reads as a positive number.

@@ -19,30 +19,24 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
-// The names a view's entries go by: the home's folder, the proxy's CA certificate, and the marker.
+// The names a view's entries go by: the home's folder and the proxy's CA certificate.
 const (
-	homeEntry   = paths.FilesFolder
-	certEntry   = "ca.crt"
-	markerEntry = "marker"
+	homeEntry = paths.FilesFolder
+	certEntry = "ca.crt"
 )
 
 // Errors a view meets on its way into the VM.
 var (
 	// ErrEntry marks an entry the VM turns away: a link, a special file, or one that would land outside its place.
 	ErrEntry = errors.New("the view carries an entry outside its place")
-	// ErrIncomplete marks a view that lacks the proxy's certificate or the marker.
-	ErrIncomplete = errors.New("the view lacks the proxy's certificate or the marker")
+	// ErrIncomplete marks a view that lacks the proxy's certificate.
+	ErrIncomplete = errors.New("the view lacks the proxy's certificate")
 )
 
 // Write writes the view of a home's files that its VM receives, as a tar archive: every folder and regular file of the
-// home apart from the values compose reads on the host, the proxy's CA certificate at the path given, and the home's
-// marker. Links stay out, since they might lead anywhere on the host.
+// home apart from the values compose reads on the host, the list of filled secrets with their markers among them, and
+// the proxy's CA certificate at the path given. Links stay out, since they might lead anywhere on the host.
 func Write(w io.Writer, home, cert string) error {
-	marker := host.Marker(home)
-	// Turn away a home whose owner is yet to draw its marker
-	if marker == "" {
-		return fmt.Errorf("%w in %s", host.ErrNoMarker, home)
-	}
 	crt, err := os.ReadFile(cert)
 	// Hand back a certificate that fails to read
 	if err != nil {
@@ -85,8 +79,8 @@ func Write(w io.Writer, home, cert string) error {
 	if err != nil {
 		return err
 	}
-	// Hand back a certificate or a marker that fails to carry over
-	if err := errors.Join(add(tw, certEntry, crt, 0o644), add(tw, markerEntry, []byte(marker), 0o600)); err != nil {
+	// Hand back a certificate that fails to carry over
+	if err := add(tw, certEntry, crt, 0o644); err != nil {
 		return err
 	}
 	return tw.Close()
@@ -121,14 +115,14 @@ type item struct {
 
 // view is a whole view as the VM reads it, every part checked against its place.
 type view struct {
-	items       []item
-	crt, marker []byte
+	items []item
+	crt   []byte
 }
 
 // Receive takes a view into its place, so the home's folder holds what the view holds. It reads and checks the whole
 // view first, and leaves the home as it was where a part fails. It then writes each file in a single step, a file in
 // the home's staging folder renamed into place, so a link the home holds gives way to the file, removes what the view
-// left out, and keeps the marker and the certificate. The values the VM writes beside a matching marker stay.
+// left out, and keeps the certificate. The values the VM writes for itself stay.
 func Receive(r io.Reader, p Place) error {
 	v, err := read(r)
 	// Hand back a view that fails to read or to pass its checks
@@ -153,14 +147,10 @@ func Receive(r io.Reader, p Place) error {
 	if err := os.MkdirAll(p.Proxy, 0o700); err != nil {
 		return err
 	}
-	// Hand back a certificate that fails to land
-	if err := atomicfile.Write(host.CertFile(p.Proxy), v.crt, 0o644); err != nil {
-		return err
-	}
-	return host.Keep(p.Home, string(v.marker))
+	return atomicfile.Write(host.CertFile(p.Proxy), v.crt, 0o644)
 }
 
-// read reads a whole view and checks every entry against its place, and the view for its certificate and its marker.
+// read reads a whole view and checks every entry against its place, and the view for its certificate.
 func read(r io.Reader) (view, error) {
 	var v view
 	tr := tar.NewReader(r)
@@ -185,19 +175,16 @@ func read(r io.Reader) (view, error) {
 		if err != nil {
 			return view{}, err
 		}
-		// Keep each entry where it belongs: the certificate and the marker apart, the home's files in their list
-		switch name {
-		case certEntry:
+		// Keep each entry where it belongs: the certificate apart, the home's files in their list
+		if name == certEntry {
 			v.crt = data
-		case markerEntry:
-			v.marker = data
-		default:
+		} else {
 			v.items = append(v.items, item{name: name, dir: h.Typeflag == tar.TypeDir, mode: h.FileInfo().Mode().Perm(), data: data})
 		}
 	}
 	_, _ = io.Copy(io.Discard, r)
-	// Turn away a view that lacks its certificate or its marker
-	if len(v.crt) == 0 || len(v.marker) == 0 {
+	// Turn away a view that lacks its certificate
+	if len(v.crt) == 0 {
 		return view{}, ErrIncomplete
 	}
 	return v, nil
@@ -229,8 +216,8 @@ func apply(root *os.Root, items []item) error {
 	return prune(root, kept)
 }
 
-// placed checks an entry against its place, a folder or a regular file under the home's name, or the certificate or
-// the marker, and hands back its name within the home for a file of the home.
+// placed checks an entry against its place, a folder or a regular file under the home's name, or the certificate, and
+// hands back its name within the home for a file of the home.
 func placed(h *tar.Header) (string, error) {
 	// Turn away a link or a special file
 	if h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeDir {
@@ -245,8 +232,8 @@ func placed(h *tar.Header) (string, error) {
 	if !fs.ValidPath(entry) {
 		return "", fmt.Errorf("%w: %s", ErrEntry, h.Name)
 	}
-	// Take the certificate and the marker by their names
-	if h.Typeflag == tar.TypeReg && (entry == certEntry || entry == markerEntry) {
+	// Take the certificate by its name
+	if h.Typeflag == tar.TypeReg && entry == certEntry {
 		return entry, nil
 	}
 	// Take the home's folder itself
