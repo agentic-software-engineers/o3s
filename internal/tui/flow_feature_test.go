@@ -106,11 +106,12 @@ func TestScreenDiscoverScrolls(t *testing.T) {
 	var b strings.Builder
 	// keep writes the frame and requires it within the rules
 	keep := func(name string) {
+		p, lines := drawnPage(m)
 		// Require every frame within the rules of a screen
-		if breaks := screenBreaks(m, screen(m)); len(breaks) > 0 {
+		if breaks := screenBreaks(m, p, lines); len(breaks) > 0 {
 			t.Errorf("%s breaks %v", name, breaks)
 		}
-		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(screen(m), "\n"), "\n"))
+		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(lines, "\n"), "\n"))
 	}
 
 	keep("top")

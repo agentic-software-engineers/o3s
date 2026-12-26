@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -123,37 +124,43 @@ func fillTyped() {
 func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {
 	fillTyped()
 	states := menuMap(t)
+	var mu sync.Mutex
 	screens, trails := map[string]string{}, map[string]string{}
-	// Replay every screen of every home
-	for _, h := range menutest.Homes() {
-		nodes := states[h.Name]
-		// Reach every screen by its shortest way
-		for id, ways := range menutest.Shortest(nodes) {
-			keys := keysOf(ways)
-			t.Run(h.Name+"/"+id, func(t *testing.T) {
-				m, _ := onHome(t, h.Home, usualWidth, usualHeight)
-				m, _ = drive(m, replayed(keys)...)
-				n := nodes[id]
-				// Keep the card of the home the docs show
-				if h.Name == shownHome {
-					screens[id] = screentest.Card(usualWidth, usualHeight, screentest.Frame(m.View().Content))
-				}
+	// Replay every screen of every home, each replay beside the others
+	t.Run("replays", func(t *testing.T) {
+		// Replay every home
+		for _, h := range menutest.Homes() {
+			nodes := states[h.Name]
+			// Reach every screen by its shortest way
+			for id, ways := range menutest.Shortest(nodes) {
+				keys := keysOf(ways)
+				t.Run(h.Name+"/"+id, func(t *testing.T) {
+					t.Parallel()
+					m, _ := onHome(t, h.Home, usualWidth, usualHeight)
+					m, _ = drive(m, replayed(keys)...)
+					n := nodes[id]
+					mu.Lock()
+					// Keep the card of the home the docs show
+					if h.Name == shownHome {
+						screens[id] = screentest.Card(usualWidth, usualHeight, screentest.Frame(m.View().Content))
+					}
+					// Keep the trail of the browser's home
+					if h.Name == menutest.BrowserHome {
+						trails[id] = stripped(m.trail())
+					}
+					mu.Unlock()
 
-				// Keep the trail of the browser's home
-				if h.Name == menutest.BrowserHome {
-					trails[id] = stripped(m.trail())
-				}
-
-				// Require a screen of the node's kind and role
-				switch {
-				case n.Kind == "command" && m.state != done:
-					t.Errorf("keys %v end in state %v, want the done screen", keys, m.state)
-				case n.Kind != "command" && (m.state != asking || m.q.Role != n.Title):
-					t.Errorf("keys %v end at %q in state %v, want %q", keys, m.q.Role, m.state, n.Title)
-				}
-			})
+					// Require a screen of the node's kind and role
+					switch {
+					case n.Kind == "command" && m.state != done:
+						t.Errorf("keys %v end in state %v, want the done screen", keys, m.state)
+					case n.Kind != "command" && (m.state != asking || m.q.Role != n.Title):
+						t.Errorf("keys %v end at %q in state %v, want %q", keys, m.q.Role, m.state, n.Title)
+					}
+				})
+			}
 		}
-	}
+	})
 	requireDocs(t, docsScreens, screens, 1)
 	requireDocs(t, browserTrails, trails, 1)
 }

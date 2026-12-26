@@ -97,7 +97,7 @@ func TestTheHintRuleRequiresEnterBesideANextStep(t *testing.T) {
 	lost := append(slices.Clone(lines[:len(lines)-1]), "esc back")
 
 	// Require the screen as it shows within the rule, and one without Enter breaking it
-	if shown, without := hintBreaks(m, lines), hintBreaks(m, lost); len(shown) != 0 || len(without) == 0 {
+	if shown, without := hintBreaks(m, page{}, lines), hintBreaks(m, page{}, lost); len(shown) != 0 || len(without) == 0 {
 		t.Errorf("breaks = %v as shown and %v without Enter, want none and one", shown, without)
 	}
 }
@@ -172,7 +172,7 @@ func TestTheStateRuleTurnsAwayARawWarningOnTheStepsScreen(t *testing.T) {
 	warned := append(slices.Clone(lines[:len(lines)-1]), "warning: "+fixture.Message, lines[len(lines)-1])
 
 	// Require the screen as it shows within the rule, and one with a raw warning breaking it
-	if shown, with := stateBreaks(m, lines), stateBreaks(m, warned); len(shown) != 0 || len(with) == 0 {
+	if shown, with := stateBreaks(m, page{}, lines), stateBreaks(m, page{}, warned); len(shown) != 0 || len(with) == 0 {
 		t.Errorf("breaks = %v as shown and %v with a warning, want none and one", shown, with)
 	}
 }

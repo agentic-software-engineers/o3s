@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -56,6 +57,11 @@ func settle(m model, cmd tea.Cmd) (model, bool) {
 	return m, false
 }
 
+// instantTick is a clock whose timers end at once, at the fixture's time, so a test waits on no real timer.
+func instantTick(_ time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
+	return func() tea.Msg { return fn(fixture.Now) }
+}
+
 // anApp is the app on a home, running each command as a shell line that echoes it, or the script given for it.
 func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	t.Helper()
@@ -74,6 +80,7 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 			handed = append(handed, strings.Join(cmd.Args[4:], " "))
 			return func() tea.Msg { return fn(nil) }
 		}},
+		Tick: instantTick,
 	})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
@@ -452,6 +459,28 @@ func (slowStore) Remove(string) (menu.Preview, error) { return menu.Preview{}, n
 
 // Updates shows an empty list of what is newer.
 func (slowStore) Updates() ([]menu.Update, error) { return nil, nil }
+
+// A view waiting for rows waits for its next ask on the clock the caller hands the app.
+func TestAViewWaitingForRowsWaitsOnTheAppsClock(t *testing.T) {
+	ready := false
+	var waited []time.Duration
+	m, _ := anApp(t, nil)
+	m.cfg.Home = func() menu.Home {
+		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
+	}
+	m.cfg.Tick = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
+		waited = append(waited, d)
+		return instantTick(d, fn)
+	}
+
+	m, _ = settle(m, m.Init())
+	chosen(t, m, "feature")
+
+	// Require one wait for the next ask, as long as the app waits between asks
+	if diff := cmp.Diff([]time.Duration{refreshEvery}, waited); diff != "" {
+		t.Errorf("waits on the clock (-want +got):\n%s", diff)
+	}
+}
 
 // A view waiting for rows asks again at the tab the user is on, and shows the rows once they come in.
 func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
