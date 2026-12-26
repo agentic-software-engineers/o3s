@@ -44,11 +44,11 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 	if picked[0] == add {
 		// Ask the name first
 		if !a.has("name") {
-			return Question{Key: "name", Kind: Input, Title: "Name", Role: "New secret", About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, false
+			return Question{Key: "name", Kind: Input, Title: "What is the secret called?", Role: "New secret", Names: true, About: "An uppercase env name, the way the proxy reads it.", Example: "GH_TOKEN", Check: checkSecretName}, false
 		}
 		// Ask the value
 		if !a.has("value") {
-			return Question{Key: "value", Kind: Hidden, Title: "Value for " + strings.TrimSpace(a.get("name")), Role: "Value"}, false
+			return Question{Key: "value", Kind: Hidden, Title: "What is the secret's value?", Role: "Value"}, false
 		}
 		return bindDialog(h, a)
 	}
@@ -61,14 +61,14 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 			actions = []Option{{Value: replaceValue, Label: "Replace the value"}, {Value: remove, Label: "Remove"}}
 		}
 		facts := []Fact{{Label: "Value", State: SecretState(!waits(h, name))}, {Label: "Hosts", Value: words.Or(strings.Join(carrying(h, name), ", "), none)}}
-		return detail(name, facts, actions...), false
+		return detail(facts, actions...), false
 	}
 	// Follow what the user chose
 	switch a.get("action") {
 	case setValue, replaceValue:
 		// Ask the new value first
 		if !a.has("value") {
-			return Question{Key: "value", Kind: Hidden, Title: "Value for " + name, Role: "Value"}, false
+			return Question{Key: "value", Kind: Hidden, Title: "What is the secret's value?", Role: "Value"}, false
 		}
 		rows := []Row{{Label: "Secret", Value: name}, {Label: "Value", Value: hiddenValue, State: valueState(a.get("value") != ""), Edit: "value"}}
 		// Review a value that replaces the one the secret holds, naming the hosts that receive it
@@ -101,7 +101,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Ask whether to bind the secret now
 	if !a.has("bind") {
-		return Question{Key: "bind", Kind: Select, Title: "Bind " + name + " to a host?", Role: "Binding", Numbered: true, Options: []Option{{Value: yes, Label: "Yes, choose a host…"}, {Value: notNow, Label: "Not now"}}}, false
+		return Question{Key: "bind", Kind: Select, Title: "Bind the secret to a host?", Role: "Binding", Numbered: true, Options: []Option{{Value: yes, Label: "Yes, choose a host…"}, {Value: notNow, Label: "Not now"}}}, false
 	}
 	// Review the secret unbound where the user binds it later
 	if a.get("bind") != yes {
@@ -109,7 +109,7 @@ func bindDialog(h Home, a Answers) (Question, bool) {
 	}
 	// Ask which host, each with the secret it carries and when it closes
 	if !a.has("host") {
-		q := Question{Key: "host", Kind: Select, Title: "Host", Role: "Host"}
+		q := Question{Key: "host", Kind: Select, Title: "Which host carries the secret?", Role: "Host", Names: true}
 		// Offer every allowed host
 		for _, host := range h.Hosts {
 			q.Options = append(q.Options, Option{Value: host.Name, Columns: []Cell{secretCell(host, anyWaits(h, host)), closing(host, h.Now)}})
@@ -186,7 +186,7 @@ func valueKey(name string) string {
 
 // valueQuestion asks a secret's value, an empty line leaving the secret waiting for one.
 func valueQuestion(name string) Question {
-	return Question{Key: valueKey(name), Kind: Hidden, Title: "Value for " + name, Role: "Value", About: "Enter alone leaves it waiting, echo \"$TOKEN\" | o3s secret add " + name + " sets it later."}
+	return Question{Key: valueKey(name), Kind: Hidden, Title: "What is the secret's value?", Role: "Value", About: "Enter alone leaves it waiting, echo \"$TOKEN\" | o3s secret add " + name + " sets it later."}
 }
 
 // storeValue stores the value the user gave a secret, and stays idle where the user left the secret waiting.

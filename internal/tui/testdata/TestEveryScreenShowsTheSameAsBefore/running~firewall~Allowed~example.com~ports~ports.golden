@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall / Allowed / example.com / Change ports
 
-Ports
+Which ports?
   1. 443   recommended
 ❯ 2. 22, 443
        SSH and HTTPS
