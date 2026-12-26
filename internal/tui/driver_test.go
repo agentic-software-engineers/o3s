@@ -67,7 +67,7 @@ func drawnPage(m model) (page, []string) {
 func drawn(f field, width, height int) string {
 	fr := frame{width: width, height: height}
 	p := f.Head()
-	p.content, p.keys = []string{f.View(width, fr.room(p))}, f.Keys()
+	p.content, p.keys = []string{f.View(width, fr.room(p, f.Keys()))}, f.Keys()
 	return stripped(fr.draw(p))
 }
 

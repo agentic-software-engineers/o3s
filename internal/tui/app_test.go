@@ -445,6 +445,42 @@ func TestAppRedrawsALineTheCommandRedraws(t *testing.T) {
 	}
 }
 
+// A run longer than the screen draws its output in the room the frame counts for the hints it shows, from its first
+// line through the end of the run, at every width, so the screen holds the terminal's height exactly.
+func TestARunLongerThanTheScreenFitsItsRoom(t *testing.T) {
+	// Run at every width, the hints breaking onto two lines at the narrow one
+	for _, width := range []int{narrow, usualWidth} {
+		m, _ := anApp(t, nil)
+		m = allowing(t, m)
+		next, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: usualHeight})
+		next, _ = next.(model).Update(plannedMsg{{Args: strings.Fields(allowLine)}})
+		m = next.(model)
+		fits(t, width, "start", m)
+		// Add the output line by line, past the screen's height
+		for i := range usualHeight * 2 {
+			next, _ = m.Update(lineMsg{text: fmt.Sprintf("line %d", i)})
+			m = next.(model)
+			fits(t, width, fmt.Sprintf("line %d", i), m)
+		}
+		next, _ = m.Update(endMsg{})
+		fits(t, width, "end", next.(model))
+	}
+}
+
+// fits requires the screen to hold the terminal's height and its content to fit the room the frame counts for the
+// keys it shows.
+func fits(t *testing.T, width int, at string, m model) {
+	t.Helper()
+	p := m.page()
+	room := m.frame().room(p, p.keys)
+	shown := strings.Count(strings.Join(p.content, "\n"), "\n") + 1
+	lines := strings.Count(m.View().Content, "\n") + 1
+	// Require the content within its room and the screen at the terminal's height
+	if shown > room || lines != m.height {
+		t.Errorf("width %d, %s: %d content lines in a room of %d, %d screen lines, want at most %d and %d:\n%s", width, at, shown, room, lines, room, m.height, stripped(m.View().Content))
+	}
+}
+
 // slowStore is a store whose catalog comes in once it is told to, offering one feature.
 type slowStore struct{ ready *bool }
 
