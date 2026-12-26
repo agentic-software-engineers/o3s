@@ -121,7 +121,8 @@ func start(_ js.Value, args []js.Value) any {
 			reread, stop := page.running()
 			defer stop()
 			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program, Exec: func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd {
-				return tea.Exec(k.hand(c), fn)
+				handed := k.hand(c)
+				return tea.Exec(handed, handed.ended(fn))
 			}})
 		}),
 	})
