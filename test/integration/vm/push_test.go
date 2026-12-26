@@ -4,7 +4,6 @@ package vm_test
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"os"
 	"path"
@@ -76,14 +75,13 @@ func TestAHomesFilesReachItsVM(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	t.Setenv("XDG_STATE_HOME", "")
 	o3s := anO3s(t)
-	d := vm.CloudHypervisor{Proxy: o3s}
 	name := fixture.VMName
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	d := aVM(t, vm.CloudHypervisor{Proxy: o3s}, name)
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}); err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
-	started(t, d, name)
+	started(t, d)
 	withThisO3s(t, d, name, o3s)
 	dir, cert := aHostHome(t)
 	receive := []string{guestO3s, "home", "receive", fixture.HomeName}

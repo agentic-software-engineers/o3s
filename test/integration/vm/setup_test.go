@@ -5,11 +5,15 @@ package vm_test
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"runtime"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // refusing hands back a listen that refuses its first calls, as a port range the system keeps for itself does, and
@@ -122,5 +126,69 @@ func TestStoppingWorkHandsBackItsResult(t *testing.T) {
 	// Require the work's clean end
 	if err != nil {
 		t.Errorf("stop() = %v, want nil", err)
+	}
+}
+
+// hanging is a driver whose commands run until their context ends, as a VM that stops answering does.
+type hanging struct {
+	vm.Driver
+}
+
+// Exec waits for the context's end and hands back its cause.
+func (hanging) Exec(ctx context.Context, _ string, _ io.Reader, _, _ io.Writer, _ ...string) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// stepLimit is how far ahead of a step the test's deadline stands where the step is to run into it.
+const stepLimit = 50 * time.Millisecond
+
+// A step under way when the test's deadline comes ends there, and the test names it as the step that stalled.
+func TestAStepUnderWayAtTheDeadlineIsNamed(t *testing.T) {
+	var named []string
+	d := steps{Driver: hanging{}, deadline: time.Now().Add(stepLimit), stalled: func(step string) { named = append(named, step) }}
+
+	err := d.Exec(t.Context(), fixture.VMName, nil, io.Discard, io.Discard, "true")
+
+	// Require the step ended by the deadline and named
+	if !errors.Is(err, context.DeadlineExceeded) || len(named) != 1 || named[0] != `Exec(["true"])` {
+		t.Errorf("Exec() = %v, named %q, want %v and the step named", err, named, context.DeadlineExceeded)
+	}
+}
+
+// A step that begins once the test's deadline has passed ends at once, and the test leaves it unnamed, since an
+// earlier step stalled.
+func TestAStepAfterTheDeadlineIsLeftUnnamed(t *testing.T) {
+	var named []string
+	d := steps{Driver: hanging{}, deadline: time.Now().Add(-stepLimit), stalled: func(step string) { named = append(named, step) }}
+
+	err := d.Exec(t.Context(), fixture.VMName, nil, io.Discard, io.Discard, "true")
+
+	// Require the step ended at once and left unnamed
+	if !errors.Is(err, context.DeadlineExceeded) || len(named) != 0 {
+		t.Errorf("Exec() = %v, named %q, want %v and no step named", err, named, context.DeadlineExceeded)
+	}
+}
+
+// A test's steps end a tenth of the time left ahead of go test's deadline, which the test keeps to report the step and
+// run its cleanups.
+func TestTheStepsEndAheadOfGoTestsDeadline(t *testing.T) {
+	now := time.Now()
+
+	got := stepsDeadline(now.Add(10*time.Minute), true, now)
+
+	// Require the deadline a tenth of the time left ahead
+	if want := now.Add(9 * time.Minute); !got.Equal(want) {
+		t.Errorf("stepsDeadline() = %v, want %v", got, want)
+	}
+}
+
+// A run that gives go test no timeout leaves a test's steps unbounded, as for a debugging session.
+func TestARunWithoutATimeoutLeavesTheStepsUnbounded(t *testing.T) {
+	got := stepsDeadline(time.Time{}, false, time.Now())
+
+	// Require no deadline
+	if !got.IsZero() {
+		t.Errorf("stepsDeadline() = %v, want none", got)
 	}
 }
