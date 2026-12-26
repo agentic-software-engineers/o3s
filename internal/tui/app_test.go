@@ -473,7 +473,7 @@ func TestAViewWaitingForRowsWaitsOnTheAppsClock(t *testing.T) {
 	ready := false
 	var waited []time.Duration
 	m, _ := anApp(t, nil)
-	m.cfg.Home = func() menu.Home {
+	m.read = func() menu.Home {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
 	}
 	m.cfg.Tick = func(d time.Duration, fn func(time.Time) tea.Msg) tea.Cmd {
