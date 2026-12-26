@@ -50,24 +50,31 @@ while IFS= read -r -d '' entry; do
 done < o3s/env
 
 # Wait for the bridge to answer on the proxy port and on the DNS port, the last it opens
+bridge=waiting
 for _ in $(seq 100); do
   if (exec 4<>/dev/tcp/127.0.0.1/3128 && exec 5<>/dev/tcp/127.0.0.53/53) 2>/dev/null; then
+    bridge=up
     break
   fi
   sleep 0.1
 done
+# Name a bridge that stays silent in the log, so a step's failure to reach the network reads plainly
+if [ "$bridge" != up ]; then
+  echo "[o3s] the bridge answered on neither its proxy nor its DNS port within 10 seconds"
+fi
 
-# Run each step in turn in the job's folder of the checkout, stopping at the first that fails, the stream of the files
-# handed back closed to it
+# Run each step in turn in the job's folder of the checkout, stopping at the first that fails. The steps come on a
+# descriptor of their own, and each step reads an empty input with the stream of the files handed back closed to it,
+# so every step after it runs.
 WORK_DIR="src/$(cat o3s/dir)"
 code=0
-while IFS= read -r -d '' step; do
+while IFS= read -r -d '' -u 4 step; do
   echo "[o3s] \$ $step"
-  (cd "$WORK_DIR" && bash -c "$step") 3>&- || {
+  (cd "$WORK_DIR" && bash -c "$step") </dev/null 3>&- 4<&- || {
     code=$?
     break
   }
-done < o3s/steps
+done 4< o3s/steps
 
 # Hand back each asked-for path the checkout holds as it stands, whatever the steps' outcome, a folder without what it
 # holds, so the host turns a folder or a link away by its name

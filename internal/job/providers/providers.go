@@ -91,24 +91,23 @@ func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (strin
 	if err != nil {
 		return "", err
 	}
-	mine := map[string][]byte{}
-	// Take the lock file of the job's folder alone, where the checkout holds one
+	var locks []lock
+	// Read the lock file of the job's folder alone, where the checkout holds one
 	if data, ok := files[name]; ok {
-		mine[name] = data
-	}
-	locks, err := readLocks(mine)
-	// Hand back a lock file that fails to parse
-	if err != nil {
-		return "", err
+		locks, err = parseLock(name, data)
+		// Hand back a lock file that fails to parse
+		if err != nil {
+			return "", err
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reg := newRegistries(ctx, c.o.Proxy, c.o.Roots, j.ProviderAllowlist())
 	defer reg.close()
 	var held []held
-	// Ready each provider version, verified against every lock file that pins it
-	for _, group := range byVersion(locks) {
-		h, err := c.ready(ctx, reg, group)
+	// Ready each provider version, verified against the lock file's entry
+	for _, l := range locks {
+		h, err := c.ready(ctx, reg, l)
 		// Hand back a package that fails to arrive or to verify
 		if err != nil {
 			return "", err
@@ -133,42 +132,22 @@ type held struct {
 	sum string
 }
 
-// byVersion groups the entries of every lock file by provider and version, in the order they first appear.
-func byVersion(locks []lock) [][]lock {
-	var groups [][]lock
-	// Put each entry with those of the same provider and version
-	for _, l := range locks {
-		i := slices.IndexFunc(groups, func(g []lock) bool { return g[0].addr() == l.addr() && g[0].version == l.version })
-		// Start a group for a provider version seen first
-		if i < 0 {
-			groups = append(groups, []lock{l})
-			continue
-		}
-		groups[i] = append(groups[i], l)
-	}
-	return groups
-}
-
 // fileName is the name a package takes in the packed layout of a filesystem mirror.
 func fileName(l lock, platform string) string {
 	return "terraform-provider-" + l.kind + "_" + l.version + "_" + platform + ".zip"
 }
 
 // ready hands back the package of a provider version from the cache, downloading and verifying it where the cache
-// lacks it, so it matches every entry of the group.
-func (c *Cache) ready(ctx context.Context, reg *registries, group []lock) (held, error) {
-	l := group[0]
+// lacks it, so it matches the lock file's entry.
+func (c *Cache) ready(ctx context.Context, reg *registries, l lock) (held, error) {
 	name := fileName(l, c.o.Platform)
 	rel := path.Join(l.host, l.namespace, l.kind, name)
-	// Take a package the cache holds by a zip checksum the lock files name
-	for _, sum := range zipsOf(group) {
+	// Take a package the cache holds by a zip checksum the lock file names. The host owns the cache's folder and keeps
+	// each package there only once it matches that checksum, so the package stands verified as it lies.
+	for _, sum := range l.zips {
 		p := filepath.Join(c.o.Dir, packagesDir, sum, name)
-		// Try the next checksum where the cache lacks this one
-		if _, err := os.Stat(p); err != nil {
-			continue
-		}
-		// Hand back a cached package that matches every entry
-		if err := matchesAll(group, p, sum); err == nil {
+		// Take the package the cache holds by this checksum
+		if _, err := os.Stat(p); err == nil {
 			return held{rel: rel, path: p, sum: sum}, nil
 		}
 	}
@@ -177,16 +156,16 @@ func (c *Cache) ready(ctx context.Context, reg *registries, group []lock) (held,
 	if err != nil {
 		return held{}, err
 	}
-	// Turn away a package the lock files rule out before it downloads
-	if err := mayMatchAll(group, d.Sum); err != nil {
-		return held{}, fmt.Errorf("provider %s %s for %s: zh:%s %w", l.addr(), l.version, c.o.Platform, d.Sum, err)
+	// Turn away a package the lock file rules out before it downloads
+	if !slices.Contains(l.zips, d.Sum) && len(l.contents) == 0 {
+		return held{}, fmt.Errorf("provider %s %s for %s: zh:%s %w", l.addr(), l.version, c.o.Platform, d.Sum, errMismatch)
 	}
 	cached := filepath.Join(c.o.Dir, packagesDir, d.Sum, name)
 	// Take a package the cache holds by the registry's checksum, as a lock file with content hashes alone finds it
-	if _, err := os.Stat(cached); err == nil && matchesAll(group, cached, d.Sum) == nil {
+	if _, err := os.Stat(cached); err == nil && l.matches(cached, d.Sum) == nil {
 		return held{rel: rel, path: cached, sum: d.Sum}, nil
 	}
-	p, err := c.store(ctx, reg, group, d, name)
+	p, err := c.store(ctx, reg, l, d, name)
 	// Hand back a package that fails to arrive or to verify
 	if err != nil {
 		return held{}, fmt.Errorf("provider %s %s for %s: %w", l.addr(), l.version, c.o.Platform, err)
@@ -194,9 +173,9 @@ func (c *Cache) ready(ctx context.Context, reg *registries, group []lock) (held,
 	return held{rel: rel, path: p, sum: d.Sum}, nil
 }
 
-// store downloads a package, checks it against the registry's checksum and every entry of the group, and keeps it in
-// the cache under its checksum.
-func (c *Cache) store(ctx context.Context, reg *registries, group []lock, d download, name string) (string, error) {
+// store downloads a package, checks it against the registry's checksum and the lock file's entry, and keeps it in the
+// cache under its checksum.
+func (c *Cache) store(ctx context.Context, reg *registries, l lock, d download, name string) (string, error) {
 	root := filepath.Join(c.o.Dir, packagesDir)
 	// Hand back a cache that refuses its packages' folder
 	if err := os.MkdirAll(root, 0o755); err != nil { //nolint:gosec // the job's Docker reads the cache through the mirror
@@ -212,8 +191,8 @@ func (c *Cache) store(ctx context.Context, reg *registries, group []lock, d down
 	if sum != d.Sum {
 		return "", fmt.Errorf("download zh:%s differs from the registry's zh:%s", sum, d.Sum)
 	}
-	// Turn away a download that matches no hash of an entry
-	if err := matchesAll(group, tmp, sum); err != nil {
+	// Turn away a download that matches no hash of the entry
+	if err := l.matches(tmp, sum); err != nil {
 		return "", err
 	}
 	// Hand back a package that refuses to turn read-only
@@ -229,51 +208,24 @@ func (c *Cache) store(ctx context.Context, reg *registries, group []lock, d down
 	return p, os.Rename(tmp, p)
 }
 
-// zipsOf lists every zip checksum the entries of a group name, once each.
-func zipsOf(group []lock) []string {
-	var out []string
-	// Gather each entry's checksums
-	for _, l := range group {
-		out = append(out, l.zips...)
+// matches reports a package at the path that the entry names by neither its zip checksum nor its content hash.
+func (l lock) matches(p, sum string) error {
+	// Take a package the entry names by its zip checksum
+	if slices.Contains(l.zips, sum) {
+		return nil
 	}
-	slices.Sort(out)
-	return slices.Compact(out)
-}
-
-// mayMatchAll reports an entry the package's zip checksum fails and that names no content hash to try instead.
-func mayMatchAll(group []lock, sum string) error {
-	// Check each entry in turn
-	for _, l := range group {
-		// Report an entry with nothing left to match
-		if !slices.Contains(l.zips, sum) && len(l.contents) == 0 {
-			return errMismatch
-		}
+	// Report a package the entry names by no content hash to try instead
+	if len(l.contents) == 0 {
+		return fmt.Errorf("zh:%s %w", sum, errMismatch)
 	}
-	return nil
-}
-
-// matchesAll reports an entry the package at the path matches by neither its zip checksum nor its content hash.
-func matchesAll(group []lock, p, sum string) error {
-	var content string
-	// Check each entry in turn
-	for _, l := range group {
-		// Take an entry that names the zip checksum
-		if slices.Contains(l.zips, sum) {
-			continue
-		}
-		// Hash the package's content once, where an entry needs it
-		if content == "" && len(l.contents) > 0 {
-			h, err := dirhash.HashZip(p, dirhash.Hash1)
-			// Hand back a package that fails to read as a zip archive
-			if err != nil {
-				return err
-			}
-			content = h
-		}
-		// Report an entry the content hash fails too
-		if !slices.Contains(l.contents, content) {
-			return fmt.Errorf("zh:%s %w", sum, errMismatch)
-		}
+	content, err := dirhash.HashZip(p, dirhash.Hash1)
+	// Hand back a package that fails to read as a zip archive
+	if err != nil {
+		return err
+	}
+	// Report a package the content hash fails too
+	if !slices.Contains(l.contents, content) {
+		return fmt.Errorf("zh:%s %w", sum, errMismatch)
 	}
 	return nil
 }

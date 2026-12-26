@@ -89,7 +89,8 @@ const (
 type Providers interface {
 	// Mirror readies the providers the lock file of the job's folder in the source names, fetched from the job's own
 	// hosts alone, and hands back the folder on the transport's Docker that holds them as a read-only mirror, with the
-	// CLI config file ProvidersConfig that points the tools at it, and empty where the folder names none.
+	// CLI config file ProvidersConfig that points the tools at it, a mirror that holds no provider where the folder
+	// names none.
 	Mirror(ctx context.Context, src Source, j config.Job) (string, error)
 }
 

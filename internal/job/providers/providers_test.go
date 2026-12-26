@@ -482,6 +482,21 @@ func TestMirrorRefusesAnAddressThatClimbsOut(t *testing.T) {
 	}
 }
 
+// A lock file that pins one provider twice is turned away, as OpenTofu turns it away.
+func TestMirrorRefusesALockFileThatPinsAProviderTwice(t *testing.T) {
+	pkg, other := pack(t, fixture.Message), pack(t, fixture.Reply)
+	r := newRegistry(t, map[string][]byte{fileName(fixture.ProviderVersion): pkg, fileName(fixture.OtherProviderVersion): other})
+	lock := append(lockFile(fixture.ProviderVersion, "zh:"+sum(pkg)), lockFile(fixture.OtherProviderVersion, "zh:"+sum(other))...)
+	c, _, src := setup(t, r, map[string][]byte{fixture.ProviderLockFile: lock}, registryHost())
+
+	_, err := c.Mirror(t.Context(), src, aJob())
+
+	// Require a refusal before the registry is asked
+	if err == nil || r.answered.Load() != 0 {
+		t.Errorf("Mirror = %v, registry answered %d, want a refusal and none", err, r.answered.Load())
+	}
+}
+
 // A lock file that fails to parse is turned away.
 func TestMirrorRefusesALockFileThatFailsToParse(t *testing.T) {
 	r := newRegistry(t, nil)
@@ -615,8 +630,8 @@ func TestMirrorRefusesAPackageLargerThanItsBound(t *testing.T) {
 	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal that names the bound, before anything is shared
-	if !errors.Is(err, providers.ErrTooLarge) || len(d.shared) != 0 {
-		t.Errorf("Mirror = %v, shared %v, want %v and nothing shared", err, d.shared, providers.ErrTooLarge)
+	if !errors.Is(err, job.ErrTooLarge) || len(d.shared) != 0 {
+		t.Errorf("Mirror = %v, shared %v, want %v and nothing shared", err, d.shared, job.ErrTooLarge)
 	}
 }
 
@@ -630,8 +645,8 @@ func TestMirrorRefusesADocumentLargerThanItsBound(t *testing.T) {
 	_, err := c.Mirror(t.Context(), src, aJob())
 
 	// Require a refusal that names the bound
-	if !errors.Is(err, providers.ErrTooLarge) {
-		t.Errorf("Mirror = %v, want %v", err, providers.ErrTooLarge)
+	if !errors.Is(err, job.ErrTooLarge) {
+		t.Errorf("Mirror = %v, want %v", err, job.ErrTooLarge)
 	}
 }
 
