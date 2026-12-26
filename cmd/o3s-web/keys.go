@@ -23,6 +23,8 @@ type keys struct {
 	more   *sync.Cond
 	buf    bytes.Buffer
 	closed bool
+	// held marks the input while a command on the terminal holds it, the one reader then.
+	held bool
 	// taken counts the bytes read so far, the place in the input the marks stand at.
 	taken int64
 	// marks are the marks still ahead of the reader, in the order they stand.
@@ -111,21 +113,29 @@ func (k *keys) resize(cols, rows int) {
 	k.add(fmt.Sprintf("\x1b[48;%d;%d;0;0t", rows, cols))
 }
 
-// wait waits for the page's next input while the menu runs, with the lock held, and reports whether any came.
-func (k *keys) wait() bool {
-	// Wait while the input holds nothing and the menu runs
-	for k.buf.Len() == 0 && !k.closed {
+// wait waits for the page's next input while the menu runs, with the lock held, and reports whether any came. The
+// menu's reader also stops waiting once a command holds the input.
+func (k *keys) wait(menu bool) bool {
+	// Wait while the input holds nothing, the menu runs and the reader keeps its turn
+	for k.buf.Len() == 0 && !k.closed && (!menu || !k.held) {
 		k.more.Wait()
 	}
 	return k.buf.Len() > 0
 }
 
-// Read hands the menu what the page hands over, the marks among it, and ends once the menu is done.
+// Read hands the menu what the page hands over, the marks among it, and ends once the menu is done. While a command
+// holds the input, a read returns at once and takes nothing, which ends the read the program canceled on handing the
+// terminal over, as a canceled reader that reads nothing ends without spinning.
 func (k *keys) Read(p []byte) (int, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	empty := !k.wait(true)
+	// Leave the input to the command that holds it
+	if k.held {
+		return 0, nil
+	}
 	// End the input once the menu is done
-	if !k.wait() {
+	if empty {
 		return 0, io.EOF
 	}
 	n, _ := k.buf.Read(p)
@@ -149,9 +159,25 @@ type handed struct {
 	keys *keys
 }
 
-// SetStdin hands the command the page's input without the marks, in the place of the program's input.
+// SetStdin hands the command the page's input without the marks, in the place of the program's input, and gives the
+// command the input alone, which frees the menu's read the program canceled.
 func (h handed) SetStdin(io.Reader) {
+	h.keys.hold(true)
 	h.ExecCommand.SetStdin(unmarked{h.keys})
+}
+
+// Run runs the command and gives the input back to the menu once it ends.
+func (h handed) Run() error {
+	defer h.keys.hold(false)
+	return h.ExecCommand.Run()
+}
+
+// hold gives the input to a command on the terminal alone, or back to the menu.
+func (k *keys) hold(held bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.held = held
+	k.more.Broadcast()
 }
 
 // unmarked reads the page's input past its marks.
@@ -169,7 +195,7 @@ func (u unmarked) Read(p []byte) (int, error) {
 	for {
 		k.passMarks()
 		// End the input once the menu is done
-		if !k.wait() {
+		if !k.wait(false) {
 			return 0, io.EOF
 		}
 		k.passMarks()
