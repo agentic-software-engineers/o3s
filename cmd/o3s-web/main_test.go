@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/google/go-cmp/cmp"
 
@@ -101,6 +102,40 @@ func TestThePageStartsTheMenuUntilTheUserLeaves(t *testing.T) {
 		t.Errorf("done = %v, terminal:\n%q\nwant a clean leave and the menu drawn", err, drawn.String())
 	}
 }
+
+// A page learns once the menu took a line it typed, however long it runs, and finds the screen showing all of it.
+func TestThePageLearnsOnceTheMenuTookALine(t *testing.T) {
+	aMachine(t)
+	term := &terminal{}
+	write := js.FuncOf(term.write)
+	defer write.Release()
+	options := js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write, "at": nameScreen})
+	session := api().Call("start", options)
+	ended := watched(session.Get("done"))
+	line := strings.Repeat("a", longLine) + lineEnd
+	_, asked := term.showing(nameQuestion)
+
+	typedIn(t, session, line)
+	card, ok := term.showing(lineEnd)
+	session.Call("input", "\x03")
+
+	// Require the screen to show the end of the line, and a clean leave
+	if err := <-ended; !asked || !ok || err != nil {
+		t.Errorf("done = %v, terminal:\n%s\nwant the line's end %q and a clean leave", err, card, lineEnd)
+	}
+}
+
+// nameScreen is a screen that asks for a line.
+const nameScreen = "job/Jobs/+add/jobName"
+
+// nameQuestion is the question the screen asks for the line.
+const nameQuestion = "What is the job called?"
+
+// longLine is a length of line the menu takes key by key over many frames.
+const longLine = 500
+
+// lineEnd ends the line the page types, a word the screen shows nowhere else.
+const lineEnd = "-" + fixture.Feature + "-end"
 
 // markRow matches a row of the wordmark, a run of braille cells.
 var markRow = regexp.MustCompile(`[\x{2801}-\x{28ff}]{16}`)
@@ -248,11 +283,13 @@ func TestThePageLearnsInputNeedsText(t *testing.T) {
 
 	// Hand every call that lacks the text
 	for _, args := range calls {
-		got := typed(k)(js.Undefined(), args)
+		got, _ := typed(k)(js.Undefined(), args).(js.Value)
 
-		// Require the reason as an error the page reads
-		if message := failure(got); message != errNoText.Error() || k.buf.Len() != 0 {
-			t.Errorf("input(%v) = %q, input holds %q, want %q and nothing held", args, message, k.buf.String(), errNoText)
+		err := settled(t, got)
+
+		// Require the reason the promise rejects with
+		if err == nil || err.Error() != errNoText.Error() || k.buf.Len() != 0 {
+			t.Errorf("input(%v) = %v, input holds %q, want %q and nothing held", args, err, k.buf.String(), errNoText)
 		}
 	}
 }
@@ -279,16 +316,39 @@ func TestThePageLearnsResizeNeedsASize(t *testing.T) {
 	}
 }
 
-// A page that types and resizes as the API names it hands both to the menu's input.
+// A page that types and resizes as the API names it hands both to the menu's input, the text with the mark the menu
+// meets once it took it.
 func TestThePageTypesAndResizes(t *testing.T) {
 	k := newKeys()
 
-	typedBack := typed(k)(js.Undefined(), []js.Value{js.ValueOf("q")})
+	typedBack, _ := typed(k)(js.Undefined(), []js.Value{js.ValueOf("q")}).(js.Value)
 	resizedBack := resized(k)(js.Undefined(), []js.Value{js.ValueOf(fixture.TerminalColumns), js.ValueOf(fixture.TerminalRows)})
 
-	// Require both calls taken and both held for the menu
-	if want := "q" + sizeReport(); typedBack != nil || resizedBack != nil || k.buf.String() != want {
-		t.Errorf("input = %v, resize = %v, input holds %q, want nothing back and %q", typedBack, resizedBack, k.buf.String(), want)
+	// Require a promise for the text, nothing back for the size, and both held for the menu
+	if want := "q" + markStart + "1" + markEnd + sizeReport(); !typedBack.InstanceOf(js.Global().Get("Promise")) || resizedBack != nil || k.buf.String() != want {
+		t.Errorf("input = %v, resize = %v, input holds %q, want a promise, nothing back and %q", typedBack, resizedBack, k.buf.String(), want)
+	}
+}
+
+// The menu meeting the mark of a text frees the wait for it and leaves the mark out of the menu's messages, while
+// every other message reaches the menu as it came.
+func TestTheMenuMeetingAMarkFreesTheWait(t *testing.T) {
+	k := newKeys()
+	took := k.typed("q")
+	mark := uv.UnknownOscEvent(markStart + "1" + markEnd)
+	other := uv.UnknownOscEvent(markStart + "x" + markEnd)
+
+	kept, passed := k.took(nil, mark), k.took(nil, other)
+
+	// Require the wait freed once the menu meets the mark
+	select {
+	case <-took:
+		// Require the mark kept and the other reply passed on
+		if kept != nil || passed != other {
+			t.Errorf("took() = %v, %v, want nil and %v", kept, passed, other)
+		}
+	default:
+		t.Errorf("the wait for the text holds after its mark")
 	}
 }
 
