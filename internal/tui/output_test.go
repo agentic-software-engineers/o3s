@@ -16,12 +16,11 @@ var blockedHint = fmt.Sprintf("error: the firewall blocks %s:%d, allow it with: 
 // A line wider than the pane breaks at its words onto further lines, so all of it stays in view.
 func TestPaneWrapsALongLineAtItsWords(t *testing.T) {
 	var p pane
-	p.size(narrow, paneLines)
 	line := blockedHint
 
 	p.add(line)
 
-	shown := ansi.Strip(p.View())
+	shown := ansi.Strip(p.View(narrow, paneLines))
 	// Require every line to fit the pane
 	for l := range strings.SplitSeq(shown, "\n") {
 		// Report a line wider than the pane
@@ -41,12 +40,9 @@ func TestPaneWrapsALongLineAtItsWords(t *testing.T) {
 // A pane that narrows breaks its lines anew for the new width.
 func TestPaneRewrapsWhenItNarrows(t *testing.T) {
 	var p pane
-	p.size(usualWidth, paneLines)
 	p.add(blockedHint)
 
-	p.size(narrower, paneLines)
-
-	shown := ansi.Strip(p.View())
+	shown := ansi.Strip(p.View(narrower, paneLines))
 	// Require every line to fit the narrower pane
 	for l := range strings.SplitSeq(shown, "\n") {
 		// Report a line wider than the pane
