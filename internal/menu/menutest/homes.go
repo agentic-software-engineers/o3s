@@ -85,8 +85,9 @@ var (
 )
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
-// end, secrets set and waiting, keys an agent holds with a window open and one no agent holds, a store, both its
-// features installed, the tool with an option set, a project, a job, and a machine that starts homes at boot.
+// end, secrets set and waiting, a sign-in signed in and one passing through, keys an agent holds with a window open
+// and one no agent holds, a store, both its features installed, the tool with an option set, a project, a job, and a
+// machine that starts homes at boot.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -96,11 +97,12 @@ func full() menu.Home {
 		Hosts: []config.Host{
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
+			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.VerifiedSignIn, Inject: []string{"header"}}}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
 		Secrets:   secrets(),
 		Keys:      keys(),
+		SignIns:   signIns(),
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
@@ -122,12 +124,12 @@ func approvals() []approval.Entry {
 	}
 }
 
-// keys are a key no agent holds that signs alone, an age key, and a key an agent holds, bound to a host and commit
-// signing with a window open there, in the order o3s.json keeps them, by name.
+// keys are a key no agent holds that signs alone, an age key on this machine with its recipient, and a key an agent
+// holds, bound to a host and commit signing with a window open there, in the order o3s.json keeps them, by name.
 func keys() []menu.BoundKey {
 	return []menu.BoundKey{
 		{Name: fixture.OtherKey, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
-		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
+		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown, Recipient: fixture.AgeRecipient},
 		{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 	}
 }
@@ -157,6 +159,25 @@ func job() config.Job {
 // secrets are a secret waiting for its value and one that holds it.
 func secrets() []menu.Secret {
 	return []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true}}
+}
+
+// OAuth are the sign-ins the full home's settings hold: one with stand-ins, which holds a grant, and one whose tool
+// checks its tokens, which the user lets pass through.
+func OAuth() []config.OAuth {
+	return []config.OAuth{
+		{Name: fixture.SignIn, Token: fixture.TokenEndpoint, NeededBy: []string{Tool}},
+		{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{"user"}},
+	}
+}
+
+// signIns are the full home's sign-ins as the menu shows them, the one with stand-ins signed in.
+func signIns() []menu.SignIn {
+	var out []menu.SignIn
+	// Show every sign-in the settings hold
+	for _, o := range OAuth() {
+		out = append(out, menu.SignIn{Name: o.Name, StandIns: o.StandIns(), Passthrough: o.Passthrough, SignedIn: o.StandIns()})
+	}
+	return out
 }
 
 // stack is where every part of the stack stands, all in the same state.

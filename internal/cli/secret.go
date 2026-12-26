@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
@@ -21,19 +22,35 @@ import (
 // newSecret builds the commands that show, store and remove the values the proxy injects.
 func newSecret() *cobra.Command {
 	s := group("secret", "Show, store or remove the values the proxy injects", showSecrets)
-	s.AddCommand(edits(newSecretAdd()), edits(newSecretRm()))
+	s.AddCommand(edits(newSecretAdd()), edits(newSecretPassthrough()), edits(newSecretProtect()), edits(newSecretRm()))
 	return s
 }
 
 // newSecretAdd builds the command that stores a secret's value, read from stdin.
 func newSecretAdd() *cobra.Command {
 	var noBindHint bool
+	var target sopsTarget
 	cmd := &cobra.Command{
 		Use:   "add <name>",
-		Short: "Store a secret's value, read from stdin",
+		Short: "Store a secret's value, read from stdin, or encrypt it into a SOPS file",
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
+			// Encrypt the value into the SOPS file the user names
+			if target.file != "" {
+				return addSOPS(cmd, name, target)
+			}
+			// Turn away a project or key without the file they belong to
+			if target.project != "" || target.key != "" {
+				return fmt.Errorf("%w: --project and --key go with --sops", ErrUsage)
+			}
+			// Turn away a sign-in, which holds no value, as the host keeps its tokens
+			if c, err := homeConfig(); err == nil {
+				// Name the sign-in the settings hold under the name
+				if _, ok := c.FindSignIn(name); ok {
+					return fmt.Errorf("%w: %s is a sign-in, which holds no value, as the host keeps its tokens", ErrUsage, name)
+				}
+			}
 			in := cmd.InOrStdin()
 			// Turn away a value typed at a terminal, so it stays out of the screen and the history
 			if isTerminal(in) {
@@ -72,6 +89,9 @@ func newSecretAdd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&target.file, "sops", "", "encrypt the value into this SOPS file of a project, read with hidden input at a terminal")
+	cmd.Flags().StringVar(&target.project, "project", "", "the project the SOPS file lies in, as owner/name or host/owner/name")
+	cmd.Flags().StringVar(&target.key, "key", "", "the age key the SOPS file is encrypted to, the home's sole age key by default")
 	cmd.Flags().BoolVar(&noBindHint, "no-bind-hint", false, "leave out the hint for a secret a feature binds next")
 	_ = cmd.Flags().MarkHidden("no-bind-hint")
 	return cmd
@@ -148,12 +168,15 @@ func showSecrets(cmd *cobra.Command) error {
 	}
 	slices.Sort(names)
 	names = slices.Compact(names)
+	ins := homeSignIns(c, time.Now())
 	w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(menu.SecretHeader, "\t"))
-	// Write a row per name
+	// Write a row per name, a sign-in with its state in place of a value
 	for _, name := range names {
 		_, set := store.Value(name)
-		fmt.Fprintln(w, strings.Join(append([]string{name}, menu.Plain(menu.SecretRow(set, hostsNaming(name)))...), "\t"))
+		row := menu.SecretRow(set, hostsNaming(name))
+		row[0] = valueState(ins, name, set)
+		fmt.Fprintln(w, strings.Join(append([]string{name}, menu.Plain(row)...), "\t"))
 	}
 	return w.Flush()
 }

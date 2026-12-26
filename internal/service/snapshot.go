@@ -4,10 +4,13 @@ package service
 
 import (
 	"log/slog"
+	"net/url"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
@@ -18,12 +21,16 @@ type Files struct {
 	Config string
 	// Secrets is the file that holds the real values of the secrets.
 	Secrets string
+	// Grants is the file that holds the real tokens of the home's sign-ins, in the home's state on the host, which the
+	// service reads before it starts.
+	Grants string
 }
 
 // Snapshot is one consistent read of the allowlist and the secrets.
 type Snapshot struct {
 	hosts []config.Host
 	keys  []config.Key
+	oauth []config.OAuth
 	store secrets.Store
 	ocsf  bool
 }
@@ -38,7 +45,7 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 		log.Error("allowlist unreadable, refusing every host", "err", err)
 		return s
 	}
-	s.hosts, s.keys, s.ocsf = c.Hosts, c.Keys, c.OCSF
+	s.hosts, s.keys, s.oauth, s.ocsf = c.Hosts, c.Keys, c.OAuth, c.OCSF
 	store, err := secrets.Load(f.Secrets)
 	// Send every secret empty while the secrets fail to read
 	if err != nil {
@@ -58,7 +65,57 @@ func (s *Snapshot) open(p config.Phase, now time.Time) *config.Config {
 			c.Hosts = append(c.Hosts, h)
 		}
 	}
+	// Open the endpoints of every sign-in that runs, after the hosts the allowlist holds
+	for _, o := range s.running(p) {
+		// Open each endpoint the sign-in names on its port
+		for _, endpoint := range []string{o.Token, o.Revoke} {
+			u, err := url.Parse(endpoint)
+			// Pass over an endpoint the sign-in leaves out
+			if endpoint == "" || err != nil {
+				continue
+			}
+			c.Hosts = append(c.Hosts, config.Host{Name: u.Hostname(), Ports: []int{config.TokenPort}, NeededBy: config.NeededBy{Run: o.NeededBy}})
+		}
+	}
 	return c
+}
+
+// running hands back the sign-ins that run in a phase: every active one while the cage runs, and none while its image
+// builds.
+func (s *Snapshot) running(p config.Phase) []config.OAuth {
+	// Run no sign-in while the cage's image builds
+	if p != config.Run {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(s.oauth), func(o config.OAuth) bool { return !o.Active() })
+}
+
+// SignIns hands back the sign-ins that run in a phase, with their endpoints and their mode.
+func (s *Snapshot) SignIns(p config.Phase) []proxy.SignIn {
+	var out []proxy.SignIn
+	// Hand over every sign-in that runs
+	for _, o := range s.running(p) {
+		out = append(out, proxy.SignIn{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Keys: o.Keys, Passthrough: o.Passthrough})
+	}
+	return out
+}
+
+// modes hands back how each of the home's sign-ins runs: with stand-ins, its tokens passing through, or off.
+func (s *Snapshot) modes() map[string]grants.Mode {
+	out := map[string]grants.Mode{}
+	// Name the mode of every sign-in
+	for _, o := range s.oauth {
+		// Name the mode the sign-in's fields set
+		switch {
+		case !o.Active():
+			out[o.Name] = grants.Off
+		case o.Passthrough:
+			out[o.Name] = grants.Passthrough
+		default:
+			out[o.Name] = grants.Protected
+		}
+	}
+	return out
 }
 
 // Rule hands back the entry of the phase's open allowlist that lets the host through on the port over the network.
@@ -80,6 +137,11 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 	var out []proxy.Secret
 	// Hand over every binding the entry holds
 	for _, b := range h.Secrets {
+		o, signIn := s.signIn(b.Name)
+		// Leave out the binding of a sign-in that is off, so the host's other secrets go as before
+		if signIn && !o.Active() {
+			continue
+		}
 		until, _ := time.Parse(config.EndTimeLayout, b.Expires)
 		value, _ := s.store.Value(b.Name)
 		sites := b.Inject
@@ -87,7 +149,7 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 		if len(sites) == 0 {
 			sites = []string{proxy.Header}
 		}
-		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Until: until})
+		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Exchange: b.Exchange, Until: until, SignIn: signIn, Passthrough: o.Passthrough})
 	}
 	return out
 }
@@ -95,6 +157,16 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 // Keys hands back the keys the home binds.
 func (s *Snapshot) Keys() []config.Key {
 	return s.keys
+}
+
+// signIn hands back the sign-in a name names, and reports whether it names one.
+func (s *Snapshot) signIn(name string) (config.OAuth, bool) {
+	i := slices.IndexFunc(s.oauth, func(o config.OAuth) bool { return o.Name == name })
+	// Report a name no sign-in carries
+	if i < 0 {
+		return config.OAuth{}, false
+	}
+	return s.oauth[i], true
 }
 
 // OCSF reports whether the home's settings ask for every decision as an OCSF event in the audit file.

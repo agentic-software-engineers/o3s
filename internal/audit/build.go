@@ -20,7 +20,23 @@ const (
 	Misdirected = "misdirected"
 	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
 	Sealed = "sealed"
+	// UnreadableExchange turns away an answer that buys tokens with a secret, which the proxy cannot keep the tokens of.
+	UnreadableExchange = "exchange.unreadable"
+	// TokenOffEndpoint turns away an answer that hands back a token off its binding's token endpoint.
+	TokenOffEndpoint = "exchange.offendpoint"
+	// UnknownStandIn turns away a stand-in in an auth header that no grant of the home issued.
+	UnknownStandIn = "standin.unknown"
+	// EndedStandIn turns away a stand-in of a sign-in whose grant ended.
+	EndedStandIn = "standin.ended"
+	// UnboundStandIn turns away a stand-in of a sign-in the host binds none of.
+	UnboundStandIn = "standin.unbound"
 )
+
+// Unreachable names, where a refusal names its verdict, an ask the allowlist let through whose host stayed out of reach.
+const Unreachable = "unreachable"
+
+// Passthrough is the mode of a sign-in whose real tokens reach the cage.
+const Passthrough = "passthrough"
 
 // The rule types, which say whether a rule lets an ask through or turns it away.
 const (
@@ -57,6 +73,15 @@ func Denied(rule string) Verdict {
 	return Verdict{Rule: rule}
 }
 
+// Name is how a refusal names the verdict: the rule that turned the ask away, or Unreachable for a host out of reach.
+func (v Verdict) Name() string {
+	// Name a host out of reach apart from the entry that let it through
+	if v.Unreached {
+		return Unreachable
+	}
+	return v.Rule
+}
+
 // Injection names the secret the proxy swapped into a request and the sites it went to.
 type Injection struct {
 	// Secret is the secret's name.
@@ -64,6 +89,9 @@ type Injection struct {
 	// Sites are where in the request the secret went, a header by its name, or cert where it went as the client
 	// certificate.
 	Sites []string
+	// Mode is passthrough for a sign-in whose real tokens the request carries as the cage holds them, and empty where
+	// the proxy swapped stand-ins.
+	Mode string
 }
 
 // side names the parts of a phase that its events name: who asks, and the services of the host that answer.
@@ -148,7 +176,7 @@ func request(p config.Phase, from, method string, u URL, v Verdict, in *Injectio
 	}
 	// Name the secret and its sites where the proxy swapped one in
 	if in != nil {
-		e.Unmapped = &Unmapped{Secret: in.Secret, Sites: in.Sites}
+		e.Unmapped = &Unmapped{Secret: in.Secret, Sites: in.Sites, Mode: in.Mode}
 	}
 	return decided(e, p, v, profileNetworkProxy, profileSecurityControl)
 }
@@ -190,6 +218,20 @@ func query(p config.Phase, name, kind string, v Verdict) Event {
 		e.RcodeID = rcodeNXDomain
 	}
 	return decided(e, p, v, profileSecurityControl)
+}
+
+// passthrough is the event of a sign-in's real tokens starting or stopping to pass through to the cage, which the host
+// takes up from the home's settings.
+func passthrough(secret string, on bool, version string) Event {
+	activity := activityDisable
+	// Name the switch that lets the tokens through
+	if on {
+		activity = activityEnable
+	}
+	e := lifecycle(activity, version)
+	e.Application.Name = "o3s passthrough"
+	e.Unmapped = &Unmapped{Secret: secret}
+	return e
 }
 
 // lifecycle is the event of the host's service starting or stopping.

@@ -20,13 +20,14 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fakeip"
 	"github.com/agentic-software-engineers/o3s/internal/gatedns"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 )
 
 // exchangeTimeout bounds one query's trip to the host's DNS and back.
 const exchangeTimeout = 5 * time.Second
 
-// ErrRefused reports a tunnel the proxy turns away.
-var ErrRefused = errors.New("the proxy refused the tunnel")
+// sniffWait bounds how long a refused flow takes to send the bytes that name its protocol.
+const sniffWait = time.Second
 
 // Dial opens a connection to one of the host's services.
 type Dial func(ctx context.Context) (net.Conn, error)
@@ -102,7 +103,7 @@ func accept(ctx context.Context, l net.Listener, handle func(context.Context, ne
 }
 
 // carry tunnels one connection to the name or address it was headed for, and ends it where the name stays unknown or
-// the proxy refuses it.
+// the proxy refuses it, telling the client why in its own protocol.
 func (c *Capture) carry(ctx context.Context, conn net.Conn) {
 	dst, err := c.o.Origin(conn)
 	// End a connection whose destination stays unknown
@@ -121,6 +122,10 @@ func (c *Capture) carry(ctx context.Context, conn net.Conn) {
 	// End a connection the proxy refuses or stays out of reach for
 	if err != nil {
 		c.o.Log.Info("capture: no tunnel", "to", host, "port", dst.Port(), "err", err)
+		// Tell the client of a refused connection why
+		if e, ok := errors.AsType[*refusal.Error](err); ok {
+			refusal.Answer(conn, kindOf(conn), e)
+		}
 		return
 	}
 	defer up.Close()
@@ -132,6 +137,13 @@ func (c *Capture) carry(ctx context.Context, conn net.Conn) {
 	_, _ = io.Copy(conn, r)
 	closeWrite(conn)
 	wg.Wait()
+}
+
+// kindOf names the protocol a connection opens with by its opening bytes, waiting a moment at most for them.
+func kindOf(conn net.Conn) refusal.Kind {
+	_ = conn.SetReadDeadline(time.Now().Add(sniffWait))
+	defer func() { _ = conn.SetReadDeadline(time.Time{}) }()
+	return refusal.Sniff(bufio.NewReader(conn))
 }
 
 // closeWrite passes the end of one direction on as a half-close where the connection allows it, so the other
@@ -184,11 +196,11 @@ func (c *Capture) ask(ctx context.Context, request, method string, want int, add
 		_ = up.Close()
 		return nil, nil, err
 	}
-	// Turn away a tunnel the proxy refuses
+	// Turn away a tunnel the proxy refuses, with the proxy's answer
 	if resp.StatusCode != want {
-		_ = resp.Body.Close()
+		e := refusal.Read(resp, addr)
 		_ = up.Close()
-		return nil, nil, fmt.Errorf("%w: %s to %s", ErrRefused, resp.Status, addr)
+		return nil, nil, e
 	}
 	// Close the body of a CONNECT answer, which holds nothing, and leave an upgrade's stream to the reader
 	if method == http.MethodConnect {

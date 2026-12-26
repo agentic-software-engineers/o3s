@@ -38,6 +38,8 @@ const (
 	Message = "hello from the cage"
 	// Reply is what a service on the host sends back.
 	Reply = "hello from the host"
+	// Refusal is the reason the proxy gives for a tunnel it turns away.
+	Refusal = "the allowlist leaves the host out"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
 	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
@@ -64,6 +66,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "remote.example"
+	// SSHBanner is the line an SSH client opens with, a comment after its version.
+	SSHBanner = "SSH-2.0-Example_1.0 example\r\n"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 	// CageUser is the user the cage's tools run as, as the stack names it.
@@ -239,6 +243,34 @@ const (
 	Marker = "o3s-00112233445566778899aabbccddeeff"
 	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
+	SignedToken = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.c2lnbmF0dXJlLW9mLXRoZS1pc3N1ZXI"
+	// SignedTokenParts is the header and the claims of SignedToken, which its stand-in keeps.
+	SignedTokenParts = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ."
+	// PrefixedToken is a token whose kind its first segments name, which a tool checks with its length.
+	PrefixedToken = "ex-tok01-Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_"
+	// TokenPrefix is the kind PrefixedToken's first segments name.
+	TokenPrefix = "ex-tok01-"
+	// RandomToken is a token whose first segment is random, with letters after its digits.
+	RandomToken = "f47ac10b-Q2xZr8LmVt3NpKw7YdHs5JcBf"
+	// LongSegmentToken is a token whose first segment runs longer than a kind's name.
+	LongSegmentToken = "abcdefghijkl-0123456789abcdef0123456789abcdef"
+	// SignIn is a sign-in whose tokens the proxy keeps on the host.
+	SignIn = "EXAMPLE_SIGNIN"
+	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
+	VerifiedSignIn = "VERIFIED_SIGNIN"
+	// TokenEndpoint is the address a sign-in's tokens come from.
+	TokenEndpoint = "https://example.com/oauth/token"
+	// RevokeEndpoint is the address a sign-in's tokens are revoked at.
+	RevokeEndpoint = "https://example.com/oauth/revoke"
+	// EndpointPath is the path of TokenEndpoint.
+	EndpointPath = "/oauth/token"
+	// KeyEndpoint is the address where a sign-in mints a long-lived key.
+	KeyEndpoint = "https://example.com/api/keys"
+	// KeyPath is the path of KeyEndpoint.
+	KeyPath = "/api/keys"
+	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
+	KeyField = "raw_key"
 )
 
 // The keys the cage's agent signs with, and where.
@@ -277,6 +309,8 @@ const (
 	InsidePath = "/v4/zones/records"
 	// OutsidePath is a path outside PathGlob.
 	OutsidePath = "/v3/zones"
+	// TokenPath is the path of the endpoint where a host hands out tokens in exchange for its secret.
+	TokenPath = "/token"
 	// EmptySegmentPath is a path whose segment SegmentGlob's wildcard leaves empty.
 	EmptySegmentPath = "/v4//records"
 	// EncodedSlashPath is a path that hides a slash inside the segment SegmentGlob's wildcard takes.
@@ -349,6 +383,18 @@ const (
 	KeyKind = "age"
 	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
 	SecretsFile = "secrets/example.yaml"
+	// JSONSecretsFile is an encrypted JSON file, relative to the checkout.
+	JSONSecretsFile = "secrets/example.json"
+	// DotenvSecretsFile is an encrypted file of env lines, relative to the checkout.
+	DotenvSecretsFile = "secrets/example.env"
+	// IniSecretsFile is a file in a format without a top-level key for a single value.
+	IniSecretsFile = "secrets/example.ini"
+	// SecretValueLines is a secret's value that spans two lines.
+	SecretValueLines = "s3cr3t\nsecond line"
+	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
+	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
+	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
 )
@@ -559,6 +605,7 @@ func Env() map[string]string {
 		"NEXT_HOST":                  NextHost,
 		"MESSAGE":                    Message,
 		"REPLY":                      Reply,
+		"REFUSAL":                    Refusal,
 		"SOCKET_DIR":                 SocketDir,
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
@@ -566,6 +613,7 @@ func Env() map[string]string {
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
+		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),
@@ -629,12 +677,27 @@ func Env() map[string]string {
 		"SSH_USER":                   SSHUser,
 		"OTHER_NAMESPACE":            OtherNamespace,
 		"STAND_IN":                   StandIn,
+		"SIGNED_TOKEN":               SignedToken,
+		"PREFIXED_TOKEN":             PrefixedToken,
+		"SIGN_IN":                    SignIn,
+		"VERIFIED_SIGN_IN":           VerifiedSignIn,
+		"TOKEN_ENDPOINT":             TokenEndpoint,
+		"REVOKE_ENDPOINT":            RevokeEndpoint,
+		"ENDPOINT_PATH":              EndpointPath,
+		"KEY_ENDPOINT":               KeyEndpoint,
+		"KEY_PATH":                   KeyPath,
+		"KEY_FIELD":                  KeyField,
+		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
+		"TOKEN_PREFIX":               TokenPrefix,
+		"RANDOM_TOKEN":               RandomToken,
+		"LONG_SEGMENT_TOKEN":         LongSegmentToken,
 		"METHOD":                     Method,
 		"OTHER_METHOD":               OtherMethod,
 		"PATH_GLOB":                  PathGlob,
 		"SEGMENT_GLOB":               SegmentGlob,
 		"INSIDE_PATH":                InsidePath,
 		"OUTSIDE_PATH":               OutsidePath,
+		"TOKEN_PATH":                 TokenPath,
 		"EMPTY_SEGMENT_PATH":         EmptySegmentPath,
 		"ENCODED_SLASH_PATH":         EncodedSlashPath,
 		"ENCODED_BACKSLASH_PATH":     EncodedBackslashPath,
@@ -668,6 +731,12 @@ func Env() map[string]string {
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
+		"JSON_SECRETS_FILE":          JSONSecretsFile,
+		"DOTENV_SECRETS_FILE":        DotenvSecretsFile,
+		"INI_SECRETS_FILE":           IniSecretsFile,
+		"SECRET_VALUE_LINES":         SecretValueLines,
+		"AGE_RECIPIENT":              AgeRecipient,
+		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
