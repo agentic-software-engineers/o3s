@@ -187,6 +187,7 @@ const openTimeout = time.Minute
 // clientTimeout is how long a test's client waits for an answer: up to the run's deadline less the margin to report,
 // so a slow machine under the race detector still finishes, and openTimeout where the run names no deadline.
 func clientTimeout(t *testing.T) time.Duration {
+	t.Helper()
 	deadline, ok := t.Deadline()
 	// Wait the open timeout where the run names no deadline
 	if !ok {
