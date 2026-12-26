@@ -129,7 +129,7 @@ func TestAllowKeepsTheTokenEndpointABindingDeclares(t *testing.T) {
 func TestAllowReplacesTheTokenEndpointABindingNames(t *testing.T) {
 	old := config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}
 	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Exchange: old}))
-	exchange := config.Exchange{Path: fixture.TokenPath, Spec: config.OAuthSpec}
+	exchange := config.Exchange{Path: fixture.InsidePath, Spec: config.RegistrySpec}
 
 	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: exchange}}})
 

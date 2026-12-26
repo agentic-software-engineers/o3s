@@ -12,7 +12,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
-	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 )
@@ -268,7 +267,7 @@ func TestProxyKeepsATokenWithTheSecretThatCarriedIt(t *testing.T) {
 	s, got := recording(t, exchanging)
 	in := interceptingAll(t, s, got,
 		proxy.Secret{Name: fixture.OtherSecret, Value: string(certtest.PEM(t, id)), Sites: []string{proxy.Cert}},
-		proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}, Exchange: exchangeAt(config.RegistrySpec)},
+		proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}, Exchange: exchangeAt()},
 	)
 	_, _, body := send(t, in.client, fixture.Method, hostURL(tokenPath), bearer(), "")
 	first(t, in.got)

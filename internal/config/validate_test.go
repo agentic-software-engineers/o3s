@@ -44,6 +44,7 @@ func TestAllowRejectsAChangeOutsideTheRules(t *testing.T) {
 		{name: "token endpoint with a query", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath + "?service=1", Spec: config.RegistrySpec}}}}},
 		{name: "token endpoint as a glob", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.PathGlob, Spec: config.RegistrySpec}}}}},
 		{name: "token endpoint without a path", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Spec: config.RegistrySpec}}}}},
+		{name: "token endpoint of the oauth spec", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: "oauth"}}}}},
 		{name: "token endpoint of an unknown spec", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: "saml"}}}}},
 		{name: "token endpoint of a client certificate", change: config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"cert"}, Exchange: config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}}}}},
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
@@ -45,24 +46,24 @@ func answeringEverywhere(body string) http.HandlerFunc {
 	}
 }
 
-// exchangeAt is the token endpoint a binding declares at tokenPath, whose answer follows the spec.
-func exchangeAt(spec string) config.Exchange {
-	return config.Exchange{Path: tokenPath, Spec: spec}
+// exchangeAt is the registry token endpoint a binding declares at tokenPath.
+func exchangeAt() config.Exchange {
+	return config.Exchange{Path: tokenPath, Spec: config.RegistrySpec}
 }
 
-// atTokenEndpoint starts a proxy whose listed host binds the token in the sites and declares its token endpoint at
-// tokenPath under the spec, with the handler as the host.
-func atTokenEndpoint(t *testing.T, value, spec string, sites []string, answer http.HandlerFunc) intercept {
+// atTokenEndpoint starts a proxy whose listed host binds the token in the sites and declares its registry token
+// endpoint at tokenPath, with the handler as the host.
+func atTokenEndpoint(t *testing.T, value string, sites []string, answer http.HandlerFunc) intercept {
 	t.Helper()
 	s, got := recording(t, answer)
-	return interceptingAll(t, s, got, proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites, Exchange: exchangeAt(spec)})
+	return interceptingAll(t, s, got, proxy.Secret{Name: fixture.Secret, Value: value, Sites: sites, Exchange: exchangeAt()})
 }
 
 // atRegistry starts a proxy whose listed host binds the token in the header and declares its registry token endpoint
 // at tokenPath, with the handler as the host.
 func atRegistry(t *testing.T, answer http.HandlerFunc) intercept {
 	t.Helper()
-	return atTokenEndpoint(t, fixture.TokenValue, config.RegistrySpec, []string{proxy.Header}, answer)
+	return atTokenEndpoint(t, fixture.TokenValue, []string{proxy.Header}, answer)
 }
 
 // basicMarker is a Basic credential that holds the marker as its password.
@@ -169,7 +170,7 @@ func TestProxyDropsTheStandInOfAnEndedToken(t *testing.T) {
 // The stand-in of a refresh token outlives the access token handed out beside it, as a refresh token has no end of
 // its own.
 func TestProxyKeepsTheStandInOfARefreshToken(t *testing.T) {
-	in := atTokenEndpoint(t, fixture.TokenValue, config.OAuthSpec, []string{proxy.Header, proxy.Body}, answering(`{"access_token":"`+fixture.ExchangedToken+`","refresh_token":"`+fixture.RefreshToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
+	in := atTokenEndpoint(t, fixture.TokenValue, []string{proxy.Header, proxy.Body}, answering(`{"access_token":"`+fixture.ExchangedToken+`","refresh_token":"`+fixture.RefreshToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
 	answer := exchanged(t, in, basicMarker())
 
 	_, _, _ = send(t, in.client, http.MethodPost, hostURL(tokenPath), nil, "grant_type=refresh_token&refresh_token="+answer["refresh_token"].(string))
@@ -183,7 +184,7 @@ func TestProxyKeepsTheStandInOfARefreshToken(t *testing.T) {
 // The stand-in of a token reaches the host as sent in the query, which a token stays out of even where the secret
 // goes there.
 func TestProxyKeepsTheStandInOutOfTheQuery(t *testing.T) {
-	in := atTokenEndpoint(t, fixture.TokenValue, config.RegistrySpec, []string{proxy.Header, proxy.Query}, exchanging)
+	in := atTokenEndpoint(t, fixture.TokenValue, []string{proxy.Header, proxy.Query}, exchanging)
 	answer := exchanged(t, in, basicMarker())
 
 	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/v2/?token="+answer["token"].(string)), nil, "")
@@ -222,7 +223,7 @@ func TestProxyMasksALiveTokenTheHostEchoes(t *testing.T) {
 
 // A token a host hands back in a form-encoded answer reaches the cage as a stand-in.
 func TestProxyKeepsAFormEncodedTokenOnTheHost(t *testing.T) {
-	in := atTokenEndpoint(t, fixture.TokenValue, config.OAuthSpec, []string{proxy.Header}, answeringAs("application/x-www-form-urlencoded", "access_token="+fixture.ExchangedToken+"&expires_in=300"))
+	in := atRegistry(t, answeringAs("application/x-www-form-urlencoded", "access_token="+fixture.ExchangedToken+"&expires_in=300"))
 
 	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
 
@@ -274,15 +275,25 @@ func TestProxyKeepsARegistrysRefreshTokenOnTheHost(t *testing.T) {
 	}
 }
 
-// A token endpoint's answer whose required token is too short to keep reaches the cage as the proxy's failure.
+// A token endpoint's answer whose token field holds a value too short to keep reaches the cage as the proxy's failure,
+// whether the spec requires the field or not.
 func TestProxyRefusesATokenTooShortToKeep(t *testing.T) {
-	in := atRegistry(t, answering(`{"token":"`+fixture.SecretValue+`"}`))
+	tests := map[string]string{
+		"required": `{"token":"` + fixture.SecretValue + `"}`,
+		"optional": `{"token":"` + fixture.ExchangedToken + `","refresh_token":"` + fixture.SecretValue + `"}`,
+	}
+	// Answer each short field at the token endpoint
+	for name, sent := range tests {
+		t.Run(name, func(t *testing.T) {
+			in := atRegistry(t, answering(sent))
 
-	status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+			status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
 
-	// Require the proxy's failure in place of the answer
-	if status != http.StatusBadGateway || strings.Contains(body, fixture.SecretValue) {
-		t.Errorf("cage read %d %q, want %d without the token", status, body, http.StatusBadGateway)
+			// Require the proxy's failure in place of the answer
+			if status != http.StatusBadGateway || strings.Contains(body, fixture.SecretValue) {
+				t.Errorf("cage read %d %q, want %d without the token", status, body, http.StatusBadGateway)
+			}
+		})
 	}
 }
 
@@ -313,16 +324,27 @@ func TestProxyRefusesATokenAnswerOfAnotherType(t *testing.T) {
 // A token endpoint's answer that lacks the field its spec requires reaches the cage as the proxy's failure, so a token
 // it holds elsewhere stays on the host.
 func TestProxyRefusesATokenAnswerWithoutItsField(t *testing.T) {
-	tests := map[string]struct {
-		spec, body string
-	}{
-		"registry": {spec: config.RegistrySpec, body: `{"data":{"token":"` + fixture.ExchangedToken + `"},"expires_in":300}`},
-		"oauth":    {spec: config.OAuthSpec, body: `{"token":"` + fixture.ExchangedToken + `","expires_in":300}`},
+	in := atRegistry(t, answering(`{"data":{"token":"`+fixture.ExchangedToken+`"},"expires_in":300}`))
+
+	status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the proxy's failure in place of the answer
+	if status != http.StatusBadGateway || strings.Contains(body, fixture.ExchangedToken) {
+		t.Errorf("cage read %d %q, want %d without the token", status, body, http.StatusBadGateway)
 	}
-	// Send for a token at each spec's endpoint
-	for name, tt := range tests {
+}
+
+// A token endpoint's answer that spells a token field in another case at its top reaches the cage as the proxy's
+// failure, as a tool may read it as the token.
+func TestProxyRefusesATokenFieldInAnotherCase(t *testing.T) {
+	tests := map[string]string{
+		"access token": `{"Access_Token":"` + fixture.ExchangedToken + `"}`,
+		"token":        `{"token":"` + fixture.ExchangedToken + `","TOKEN":"` + fixture.RefreshToken + `"}`,
+	}
+	// Answer each spelling at the token endpoint
+	for name, sent := range tests {
 		t.Run(name, func(t *testing.T) {
-			in := atTokenEndpoint(t, fixture.TokenValue, tt.spec, []string{proxy.Header}, answering(tt.body))
+			in := atRegistry(t, answering(sent))
 
 			status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
 
@@ -334,11 +356,148 @@ func TestProxyRefusesATokenAnswerWithoutItsField(t *testing.T) {
 	}
 }
 
+// A refused token answer lands in the audit file as a denied request that names the rule and the secret.
+func TestProxyRecordsTheRefusalOfATokenAnswer(t *testing.T) {
+	in := atRegistry(t, answeringAs("text/plain", fixture.ExchangedToken))
+
+	_, _, _ = send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the refusal in the audit file
+	if got := in.file.String(); !strings.Contains(got, audit.UnreadableExchange) || !strings.Contains(got, fixture.Secret) {
+		t.Errorf("audit file %q, want a refusal under %s naming %s", got, audit.UnreadableExchange, fixture.Secret)
+	}
+}
+
+// An answer elsewhere on a host whose binding declares a token endpoint, to a request that carried the secret in a
+// method other than an exact GET or HEAD, reaches the cage as the proxy's failure where it holds a token field at its
+// top, and lands in the audit file.
+func TestProxyRefusesATokenOffTheEndpoint(t *testing.T) {
+	tests := map[string]struct{ method, path string }{
+		"path parameter": {http.MethodPost, tokenPath + ";jsessionid=1"},
+		"extension":      {http.MethodPost, tokenPath + ".json"},
+		"deeper path":    {http.MethodPost, tokenPath + "/extra"},
+		"lowercase head": {"head", tokenPath + ".json"},
+	}
+	// Send for a token at each spelling
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			in := atRegistry(t, answeringEverywhere(`{"token":"`+fixture.ExchangedToken+`"}`))
+
+			status, _, body := send(t, in.client, tt.method, hostURL(tt.path), basicMarker(), "")
+
+			// Require the proxy's failure in place of the answer
+			if status != http.StatusBadGateway || strings.Contains(body, fixture.ExchangedToken) {
+				t.Errorf("%s %s = %d %q, want %d without the token", tt.method, tt.path, status, body, http.StatusBadGateway)
+			}
+			// Require the refusal in the audit file
+			if got := in.file.String(); !strings.Contains(got, audit.TokenOffEndpoint) {
+				t.Errorf("audit file %q, want a refusal under %s", got, audit.TokenOffEndpoint)
+			}
+		})
+	}
+}
+
+// An answer elsewhere on a host whose binding declares a token endpoint reaches the cage as sent where it holds no
+// token field, whatever the method.
+func TestProxyPassesAnAnswerWithoutATokenOffTheEndpoint(t *testing.T) {
+	sent := `{"data":{"token":"` + fixture.ExchangedToken + `"},"id":"one"}`
+	in := atRegistry(t, answeringEverywhere(sent))
+
+	status, _, body := send(t, in.client, http.MethodPost, hostURL(fixture.InsidePath), basicMarker(), "")
+
+	// Require the answer as the host sent it
+	if status != http.StatusOK || body != sent {
+		t.Errorf("POST %s = %d %q, want %d and %q", fixture.InsidePath, status, body, http.StatusOK, sent)
+	}
+}
+
+// A binding that injects the secret on a registry's token host without declaring a token endpoint, as the schema's
+// helper example binds one, keeps the tokens of every answer its secret buys on the host.
+func TestProxyKeepsTheTokensOfABindingWithoutAnEndpoint(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, exchanging)
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath+"?scope=repository:"+fixture.Repo+":pull"), basicMarker(), "")
+
+	var got tokenAnswer
+	// Require a token answer with a stand-in under both names and the token nowhere
+	if err := json.Unmarshal([]byte(body), &got); err != nil || got.Token == "" || got.AccessToken == "" || strings.Contains(body, fixture.ExchangedToken) {
+		t.Errorf("cage read %q = %v, want a stand-in under both names", body, err)
+	}
+}
+
+// A token a host hands back at any depth, under any spelling of a token's name, reaches the cage as a stand-in where
+// the binding declares no token endpoint.
+func TestProxyKeepsANestedTokenOnTheHost(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"data":{"accessToken":"`+fixture.ExchangedToken+`"},"list":[{"ID_TOKEN":"`+fixture.ExchangedToken+`"}]}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the token nowhere in the answer
+	if strings.Contains(body, fixture.ExchangedToken) || !json.Valid([]byte(body)) {
+		t.Errorf("cage read %q, want valid JSON without the token", body)
+	}
+}
+
+// A token a host hands back inside an array under a token's name, at any depth, reaches the cage as a stand-in where
+// the binding declares no token endpoint.
+func TestProxyKeepsATokenInsideAnArrayOnTheHost(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"token":["`+fixture.ExchangedToken+`"],"data":{"id_token":[["`+fixture.ExchangedToken+`"]]}}`))
+
+	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the token nowhere in the answer
+	if strings.Contains(body, fixture.ExchangedToken) || !json.Valid([]byte(body)) {
+		t.Errorf("cage read %q, want valid JSON without the token", body)
+	}
+}
+
+// A token answer past the limit of a body read whole streams to the cage with a stand-in in place of its token where
+// the binding declares no token endpoint.
+func TestProxyStreamsALargeTokenAnswer(t *testing.T) {
+	pad := strings.Repeat("a", hugeAnswer)
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"token":"`+fixture.ExchangedToken+`","pad":"`+pad+`"}`))
+
+	status, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
+
+	// Require the whole answer without the token
+	if status != http.StatusOK || !strings.Contains(body, pad) || strings.Contains(body, fixture.ExchangedToken) {
+		t.Errorf("cage read %d and %d bytes, want %d, the padding whole and no token", status, len(body), http.StatusOK)
+	}
+}
+
+// hugeAnswer is longer than the limit on a declared endpoint's answer, which the proxy reads whole.
+const hugeAnswer = 9 << 20
+
+// A streamed token answer that breaks after the cage read part of it ends the connection, so the cage reads no clean
+// end.
+func TestProxyEndsAStreamedTokenAnswerThatBreaksLate(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"pad":"`+strings.Repeat("a", largeAnswer)+`","token":}`))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, hostURL(tokenPath), nil)
+	// Stop when the request fails to build
+	if err != nil {
+		t.Fatalf("Setup: NewRequest = %v", err)
+	}
+	req.Header = basicMarker()
+
+	resp, err := in.client.Do(req)
+
+	// Require the answer to start
+	if err != nil {
+		t.Fatalf("GET %s = %v, want an answer", tokenPath, err)
+	}
+	defer resp.Body.Close()
+	_, err = io.ReadAll(resp.Body)
+	// Require the answer to start well and end broken
+	if resp.StatusCode != http.StatusOK || err == nil {
+		t.Errorf("cage read %d with read error %v, want %d and a broken end", resp.StatusCode, err, http.StatusOK)
+	}
+}
+
 // A token a long answer hands back reaches the cage masked wherever the answer repeats it, while the secret still
 // waits for its value.
 func TestProxyMasksATokenALongAnswerRepeats(t *testing.T) {
 	pad := strings.Repeat("a", largeAnswer)
-	in := atTokenEndpoint(t, "", config.RegistrySpec, []string{proxy.Header}, answering(`{"pad":"`+pad+`","token":"`+fixture.ExchangedToken+`","echo":"`+fixture.ExchangedToken+`"}`))
+	in := atTokenEndpoint(t, "", []string{proxy.Header}, answering(`{"pad":"`+pad+`","token":"`+fixture.ExchangedToken+`","echo":"`+fixture.ExchangedToken+`"}`))
 
 	_, _, body := send(t, in.client, http.MethodGet, hostURL(tokenPath), basicMarker(), "")
 
@@ -348,10 +507,10 @@ func TestProxyMasksATokenALongAnswerRepeats(t *testing.T) {
 	}
 }
 
-// The stand-in of an access token whose answer names no lifetime and no registry token lasts, as only the registry
-// token spec sets a default lifetime.
+// The stand-in of an access token whose answer names no lifetime and no registry token lasts, where the binding declares
+// no token endpoint, as only the registry token spec sets a default lifetime.
 func TestProxyKeepsTheStandInOfATokenWithoutALifetime(t *testing.T) {
-	in := atTokenEndpoint(t, fixture.TokenValue, config.OAuthSpec, []string{proxy.Header}, answering(`{"access_token":"`+fixture.ExchangedToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answering(`{"access_token":"`+fixture.ExchangedToken+`","issued_at":"`+fixture.LongAgoText+`"}`))
 	answer := exchanged(t, in, basicMarker())
 
 	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/v2/"), http.Header{"Authorization": {"Bearer " + answer["access_token"].(string)}}, "")
