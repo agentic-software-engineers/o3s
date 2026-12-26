@@ -121,7 +121,8 @@ func WriteFilled(home string, s Store, bound []string, key string) error {
 }
 
 // ReadFilled reads the list of filled secrets at the path, each secret's marker by its name, and passes over a line
-// that pairs no secret's name with a marker.
+// that pairs no secret's name with a marker. A line reads whole, its break aside, by the rule the cage's markers.sh
+// holds, so the cage and the host take the same pairs.
 func ReadFilled(path string) (map[string]string, error) {
 	data, err := os.ReadFile(path)
 	// Hand back a list that fails to read
@@ -131,9 +132,9 @@ func ReadFilled(path string) (map[string]string, error) {
 	markers := map[string]string{}
 	// Take every line that pairs a secret's name with a marker
 	for line := range strings.Lines(string(data)) {
-		name, marker, ok := strings.Cut(strings.TrimSpace(line), "=")
+		name, marker, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
 		// Keep a line that names a secret and holds a marker
-		if ok && config.IsSecretName(name) && standin.Is(marker) {
+		if ok && config.IsSecretName(name) && standin.IsMarker(marker) {
 			markers[name] = marker
 		}
 	}

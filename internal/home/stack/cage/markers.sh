@@ -27,7 +27,8 @@ fi
 # Set each listed variable to its own secret's marker, which the proxy swaps for that secret alone on egress
 {
   echo "# Generated from the home's policy on every container start"
-  while IFS= read -r line; do
+  # Read every line whole, the last one too where it ends without a break, by the rule the host's reader holds
+  while IFS= read -r line || [ -n "$line" ]; do
     # Write a line for every entry that pairs a variable's name with a marker, passing over any other line
     if [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)=(o3s-[0-9a-f]{64})$ ]]; then
       echo "export ${BASH_REMATCH[1]}=\"${BASH_REMATCH[2]}\""

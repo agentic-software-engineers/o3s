@@ -25,6 +25,12 @@ var core = prefix + "[0-9a-f]{" + strconv.Itoa(hex.EncodedLen(size)) + "}"
 // grown on, or a core as the signature of a JWT whose header and claims it keeps.
 var shape = regexp.MustCompile("^(?:" + core + "|" + kindSegments + core + "(?:-[0-9a-f]+)?|" + jwtParts + core + ")$")
 
+// markerShape matches a secret's marker whole: a bare core.
+var markerShape = regexp.MustCompile("^" + core + "$")
+
+// keyShape matches a home's key whole: its random bytes as lower-case hex.
+var keyShape = regexp.MustCompile("^[0-9a-f]{" + strconv.Itoa(hex.EncodedLen(size)) + "}$")
+
 // New draws a fresh stand-in.
 func New() (string, error) {
 	b := make([]byte, size)
@@ -45,6 +51,11 @@ func NewKey() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// IsKey reports whether a value takes the exact shape of a home's key, as NewKey draws it.
+func IsKey(value string) bool {
+	return keyShape.MatchString(value)
+}
+
 // Marker derives the marker the cage holds in place of one secret of a home: the HMAC-SHA256 of the secret's name under
 // the home's key, in a stand-in's shape. Each secret gets a marker of its own, the same one every time, and the marker
 // of one secret tells nothing of another's.
@@ -57,4 +68,9 @@ func Marker(key, secret string) string {
 // Is reports whether a value takes one of a stand-in's exact shapes.
 func Is(value string) bool {
 	return shape.MatchString(value)
+}
+
+// IsMarker reports whether a value takes a secret's marker's exact shape, a bare core.
+func IsMarker(value string) bool {
+	return markerShape.MatchString(value)
 }
