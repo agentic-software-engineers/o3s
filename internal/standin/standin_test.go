@@ -67,7 +67,7 @@ func TestAnotherKeyYieldsAnotherMarker(t *testing.T) {
 	}
 }
 
-// A value reads as a secret's marker in the bare core alone, so a shaped stand-in never reads as one.
+// A value reads as a secret's marker in the bare core alone, so a marker keeps one exact shape.
 func TestAValueReadsAsAMarkerAsABareCoreAlone(t *testing.T) {
 	tests := map[string]struct {
 		value string
