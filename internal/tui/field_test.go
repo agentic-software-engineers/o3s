@@ -439,6 +439,37 @@ func TestListLabelsOnlyTheColumnsItsRowsHold(t *testing.T) {
 	}
 }
 
+// A list that holds only an action row, without a column, shows no labels above it.
+func TestAListOfAnActionAloneShowsNoLabels(t *testing.T) {
+	l := list{header: []string{"HOST", "PORTS"}, options: []menu.Option{{Value: "+add", Label: "+ Allow a host…"}}}
+
+	got := stripped(strings.Join(l.view(usualWidth, usualHeight), "\n"))
+
+	// Require the action row alone
+	if got != "❯ + Allow a host…" {
+		t.Errorf("view:\n%s", got)
+	}
+}
+
+// A numbered list lines the label of every row up, a row past the ninth without its number included.
+func TestANumberedListLinesEveryLabelUp(t *testing.T) {
+	var options []menu.Option
+	// Offer more options than digits pick
+	for i := range 10 {
+		options = append(options, menu.Option{Value: fmt.Sprintf("%s-%02d", fixture.Feature, i)})
+	}
+	l := list{numbered: true, options: options}
+
+	lines := l.view(usualWidth, usualHeight)
+
+	first, _, _ := strings.Cut(stripped(lines[0]), fixture.Feature)
+	tenth, _, _ := strings.Cut(stripped(lines[9]), fixture.Feature)
+	// Require the tenth label where the first one stands
+	if ansi.StringWidth(first) != ansi.StringWidth(tenth) {
+		t.Errorf("labels out of line:\n%s\n%s", lines[0], lines[9])
+	}
+}
+
 // A list shows an option's badge beside its label and lines every column up past it.
 func TestListShowsABadgeBesideTheLabel(t *testing.T) {
 	q := menu.Question{Key: "feature", Kind: menu.Select, Title: "Features", Options: []menu.Option{
