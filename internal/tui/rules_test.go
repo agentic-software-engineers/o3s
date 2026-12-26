@@ -156,8 +156,9 @@ func descriptionBreaks(m model, p page, _ []string) []string {
 	return nil
 }
 
-// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, and the detail of
-// the highlighted option anywhere but directly under its row, where the list keeps it in its room.
+// contentBreaks are a list's breaks: words beside an option past its label, badge, tag and columns, a state cut at the
+// edge, and the detail of the highlighted option anywhere but directly under its row, where the list keeps it in its
+// room.
 func contentBreaks(m model, _ page, lines []string) []string {
 	l, isList := listed(m)
 	// Leave out every screen but a list
@@ -178,6 +179,13 @@ func contentBreaks(m model, _ page, lines []string) []string {
 		// Note words beside the option
 		if aside := beside(rows[at], o); aside != "" {
 			out = append(out, "side note "+aside+": "+trail)
+		}
+		// Note a state the row cuts at the edge
+		for _, c := range o.Columns {
+			// Require a cell with a state whole on its row
+			if c.State != "" && !strings.Contains(rows[at], stripped(cellView(c))) {
+				out = append(out, "state cut: "+trail)
+			}
 		}
 		// Note a highlighted option whose detail shows elsewhere than directly under its row, which a list that fills
 		// its room leaves out first
@@ -256,14 +264,32 @@ func beside(row string, o menu.Option) string {
 	for _, c := range o.Columns {
 		parts = append(parts, stripped(cellView(c)))
 	}
-	// Take every part the row draws out of it
+	// Take every part the row draws out of it, whole or shortened
 	for _, p := range parts {
 		// Leave out an absent part
 		if strings.TrimSpace(p) != "" {
-			row = strings.Replace(row, p, "", 1)
+			row = strings.Replace(row, drawnAs(row, p), "", 1)
 		}
 	}
 	return strings.TrimSpace(row)
+}
+
+// drawnAs is how a row draws a part: whole, or its longest start the row shows ending in an ellipsis.
+func drawnAs(row, part string) string {
+	r := []rune(part)
+	// Try the part whole, then ever shorter starts of it
+	for n := len(r); n > 0; n-- {
+		shown := string(r[:n])
+		// Mark a start shorter than the part as cut
+		if n < len(r) {
+			shown += "…"
+		}
+		// Take the first form the row holds
+		if strings.Contains(row, shown) {
+			return shown
+		}
+	}
+	return part
 }
 
 // under reports whether the line below a row is the detail, indented past the pointer and cut at the edge where it
