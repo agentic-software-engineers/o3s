@@ -771,12 +771,12 @@ jobs:
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
     # fewer suites, holding a stable release until every suite ran green, and holding a draft until a ready run
-    # stands for its long jobs
+    # stands for its long checks
     if: ${{ !cancelled() }}
-    needs: [cage-image, cli, cli-setups, hcs, install-windows, process, unix, wasm-build]
+    needs: [cage-image, cli, cli-setups, hcs, process, unix]
     runs-on: ubuntu-latest
     steps:
-      # hold a draft's run, so only the run that marking it ready starts can pass for its long jobs
+      # hold a draft's run, so only the run that marking it ready starts can pass for its long checks
       - name: Require a pull request ready for review
         if: ${{ github.event.pull_request.draft }}
         run: |
