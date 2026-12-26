@@ -193,7 +193,7 @@ type window struct {
 // and keeps the first row in view until the cursor leaves the window.
 func (l list) window(height int) window {
 	shown := l.shown()
-	w := window{fit: len(shown), header: len(l.header) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
+	w := window{fit: len(shown), header: len(l.headed(shown)) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
 	// Make room for the line that counts the rest where the rows run past the height
 	if w.fit+lineOf(w.header)+lineOf(w.detail) > height {
 		w.fit = height - 1 - lineOf(w.header) - lineOf(w.detail)
@@ -270,19 +270,14 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 	lines := []string{cut(strings.TrimRight(b.String(), " "), width)}
 	// Say below the highlighted option what it is
 	if current && detailed && o.Detail != "" {
-		indent := "    "
-		// Indent the detail under the label of a numbered or markable option
-		if l.numbered {
-			indent += "   "
-		}
-		// Indent the detail under the label of a markable option
-		if l.marks != nil {
-			indent += "    "
-		}
+		indent := strings.Repeat(" ", ansi.StringWidth(l.lead(o, i, false))+detailInset)
 		lines = append(lines, cut(indent+dim.Render(o.Detail), width))
 	}
 	return lines
 }
+
+// detailInset sets the detail under a row in from the row's label.
+const detailInset = 2
 
 // lead is what a row draws before its label: the pointer where the cursor is, its number where a digit picks it, and
 // its mark where the user may mark it.
@@ -298,9 +293,12 @@ func (l list) lead(o menu.Option, i int, current bool) string {
 		b.Reset()
 		b.WriteString(pointer.Render("❯ "))
 	}
-	// Number an option a digit picks
-	if l.numbered && i < 9 {
+	// Number an option a digit picks, and keep the room of the number beside one past the digits
+	switch {
+	case l.numbered && i < 9:
 		fmt.Fprintf(&b, "%d. ", i+1)
+	case l.numbered:
+		b.WriteString("   ")
 	}
 	// Show the mark of an option the user may mark
 	if l.marks != nil {
@@ -324,12 +322,17 @@ func (l list) leads(options []menu.Option) int {
 	return widest
 }
 
-// headed are the labels of the label and of the columns the rows hold, so a column no row fills shows no label.
+// headed are the labels of the label and of the columns the rows hold, so a column no row fills shows no label, and
+// none where no row holds a column.
 func (l list) headed(options []menu.Option) []string {
 	held := 0
 	// Count the columns of the row that holds the most
 	for _, o := range options {
 		held = max(held, len(o.Columns))
+	}
+	// Label nothing above rows without a column, such as an action alone
+	if held == 0 {
+		return nil
 	}
 	return l.header[:min(len(l.header), held+1)]
 }

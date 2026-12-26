@@ -2,7 +2,7 @@
 
 
 
-Feature   Installed    Discover    Stores
+What do you want to change?   Installed    Discover    Stor…
 Every feature the stores offer. Mark the ones the cage
 installs.
 
@@ -18,9 +18,9 @@ installs.
 
 ──── secret
 
-wed / Allow a host
+wed / Allow a host / new.example.net
 
-Secret the proxy injects
+Which secret?
 ❯ 1. None
        requests go as they are
   2. EXAMPLE_TOKEN   ! waiting
