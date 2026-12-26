@@ -310,9 +310,9 @@ func shown(t *testing.T, id, opens string, way []menutest.Edge, trails map[strin
 		if !ok {
 			break
 		}
-		// Press every key of the way
+		// Press every key of the way, each once the menu took the one before
 		for _, k := range h.Keys {
-			session.Call("input", pressed(k))
+			typedIn(t, session, pressed(k))
 		}
 		card, ok = term.reached(card, trails[h.Next])
 	}
@@ -326,6 +326,36 @@ func shown(t *testing.T, id, opens string, way []menutest.Edge, trails map[strin
 		t.Errorf("%s: %v", id, err)
 	}
 	return card, ok
+}
+
+// typedIn types the text on the session's terminal and waits for the menu to take all of it.
+func typedIn(t *testing.T, session js.Value, text string) {
+	t.Helper()
+	took := session.Call("input", text)
+	// Stop where the page has no promise to learn from
+	if took.Type() != js.TypeObject {
+		t.Fatalf("input() = %v, want a promise that settles once the menu took the text", took)
+	}
+	// Stop where the menu refuses the text
+	if err := settled(t, took); err != nil {
+		t.Fatalf("input(): %v", err)
+	}
+}
+
+// showing waits for the screen to show the text and hands back the screen and whether it showed in time, the time
+// covering the drawing of a frame alone.
+func (term *terminal) showing(text string) (string, bool) {
+	const patience, every = 10 * time.Second, 20 * time.Millisecond
+	now := ""
+	// Look at the screen until it shows the text
+	for start := time.Now(); time.Since(start) < patience; time.Sleep(every) {
+		now = term.card()
+		// Hand back a screen that shows the text
+		if strings.Contains(ansi.Strip(now), text) {
+			return now, true
+		}
+	}
+	return now, false
 }
 
 // watched hands the promise's end over on a channel, its handlers in place before the promise can settle, so a page

@@ -87,6 +87,8 @@ type Page struct {
 	Reread <-chan struct{}
 	// Options set up the program, such as the input, the output and the size of the page's terminal.
 	Options []tea.ProgramOption
+	// Exec hands the terminal to a command, the program's own way where it is left empty.
+	Exec func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd
 }
 
 // Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
@@ -105,6 +107,7 @@ func Menu(ctx context.Context, p Page) error {
 		}
 	}
 	runner := InProcess(ctx)
+	runner.Exec = p.Exec
 	run := runner.Run
 	runner.Run = func(args []string, in io.Reader, out, errOut io.Writer) (string, error) {
 		reason, err := run(args, in, out, errOut)
