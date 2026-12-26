@@ -363,6 +363,8 @@ const (
 	NestedStore = "registry.example.com/group/features"
 	// ShortStore is a store named without its registry's host, which the default registry serves.
 	ShortStore = "example/features"
+	// LongStore is a store whose registry's host runs wider than a narrow terminal leaves a column.
+	LongStore = "registry.with-a-rather-long-name.example.com/features"
 	// Feature is a feature that needs hosts, a secret and options.
 	Feature = "tool"
 	// OtherFeature is a plain second feature.
@@ -671,6 +673,7 @@ func Env() map[string]string {
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
 		"SHORT_STORE":                ShortStore,
+		"LONG_STORE":                 LongStore,
 		"FEATURE":                    Feature,
 		"OTHER_FEATURE":              OtherFeature,
 		"THIRD_FEATURE":              ThirdFeature,
