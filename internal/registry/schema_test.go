@@ -38,6 +38,11 @@ func aFile() map[string]any {
 	return map[string]any{"name": fixture.ManagedFile, "target": fixture.ManagedTarget, "contentFile": fixture.ManagedContent, "description": fixture.FeatureAbout}
 }
 
+// aSignIn is a sign-in with every field a sign-in requires.
+func aSignIn() map[string]any {
+	return map[string]any{"name": fixture.SignIn, "token": fixture.TokenEndpoint, "description": fixture.FeatureAbout}
+}
+
 // aKey is a key with every field a key requires.
 func aKey() map[string]any {
 	return map[string]any{"name": fixture.AgeKey, "kind": fixture.KeyKind}
@@ -82,13 +87,17 @@ func TestTheFeatureSchemaAcceptsTheTestFeatures(t *testing.T) {
 // The schema accepts and turns away exactly the metadata the registry does.
 func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 	metadata := map[string]map[string]any{
-		"build alone": {"build": []any{aHost()}},
-		"every list":  {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
-		"files alone": {"files": []any{aFile()}},
-		"job alone":   {"job": []any{aHost()}},
-		"keys alone":  {"keys": []any{aKey()}},
-		"nothing":     {},
-		"run alone":   {"run": []any{aHost()}},
+		"build alone":      {"build": []any{aHost()}},
+		"every list":       {"build": []any{aHost()}, "env": []any{aVariable()}, "files": []any{aFile()}, "run": []any{aHost()}},
+		"files alone":      {"files": []any{aFile()}},
+		"job alone":        {"job": []any{aHost()}},
+		"keys alone":       {"keys": []any{aKey()}},
+		"nothing":          {},
+		"sign-ins":         {"oauth": []any{aSignIn()}, "run": []any{aHost()}},
+		"verified sign-in": {"oauth": []any{with(aSignIn(), "standins", false)}},
+		"revoked sign-in":  {"oauth": []any{with(aSignIn(), "revoke", fixture.RevokeEndpoint)}},
+		"minting sign-in":  {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": fixture.KeyEndpoint, "field": fixture.KeyField}})}},
+		"run alone":        {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{
 			map[string]any{"name": fixture.Secret, "inject": []string{fixture.HeaderSite}, "methods": []string{fixture.Method}, "paths": []string{fixture.PathGlob}, "helper": []string{fixture.Helper}, "username": fixture.HelperUser},
 			map[string]any{"name": fixture.OtherSecret},
@@ -137,6 +146,19 @@ func TestTheFeatureSchemaTurnsAwayLooseMetadata(t *testing.T) {
 		"unknown key in a host":           {"run": []any{with(aHost(), "extra", true)}},
 		"unknown key in a variable":       {"env": []any{with(aVariable(), "extra", true)}},
 		"unknown key on top":              {"extra": true},
+		"sign-in without a description":   {"oauth": []any{with(aSignIn(), "description", nil)}},
+		"sign-in without a token":         {"oauth": []any{with(aSignIn(), "token", nil)}},
+		"sign-in with a lowercase name":   {"oauth": []any{with(aSignIn(), "name", "example_signin")}},
+		"sign-in over plain HTTP":         {"oauth": []any{with(aSignIn(), "token", "http://"+fixture.Host+fixture.EndpointPath)}},
+		"sign-in token with a query":      {"oauth": []any{with(aSignIn(), "token", fixture.TokenEndpoint+"?grant=code")}},
+		"sign-in with who needs it":       {"oauth": []any{with(aSignIn(), "neededBy", []string{fixture.Feature})}},
+		"unknown key in a sign-in":        {"oauth": []any{with(aSignIn(), "extra", true)}},
+		"sign-in token on its own port":   {"oauth": []any{with(aSignIn(), "token", "https://"+fixture.Host+":8443"+fixture.EndpointPath)}},
+		"sign-in stand-ins as text":       {"oauth": []any{with(aSignIn(), "standins", "no")}},
+		"sign-in passing tokens through":  {"oauth": []any{with(aSignIn(), "passthrough", true)}},
+		"sign-in key in a nested field":   {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": fixture.KeyEndpoint, "field": "data.raw_key"}})}},
+		"sign-in key over plain HTTP":     {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": "http://" + fixture.Host + fixture.KeyPath, "field": fixture.KeyField}})}},
+		"sign-in revoked over plain HTTP": {"oauth": []any{with(aSignIn(), "revoke", "http://"+fixture.Host+"/oauth/revoke")}},
 		"key of an unknown kind":          {"keys": []any{with(aKey(), "kind", "gpg")}},
 		"key without a kind":              {"keys": []any{with(aKey(), "kind", nil)}},
 		"key named in upper case":         {"keys": []any{with(aKey(), "name", "EXAMPLE_AGE")}},

@@ -45,6 +45,8 @@ type Feature struct {
 	Options           []Option
 	Hosts             []Host
 	Env               []Env
+	// OAuth are the sign-ins whose tokens the proxy keeps on the host.
+	OAuth []OAuth
 	// After are the features this one installs after, as store/id: the ones it depends on and the ones it
 	// names to follow.
 	After []string
@@ -111,6 +113,23 @@ type Env struct {
 	Value string `json:"value"`
 }
 
+// OAuth is a sign-in a feature's tool runs, by the name its hosts bind it under and its token endpoint.
+type OAuth struct {
+	Name  string `json:"name"`
+	Token string `json:"token"`
+	// Revoke is the revocation endpoint's address, empty for a sign-in that names none.
+	Revoke string `json:"revoke"`
+	// Standins is false for a tool that checks its tokens, and empty for one that takes stand-ins.
+	Standins *bool `json:"standins"`
+	// Keys are the endpoints whose answers mint a long-lived key from the sign-in.
+	Keys []config.KeyEndpoint `json:"keys"`
+}
+
+// Setting is the sign-in as the home's settings hold it.
+func (o OAuth) Setting() config.OAuth {
+	return config.OAuth{Name: o.Name, Token: o.Token, Revoke: o.Revoke, Standins: o.Standins, Keys: o.Keys}
+}
+
 // Collection fetches a store's collection with the user's registry logins, or reads it from the page's snapshot of
 // the stores where SnapshotEnv names one, and hands back its features in id order.
 func Collection(ctx context.Context, store string) ([]Feature, error) {
@@ -173,11 +192,12 @@ func decode(r io.Reader) ([]Feature, error) {
 			DependsOn      map[string]any        `json:"dependsOn"`
 			Customizations struct {
 				O3S struct {
-					Build []Host `json:"build"`
-					Env   []Env  `json:"env"`
-					Job   []Host `json:"job"`
-					Keys  []Key  `json:"keys"`
-					Run   []Host `json:"run"`
+					Build []Host  `json:"build"`
+					Env   []Env   `json:"env"`
+					Job   []Host  `json:"job"`
+					Keys  []Key   `json:"keys"`
+					OAuth []OAuth `json:"oauth"`
+					Run   []Host  `json:"run"`
 				} `json:"o3s"`
 			} `json:"customizations"`
 		} `json:"features"`
@@ -190,7 +210,7 @@ func decode(r io.Reader) ([]Feature, error) {
 	// Take what every feature tells
 	for i, f := range c.Features {
 		o := f.Customizations.O3S
-		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env, JobHosts: o.Job, Keys: o.Keys}
+		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env, JobHosts: o.Job, Keys: o.Keys, OAuth: o.OAuth}
 		// Take the hosts the feature needs while it builds, marked for the build
 		for _, h := range o.Build {
 			h.Build = true
