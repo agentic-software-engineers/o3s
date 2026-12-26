@@ -46,7 +46,8 @@ func (f frame) draw(p page) string {
 		lines = append(lines, strings.Split(strings.Join(p.content, "\n"), "\n")...)
 	}
 	hints := footer(f.width, f.dark, p.keys)
-	first := max(f.height, len(lines)+hintGap+f.hintLines(p)) - f.hintLines(p)
+	taken := strings.Count(hints, "\n") + 1
+	first := max(f.height, len(lines)+hintGap+taken) - taken
 	lines = append(lines, make([]string, first-len(lines))...)
 	return strings.Join(append(lines, hints), "\n")
 }
@@ -70,14 +71,11 @@ func (f frame) heading(p page) []string {
 	return lines
 }
 
-// room is how many lines of content the frame leaves a page below its heading and above the key hints.
-func (f frame) room(p page) int {
-	return f.height - topLines(f.width, f.height) - headerGap - len(f.heading(p)) - hintGap - f.hintLines(p)
-}
-
-// hintLines is how many lines the key hints of a page take at the frame's width.
-func (f frame) hintLines(p page) int {
-	return strings.Count(footer(f.width, f.dark, p.keys), "\n") + 1
+// room is how many lines of content the frame leaves a page below its heading and above the hints of the keys given,
+// which break onto as many lines as the width needs.
+func (f frame) room(heading page, keys []key.Binding) int {
+	hints := strings.Count(footer(f.width, f.dark, keys), "\n") + 1
+	return f.height - topLines(f.width, f.height) - headerGap - len(f.heading(heading)) - hintGap - hints
 }
 
 // tabBar draws a view's tabs beside its title, the one in view lit.

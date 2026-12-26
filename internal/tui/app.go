@@ -849,9 +849,9 @@ func (m model) frame() frame {
 func (m model) paneHeight() int {
 	// Leave the steps their room
 	if m.progress != nil {
-		return m.frame().room(page{title: m.progress.Title}) - len(m.progress.Steps) - 1
+		return m.frame().room(page{title: m.progress.Title}, m.keys()) - len(m.progress.Steps) - 1
 	}
-	return m.frame().room(page{})
+	return m.frame().room(page{}, m.keys())
 }
 
 // previewLines are the lines a question shows above it, broken to the width.
@@ -878,9 +878,10 @@ func (m model) fieldView() string {
 	return m.field.View(m.width, m.fieldRoom())
 }
 
-// questionRoom is the room the frame leaves the question's content below its heading.
+// questionRoom is the room the frame leaves the question's content below its heading, above the hints of the keys it
+// names with paging counted in wherever the question shows a preview, so the room holds once a long preview pages.
 func (m model) questionRoom() int {
-	return m.frame().room(m.field.Head())
+	return m.frame().room(m.field.Head(), m.askingKeys(len(m.q.Preview) > 0))
 }
 
 // fieldRoom is the room the screen leaves the field's content below the start of a preview and the summary.
@@ -963,22 +964,7 @@ func (m model) keys() []key.Binding {
 	// Name the keys of the state the app is in
 	switch m.state {
 	case asking:
-		keys := slices.Clone(m.field.Keys())
-		// Name Esc as leaving where it steps back from the screen the menu opened at
-		if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
-			// Swap the step back for leaving
-			for i, k := range keys {
-				// Take the binding of Esc
-				if k.Help().Key == "esc" {
-					keys[i] = keyQuit
-				}
-			}
-		}
-		// Name the keys that page a long preview
-		if m.previewOverflows() {
-			keys = append(keys, keyPage)
-		}
-		return keys
+		return m.askingKeys(m.previewOverflows())
 	case running:
 		// Name scrolling where the output runs longer than the screen
 		if m.out.overflows() {
@@ -1003,6 +989,27 @@ func (m model) keys() []key.Binding {
 	case loading:
 	}
 	return []key.Binding{keyLeave}
+}
+
+// askingKeys are the keys of the question asked, Esc as leaving on the screen the menu opened at, and the keys that
+// page a long preview where paging is given.
+func (m model) askingKeys(paging bool) []key.Binding {
+	keys := slices.Clone(m.field.Keys())
+	// Name Esc as leaving where it steps back from the screen the menu opened at
+	if m.field.Escape() == back && len(m.answers) <= len(m.cfg.Start) {
+		// Swap the step back for leaving
+		for i, k := range keys {
+			// Take the binding of Esc
+			if k.Help().Key == "esc" {
+				keys[i] = keyQuit
+			}
+		}
+	}
+	// Name the keys that page a long preview
+	if paging {
+		keys = append(keys, keyPage)
+	}
+	return keys
 }
 
 // newModel is the app before it reads the home, opening where the configuration says.
