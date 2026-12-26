@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,8 +49,9 @@ type KeyBinding struct {
 	Namespaces   []string
 }
 
-// fingerprintPrefix starts every SHA256 fingerprint of an SSH key.
-const fingerprintPrefix = "SHA256:"
+// fingerprintForm matches an SSH key's SHA256 fingerprint as ssh-add lists it: the 32-byte digest in base64 without
+// padding, whose last character carries two clear low bits.
+var fingerprintForm = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$`)
 
 // SplitDestination parts a destination into the user it names, empty where it allows any user, and its host.
 func SplitDestination(d string) (user, host string) {
@@ -113,8 +115,8 @@ func checkKey(k Key) error {
 		}
 		return nil
 	case KeySSH:
-		// Turn away an SSH key without its fingerprint
-		if !strings.HasPrefix(k.Fingerprint, fingerprintPrefix) || len(k.Fingerprint) == len(fingerprintPrefix) {
+		// Turn away an SSH key without its fingerprint in full
+		if !fingerprintForm.MatchString(k.Fingerprint) {
 			return fmt.Errorf("%w key %s: bind it by its SHA256 fingerprint, as o3s key add finds it", ErrInvalid, k.Name)
 		}
 		// Turn away an SSH key bound to nothing
