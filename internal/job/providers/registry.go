@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
@@ -39,9 +40,6 @@ var (
 	// maxDocument is the largest JSON document of a registry the client reads.
 	maxDocument int64 = 64 << 10
 )
-
-// ErrTooLarge marks a package or a registry's document larger than its bound.
-var ErrTooLarge = errors.New("larger than its bound")
 
 // The ports a request reaches where its address names none.
 const (
@@ -180,7 +178,7 @@ func (r *registries) getJSON(ctx context.Context, at *url.URL, v any) error {
 	}
 	// Turn away a document larger than its bound
 	if int64(len(data)) > maxDocument {
-		return fmt.Errorf("%s is %w of %d bytes", at.Redacted(), ErrTooLarge, maxDocument)
+		return fmt.Errorf("%s is %w of %d bytes", at.Redacted(), job.ErrTooLarge, maxDocument)
 	}
 	return json.Unmarshal(data, v)
 }
@@ -202,7 +200,7 @@ func (r *registries) fetch(ctx context.Context, at *url.URL, dir string) (string
 	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(body, maxPackage+1))
 	// Turn away a package larger than its bound
 	if err == nil && n > maxPackage {
-		err = fmt.Errorf("the package is %w of %d bytes", ErrTooLarge, maxPackage)
+		err = fmt.Errorf("the package is %w of %d bytes", job.ErrTooLarge, maxPackage)
 	}
 	// Hand back a download that breaks off part way or runs past its bound, or a file that fails to close
 	if err := errors.Join(err, f.Close()); err != nil {

@@ -4,7 +4,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -42,22 +41,8 @@ func (l lock) addr() string {
 	return l.host + "/" + l.namespace + "/" + l.kind
 }
 
-// readLocks reads the provider versions every lock file pins, in the order of their paths, each with its own hashes.
-func readLocks(files map[string][]byte) ([]lock, error) {
-	var out []lock
-	// Read each lock file in turn, in a steady order
-	for _, name := range slices.Sorted(maps.Keys(files)) {
-		locks, err := parseLock(name, files[name])
-		// Hand back a lock file that fails to read
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, locks...)
-	}
-	return out, nil
-}
-
-// parseLock reads the provider blocks of one lock file, in the shape OpenTofu writes and reads them.
+// parseLock reads the provider blocks of one lock file, in the shape OpenTofu writes and reads them, each provider
+// pinned once.
 func parseLock(name string, src []byte) ([]lock, error) {
 	file, diags := hclsyntax.ParseConfig(src, name, hcl.InitialPos)
 	// Hand back a file that fails to parse
@@ -79,6 +64,10 @@ func parseLock(name string, src []byte) ([]lock, error) {
 		// Hand back a block that fails to read
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		// Turn away a provider the file pins a second time, as OpenTofu does
+		if slices.ContainsFunc(out, func(o lock) bool { return o.addr() == l.addr() }) {
+			return nil, fmt.Errorf("%s: provider %s is pinned twice", name, l.addr())
 		}
 		out = append(out, l)
 	}
