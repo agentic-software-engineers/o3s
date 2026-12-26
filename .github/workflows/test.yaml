@@ -29,6 +29,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ready:
+    # pass on every run but a draft's, so each long job that needs it waits for a pull request ready for review
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      # stand as the gate the long jobs need
+      - run: 'true'
+
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
     # differ or LikeC4 finds a layout drifting from the views' places
@@ -145,7 +153,7 @@ jobs:
 
   wasm-build:
     # leave the long jobs to a pull request once it is ready for review
-    if: ${{ !github.event.pull_request.draft }}
+    needs: [ready]
     runs-on: ubuntu-latest
     steps:
       # check out the menu's code
@@ -236,7 +244,7 @@ jobs:
     # install o3s with install.ps1 on Windows from a release the test serves, through the Windows PowerShell a fresh
     # Windows runs it with, and swap a running binary as an update does
     # leave the long jobs to a pull request once it is ready for review
-    if: ${{ !github.event.pull_request.draft }}
+    needs: [ready]
     runs-on: windows-2025
     steps:
       # keep LF endings, so the checkout matches the other runners
@@ -268,7 +276,7 @@ jobs:
     # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
     # release names
     # leave the long jobs to a pull request once it is ready for review
-    if: ${{ !github.event.pull_request.draft }}
+    needs: [ready]
     runs-on: macos-26-intel
     steps:
       # check out the release config, the code and the entitlements it signs with
@@ -368,9 +376,10 @@ jobs:
     # build the stack's images from this commit once per architecture into one archive, which every long check then
     # loads
     # build it for every run that asks for a long suite, on a pull request once it is ready for review
+    needs: [ready]
     if: >-
-      !github.event.pull_request.draft && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:'))
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:')
     strategy:
       fail-fast: false
       matrix:
@@ -440,11 +449,11 @@ jobs:
 
   process:
     # run the suite on every supported release and every architecture the images ship for
-    # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    # leave the long checks to the runs that name this suite
     if: >-
-      !github.event.pull_request.draft && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:process'))
+      || contains(github.event.pull_request.labels.*.name, 'verify:process')
     needs: [cage-image]
     strategy:
       fail-fast: false
@@ -554,10 +563,11 @@ jobs:
   cli-setups:
     # name every setup of the table the CLI suite runs on, one job each, where the long checks run, on a pull request
     # once it is ready for review
+    needs: [ready]
     if: >-
-      !github.event.pull_request.draft && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:cli'))
+      || contains(github.event.pull_request.labels.*.name, 'verify:cli')
     runs-on: ubuntu-latest
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
@@ -639,10 +649,11 @@ jobs:
   vm-image:
     # build the home's VM image from this commit, which the VM suites boot
     # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    needs: [ready]
     if: >-
-      !github.event.pull_request.draft && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm'))
+      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
@@ -653,11 +664,11 @@ jobs:
 
   unix:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
-    # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    # leave the long checks to the runs that name this suite
     if: >-
-      !github.event.pull_request.draft && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm'))
+      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     needs: [cage-image, vm-image]
     strategy:
       fail-fast: false
@@ -714,11 +725,11 @@ jobs:
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator
-    # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    # leave the long checks to the runs that name this suite
     if: >-
-      !github.event.pull_request.draft && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm'))
+      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
     needs: [cage-image, vm-image]
     runs-on: windows-2025
     timeout-minutes: 70
