@@ -50,8 +50,8 @@ type origin struct {
 }
 
 // Unbundle stores the bundle in the copy and notes the commit its HEAD names.
-func (o *origin) Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error) {
-	refs, err := o.Git.Unbundle(ctx, repo, bundle)
+func (o *origin) Unbundle(ctx context.Context, repo string, bundle io.Reader, bound int64) (map[string]string, error) {
+	refs, err := o.Git.Unbundle(ctx, repo, bundle, bound)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.head = refs["HEAD"]

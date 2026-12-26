@@ -106,7 +106,7 @@ type repos struct {
 }
 
 // Unbundle keeps the bundle and names the stand-in's commit under HEAD.
-func (r *repos) Unbundle(_ context.Context, _ string, bundle io.Reader) (map[string]string, error) {
+func (r *repos) Unbundle(_ context.Context, _ string, bundle io.Reader, _ int64) (map[string]string, error) {
 	data, err := io.ReadAll(bundle)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -416,7 +416,7 @@ func TestACommitOffTheJobsRefIsTurnedAway(t *testing.T) {
 		origin map[string]string
 		want   error
 	}{
-		"main elsewhere":      {aJob(), map[string]string{fixture.MainRef: fixture.OtherCommit, fixture.PullRef: fixture.Commit}, jobhost.ErrNotMain},
+		"main elsewhere":      {aJob(), map[string]string{fixture.MainRef: fixture.OtherCommit, fixture.PullRef: fixture.Commit}, job.ErrNotMain},
 		"no pull request":     {aPullRequestJob(), map[string]string{fixture.MainRef: fixture.Commit}, job.ErrUnpushed},
 		"a pull request base": {aPullRequestJob(), map[string]string{"refs/pull/7/merge": fixture.Commit}, job.ErrUnpushed},
 	}
@@ -530,7 +530,7 @@ func TestEveryStreamKeepsToItsBound(t *testing.T) {
 		bounds jobhost.Bounds
 		want   error
 	}{
-		"bundle":  {jobhost.Bounds{Bundle: 4}, jobhost.ErrBundleTooLarge},
+		"bundle":  {jobhost.Bounds{Bundle: 4}, job.ErrTooLarge},
 		"returns": {jobhost.Bounds{Returns: 4}, jobhost.ErrReturnsTooLarge},
 		"log":     {jobhost.Bounds{Log: 4}, jobhost.ErrLogTooLarge},
 	}
@@ -728,6 +728,22 @@ func TestABurstOfLogReachesAReadingCageWhole(t *testing.T) {
 	// Require every line in its order, with the call ended well
 	if got.err != nil || got.log != want {
 		t.Errorf("Call() = %v with %d bytes of log, want %d bytes", got.err, len(got.log), len(want))
+	}
+}
+
+// An ask for a bundle of fewer than no bytes is turned away before anything is read.
+func TestAnAskWithANegativeSizeIsTurnedAway(t *testing.T) {
+	w := aWorld(t, aJob())
+	open := w.served(t, w.asker, time.Minute)
+	c, _ := open()
+	root, _ := os.OpenRoot(t.TempDir())
+	defer root.Close()
+
+	_, err := jobcall.Call(t.Context(), c, jobcall.Ask{Job: fixture.Job, Project: aProject, Commit: fixture.Commit, Size: -1}, strings.NewReader(""), io.Discard, root)
+
+	// Require the refusal, with nobody asked and nothing unbundled
+	if !errorNames(err, jobhost.ErrMalformedAsk) || len(w.asker.requests) != 0 || w.repos.bundled != nil {
+		t.Errorf("Call() = %v, want %v", err, jobhost.ErrMalformedAsk)
 	}
 }
 

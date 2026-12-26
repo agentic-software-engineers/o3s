@@ -183,7 +183,11 @@ var brokenJobs = map[string]func(*config.Job){
 	"return of a decrypted file's folder": func(j *config.Job) {
 		j.Returns = []string{path.Dir(fixture.SecretsFile)}
 	},
-	"return twice": func(j *config.Job) { j.Returns = []string{fixture.EncryptedState, fixture.EncryptedState} },
+	"return twice":             func(j *config.Job) { j.Returns = []string{fixture.EncryptedState, fixture.EncryptedState} },
+	"return into git's folder": func(j *config.Job) { j.Returns = []string{path.Join(".git", "hooks", fixture.Job)} },
+	"return into a nested git's folder": func(j *config.Job) {
+		j.Returns = []string{path.Join(fixture.JobDir, ".GIT", "config")}
+	},
 }
 
 // A policy that breaks a rule of a job is turned away, the settings left as they were.

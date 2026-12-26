@@ -132,7 +132,7 @@ func TestReposStoresABundleInANewCopy(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
 	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 
-	refs, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(bundleOf(t, dir, commit)))
+	refs, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(bundleOf(t, dir, commit)), fixture.BundleBound)
 
 	files, readErr := job.Git{}.Files(t.Context(), sourceOf(t, copyDir, commit), fixture.LockFile)
 	// Require the bundle's ref and its commit's files in the copy
@@ -145,7 +145,7 @@ func TestReposStoresABundleInANewCopy(t *testing.T) {
 func TestReposTurnsAwayInputThatIsNoBundle(t *testing.T) {
 	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 
-	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(fixture.Job+"\n"))
+	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(fixture.Job+"\n"), fixture.BundleBound)
 
 	_, statErr := os.Stat(copyDir)
 	// Require a failure and no copy
@@ -159,7 +159,7 @@ func TestReposTurnsAwayABundleThatNeedsCommitsTheCopyLacks(t *testing.T) {
 	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 	header := "# v2 git bundle\n-" + fixture.Commit + "\n" + fixture.Commit + " " + fixture.Branch + "\n\n"
 
-	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(header))
+	_, err := job.Git{}.Unbundle(t.Context(), copyDir, strings.NewReader(header), fixture.BundleBound)
 
 	// Require a failure that names the missing commit
 	if !errors.Is(err, job.ErrBundle) || !strings.Contains(err.Error(), fixture.Commit) {
@@ -255,10 +255,9 @@ func TestReposTurnsAwayACheckoutLargerThanItsBound(t *testing.T) {
 func TestReposTurnsAwayABundleLargerThanItsBound(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
 	data := bundleOf(t, dir, commit)
-	bound(t, job.MaxBundle, int64(len(data)-1))
 	copyDir := filepath.Join(t.TempDir(), filepath.FromSlash(fixture.Project))
 
-	_, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(data))
+	_, err := job.Git{}.Unbundle(t.Context(), copyDir, bytes.NewReader(data), int64(len(data)-1))
 
 	_, statErr := os.Stat(copyDir)
 	// Require the bundle turned away and no copy left

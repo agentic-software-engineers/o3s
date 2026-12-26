@@ -353,6 +353,8 @@ const (
 	JobMemory = "1GiB"
 	// JobPIDs is how many processes a job may hold at once.
 	JobPIDs = 256
+	// BundleBound is the most bytes of bundle a call takes.
+	BundleBound = 1048576
 	// AgeKey is a key on the host a job decrypts with, by its name.
 	AgeKey = "example-age"
 	// KeyKind is the kind of AgeKey.
@@ -733,6 +735,7 @@ func Env() map[string]string {
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
 		"JOB_PIDS":                   strconv.Itoa(JobPIDs),
+		"BUNDLE_BOUND":               strconv.Itoa(BundleBound),
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
