@@ -94,7 +94,12 @@ func builtPackages(words []string) []string {
 				}
 				continue
 			}
-			packages = append(packages, strings.TrimSuffix(word, ";"))
+			pkg, closed := strings.CutSuffix(word, ";")
+			packages = append(packages, pkg)
+			// Close the build's arguments at the word a semicolon ends
+			if closed {
+				break
+			}
 		}
 	}
 	return packages
