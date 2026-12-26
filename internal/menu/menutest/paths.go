@@ -35,8 +35,11 @@ var typed = map[string][]string{
 	"name":       {fixture.NewSecret},
 	"store":      {fixture.AbsentStore},
 	"repos":      {fixture.HostedRepo},
-	"jobName":    {fixture.OtherJob},
-	"policy":     {policy()},
+	// A key's name and the host it logs in to
+	"keyName":      {fixture.Key},
+	"destinations": {fixture.SSHHost},
+	"jobName":      {fixture.OtherJob},
+	"policy":       {policy()},
 }
 
 // policy is the policy of job, as one line of JSON without its name.

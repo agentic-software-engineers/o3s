@@ -107,11 +107,11 @@ func TestTheMainMenuDescribesEachGroup(t *testing.T) {
 	want := []Option{
 		{Value: "approval", Detail: "what waits for your answer"},
 		{Value: "cage", Detail: "VM, stack and cage"},
+		{Value: "credential", Detail: "secrets and keys the cage uses"},
 		{Value: "feature", Detail: "tools in the cage"},
 		{Value: "firewall", Detail: "hosts the cage reaches"},
 		{Value: "job", Detail: "work the host runs for the cage"},
 		{Value: "project", Detail: "repositories in the workspace"},
-		{Value: "secret", Detail: "values the proxy injects"},
 		{Value: "update", Detail: "the cli, the stack and the features"},
 	}
 	// Report entries that differ
@@ -153,21 +153,54 @@ func TestTheSecretChoiceShowsEachSecretsState(t *testing.T) {
 	}
 }
 
-// Outside a home the main menu offers what works there: making the home, and the secrets kept on the host.
+// The credential view holds the secrets and, inside a home, the keys, each on its own tab, and outside a home the
+// secrets alone.
+func TestTheCredentialViewHoldsSecretsAndKeys(t *testing.T) {
+	inside, _ := Next(aHome, Answers{}.With("do", []string{"credential"}))
+	outside, _ := Next(Home{Dir: aHome.Dir}, Answers{}.With("do", []string{"credential"}))
+
+	// Require both tabs inside a home
+	if got := tabNames(inside); !cmp.Equal([]string{secretsTab, keysTab}, got) {
+		t.Errorf("tabs inside a home = %v, want Secrets and Keys", got)
+	}
+	// Require the secrets alone outside a home
+	if got := tabNames(outside); !cmp.Equal([]string{secretsTab}, got) {
+		t.Errorf("tabs outside a home = %v, want Secrets alone", got)
+	}
+}
+
+// tabNames lists the names of a view's tabs.
+func tabNames(q Question) []string {
+	out := make([]string, len(q.Tabs))
+	// Take every tab's name
+	for i, t := range q.Tabs {
+		out[i] = t.Name
+	}
+	return out
+}
+
+// Outside a home the main menu offers what works there: making the home, and the credentials kept on the host.
 func TestOutsideAHomeTheMainMenuOffersInit(t *testing.T) {
 	q, _ := Next(Home{Dir: aHome.Dir}, nil)
 
 	// Report entries that differ
-	if got := []string{q.Options[0].Value, q.Options[1].Value}; len(q.Options) != 2 || !cmp.Equal([]string{"init", "secret"}, got) {
-		t.Errorf("main menu = %v, want init and secret", q.Options)
+	if got := []string{q.Options[0].Value, q.Options[1].Value}; len(q.Options) != 2 || !cmp.Equal([]string{"init", "credential"}, got) {
+		t.Errorf("main menu = %v, want init and credential", q.Options)
 	}
 }
 
-// The menu opens at the view of the group a command names, the stores at the feature view's Stores tab.
+// The menu opens at the view of the group a command names, the stores at the feature view's Stores tab, and the
+// secrets and the keys at the credential view's tab of theirs.
 func TestOpenStartsAtTheGroupsView(t *testing.T) {
-	got := []Answers{Open(), Open("firewall"), Open("feature", "store")}
+	got := []Answers{Open(), Open("firewall"), Open("feature", "store"), Open("secret"), Open("key")}
 
-	want := []Answers{nil, {{Key: "do", Values: []string{"firewall"}}}, {{Key: "do", Values: []string{"feature"}}, {Key: "tab", Values: []string{storesTab}}}}
+	want := []Answers{
+		nil,
+		{{Key: "do", Values: []string{"firewall"}}},
+		{{Key: "do", Values: []string{"feature"}}, {Key: "tab", Values: []string{storesTab}}},
+		{{Key: "do", Values: []string{"credential"}}, {Key: "tab", Values: []string{secretsTab}}},
+		{{Key: "do", Values: []string{"credential"}}, {Key: "tab", Values: []string{keysTab}}},
+	}
 	// Report answers that differ
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Open() (-want +got):\n%s", diff)
@@ -384,37 +417,37 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
 		{
 			"a new secret bound to a host, into the sites chosen",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {request}, {"header", "body"}, {yes}},
+			[][]string{{"credential"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {request}, {"header", "body"}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}}},
 		},
 		{
 			"a new secret bound to a host as the client certificate",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert}, {yes}},
+			[][]string{{"credential"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", "host", "carry", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
 			"a new secret bound later",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {notNow}, {yes}},
+			[][]string{{"credential"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {notNow}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"a value replacing the one a secret holds",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.OtherSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"a value for a secret a host carries",
-			[][]string{{"secret"}, {"Secrets", fixture.Secret}, {setValue}, {value}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.Secret}, {setValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.Secret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"removing a secret's value",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {remove}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.OtherSecret}, {remove}, {yes}},
 			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"secret", "rm", fixture.OtherSecret, "--yes"}}},
 		},
@@ -627,7 +660,7 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 // Binding a new secret offers every host with the secret it carries, with whether it holds its value, and when it
 // closes.
 func TestBindingASecretShowsEachHostsSecretAndClosing(t *testing.T) {
-	a := Answers{}.With("do", []string{"secret"}).With("view", []string{"Secrets", add}).With("name", []string{fixture.NewSecret}).With("value", []string{fixture.SecretValue}).With("bind", []string{yes})
+	a := Answers{}.With("do", []string{"credential"}).With("view", []string{"Secrets", add}).With("name", []string{fixture.NewSecret}).With("value", []string{fixture.SecretValue}).With("bind", []string{yes})
 
 	q, _ := Next(aHome, a)
 
@@ -979,7 +1012,7 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 		got = append(got, o.Value)
 	}
 	// Require every group but init
-	if want := []string{"approval", "cage", "feature", "firewall", "job", "project", "secret", "update"}; !cmp.Equal(want, got) {
+	if want := []string{"approval", "cage", "credential", "feature", "firewall", "job", "project", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
 	}
 	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}

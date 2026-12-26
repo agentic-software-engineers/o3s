@@ -16,17 +16,19 @@ const (
 	nonBreakingSpace  = "\u00a0"
 )
 
-// pane holds the output of a dialog's commands, broken at words to its width and scrolled to its end as it grows.
+// pane holds the output of a dialog's commands, drawn in the room the screen gives it at each frame, broken at words
+// to its width and scrolled to its end as it grows.
 type pane struct {
 	lines []string
-	width int
-	view  viewport.Model
+	// top is the first line in view once the user scrolled away from the end, which the pane follows otherwise.
+	top      int
+	scrolled bool
 }
 
 // add appends a line and keeps the end in view.
 func (p *pane) add(line string) {
 	p.lines = append(p.lines, Colored(line))
-	p.fill()
+	p.scrolled = false
 }
 
 // redraw puts a line in the place of the last one, as a progress bar redraws itself.
@@ -37,41 +39,43 @@ func (p *pane) redraw(line string) {
 		return
 	}
 	p.lines[len(p.lines)-1] = Colored(line)
-	p.fill()
+	p.scrolled = false
 }
 
-// size fits the pane into the room the screen leaves it, breaking every line anew for its width.
-func (p *pane) size(width, height int) {
-	p.width = width
-	p.view.SetWidth(width)
-	p.view.SetHeight(max(height, minPaneLines))
-	p.fill()
-}
-
-// fill shows every line broken at its words to the pane's width, and keeps the end in view.
-func (p *pane) fill() {
+// in is the pane laid out in the room given: every line broken at its words to the width, at the line the user
+// scrolled to or at the end.
+func (p pane) in(width, height int) viewport.Model {
 	shown := make([]string, 0, len(p.lines))
-	// Fit every line to the pane's width
+	// Fit every line to the width
 	for _, line := range p.lines {
-		shown = append(shown, wrapped(line, p.width)...)
+		shown = append(shown, wrapped(line, width)...)
 	}
-	p.view.SetContentLines(shown)
-	p.view.GotoBottom()
+	v := viewport.New(viewport.WithWidth(width), viewport.WithHeight(max(height, minPaneLines)))
+	v.SetContentLines(shown)
+	v.GotoBottom()
+	// Stay at the line the user scrolled to
+	if p.scrolled {
+		v.SetYOffset(p.top)
+	}
+	return v
 }
 
-// scroll follows the keys that page through long output.
-func (p *pane) scroll(msg tea.Msg) {
-	p.view, _ = p.view.Update(msg)
+// scroll follows the keys that page through long output in the room given, and keeps following the end once the
+// user is back at it.
+func (p *pane) scroll(msg tea.Msg, width, height int) {
+	v, _ := p.in(width, height).Update(msg)
+	p.top, p.scrolled = v.YOffset(), !v.AtBottom()
 }
 
-// overflows reports whether the output runs longer than the room the pane has.
-func (p pane) overflows() bool {
-	return p.view.TotalLineCount() > p.view.Height()
+// overflows reports whether the output runs longer than the room given.
+func (p pane) overflows(width, height int) bool {
+	v := p.in(width, height)
+	return v.TotalLineCount() > v.Height()
 }
 
-// View draws the lines in reach.
-func (p pane) View() string {
-	return p.view.View()
+// View draws the lines in reach of the room given.
+func (p pane) View(width, height int) string {
+	return p.in(width, height).View()
 }
 
 // wrapped breaks a line at its words to a width, going on under a listed item, and keeps it whole while the width is
