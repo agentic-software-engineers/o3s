@@ -175,6 +175,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 			// Keep the tokens the host hands back for the secret before the cage reads the answer
 			if err := p.exchange(resp, t.rule); err != nil {
 				p.log.Warn("unread exchange", "host", t.host, "err", err)
+				p.refuseExchange(resp.Request, t, err)
 				return err
 			}
 			secs := bindingsOf(resp.Request)
@@ -209,10 +210,9 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		if c.secret != "" {
 			in = &audit.Injection{Secret: c.secret, Sites: c.sites}
 		}
-		// Mark a request to a token endpoint a site carried its secret in, so the tokens its answer hands back stay on the
-		// host
+		// Mark a request a site carried a secret in, so the tokens its answer hands back stay on the host
 		if c.buys {
-			r = markCarried(r, c.value, c.spec)
+			r = markCarried(r, c.bought)
 		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)

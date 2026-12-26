@@ -17,13 +17,9 @@ type carriage struct {
 	secret string
 	// sites are where the secrets went, cert where one goes as the client certificate.
 	sites []string
-	// value is the first secret a site of a request to its token endpoint carried, which buys the tokens its answer
-	// hands back. A client certificate owns none.
-	value string
-	// spec is the spec the answer of value's token endpoint follows.
-	spec string
-	// buys reports whether a site of a request to a token endpoint carried its secret, so the answer's tokens stay
-	// under value.
+	// bought is what the first secret a site of the request carried buys with its answer.
+	bought purchase
+	// buys reports whether the answer may hand back tokens the secret bought.
 	buys bool
 	// refused names the rule that turns the request away, empty where none does.
 	refused string
@@ -37,6 +33,7 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	var c carriage
 	var forbidden []Secret
 	var names []string
+	decided := false
 	// Swap in each secret its binding allows, in the order the host binds them
 	for _, sec := range secs {
 		rule := sec.refusal(r, port, now)
@@ -55,9 +52,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if err != nil {
 			return carriage{}, err
 		}
-		// Let the first secret a site of a request to its token endpoint carried own the tokens its answer hands back
-		if len(sites) > 0 && !c.buys && sec.reachesExchange(r) {
-			c.value, c.spec, c.buys = sec.Value, sec.Exchange.Spec, true
+		// Let the first secret a site of the request carried decide what its answer buys
+		if len(sites) > 0 && !decided {
+			decided = true
+			c.bought, c.buys = purchaseOf(sec, r)
 		}
 		// Name the client certificate on every request it goes with
 		if cert {
@@ -109,12 +107,6 @@ func (p *Proxy) markersOf(entry string, sec Secret) []string {
 		markers = append(markers, p.marker)
 	}
 	return append(markers, markersOf(p.exchanged.live(entry, sec.Value))...)
-}
-
-// reachesExchange reports whether a request goes to the token endpoint the binding declares, the one place whose
-// answers hand back tokens the secret buys.
-func (s Secret) reachesExchange(r *http.Request) bool {
-	return s.Exchange.Path != "" && config.MatchEndpoint(s.Exchange.Path, r.URL.Path)
 }
 
 // refusal names the rule of a binding that forbids a request to a port: its end once it has come, its ports, its

@@ -20,6 +20,10 @@ const (
 	Misdirected = "misdirected"
 	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
 	Sealed = "sealed"
+	// UnreadableExchange turns away an answer that buys tokens with a secret, which the proxy cannot keep the tokens of.
+	UnreadableExchange = "exchange.unreadable"
+	// TokenOffEndpoint turns away an answer that hands back a token off its binding's token endpoint.
+	TokenOffEndpoint = "exchange.offendpoint"
 )
 
 // The rule types, which say whether a rule lets an ask through or turns it away.
