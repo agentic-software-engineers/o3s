@@ -267,7 +267,7 @@ func TestProxyKeepsATokenWithTheSecretThatCarriedIt(t *testing.T) {
 	s, got := recording(t, exchanging)
 	in := interceptingAll(t, s, got,
 		proxy.Secret{Name: fixture.OtherSecret, Value: string(certtest.PEM(t, id)), Sites: []string{proxy.Cert}},
-		proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}},
+		proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}, Exchange: exchangeAt()},
 	)
 	_, _, body := send(t, in.client, fixture.Method, hostURL(tokenPath), bearer(), "")
 	first(t, in.got)

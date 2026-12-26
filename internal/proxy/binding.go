@@ -17,10 +17,9 @@ type carriage struct {
 	secret string
 	// sites are where the secrets went, cert where one goes as the client certificate.
 	sites []string
-	// value is the first secret a site of the request carried, which buys the tokens its answer hands back. A client
-	// certificate owns none.
-	value string
-	// buys reports whether a site of the request carried a secret, so its answer's tokens stay under value.
+	// bought is what the first secret a site of the request carried buys with its answer.
+	bought purchase
+	// buys reports whether the answer may hand back tokens the secret bought.
 	buys bool
 	// refused names the rule that turns the request away, empty where none does.
 	refused string
@@ -34,6 +33,7 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	var c carriage
 	var forbidden []Secret
 	var names []string
+	decided := false
 	// Swap in each secret its binding allows, in the order the host binds them
 	for _, sec := range secs {
 		// Leave a sign-in to its own swap, as its stand-ins go in its headers alone
@@ -56,9 +56,10 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if err != nil {
 			return carriage{}, err
 		}
-		// Let the first secret a site of the request carried own the tokens its answer hands back
-		if len(sites) > 0 && !c.buys {
-			c.value, c.buys = sec.Value, true
+		// Let the first secret a site of the request carried decide what its answer buys
+		if len(sites) > 0 && !decided {
+			decided = true
+			c.bought, c.buys = purchaseOf(sec, r)
 		}
 		// Name the client certificate on every request it goes with
 		if cert {
