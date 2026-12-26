@@ -325,11 +325,11 @@ func RunVZ(ctx context.Context, dir string, log io.Writer) error {
 	return runVZ(ctx, vm, filepath.Join(dir, vsockSocket), defaultGrace, log)
 }
 
-// runVZ serves a running VM's vsock device beside a socket and, once the guest says it is up, keeps sending the guest
-// the host's wall clock, as the framework offers the guest no clock of its own, until the VM stops. The host dials
-// into the guest only after the guest's word, so every dial meets a guest whose vsock device is live. Once the context
-// ends, it asks the guest to power off, logging a request the guest is yet to take, and stops the VM through the
-// framework at the grace's end, as vfkit does.
+// runVZ serves a running VM's vsock device beside a socket and keeps sending the guest the host's wall clock, as the
+// framework offers the guest no clock of its own, until the VM stops. Every connection into the guest waits for the
+// guest's word that it is up, so each one meets a guest whose vsock device is live. Once the context ends, it asks the
+// guest to power off, logging a request the guest is yet to take, and stops the VM through the framework at the
+// grace's end, as vfkit does.
 func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log io.Writer) error {
 	serving, stopServing := context.WithCancel(context.Background())
 	kept := make(chan struct{})
@@ -342,13 +342,7 @@ func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log
 	go func() { served <- relay.VsockHost{Socket: socket}.Serve(serving, up) }()
 	go func() {
 		defer close(kept)
-		// Wait for the guest's word that it is up, or stop once serving ends
-		select {
-		case <-serving.Done():
-			return
-		case <-up.heard:
-		}
-		clock.Keep(serving, clock.Wall{}, func(ctx context.Context) (net.Conn, error) { return vm.Connect(ctx, GuestClockPort) })
+		clock.Keep(serving, clock.Wall{}, func(ctx context.Context) (net.Conn, error) { return up.Connect(ctx, GuestClockPort) })
 	}()
 	asked := ctx.Done()
 	var forced <-chan time.Time
@@ -379,7 +373,7 @@ func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log
 }
 
 // hearing is a VM's vsock device that marks the first connection the guest opens to one host port, such as the
-// guest's word that it is up.
+// guest's word that it is up, and holds every connection into the guest until then.
 type hearing struct {
 	relay.Device
 	// port is the host port whose first connection the device marks.
@@ -398,6 +392,18 @@ func (h *hearing) Listen(port uint32) (net.Listener, error) {
 		return l, err
 	}
 	return heardListener{Listener: l, hearing: h}, nil
+}
+
+// Connect opens a connection to a port the guest serves once the guest opened the heard port, and hands back the
+// context's end where that comes first.
+func (h *hearing) Connect(ctx context.Context, port uint32) (net.Conn, error) {
+	// Wait for the guest's first connection to the heard port, or hand back the context's end
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-h.heard:
+	}
+	return h.Device.Connect(ctx, port)
 }
 
 // heardListener is the listener on the heard port, which marks its first connection.
