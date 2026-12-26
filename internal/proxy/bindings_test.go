@@ -30,7 +30,7 @@ func aBinding(methods, paths []string) proxy.Secret {
 
 // bearer is a header that carries the marker as a bearer token.
 func bearer() http.Header {
-	return http.Header{"Authorization": {"Bearer " + fixture.Marker}}
+	return http.Header{"Authorization": {"Bearer " + fixture.SecretMarker}}
 }
 
 // The marker on a method and a path the binding allows reaches the host as its secret.
@@ -151,11 +151,11 @@ func TestProxyRecordsTheRuleThatTurnsTheMarkerAway(t *testing.T) {
 func TestProxySwapsTheMarkerInTheNamedHeaderAlone(t *testing.T) {
 	in := bound(t, proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{"header:" + strings.ToLower(fixture.HeaderName)}})
 
-	_, _, _ = send(t, in.client, fixture.Method, hostURL("/"), http.Header{fixture.HeaderName: {"Bearer " + fixture.Marker}, fixture.OtherHeaderName: {fixture.Marker}}, "")
+	_, _, _ = send(t, in.client, fixture.Method, hostURL("/"), http.Header{fixture.HeaderName: {"Bearer " + fixture.SecretMarker}, fixture.OtherHeaderName: {fixture.SecretMarker}}, "")
 
 	got := first(t, in.got).Header
 	// Require the secret in the named header and the marker in the other
-	if got.Get(fixture.HeaderName) != "Bearer "+fixture.TokenValue || got.Get(fixture.OtherHeaderName) != fixture.Marker {
+	if got.Get(fixture.HeaderName) != "Bearer "+fixture.TokenValue || got.Get(fixture.OtherHeaderName) != fixture.SecretMarker {
 		t.Errorf("host read %s %q and %s %q, want the secret in %s alone", fixture.HeaderName, got.Get(fixture.HeaderName), fixture.OtherHeaderName, got.Get(fixture.OtherHeaderName), fixture.HeaderName)
 	}
 }
@@ -163,7 +163,7 @@ func TestProxySwapsTheMarkerInTheNamedHeaderAlone(t *testing.T) {
 // A site that names one header swaps the marker inside a Basic credential there, as git sends its password.
 func TestProxySwapsTheMarkerInsideABasicCredentialOfTheNamedHeader(t *testing.T) {
 	in := bound(t, proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite}})
-	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.Marker))
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.SecretMarker))
 
 	_, _, _ = send(t, in.client, fixture.Method, hostURL("/"), http.Header{fixture.HeaderName: {basic}}, "")
 
@@ -174,14 +174,14 @@ func TestProxySwapsTheMarkerInsideABasicCredentialOfTheNamedHeader(t *testing.T)
 	}
 }
 
-// Two secrets bound to one host each go with the requests their own rules allow.
+// Two secrets bound to one host each go with the requests their own rules allow, each in place of its own marker.
 func TestProxySwapsInTheSecretWhoseRulesAllowTheRequest(t *testing.T) {
 	reader := aBinding([]string{fixture.Method}, nil)
 	writer := proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}, Methods: []string{fixture.OtherMethod}}
 	in := bound(t, reader, writer)
 
 	_, _, _ = send(t, in.client, fixture.Method, hostURL("/"), bearer(), "")
-	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL("/"), bearer(), "")
+	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.OtherSecretMarker}}, "")
 
 	got := []string{first(t, in.got).Header.Get("Authorization"), first(t, in.got).Header.Get("Authorization")}
 	// Require each request to carry its own secret
@@ -195,8 +195,8 @@ func TestProxySwapsInTheSecretWhoseRulesAllowTheRequest(t *testing.T) {
 func TestProxySwapsTheMarkerInEachHeaderOneBindingNames(t *testing.T) {
 	in := bound(t, proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{fixture.HeaderSite, "header:" + fixture.OtherHeaderName, "header:" + fixture.ThirdHeaderName}, Paths: []string{fixture.PathGlob}})
 
-	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), http.Header{fixture.OtherHeaderName: {fixture.Marker}}, "")
-	outside, _, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.OutsidePath), http.Header{fixture.ThirdHeaderName: {fixture.Marker}}, "")
+	_, _, _ = send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), http.Header{fixture.OtherHeaderName: {fixture.SecretMarker}}, "")
+	outside, _, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.OutsidePath), http.Header{fixture.ThirdHeaderName: {fixture.SecretMarker}}, "")
 
 	// Require the secret in the header that carried the marker inside the glob
 	if got := first(t, in.got).Header.Get(fixture.OtherHeaderName); got != fixture.TokenValue {
@@ -316,5 +316,47 @@ func TestProxyTurnsAwayAPortOutsideTheBinding(t *testing.T) {
 	// Require one deny event in the audit file
 	if n := strings.Count(in.file.String(), `"name":"`+rule+`"`); n != 1 {
 		t.Errorf("audit file names the rule %d times, want once:\n%s", n, in.file.String())
+	}
+}
+
+// A marker goes in place of its own secret alone: where a host binds two secrets, each marker brings its own secret.
+func TestProxySwapsEachMarkerForItsOwnSecret(t *testing.T) {
+	token := proxy.Secret{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{"header:" + fixture.HeaderName}}
+	other := proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{"header:" + fixture.OtherHeaderName}}
+	in := bound(t, token, other)
+
+	_, _, _ = send(t, in.client, fixture.Method, hostURL("/"), http.Header{fixture.HeaderName: {fixture.SecretMarker}, fixture.OtherHeaderName: {fixture.OtherSecretMarker}}, "")
+
+	got := first(t, in.got).Header
+	// Require each secret in the header that carried its own marker
+	if got.Get(fixture.HeaderName) != fixture.TokenValue || got.Get(fixture.OtherHeaderName) != fixture.SecretValue {
+		t.Errorf("host read %s %q and %s %q, want %q and %q", fixture.HeaderName, got.Get(fixture.HeaderName), fixture.OtherHeaderName, got.Get(fixture.OtherHeaderName), fixture.TokenValue, fixture.SecretValue)
+	}
+}
+
+// Another secret's marker in an auth header is turned away with a 403 at a host that binds a secret of its own, so the
+// marker of one secret never brings the secret of another.
+func TestProxyTurnsAwayAnotherSecretsMarkerInAnAuthHeader(t *testing.T) {
+	in := bound(t, proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Header}})
+
+	status, _, body := send(t, in.client, fixture.Method, hostURL("/"), bearer(), "")
+
+	// Require a 403 that keeps the marker, and no request at the host
+	if status != http.StatusForbidden || strings.Contains(body, fixture.SecretMarker) || len(in.got) != 0 {
+		t.Errorf("%s = %d %q with %d at the host, want %d and none", fixture.Method, status, body, len(in.got), http.StatusForbidden)
+	}
+}
+
+// Another secret's marker in a site the host takes its own secret in goes as the cage sent it, and the host's own
+// secret stays out.
+func TestProxyLeavesAnotherSecretsMarkerUnswapped(t *testing.T) {
+	in := bound(t, proxy.Secret{Name: fixture.OtherSecret, Value: fixture.SecretValue, Sites: []string{proxy.Body, proxy.Query}})
+
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.SecretMarker), nil, "token="+fixture.SecretMarker)
+
+	got := first(t, in.got)
+	// Require the other marker in place, and the host's secret nowhere
+	if got.Query != "key="+fixture.SecretMarker || got.Body != "token="+fixture.SecretMarker {
+		t.Errorf("host read query %q and body %q, want the marker of %s as sent", got.Query, got.Body, fixture.Secret)
 	}
 }

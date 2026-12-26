@@ -250,11 +250,11 @@ func TestProxyAsksForTheSecretOfTheEntryThatLetsATunnelThrough(t *testing.T) {
 	u := newUpstreams()
 	asked := make(chan string, 1)
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		CA:       &ca,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		CA:        &ca,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(rule string) []proxy.Secret {
 			asked <- rule
 			return nil

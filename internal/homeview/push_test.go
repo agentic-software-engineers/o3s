@@ -24,10 +24,10 @@ func TestPushFillsTheVMThroughItsShell(t *testing.T) {
 	err := homeview.Push(t.Context(), vmtest.Local{}, fixture.VMName, []string{"tar", "-x", "-C", dst}, home, cert)
 
 	settings, readErr := os.ReadFile(filepath.Join(dst, "o3s", "o3s.json"))
-	marker, markerErr := os.ReadFile(filepath.Join(dst, "marker"))
-	// Require the home's settings and its marker in the VM
-	if err != nil || readErr != nil || markerErr != nil || string(settings) != `{"hosts": []}` || string(marker) != fixture.Marker {
-		t.Errorf("Push() = %v, settings %q, %v, marker %q, %v", err, settings, readErr, marker, markerErr)
+	list, listErr := os.ReadFile(filepath.Join(dst, "o3s", "secrets.filled"))
+	// Require the home's settings and its list of filled secrets in the VM
+	if err != nil || readErr != nil || listErr != nil || string(settings) != `{"hosts": []}` || string(list) != fixture.Secret+"="+fixture.SecretMarker+"\n" {
+		t.Errorf("Push() = %v, settings %q, %v, list %q, %v", err, settings, readErr, list, listErr)
 	}
 }
 

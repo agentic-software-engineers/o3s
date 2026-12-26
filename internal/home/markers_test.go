@@ -43,21 +43,55 @@ func runMarkers(t *testing.T, filled *string) string {
 	return string(data)
 }
 
-// filledWith hands back the host's list of the secrets to expose, one name per line.
-func filledWith(names ...string) *string {
-	list := strings.Join(names, "\n") + "\n"
+// filledWith hands back the host's list of the secrets to expose, one line per secret.
+func filledWith(lines ...string) *string {
+	list := strings.Join(lines, "\n") + "\n"
 	return &list
 }
 
-// The cage exposes a marker for every secret the host lists, reading the list alone.
-func TestMarkersExposeEverySecretTheHostLists(t *testing.T) {
-	filled := filledWith(fixture.Secret, fixture.OtherSecret)
+// exported hands back what the profile sets the variables to, once a shell reads it.
+func exported(t *testing.T, profile string, names ...string) []string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "profile.sh")
+	// Stop when the profile stays unwritten
+	if err := os.WriteFile(path, []byte(profile), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	var shown strings.Builder
+	// Print each variable on a line of its own
+	for _, name := range names {
+		shown.WriteString(`printf '%s\n' "${` + name + `:-}";`)
+	}
+	out, err := exec.CommandContext(t.Context(), "bash", "-c", `. "$1"; `+shown.String(), "bash", path).CombinedOutput()
+	// Stop when the shell fails to read the profile
+	if err != nil {
+		t.Fatalf("bash = %v\n%s", err, out)
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+}
+
+// The cage hands every variable the host lists the marker of its own secret, reading the list alone.
+func TestMarkersHandEachVariableItsOwnMarker(t *testing.T) {
+	filled := filledWith(fixture.Secret+"="+fixture.SecretMarker, fixture.OtherSecret+"="+fixture.OtherSecretMarker)
 
 	profile := runMarkers(t, filled)
 
-	// Require both listed secrets exposed
-	if !strings.Contains(profile, "export "+fixture.Secret+"=") || !strings.Contains(profile, "export "+fixture.OtherSecret+"=") {
-		t.Errorf("profile:\n%s\nwant %s and %s", profile, fixture.Secret, fixture.OtherSecret)
+	got := exported(t, profile, fixture.Secret, fixture.OtherSecret)
+	// Require each secret's own marker in its variable
+	if want := []string{fixture.SecretMarker, fixture.OtherSecretMarker}; strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("variables = %q, want %q, profile:\n%s", got, want, profile)
+	}
+}
+
+// A line outside the list's form exposes nothing, so the profile holds names and markers alone.
+func TestMarkersPassOverALineOutsideTheListsForm(t *testing.T) {
+	filled := filledWith(fixture.Secret, fixture.OtherSecret+"=$(id)", fixture.NewSecret+"="+fixture.SecretValue)
+
+	profile := runMarkers(t, filled)
+
+	// Require no secret exposed
+	if strings.Contains(profile, "export ") {
+		t.Errorf("profile:\n%s\nwant no export", profile)
 	}
 }
 

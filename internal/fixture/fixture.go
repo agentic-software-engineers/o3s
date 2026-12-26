@@ -235,8 +235,12 @@ const (
 	ExchangedToken = "xtk-fedcba9876543210fedcba9876543210"
 	// RefreshToken is a token a host hands back beside ExchangedToken, which buys further tokens.
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
-	// Marker is the placeholder the cage sends in place of every secret.
-	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// MarkerKey is a home's key, from which each secret's marker derives.
+	MarkerKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	// SecretMarker is the marker the cage sends in place of Secret under MarkerKey.
+	SecretMarker = "o3s-e42fae2cc5b39d4586c0df15cb670f7225d838d86ab0c35526b8bb6bcc3b0b4c"
+	// OtherSecretMarker is the marker the cage sends in place of OtherSecret under MarkerKey.
+	OtherSecretMarker = "o3s-e7730b230d34de609efedf56755a7096528abc22dff5385ba64ad6c4cb73a7ba"
 	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
@@ -647,7 +651,9 @@ func Env() map[string]string {
 		"TOKEN_VALUE":                TokenValue,
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
-		"MARKER":                     Marker,
+		"MARKER_KEY":                 MarkerKey,
+		"SECRET_MARKER":              SecretMarker,
+		"OTHER_SECRET_MARKER":        OtherSecretMarker,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_FINGERPRINT":          OtherFingerprint,
 		"OTHER_KEY":                  OtherKey,

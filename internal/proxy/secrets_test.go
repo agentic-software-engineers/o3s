@@ -106,14 +106,14 @@ func interceptingNow(t *testing.T, s *httptest.Server, got <-chan received, secr
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil))
 	rec := audit.New(audit.Options{Log: logger, File: &syncWriter{w: &file}, OCSF: func() bool { return true }})
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		Log:      logger,
-		Audit:    rec.In(config.Run),
-		CA:       &ca,
-		Roots:    upstreamRoots,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		Log:       logger,
+		Audit:     rec.In(config.Run),
+		CA:        &ca,
+		Roots:     upstreamRoots,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(rule string) []proxy.Secret {
 			// Bind the secrets to the listed host alone
 			if rule != fixture.Host {
@@ -169,7 +169,7 @@ func hostURL(pathAndQuery string) string {
 func TestProxySwapsTheMarkerInAHeader(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
 
-	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.Marker}}, "")
+	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.SecretMarker}}, "")
 
 	// Require the host to read its secret where the marker was
 	if got, want := first(t, in.got).Header.Get("Authorization"), "Bearer "+fixture.TokenValue; got != want {
@@ -180,7 +180,7 @@ func TestProxySwapsTheMarkerInAHeader(t *testing.T) {
 // The marker inside a Basic credential reaches the host as the host's own secret, encoded as the host expects.
 func TestProxySwapsTheMarkerInsideABasicCredential(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
-	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.Marker))
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.SecretMarker))
 
 	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/"), http.Header{"Authorization": {basic}}, "")
 
@@ -195,7 +195,7 @@ func TestProxySwapsTheMarkerInsideABasicCredential(t *testing.T) {
 func TestProxySwapsTheMarkerInTheQuery(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Query}, silent)
 
-	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/?key="+fixture.Marker), nil, "")
+	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/?key="+fixture.SecretMarker), nil, "")
 
 	// Require the host to read its secret in the query
 	if got, want := first(t, in.got).Query, "key="+url.QueryEscape(fixture.TokenValue); got != want {
@@ -207,7 +207,7 @@ func TestProxySwapsTheMarkerInTheQuery(t *testing.T) {
 func TestProxySwapsTheMarkerInTheBody(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Body}, silent)
 
-	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/"), nil, "token="+fixture.Marker)
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/"), nil, "token="+fixture.SecretMarker)
 
 	// Require the host to read its secret in the body
 	if got, want := first(t, in.got).Body, "token="+fixture.TokenValue; got != want {
@@ -220,7 +220,7 @@ func TestProxySwapsTheMarkerInTheBody(t *testing.T) {
 func TestProxyRecordsTheSecretAndItsSites(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header, proxy.Query, proxy.Body}, silent)
 
-	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/v1?key="+fixture.Marker), http.Header{"Authorization": {"Bearer " + fixture.Marker}}, "token="+fixture.Marker)
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/v1?key="+fixture.SecretMarker), http.Header{"Authorization": {"Bearer " + fixture.SecretMarker}}, "token="+fixture.SecretMarker)
 
 	_ = first(t, in.got)
 	want := []string{
@@ -237,9 +237,9 @@ func TestProxyRecordsTheSecretAndItsSites(t *testing.T) {
 // secret.
 func TestProxyKeepsTheSecretValueOutOfItsRecords(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header, proxy.Query, proxy.Body}, silent)
-	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.Marker))
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.SecretMarker))
 
-	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.Marker), http.Header{"Authorization": {basic}, "X-Token": {fixture.Marker}}, "token="+fixture.Marker)
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.SecretMarker), http.Header{"Authorization": {basic}, "X-Token": {fixture.SecretMarker}}, "token="+fixture.SecretMarker)
 
 	_ = first(t, in.got)
 	forms := []string{fixture.TokenValue, url.QueryEscape(fixture.TokenValue), base64.StdEncoding.EncodeToString([]byte(fixture.Repo + ":" + fixture.TokenValue))}
@@ -300,10 +300,10 @@ func TestProxyRecordsAMisdirectedRequest(t *testing.T) {
 func TestProxyLeavesTheMarkerOutsideTheHostsSites(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
 
-	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.Marker), nil, fixture.Marker)
+	_, _, _ = send(t, in.client, http.MethodPost, hostURL("/?key="+fixture.SecretMarker), nil, fixture.SecretMarker)
 
 	got := first(t, in.got)
-	want := received{Header: got.Header, Query: "key=" + fixture.Marker, Body: fixture.Marker}
+	want := received{Header: got.Header, Query: "key=" + fixture.SecretMarker, Body: fixture.SecretMarker}
 	// Require query and body to keep the marker
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("host read (-want +got):\n%s", diff)
@@ -316,24 +316,24 @@ func TestProxyKeepsTheSecretFromAHostWithoutOne(t *testing.T) {
 	other, got := recording(t, silent)
 	in.up.routeHost(fixture.Subdomain, fixture.Port, other)
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port), {Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
-		Dial:     in.up.dial,
-		Resolver: in.up,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port), {Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
+		Dial:      in.up.dial,
+		Resolver:  in.up,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(rule string) []proxy.Secret {
 			// Bind the secret to the listed host alone
 			if rule != fixture.Host {
 				return nil
 			}
-			return []proxy.Secret{{Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
+			return []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
 
-	_, _, _ = send(t, client(t, p, other), http.MethodGet, "https://"+fixture.Subdomain+"/", http.Header{"Authorization": {"Bearer " + fixture.Marker}}, "")
+	_, _, _ = send(t, client(t, p, other), http.MethodGet, "https://"+fixture.Subdomain+"/", http.Header{"Authorization": {"Bearer " + fixture.SecretMarker}}, "")
 
 	// Require the other host to read the marker alone
-	if got, want := first(t, got).Header.Get("Authorization"), "Bearer "+fixture.Marker; got != want {
+	if got, want := first(t, got).Header.Get("Authorization"), "Bearer "+fixture.SecretMarker; got != want {
 		t.Errorf("other host read Authorization %q, want %q", got, want)
 	}
 }
@@ -344,7 +344,7 @@ func TestProxyRefusesAnotherHostInsideATunnel(t *testing.T) {
 	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
 	tlsConn := tunnelTo(t, in)
 
-	_, _ = io.WriteString(tlsConn, "GET / HTTP/1.1\r\nHost: "+fixture.OtherHost+"\r\nAuthorization: Bearer "+fixture.Marker+"\r\n\r\n")
+	_, _ = io.WriteString(tlsConn, "GET / HTTP/1.1\r\nHost: "+fixture.OtherHost+"\r\nAuthorization: Bearer "+fixture.SecretMarker+"\r\n\r\n")
 	resp, err := http.ReadResponse(bufio.NewReader(tlsConn), nil)
 
 	// Require an answer from the proxy
@@ -450,7 +450,7 @@ func TestProxyMasksTheSecretInACompressedResponse(t *testing.T) {
 func TestProxySendsNothingForASecretWithoutAValue(t *testing.T) {
 	in := intercepting(t, "", []string{proxy.Header}, silent)
 
-	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.Marker}}, "")
+	_, _, _ = send(t, in.client, http.MethodGet, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.SecretMarker}}, "")
 
 	// Require the host to read the scheme alone
 	if got := first(t, in.got).Header.Get("Authorization"); got != "Bearer" && got != "Bearer " {
@@ -512,21 +512,21 @@ func TestProxyRefusesAHostItCannotTrust(t *testing.T) {
 	u := newUpstreams()
 	u.route(fixture.Port, s)
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		CA:       &ca,
-		Roots:    x509.NewCertPool(),
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		CA:        &ca,
+		Roots:     x509.NewCertPool(),
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(string) []proxy.Secret {
-			return []proxy.Secret{{Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
+			return []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
 	c := client(t, p)
 	c.Transport.(*http.Transport).TLSClientConfig.RootCAs = roots
 
-	status, _, _ := send(t, c, http.MethodGet, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.Marker}}, "")
+	status, _, _ := send(t, c, http.MethodGet, hostURL("/"), http.Header{"Authorization": {"Bearer " + fixture.SecretMarker}}, "")
 
 	// Require 502 Bad Gateway and an empty record at the host
 	if status != http.StatusBadGateway || len(got) != 0 {

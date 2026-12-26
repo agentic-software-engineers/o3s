@@ -38,7 +38,7 @@ func answeringAs(contentType, body string) http.HandlerFunc {
 
 // basicMarker is a Basic credential that holds the marker as its password.
 func basicMarker() http.Header {
-	return http.Header{"Authorization": {"Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.Marker))}}
+	return http.Header{"Authorization": {"Basic " + base64.StdEncoding.EncodeToString([]byte(fixture.Repo+":"+fixture.SecretMarker))}}
 }
 
 // tokenAnswer is the part of a token answer that names the token.

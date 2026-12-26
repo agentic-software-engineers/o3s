@@ -16,7 +16,29 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
+
+// aKeyedPlace hands a test a place whose state holds the fixture home's key, so the markers the list names are known.
+func aKeyedPlace(t *testing.T) hostd.Place {
+	t.Helper()
+	p := aPlace(t)
+	// Stop when the key stays unwritten
+	if err := os.WriteFile(p.MarkerKey(), []byte(fixture.MarkerKey), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return p
+}
+
+// listed is the list's lines for the secrets, each beside its marker under the fixture home's key.
+func listed(names ...string) string {
+	var b strings.Builder
+	// Write a line for each secret
+	for _, name := range names {
+		b.WriteString(name + "=" + standin.Marker(fixture.MarkerKey, name) + "\n")
+	}
+	return b.String()
+}
 
 // aSecretsStore hands a test the secrets file the host process reads, holding a value for two names and none for a
 // third, with the store it holds.
@@ -83,56 +105,73 @@ func filledSoon(p hostd.Place, want string) string {
 	}
 }
 
-// The host process names the bound secrets that hold a value beside the home's allowlist before it answers, so the
-// cage finds the list as it starts, and leaves out a secret the home binds nowhere.
+// The host process names the bound secrets that hold a value beside the home's allowlist before it answers, each with
+// its own marker under the home's key, so the cage finds the list as it starts, and leaves out a secret the home binds
+// nowhere.
 func TestServeListsTheFilledSecretsBeforeItAnswers(t *testing.T) {
-	p := aPlace(t)
+	p := aKeyedPlace(t)
 	_, _ = aSecretsStore(t)
 	bindSecrets(t, p, fixture.Secret, fixture.NewSecret)
 
 	serving(t, p)
 
 	data, err := os.ReadFile(filepath.Join(p.Home, secrets.FilledFile))
-	// Require the bound name that holds a value alone
-	if err != nil || string(data) != fixture.Secret+"\n" {
-		t.Errorf("list = %q, %v, want %q", data, err, fixture.Secret+"\n")
+	// Require the bound name that holds a value alone, beside its marker
+	if want := fixture.Secret + "=" + fixture.SecretMarker + "\n"; err != nil || string(data) != want {
+		t.Errorf("list = %q, %v, want %q", data, err, want)
+	}
+}
+
+// The host process draws the home's key where its state holds none, and names each secret's marker under it.
+func TestServeDrawsTheKeyTheMarkersComeFrom(t *testing.T) {
+	p := aPlace(t)
+	_, _ = aSecretsStore(t)
+	bindSecrets(t, p, fixture.Secret)
+
+	serving(t, p)
+
+	key, keyErr := os.ReadFile(p.MarkerKey())
+	data, err := os.ReadFile(filepath.Join(p.Home, secrets.FilledFile))
+	// Require a drawn key and the secret's marker under it
+	if want := fixture.Secret + "=" + standin.Marker(string(key), fixture.Secret) + "\n"; keyErr != nil || len(key) == 0 || err != nil || string(data) != want {
+		t.Errorf("key = %q, %v, list = %q, %v, want a drawn key and %q", key, keyErr, data, err, want)
 	}
 }
 
 // The host process keeps the list current as values come and go in the secrets file.
 func TestServeKeepsTheFilledSecretsCurrent(t *testing.T) {
-	p := aPlace(t)
+	p := aKeyedPlace(t)
 	path, store := aSecretsStore(t)
 	bindSecrets(t, p, fixture.Secret, fixture.NewSecret)
 	serving(t, p)
 
 	_, _ = store.Set(fixture.NewSecret, fixture.SecretValue)
 	added := store.Save(path)
-	afterAdd := filledSoon(p, fixture.Secret+"\n"+fixture.NewSecret+"\n")
+	afterAdd := filledSoon(p, listed(fixture.Secret, fixture.NewSecret))
 	store.Remove(fixture.Secret)
 	removed := store.Save(path)
-	afterRm := filledSoon(p, fixture.NewSecret+"\n")
+	afterRm := filledSoon(p, listed(fixture.NewSecret))
 
 	// Require the stored value listed and the removed one gone
-	if added != nil || removed != nil || afterAdd != fixture.Secret+"\n"+fixture.NewSecret+"\n" || afterRm != fixture.NewSecret+"\n" {
+	if added != nil || removed != nil || afterAdd != listed(fixture.Secret, fixture.NewSecret) || afterRm != listed(fixture.NewSecret) {
 		t.Errorf("Save = %v, %v, list after add %q, after rm %q, want both names then %s alone", added, removed, afterAdd, afterRm, fixture.NewSecret)
 	}
 }
 
 // The host process keeps the list current as the home's allowlist binds secrets or lets them go.
 func TestServeFollowsTheAllowlistsBindings(t *testing.T) {
-	p := aPlace(t)
+	p := aKeyedPlace(t)
 	_, _ = aSecretsStore(t)
 	bindSecrets(t, p, fixture.Secret)
 	serving(t, p)
 
 	bindSecrets(t, p, fixture.Secret, fixture.OtherSecret)
-	afterBind := filledSoon(p, fixture.Secret+"\n"+fixture.OtherSecret+"\n")
+	afterBind := filledSoon(p, listed(fixture.Secret, fixture.OtherSecret))
 	bindSecrets(t, p, fixture.OtherSecret)
-	afterUnbind := filledSoon(p, fixture.OtherSecret+"\n")
+	afterUnbind := filledSoon(p, listed(fixture.OtherSecret))
 
 	// Require the newly bound secret listed and the let-go one gone
-	if afterBind != fixture.Secret+"\n"+fixture.OtherSecret+"\n" || afterUnbind != fixture.OtherSecret+"\n" {
+	if afterBind != listed(fixture.Secret, fixture.OtherSecret) || afterUnbind != listed(fixture.OtherSecret) {
 		t.Errorf("list after binding %q, after letting go %q, want both names then %s alone", afterBind, afterUnbind, fixture.OtherSecret)
 	}
 }
