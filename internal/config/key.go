@@ -219,3 +219,8 @@ func KeysOfKind(keys []Key, kind KeyKind) []Key {
 	}
 	return out
 }
+
+// IsKeyName reports whether a name reads as the name of an age key on the host, the way a job's policy names it.
+func IsKeyName(name string) bool {
+	return jobName.MatchString(name)
+}

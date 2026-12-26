@@ -46,12 +46,17 @@ func newKey() *cobra.Command {
 // signs in.
 func newKeyAdd() *cobra.Command {
 	b := config.KeyBinding{Kind: config.KeySSH}
+	var age bool
 	cmd := &cobra.Command{
 		Use:   "add <name>",
-		Short: "Bind a key in your SSH agent, by its comment or SHA256 fingerprint, to hosts and namespaces",
+		Short: "Bind a key in your SSH agent, by its comment or SHA256 fingerprint, to hosts and namespaces, or make an age key",
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			b.Name = args[0]
+			// Make an age key on this machine
+			if age {
+				return addAgeKey(cmd, b)
+			}
 			// Turn away a key bound to nothing
 			if len(b.Destinations) == 0 && len(b.Namespaces) == 0 {
 				return fmt.Errorf("%w: bind %s to a host with --host or a namespace with --sign", ErrUsage, b.Name)
@@ -102,6 +107,7 @@ func newKeyAdd() *cobra.Command {
 	}
 	cmd.Flags().StringSliceVar(&b.Destinations, "host", nil, "a host the key logs in to as any user, as known_hosts lists it, or user@host for that user alone, repeatable")
 	cmd.Flags().StringSliceVar(&b.Namespaces, "sign", nil, "a namespace the key signs in, git for commits, repeatable")
+	cmd.Flags().BoolVar(&age, "age", false, "make an age key on this machine, which decrypts the home's SOPS files there")
 	return cmd
 }
 
@@ -311,6 +317,7 @@ func homeKeys(ctx context.Context, c config.Config) []menu.BoundKey {
 	if err != nil {
 		return out
 	}
+	withRecipients(out, r.Name)
 	states, err := hostd.KeyStates(ctx, hostd.Locate(r.Name, r.Path).Control())
 	// Leave the states unknown while the host process stays silent
 	if err != nil {
@@ -339,8 +346,9 @@ func homeKeys(ctx context.Context, c config.Config) []menu.BoundKey {
 // keyJSON is a key as scripts read it.
 type keyJSON struct {
 	config.Key
-	Agent   status.Word  `json:"agent"`
-	Windows []windowJSON `json:"windows"`
+	Agent     status.Word  `json:"agent"`
+	Recipient string       `json:"recipient,omitempty"`
+	Windows   []windowJSON `json:"windows"`
 }
 
 // windowJSON is an open window as scripts read it.
@@ -362,7 +370,7 @@ func showKeys(cmd *cobra.Command, asJSON bool) error {
 		out := make([]keyJSON, len(keys))
 		// Write each key with its windows
 		for i, k := range keys {
-			out[i] = keyJSON{Key: k.Key, Agent: k.Agent, Windows: []windowJSON{}}
+			out[i] = keyJSON{Key: k.Key, Agent: k.Agent, Recipient: k.Recipient, Windows: []windowJSON{}}
 			// Write each window by its target
 			for _, w := range k.Open {
 				out[i].Windows = append(out[i].Windows, windowJSON(w))
