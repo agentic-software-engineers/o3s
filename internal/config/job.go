@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/size"
 )
 
@@ -54,12 +55,18 @@ var (
 type Job struct {
 	// Name is how the cage asks for the job.
 	Name string `json:"name"`
+	// Project is the project the job runs in, by its host, owner and name, whose read-only copy and origin the job's
+	// source comes from.
+	Project string `json:"project"`
 	// From is the ref the job runs from: main, or the head of a pull request for a job that plans alone.
 	From string `json:"from"`
 	// Approve lists what the user sees and approves before the job runs: its policy, and its plan.
 	Approve []string `json:"approve"`
 	// Features lists the dev container features the job's image installs over the cage image.
 	Features []string `json:"features,omitempty"`
+	// Dir is the folder of the checkout the steps of both phases run in, relative to the checkout, and its root where
+	// it is empty. The host reads the providers' lock file of this folder.
+	Dir string `json:"dir,omitempty"`
 	// Plan lists the commands that write the plan, run in order in one fresh container.
 	Plan []string `json:"plan"`
 	// PlanFile is where the plan steps write the plan, relative to the checkout, which stays on the host.
@@ -74,8 +81,12 @@ type Job struct {
 	Secrets []JobSecret `json:"secrets,omitempty"`
 	// Plain lists the values the job receives in plain form, which reach no host.
 	Plain []string `json:"plain,omitempty"`
-	// Hosts lists every host the job may reach, every other destination blocked.
+	// Hosts lists every host the job's containers may reach, every other destination blocked.
 	Hosts []JobHost `json:"hosts,omitempty"`
+	// Providers lists the hosts the host fetches the job's providers from over HTTPS, its registries and their
+	// downloads, and none where it is empty. The containers read the providers from a read-only mirror and reach none
+	// of these hosts.
+	Providers []string `json:"providers,omitempty"`
 	// Returns lists the files the job hands back to the cage from the checkout, and log for its redacted log.
 	Returns []string `json:"returns,omitempty"`
 }
@@ -114,6 +125,34 @@ type JobSecret struct {
 type JobHost struct {
 	Name  string `json:"name"`
 	Ports []int  `json:"ports"`
+}
+
+// JobReason is the reason a job's hosts stand in its allowlists.
+const JobReason = "job"
+
+// HTTPSPort is the port the host fetches a job's providers on.
+const HTTPSPort = 443
+
+// Allowlist hands back the job's hosts on their ports as an allowlist that holds while the job runs, every other
+// destination kept out.
+func (j Job) Allowlist() *Config {
+	c := &Config{}
+	// List every host of the job, needed while it runs
+	for _, h := range j.Hosts {
+		c.Hosts = append(c.Hosts, Host{Name: h.Name, Ports: h.Ports, NeededBy: NeededBy{Run: []string{JobReason}}})
+	}
+	return c
+}
+
+// ProviderAllowlist hands back the hosts the host fetches the job's providers from, over HTTPS, as an allowlist that
+// keeps every other destination out, the hosts of the job's containers among them.
+func (j Job) ProviderAllowlist() *Config {
+	c := &Config{}
+	// List every provider host on the HTTPS port
+	for _, name := range j.Providers {
+		c.Hosts = append(c.Hosts, Host{Name: name, Ports: []int{HTTPSPort}, NeededBy: NeededBy{Run: []string{JobReason}}})
+	}
+	return c
 }
 
 // IsJobName reports whether a name reads as a job's, lowercase words joined by dashes.
@@ -195,7 +234,7 @@ func validateJob(j Job) error {
 	if !jobName.MatchString(j.Name) {
 		return fmt.Errorf("%w job name %q, want lowercase words joined by dashes like apply-example", ErrInvalid, j.Name)
 	}
-	checks := []func(Job) error{validateRun, validateApproval, validateLimits, validateKeys, validateHosts, validateSecrets, validatePlain, validateReturns}
+	checks := []func(Job) error{validateRun, validateApproval, validateLimits, validateKeys, validateHosts, validateProviders, validateSecrets, validatePlain, validateReturns}
 	// Hold the job to every group of rules in turn
 	for _, check := range checks {
 		// Name the first rule the job breaks, with the job it breaks it in
@@ -206,8 +245,14 @@ func validateJob(j Job) error {
 	return nil
 }
 
-// validateRun holds what a job runs to its rules: the ref, the features, the steps of each phase, and the plan file.
+// validateRun holds what a job runs to its rules: the project, the ref, the features, the steps of each phase, and the
+// plan file.
 func validateRun(j Job) error {
+	r, err := project.Parse(j.Project)
+	// Require a project named as host/owner/name, the one form its copy and origin go by
+	if err != nil || r.Short() != j.Project {
+		return fmt.Errorf("%w project %q, want host/owner/name like github.com/owner/name", ErrInvalid, j.Project)
+	}
 	// Require one of the refs a job runs from
 	if !slices.Contains(froms, j.From) {
 		return fmt.Errorf("%w from %q, want %s", ErrInvalid, j.From, strings.Join(froms, " or "))
@@ -230,6 +275,10 @@ func validateRun(j Job) error {
 		if strings.TrimSpace(step) == "" {
 			return fmt.Errorf("%w empty step", ErrInvalid)
 		}
+	}
+	// Require the steps' folder inside the checkout, where the job names one
+	if j.Dir != "" && !inCheckout(j.Dir) {
+		return fmt.Errorf("%w dir %q, want a folder inside the checkout", ErrInvalid, j.Dir)
 	}
 	// Require the plan file inside the checkout
 	if !inCheckout(j.PlanFile) {
@@ -314,6 +363,24 @@ func validateHosts(j Job) error {
 	return nil
 }
 
+// validateProviders requires each provider host once in any spelling, on the allowlist's terms over HTTPS.
+func validateProviders(j Job) error {
+	seen := map[string]bool{}
+	// Check every provider host
+	for _, name := range j.Providers {
+		// Require a host on the allowlist's terms
+		if err := validate(Change{Name: name, Ports: []int{HTTPSPort}}); err != nil {
+			return fmt.Errorf("providers: %w", err)
+		}
+		// Require each host once in any spelling
+		if seen[spelling(name)] {
+			return fmt.Errorf("%w provider host %s listed twice", ErrInvalid, name)
+		}
+		seen[spelling(name)] = true
+	}
+	return nil
+}
+
 // validateSecrets requires each binding on a host and ports of the job, in its phases, once per secret, host and
 // phase, without a helper or an end of its own.
 func validateSecrets(j Job) error {
@@ -361,8 +428,13 @@ func validateSecrets(j Job) error {
 	return nil
 }
 
-// validatePlain requires each plain value once, by an env name apart from every secret's.
+// validatePlain requires each plain value once, by an env name apart from every secret's, and keeps plain values off a
+// pull request's job, whose head could write them into its log in any form.
 func validatePlain(j Job) error {
+	// Keep a pull request's job to markers alone
+	if j.From == FromPullRequest && len(j.Plain) > 0 {
+		return fmt.Errorf("%w plain values on a pull request, whose head could write them into its log", ErrInvalid)
+	}
 	// Require each value once, by an env name
 	if err := onceEach("plain", j.Plain, envName.MatchString); err != nil {
 		return err

@@ -7,14 +7,17 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/schematest"
 	"github.com/agentic-software-engineers/o3s/schema"
 	"github.com/agentic-software-engineers/o3s/schema/validate"
@@ -488,13 +491,13 @@ func TestTheSchemaShowsAFittingExampleForEveryPattern(t *testing.T) {
 
 // schemaCatches names the broken jobs the schema turns away as well as o3s, each rule it can tell from one job alone.
 var schemaCatches = []string{
-	"empty name", "uppercase name", "unknown from", "apply on a pull request", "apply without plan approval", "empty approve", "unknown approve", "empty feature", "feature twice",
+	"empty name", "uppercase name", "unknown from", "no project", "project without its host", "project as an address", "project that climbs out", "project with a clone's suffix", "apply on a pull request", "apply without plan approval", "empty approve", "unknown approve", "empty feature", "feature twice",
 	"no plan steps", "empty plan step", "empty apply step", "no plan file", "plan file from the root",
-	"plan file above the checkout", "no time", "time in words", "no processors", "memory in docker's form", "no memory",
+	"plan file above the checkout", "dir from the root", "dir above the checkout", "dir with a closing slash", "dir as a dot", "no time", "time in words", "no processors", "memory in docker's form", "no memory",
 	"no processes", "key without a name", "key named in upper case", "key that decrypts nothing",
 	"key that decrypts from the root", "secret with a helper", "secret with an end", "secret in an unknown phase",
 	"secret with an unknown site", "secret in lower case", "plain value in lower case", "plain value twice",
-	"host with a broken name", "host without ports", "host on loopback", "return from the root", "return twice",
+	"host with a broken name", "host without ports", "host on loopback", "provider host with a broken name", "provider host on loopback", "provider host twice", "return from the root", "return twice",
 }
 
 // The schema takes every job o3s takes, and turns away the broken jobs it can tell from one job alone, the rules of a
@@ -503,9 +506,14 @@ func TestTheSchemaAgreesOnJobs(t *testing.T) {
 	applyBinding, fileReturn := aPullRequestJob(), aPullRequestJob()
 	applyBinding.Secrets[0].Phases = []string{config.ApplyPhase}
 	fileReturn.Returns = []string{fixture.EncryptedState}
+	plainValue := aPullRequestJob()
+	plainValue.Plain = []string{fixture.PlainName}
+	fromTheRoot := aJob()
+	fromTheRoot.Dir = ""
 	jobs := map[string]config.Job{
-		"plan and apply on main": aJob(), "plan on a pull request": aPullRequestJob(),
+		"plan and apply on main": aJob(), "plan on a pull request": aPullRequestJob(), "steps in the checkout's root": fromTheRoot,
 		"apply binding on a pull request": applyBinding, "file return on a pull request": fileReturn,
+		"plain value on a pull request": plainValue,
 	}
 	// Break a job by each rule the schema holds as well
 	for _, name := range schemaCatches {
@@ -525,6 +533,39 @@ func TestTheSchemaAgreesOnJobs(t *testing.T) {
 			// Require both to agree on the job
 			if (o3sErr == nil) != (schemaErr == nil) {
 				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
+// The schema and the project parser take exactly the same projects, so the shape of a job's project has one rule.
+func TestTheSchemaAndTheParserAgreeOnProjects(t *testing.T) {
+	owner, name := path.Dir(fixture.Repo), path.Base(fixture.Repo)
+	projects := map[string]string{
+		"project":                     fixture.Project,
+		"project with a subgroup":     fixture.Project + "/" + name,
+		"host with an underscore":     "_" + fixture.Project,
+		"host with a leading dot":     "." + fixture.Project,
+		"host with an empty label":    strings.Replace(fixture.Project, ".", "..", 1),
+		"host with a closing dot":     fixture.Host + "./" + fixture.Repo,
+		"name with a clone's suffix":  fixture.ClonedProject,
+		"path that climbs out":        fixture.EscapingProject,
+		"name that starts with a dot": fixture.Host + "/" + owner + "/." + name,
+	}
+	// Hand each project to the schema and to the parser
+	for label, p := range projects {
+		t.Run(label, func(t *testing.T) {
+			j := aJob()
+			j.Project = p
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{}, "jobs": []any{j}})
+			r, parseErr := project.Parse(p)
+
+			schemaErr := check(t, data)
+
+			parsed := parseErr == nil && r.Short() == p
+			// Require both to agree on the project
+			if parsed != (schemaErr == nil) {
+				t.Errorf("project %q: parser takes it %v, schema says %v", p, parsed, schemaErr)
 			}
 		})
 	}

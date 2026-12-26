@@ -146,8 +146,12 @@ func TestTheSecretViewShowsEverySignIn(t *testing.T) {
 	q, _ := Next(aSignInHome(), Answers{}.With("do", []string{"credential"}))
 
 	var got []string
-	// Take the name of every row past the add row
-	for _, o := range q.Tabs[0].Options[1:] {
+	// Take the name of every row past the action rows
+	for _, o := range q.Tabs[0].Options {
+		// Leave the rows that add or encrypt a secret aside
+		if o.Value == add || o.Value == encrypt {
+			continue
+		}
 		got = append(got, o.Value)
 	}
 	// Require the secret and both sign-ins

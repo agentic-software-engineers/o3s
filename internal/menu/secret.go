@@ -18,6 +18,10 @@ const (
 // secretTab shows the secrets the proxy injects, each with whether it holds a value and the hosts that carry it.
 func secretTab(h Home) Tab {
 	t := Tab{Name: secretsTab, About: "Values the proxy injects. The cage never sees them.", Header: SecretHeader, Options: []Option{{Value: add, Label: "+ Add a secret…"}}}
+	// Offer to encrypt a value into a file where the workspace lists a project
+	if len(h.Projects) > 0 {
+		t.Options = append(t.Options, encryptOption)
+	}
 	// Show every secret with its state and its hosts
 	for _, s := range h.Secrets {
 		t.Options = append(t.Options, Option{Value: s.Name, Columns: SecretRow(s.Set, carrying(h, s.Name))})
@@ -35,6 +39,10 @@ func secretDialog(h Home, a Answers) (Question, bool) {
 	// End an empty pick
 	if len(picked) == 0 {
 		return Question{}, true
+	}
+	// Encrypt a value into a project's file
+	if picked[0] == encrypt {
+		return encryptDialog(h, a)
 	}
 	// Ask the new secret's name, its value, then whether to bind it to a host
 	if picked[0] == add {
@@ -147,6 +155,10 @@ func secretPlan(h Home, a Answers) []Command {
 	// Leave everything as it was where the user steps back
 	if !taken {
 		return nil
+	}
+	// Encrypt the value into the file the user chose
+	if picked[0] == encrypt {
+		return encryptPlan(a)
 	}
 	value := a.get("value")
 	// Store the new secret, and bind it to the host the user chose
