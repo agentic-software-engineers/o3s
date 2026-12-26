@@ -38,6 +38,8 @@ const (
 	Message = "hello from the cage"
 	// Reply is what a service on the host sends back.
 	Reply = "hello from the host"
+	// Refusal is the reason the proxy gives for a tunnel it turns away.
+	Refusal = "the allowlist leaves the host out"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
 	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
@@ -64,6 +66,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "remote.example"
+	// SSHBanner is the line an SSH client opens with, a comment after its version.
+	SSHBanner = "SSH-2.0-Example_1.0 example\r\n"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 	// CageUser is the user the cage's tools run as, as the stack names it.
@@ -589,6 +593,7 @@ func Env() map[string]string {
 		"NEXT_HOST":                  NextHost,
 		"MESSAGE":                    Message,
 		"REPLY":                      Reply,
+		"REFUSAL":                    Refusal,
 		"SOCKET_DIR":                 SocketDir,
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
@@ -596,6 +601,7 @@ func Env() map[string]string {
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
+		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),

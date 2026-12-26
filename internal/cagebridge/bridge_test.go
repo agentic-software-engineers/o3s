@@ -22,6 +22,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
@@ -340,7 +341,7 @@ func TestConnectReportsARefusal(t *testing.T) {
 	err := cagebridge.Connect(t.Context(), sock, fixture.RefusedName, "22", strings.NewReader(""), io.Discard)
 
 	// Require the refusal named
-	if !errors.Is(err, cagebridge.ErrRefused) {
+	if !errors.Is(err, refusal.ErrRefused) {
 		t.Errorf("Connect to a refused host = %v, want ErrRefused", err)
 	}
 }

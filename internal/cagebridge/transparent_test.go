@@ -7,15 +7,20 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/cagebridge"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
@@ -67,11 +72,18 @@ func echoProxy(t *testing.T, sock string, target chan<- string, size int) {
 // transparent serves the listener's connections through the socket until the test ends, each aimed at the port.
 func transparent(t *testing.T, l net.Listener, sock string, port int) {
 	t.Helper()
+	reporting(t, l, sock, port, func(error) {})
+}
+
+// reporting serves the listener's connections through the socket until the test ends, each aimed at the port, and
+// hands every refusal to report.
+func reporting(t *testing.T, l net.Listener, sock string, port int, report func(error)) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = cagebridge.Transparent(ctx, l, sock, func(net.Conn) (int, error) { return port, nil })
+		_ = cagebridge.Transparent(ctx, l, sock, func(net.Conn) (int, error) { return port, nil }, report)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -143,22 +155,91 @@ func TestTransparentClosesAConnectionThatNamesNoHost(t *testing.T) {
 	}
 }
 
-// A tunnel the proxy refuses closes the connection.
-func TestTransparentClosesATunnelTheProxyRefuses(t *testing.T) {
-	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
+// refusingProxy is a proxy on the socket that turns every request away with the status and the verdict, and gives
+// the fixture's reason.
+func refusingProxy(t *testing.T, sock string, status int, verdict string) {
+	t.Helper()
 	unixServer(t, sock, func(c net.Conn) {
 		_, _ = http.ReadRequest(bufio.NewReader(c))
-		_, _ = io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+		_, _ = fmt.Fprintf(c, "HTTP/1.1 %d %s\r\n%s: %s\r\nContent-Length: %d\r\n\r\n%s", status, http.StatusText(status), refusal.Header, verdict, len(fixture.Refusal), fixture.Refusal)
 	})
+}
+
+// handshake is the error a TLS client for the refused name meets through the connection.
+func handshake(t *testing.T, c net.Conn) error {
+	t.Helper()
+	return tls.Client(c, &tls.Config{ServerName: fixture.RefusedName, MinVersion: tls.VersionTLS12}).HandshakeContext(t.Context())
+}
+
+// A TLS connection to a host the proxy turns away reads the access_denied alert.
+func TestTransparentAnswersARefusedTLSTunnelWithAccessDenied(t *testing.T) {
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
+	refusingProxy(t, sock, http.StatusForbidden, audit.Unlisted)
 	l := loopback(t, "127.0.0.1")
-	transparent(t, l, sock, 443)
+	transparent(t, l, sock, fixture.Port)
 	c := dial(t, l)
 
-	_, _ = c.Write(clientHello(t, fixture.RefusedName))
-	n, err := c.Read(make([]byte, 1))
+	err := handshake(t, c)
 
-	// Require the connection closed
-	if n != 0 || err == nil {
-		t.Errorf("Read = %d, %v, want the connection closed", n, err)
+	// Require the handshake ended by the alert
+	if err == nil || !strings.Contains(err.Error(), "tls: access denied") {
+		t.Errorf("handshake = %v, want the access_denied alert", err)
+	}
+}
+
+// A TLS connection to a host the proxy fails to reach reads the internal_error alert.
+func TestTransparentAnswersAnUnreachedTLSTunnelWithInternalError(t *testing.T) {
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
+	refusingProxy(t, sock, http.StatusBadGateway, audit.Unreachable)
+	l := loopback(t, "127.0.0.1")
+	transparent(t, l, sock, fixture.Port)
+	c := dial(t, l)
+
+	err := handshake(t, c)
+
+	// Require the handshake ended by the alert
+	if err == nil || !strings.Contains(err.Error(), "tls: internal error") {
+		t.Errorf("handshake = %v, want the internal_error alert", err)
+	}
+}
+
+// A plain HTTP request to a host the proxy turns away reads the proxy's own answer with its reason.
+func TestTransparentHandsARefusedHTTPRequestTheProxysAnswer(t *testing.T) {
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
+	refusingProxy(t, sock, http.StatusForbidden, audit.Unlisted)
+	l := loopback(t, "127.0.0.1")
+	transparent(t, l, sock, 80)
+	c := dial(t, l)
+
+	_, _ = io.WriteString(c, "GET / HTTP/1.1\r\nHost: "+fixture.RefusedName+"\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+
+	// Stop when no answer arrives
+	if err != nil {
+		t.Fatalf("ReadResponse = %v, want the proxy's answer", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	// Require the proxy's status and reason
+	if resp.StatusCode != http.StatusForbidden || strings.TrimSpace(string(body)) != fixture.Refusal {
+		t.Errorf("answer = %d %q, want %d %q", resp.StatusCode, body, http.StatusForbidden, fixture.Refusal)
+	}
+}
+
+// Every tunnel the proxy turns away is reported with the proxy's reason.
+func TestTransparentReportsARefusal(t *testing.T) {
+	sock := filepath.Join(sockettest.Dir(t), "proxy.sock")
+	refusingProxy(t, sock, http.StatusForbidden, audit.Unlisted)
+	l := loopback(t, "127.0.0.1")
+	reported := make(chan error, 1)
+	reporting(t, l, sock, fixture.Port, func(err error) { reported <- err })
+	c := dial(t, l)
+
+	_ = handshake(t, c)
+	err := <-reported
+
+	// Require a refusal that carries the reason
+	if !errors.Is(err, refusal.ErrRefused) || !strings.Contains(err.Error(), fixture.Refusal) {
+		t.Errorf("reported %v, want the refusal with %q", err, fixture.Refusal)
 	}
 }

@@ -32,6 +32,9 @@ const (
 	UnboundStandIn = "standin.unbound"
 )
 
+// Unreachable names, where a refusal names its verdict, an ask the allowlist let through whose host stayed out of reach.
+const Unreachable = "unreachable"
+
 // Passthrough is the mode of a sign-in whose real tokens reach the cage.
 const Passthrough = "passthrough"
 
@@ -68,6 +71,15 @@ func Unreached(entry string) Verdict {
 // Denied is the verdict of a rule that turns an ask away.
 func Denied(rule string) Verdict {
 	return Verdict{Rule: rule}
+}
+
+// Name is how a refusal names the verdict: the rule that turned the ask away, or Unreachable for a host out of reach.
+func (v Verdict) Name() string {
+	// Name a host out of reach apart from the entry that let it through
+	if v.Unreached {
+		return Unreachable
+	}
+	return v.Rule
 }
 
 // Injection names the secret the proxy swapped into a request and the sites it went to.

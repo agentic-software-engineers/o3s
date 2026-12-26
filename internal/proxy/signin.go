@@ -205,8 +205,9 @@ func (p *Proxy) atEndpoint(w http.ResponseWriter, r *http.Request, t tunnelTo, f
 	}
 	// Turn away a stand-in in the body that the sign-in's grants cannot vouch for
 	if refused := p.vouch(string(body), s.Name, t.host); refused != nil {
-		p.audit.Request(t.source, r.Method, u, audit.Denied(refused.rule), nil)
-		http.Error(w, refused.text, refused.status)
+		v := audit.Denied(refused.rule)
+		p.audit.Request(t.source, r.Method, u, v, nil)
+		deny(w, v, refused.status, refused.text)
 		return true
 	}
 	body, refused, err := p.resolveBody(r, body, media, params, s.Name, t.host)
@@ -279,13 +280,16 @@ func (p *Proxy) replay(w http.ResponseWriter, r *http.Request, t tunnelTo, name,
 	a, ok, err := p.grants.Replay(name, refresh)
 	// Turn away a refresh stand-in the sign-in never issued
 	if !ok {
-		p.audit.Request(t.source, r.Method, u, audit.Denied(audit.UnknownStandIn), nil)
-		http.Error(w, "o3s keeps a stand-in this home never issued from "+t.host, http.StatusForbidden)
+		v := audit.Denied(audit.UnknownStandIn)
+		p.audit.Request(t.source, r.Method, u, v, nil)
+		deny(w, v, http.StatusForbidden, "o3s keeps a stand-in this home never issued from "+t.host)
 		return
 	}
 	// Tell the cage's tool to sign in again where the grant ended, as OAuth names it
 	if errors.Is(err, grants.ErrEnded) {
-		p.audit.Request(t.source, r.Method, u, audit.Denied(audit.EndedStandIn), &audit.Injection{Secret: name})
+		v := audit.Denied(audit.EndedStandIn)
+		p.audit.Request(t.source, r.Method, u, v, &audit.Injection{Secret: name})
+		nameVerdict(w, v)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant", "error_description": "o3s ended sign-in " + name + ", sign in again"})
@@ -844,5 +848,5 @@ func (p *Proxy) refuseSignIn(w http.ResponseWriter, r *http.Request, t tunnelTo,
 		verdict = audit.Unreached(refused.rule)
 	}
 	p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), verdict, in)
-	http.Error(w, refused.text, refused.status)
+	deny(w, verdict, refused.status, refused.text)
 }
