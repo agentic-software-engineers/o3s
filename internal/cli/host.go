@@ -102,7 +102,7 @@ func newHostServe() *cobra.Command {
 			defer w.Close()
 			audit := hostd.Deferred(p.Audit(), hostLogLimit)
 			defer audit.Close()
-			o := hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r), Boot: hostd.BootID()}
+			o := hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r), Boot: hostd.BootID(), Jobs: jobsOn(r)}
 			// Bring a home recorded for boot up on the process's first start since the machine booted
 			if r.Boot {
 				o.Start = bootStart(r)

@@ -78,25 +78,35 @@ type Injection struct {
 	Mode string
 }
 
-// side names the parts of a phase that its events name: who asks, and the services of the host that answer.
+// side names the parts of a phase that its events name: the phase, who asks, and the services of the host that answer.
 type side struct {
+	phase  string
 	source string
 	proxy  relay.Service
 	dns    relay.Service
 }
 
-// sides holds the parts of every phase.
+// sides holds the parts of the cage's and the builds' phases.
 var sides = map[config.Phase]side{
-	config.Build: {source: "build", proxy: relay.BuildProxy, dns: relay.BuildDNS},
-	config.Run:   {source: "cage", proxy: relay.Proxy, dns: relay.DNS},
+	config.Build: {phase: string(config.Build), source: "build", proxy: relay.BuildProxy, dns: relay.BuildDNS},
+	config.Run:   {phase: string(config.Run), source: "cage", proxy: relay.Proxy, dns: relay.DNS},
+}
+
+// jobSource leads the name a job asks by, before the job's own name.
+const jobSource = "job "
+
+// jobSide is the side of a job's phase: the job asks by its name, through a proxy and DNS of its own that answer on the
+// proxy and dns sockets of the job's own folder.
+func jobSide(run JobRun) side {
+	return side{phase: run.Phase, source: jobSource + run.Job, proxy: relay.Proxy, dns: relay.DNS}
 }
 
 // decided fills what every decision carries: the verdict as action, disposition, severity and rule in its phase.
-func decided(e Event, p config.Phase, v Verdict, profiles ...string) Event {
+func decided(e Event, s side, v Verdict, profiles ...string) Event {
 	e.TypeUID = e.ClassUID*100 + e.ActivityID
 	e.Metadata.Profiles = profiles
 	e.ActionID, e.DispositionID, e.SeverityID = actionAllowed, dispositionAllowed, severityInformation
-	e.FirewallRule = &Rule{Name: v.Rule, Type: allowRule, Condition: "phase=" + string(p)}
+	e.FirewallRule = &Rule{Name: v.Rule, Type: allowRule, Condition: "phase=" + s.phase}
 	// Mark a turned away ask as blocked and of low severity
 	if !v.Allowed {
 		e.ActionID, e.DispositionID, e.SeverityID = actionDenied, dispositionBlocked, severityLow
@@ -105,9 +115,9 @@ func decided(e Event, p config.Phase, v Verdict, profiles ...string) Event {
 	return e
 }
 
-// source is the side that asks, by the phase's name and by its address where the ask names one.
-func source(p config.Phase, ip string) *Endpoint {
-	return &Endpoint{Name: sides[p].source, IP: ip}
+// source is the side that asks, by the side's name and by its address where the ask names one.
+func source(s side, ip string) *Endpoint {
+	return &Endpoint{Name: s.source, IP: ip}
 }
 
 // target is the host an ask goes to, by its address where it is one and by its name otherwise, with the address the
@@ -122,7 +132,7 @@ func target(host string, port int, addr string) *Endpoint {
 
 // connect is the event of a tunnel over the network, tcp or udp, the cage asks for, once the proxy decided it: opened
 // on the address it connected to, refused where a rule turned it away, and failed where the host stayed out of reach.
-func connect(p config.Phase, from, network, host string, port int, addr string, v Verdict) Event {
+func connect(p side, from, network, host string, port int, addr string, v Verdict) Event {
 	activity := activityOpen
 	// Record a turned away tunnel as refused
 	if !v.Allowed {
@@ -138,7 +148,7 @@ func connect(p config.Phase, from, network, host string, port int, addr string, 
 		ClassUID:       classNetwork,
 		SrcEndpoint:    source(p, from),
 		DstEndpoint:    target(host, port, addr),
-		ProxyEndpoint:  &Endpoint{SvcName: string(sides[p].proxy)},
+		ProxyEndpoint:  &Endpoint{SvcName: string(p.proxy)},
 		ConnectionInfo: &Connection{DirectionID: directionOutbound, ProtocolName: network},
 	}
 	return decided(e, p, v, profileNetworkProxy, profileSecurityControl)
@@ -146,7 +156,7 @@ func connect(p config.Phase, from, network, host string, port int, addr string, 
 
 // request is the event of one web request the proxy carries or turns away, with the secret it swapped in where it
 // swapped one.
-func request(p config.Phase, from, method string, u URL, v Verdict, in *Injection) Event {
+func request(p side, from, method string, u URL, v Verdict, in *Injection) Event {
 	activity, name := httpActivity(method)
 	e := Event{
 		ActivityID:    activity,
@@ -155,7 +165,7 @@ func request(p config.Phase, from, method string, u URL, v Verdict, in *Injectio
 		ClassUID:      classHTTP,
 		SrcEndpoint:   source(p, from),
 		DstEndpoint:   target(u.Hostname, u.Port, ""),
-		ProxyEndpoint: &Endpoint{SvcName: string(sides[p].proxy)},
+		ProxyEndpoint: &Endpoint{SvcName: string(p.proxy)},
 		HTTPRequest:   &Request{Method: method, URL: u},
 	}
 	// Name the secret and its sites where the proxy swapped one in
@@ -188,13 +198,13 @@ func httpActivity(method string) (int, string) {
 }
 
 // query is the event of a name lookup the DNS answers from the nameservers, or answers as missing.
-func query(p config.Phase, name, kind string, v Verdict) Event {
+func query(p side, name, kind string, v Verdict) Event {
 	e := Event{
 		ActivityID:  activityQuery,
 		CategoryUID: categoryNetwork,
 		ClassUID:    classDNS,
 		SrcEndpoint: source(p, ""),
-		DstEndpoint: &Endpoint{SvcName: string(sides[p].dns)},
+		DstEndpoint: &Endpoint{SvcName: string(p.dns)},
 		Query:       &Query{Hostname: name, Type: kind},
 	}
 	// Answer a turned away name as missing
@@ -266,7 +276,29 @@ func approved(e approval.Entry) *Approval {
 	if w := e.Window; w != nil {
 		a.Key, a.Destination, a.Namespace = w.Key, w.Destination, w.Namespace
 	} else if j := e.Job; j != nil {
-		a.Job, a.Commit, a.PlanHash = j.Name, j.Commit, j.PlanHash
+		a.Job, a.Step, a.Project, a.Commit, a.PlanHash = j.Name, string(j.Step), j.Project, j.Commit, j.PlanHash
 	}
 	return a
+}
+
+// The names a process event gives o3s and the machine a job runs on, whose type o3s leaves unknown.
+const (
+	hostName      = "host"
+	deviceUnknown = 0
+)
+
+// process is the event of a phase of a job's run starting, or ending with its exit code.
+func process(activity int, run JobRun, code *int) Event {
+	return Event{
+		ActivityID:  activity,
+		CategoryUID: categorySystem,
+		ClassUID:    classProcess,
+		TypeUID:     classProcess*100 + activity,
+		SeverityID:  severityInformation,
+		Actor:       &Actor{AppName: product},
+		Device:      &Device{Name: hostName, TypeID: deviceUnknown},
+		Process:     &Process{Name: jobSource + run.Job + " " + run.Phase, UID: run.ID + "-" + run.Phase},
+		ExitCode:    code,
+		Unmapped:    &Unmapped{Job: &run},
+	}
 }

@@ -1,11 +1,11 @@
 # Denying an entry refuses it, and the producer hears the refusal
 approvals window job
 exec o3s approval deny ${OTHER_APPROVAL_ID}
-stdout '^Denied '${OTHER_APPROVAL_ID}', '${JOB}' at 0123456789ab$'
+stdout '^Denied '${OTHER_APPROVAL_ID}', '${JOB}' plan at 0123456789ab$'
 waitgrep '^'${OTHER_APPROVAL_ID}' denied 10m0s$' answers.log
 
 # The refusal writes one event to the host's log
-waitgrep 'AUTHZ:ASSIGN DENIED job '${JOB}' at 0123456789ab for 10m0s \[approval:'${OTHER_APPROVAL_ID}'\]' .local/state/o3s/homes/o3s/host.log
+waitgrep 'AUTHZ:ASSIGN DENIED job '${JOB}' plan at 0123456789ab for 10m0s \[approval:'${OTHER_APPROVAL_ID}'\]' .local/state/o3s/homes/o3s/host.log
 
 # The queue lists the refused entry as denied, and the other as it waits
 exec o3s approval

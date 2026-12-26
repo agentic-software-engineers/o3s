@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 )
 
 // An empty or unknown command line, or a command with the wrong arguments, is turned away with the usage.
@@ -50,14 +51,15 @@ func TestRunCopiesTheBridgeIntoTheFolder(t *testing.T) {
 	}
 }
 
-// The bridge links each credential helper's name to its copy, the names the helpers' protocols look for.
+// The bridge links each credential helper's name and the job command's name to its copy, the names the helpers'
+// protocols and the cage's tools look for.
 func TestRunLinksTheCredentialHelpersToTheCopy(t *testing.T) {
 	dir := t.TempDir()
 
 	err := run(t.Context(), []string{"copy", dir}, strings.NewReader(""), io.Discard, io.Discard)
 
-	// Require every helper's name in the folder
-	for _, name := range []string{broker.GitProgram, broker.DockerProgram} {
+	// Require every helper's name and the job command's in the folder
+	for _, name := range []string{broker.GitProgram, broker.DockerProgram, jobcall.Program} {
 		_, linkErr := os.Readlink(filepath.Join(dir, name))
 		// Report a helper the folder lacks
 		if err != nil || linkErr != nil {

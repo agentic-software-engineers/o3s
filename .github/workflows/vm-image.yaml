@@ -19,7 +19,10 @@ on:
       - internal/fakeip/**
       - internal/fetch/**
       - internal/home/**
+      - internal/jobcall/**
       - internal/paths/**
+      - internal/project/**
+      - internal/proxyname/**
       - internal/relay/**
       - internal/release/**
       - internal/secrets/**

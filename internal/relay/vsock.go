@@ -25,11 +25,13 @@ const (
 	BuildDNSPort uint32 = 2415
 	// AgentPort carries the cage's SSH agent connections.
 	AgentPort uint32 = 2416
+	// JobPort carries the cage's calls for a host job.
+	JobPort uint32 = 2417
 )
 
 // vsockPorts maps every service to its vsock port.
 var vsockPorts = map[Service]uint32{
-	Agent: AgentPort, BuildDNS: BuildDNSPort, BuildProxy: BuildProxyPort, DNS: DNSPort, Proxy: ProxyPort, Ready: ReadyPort, SSH: SSHPort,
+	Agent: AgentPort, BuildDNS: BuildDNSPort, BuildProxy: BuildProxyPort, DNS: DNSPort, Job: JobPort, Proxy: ProxyPort, Ready: ReadyPort, SSH: SSHPort,
 }
 
 // VsockPort is the vsock port on which the host serves the service to a VM.

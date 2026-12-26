@@ -345,6 +345,12 @@ const (
 	Job = "apply-example"
 	// PlanHash is the hash of the plan a job applies.
 	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	// JobRunID names one run of a host job across its phases.
+	JobRunID = "5555555555555555"
+	// PullRef is the ref a remote serves the head of a pull request under.
+	PullRef = "refs/pull/7/head"
+	// MainRef is the ref a remote serves its main branch under.
+	MainRef = "refs/heads/main"
 )
 
 // What a host job runs with.
@@ -353,16 +359,20 @@ const (
 	OtherJob = "plan-example"
 	// InitStep is a job's step that readies the tool in the checkout.
 	InitStep = "tool init"
-	// PlanStep is a job's step that writes its plan to PlanFile.
-	PlanStep = "tool plan -out=deploy/example.plan"
-	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
-	ApplyStep = "tool apply deploy/example.plan"
+	// JobDir is the folder of a job's checkout its steps run in.
+	JobDir = "deploy"
+	// PlanStep is a job's step that writes its plan to PlanFile, run in JobDir.
+	PlanStep = "tool plan -out=example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile, run in JobDir.
+	ApplyStep = "tool apply example.plan"
 	// EscapingPath is a path that climbs out of a job's checkout.
 	EscapingPath = "../deploy/example.plan"
 	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
 	PlanFile = "deploy/example.plan"
 	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
 	EncryptedState = "deploy/state.enc.json"
+	// JobProxy is the proxy a job's steps reach the network through, the bridge in its container.
+	JobProxy = "http://127.0.0.1:3128"
 	// JobTime is how long a job may run before its deadline stops it.
 	JobTime = "10m"
 	// JobCPUs is how many processors a job may use.
@@ -371,14 +381,64 @@ const (
 	JobMemory = "1GiB"
 	// JobPIDs is how many processes a job may hold at once.
 	JobPIDs = 256
+	// BundleBound is the most bytes of bundle a call takes.
+	BundleBound = 1048576
 	// AgeKey is a key on the host a job decrypts with, by its name.
 	AgeKey = "example-age"
 	// KeyKind is the kind of AgeKey.
 	KeyKind = "age"
 	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
 	SecretsFile = "secrets/example.yaml"
+	// JSONSecretsFile is an encrypted JSON file, relative to the checkout.
+	JSONSecretsFile = "secrets/example.json"
+	// DotenvSecretsFile is an encrypted file of env lines, relative to the checkout.
+	DotenvSecretsFile = "secrets/example.env"
+	// IniSecretsFile is a file in a format without a top-level key for a single value.
+	IniSecretsFile = "secrets/example.ini"
+	// SecretValueLines is a secret's value that spans two lines.
+	SecretValueLines = "s3cr3t\nsecond line"
+	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
+	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
+	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
+	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
+	LockFile = "deploy/tool.lock"
+	// LockGlob matches every lock file of a checkout, at any depth.
+	LockGlob = "**/*.lock"
+	// Branch is the ref a repository's main line goes by.
+	Branch = "refs/heads/main"
+	// PullHead is the ref a pull request's head goes by on one forge.
+	PullHead = "refs/pull/1/head"
+	// MergeRequestHead is the ref a pull request's head goes by on another forge.
+	MergeRequestHead = "refs/merge-requests/1/head"
+	// Project is the project a job runs in, by its host, owner and name.
+	Project = "example.com/example/app"
+	// EscapingProject is a project whose path climbs out of its host's folder.
+	EscapingProject = "example.com/../example/app"
+	// ClonedProject is Project with the suffix of a clone's address.
+	ClonedProject = "example.com/example/app.git"
+	// ProjectOrigin is the origin of Project, which a job's source comes from.
+	ProjectOrigin = "https://example.com/example/app"
+)
+
+// The providers a host job's lock files name.
+const (
+	// ProviderLockFile is a provider lock file of a job's checkout, relative to the checkout.
+	ProviderLockFile = "deploy/.terraform.lock.hcl"
+	// OtherProviderLockFile is a second provider lock file of the checkout, apart from ProviderLockFile.
+	OtherProviderLockFile = "other/.terraform.lock.hcl"
+	// ProviderNamespace is the namespace of a provider a lock file names.
+	ProviderNamespace = "examplecorp"
+	// ProviderType is the type of a provider a lock file names.
+	ProviderType = "widget"
+	// ProviderVersion is the version of the provider a lock file pins.
+	ProviderVersion = "1.2.3"
+	// OtherProviderVersion is a second version of the provider, apart from ProviderVersion.
+	OtherProviderVersion = "1.3.0"
+	// ProviderPlatform is the operating system and architecture a job's providers run on.
+	ProviderPlatform = "linux_amd64"
 )
 
 // Stores and the features they offer.
@@ -457,6 +517,8 @@ const (
 	DevBuild = "1.0.0-SNAPSHOT-abc1234"
 	// Commit is a full commit ID other than the one a checkout holds.
 	Commit = "0123456789abcdef0123456789abcdef01234567"
+	// OtherCommit is a second full commit ID, apart from Commit.
+	OtherCommit = "89abcdef0123456789abcdef0123456789abcdef"
 	// CageDigest is the digest the cage image is pinned at.
 	CageDigest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	// CageVersion is the version the cage image is pinned at, the moment of its commit.
@@ -465,6 +527,10 @@ const (
 	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	// NewerCageVersion is a later build of the cage image.
 	NewerCageVersion = "2026.02.03.040506"
+	// BridgeDigest is the digest the bridge image is pinned at.
+	BridgeDigest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+	// NewerBridgeDigest is the digest of the later build of the bridge image.
+	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
 )
@@ -696,6 +762,9 @@ func Env() map[string]string {
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
 		"PLAN_HASH":                  PlanHash,
+		"JOB_RUN_ID":                 JobRunID,
+		"PULL_REF":                   PullRef,
+		"MAIN_REF":                   MainRef,
 		"OTHER_JOB":                  OtherJob,
 		"INIT_STEP":                  InitStep,
 		"PLAN_STEP":                  PlanStep,
@@ -703,14 +772,39 @@ func Env() map[string]string {
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
 		"ENCRYPTED_STATE":            EncryptedState,
+		"JOB_PROXY":                  JobProxy,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
 		"JOB_PIDS":                   strconv.Itoa(JobPIDs),
+		"BUNDLE_BOUND":               strconv.Itoa(BundleBound),
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
+		"JSON_SECRETS_FILE":          JSONSecretsFile,
+		"DOTENV_SECRETS_FILE":        DotenvSecretsFile,
+		"INI_SECRETS_FILE":           IniSecretsFile,
+		"SECRET_VALUE_LINES":         SecretValueLines,
+		"AGE_RECIPIENT":              AgeRecipient,
+		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
+		"JOB_DIR":                    JobDir,
+		"LOCK_FILE":                  LockFile,
+		"LOCK_GLOB":                  LockGlob,
+		"BRANCH":                     Branch,
+		"PROVIDER_LOCK_FILE":         ProviderLockFile,
+		"OTHER_PROVIDER_LOCK_FILE":   OtherProviderLockFile,
+		"PROVIDER_NAMESPACE":         ProviderNamespace,
+		"PROVIDER_TYPE":              ProviderType,
+		"PROVIDER_VERSION":           ProviderVersion,
+		"OTHER_PROVIDER_VERSION":     OtherProviderVersion,
+		"PROVIDER_PLATFORM":          ProviderPlatform,
+		"PULL_HEAD":                  PullHead,
+		"MERGE_REQUEST_HEAD":         MergeRequestHead,
+		"PROJECT":                    Project,
+		"PROJECT_ORIGIN":             ProjectOrigin,
+		"ESCAPING_PROJECT":           EscapingProject,
+		"CLONED_PROJECT":             ClonedProject,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
@@ -736,9 +830,12 @@ func Env() map[string]string {
 		"FURTHER_CANDIDATE":          FurtherCandidate,
 		"DEV_BUILD":                  DevBuild,
 		"COMMIT":                     Commit,
+		"OTHER_COMMIT":               OtherCommit,
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,
+		"BRIDGE_DIGEST":              BridgeDigest,
+		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
 		"MAJOR":                      Major,

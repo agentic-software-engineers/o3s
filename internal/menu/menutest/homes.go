@@ -119,17 +119,17 @@ func approvals() []approval.Entry {
 	policy := json.RawMessage(`{"name":"` + fixture.Job + `","hosts":[{"name":"` + fixture.Host + `","ports":[443]}],"run":["make apply"]}`)
 	return []approval.Entry{
 		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
-		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Project: fixture.GitHost + "/" + fixture.Repo, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
 		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser},
 	}
 }
 
-// keys are a key no agent holds that signs alone, an age key, and a key an agent holds, bound to a host and commit
-// signing with a window open there, in the order o3s.json keeps them, by name.
+// keys are a key no agent holds that signs alone, an age key on this machine with its recipient, and a key an agent
+// holds, bound to a host and commit signing with a window open there, in the order o3s.json keeps them, by name.
 func keys() []menu.BoundKey {
 	return []menu.BoundKey{
 		{Name: fixture.OtherKey, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
-		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown},
+		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown, Recipient: fixture.AgeRecipient},
 		{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
 	}
 }
@@ -138,6 +138,7 @@ func keys() []menu.BoundKey {
 func job() config.Job {
 	return config.Job{
 		Name:     fixture.Job,
+		Project:  fixture.Project,
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Features: []string{fixture.Feature},

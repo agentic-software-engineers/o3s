@@ -98,6 +98,12 @@ func serving(t *testing.T, h aHome, upstream *httptest.Server) (relay.Unix, *x50
 // until the test ends, the host's traffic landing at the server. It hands them back once every socket listens.
 func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build relay.Unix, roots *x509.CertPool) {
 	t.Helper()
+	return servingJobs(t, h, upstream, nil)
+}
+
+// servingJobs runs the service as servingBoth does, serving the cage's jobs with the handler the job option makes.
+func servingJobs(t *testing.T, h aHome, upstream *httptest.Server, job func(relay.Handler) relay.Handler) (run, build relay.Unix, roots *x509.CertPool) {
+	t.Helper()
 	ca, roots := certtest.CA(t)
 	caFile := filepath.Join(t.TempDir(), "ca.pem")
 	_ = os.WriteFile(caFile, certtest.PEM(t, ca), 0o600)
@@ -127,6 +133,7 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 				var d net.Dialer
 				return d.DialContext(ctx, network, upstream.Listener.Addr().String())
 			},
+			Job:       job,
 			Listening: func() { close(listening) },
 		})
 	}()
@@ -245,6 +252,37 @@ func connectStatus(t *testing.T, c net.Conn, host string) int {
 	}
 	_ = resp.Body.Close()
 	return resp.StatusCode
+}
+
+// The cage's jobs socket reaches the job handler, which reaches the cage's own proxy through the handler it is given.
+func TestServeHandsTheJobsTheCagesProxy(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	got := make(chan int, 1)
+	job := func(proxy relay.Handler) relay.Handler {
+		return func(ctx context.Context, c net.Conn) {
+			defer c.Close()
+			cage, host := net.Pipe()
+			go proxy(ctx, host)
+			got <- connectStatus(t, cage, fixture.Host)
+			_ = cage.Close()
+		}
+	}
+	run, _, _ := servingJobs(t, h, upstream, job)
+
+	_ = dialing(t, run, relay.Job).Close()
+
+	// Require the job handler to reach the listed host through the cage's proxy
+	select {
+	case status := <-got:
+		// Report a tunnel the proxy refused
+		if status != http.StatusOK {
+			t.Errorf("CONNECT %s through the job's proxy = %d, want %d", fixture.Host, status, http.StatusOK)
+		}
+	case <-time.After(5 * time.Second):
+		t.Errorf("the job socket reached no job handler")
+	}
 }
 
 // The builds reach the hosts the build needs on their own proxy socket, and the cage reaches the hosts it needs on its

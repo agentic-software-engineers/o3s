@@ -1,0 +1,35 @@
+{
+  "activity_id": 1,
+  "category_uid": 1,
+  "class_uid": 1007,
+  "type_uid": 100701,
+  "time": 1136214245000,
+  "severity_id": 1,
+  "metadata": {
+    "product": {
+      "name": "o3s",
+      "version": "1.0.0"
+    },
+    "version": "1.10.0"
+  },
+  "actor": {
+    "app_name": "o3s"
+  },
+  "device": {
+    "name": "host",
+    "type_id": 0
+  },
+  "process": {
+    "name": "job apply-example plan",
+    "uid": "5555555555555555-plan"
+  },
+  "unmapped": {
+    "job": {
+      "name": "apply-example",
+      "phase": "plan",
+      "project": "github.com/example/app",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "plan_hash": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  }
+}

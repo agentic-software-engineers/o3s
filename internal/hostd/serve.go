@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -43,6 +44,8 @@ type ServeOptions struct {
 	// Start brings the home up, which the process does once every socket listens, on its first start since the machine
 	// booted, where the options name it.
 	Start func(ctx context.Context) error
+	// Jobs is the Docker the home's host jobs run on, and the home runs no host jobs while it is empty.
+	Jobs job.Transport
 }
 
 // pushTiming paces the process's pushes: the home's files stay unchanged for a moment before a push, so a burst of
@@ -126,6 +129,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 			Log:       o.Log,
 			Audit:     rec,
 			Agent:     signer.Handle,
+			Job:       jobs(p, o.Jobs, controls.Approvals, rec, o.Log),
 			Listening: func() { close(listening) },
 		})
 	}()

@@ -23,10 +23,17 @@ func aSigningWindow() approval.Request {
 	return approval.Request{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour}
 }
 
-// aJob asks to run the fixture's job at its commit and plan for an hour.
+// aJob asks to apply the fixture's job's plan at its commit for an hour.
 func aJob() approval.Request {
 	policy := json.RawMessage(`{"name":"` + fixture.Job + `"}`)
-	return approval.Request{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
+	return approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Project: fixture.GitHost + "/" + fixture.Repo, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
+}
+
+// aJobPolicy asks to plan the fixture's job at its commit for an hour, before any plan exists.
+func aJobPolicy() approval.Request {
+	r := aJob()
+	r.Job.Step, r.Job.PlanHash = approval.StepPolicy, ""
+	return r
 }
 
 // A request names its kind by what it asks for.
@@ -51,7 +58,8 @@ func TestARequestIsOfTheKindItAsksFor(t *testing.T) {
 	}
 }
 
-// A whole window or job with a span passes, and every request that falls short is invalid.
+// A whole window or job with a span passes, a job's plan step with its plan hash and its policy step without one, and
+// every request that falls short is invalid.
 func TestValidateTakesWholeRequestsAlone(t *testing.T) {
 	both := aWindow()
 	both.Job = aJob().Job
@@ -61,6 +69,14 @@ func TestValidateTakesWholeRequestsAlone(t *testing.T) {
 	noKey.Window.Key = ""
 	noPlan := aJob()
 	noPlan.Job.PlanHash = ""
+	policyWithPlan := aJobPolicy()
+	policyWithPlan.Job.PlanHash = fixture.PlanHash
+	noStep := aJob()
+	noStep.Job.Step = ""
+	noProject := aJob()
+	noProject.Job.Project = ""
+	otherStep := aJob()
+	otherStep.Job.Step = "apply"
 	noSpan := aJob()
 	noSpan.For = 0
 	cases := map[string]struct {
@@ -70,11 +86,16 @@ func TestValidateTakesWholeRequestsAlone(t *testing.T) {
 		"window":                             {aWindow(), true},
 		"signing window":                     {aSigningWindow(), true},
 		"job":                                {aJob(), true},
+		"job's policy":                       {aJobPolicy(), true},
 		"nothing":                            {approval.Request{For: time.Hour}, false},
 		"a window and a job":                 {both, false},
 		"a window to a host and a namespace": {twoTargets, false},
 		"a window without a key":             {noKey, false},
 		"a job without a plan":               {noPlan, false},
+		"a job's policy with a plan":         {policyWithPlan, false},
+		"a job without a step":               {noStep, false},
+		"a job without a project":            {noProject, false},
+		"a job at another step":              {otherStep, false},
 		"a job without a span":               {noSpan, false},
 	}
 
@@ -97,7 +118,8 @@ func TestARequestSaysWhatItOpens(t *testing.T) {
 	}{
 		"window":         {aWindow(), fixture.Key + " to " + fixture.SSHHost},
 		"signing window": {aSigningWindow(), fixture.Key + " signs " + fixture.Namespace},
-		"job":            {aJob(), fixture.Job + " at " + fixture.Commit[:12]},
+		"job":            {aJob(), fixture.Job + " plan at " + fixture.Commit[:12]},
+		"job's policy":   {aJobPolicy(), fixture.Job + " policy at " + fixture.Commit[:12]},
 	}
 
 	// Check every request
@@ -175,7 +197,7 @@ func TestAnEntryReadsBackFromItsJSON(t *testing.T) {
 	}
 	var shown map[string]any
 	_ = json.Unmarshal(data, &shown)
-	want := map[string]any{"kind": "job", "opens": fixture.Job + " at " + fixture.Commit[:12], "for": "1h0m0s", "until": fixture.InAnHourText, "by": "user"}
+	want := map[string]any{"kind": "job", "opens": fixture.Job + " plan at " + fixture.Commit[:12], "for": "1h0m0s", "until": fixture.InAnHourText, "by": "user"}
 	// Check every field a script reads
 	for field, value := range want {
 		// Report a field written otherwise

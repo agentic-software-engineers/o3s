@@ -29,9 +29,10 @@ func newSecret() *cobra.Command {
 // newSecretAdd builds the command that stores a secret's value, read from stdin.
 func newSecretAdd() *cobra.Command {
 	var noBindHint bool
+	var target sopsTarget
 	cmd := &cobra.Command{
 		Use:   "add <name>",
-		Short: "Store a secret's value, read from stdin",
+		Short: "Store a secret's value, read from stdin, or encrypt it into a SOPS file",
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
@@ -41,6 +42,14 @@ func newSecretAdd() *cobra.Command {
 				if _, ok := c.FindSignIn(name); ok {
 					return fmt.Errorf("%w: %s is a sign-in, which holds no value, as the host keeps its tokens", ErrUsage, name)
 				}
+			}
+			// Encrypt the value into the SOPS file the user names
+			if target.file != "" {
+				return addSOPS(cmd, name, target)
+			}
+			// Turn away a project or key without the file they belong to
+			if target.project != "" || target.key != "" {
+				return fmt.Errorf("%w: --project and --key go with --sops", ErrUsage)
 			}
 			in := cmd.InOrStdin()
 			// Turn away a value typed at a terminal, so it stays out of the screen and the history
@@ -80,6 +89,9 @@ func newSecretAdd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&target.file, "sops", "", "encrypt the value into this SOPS file of a project, read with hidden input at a terminal")
+	cmd.Flags().StringVar(&target.project, "project", "", "the project the SOPS file lies in, as owner/name or host/owner/name")
+	cmd.Flags().StringVar(&target.key, "key", "", "the age key the SOPS file is encrypted to, the home's sole age key by default")
 	cmd.Flags().BoolVar(&noBindHint, "no-bind-hint", false, "leave out the hint for a secret a feature binds next")
 	_ = cmd.Flags().MarkHidden("no-bind-hint")
 	return cmd
