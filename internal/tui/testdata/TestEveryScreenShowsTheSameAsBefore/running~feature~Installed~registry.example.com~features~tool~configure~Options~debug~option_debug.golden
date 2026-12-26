@@ -2,7 +2,7 @@
 ~/o3s
 … / feature / Installed / tool / Configure options / debug
 
-debug
+Which value does the option take?
 Log every step
 
   1. true

@@ -17,7 +17,7 @@ func credentialView(h Home, a Answers) Question {
 	if h.Exists {
 		tabs = append(tabs, keyTab(h))
 	}
-	return Question{Key: "view", Kind: View, Title: "Credential", Role: "Credential", Tabs: tabs, Default: []string{a.get("tab")}}
+	return Question{Key: "view", Kind: View, Title: "Which credential?", Role: "Credential", Tabs: tabs, Default: []string{a.get("tab")}}
 }
 
 // credentialDialog follows the secret or the key dialog by the tab the user picked in, starting at the view.
