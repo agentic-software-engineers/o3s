@@ -1,7 +1,9 @@
 name: VM image
 on:
-  # build and boot the base image on a pull request that changes its definition or the code that runs it
+  # build and boot the base image on a pull request that changes its definition or the code that runs it, once it is
+  # ready for review
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - cmd/o3s-bridge/**
       - cmd/o3s-nri/**
@@ -39,7 +41,7 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push supersedes it
+# stop a pull request's run once a newer push or its readiness for review supersedes it
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
@@ -61,6 +63,8 @@ jobs:
 
   image-amd64:
     # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot
+    # leave the image's builds and boots to a pull request once it is ready for review
+    if: ${{ !github.event.pull_request.draft }}
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
@@ -71,6 +75,8 @@ jobs:
 
   image-arm64:
     # build under QEMU's emulation on the arm64 runner, and boot on arm64 hosts with KVM
+    # leave the image's builds and boots to a pull request once it is ready for review
+    if: ${{ !github.event.pull_request.draft }}
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: arm64
