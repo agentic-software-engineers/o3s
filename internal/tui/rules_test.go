@@ -49,6 +49,7 @@ var anatomy = []rule{
 	{name: "content", check: contentBreaks},
 	{name: "state", check: stateBreaks},
 	{name: "review", check: reviewBreaks},
+	{name: "room", check: roomBreaks},
 	{name: "key hints", check: hintBreaks},
 }
 
@@ -398,6 +399,17 @@ func reviewBreaks(m model, p page, lines []string) []string {
 	// Note hints other than a review's, or an action named other than by its verb
 	if got == nil || got[3] != takes || got[4] != verb {
 		return []string{"review hints: " + shown}
+	}
+	return nil
+}
+
+// roomBreaks are the content's breaks of the room the frame counts for the keys the screen shows, so the content and
+// the hints share the terminal's height without either losing a line.
+func roomBreaks(m model, p page, _ []string) []string {
+	room := m.frame().room(p, p.keys)
+	// Note content that runs past the room
+	if shown := strings.Count(strings.Join(p.content, "\n"), "\n") + 1; shown > room {
+		return []string{fmt.Sprintf("room: %d lines in a room of %d", shown, room)}
 	}
 	return nil
 }

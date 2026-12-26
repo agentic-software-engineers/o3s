@@ -57,6 +57,21 @@ func TestTheFrameFitsFullContentAboveBrokenHints(t *testing.T) {
 	}
 }
 
+// The frame keeps to the terminal's height with content past the room, the header on top and the hints at the bottom.
+func TestTheFrameKeepsToTheTerminalsHeight(t *testing.T) {
+	f := framed()
+	f.width, f.height = 60, 16
+	p := page{title: fixture.FeatureTitle, keys: []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}}
+	p.content = slices.Repeat([]string{fixture.Feature}, f.room(p, p.keys)+3)
+
+	lines := strings.Split(stripped(f.draw(p)), "\n")
+
+	// Require the terminal's height, the header on top and the hints at the bottom
+	if len(lines) != 16 || !strings.HasPrefix(lines[0], "o3s") || !strings.HasSuffix(lines[15], "esc back") {
+		t.Errorf("draw() = %d lines:\n%s", len(lines), strings.Join(lines, "\n"))
+	}
+}
+
 // The frame draws a page's slots top to bottom: the header, the title, the description and the content.
 func TestTheFrameDrawsTheSlotsInOrder(t *testing.T) {
 	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout, content: []string{fixture.OtherFeature}, keys: []key.Binding{keyBack}}
