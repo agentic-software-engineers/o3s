@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -136,6 +137,55 @@ const longLine = 500
 
 // lineEnd ends the line the page types, a word the screen shows nowhere else.
 const lineEnd = "-" + fixture.Feature + "-end"
+
+// A command the menu hands the terminal to reads what the page types without the marks, and the page learns once the
+// command took the text, as it does from the menu.
+func TestACommandOnTheTerminalTakesTheTextWithoutItsMark(t *testing.T) {
+	k := newKeys()
+	want := strings.Repeat(typedLine, 2)
+	c := &reading{want: len(want)}
+	handed := k.hand(c)
+	handed.SetStdin(k)
+	ran := make(chan error, 1)
+	go func() { ran <- handed.Run() }()
+
+	first, _ := typed(k)(js.Undefined(), []js.Value{js.ValueOf(typedLine)}).(js.Value)
+	firstErr := settled(t, first)
+	second, _ := typed(k)(js.Undefined(), []js.Value{js.ValueOf(typedLine)}).(js.Value)
+	secondErr := settled(t, second)
+
+	// Require both promises settled and the lines alone read by the command
+	if runErr := <-ran; firstErr != nil || secondErr != nil || runErr != nil || c.got != want {
+		t.Errorf("input() = %v, %v, Run() = %v, command read %q, want %q", firstErr, secondErr, runErr, c.got, want)
+	}
+}
+
+// typedLine is a line the page types while a command has the terminal, ended by Enter.
+const typedLine = "x\r"
+
+// reading is a command on the terminal that reads as many bytes as it wants from its input.
+type reading struct {
+	in   io.Reader
+	want int
+	got  string
+}
+
+// SetStdin takes the stream the command reads.
+func (c *reading) SetStdin(r io.Reader) { c.in = r }
+
+// SetStdout takes the stream the command writes to, which it leaves unused.
+func (c *reading) SetStdout(io.Writer) {}
+
+// SetStderr takes the stream the command writes its errors to, which it leaves unused.
+func (c *reading) SetStderr(io.Writer) {}
+
+// Run reads the bytes the command wants.
+func (c *reading) Run() error {
+	got := make([]byte, c.want)
+	_, err := io.ReadFull(c.in, got)
+	c.got = string(got)
+	return err
+}
 
 // markRow matches a row of the wordmark, a run of braille cells.
 var markRow = regexp.MustCompile(`[\x{2801}-\x{28ff}]{16}`)
