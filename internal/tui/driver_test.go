@@ -37,6 +37,7 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 			ran = append(ran, c.(*inProcessCommand).args)
 			return func() tea.Msg { return fn(nil) }
 		}},
+		Tick: instantTick,
 	})
 	m.width, m.height = width, height
 	m, _ = settle(m, m.Init())
@@ -46,12 +47,20 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 // screen is what the app shows, stripped of colors, the wordmark and each line's padding at its end, so the masthead
 // reads as the version, the place and the trail.
 func screen(m model) []string {
-	lines := strings.Split(stripped(m.View().Content), "\n")
+	_, lines := drawnPage(m)
+	return lines
+}
+
+// drawnPage is the page the app shows and the lines the screen reads from it, drawn once, so every check of a screen
+// shares one drawing.
+func drawnPage(m model) (page, []string) {
+	p := m.page()
+	lines := strings.Split(stripped(m.frame().draw(p)), "\n")
 	// Trim the padding of every line
 	for i, l := range lines {
 		lines[i] = strings.TrimRight(l, " ")
 	}
-	return besideWordmark(lines)
+	return p, besideWordmark(lines)
 }
 
 // drawn is a field as the frame draws it on a screen of the size, stripped of colors.
