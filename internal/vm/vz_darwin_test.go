@@ -182,7 +182,10 @@ func aFakeVZ(t *testing.T, takes bool) *fakeVZ {
 // Listen takes the guest's connections to a port on a socket of its own, and names the port once it listens.
 func (f *fakeVZ) Listen(port uint32) (net.Listener, error) {
 	l, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", f.guestSide(port))
-	f.listening <- port
+	// Name the port only once the listen holds
+	if err == nil {
+		f.listening <- port
+	}
 	return l, err
 }
 
@@ -266,21 +269,45 @@ func TestRunVZEndsAtTheGuestsPowerOff(t *testing.T) {
 	}
 }
 
-// A VM's process leaves every guest port alone until the guest says it is up, so the host reaches into a guest whose
-// vsock device is live.
-func TestRunVZDialsNoGuestPortBeforeTheGuestIsUp(t *testing.T) {
+// A connection into a guest that is yet to say it is up waits for the guest, and ends with its context without
+// reaching the device.
+func TestHearingHoldsAConnectionUntilTheGuestIsUp(t *testing.T) {
 	f := aFakeVZ(t, true)
+	h := &hearing{Device: f, port: relay.ReadyPort, heard: make(chan struct{})}
 	ctx, cancel := context.WithCancel(t.Context())
-	ran := make(chan error, 1)
-
-	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard) }()
-	f.awaitListening(t, relay.ReadyPort)
 	cancel()
-	err := <-ran
 
-	// Require no dial into the guest and a clean end
-	if len(f.dials) != 0 || err != nil {
-		t.Errorf("dials %d, runVZ() = %v, want no dial into a guest that is yet to say it is up and a clean end", len(f.dials), err)
+	_, err := h.Connect(ctx, relay.SSHPort)
+
+	// Require the context's end and no dial into the guest
+	if !errors.Is(err, context.Canceled) || len(f.dials) != 0 {
+		t.Errorf("Connect() = %v, dials %d, want the context's end and no dial into the guest", err, len(f.dials))
+	}
+}
+
+// A connection into the guest reaches the device once the guest opened its ready port.
+func TestHearingReachesTheGuestOnceItIsUp(t *testing.T) {
+	f := aFakeVZ(t, true)
+	h := &hearing{Device: f, port: relay.ReadyPort, heard: make(chan struct{})}
+	l, err := h.Listen(relay.ReadyPort)
+	// Stop when the ready port fails to listen
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	f.sayUp(t)
+	c, err := l.Accept()
+	// Stop when the guest's word fails to arrive
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	_ = c.Close()
+
+	_, err = h.Connect(t.Context(), relay.SSHPort)
+
+	// Require the dial into the guest, which the fake guest leaves unserved
+	if !errors.Is(err, errRefused) || len(f.dials) != 1 {
+		t.Errorf("Connect() = %v, dials %d, want one dial into the guest", err, len(f.dials))
 	}
 }
 
