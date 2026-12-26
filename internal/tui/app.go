@@ -280,7 +280,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.out.size(m.width, m.paneHeight())
 		// Fit the field that asks to the new size
 		if m.state == asking {
 			m.field = m.field.Fit(m.width, m.fieldRoom())
@@ -314,7 +313,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.queue, m.failed, m.ran, m.shown = msg, false, 0, false
 		m.restart = slices.ContainsFunc(m.queue, func(c menu.Command) bool { return c.Restart })
 		m.out, m.progress = pane{}, nil
-		m.out.size(m.width, m.paneHeight())
 		m.state = running
 		return m.runNext()
 	case lineMsg:
@@ -469,9 +467,9 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.resume, m.carry = m.group(), m.place()
 			return m, m.reload()
 		}
-		m.out.scroll(k)
+		m.scroll(k)
 	case running:
-		m.out.scroll(k)
+		m.scroll(k)
 	case loading:
 	}
 	return m, nil
@@ -629,7 +627,6 @@ func (m model) runNext() (tea.Model, tea.Cmd) {
 	if c.Progress != nil {
 		p := newProgress(*c.Progress)
 		m.progress = &p
-		m.out.size(m.width, m.paneHeight())
 	}
 	m.out.add(dim.Render("$ o3s " + echoed(c.Args)))
 	// Hand the terminal to a command that needs it, and come back when it ends
@@ -901,14 +898,32 @@ func (m model) frame() frame {
 	return frame{width: m.width, height: m.height, dark: m.dark, version: m.cfg.Version, place: cmp.Or(paths.Short(m.home.Dir), "home "+m.home.Name), trail: m.trail()}
 }
 
-// paneHeight is the room the output has below the header, above the key hints, and below the steps and the gap after
-// them where a command runs in steps.
-func (m model) paneHeight() int {
+// outputRoom is the room the output has below the header, below the steps and the gap after them where a command runs
+// in steps, and above the hints of the keys given.
+func (m model) outputRoom(keys []key.Binding) int {
 	// Leave the steps their room
 	if m.progress != nil {
-		return m.frame().room(page{title: m.progress.Title}, m.keys(layout{})) - len(m.progress.Steps) - 1
+		return m.frame().room(page{title: m.progress.title()}, keys) - len(m.progress.rows(m.width)) - 1
 	}
-	return m.frame().room(page{}, m.keys(layout{}))
+	return m.frame().room(page{}, keys)
+}
+
+// paneHeight is the room the output has on this frame, and whether the output pages: the room the paging keys leave
+// where the output runs longer than it, and the whole room otherwise, so the hints the screen shows are the hints the
+// room counts.
+func (m model) paneHeight() (int, bool) {
+	paged := m.outputRoom(m.runKeys(true))
+	// Page through output longer than the room the paging keys leave
+	if m.out.overflows(m.width, paged) {
+		return paged, true
+	}
+	return m.outputRoom(m.runKeys(false)), false
+}
+
+// outputView draws the output in the room it has on this frame.
+func (m model) outputView() string {
+	height, _ := m.paneHeight()
+	return m.out.View(m.width, height)
 }
 
 // previewLines are the lines a question shows above it, broken to the width.
@@ -1034,30 +1049,38 @@ func (m model) keys(l layout) []key.Binding {
 	switch m.state {
 	case asking:
 		return m.askingKeys(l.overflows())
-	case running:
-		// Name scrolling where the output runs longer than the screen
-		if m.out.overflows() {
-			return []key.Binding{keyMove, keyPage, keyLeave}
-		}
-		return []key.Binding{keyLeave}
-	case done:
-		var keys []key.Binding
-		// Name opening the next step where a change in steps offers one
-		if m.offersNext() {
-			return []key.Binding{keyOpen, keyBack}
-		}
-		// Name going back alone where a change in steps succeeded
-		if m.progress != nil && m.progress.finished {
-			return []key.Binding{keyBack}
-		}
-		// Name scrolling where the output runs longer than the screen
-		if m.out.overflows() {
-			keys = append(keys, keyMove, keyPage)
-		}
-		return append(keys, keyBack)
+	case running, done:
+		_, paging := m.paneHeight()
+		return m.runKeys(paging)
 	case loading:
 	}
 	return []key.Binding{keyLeave}
+}
+
+// runKeys are the keys of a run under way or ended, with the keys that page the output where paging is given.
+func (m model) runKeys(paging bool) []key.Binding {
+	// Name the keys of a run under way, which the user leaves
+	if m.state == running {
+		// Name scrolling where the output runs longer than the screen
+		if paging {
+			return []key.Binding{keyMove, keyPage, keyLeave}
+		}
+		return []key.Binding{keyLeave}
+	}
+	var keys []key.Binding
+	// Name opening the next step where a change in steps offers one
+	if m.offersNext() {
+		return []key.Binding{keyOpen, keyBack}
+	}
+	// Name going back alone where a change in steps succeeded
+	if m.progress != nil && m.progress.finished {
+		return []key.Binding{keyBack}
+	}
+	// Name scrolling where the output runs longer than the screen
+	if paging {
+		keys = append(keys, keyMove, keyPage)
+	}
+	return append(keys, keyBack)
 }
 
 // askingKeys are the keys of the question asked, Esc as leaving on the screen the menu opened at, and the keys that
@@ -1079,6 +1102,12 @@ func (m model) askingKeys(paging bool) []key.Binding {
 		keys = append(keys, keyPage)
 	}
 	return keys
+}
+
+// scroll pages through the output in the room it has on this frame.
+func (m *model) scroll(k tea.KeyPressMsg) {
+	height, _ := m.paneHeight()
+	m.out.scroll(k, m.width, height)
 }
 
 // newModel is the app before it reads the home, opening where the configuration says and reading the home with read.
@@ -1108,7 +1137,7 @@ func (m model) page() page {
 		case m.progress != nil:
 			p = m.stepsPage()
 		case !m.busy():
-			p.content = []string{m.out.View()}
+			p.content = []string{m.outputView()}
 		}
 	case loading:
 	}
@@ -1132,7 +1161,7 @@ func (m model) stepsPage() page {
 	case m.offersNext():
 		p.content = append(p.content, "", m.progress.next(m.width))
 	case m.progress.failed:
-		p.content = append(p.content, "", m.out.View())
+		p.content = append(p.content, "", m.outputView())
 	}
 	return p
 }

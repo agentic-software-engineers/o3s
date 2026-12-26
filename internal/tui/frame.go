@@ -36,7 +36,8 @@ const (
 	hintGap = 1
 )
 
-// draw draws the page in the frame, the key hints pinned to the terminal's last lines where its height is known.
+// draw draws the page in the frame, the key hints pinned to the terminal's last lines where its height is known, and
+// the content in the room above them, so the screen keeps to the terminal's height.
 func (f frame) draw(p page) string {
 	lines := strings.Split(screenTop(f.width, f.height, f.dark, f.version, f.place, f.trail), "\n")
 	lines = append(lines, make([]string, headerGap)...)
@@ -47,7 +48,12 @@ func (f frame) draw(p page) string {
 	}
 	hints := footer(f.width, f.dark, p.keys)
 	taken := strings.Count(hints, "\n") + 1
-	first := max(f.height, len(lines)+hintGap+taken) - taken
+	first := len(lines) + hintGap
+	// Pin the hints to the terminal's last lines where its height is known, the content cut to the room above them
+	if f.height > 0 {
+		first = max(f.height-taken, 0)
+		lines = lines[:min(len(lines), max(first-hintGap, 0))]
+	}
 	lines = append(lines, make([]string, first-len(lines))...)
 	return strings.Join(append(lines, hints), "\n")
 }

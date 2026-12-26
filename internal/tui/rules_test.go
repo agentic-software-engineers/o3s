@@ -592,7 +592,6 @@ func phases(m model) []model {
 	quiet.state, quiet.shown = running, false
 	shown := m
 	shown.state, shown.shown, shown.out = running, true, pane{}
-	shown.out.size(shown.width, shown.paneHeight())
 	shown.out.add(fixture.Message)
 	failed, _ := shown.ended(endMsg{err: errors.New(fixture.Reply)})
 	return []model{working, quiet, shown, failed.(model)}
