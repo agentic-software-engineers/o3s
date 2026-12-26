@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -26,8 +27,8 @@ var (
 func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	t.Helper()
 	var ran [][]string
-	m := newModel(Config{
-		Home: func() menu.Home { return h },
+	m := appOn(t, Config{
+		Home: func(context.Context) menu.Home { return h },
 		Runner: InProcess{Run: func(args []string, _ io.Reader, out, _ io.Writer) (string, error) {
 			ran = append(ran, args)
 			_, err := fmt.Fprintln(out, strings.Join(append([]string{"ran"}, args...), " "))
