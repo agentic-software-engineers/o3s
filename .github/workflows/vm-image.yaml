@@ -20,6 +20,7 @@ on:
       - internal/fetch/**
       - internal/home/**
       - internal/paths/**
+      - internal/refusal/**
       - internal/relay/**
       - internal/release/**
       - internal/secrets/**
