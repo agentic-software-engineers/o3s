@@ -1,12 +1,13 @@
 // Command probe runs inside the cage and asks one of the suite's test servers through the proxy the cage names, in the
 // way a tool there does: a gRPC call, a command run over the WebSocket kubectl exec opens, or a request that carries
-// the cage's marker as its token.
+// the marker of a secret on the cage's list as its token.
 //
-//	probe -ca FILE grpc|exec|token URL
+//	probe -ca FILE [-secret NAME] grpc|exec|token URL
 package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -18,6 +19,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/broker"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/test/stacktest/wire"
 )
 
@@ -28,7 +31,7 @@ const message = "hello through the proxy"
 const timeout = 30 * time.Second
 
 // errUsage reports a command line outside the probe's modes.
-var errUsage = errors.New("usage: probe -ca FILE grpc|exec|token URL")
+var errUsage = errors.New("usage: probe -ca FILE [-secret NAME] grpc|exec|token URL")
 
 func main() {
 	// Report a failure with a failing status
@@ -42,6 +45,7 @@ func main() {
 func run(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
 	caFile := fs.String("ca", "", "a PEM file of the test servers' CA, trusted beside the system's")
+	secret := fs.String("secret", "", "the secret whose marker the token mode sends")
 	// Hand back flags that fail to parse
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -62,7 +66,7 @@ func run(args []string, out io.Writer) error {
 	case "exec":
 		return execOverWebSocket(fs.Arg(1), roots, out)
 	case "token":
-		return sendToken(fs.Arg(1), roots, out)
+		return sendToken(fs.Arg(1), roots, *secret, out)
 	}
 	return errUsage
 }
@@ -176,8 +180,13 @@ func execOverWebSocket(url string, roots *x509.CertPool, out io.Writer) error {
 	return err
 }
 
-// sendToken sends the cage's marker as a token and prints what the server answers.
-func sendToken(url string, roots *x509.CertPool, out io.Writer) error {
+// sendToken sends the marker of the secret the cage's list names as a token and prints what the server answers.
+func sendToken(url string, roots *x509.CertPool, secret string, out io.Writer) error {
+	markers, err := secrets.ReadFilled(cmp.Or(os.Getenv(broker.FilledVariable), broker.FilledFile))
+	// Hand back a list that fails to read
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -185,7 +194,7 @@ func sendToken(url string, roots *x509.CertPool, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("X-Token", os.Getenv("O3S_MARKER"))
+	req.Header.Set("X-Token", markers[secret])
 	resp, err := client(roots, []string{"h2", "http/1.1"}).Do(req)
 	// Hand back a request that fails to go through
 	if err != nil {

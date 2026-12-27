@@ -36,6 +36,14 @@ func newSecretAdd() *cobra.Command {
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
+			// Encrypt the value into the SOPS file the user names
+			if target.file != "" {
+				return addSOPS(cmd, name, target)
+			}
+			// Turn away a project or key without the file they belong to
+			if target.project != "" || target.key != "" {
+				return fmt.Errorf("%w: --project and --key go with --sops", ErrUsage)
+			}
 			// Turn away a sign-in, which holds no value, as the host keeps its tokens
 			if c, err := homeConfig(); err == nil {
 				// Name the sign-in the settings hold under the name

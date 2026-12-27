@@ -1,0 +1,1 @@
+HTTP:GET DENIED 203.0.113.2 -> GET https://api.example.com/token [rule:exchange.unreadable phase:run secret:EXAMPLE_TOKEN]

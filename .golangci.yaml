@@ -10,11 +10,13 @@
 
 version: "2"
 
-# Lint the tests behind their build tags as well
 run:
+  # Lint the tests behind their build tags as well
   build-tags:
     - integration
     - e2e
+  # Stop a lint that stalls with a message, ahead of the job's own limit
+  timeout: 10m
 
 linters:
   # Start from the standard set and add the linters most Go projects share

@@ -300,7 +300,7 @@ func (k *Keep) keep(g *Grant, a Answer, token func(field, value string) (string,
 	issued := k.now()
 	var lasts time.Duration
 	access := false
-	out, err := a.render(grantFields, func(field, value string) (string, error) {
+	out, err := a.render(GrantFields, func(field, value string) (string, error) {
 		kind := kindOf(field)
 		access = access || kind == Access
 		g.Tokens[kind] = value
@@ -361,7 +361,7 @@ func (k *Keep) Replay(name, refresh string) (Answer, bool, error) {
 	next := k.s.clone()
 	g := next.Grants[i].clone()
 	out, err := k.renew(&g, func(mint func(kind, token string) (string, error)) ([]byte, error) {
-		return g.Answer.render(grantFields, func(field, _ string) (string, error) {
+		return g.Answer.render(GrantFields, func(field, _ string) (string, error) {
 			kind := kindOf(field)
 			return mint(kind, g.Tokens[kind])
 		}, func(float64) float64 { return FarLife.Seconds() })
@@ -608,7 +608,7 @@ func (k *Keep) Note(name string, a Answer) error {
 	issued := k.now()
 	var sums []string
 	var life time.Duration
-	_, err := a.render(grantFields, func(_, token string) (string, error) {
+	_, err := a.render(GrantFields, func(_, token string) (string, error) {
 		sums = append(sums, sum(token))
 		return token, nil
 	}, func(seconds float64) float64 {

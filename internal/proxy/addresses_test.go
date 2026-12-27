@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -65,6 +66,20 @@ func TestProxyRefusesANameThatResolvesInward(t *testing.T) {
 				t.Errorf("CONNECT %s resolving to %s = %d with dials %v, want %d and none", fixture.Host, addr, status, u.dials(), http.StatusForbidden)
 			}
 		})
+	}
+}
+
+// A listed name that resolves inward names the inward verdict in its refusal.
+func TestProxyNamesTheInwardVerdictInItsRefusal(t *testing.T) {
+	p, u, _ := proxying(t, listed(fixture.Port))
+	u.resolve(fixture.PrivateAddress)
+	addr := net.JoinHostPort(fixture.Host, strconv.Itoa(fixture.Port))
+
+	status, verdict, _ := refusalOf(t, p, "CONNECT "+addr+" HTTP/1.1\r\nHost: "+addr+"\r\n\r\n")
+
+	// Require the refusal with the inward verdict
+	if status != http.StatusForbidden || verdict != audit.Inward {
+		t.Errorf("CONNECT %s resolving to %s = %d %q, want %d %q", addr, fixture.PrivateAddress, status, verdict, http.StatusForbidden, audit.Inward)
 	}
 }
 
@@ -250,11 +265,11 @@ func TestProxyAsksForTheSecretOfTheEntryThatLetsATunnelThrough(t *testing.T) {
 	u := newUpstreams()
 	asked := make(chan string, 1)
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		CA:       &ca,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{{Name: fixture.Range, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		CA:        &ca,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(rule string) []proxy.Secret {
 			asked <- rule
 			return nil

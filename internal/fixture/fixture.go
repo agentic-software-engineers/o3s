@@ -38,6 +38,8 @@ const (
 	Message = "hello from the cage"
 	// Reply is what a service on the host sends back.
 	Reply = "hello from the host"
+	// Refusal is the reason the proxy gives for a tunnel it turns away.
+	Refusal = "the allowlist leaves the host out"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
 	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
@@ -64,6 +66,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "remote.example"
+	// SSHBanner is the line an SSH client opens with, a comment after its version.
+	SSHBanner = "SSH-2.0-Example_1.0 example\r\n"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 	// CageUser is the user the cage's tools run as, as the stack names it.
@@ -235,8 +239,12 @@ const (
 	ExchangedToken = "xtk-fedcba9876543210fedcba9876543210"
 	// RefreshToken is a token a host hands back beside ExchangedToken, which buys further tokens.
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
-	// Marker is the placeholder the cage sends in place of every secret.
-	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// MarkerKey is a home's key, from which each secret's marker derives.
+	MarkerKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	// SecretMarker is the marker the cage sends in place of Secret under MarkerKey.
+	SecretMarker = "o3s-e42fae2cc5b39d4586c0df15cb670f7225d838d86ab0c35526b8bb6bcc3b0b4c"
+	// OtherSecretMarker is the marker the cage sends in place of OtherSecret under MarkerKey.
+	OtherSecretMarker = "o3s-e7730b230d34de609efedf56755a7096528abc22dff5385ba64ad6c4cb73a7ba"
 	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
@@ -305,6 +313,8 @@ const (
 	InsidePath = "/v4/zones/records"
 	// OutsidePath is a path outside PathGlob.
 	OutsidePath = "/v3/zones"
+	// TokenPath is the path of the endpoint where a host hands out tokens in exchange for its secret.
+	TokenPath = "/token"
 	// EmptySegmentPath is a path whose segment SegmentGlob's wildcard leaves empty.
 	EmptySegmentPath = "/v4//records"
 	// EncodedSlashPath is a path that hides a slash inside the segment SegmentGlob's wildcard takes.
@@ -371,6 +381,8 @@ const (
 	PlanFile = "deploy/example.plan"
 	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
 	EncryptedState = "deploy/state.enc.json"
+	// EmptyDir is a folder of a job's checkout that holds no files.
+	EmptyDir = "empty"
 	// JobProxy is the proxy a job's steps reach the network through, the bridge in its container.
 	JobProxy = "http://127.0.0.1:3128"
 	// JobTime is how long a job may run before its deadline stops it.
@@ -653,6 +665,7 @@ func Env() map[string]string {
 		"NEXT_HOST":                  NextHost,
 		"MESSAGE":                    Message,
 		"REPLY":                      Reply,
+		"REFUSAL":                    Refusal,
 		"SOCKET_DIR":                 SocketDir,
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
@@ -660,6 +673,7 @@ func Env() map[string]string {
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
+		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),
@@ -713,7 +727,9 @@ func Env() map[string]string {
 		"TOKEN_VALUE":                TokenValue,
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
-		"MARKER":                     Marker,
+		"MARKER_KEY":                 MarkerKey,
+		"SECRET_MARKER":              SecretMarker,
+		"OTHER_SECRET_MARKER":        OtherSecretMarker,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_FINGERPRINT":          OtherFingerprint,
 		"OTHER_KEY":                  OtherKey,
@@ -743,6 +759,7 @@ func Env() map[string]string {
 		"SEGMENT_GLOB":               SegmentGlob,
 		"INSIDE_PATH":                InsidePath,
 		"OUTSIDE_PATH":               OutsidePath,
+		"TOKEN_PATH":                 TokenPath,
 		"EMPTY_SEGMENT_PATH":         EmptySegmentPath,
 		"ENCODED_SLASH_PATH":         EncodedSlashPath,
 		"ENCODED_BACKSLASH_PATH":     EncodedBackslashPath,
@@ -772,6 +789,7 @@ func Env() map[string]string {
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
 		"ENCRYPTED_STATE":            EncryptedState,
+		"EMPTY_DIR":                  EmptyDir,
 		"JOB_PROXY":                  JobProxy,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),

@@ -14,18 +14,19 @@ import (
 )
 
 // filled keeps the list of the secrets a home binds for the run that hold a value in the home's folder current with
-// the secrets file and the home's allowlist, the list the cage reads beside the allowlist as it starts.
+// the secrets file and the home's allowlist, each beside the marker the home's key derives for it, the list the cage
+// reads beside the allowlist as it starts.
 type filled struct {
-	home, config, secrets string
-	log                   *slog.Logger
-	w                     *fsnotify.Watcher
+	home, config, secrets, key string
+	log                        *slog.Logger
+	w                          *fsnotify.Watcher
 }
 
 // listFilled writes the home's list from the secrets file and the allowlist as they are now, and watches their folders
 // for the changes a later run follows, the watch taking hold before the list is written so no change slips between the
 // two. A folder that refuses a watch leaves the list as written, with a log line saying why.
-func listFilled(home, secretsFile string, log *slog.Logger) *filled {
-	f := &filled{home: home, config: filepath.Join(home, config.File), secrets: secretsFile, log: log}
+func listFilled(home, secretsFile, key string, log *slog.Logger) *filled {
+	f := &filled{home: home, config: filepath.Join(home, config.File), secrets: secretsFile, key: key, log: log}
 	w, err := watchFolders(filepath.Dir(f.config), filepath.Dir(f.secrets))
 	// Ask for a restart where a folder refuses a watch, the list then following the start alone
 	if err != nil {
@@ -112,7 +113,7 @@ func (f *filled) write() {
 		f.log.Error("allowlist unreadable, the list of filled secrets is empty until it reads again", "err", err)
 	}
 	// Log a list that fails to appear
-	if err := secrets.WriteFilled(f.home, store, c.BoundSecrets(config.Run)); err != nil {
+	if err := secrets.WriteFilled(f.home, store, c.BoundSecrets(config.Run), f.key); err != nil {
 		f.log.Error("list the filled secrets", "home", f.home, "err", err)
 	}
 }

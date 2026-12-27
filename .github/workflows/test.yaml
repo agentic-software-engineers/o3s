@@ -1,8 +1,9 @@
 name: Test
 on:
-  # run the fast checks on every push to a pull request, and the long suites its labels ask for
+  # run the fast checks on every push to a pull request, and the long jobs and the suites its labels ask for once it is
+  # ready for review
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   # run the fast checks again in the merge queue, on main as it will be with the pull requests ahead in line
   merge_group:
   push:
@@ -19,15 +20,43 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push or suite label supersedes it, keep a run that another label starts
-# apart, and keep every run of main, each commit and event a group of its own
+# stop a pull request's run once a newer push, suite label or its readiness for review supersedes it, and a push's run
+# on main once a newer push lands, keep a run that another label starts apart, and give each merge group, schedule and
+# dispatch a group of its own per commit
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
+    || (github.event_name == 'push' && github.ref) || github.sha }}${{
     github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  ready:
+    # tell the long jobs whether to run, from a pull request's draft state as it stands when this job runs, since the
+    # event that started the run can still name a draft that is ready for review by now
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      long: ${{ steps.state.outputs.long }}
+    steps:
+      # run the long jobs on every event, and on a pull request only while it is ready for review
+      - id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          long=true
+          # read a pull request's draft state from the API, which holds its state of this moment
+          if [ -n "${PULL_REQUEST}" ]; then
+            draft="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" --jq .draft)"
+            # leave the long jobs out while the pull request is a draft
+            if [ "${draft}" = true ]; then
+              long=false
+            fi
+          fi
+          echo "long=${long}" >> "${GITHUB_OUTPUT}"
+
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
     # differ or LikeC4 finds a layout drifting from the views' places
@@ -77,7 +106,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agentic-software-engineers/artwork
-          ref: 1a01e25850908383a3a0ea52ae2236390075e9ab # main
+          ref: 3e002d7bb68ca9ec27b13bb7b225a9c1aa8636c3 # main
           path: .artwork
           persist-credentials: false
           sparse-checkout: brand/ase/logo/lettering/grid.txt
@@ -113,12 +142,16 @@ jobs:
       - run: node docs/generate.ts
 
   golangci-lint:
-    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
+    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run,
+    # in the macOS 15 image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
+    # (actions/runner-images#15596), since lint reads the code alike on either release
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-26-intel, windows-2025]
+        runner: [ubuntu-latest, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
     steps:
       # keep LF endings, which the formatters expect
       - name: Set gitconfig
@@ -143,6 +176,9 @@ jobs:
           version: v2.16.0
 
   wasm-build:
+    # leave the long jobs to a pull request once it is ready for review
+    needs: [ready]
+    if: ${{ needs.ready.outputs.long == 'true' }}
     runs-on: ubuntu-latest
     steps:
       # check out the menu's code
@@ -232,6 +268,9 @@ jobs:
   install-windows:
     # install o3s with install.ps1 on Windows from a release the test serves, through the Windows PowerShell a fresh
     # Windows runs it with, and swap a running binary as an update does
+    # leave the long jobs to a pull request once it is ready for review
+    needs: [ready]
+    if: ${{ needs.ready.outputs.long == 'true' }}
     runs-on: windows-2025
     steps:
       # keep LF endings, so the checkout matches the other runners
@@ -262,7 +301,12 @@ jobs:
     # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the
     # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
     # release names
+    # leave the long jobs to a pull request once it is ready for review
+    needs: [ready]
+    if: ${{ needs.ready.outputs.long == 'true' }}
     runs-on: macos-26-intel
+    # end a run whose runner stops answering, at about twice the longest build and check the runner takes
+    timeout-minutes: 20
     steps:
       # check out the release config, the code and the entitlements it signs with
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -360,10 +404,11 @@ jobs:
   cage-image:
     # build the stack's images from this commit once per architecture into one archive, which every long check then
     # loads
-    # build it for every run that asks for a long suite
+    # build it for every run that asks for a long suite, on a pull request once it is ready for review
+    needs: [ready]
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:')
+      needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:'))
     strategy:
       fail-fast: false
       matrix:
@@ -545,11 +590,13 @@ jobs:
           test -z "$(git status --porcelain)"
 
   cli-setups:
-    # name every setup of the table the CLI suite runs on, one job each, where the long checks run
+    # name every setup of the table the CLI suite runs on, one job each, where the long checks run, on a pull request
+    # once it is ready for review
+    needs: [ready]
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:cli')
+      || contains(github.event.pull_request.labels.*.name, 'verify:cli'))
     runs-on: ubuntu-latest
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
@@ -630,11 +677,12 @@ jobs:
 
   vm-image:
     # build the home's VM image from this commit, which the VM suites boot
-    # leave the long checks to the runs that name this suite
+    # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    needs: [ready]
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
+      || contains(github.event.pull_request.labels.*.name, 'verify:vm'))
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
@@ -762,11 +810,19 @@ jobs:
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
-    # fewer suites, and holding a stable release until every suite ran green
+    # fewer suites, holding a stable release until every suite ran green, and holding a draft until a ready run
+    # stands for its long checks
     if: ${{ !cancelled() }}
-    needs: [cage-image, cli, cli-setups, hcs, process, unix]
+    needs: [cage-image, cli, cli-setups, hcs, process, ready, unix]
     runs-on: ubuntu-latest
     steps:
+      # hold a run that found its pull request a draft, so only a run that finds it ready can pass for its long checks
+      - name: Require a pull request ready for review
+        if: ${{ needs.ready.result == 'success' && needs.ready.outputs.long != 'true' }}
+        run: |
+          echo "::error::A draft runs the quick checks only, mark the pull request ready for review to run the long jobs"
+          exit 1
+
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}

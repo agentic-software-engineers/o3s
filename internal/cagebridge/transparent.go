@@ -13,14 +13,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // nameTimeout bounds how long a redirected connection takes to name its host.
 const nameTimeout = 5 * time.Second
-
-// recordHandshake is the first byte of a TLS handshake record.
-const recordHandshake = 0x16
 
 // errNamed ends a TLS handshake as soon as the ClientHello has named its server.
 var errNamed = errors.New("server name read")
@@ -28,7 +26,8 @@ var errNamed = errors.New("server name read")
 // Transparent carries every connection the listener takes, each redirected to it on its way out, through a tunnel the
 // proxy socket opens to the host the connection names and the port it was aimed at, which port reads off it. A TLS
 // connection names its host in its ClientHello and an HTTP request in its Host header. The bridge closes any other.
-func Transparent(ctx context.Context, l net.Listener, sock string, port func(net.Conn) (int, error)) error {
+// A connection whose tunnel the proxy turns away reads why in its own protocol, and report takes the refusal.
+func Transparent(ctx context.Context, l net.Listener, sock string, port func(net.Conn) (int, error), report func(error)) error {
 	stop := context.AfterFunc(ctx, func() { _ = l.Close() })
 	defer stop()
 	var wg sync.WaitGroup
@@ -44,13 +43,13 @@ func Transparent(ctx context.Context, l net.Listener, sock string, port func(net
 			}
 			return err
 		}
-		wg.Go(func() { redirect(ctx, c, sock, port) })
+		wg.Go(func() { redirect(ctx, c, sock, port, report) })
 	}
 }
 
 // redirect names one connection's host, opens the tunnel to it and carries both ways until both directions end, or the
-// context ends.
-func redirect(ctx context.Context, c net.Conn, sock string, port func(net.Conn) (int, error)) {
+// context ends. A tunnel the proxy turns away gets its refusal answered and reported.
+func redirect(ctx context.Context, c net.Conn, sock string, port func(net.Conn) (int, error), report func(error)) {
 	defer c.Close()
 	p, err := port(c)
 	// Close a connection whose destination fails to read
@@ -58,14 +57,20 @@ func redirect(ctx context.Context, c net.Conn, sock string, port func(net.Conn) 
 		return
 	}
 	_ = c.SetReadDeadline(time.Now().Add(nameTimeout))
-	host, seen := name(ctx, c)
+	host, kind, seen := name(ctx, c)
 	_ = c.SetReadDeadline(time.Time{})
 	// Close a connection whose first bytes name no host the bridge reads
 	if host == "" {
 		return
 	}
 	up, r, err := tunnel(ctx, sock, net.JoinHostPort(host, strconv.Itoa(p)), addressOf(c))
-	// Close a connection whose tunnel the proxy turns away
+	// Tell a connection whose tunnel the proxy turns away why, and report the refusal
+	if e, ok := errors.AsType[*refusal.Error](err); ok {
+		report(e)
+		refusal.Answer(c, kind, e)
+		return
+	}
+	// Close a connection whose tunnel fails to open
 	if err != nil {
 		return
 	}
@@ -75,17 +80,14 @@ func redirect(ctx context.Context, c net.Conn, sock string, port func(net.Conn) 
 	relay.Pipe(&replayed{Conn: c, r: io.MultiReader(bytes.NewReader(seen), c)}, &replayed{Conn: up, r: r})
 }
 
-// name reads the host a connection's first bytes name, and hands back those bytes to send on.
-func name(ctx context.Context, c net.Conn) (string, []byte) {
+// name reads the host a connection's first bytes name and the protocol they open, and hands back those bytes to send
+// on.
+func name(ctx context.Context, c net.Conn) (string, refusal.Kind, []byte) {
 	var seen bytes.Buffer
 	r := bufio.NewReader(io.TeeReader(c, &seen))
-	first, err := r.Peek(1)
-	// Leave a connection unnamed that ends before its first byte
-	if err != nil {
-		return "", seen.Bytes()
-	}
+	kind := refusal.Sniff(r)
 	// Name a TLS connection by the server its ClientHello asks for
-	if first[0] == recordHandshake {
+	if kind == refusal.TLS {
 		var host string
 		_ = tls.Server(readOnly{r: r}, &tls.Config{
 			GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) {
@@ -93,12 +95,16 @@ func name(ctx context.Context, c net.Conn) (string, []byte) {
 				return nil, errNamed
 			},
 		}).HandshakeContext(ctx)
-		return host, seen.Bytes()
+		return host, kind, seen.Bytes()
+	}
+	// Leave a connection unnamed that opens with neither TLS nor HTTP
+	if kind != refusal.HTTP {
+		return "", kind, seen.Bytes()
 	}
 	req, err := http.ReadRequest(r)
-	// Leave a connection unnamed that speaks neither TLS nor HTTP
+	// Leave a connection unnamed whose request fails to read
 	if err != nil {
-		return "", seen.Bytes()
+		return "", refusal.Other, seen.Bytes()
 	}
 	_ = req.Body.Close()
 	host := req.Host
@@ -106,7 +112,7 @@ func name(ctx context.Context, c net.Conn) (string, []byte) {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	return host, seen.Bytes()
+	return host, refusal.HTTP, seen.Bytes()
 }
 
 // readOnly is a connection the TLS handshake reads the ClientHello from, and whose writes it drops, so the client hears

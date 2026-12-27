@@ -21,7 +21,7 @@ func helperBasic(secret string) http.Header {
 func TestProxySwapsTheHelpersBasicCredentialUnderTheBindingsRules(t *testing.T) {
 	in := bound(t, aBinding([]string{fixture.Method}, []string{fixture.PathGlob}))
 
-	status, _, _ := send(t, in.client, fixture.Method, hostURL(fixture.InsidePath), helperBasic(fixture.Marker), "")
+	status, _, _ := send(t, in.client, fixture.Method, hostURL(fixture.InsidePath), helperBasic(fixture.SecretMarker), "")
 
 	// Require the host to read its secret inside the credential
 	if got, want := first(t, in.got).Header.Get("Authorization"), helperBasic(fixture.TokenValue).Get("Authorization"); status != http.StatusOK || got != want {
@@ -34,7 +34,7 @@ func TestProxySwapsTheHelpersBasicCredentialUnderTheBindingsRules(t *testing.T) 
 func TestProxyTurnsAwayTheHelpersBasicCredentialOutsideTheBindingsRules(t *testing.T) {
 	in := bound(t, aBinding([]string{fixture.Method}, []string{fixture.PathGlob}))
 
-	status, _, body := send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), helperBasic(fixture.Marker), "")
+	status, _, body := send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), helperBasic(fixture.SecretMarker), "")
 
 	rule := "secrets." + fixture.Secret + ".methods"
 	// Require 403 Forbidden naming the rule, and nothing at the host

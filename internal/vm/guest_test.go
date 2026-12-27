@@ -42,6 +42,34 @@ func TestTheImageForwardsFromTheGuestsO3s(t *testing.T) {
 	}
 }
 
+// The VM's image offers a host job its sockets from the guest's o3s, carried to the job's services on the host, in
+// the folder the job's transport names, from the image's first boot on.
+func TestTheImageForwardsAJobsSocketsFromTheGuestsO3s(t *testing.T) {
+	got := unit(t, "o3s-job-forward.service")
+	provision, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "provision.sh"))
+
+	want := "ExecStart=" + vm.GuestO3S + " host forward --job " + paths.GuestJobSockets + "\n"
+	// Require the job's forward run by the guest's o3s into the job's folder
+	if !strings.Contains(got, "\n"+want) || !strings.Contains(got, "\nRuntimeDirectory="+filepath.Base(paths.GuestJobSockets)+"\n") {
+		t.Errorf("o3s-job-forward.service lacks %q in its own folder:\n%s", want, got)
+	}
+	// Require the provisioning to start the forward at boot
+	if err != nil || !strings.Contains(string(provision), " o3s-job-forward.service ") {
+		t.Errorf("provision.sh = %v, leaves o3s-job-forward.service off", err)
+	}
+}
+
+// The VM's image keeps the folders host jobs share into the VM on the data disk, for the guest's user to write.
+func TestTheImageKeepsTheJobsSharesOnTheDataDisk(t *testing.T) {
+	got := unit(t, "o3s-data.service")
+
+	want := "-o ubuntu -g ubuntu " + paths.GuestJobShares + "\n"
+	// Require the shares' folder made for the guest's user
+	if !strings.Contains(got, want) {
+		t.Errorf("o3s-data.service lacks %q:\n%s", want, got)
+	}
+}
+
 // The VM's image captures its own flows with the o3s the host runs inside the VM.
 func TestTheImageCapturesWithTheGuestsO3s(t *testing.T) {
 	got := unit(t, "o3s-capture.service")

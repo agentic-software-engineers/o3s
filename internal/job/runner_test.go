@@ -204,16 +204,18 @@ func (d *fakeDecrypter) Decrypt(_ context.Context, key, name string, _ []byte) (
 	return d.values, nil
 }
 
-// fakeProviders hands back one folder for every source, and keeps the policy each mirror was readied for.
+// fakeProviders hands back one folder for every source, and keeps the policy each mirror was readied for and the count
+// of mirrors released.
 type fakeProviders struct {
-	dir  string
-	jobs *[]config.Job
+	dir      string
+	jobs     *[]config.Job
+	released *int
 }
 
-// Mirror keeps the policy and hands back the folder.
-func (p fakeProviders) Mirror(_ context.Context, _ job.Source, j config.Job) (string, error) {
+// Mirror keeps the policy and hands back the folder with a release that counts itself.
+func (p fakeProviders) Mirror(_ context.Context, _ job.Source, j config.Job) (string, func(), error) {
 	*p.jobs = append(*p.jobs, j)
-	return p.dir, nil
+	return p.dir, func() { *p.released++ }, nil
 }
 
 // linkTo starts the content of an entry a fake container hands back as a link, followed by the link's target.
@@ -281,7 +283,7 @@ func newSetup(t *testing.T, do map[string]behavior) setup {
 	state := t.TempDir()
 	o := job.Options{
 		Home: home, State: state, Transport: fake, Repos: job.Git{}, Decrypter: dec,
-		CageImage: cageRef, BridgeImage: bridgeRef, CA: &ca, Marker: fixture.Marker,
+		CageImage: cageRef, BridgeImage: bridgeRef, CA: &ca, MarkerKey: fixture.MarkerKey,
 		Env: []string{"HTTPS_PROXY=" + fixture.JobProxy}, Trust: []string{"SSL_CERT_FILE"},
 	}
 	return setup{runner: job.New(o), fake: fake, src: sourceOf(t, repo, commit), decrypter: dec, state: state, opts: o}
@@ -536,7 +538,7 @@ func TestApplyTurnsAwayAFileOutsideTheReturns(t *testing.T) {
 	}
 }
 
-// A secret reaches the container as the marker, and a plain value as itself, each decrypted on the host with the job's
+// A secret reaches the container as its own marker, and a plain value as itself, each decrypted on the host with the job's
 // key, which stays there.
 func TestRunHandsTheContainerMarkersAndPlainValuesAlone(t *testing.T) {
 	s := newSetup(t, withSteps(plans, applies))
@@ -546,7 +548,7 @@ func TestRunHandsTheContainerMarkersAndPlainValuesAlone(t *testing.T) {
 	env := s.fake.runs[0].env()
 	whole := fmt.Sprint(s.fake.runs[0].files)
 	// Require the marker, the plain value, the key asked on the host, and the secret's value nowhere
-	if env[fixture.Secret] != fixture.Marker || env[fixture.PlainName] != fixture.SecretValue || strings.Contains(whole, fixture.TokenValue) || !slices.Equal(s.decrypter.asked, []string{fixture.AgeKey + " " + fixture.SecretsFile}) {
+	if env[fixture.Secret] != fixture.SecretMarker || env[fixture.PlainName] != fixture.SecretValue || strings.Contains(whole, fixture.TokenValue) || !slices.Equal(s.decrypter.asked, []string{fixture.AgeKey + " " + fixture.SecretsFile}) {
 		t.Errorf("env %v, decrypter asked %q, want the marker, the plain value, %s %s, and no secret", env, s.decrypter.asked, fixture.AgeKey, fixture.SecretsFile)
 	}
 }
@@ -654,7 +656,7 @@ func TestRunMountsTheProvidersReadOnly(t *testing.T) {
 	dir := t.TempDir()
 	o := s.opts
 	var jobs []config.Job
-	o.Providers = fakeProviders{dir: dir, jobs: &jobs}
+	o.Providers = fakeProviders{dir: dir, jobs: &jobs, released: new(int)}
 	r := job.New(o)
 
 	_, _ = r.Plan(t.Context(), aRunJob(), s.src, io.Discard)
@@ -668,6 +670,27 @@ func TestRunMountsTheProvidersReadOnly(t *testing.T) {
 	// Require the mirror read-only and its config named
 	if !slices.Contains(c.args, mount) || c.env()["TF_CLI_CONFIG_FILE"] != job.ProvidersDir+"/"+job.ProvidersConfig {
 		t.Errorf("docker %q with env %v, want %s and its config", c.args, c.env(), mount)
+	}
+}
+
+// The providers' mirror stays held while the container runs, and the runner releases it once the container ends.
+func TestRunReleasesTheProvidersOnceTheContainerEnds(t *testing.T) {
+	var released, during int
+	holds := func(context.Context, container, io.Writer) (map[string][]byte, int) {
+		during = released
+		return map[string][]byte{fixture.PlanFile: []byte(planContent)}, 0
+	}
+	s := newSetup(t, withSteps(holds, applies))
+	o := s.opts
+	var jobs []config.Job
+	o.Providers = fakeProviders{dir: t.TempDir(), jobs: &jobs, released: &released}
+	r := job.New(o)
+
+	_, _ = r.Plan(t.Context(), aRunJob(), s.src, io.Discard)
+
+	// Require the mirror held through the container and released once after it
+	if during != 0 || released != 1 {
+		t.Errorf("released %d during the container and %d after, want 0 and 1", during, released)
 	}
 }
 

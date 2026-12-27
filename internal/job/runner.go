@@ -27,6 +27,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/dns"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/size"
+	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
 // providersConfigVar is the variable that names the tools' CLI config file, which points them at the providers' mirror.
@@ -67,8 +68,8 @@ type Options struct {
 	CA *tls.Certificate
 	// Roots are the CAs the job's proxy trusts a host's certificate by, and the system's where it is empty.
 	Roots *x509.CertPool
-	// Marker is the placeholder a job sends in place of every secret.
-	Marker string
+	// MarkerKey is the key from which the marker a job sends in place of each secret derives.
+	MarkerKey string
 	// Env are the variables every job's container gets as NAME=value, the ones that point its tools at the proxy.
 	Env []string
 	// Trust names the variables that point a container's tools at the bundle of trusted CAs.
@@ -292,7 +293,7 @@ func (r *Runner) phase(ctx context.Context, j config.Job, src Source, p prepared
 	pol := newPolicy(j, phase, p.values)
 	px := proxy.New(proxy.Options{
 		Policy: pol, Dial: r.o.Dial, Resolver: r.o.Resolver, Log: r.o.Log, Audit: r.o.Audit,
-		CA: r.o.CA, Roots: r.o.Roots, Marker: r.o.Marker, Secrets: pol.Secrets,
+		CA: r.o.CA, Roots: r.o.Roots, MarkerKey: r.o.MarkerKey, Secrets: pol.Secrets,
 	})
 	defer px.Close()
 	d := dns.New(dns.Options{Policy: pol, Upstream: r.o.Upstream, Log: r.o.Log, Audit: r.o.Audit})
@@ -304,14 +305,16 @@ func (r *Runner) phase(ctx context.Context, j config.Job, src Source, p prepared
 	defer func() { _ = stop() }()
 	env := r.env(j, p.values)
 	var mirror string
+	release := func() {}
 	// Ready the providers where the runner has a cache
 	if r.o.Providers != nil {
-		mirror, err = r.o.Providers.Mirror(ctx, src, j)
+		mirror, release, err = r.o.Providers.Mirror(ctx, src, j)
 		// Hand back providers that fail to ready
 		if err != nil {
 			return nil, err
 		}
 	}
+	defer release()
 	// Point the tools at the mirror the cache readied
 	if mirror != "" {
 		env = append(env, providersConfigVar+"="+ProvidersDir+"/"+ProvidersConfig)
@@ -331,18 +334,19 @@ func (r *Runner) phase(ctx context.Context, j config.Job, src Source, p prepared
 }
 
 // env lists a container's variables: the ones that point its tools at the proxy, the bundle that trusts its CA, the
-// marker under every secret's name, and the plain values.
+// marker of each secret under its name, and the plain values.
 func (r *Runner) env(j config.Job, values map[string]string) []string {
 	env := slices.Clone(r.o.Env)
 	// Point every trust variable at the bundle
 	for _, name := range r.o.Trust {
 		env = append(env, name+"="+caBundle)
 	}
-	// Hand the job the marker under each secret's name
+	// Hand the job each secret's own marker under its name
 	for _, s := range j.Secrets {
+		pair := s.Name + "=" + standin.Marker(r.o.MarkerKey, s.Name)
 		// Name each secret once
-		if !slices.Contains(env, s.Name+"="+r.o.Marker) {
-			env = append(env, s.Name+"="+r.o.Marker)
+		if !slices.Contains(env, pair) {
+			env = append(env, pair)
 		}
 	}
 	// Hand the job each plain value
