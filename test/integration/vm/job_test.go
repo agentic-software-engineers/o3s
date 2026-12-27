@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -46,10 +47,10 @@ func TestAHostJobRunsOnTheVMsDocker(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(src, filepath.Base(fixture.PlanFile)), []byte(fixture.PlanStep), 0o644); err != nil {
 			t.Fatalf("Setup: %v", err)
 		}
-		ref, err := guest(t, d, name, "sh", "-c", "head -n 1 /usr/lib/o3s/images.ref | sed 's/@.*//'")
-		// Stop when the VM names no image to run
+		ref, err := guest(t, d, name, "sh", "-c", "grep -m1 -F '"+release.CageImage+":' /usr/lib/o3s/images.ref | sed 's/@.*//'")
+		// Stop when the VM holds no cage image to run
 		if err != nil || strings.TrimSpace(ref) == "" {
-			t.Fatalf("Setup: the VM's images = %q, %v", ref, err)
+			t.Fatalf("Setup: the VM's cage image = %q, %v", ref, err)
 		}
 
 		dir, shareErr := v.Share(t.Context(), src)
