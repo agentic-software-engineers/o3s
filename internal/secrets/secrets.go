@@ -13,13 +13,15 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/standin"
 )
 
 // File is the name of the secrets file.
 const File = "secrets.env"
 
 // FilledFile is the name of the list in a home's folder, beside its allowlist, that names the secrets the home binds
-// for the run that hold a value, one per line, so the cage exports a marker for those alone.
+// for the run that hold a value, one per line as NAME=marker, so the cage exports each one's own marker for those
+// alone.
 const FilledFile = "secrets.filled"
 
 var (
@@ -98,15 +100,16 @@ func (s Store) Filled() []string {
 	})
 }
 
-// WriteFilled keeps the list of the bound secrets that hold a value in a home's folder, names alone, and leaves a list
-// that already reads so as it is. A secret the home binds nowhere stays off the list, whatever it holds.
-func WriteFilled(home string, s Store, bound []string) error {
+// WriteFilled keeps the list of the bound secrets that hold a value in a home's folder, each name beside the marker
+// the home's key derives for it, and leaves a list that already reads so as it is. A secret the home binds nowhere
+// stays off the list, whatever it holds, and no value ever reaches the list.
+func WriteFilled(home string, s Store, bound []string, key string) error {
 	var list strings.Builder
-	// Name every bound secret that holds a value on a line of its own
+	// Name every bound secret that holds a value on a line of its own, beside its marker
 	for _, name := range s.Filled() {
 		// Keep a secret the home binds
 		if slices.Contains(bound, name) {
-			list.WriteString(name + "\n")
+			list.WriteString(name + "=" + standin.Marker(key, name) + "\n")
 		}
 	}
 	path := filepath.Join(home, FilledFile)
@@ -115,6 +118,27 @@ func WriteFilled(home string, s Store, bound []string) error {
 		return nil
 	}
 	return atomicfile.Write(path, []byte(list.String()), 0o644)
+}
+
+// ReadFilled reads the list of filled secrets at the path, each secret's marker by its name, and passes over a line
+// that pairs no secret's name with a marker. A line reads whole, its break aside, by the rule the cage's markers.sh
+// holds, so the cage and the host take the same pairs.
+func ReadFilled(path string) (map[string]string, error) {
+	data, err := os.ReadFile(path)
+	// Hand back a list that fails to read
+	if err != nil {
+		return nil, err
+	}
+	markers := map[string]string{}
+	// Take every line that pairs a secret's name with a marker
+	for line := range strings.Lines(string(data)) {
+		name, marker, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		// Keep a line that names a secret and holds a marker
+		if ok && config.IsSecretName(name) && standin.IsMarker(marker) {
+			markers[name] = marker
+		}
+	}
+	return markers, nil
 }
 
 // Set stores a secret so it outranks every older value, and reports whether it replaced one.

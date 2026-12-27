@@ -283,7 +283,7 @@ func newSetup(t *testing.T, do map[string]behavior) setup {
 	state := t.TempDir()
 	o := job.Options{
 		Home: home, State: state, Transport: fake, Repos: job.Git{}, Decrypter: dec,
-		CageImage: cageRef, BridgeImage: bridgeRef, CA: &ca, Marker: fixture.Marker,
+		CageImage: cageRef, BridgeImage: bridgeRef, CA: &ca, MarkerKey: fixture.MarkerKey,
 		Env: []string{"HTTPS_PROXY=" + fixture.JobProxy}, Trust: []string{"SSL_CERT_FILE"},
 	}
 	return setup{runner: job.New(o), fake: fake, src: sourceOf(t, repo, commit), decrypter: dec, state: state, opts: o}
@@ -538,7 +538,7 @@ func TestApplyTurnsAwayAFileOutsideTheReturns(t *testing.T) {
 	}
 }
 
-// A secret reaches the container as the marker, and a plain value as itself, each decrypted on the host with the job's
+// A secret reaches the container as its own marker, and a plain value as itself, each decrypted on the host with the job's
 // key, which stays there.
 func TestRunHandsTheContainerMarkersAndPlainValuesAlone(t *testing.T) {
 	s := newSetup(t, withSteps(plans, applies))
@@ -548,7 +548,7 @@ func TestRunHandsTheContainerMarkersAndPlainValuesAlone(t *testing.T) {
 	env := s.fake.runs[0].env()
 	whole := fmt.Sprint(s.fake.runs[0].files)
 	// Require the marker, the plain value, the key asked on the host, and the secret's value nowhere
-	if env[fixture.Secret] != fixture.Marker || env[fixture.PlainName] != fixture.SecretValue || strings.Contains(whole, fixture.TokenValue) || !slices.Equal(s.decrypter.asked, []string{fixture.AgeKey + " " + fixture.SecretsFile}) {
+	if env[fixture.Secret] != fixture.SecretMarker || env[fixture.PlainName] != fixture.SecretValue || strings.Contains(whole, fixture.TokenValue) || !slices.Equal(s.decrypter.asked, []string{fixture.AgeKey + " " + fixture.SecretsFile}) {
 		t.Errorf("env %v, decrypter asked %q, want the marker, the plain value, %s %s, and no secret", env, s.decrypter.asked, fixture.AgeKey, fixture.SecretsFile)
 	}
 }

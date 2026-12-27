@@ -205,7 +205,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 		return service.Serve(ctx, service.Options{
 			Live:      service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File)}, slog.New(slog.DiscardHandler)),
 			CA:        caFile,
-			Marker:    fixture.Marker,
+			MarkerKey: fixture.MarkerKey,
 			Transport: v,
 			Build:     v,
 			Log:       slog.New(slog.DiscardHandler),
