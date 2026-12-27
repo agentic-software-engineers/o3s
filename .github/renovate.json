@@ -88,6 +88,19 @@
       ]
     },
     {
+      "description": "A major of an indirect Go module is a new module path, which arrives once a direct dependency moves to it.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Go modules are reviewed as one batch, so the split into minor and patch is lifted for them.",
       "matchManagers": [
         "gomod"
