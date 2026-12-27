@@ -359,16 +359,20 @@ const (
 	OtherJob = "plan-example"
 	// InitStep is a job's step that readies the tool in the checkout.
 	InitStep = "tool init"
-	// PlanStep is a job's step that writes its plan to PlanFile.
-	PlanStep = "tool plan -out=deploy/example.plan"
-	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
-	ApplyStep = "tool apply deploy/example.plan"
+	// JobDir is the folder of a job's checkout its steps run in.
+	JobDir = "deploy"
+	// PlanStep is a job's step that writes its plan to PlanFile, run in JobDir.
+	PlanStep = "tool plan -out=example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile, run in JobDir.
+	ApplyStep = "tool apply example.plan"
 	// EscapingPath is a path that climbs out of a job's checkout.
 	EscapingPath = "../deploy/example.plan"
 	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
 	PlanFile = "deploy/example.plan"
 	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
 	EncryptedState = "deploy/state.enc.json"
+	// JobProxy is the proxy a job's steps reach the network through, the bridge in its container.
+	JobProxy = "http://127.0.0.1:3128"
 	// JobTime is how long a job may run before its deadline stops it.
 	JobTime = "10m"
 	// JobCPUs is how many processors a job may use.
@@ -397,6 +401,24 @@ const (
 	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
+	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
+	LockFile = "deploy/tool.lock"
+	// LockGlob matches every lock file of a checkout, at any depth.
+	LockGlob = "**/*.lock"
+	// Branch is the ref a repository's main line goes by.
+	Branch = "refs/heads/main"
+	// PullHead is the ref a pull request's head goes by on one forge.
+	PullHead = "refs/pull/1/head"
+	// MergeRequestHead is the ref a pull request's head goes by on another forge.
+	MergeRequestHead = "refs/merge-requests/1/head"
+	// Project is the project a job runs in, by its host, owner and name.
+	Project = "example.com/example/app"
+	// EscapingProject is a project whose path climbs out of its host's folder.
+	EscapingProject = "example.com/../example/app"
+	// ClonedProject is Project with the suffix of a clone's address.
+	ClonedProject = "example.com/example/app.git"
+	// ProjectOrigin is the origin of Project, which a job's source comes from.
+	ProjectOrigin = "https://example.com/example/app"
 )
 
 // Stores and the features they offer.
@@ -483,6 +505,10 @@ const (
 	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	// NewerCageVersion is a later build of the cage image.
 	NewerCageVersion = "2026.02.03.040506"
+	// BridgeDigest is the digest the bridge image is pinned at.
+	BridgeDigest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+	// NewerBridgeDigest is the digest of the later build of the bridge image.
+	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
 )
@@ -724,6 +750,7 @@ func Env() map[string]string {
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
 		"ENCRYPTED_STATE":            EncryptedState,
+		"JOB_PROXY":                  JobProxy,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
@@ -738,6 +765,16 @@ func Env() map[string]string {
 		"AGE_RECIPIENT":              AgeRecipient,
 		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
+		"JOB_DIR":                    JobDir,
+		"LOCK_FILE":                  LockFile,
+		"LOCK_GLOB":                  LockGlob,
+		"BRANCH":                     Branch,
+		"PULL_HEAD":                  PullHead,
+		"MERGE_REQUEST_HEAD":         MergeRequestHead,
+		"PROJECT":                    Project,
+		"PROJECT_ORIGIN":             ProjectOrigin,
+		"ESCAPING_PROJECT":           EscapingProject,
+		"CLONED_PROJECT":             ClonedProject,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
@@ -766,6 +803,8 @@ func Env() map[string]string {
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,
+		"BRIDGE_DIGEST":              BridgeDigest,
+		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
 		"MAJOR":                      Major,
