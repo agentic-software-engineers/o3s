@@ -43,11 +43,12 @@ die() {
 	exit 1
 }
 
-# fetch downloads a URL into a file, over HTTPS alone for the default addresses.
+# fetch downloads a URL into a file, over HTTPS alone for the default addresses, and retries a transient failure, a
+# timeout, a refused connection or a passing HTTP error such as 503, with curl's growing wait between tries.
 fetch() {
 	# The protocol flags split into words on purpose
 	# shellcheck disable=SC2086
-	curl -fsSL ${proto} -o "$2" "$1"
+	curl -fsSL --retry 5 --retry-connrefused ${proto} -o "$2" "$1"
 }
 
 # check_sums checks every file a checksum list names in the folder that holds it, with the checksum tool the host carries.
