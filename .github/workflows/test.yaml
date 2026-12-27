@@ -32,30 +32,42 @@ concurrency:
 
 jobs:
   ready:
-    # tell the long jobs whether to run, from a pull request's draft state as it stands when this job runs, since the
-    # event that started the run can still name a draft that is ready for review by now
+    # tell the long jobs and the macOS jobs whether to run, from a pull request's draft state and labels as they stand
+    # when this job runs, since the event that started the run can still name a draft that is ready for review by now
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
     outputs:
       long: ${{ steps.state.outputs.long }}
+      mac: ${{ steps.state.outputs.mac }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
+      # run the macOS jobs on main, in the merge queue, which holds every pull request to them before it lands, and on
+      # a pull request ready for review that asks for a suite, since GitHub's few concurrent macOS runners serve the
+      # whole organization
       - id: state
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           long=true
-          # read a pull request's draft state from the API, which holds its state of this moment
+          mac=true
+          # read a pull request's draft state and suite labels from the API, which holds its state of this moment
           if [ -n "${PULL_REQUEST}" ]; then
-            draft="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" --jq .draft)"
+            state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" \
+              --jq '"\(.draft) \(any(.labels[].name; startswith("verify:")))"')"
+            read -r draft verify <<< "${state}"
             # leave the long jobs out while the pull request is a draft
             if [ "${draft}" = true ]; then
               long=false
             fi
+            # give the macOS jobs to a ready pull request that asks for a suite
+            if [ "${long}" != true ] || [ "${verify}" != true ]; then
+              mac=false
+            fi
           fi
           echo "long=${long}" >> "${GITHUB_OUTPUT}"
+          echo "mac=${mac}" >> "${GITHUB_OUTPUT}"
 
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
@@ -142,12 +154,11 @@ jobs:
       - run: node docs/generate.ts
 
   golangci-lint:
-    # lint on every host system o3s runs on, macOS on Apple silicon, since lint boots no VM and leaves the Intel runners
-    # to the jobs that need their virtualization
+    # lint on every host system o3s runs on, with macOS in a job of its own that the ready gate schedules
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-26, windows-2025]
+        runner: [ubuntu-latest, windows-2025]
     runs-on: ${{ matrix.runner }}
     # end a run whose runner stops answering, at about twice the longest lint the runners take
     timeout-minutes: 15
@@ -159,6 +170,32 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
+      # check out the code the linters read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # lint and check formatting with the pinned linter version
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+
+  golangci-lint-macos:
+    # lint on macOS on Apple silicon, since lint boots no VM and leaves the Intel runners to the jobs that need their
+    # virtualization, under the name the required check holds
+    # leave macOS to the runs the ready gate gives it, so the merge queue still lints every pull request on macOS
+    name: golangci-lint (macos-26)
+    needs: [ready]
+    if: ${{ needs.ready.outputs.mac == 'true' }}
+    runs-on: macos-26
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
+    steps:
       # check out the code the linters read
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -300,9 +337,9 @@ jobs:
     # build every file of a release as the release builds it, on the Apple silicon runners the release builds on, and
     # check the files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest
     # macOS the release names, which the binaries' load commands state for both architectures alike
-    # leave the long jobs to a pull request once it is ready for review
+    # leave macOS to the runs the ready gate gives it, so the merge queue still builds every pull request on macOS
     needs: [ready]
-    if: ${{ needs.ready.outputs.long == 'true' }}
+    if: ${{ needs.ready.outputs.mac == 'true' }}
     runs-on: macos-26
     # end a run whose runner stops answering, at about twice the longest build and check the runner takes
     timeout-minutes: 20
