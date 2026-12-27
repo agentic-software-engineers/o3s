@@ -348,10 +348,12 @@ jobs:
     # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the
     # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
     # release names
+    # build in the macOS 15 Intel image the release builds in, whose runners keep answering through a run where the
+    # macOS 26 Intel ones can stop (actions/runner-images#15596)
     # leave macOS to the runs the ready gate gives it, where the build informs without holding the pull request
     needs: [ready]
     if: ${{ needs.ready.outputs.mac == 'true' }}
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     # end a run whose runner stops answering, at about twice the longest build and check the runner takes
     timeout-minutes: 20
     steps: &goreleaser-sign
@@ -421,7 +423,7 @@ jobs:
     name: goreleaser-sign (release)
     needs: [ready]
     if: ${{ needs.ready.outputs.release == 'true' }}
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     # end a run whose runner stops answering, at about twice the longest build and check the runner takes
     timeout-minutes: 20
     steps: *goreleaser-sign
@@ -762,6 +764,8 @@ jobs:
 
   unix:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
+    # boot on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
+    # ones can stop (actions/runner-images#15596)
     # leave the long checks to the runs that name this suite
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -771,7 +775,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-26-intel]
+        runner: [ubuntu-24.04, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
     steps:
