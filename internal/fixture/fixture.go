@@ -38,6 +38,8 @@ const (
 	Message = "hello from the cage"
 	// Reply is what a service on the host sends back.
 	Reply = "hello from the host"
+	// Refusal is the reason the proxy gives for a tunnel it turns away.
+	Refusal = "the allowlist leaves the host out"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
 	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
@@ -64,6 +66,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "remote.example"
+	// SSHBanner is the line an SSH client opens with, a comment after its version.
+	SSHBanner = "SSH-2.0-Example_1.0 example\r\n"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 	// CageUser is the user the cage's tools run as, as the stack names it.
@@ -383,6 +387,18 @@ const (
 	KeyKind = "age"
 	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
 	SecretsFile = "secrets/example.yaml"
+	// JSONSecretsFile is an encrypted JSON file, relative to the checkout.
+	JSONSecretsFile = "secrets/example.json"
+	// DotenvSecretsFile is an encrypted file of env lines, relative to the checkout.
+	DotenvSecretsFile = "secrets/example.env"
+	// IniSecretsFile is a file in a format without a top-level key for a single value.
+	IniSecretsFile = "secrets/example.ini"
+	// SecretValueLines is a secret's value that spans two lines.
+	SecretValueLines = "s3cr3t\nsecond line"
+	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
+	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
+	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
 )
@@ -593,6 +609,7 @@ func Env() map[string]string {
 		"NEXT_HOST":                  NextHost,
 		"MESSAGE":                    Message,
 		"REPLY":                      Reply,
+		"REFUSAL":                    Refusal,
 		"SOCKET_DIR":                 SocketDir,
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
@@ -600,6 +617,7 @@ func Env() map[string]string {
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
+		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),
@@ -719,6 +737,12 @@ func Env() map[string]string {
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
+		"JSON_SECRETS_FILE":          JSONSecretsFile,
+		"DOTENV_SECRETS_FILE":        DotenvSecretsFile,
+		"INI_SECRETS_FILE":           IniSecretsFile,
+		"SECRET_VALUE_LINES":         SecretValueLines,
+		"AGE_RECIPIENT":              AgeRecipient,
+		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,

@@ -18,6 +18,19 @@
       "versioningTemplate": "docker"
     },
     {
+      "description": "SOPS release the host runs, pinned by version, with each system's binary and its checksum beside it, which the package's tests require to name the pinned release.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^internal/sops/sops\\.env$/"
+      ],
+      "matchStrings": [
+        "SOPS_VERSION=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "getsops/sops",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
       "description": "Commits of other repositories that a workflow checks out, pinned by hash with the branch they follow in the comment, which Renovate moves to the branch's newest commit.",
       "customType": "regex",
       "managerFilePatterns": [
@@ -31,6 +44,15 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "A SOPS release moves the version alone, and its pull request names the command that pins the new binaries and checksums.",
+      "matchDepNames": [
+        "getsops/sops"
+      ],
+      "prBodyNotes": [
+        "Run `go test ./internal/sops -update` on this branch to pin the new release's binaries and checksums in `internal/sops/sops.env`, which the tests require."
+      ]
+    },
     {
       "description": "artwork's grid, which the ase-grid check compares with the TUI's, moves in a pull request of its own, so a changed grid holds no other digest back.",
       "matchDepNames": [

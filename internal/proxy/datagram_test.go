@@ -110,8 +110,9 @@ func TestProxyRefusesDatagramsToAHostOpenToStreams(t *testing.T) {
 	}
 }
 
-// A host whose secret the proxy places gets no datagrams, so its client falls back to streams the proxy reads.
-func TestProxyRefusesDatagramsToAHostWithASecret(t *testing.T) {
+// sealing starts a proxy whose listed host opens to datagrams and binds a secret, with an echo behind it.
+func sealing(t *testing.T) (*proxy.Proxy, *upstreams) {
+	t.Helper()
 	ca, _ := certtest.CA(t)
 	u := newUpstreams()
 	u.routeTo(fixture.Host, fixture.Port, echoing(t))
@@ -133,6 +134,12 @@ func TestProxyRefusesDatagramsToAHostWithASecret(t *testing.T) {
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
+	return p, u
+}
+
+// A host whose secret the proxy places gets no datagrams, so its client falls back to streams the proxy reads.
+func TestProxyRefusesDatagramsToAHostWithASecret(t *testing.T) {
+	p, u := sealing(t)
 
 	status, r, _ := connectUDP(t, p, fixture.Host, fixture.Port)
 	reason, _ := io.ReadAll(io.LimitReader(r, 512))
@@ -140,6 +147,19 @@ func TestProxyRefusesDatagramsToAHostWithASecret(t *testing.T) {
 	// Require a refusal that names the secret, and no dial at all
 	if status != http.StatusForbidden || !strings.Contains(string(reason), "secret") || len(u.dials()) != 0 {
 		t.Errorf("status %d, reason %q, dials %v, want %d naming the secret and none", status, reason, u.dials(), http.StatusForbidden)
+	}
+}
+
+// Datagrams to a host whose secret the proxy places are refused with the sealed verdict.
+func TestProxyNamesTheSealedVerdictOfRefusedDatagrams(t *testing.T) {
+	p, _ := sealing(t)
+	path := "/.well-known/masque/udp/" + fixture.Host + "/" + strconv.Itoa(fixture.Port) + "/"
+
+	status, verdict, _ := refusalOf(t, p, "GET "+path+" HTTP/1.1\r\nHost: proxy.invalid\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n")
+
+	// Require the refusal with the sealed verdict
+	if status != http.StatusForbidden || verdict != audit.Sealed {
+		t.Errorf("UDP to %s = %d %q, want %d %q", fixture.Host, status, verdict, http.StatusForbidden, audit.Sealed)
 	}
 }
 

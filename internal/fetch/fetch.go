@@ -97,6 +97,27 @@ func Checksum(ctx context.Context, url string) (string, error) {
 	return fields[0], nil
 }
 
+// ChecksumOf reads the checksum a list of checksums at a URL names for a file, one "checksum  name" per line, the
+// way sha256sum writes it.
+func ChecksumOf(ctx context.Context, url, name string) (string, error) {
+	body, err := open(ctx, url)
+	// Hand back a checksum list out of reach
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	sc := bufio.NewScanner(body)
+	// Look at every line of the list
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		// Take the line that names the file
+		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == name {
+			return fields[0], nil
+		}
+	}
+	return "", errors.Join(fmt.Errorf("%s names no checksum for %s", url, name), sc.Err())
+}
+
 // open starts a download, turning away an answer other than the file itself.
 func open(ctx context.Context, url string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)

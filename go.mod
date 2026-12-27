@@ -9,6 +9,7 @@ require (
 	charm.land/bubbletea/v2 v2.4.1
 	charm.land/cvt v1.1.0
 	charm.land/lipgloss/v2 v2.1.1
+	filippo.io/age v1.4.0
 	github.com/Code-Hex/vz/v4 v4.0.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/colorprofile v0.4.3
@@ -40,6 +41,7 @@ require (
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/aymanbagabas/go-udiff v0.4.2 // indirect
 	github.com/bits-and-blooms/bitset v1.30.1 // indirect
 	github.com/charmbracelet/x/exp/ordered v0.1.0 // indirect

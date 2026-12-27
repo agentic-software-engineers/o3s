@@ -26,6 +26,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 )
 
 // strictValidity is the longest a server certificate may last for the strictest clients.
@@ -356,6 +357,25 @@ func TestProxyRefusesAnotherHostInsideATunnel(t *testing.T) {
 	if resp.StatusCode != http.StatusMisdirectedRequest || len(in.got) != 0 {
 		t.Errorf("request for %s inside %s's tunnel = %d with %d reaching the host, want %d and none",
 			fixture.OtherHost, fixture.Host, resp.StatusCode, len(in.got), http.StatusMisdirectedRequest)
+	}
+}
+
+// A request inside a host's tunnel that names another host is refused with the misdirected verdict.
+func TestProxyNamesTheMisdirectedVerdict(t *testing.T) {
+	in := intercepting(t, fixture.TokenValue, []string{proxy.Header}, silent)
+	tlsConn := tunnelTo(t, in)
+
+	_, _ = io.WriteString(tlsConn, "GET / HTTP/1.1\r\nHost: "+fixture.OtherHost+"\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(tlsConn), nil)
+
+	// Require an answer from the proxy
+	if err != nil {
+		t.Fatalf("read the proxy's answer = %v", err)
+	}
+	defer resp.Body.Close()
+	// Require the misdirected verdict
+	if got := resp.Header.Get(refusal.Header); got != audit.Misdirected {
+		t.Errorf("request for %s inside %s's tunnel names %q, want %q", fixture.OtherHost, fixture.Host, got, audit.Misdirected)
 	}
 }
 

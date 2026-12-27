@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -242,5 +243,52 @@ func TestABuildEndsAtTheSemicolonThatClosesItsLastWord(t *testing.T) {
 	// Require the one package the build names
 	if !slices.Equal(packages, []string{"./cmd/a"}) {
 		t.Errorf("builtPackages(%q) = %q, want [./cmd/a]", words, packages)
+	}
+}
+
+// fetcher is the script that holds the one function every download in the images' scripts runs through.
+const fetcher = "vm/fetch.sh"
+
+// Every download in the images' scripts runs through the one function that retries a transient failure.
+func TestEveryDownloadRetriesATransientFailure(t *testing.T) {
+	scripts, err := filepath.Glob("*/*.sh")
+	// Stop when the scripts stay unlisted
+	if err != nil || len(scripts) == 0 {
+		t.Fatalf("Setup: list the scripts = %v, %v", scripts, err)
+	}
+	fetch, err := os.ReadFile(fetcher)
+	// Stop when the fetching script stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", fetcher, err)
+	}
+
+	var direct []string
+	// Read each script other than the fetching one for a curl call of its own
+	for _, script := range scripts {
+		// Leave the fetching script, which holds the one curl call
+		if script == fetcher {
+			continue
+		}
+		data, err := os.ReadFile(script)
+		// Stop when a script stays unread
+		if err != nil {
+			t.Fatalf("Setup: read %s = %v", script, err)
+		}
+		// Name each command line that runs curl itself, comments left out
+		for n, line := range strings.Split(string(data), "\n") {
+			// Flag a command line whose words hold curl
+			if !strings.HasPrefix(strings.TrimSpace(line), "#") && slices.Contains(strings.Fields(line), "curl") {
+				direct = append(direct, script+":"+strconv.Itoa(n+1))
+			}
+		}
+	}
+
+	// Require every download to run through the fetching function
+	if len(direct) > 0 {
+		t.Errorf("curl runs directly at %v, want each download through fetch in %s", direct, fetcher)
+	}
+	// Require the fetching function to retry a transient failure
+	if !strings.Contains(string(fetch), "--retry ") {
+		t.Errorf("%s runs curl without --retry, want it to retry a transient failure", fetcher)
 	}
 }

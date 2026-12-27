@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/refusal"
 )
 
 // bound starts a proxy whose listed host binds the secrets, with a host behind it that answers with its status alone.
@@ -59,6 +60,19 @@ func TestProxyTurnsAwayAMethodTheBindingLeavesOut(t *testing.T) {
 	// Require the host to read nothing
 	if len(in.got) != 0 {
 		t.Errorf("host read %d requests, want none", len(in.got))
+	}
+}
+
+// The marker on a method the binding leaves out is refused with the binding's rule as its verdict.
+func TestProxyNamesTheBindingsRuleAsTheVerdict(t *testing.T) {
+	in := bound(t, aBinding([]string{fixture.Method}, nil))
+
+	_, header, _ := send(t, in.client, fixture.OtherMethod, hostURL(fixture.InsidePath), bearer(), "")
+
+	rule := "secrets." + fixture.Secret + ".methods"
+	// Require the rule as the verdict
+	if got := header.Get(refusal.Header); got != rule {
+		t.Errorf("%s %s names %q, want %q", fixture.OtherMethod, fixture.InsidePath, got, rule)
 	}
 }
 

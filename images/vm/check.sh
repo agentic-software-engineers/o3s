@@ -17,13 +17,16 @@
 #        filesystem service times out. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
-#        build.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
+#        build.sh, fetch.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
 
 set -euo pipefail
 
 # The pinned releases, Cloud Hypervisor and its firmware among them
 # shellcheck source=../../internal/vm/versions.env
 . "$(dirname "$0")/../../internal/vm/versions.env"
+# The one download function, which retries a transient failure
+# shellcheck source=fetch.sh
+. "$(dirname "$0")/fetch.sh"
 # The vsock port the image's ready unit writes to, as the unit names it
 READY_PORT=$(sed -n 's/.*VSOCK-CONNECT:2:\([0-9]*\).*/\1/p' "$(dirname "$0")/rootfs/etc/systemd/system/o3s-ready.service")
 # How long the VM may take from start to its ready line
@@ -73,8 +76,8 @@ hypervisor="CLOUD_HYPERVISOR_${arch^^}"
 hypervisor_sum="${hypervisor}_SHA256"
 firmware="CLOUD_HYPERVISOR_FIRMWARE_${arch^^}"
 firmware_sum="${firmware}_SHA256"
-curl -fsSLo "${work}/cloud-hypervisor" "${!hypervisor}"
-curl -fsSLo "${work}/firmware.fd" "${!firmware}"
+fetch "${!hypervisor}" "${work}/cloud-hypervisor"
+fetch "${!firmware}" "${work}/firmware.fd"
 printf '%s  %s\n' "${!hypervisor_sum}" "${work}/cloud-hypervisor" "${!firmware_sum}" "${work}/firmware.fd" | sha256sum -c
 chmod +x "${work}/cloud-hypervisor"
 # Name the serial port the hypervisor gives the architecture, which the image keeps as the system's console
