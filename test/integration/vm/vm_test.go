@@ -18,6 +18,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/agentic-software-engineers/o3s/internal/clocktest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
@@ -228,15 +229,7 @@ func clockOffset(t *testing.T, d vm.Driver, name string) (time.Duration, error) 
 	if err != nil {
 		return 0, err
 	}
-	read := time.Unix(0, nsec)
-	// Measure a reading outside the read's round trip from its nearer end
-	switch {
-	case read.Before(before):
-		return read.Sub(before), nil
-	case read.After(after):
-		return read.Sub(after), nil
-	}
-	return 0, nil
+	return clocktest.Off(before, after, time.Unix(0, nsec)), nil
 }
 
 // number runs a command in the VM that prints one number, and hands it back.

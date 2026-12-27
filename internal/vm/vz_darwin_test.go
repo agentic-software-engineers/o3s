@@ -20,6 +20,7 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 	"golang.org/x/sys/unix"
 
+	"github.com/agentic-software-engineers/o3s/internal/clocktest"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
@@ -318,18 +319,21 @@ func TestRunVZSendsTheGuestTheHostsClockOnceItIsUp(t *testing.T) {
 	f.clock = host
 	ctx, cancel := context.WithCancel(t.Context())
 	ran := make(chan error, 1)
+	before := time.Now()
 
 	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard) }()
 	f.awaitListening(t, relay.ReadyPort)
 	f.sayUp(t)
 	line, readErr := bufio.NewReader(guest).ReadString('\n')
+	after := time.Now()
 	cancel()
 	err := <-ran
 	nsec, parseErr := strconv.ParseInt(strings.TrimSpace(line), 10, 64)
+	off := clocktest.Off(before, after, time.Unix(0, nsec))
 
-	// Require a sample of the host's clock and a clean end
-	if readErr != nil || parseErr != nil || time.Since(time.Unix(0, nsec)).Abs() > time.Minute || err != nil {
-		t.Errorf("sample %q, %v, %v, runVZ() = %v, want the host's time and a clean end", line, readErr, parseErr, err)
+	// Require a sample of the host's clock taken within the run and a clean end
+	if readErr != nil || parseErr != nil || off != 0 || err != nil {
+		t.Errorf("sample %q, %v, %v, %v off the run, runVZ() = %v, want the host's time and a clean end", line, readErr, parseErr, off, err)
 	}
 }
 
