@@ -124,12 +124,16 @@ jobs:
       - run: node docs/generate.ts
 
   golangci-lint:
-    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
+    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run,
+    # in the macOS 15 image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
+    # (actions/runner-images#15596), since lint reads the code alike on either release
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-26-intel, windows-2025]
+        runner: [ubuntu-latest, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
     steps:
       # keep LF endings, which the formatters expect
       - name: Set gitconfig
@@ -280,6 +284,8 @@ jobs:
     # leave the long jobs to a pull request once it is ready for review
     needs: [ready]
     runs-on: macos-26-intel
+    # end a run whose runner stops answering, at about twice the longest build and check the runner takes
+    timeout-minutes: 20
     steps:
       # check out the release config, the code and the entitlements it signs with
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
