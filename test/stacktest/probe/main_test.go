@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
@@ -26,11 +27,16 @@ func aServer(t *testing.T) (string, string) {
 	return "https://localhost:" + strconv.Itoa(port), caFile
 }
 
-// Every mode reaches the test server and reads its answer.
+// Every mode reaches the test server and reads its answer, the token mode sending the marker of the secret it names.
 func TestEveryModeReachesTheTestServer(t *testing.T) {
 	base, caFile := aServer(t)
-	t.Setenv("O3S_MARKER", fixture.Marker)
-	sum := sha256.Sum256([]byte(fixture.Marker))
+	filled := filepath.Join(t.TempDir(), secrets.FilledFile)
+	// Stop when the list of filled secrets stays unwritten
+	if err := os.WriteFile(filled, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("O3S_FILLED_FILE", filled)
+	sum := sha256.Sum256([]byte(fixture.SecretMarker))
 	tests := map[string]struct{ path, want string }{
 		"grpc":  {"/echo.Echo/Say", message},
 		"exec":  {"/exec", message},
@@ -40,7 +46,7 @@ func TestEveryModeReachesTheTestServer(t *testing.T) {
 	for mode, tt := range tests {
 		var out bytes.Buffer
 
-		err := run([]string{"-ca", caFile, mode, base + tt.path}, &out)
+		err := run([]string{"-ca", caFile, "-secret", fixture.Secret, mode, base + tt.path}, &out)
 
 		// Require the answer each mode expects
 		if err != nil || strings.TrimSpace(out.String()) != tt.want {

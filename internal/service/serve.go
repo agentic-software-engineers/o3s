@@ -24,8 +24,8 @@ type Options struct {
 	Live *Live
 	// CA is the file that holds the proxy's CA, its key and then its cert.
 	CA string
-	// Marker is the placeholder the cage sends in place of every secret.
-	Marker string
+	// MarkerKey is the home's key, from which the marker the cage sends in place of each secret derives.
+	MarkerKey string
 	// Transport carries the cage's connections to the service.
 	Transport relay.Transport
 	// Build carries the connections of the builds that make the cage's image, and the builds go unserved while it is
@@ -118,7 +118,7 @@ func Serve(ctx context.Context, o Options) error {
 func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep) (*relay.Relay, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
-		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets, SignIns: signedIn, Grants: keep,
+		CA: ca, Roots: o.Roots, MarkerKey: o.MarkerKey, Secrets: policy.Secrets, SignIns: signedIn, Grants: keep,
 	})
 	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log, Audit: trail})
 	r := relay.New(t)

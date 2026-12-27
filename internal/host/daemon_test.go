@@ -62,7 +62,7 @@ func TestDaemonAppArmorNamesADaemonOutOfReach(t *testing.T) {
 func TestEnvNamesTheProfile(t *testing.T) {
 	// Write the values for each profile
 	for _, profile := range []string{"o3s-cage", "unconfined"} {
-		home := aMarkedHome(t)
+		home := aHome(t)
 
 		_, err := Env(homes.Record{Name: fixture.HomeName, Path: home}, Cage{Runtime: "runc", AppArmorProfile: profile})
 

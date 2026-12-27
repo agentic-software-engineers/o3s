@@ -1,10 +1,13 @@
-// Package broker answers the cage's credential helpers with the home's marker, for the hosts whose secret binding names
-// the helper alone, so the tools in the cage hold the marker that the proxy swaps under the binding's rules.
+// Package broker answers the cage's credential helpers with the marker of the secret a host's binding names, for the
+// hosts whose binding names the helper alone, so the tools in the cage hold the marker that the proxy swaps for that
+// secret under the binding's rules.
 package broker
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"slices"
@@ -13,6 +16,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // The helpers a binding names, as the allowlist spells them.
@@ -31,24 +35,27 @@ const (
 	DockerProgram = "docker-credential-o3s"
 )
 
-// Where the helpers find the home's allowlist and its marker in the cage.
+// Where the helpers find the home's allowlist and the markers of its secrets in the cage.
 const (
 	// ConfigVariable names the variable that points at the home's allowlist, its place in the cage by default.
 	ConfigVariable = "O3S_CONFIG_FILE"
 	// ConfigFile is where the cage mounts the home's allowlist.
 	ConfigFile = "/home/ubuntu/o3s/" + config.File
-	// MarkerVariable names the variable that holds the home's marker.
-	MarkerVariable = "O3S_MARKER"
+	// FilledVariable names the variable that points at the list of filled secrets, its place in the cage by default.
+	FilledVariable = "O3S_FILLED_FILE"
+	// FilledFile is where the cage mounts the list of filled secrets, each beside its marker.
+	FilledFile = "/home/ubuntu/o3s/" + secrets.FilledFile
 )
 
 // Broker answers for the hosts the cage reaches by the home's allowlist at one moment.
 type Broker struct {
-	open   config.Config
-	marker string
+	open    config.Config
+	markers map[string]string
 }
 
-// New hands back a broker for the hosts of an allowlist the cage reaches at a moment, answering with the marker.
-func New(c config.Config, marker string, now time.Time) Broker {
+// New hands back a broker for the hosts of an allowlist the cage reaches at a moment, answering with the marker of each
+// binding's secret the markers name.
+func New(c config.Config, markers map[string]string, now time.Time) Broker {
 	var open config.Config
 	// Keep each host the cage reaches that is still open
 	for _, h := range c.Hosts {
@@ -58,10 +65,11 @@ func New(c config.Config, marker string, now time.Time) Broker {
 			open.Hosts = append(open.Hosts, h)
 		}
 	}
-	return Broker{open: open, marker: marker}
+	return Broker{open: open, markers: markers}
 }
 
-// FromEnv hands back a broker for the home's allowlist and marker as the cage's variables name them, now.
+// FromEnv hands back a broker for the home's allowlist and the markers of its secrets as the cage's variables name
+// them, now. A list that is yet to exist names no marker.
 func FromEnv() (Broker, error) {
 	path := ConfigFile
 	// Read the allowlist where the variable points
@@ -78,30 +86,36 @@ func FromEnv() (Broker, error) {
 	if err != nil {
 		return Broker{}, err
 	}
-	return New(c, os.Getenv(MarkerVariable), time.Now()), nil
+	markers, err := secrets.ReadFilled(cmp.Or(os.Getenv(FilledVariable), FilledFile))
+	// Hand back a list that exists and fails to read
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Broker{}, err
+	}
+	return New(c, markers, time.Now()), nil
 }
 
-// Hands reports whether a helper hands out the marker for a host on a port: the entry that lets the host through holds
-// a binding that names the helper and takes the port.
+// Hands reports whether a helper hands out a marker for a host on a port: the entry that lets the host through holds
+// a binding that names the helper and takes the port, and the cage holds the marker of the binding's secret.
 func (b Broker) Hands(helper, host string, port int) bool {
-	_, ok := b.username(helper, host, port)
+	_, ok := b.answer(helper, host, port)
 	return ok
 }
 
-// username hands back the username a helper answers with beside the marker for a host on a port, the one the first
-// binding that names the helper on the host's entry names, and reports whether the helper hands out the marker there.
-func (b Broker) username(helper, host string, port int) (string, bool) {
-	// Hand out nothing while the cage lacks a marker
-	if b.marker == "" {
-		return "", false
-	}
+// credential is what a helper answers with for a host: the username and the marker of the binding's secret.
+type credential struct {
+	username, marker string
+}
+
+// answer hands back what a helper answers with for a host on a port, by the first binding that names the helper on the
+// host's entry, and reports whether the helper hands out a marker there.
+func (b Broker) answer(helper, host string, port int) (credential, bool) {
 	rule, ok := b.open.Rule(config.Run, "tcp", host, port)
 	// Hand out nothing for a host the cage cannot reach
 	if !ok {
-		return "", false
+		return credential{}, false
 	}
 	h, _ := b.open.Find(rule)
-	return usernameOf(h, namesOn(helper, port))
+	return b.answerOf(h, namesOn(helper, port))
 }
 
 // names matches the bindings that name a helper.
@@ -116,29 +130,27 @@ func namesOn(helper string, port int) func(config.Binding) bool {
 	}
 }
 
-// usernameOf hands back the username of a host's first binding that matches, o3s's own where it names none, and
-// reports whether a binding matches.
-func usernameOf(h config.Host, match func(config.Binding) bool) (string, bool) {
+// answerOf hands back what a helper answers with by a host's first binding that matches: its username, o3s's own where
+// it names none, and the marker of its secret. It reports whether a binding matches whose secret's marker the cage
+// holds.
+func (b Broker) answerOf(h config.Host, match func(config.Binding) bool) (credential, bool) {
 	i := slices.IndexFunc(h.Secrets, match)
 	// Report a host without a matching binding
 	if i < 0 {
-		return "", false
+		return credential{}, false
 	}
-	return cmp.Or(h.Secrets[i].Username, config.DefaultUsername), true
+	marker := b.markers[h.Secrets[i].Name]
+	return credential{username: cmp.Or(h.Secrets[i].Username, config.DefaultUsername), marker: marker}, marker != ""
 }
 
 // registries lists the hosts by their own names whose binding names a helper, each with its ports, leaving out the
 // wildcards and ranges a tool's config cannot name.
 func (b Broker) registries(helper string) []config.Host {
-	// Hand out nothing while the cage lacks a marker
-	if b.marker == "" {
-		return nil
-	}
 	var out []config.Host
 	// Take each host that binds a secret for the helper
 	for _, h := range b.open.Hosts {
 		_, isRange := config.Range(h.Name)
-		_, serves := usernameOf(h, names(helper))
+		_, serves := b.answerOf(h, names(helper))
 		// Take a host by its own name
 		if serves && !strings.HasPrefix(h.Name, "*") && !isRange {
 			out = append(out, h)
@@ -174,8 +186,8 @@ func impliedPort(scheme string) int {
 	return 0
 }
 
-// Npmrc writes npm's config, the marker as the token of each registry whose binding names npm on each port the binding
-// takes.
+// Npmrc writes npm's config, the marker of the bound secret as the token of each registry whose binding names npm on
+// each port the binding takes.
 func (b Broker) Npmrc() []byte {
 	var out strings.Builder
 	// Write each registry the helper serves
@@ -183,8 +195,9 @@ func (b Broker) Npmrc() []byte {
 		var seen []string
 		// Write one line for each address the registry answers on
 		for _, port := range h.Ports {
+			c, ok := b.answerOf(h, namesOn(Npm, port))
 			// Leave out a port the binding leaves out
-			if _, ok := usernameOf(h, namesOn(Npm, port)); !ok {
+			if !ok {
 				continue
 			}
 			key := "//" + h.Name + "/"
@@ -195,20 +208,21 @@ func (b Broker) Npmrc() []byte {
 			// Write each address once
 			if !slices.Contains(seen, key) {
 				seen = append(seen, key)
-				fmt.Fprintf(&out, "%s:_authToken=%s\n", key, b.marker)
+				fmt.Fprintf(&out, "%s:_authToken=%s\n", key, c.marker)
 			}
 		}
 	}
 	return []byte(out.String())
 }
 
-// Netrc writes pip's netrc, the username and the marker for each index host whose binding names pip.
+// Netrc writes pip's netrc, the username and the marker of the bound secret for each index host whose binding names
+// pip.
 func (b Broker) Netrc() []byte {
 	var out strings.Builder
 	// Write each index host the helper serves
 	for _, h := range b.registries(Pip) {
-		user, _ := usernameOf(h, names(Pip))
-		fmt.Fprintf(&out, "machine %s login %s password %s\n", h.Name, user, b.marker)
+		c, _ := b.answerOf(h, names(Pip))
+		fmt.Fprintf(&out, "machine %s login %s password %s\n", h.Name, c.username, c.marker)
 	}
 	return []byte(out.String())
 }

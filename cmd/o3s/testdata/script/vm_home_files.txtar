@@ -5,8 +5,8 @@ env O3S_HOST=
 home --engine $ENGINE o3s
 env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
 
-# init writes the home's files and what the host owns for it, the secrets and the marker, its host process makes the
-# proxy's CA as it starts, and init leaves the stack's values to the VM the stack runs in
+# init writes the home's files and what the host owns for it, the secrets, its host process makes the proxy's CA and the
+# home's key as it starts, and init leaves the stack's values to the VM the stack runs in
 exec o3s init
 stdout '^Wrote '$FILES'/o3s.json$'
 stdout '^Wrote '$FILES'/.devcontainer/ \([0-9]+ files\)$'
@@ -16,16 +16,16 @@ stdout '^Next steps:$'
 exists $FILES/.devcontainer/devcontainer.json
 exists $WORK/.local/state/o3s/proxy/ca.crt
 exists $WORK/.config/o3s/secrets.env
-grep '^O3S_MARKER=o3s-[0-9a-f]{64}$' $FILES/.devcontainer/.env
-! grep '^O3S_STACK=' $FILES/.devcontainer/.env
+exists $WORK/.local/state/o3s/homes/o3s/marker.key
+! exists $FILES/.devcontainer/.env
 grep '"engine": "'$ENGINE'"' $WORK/.local/state/o3s/homes/o3s/home.json
 ! exists $WORK/docker.log
 
-# Every later init keeps the home's files and its marker
-cp $FILES/.devcontainer/.env $WORK/env
+# Every later init keeps the home's files and its key
+cp $WORK/.local/state/o3s/homes/o3s/marker.key $WORK/key
 exec o3s init
 ! stdout 'Wrote|Next steps'
-cmp $FILES/.devcontainer/.env $WORK/env
+cmp $WORK/.local/state/o3s/homes/o3s/marker.key $WORK/key
 
 # The commands that edit the home work on its files on this machine, from any folder
 exec o3s firewall add $HOST --port 443 --secret EXAMPLE_TOKEN
@@ -34,6 +34,7 @@ grep '"name": "'$HOST'"' $FILES/o3s.json
 stdin token
 exec o3s secret add EXAMPLE_TOKEN
 grep '^EXAMPLE_TOKEN=' $WORK/.config/o3s/secrets.env
+waitgrep '^EXAMPLE_TOKEN=o3s-[0-9a-f]{64}$' $FILES/secrets.filled
 exec o3s feature
 stdout '^FEATURE'
 exec o3s project
