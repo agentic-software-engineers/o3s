@@ -25,6 +25,9 @@ set -euo pipefail
 
 # The disk's size, which a home's copy grows from at its first boot
 DISK_SIZE=10G
+# The build VM's memory, which holds the provisioning's peak with room to spare and keeps the build within a small
+# runner
+BUILD_MEMORY=1536M
 # The UEFI firmware the arm64 build VM boots from, as Ubuntu's qemu-efi-aarch64 installs it
 ARM64_FIRMWARE=/usr/share/AAVMF/AAVMF_CODE.fd
 # The processor the arm64 build VM emulates, a named model with 48-bit physical addresses, which that firmware maps
@@ -120,18 +123,13 @@ cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
 # Boot the build VM from its disk with a network until it powers itself off, its console and the port that carries the
 # provisioning's output and the seal's mark each in a log of the build. The network card goes without a boot ROM, as
 # the firmware boots the disk and the guest's kernel drives the card.
-timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m "${O3S_BUILD_MEMORY:-8G}" \
+timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m "${BUILD_MEMORY}" \
 	-display none -serial "file:${work}/console.log" \
 	-chardev "file,id=build,path=${work}/build.log" -device virtio-serial -device virtserialport,chardev=build,name=o3s.build \
 	-drive "file=${work}/${name},format=raw,if=virtio,discard=unmap" \
 	-drive "file=${work}/seed.img,format=raw,if=virtio,readonly=on" \
 	-drive "file=${work}/payload.img,format=raw,if=virtio,readonly=on" \
 	-netdev user,id=net0 -device virtio-net-pci,netdev=net0,romfile= || true
-# MEASURE: report the guest's memory samples and their peaks
-mkdir -p "${out}"
-grep '^o3s-mem' "${work}/build.log" > "${out}/guest-mem.log" || true
-awk '{for(i=2;i<=NF;i++){split($i,kv,"=");if(kv[2]+0>p[kv[1]])p[kv[1]]=kv[2]+0}} END{for(k in p)print "guest peak " k "=" p[k] " MiB"}' "${out}/guest-mem.log" || true
-grep -i 'out of memory\|oom' "${work}/console.log" | tail -n 5 || true
 # Require the seal's mark, written once provisioning completes, and show the console and the provisioning's output to
 # explain a build that stops early
 if ! grep -q 'o3s-image: sealed' "${work}/build.log"; then
