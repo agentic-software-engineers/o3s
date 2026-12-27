@@ -160,7 +160,8 @@ func serve(ctx context.Context, sockets string, proxyAddrs, dnsAddrs []string, t
 	if err != nil {
 		return err
 	}
-	wg.Go(func() { _ = cagebridge.Transparent(ctx, tl, proxySock, cagebridge.OriginalPort) })
+	refused := func(err error) { fmt.Fprintln(errOut, "o3s-bridge:", err) }
+	wg.Go(func() { _ = cagebridge.Transparent(ctx, tl, proxySock, cagebridge.OriginalPort, refused) })
 	// Listen on each DNS address in turn, over UDP and TCP
 	for _, addr := range dnsAddrs {
 		pc, err := lc.ListenPacket(ctx, "udp", addr)

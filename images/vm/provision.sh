@@ -13,7 +13,7 @@
 #        to seal.sh through o3s-seal.service, which runs it once cloud-init finishes.
 #
 # SEE ALSO
-#        build.sh, seal.sh, o3s-seal.service, rootfs, internal/vm/versions.env
+#        build.sh, fetch.sh, seal.sh, o3s-seal.service, rootfs, internal/vm/versions.env
 
 set -eu
 
@@ -22,6 +22,8 @@ export DEBIAN_FRONTEND=noninteractive
 
 # The pinned releases the image builds from
 . "${payload}/versions.env"
+# The one download function, which retries a transient failure
+. "${payload}/fetch.sh"
 
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
@@ -36,14 +38,14 @@ ln -sf /home/ubuntu/.local/bin/o3s /usr/local/bin/o3s
 grep -v '^#' "${payload}/trust.env" >> /etc/environment
 
 # Install the pinned container engine through its pinned installer, checked against its checksum
-curl -fsSLo /tmp/install-docker.sh "${DOCKER_INSTALL_URL}"
+fetch "${DOCKER_INSTALL_URL}" /tmp/install-docker.sh
 echo "${DOCKER_INSTALL_SHA256}  /tmp/install-docker.sh" | sha256sum -c
 sh /tmp/install-docker.sh --version "${DOCKER_VERSION}"
 
 # Install the pinned Sysbox runtime, checked against its checksum, which runs the cage in a user namespace of its own
 apparmor_parser -r /etc/apparmor.d/fusermount3
 deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
-(cd /tmp && curl -fsSLO "https://github.com/nestybox/sysbox/releases/download/v${SYSBOX_VERSION}/${deb}" &&
+(cd /tmp && fetch "https://github.com/nestybox/sysbox/releases/download/v${SYSBOX_VERSION}/${deb}" "${deb}" &&
 	printf '%s  %s\n' "${SYSBOX_AMD64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_amd64.deb" \
 		"${SYSBOX_ARM64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_arm64.deb" | sha256sum -c --ignore-missing)
 apt-get install -y -q "/tmp/${deb}"

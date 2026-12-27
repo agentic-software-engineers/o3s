@@ -20,6 +20,10 @@ const (
 	Misdirected = "misdirected"
 	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
 	Sealed = "sealed"
+	// UnreadableExchange turns away an answer that buys tokens with a secret, which the proxy cannot keep the tokens of.
+	UnreadableExchange = "exchange.unreadable"
+	// TokenOffEndpoint turns away an answer that hands back a token off its binding's token endpoint.
+	TokenOffEndpoint = "exchange.offendpoint"
 	// UnknownStandIn turns away a stand-in in an auth header that no grant of the home issued.
 	UnknownStandIn = "standin.unknown"
 	// EndedStandIn turns away a stand-in of a sign-in whose grant ended.
@@ -27,6 +31,9 @@ const (
 	// UnboundStandIn turns away a stand-in of a sign-in the host binds none of.
 	UnboundStandIn = "standin.unbound"
 )
+
+// Unreachable names, where a refusal names its verdict, an ask the allowlist let through whose host stayed out of reach.
+const Unreachable = "unreachable"
 
 // Passthrough is the mode of a sign-in whose real tokens reach the cage.
 const Passthrough = "passthrough"
@@ -64,6 +71,15 @@ func Unreached(entry string) Verdict {
 // Denied is the verdict of a rule that turns an ask away.
 func Denied(rule string) Verdict {
 	return Verdict{Rule: rule}
+}
+
+// Name is how a refusal names the verdict: the rule that turned the ask away, or Unreachable for a host out of reach.
+func (v Verdict) Name() string {
+	// Name a host out of reach apart from the entry that let it through
+	if v.Unreached {
+		return Unreachable
+	}
+	return v.Rule
 }
 
 // Injection names the secret the proxy swapped into a request and the sites it went to.
