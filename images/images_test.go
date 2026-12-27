@@ -8,12 +8,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // root is the repository's root, the context every image builds from.
 const root = ".."
 
-// workflow is the workflow that builds and boots the images on a pull request that changes what they hold.
+// workflow is the workflow that builds and boots the images on a pull request and on main when a change touches what
+// they hold.
 const workflow = "../.github/workflows/vm-image.yaml"
 
 // image is one Dockerfile that builds Go commands, with what its build stage copies.
@@ -148,29 +151,37 @@ func sources(t *testing.T, commands []string) []string {
 	return slices.Compact(found)
 }
 
-// pathsFilter hands back the paths whose changes start the workflow on a pull request.
-func pathsFilter(t *testing.T) []string {
+// trigger is one event that starts the workflow, with the paths a change must touch to start it.
+type trigger struct {
+	Paths []string `yaml:"paths"`
+}
+
+// pathsFilter hands back the paths whose changes start the workflow on the event, as YAML reads them with every alias
+// resolved.
+func pathsFilter(t *testing.T, event string) []string {
 	t.Helper()
 	data, err := os.ReadFile(workflow)
 	// Stop when the workflow stays unread
 	if err != nil {
 		t.Fatalf("Setup: read %s = %v", workflow, err)
 	}
-	_, rest, _ := strings.Cut(string(data), "\n  pull_request:\n")
-	_, rest, found := strings.Cut(rest, "    paths:\n")
-	// Stop when the workflow names no paths filter
-	if !found {
-		t.Fatalf("Setup: %s holds no pull_request paths filter", workflow)
+	var doc struct {
+		On map[string]yaml.Node `yaml:"on"`
 	}
-	var paths []string
-	// Take each entry of the list, which ends at the first line of another key
-	for line := range strings.Lines(rest) {
-		entry, ok := strings.CutPrefix(strings.TrimSpace(line), "- ")
-		// Close the list at the first line that is no entry
-		if !ok {
-			break
-		}
-		paths = append(paths, strings.Trim(entry, `'"`))
+	// Stop when the workflow holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", workflow, err)
+	}
+	node := doc.On[event]
+	var on trigger
+	// Stop when the event's settings hold no trigger
+	if err := node.Decode(&on); err != nil {
+		t.Fatalf("Setup: decode %s's %s trigger = %v", workflow, event, err)
+	}
+	paths := on.Paths
+	// Stop when the event names no paths filter
+	if len(paths) == 0 {
+		t.Fatalf("Setup: %s holds no %s paths filter", workflow, event)
 	}
 	return paths
 }
@@ -210,27 +221,31 @@ func TestImagesCopyEveryPackageTheirCommandsImport(t *testing.T) {
 	}
 }
 
-// The VM image workflow runs on every change to the images it builds or to a package their commands import.
+// The VM image workflow runs on every change to the images it builds or to a package their commands import, on a pull
+// request and on main.
 func TestTheVMImageWorkflowRunsOnEverySourceOfItsImages(t *testing.T) {
 	images := goImages(t)
-	paths := pathsFilter(t)
 
-	var missing []string
-	// Hold the filter to each image's definition and the sources its commands read
-	for _, img := range images {
-		// Flag each source the filter leaves out
-		for _, src := range append([]string{img.dir}, sources(t, img.commands)...) {
-			// Name the source a change to which starts no run
-			if !covered(src, paths) {
-				missing = append(missing, src)
+	// Hold the filter of each event that starts the workflow
+	for _, event := range []string{"pull_request", "push"} {
+		paths := pathsFilter(t, event)
+		var missing []string
+		// Hold the filter to each image's definition and the sources its commands read
+		for _, img := range images {
+			// Flag each source the filter leaves out
+			for _, src := range append([]string{img.dir}, sources(t, img.commands)...) {
+				// Name the source a change to which starts no run
+				if !covered(src, paths) {
+					missing = append(missing, src)
+				}
 			}
 		}
-	}
 
-	// Require every source in the filter, each named once
-	if len(missing) > 0 {
-		slices.Sort(missing)
-		t.Errorf("%s paths filter misses %v, want an entry for each", workflow, slices.Compact(missing))
+		// Require every source in the filter, each named once
+		if len(missing) > 0 {
+			slices.Sort(missing)
+			t.Errorf("%s %s paths filter misses %v, want an entry for each", workflow, event, slices.Compact(missing))
+		}
 	}
 }
 
