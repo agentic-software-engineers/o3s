@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -28,7 +29,14 @@ const (
 	idFile    = "vz.id"
 	stdoutLog = "vz.stdout.log"
 	stderrLog = "vz.stderr.log"
+	// trailLog notes each step of the VM's life, every start of the VM in turn, each line with its time.
+	trailLog = "vz.trail.log"
+	// lastSerialLog keeps the console of the VM's boot before the current one.
+	lastSerialLog = "serial.last.log"
 )
+
+// trailFlags stamp each line of the trail with its time in UTC, to the microsecond.
+const trailFlags = log.LUTC | log.Ldate | log.Ltime | log.Lmicroseconds
 
 // runCommand is the o3s command that runs a VM in its own process.
 const runCommand = "vz-run"
@@ -309,41 +317,79 @@ type vzVM interface {
 }
 
 // RunVZ runs the VM in a folder in Apple's Virtualization framework in this process until it stops, serving the VM's
-// vsock device on the folder's sockets and logging to log. Once the context ends, it asks the guest to power off and
-// stops the VM through the framework where the guest is still up at the grace's end.
-func RunVZ(ctx context.Context, dir string, log io.Writer) error {
+// vsock device on the folder's sockets and noting each step of the VM's life on the folder's trail. The last boot's
+// console stays beside the new one. Once the context ends, it asks the guest to power off and stops the VM through the
+// framework where the guest is still up at the grace's end.
+func RunVZ(ctx context.Context, dir string) error {
+	f, err := openTrail(dir)
+	// Hand back a trail that fails to open
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	trail := log.New(f, "", trailFlags)
 	m, err := readMachine(dir)
 	// Hand back a machine that fails to read
 	if err != nil {
+		trail.Printf("read the machine: %v", err)
 		return err
 	}
-	vm, err := boot(newVZSpec(dir, m))
+	// Note a last console that stays in place, which the new boot then writes over
+	if err := keepLastConsole(dir); err != nil {
+		trail.Printf("keep the last boot's console: %v", err)
+	}
+	trail.Printf("boot with %d processors and %d MiB of memory", m.CPUs, m.Memory>>20)
+	vm, err := boot(newVZSpec(dir, m), trail)
 	// Hand back a VM that fails to boot
 	if err != nil {
+		trail.Printf("boot: %v", err)
 		return err
 	}
-	return runVZ(ctx, vm, filepath.Join(dir, vsockSocket), defaultGrace, log)
+	return runVZ(ctx, vm, filepath.Join(dir, vsockSocket), defaultGrace, trail)
+}
+
+// openTrail opens the trail of the VM's process in a folder to add to it, so it carries every start of the VM in turn.
+func openTrail(dir string) (*os.File, error) {
+	return os.OpenFile(filepath.Join(dir, trailLog), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+}
+
+// keepLastConsole moves the console of the VM's last boot aside under its own name, so the new boot's console starts
+// a log of its own while the last one stays readable. A VM's first boot has none to keep.
+func keepLastConsole(dir string) error {
+	err := os.Rename(filepath.Join(dir, serialLog), filepath.Join(dir, lastSerialLog))
+	// Go on where the VM has yet to boot
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // runVZ serves a running VM's vsock device beside a socket and keeps sending the guest the host's wall clock, as the
 // framework offers the guest no clock of its own, until the VM stops. Every connection into the guest waits for the
 // guest's word that it is up, so each one meets a guest whose vsock device is live. Once the context ends, it asks the
-// guest to power off, logging a request the guest is yet to take, and stops the VM through the framework at the
-// grace's end, as vfkit does.
-func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log io.Writer) error {
+// guest to power off, noting a request the guest is yet to take, and stops the VM through the framework at the grace's
+// end, as vfkit does. The trail notes the guest's word, the request, a forced stop and the VM's end.
+func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, trail *log.Logger) error {
 	serving, stopServing := context.WithCancel(context.Background())
-	kept := make(chan struct{})
+	var kept sync.WaitGroup
 	defer func() {
 		stopServing()
-		<-kept
+		kept.Wait()
 	}()
 	served := make(chan error, 1)
 	up := &hearing{Device: vm, port: relay.ReadyPort, heard: make(chan struct{})}
 	go func() { served <- relay.VsockHost{Socket: socket}.Serve(serving, up) }()
-	go func() {
-		defer close(kept)
+	kept.Go(func() {
 		clock.Keep(serving, clock.Wall{}, func(ctx context.Context) (net.Conn, error) { return up.Connect(ctx, GuestClockPort) })
-	}()
+	})
+	kept.Go(func() {
+		// Note the guest's word once it arrives while the VM runs
+		select {
+		case <-up.heard:
+			trail.Print("the guest says it is up")
+		case <-serving.Done():
+		}
+	})
 	asked := ctx.Done()
 	var forced <-chan time.Time
 	// Serve the VM until it stops, asking the guest to power off once the context ends and stopping it at the grace's end
@@ -353,21 +399,32 @@ func runVZ(ctx context.Context, vm vzVM, socket string, grace time.Duration, log
 		case <-asked:
 			asked = nil
 			forced = time.After(grace)
-			// Log a request the guest is yet to take, which the grace's end then settles
+			trail.Print("ask the guest to power off")
+			// Note a request the guest is yet to take, which the grace's end then settles
 			if err := vm.RequestStop(); err != nil {
-				_, _ = fmt.Fprintf(log, "ask the guest to power off: %v\n", err)
+				trail.Printf("ask the guest to power off: %v", err)
 			}
 		case <-forced:
 			forced = nil
+			trail.Print("stop the VM at the grace's end")
 			// Hand back a VM the framework fails to stop
 			if err := vm.Stop(); err != nil {
+				trail.Printf("stop the VM: %v", err)
 				return fmt.Errorf("stop the VM: %w", err)
 			}
 		case err := <-served:
+			trail.Printf("serve the VM's vsock device: %v", err)
 			return fmt.Errorf("serve the VM's vsock device: %w", err)
 		case err := <-vm.Stopped():
 			stopServing()
-			return errors.Join(err, <-served)
+			err = errors.Join(err, <-served)
+			// Note the VM's end in the framework's words where it failed
+			if err != nil {
+				trail.Printf("the VM stopped: %v", err)
+				return err
+			}
+			trail.Print("the VM stopped")
+			return nil
 		}
 	}
 }
