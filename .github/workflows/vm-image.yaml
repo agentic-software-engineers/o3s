@@ -90,9 +90,7 @@ jobs:
         run: images/vm/check-seal.sh
 
   image-amd64:
-    # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot, on the project's own
-    # runners, and by default on GitHub's for a pull request from a fork, whose run a maintainer approves after reading
-    # its workflow changes, since that run follows the fork's own copy of this file
+    # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
@@ -101,7 +99,7 @@ jobs:
       arch: amd64
       kvm: true
       qemu: qemu-system-x86
-      runner: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+      runner: ubuntu-26.04
       timeout: 60
 
   image-arm64:

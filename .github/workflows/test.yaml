@@ -369,7 +369,10 @@ jobs:
           done
 
   go-test:
-    runs-on: ubuntu-latest
+    # run on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a pull
+    # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
+    # the fork's own copy of this file
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
     steps:
       # check out the code the tests cover
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -412,7 +415,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        runner:
+          - ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+          - ubuntu-24.04-arm
+    # build amd64 on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a
+    # pull request from a fork, whose run a maintainer approves after reading its workflow changes, since that run
+    # follows the fork's own copy of this file
     runs-on: ${{ matrix.runner }}
     steps:
       # check out the repo so the build has the Dockerfile and the bridge's source
@@ -597,7 +605,10 @@ jobs:
       needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
       || contains(github.event.pull_request.labels.*.name, 'verify:cli'))
-    runs-on: ubuntu-latest
+    # run on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a pull
+    # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
+    # the fork's own copy of this file
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
     steps:
@@ -676,9 +687,7 @@ jobs:
           retention-days: 30
 
   vm-image:
-    # build the home's VM image from this commit, which the VM suites boot, on the project's own runners, and by default
-    # on GitHub's for a pull request from a fork, whose run a maintainer approves after reading its workflow changes,
-    # since that run follows the fork's own copy of this file
+    # build the home's VM image from this commit, which the VM suites boot
     # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
     needs: [ready]
     if: >-
@@ -690,7 +699,7 @@ jobs:
       arch: amd64
       kvm: true
       qemu: qemu-system-x86
-      runner: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+      runner: ubuntu-26.04
       timeout: 60
 
   unix:
