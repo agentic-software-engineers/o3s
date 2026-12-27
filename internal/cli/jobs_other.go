@@ -2,12 +2,9 @@
 
 package cli
 
-import (
-	"github.com/agentic-software-engineers/o3s/internal/homes"
-	"github.com/agentic-software-engineers/o3s/internal/job"
-)
+import "github.com/agentic-software-engineers/o3s/internal/job"
 
-// jobsOn is the Docker a home's host jobs run on. Every home on this system runs in a VM, which runs no host jobs yet.
-func jobsOn(homes.Record) job.Transport {
+// machineJobs is the Docker of this machine for a home on the machine, which this system leaves to each home's VM.
+func machineJobs() job.Transport {
 	return nil
 }
