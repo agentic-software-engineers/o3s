@@ -48,17 +48,23 @@ func Write(w io.Writer, home, cert string) error {
 		return err
 	}
 	defer root.Close()
+	return write(w, root.FS(), crt)
+}
+
+// write writes the view of a home's files as the file system holds them now, beside the certificate. The home's
+// writers keep changing it while the view walks it, so an entry that went away between its folder's listing and its
+// read stays out of the view, and the watch pushes the home again once the change settles.
+func write(w io.Writer, files fs.FS, crt []byte) error {
 	tw := tar.NewWriter(w)
-	files := root.FS()
-	err = fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
 		// Hand back a folder that fails to read
 		if err != nil {
-			return err
+			return present(err)
 		}
 		info, err := d.Info()
 		// Hand back an entry that fails to describe itself
 		if err != nil {
-			return err
+			return present(err)
 		}
 		entry := path.Join(homeEntry, name)
 		// Carry folders and regular files, and pass over the host's own values, links and special files
@@ -71,7 +77,7 @@ func Write(w io.Writer, home, cert string) error {
 		data, err := fs.ReadFile(files, name)
 		// Hand back a file that fails to read
 		if err != nil {
-			return err
+			return present(err)
 		}
 		return add(tw, entry, data, info.Mode().Perm())
 	})
@@ -84,6 +90,16 @@ func Write(w io.Writer, home, cert string) error {
 		return err
 	}
 	return tw.Close()
+}
+
+// present hands back an error of an entry the home still holds, and none for an entry that went away, which the walk
+// then passes over.
+func present(err error) error {
+	// Pass over an entry that went away
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // add writes a regular file into the archive.

@@ -17,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // file is a file of a tree as a test compares it: its content and its permissions.
@@ -149,6 +150,65 @@ func TestWriteCarriesTheHomeWithoutItsValuesOrLinks(t *testing.T) {
 	// Require the home's folders and files and the certificate alone
 	if diff := cmp.Diff(want, names); diff != "" {
 		t.Errorf("the view's entries (-want +got):\n%s", diff)
+	}
+}
+
+// vanishing is a home whose file of the name given goes away once its folder lists it, as a writer's temporary file
+// does when the writer renames it into place.
+type vanishing struct {
+	fs.FS
+	gone string
+}
+
+// Open opens a file of the home, and finds the vanishing file gone.
+func (v vanishing) Open(name string) (fs.File, error) {
+	// Report the vanishing file as gone
+	if name == v.gone {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return v.FS.Open(name)
+}
+
+// A view passes over a file that goes away between its folder's listing and its read, and carries the rest of the home.
+func TestWriteCarriesTheHomePastAFileThatGoesAway(t *testing.T) {
+	home, _ := aHostHome(t)
+	temp := "." + secrets.FilledFile + ".1"
+	write(t, home, map[string]file{temp: {fixture.Secret + "=" + fixture.SecretMarker + "\n", 0o644}})
+	var buf bytes.Buffer
+
+	err := homeview.WriteFiles(&buf, vanishing{FS: os.DirFS(home), gone: temp}, []byte(fixture.Message))
+
+	// Stop when the view fails to write
+	if err != nil {
+		t.Fatalf("WriteFiles() = %v, want the view without the file that went away", err)
+	}
+	want := []string{
+		"o3s", "o3s/.devcontainer", "o3s/.devcontainer/cage", "o3s/.devcontainer/cage/start.sh",
+		"o3s/.devcontainer/devcontainer.json", "o3s/o3s.code-workspace", "o3s/o3s.json", "o3s/secrets.filled", "ca.crt",
+	}
+	// Require the home's folders and files apart from the one that went away, and the certificate
+	if diff := cmp.Diff(want, names(t, buf.Bytes())); diff != "" {
+		t.Errorf("the view's entries (-want +got):\n%s", diff)
+	}
+}
+
+// names reads the name of every entry of a view.
+func names(t *testing.T, view []byte) []string {
+	t.Helper()
+	var out []string
+	r := tar.NewReader(bytes.NewReader(view))
+	// Read every entry's name up to the archive's end
+	for {
+		h, err := r.Next()
+		// End at the archive's end
+		if errors.Is(err, io.EOF) {
+			return out
+		}
+		// Stop when the archive fails to read
+		if err != nil {
+			t.Fatalf("read the view: %v", err)
+		}
+		out = append(out, h.Name)
 	}
 }
 
