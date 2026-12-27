@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/agentic-software-engineers/o3s/internal/grants"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -84,6 +85,10 @@ func (p Place) Log() string { return filepath.Join(p.State, "host.log") }
 // Grants is the file that holds the real tokens of the home's sign-ins, in the home's state folder, which the cage
 // never mounts.
 func (p Place) Grants() string { return filepath.Join(p.State, grants.File) }
+
+// MarkerKey is the file that holds the key each secret's marker derives from, in the home's state folder, which the cage
+// never mounts.
+func (p Place) MarkerKey() string { return filepath.Join(p.State, host.MarkerKeyFile) }
 
 // Audit is the file that holds every decision as an OCSF event, one to a line, while the home's settings ask for it.
 func (p Place) Audit() string { return filepath.Join(p.State, "audit.jsonl") }

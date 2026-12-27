@@ -67,6 +67,9 @@ var scpLike = regexp.MustCompile(`^([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(.+)$`)
 // segment matches one folder of a project's path.
 var segment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
+// label matches one dot-separated label of a host's name, the shape a host takes in an https:// address.
+var label = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+
 // Parse reads a repository given as a URL, in git's short SSH form, or as host/owner/name or owner/name on the default host, the short forms cloned over SSH.
 func Parse(arg string) (Repository, error) {
 	r, err := parse(arg)
@@ -130,6 +133,13 @@ func fromPath(host string, port int, p, cloneURL string, ssh bool) (Repository, 
 	// Turn away a path that lacks an owner
 	if len(parts) < 3 {
 		return Repository{}, errors.New("want a host, an owner and a name")
+	}
+	// Require a host of dot-separated labels, each with a character or more
+	for l := range strings.SplitSeq(host, ".") {
+		// Name the host whose label breaks the shape
+		if !label.MatchString(l) {
+			return Repository{}, fmt.Errorf("host %q, want dot-separated labels of letters, digits and dashes", host)
+		}
 	}
 	// Turn away any part that fails to make a folder of its own in the projects volume
 	for _, part := range parts {
