@@ -21,8 +21,10 @@ on:
       - internal/fakeip/**
       - internal/fetch/**
       - internal/home/**
+      - internal/jobcall/**
       - internal/paths/**
       - internal/project/**
+      - internal/proxyname/**
       - internal/refusal/**
       - internal/relay/**
       - internal/release/**

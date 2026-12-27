@@ -25,6 +25,6 @@ stderr 'unknown command "nosuch" for "o3s approval"'
 -- o3s.json --
 {"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
 -- want.txt --
-ID  KIND    OPENS                          FOR         STATE
-1   window  work to remote.example         1 hour      pending
-2   job     apply-example at 0123456789ab  10 minutes  pending
+ID  KIND    OPENS                               FOR         STATE
+1   window  work to remote.example              1 hour      pending
+2   job     apply-example plan at 0123456789ab  10 minutes  pending

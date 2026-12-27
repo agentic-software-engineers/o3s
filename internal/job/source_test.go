@@ -43,7 +43,7 @@ func copiesOf(dir string) string {
 // commit.
 func sourceOf(t *testing.T, dir, commit string) job.Source {
 	t.Helper()
-	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}}, fromMain, copiesOf(dir), nil, "")
+	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}}, fromMain, copiesOf(dir), nil, commit)
 	// Stop when the source stays unmade
 	if err != nil {
 		t.Fatalf("Setup: NewSource = %v", err)
@@ -56,7 +56,7 @@ func TestNewSourceTakesTheProjectFromThePolicy(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
 	var asked string
 
-	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}, asked: &asked}, fromMain, copiesOf(dir), nil, "")
+	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}, asked: &asked}, fromMain, copiesOf(dir), nil, commit)
 
 	// Require the project's copy and origin
 	if err != nil || src.Repo() != dir || asked != fixture.ProjectOrigin {
@@ -64,15 +64,27 @@ func TestNewSourceTakesTheProjectFromThePolicy(t *testing.T) {
 	}
 }
 
-// A job from main runs origin's main, whatever head the cage names.
+// A job from main runs origin's main, at the head the cage names.
 func TestNewSourceTakesOriginsMainForAJobFromMain(t *testing.T) {
 	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
 
-	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}}, fromMain, copiesOf(dir), nil, fixture.Commit)
+	src, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}}, fromMain, copiesOf(dir), nil, commit)
 
 	// Require origin's main in the copy
 	if err != nil || src.Commit() != commit || src.Repo() != dir {
 		t.Errorf("NewSource = %s in %s, %v, want %s in %s", src.Commit(), src.Repo(), err, commit, dir)
+	}
+}
+
+// A job from main runs from a checkout at the head of origin's main alone, so the user approves the commit it runs.
+func TestNewSourceTurnsAwayACheckoutOffOriginsMain(t *testing.T) {
+	dir, commit := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
+
+	_, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: commit}}, fromMain, copiesOf(dir), nil, fixture.OtherCommit)
+
+	// Require the checkout turned away by its commit
+	if !errors.Is(err, job.ErrNotMain) {
+		t.Errorf("NewSource = %v, want %v", err, job.ErrNotMain)
 	}
 }
 
@@ -92,7 +104,7 @@ func TestNewSourceTurnsAwayABundlesMainOriginLacks(t *testing.T) {
 func TestNewSourceTurnsAwayACommitTheCopyLacks(t *testing.T) {
 	dir, _ := commitFiles(t, map[string]string{fixture.LockFile: fixture.Job})
 
-	_, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: fixture.Commit}}, fromMain, copiesOf(dir), nil, "")
+	_, err := job.NewSource(t.Context(), pushed{refs: map[string]string{fixture.Branch: fixture.Commit}}, fromMain, copiesOf(dir), nil, fixture.Commit)
 
 	// Require a failure that names the commit
 	if err == nil || !errors.Is(err, job.ErrNotInCopy) {

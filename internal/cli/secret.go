@@ -51,6 +51,14 @@ func newSecretAdd() *cobra.Command {
 					return fmt.Errorf("%w: %s is a sign-in, which holds no value, as the host keeps its tokens", ErrUsage, name)
 				}
 			}
+			// Encrypt the value into the SOPS file the user names
+			if target.file != "" {
+				return addSOPS(cmd, name, target)
+			}
+			// Turn away a project or key without the file they belong to
+			if target.project != "" || target.key != "" {
+				return fmt.Errorf("%w: --project and --key go with --sops", ErrUsage)
+			}
 			in := cmd.InOrStdin()
 			// Turn away a value typed at a terminal, so it stays out of the screen and the history
 			if isTerminal(in) {

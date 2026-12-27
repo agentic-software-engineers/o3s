@@ -355,6 +355,12 @@ const (
 	Job = "apply-example"
 	// PlanHash is the hash of the plan a job applies.
 	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	// JobRunID names one run of a host job across its phases.
+	JobRunID = "5555555555555555"
+	// PullRef is the ref a remote serves the head of a pull request under.
+	PullRef = "refs/pull/7/head"
+	// MainRef is the ref a remote serves its main branch under.
+	MainRef = "refs/heads/main"
 )
 
 // What a host job runs with.
@@ -387,6 +393,8 @@ const (
 	JobMemory = "1GiB"
 	// JobPIDs is how many processes a job may hold at once.
 	JobPIDs = 256
+	// BundleBound is the most bytes of bundle a call takes.
+	BundleBound = 1048576
 	// AgeKey is a key on the host a job decrypts with, by its name.
 	AgeKey = "example-age"
 	// KeyKind is the kind of AgeKey.
@@ -521,6 +529,8 @@ const (
 	DevBuild = "1.0.0-SNAPSHOT-abc1234"
 	// Commit is a full commit ID other than the one a checkout holds.
 	Commit = "0123456789abcdef0123456789abcdef01234567"
+	// OtherCommit is a second full commit ID, apart from Commit.
+	OtherCommit = "89abcdef0123456789abcdef0123456789abcdef"
 	// CageDigest is the digest the cage image is pinned at.
 	CageDigest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	// CageVersion is the version the cage image is pinned at, the moment of its commit.
@@ -769,6 +779,9 @@ func Env() map[string]string {
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
 		"PLAN_HASH":                  PlanHash,
+		"JOB_RUN_ID":                 JobRunID,
+		"PULL_REF":                   PullRef,
+		"MAIN_REF":                   MainRef,
 		"OTHER_JOB":                  OtherJob,
 		"INIT_STEP":                  InitStep,
 		"PLAN_STEP":                  PlanStep,
@@ -782,6 +795,7 @@ func Env() map[string]string {
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
 		"JOB_PIDS":                   strconv.Itoa(JobPIDs),
+		"BUNDLE_BOUND":               strconv.Itoa(BundleBound),
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
@@ -834,6 +848,7 @@ func Env() map[string]string {
 		"FURTHER_CANDIDATE":          FurtherCandidate,
 		"DEV_BUILD":                  DevBuild,
 		"COMMIT":                     Commit,
+		"OTHER_COMMIT":               OtherCommit,
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,

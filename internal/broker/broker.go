@@ -68,15 +68,16 @@ func New(c config.Config, markers map[string]string, now time.Time) Broker {
 	return Broker{open: open, markers: markers}
 }
 
-// FromEnv hands back a broker for the home's allowlist and the markers of its secrets as the cage's variables name
-// them, now. A list that is yet to exist names no marker.
+// FromEnv hands back a broker for the home's allowlist and the markers of its secrets where the cage's variables place
+// them, now.
 func FromEnv() (Broker, error) {
-	path := ConfigFile
-	// Read the allowlist where the variable points
-	if p := os.Getenv(ConfigVariable); p != "" {
-		path = p
-	}
-	data, err := os.ReadFile(path) //nolint:gosec // the cage names its own allowlist
+	return Load(cmp.Or(os.Getenv(ConfigVariable), ConfigFile), cmp.Or(os.Getenv(FilledVariable), FilledFile), time.Now())
+}
+
+// Load hands back a broker for the allowlist at one path and the markers of the list of filled secrets at the other, at
+// a moment. A list that is yet to exist names no marker, so the cage and the host answer by the same rules.
+func Load(configPath, filledPath string, now time.Time) (Broker, error) {
+	data, err := os.ReadFile(configPath) //nolint:gosec // the caller names its own home's allowlist
 	// Hand back an allowlist that fails to read
 	if err != nil {
 		return Broker{}, err
@@ -86,12 +87,12 @@ func FromEnv() (Broker, error) {
 	if err != nil {
 		return Broker{}, err
 	}
-	markers, err := secrets.ReadFilled(cmp.Or(os.Getenv(FilledVariable), FilledFile))
+	markers, err := secrets.ReadFilled(filledPath)
 	// Hand back a list that exists and fails to read
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Broker{}, err
 	}
-	return New(c, markers, time.Now()), nil
+	return New(c, markers, now), nil
 }
 
 // Hands reports whether a helper hands out a marker for a host on a port: the entry that lets the host through holds
@@ -99,6 +100,13 @@ func FromEnv() (Broker, error) {
 func (b Broker) Hands(helper, host string, port int) bool {
 	_, ok := b.answer(helper, host, port)
 	return ok
+}
+
+// GitCredential names what git's helper answers for a host over HTTPS: the username and the marker of the binding's
+// secret. It reports whether the helper hands out a marker there.
+func (b Broker) GitCredential(host string) (string, string, bool) {
+	c, ok := b.answer(Git, host, impliedPort("https"))
+	return c.username, c.marker, ok
 }
 
 // credential is what a helper answers with for a host: the username and the marker of the binding's secret.
