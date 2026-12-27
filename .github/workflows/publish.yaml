@@ -45,16 +45,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names, free of any cache another workflow could have written
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      # lint with the toolchain and linter version the repository's lint action pins, free of any cache another
+      # workflow could have written
+      - uses: $/.github/actions/golangci-lint
         with:
-          go-version-file: go.mod
           cache: false
-
-      # lint and check formatting with the linter version the Test workflow pins
-      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
-        with:
-          version: v2.16.0
 
   publish:
     # push the tool images once macOS lints the release clean

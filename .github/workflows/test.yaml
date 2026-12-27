@@ -190,16 +190,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # lint and check formatting with the pinned linter version, which the macOS jobs share
-      - &golangci-lint
-        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
-        with:
-          version: v2.16.0
+      # lint with the toolchain and linter version the repository's lint action pins
+      - uses: $/.github/actions/golangci-lint
 
   golangci-lint-macos:
     # lint on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
@@ -217,13 +209,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # lint and check formatting with the linter step the other host systems run
-      - *golangci-lint
+      # lint with the toolchain and linter version the repository's lint action pins
+      - uses: $/.github/actions/golangci-lint
 
   golangci-lint-macos-release:
     # lint the release pull request on macOS with the steps of the macOS lint, as a job merge-checks holds it to
