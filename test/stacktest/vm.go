@@ -76,7 +76,7 @@ func aRelease(tb testing.TB) string {
 	for _, asset := range assets {
 		goos := strings.Split(asset, "-")[1]
 		// Stop when a build fails
-		if out, err := goBuild(tb, []string{"GOOS=" + goos, "GOARCH=" + runtime.GOARCH, "CGO_ENABLED=" + cgo(goos)}, "-o", filepath.Join(dir, asset), "./cmd/o3s"); err != nil {
+		if out, err := GoBuild(tb, []string{"GOOS=" + goos, "GOARCH=" + runtime.GOARCH, "CGO_ENABLED=" + cgo(goos)}, "-o", filepath.Join(dir, asset), "./cmd/o3s"); err != nil {
 			tb.Fatalf("Setup: build %s: %v\n%s", asset, err, out)
 		}
 		// Sign a macOS build with the entitlements of a release, the virtualization entitlement among them

@@ -17,6 +17,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
 // script is the installer under test.
@@ -100,10 +101,8 @@ func built(t *testing.T) map[string][]byte {
 	// Build every program
 	for _, b := range builds {
 		path := filepath.Join(dir, b.name)
-		cmd := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-ldflags="+b.ldflags, "-o", path, b.pkg)
-		cmd.Dir = repo
 		// Stop when a program fails to build
-		if out, err := cmd.CombinedOutput(); err != nil {
+		if out, err := stacktest.GoBuild(t, nil, "-ldflags="+b.ldflags, "-o", path, b.pkg); err != nil {
 			t.Fatalf("Setup: build %s: %v\n%s", b.pkg, err, out)
 		}
 		data, err := os.ReadFile(path)
@@ -121,10 +120,8 @@ func built(t *testing.T) map[string][]byte {
 func holding(t *testing.T) map[string][]byte {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "holder.exe")
-	cmd := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-o", path, "./test/installps1/testdata/holder")
-	cmd.Dir = repo
 	// Stop when the holder fails to build
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := stacktest.GoBuild(t, nil, "-o", path, "./test/installps1/testdata/holder"); err != nil {
 		t.Fatalf("Setup: build the holder: %v\n%s", err, out)
 	}
 	data, err := os.ReadFile(path)

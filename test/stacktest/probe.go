@@ -22,7 +22,7 @@ func AProbeIn(tb testing.TB, service string, caPEM []byte) {
 	dir := tb.TempDir()
 	bin := filepath.Join(dir, "probe")
 	// Stop when the probe fails to build
-	if out, err := goBuild(tb, []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "-trimpath", "-o", bin, "./test/stacktest/probe"); err != nil {
+	if out, err := GoBuild(tb, []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "-trimpath", "-o", bin, "./test/stacktest/probe"); err != nil {
 		tb.Fatalf("Setup: build the probe: %v\n%s", err, out)
 	}
 	ca := filepath.Join(dir, "ca.pem")
