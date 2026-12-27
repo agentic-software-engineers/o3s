@@ -13,13 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 8G}
-          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 3G}
-          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 2560M}
-          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 2G}
           - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 1536M}
-          - {arch: arm64, kvm: false, qemu: qemu-system-arm qemu-efi-aarch64, runner: ubuntu-26.04-arm, timeout: 180, memory: 8G}
-          - {arch: arm64, kvm: false, qemu: qemu-system-arm qemu-efi-aarch64, runner: ubuntu-26.04-arm, timeout: 180, memory: 2G}
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 1G}
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 768M}
     name: image (${{ matrix.arch }}, ${{ matrix.memory }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
