@@ -41,6 +41,8 @@ type Secret struct {
 	Paths []string
 	// Ports are the ports of its host a request that carries the secret may reach, every port where empty.
 	Ports []int
+	// Protocol is the protocol whose login carries the secret, HTTPS where it is empty.
+	Protocol string
 	// Exchange is the endpoint of the host whose answers hand back tokens the secret buys, none where empty.
 	Exchange config.Exchange
 	// Until is when the binding ends, zero for one that ends with its host.

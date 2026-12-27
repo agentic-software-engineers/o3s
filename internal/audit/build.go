@@ -18,6 +18,8 @@ const (
 	Inward = "inward"
 	// Misdirected turns away a request for another host inside the tunnel of a host with a secret.
 	Misdirected = "misdirected"
+	// Unpinned turns away a host with pins whose certificate shows a key its pins leave out.
+	Unpinned = "unpinned"
 	// Sealed turns away datagrams to a host with a secret, which the proxy places in its streams alone.
 	Sealed = "sealed"
 	// UnreadableExchange turns away an answer that buys tokens with a secret, which the proxy cannot keep the tokens of.

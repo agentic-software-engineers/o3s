@@ -245,6 +245,10 @@ const (
 	SecretMarker = "o3s-e42fae2cc5b39d4586c0df15cb670f7225d838d86ab0c35526b8bb6bcc3b0b4c"
 	// OtherSecretMarker is the marker the cage sends in place of OtherSecret under MarkerKey.
 	OtherSecretMarker = "o3s-e7730b230d34de609efedf56755a7096528abc22dff5385ba64ad6c4cb73a7ba"
+	// Pin is a host's key as a pin names it, the SHA-256 of its SubjectPublicKeyInfo in base64.
+	Pin = "sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+	// LoginProtocol is a protocol whose login a handler swaps a secret into.
+	LoginProtocol = "login"
 	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
@@ -730,6 +734,8 @@ func Env() map[string]string {
 		"MARKER_KEY":                 MarkerKey,
 		"SECRET_MARKER":              SecretMarker,
 		"OTHER_SECRET_MARKER":        OtherSecretMarker,
+		"PIN":                        Pin,
+		"LOGIN_PROTOCOL":             LoginProtocol,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_FINGERPRINT":          OtherFingerprint,
 		"OTHER_KEY":                  OtherKey,
