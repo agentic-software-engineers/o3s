@@ -128,6 +128,7 @@ timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m "${O3S_BUILD_MEMORY:-
 	-drive "file=${work}/payload.img,format=raw,if=virtio,readonly=on" \
 	-netdev user,id=net0 -device virtio-net-pci,netdev=net0,romfile= || true
 # MEASURE: report the guest's memory samples and their peaks
+mkdir -p "${out}"
 grep '^o3s-mem' "${work}/build.log" > "${out}/guest-mem.log" || true
 awk '{for(i=2;i<=NF;i++){split($i,kv,"=");if(kv[2]+0>p[kv[1]])p[kv[1]]=kv[2]+0}} END{for(k in p)print "guest peak " k "=" p[k] " MiB"}' "${out}/guest-mem.log" || true
 grep -i 'out of memory\|oom' "${work}/console.log" | tail -n 5 || true

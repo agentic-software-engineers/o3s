@@ -20,14 +20,13 @@ set -eu
 payload="$(cd "$(dirname "$0")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 
-# MEASURE: sample the guest's memory every two seconds, used excluding cache, total less available, and cache
+# MEASURE: sample the guest's memory every two seconds, used excluding cache, total less available, and cache, into a
+# log the seal reports
 while :; do
 	awk '/^MemTotal:/{t=$2}/^MemFree:/{f=$2}/^Buffers:/{b=$2}/^Cached:/{c=$2}/^SReclaimable:/{r=$2}/^MemAvailable:/{a=$2}/^Shmem:/{h=$2}
 		END{printf "o3s-mem used=%d notavail=%d cache=%d shmem=%d\n",(t-f-b-c-r)/1024,(t-a)/1024,(c+b+r)/1024,h/1024}' /proc/meminfo
 	sleep 2
-done &
-sampler=$!
-trap 'kill ${sampler}' EXIT
+done >> /run/o3s-mem.log 2>&1 &
 
 # The pinned releases the image builds from
 . "${payload}/versions.env"

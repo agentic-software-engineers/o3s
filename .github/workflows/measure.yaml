@@ -42,7 +42,7 @@ jobs:
             sleep 2
           done
           SH
-          nohup bash "${RUNNER_TEMP}/sample.sh" > "${RUNNER_TEMP}/host-mem.log" 2>&1 &
+          nohup bash "${RUNNER_TEMP}/sample.sh" >> "${RUNNER_TEMP}/host-mem.log" 2>&1 &
           free -m
           nproc
 

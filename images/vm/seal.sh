@@ -29,5 +29,7 @@ journalctl --vacuum-time=1s
 fstrim -av
 
 # Mark the build as sealed on the output build.sh reads, then power off
+# MEASURE: report the guest's memory samples
+cat /run/o3s-mem.log
 echo "o3s-image: sealed"
 systemctl poweroff
