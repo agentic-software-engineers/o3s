@@ -9,6 +9,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
@@ -18,10 +19,12 @@ func TestMain(m *testing.M) {
 		"o3s-bridge":         main,
 		broker.GitProgram:    main,
 		broker.DockerProgram: main,
+		jobcall.Program:      main,
 	})
 }
 
-// Every scenario in the scripts holds for the bridge and the credential helpers it answers as.
+// Every scenario in the scripts holds for the bridge, the credential helpers and the job command it answers as, beside
+// a host that serves a home's jobs.
 func TestScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{
 		Dir:                 "testdata/script",
@@ -34,7 +37,11 @@ func TestScripts(t *testing.T) {
 			env.Setenv(broker.ConfigVariable, filepath.Join(env.WorkDir, "o3s.json"))
 			filled := filepath.Join(env.WorkDir, secrets.FilledFile)
 			env.Setenv(broker.FilledVariable, filled)
-			return os.WriteFile(filled, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"+fixture.OtherSecret+"="+fixture.OtherSecretMarker+"\n"), 0o600)
+			// Hand back a filled file that stays unwritten
+			if err := os.WriteFile(filled, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"+fixture.OtherSecret+"="+fixture.OtherSecretMarker+"\n"), 0o600); err != nil {
+				return err
+			}
+			return hostJobs(env)
 		},
 	})
 }

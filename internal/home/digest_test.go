@@ -161,3 +161,30 @@ func TestRefreshBringsTheDigestsToATaggedHome(t *testing.T) {
 		t.Errorf("Refresh() = %v, want ~ compose.yaml", paths(changes))
 	}
 }
+
+// An image's ref is the one the stack names it by: the cage at its pin and every tool at the release with the digest
+// it built, and the latest of each for a build outside every release.
+func TestImageRefNamesEachImageAsTheStackDoes(t *testing.T) {
+	tests := []struct {
+		name, version, image, want string
+	}{
+		{"the cage of a release", fixture.Version, release.CageImage, release.CageImage + ":" + fixture.CageVersion + "@" + fixture.CageDigest},
+		{"a tool of a release", fixture.Version, release.BridgeImage, release.BridgeImage + ":" + fixture.Version + "@" + fixture.CageDigest},
+		{"the cage outside every release", fixture.DevBuild, release.CageImage, release.CageImage + ":latest"},
+		{"a tool outside every release", fixture.DevBuild, release.BridgeImage, release.BridgeImage + ":latest"},
+	}
+	// Name every image for every binary
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			aRelease(t, tt.version, map[string]string{release.BridgeImage: fixture.CageDigest})
+			aCage(t, fixture.CageVersion, fixture.CageDigest)
+
+			got := home.ImageRef(tt.image)
+
+			// Require the ref the stack names the image by
+			if got != tt.want {
+				t.Errorf("ImageRef(%s) = %q, want %q", tt.image, got, tt.want)
+			}
+		})
+	}
+}

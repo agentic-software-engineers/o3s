@@ -4,6 +4,7 @@ package host
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -31,6 +32,21 @@ func CAFile(dir string) string {
 // CertFile is the file in a folder that holds the proxy's CA cert alone, which the cage trusts.
 func CertFile(dir string) string {
 	return filepath.Join(dir, "ca.crt")
+}
+
+// LoadCA reads the proxy's CA, its key pair, from the file that holds its key and then its cert.
+func LoadCA(file string) (*tls.Certificate, error) {
+	data, err := os.ReadFile(file)
+	// Hand back a file that fails to read
+	if err != nil {
+		return nil, err
+	}
+	ca, err := tls.X509KeyPair(data, data)
+	// Hand back a key pair that fails to load
+	if err != nil {
+		return nil, err
+	}
+	return &ca, nil
 }
 
 // CA makes the proxy's CA in a folder once, keeps what the folder holds, and reports whether it made a new one.
