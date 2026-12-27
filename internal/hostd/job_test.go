@@ -52,3 +52,21 @@ func TestJobOptionsCarryTheHomesMarkerKeyAndAgeKeys(t *testing.T) {
 		t.Errorf("jobOptions = key %q, decrypter %#v, want %q and %#v", o.MarkerKey, o.Decrypter, fixture.MarkerKey, want)
 	}
 }
+
+// A home whose cage holds no list of filled secrets yet presents an origin nothing, as the cage's git does.
+func TestOriginCredentialOfAHomeWithoutAFilledListIsEmpty(t *testing.T) {
+	home := t.TempDir()
+	c := config.New()
+	c.Hosts = []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Helper: []string{broker.Git}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	// Stop on settings that fail to write
+	if err := c.Save(home); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got := originCredential(home)(fixture.Host)
+
+	// Require no credential
+	if got != nil {
+		t.Errorf("credential = %+v, want none", got)
+	}
+}

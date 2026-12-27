@@ -141,6 +141,26 @@ func TestGitAnswersABoundHostWithTheMarker(t *testing.T) {
 	}
 }
 
+// A home's allowlist without a list of filled secrets loads as a broker that hands out no marker, as the cage holds
+// none yet, and an allowlist that fails to read names the failure.
+func TestLoadReadsAMissingFilledListAsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, config.File)
+	data, _ := json.Marshal(home(bound(fixture.Host, broker.Git)))
+	// Stop on an allowlist that fails to write
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	b, err := broker.Load(path, filepath.Join(dir, fixture.AbsentName), fixture.Now)
+	_, missing := broker.Load(filepath.Join(dir, fixture.AbsentName), filepath.Join(dir, fixture.AbsentName), fixture.Now)
+
+	// Require a broker that hands out nothing, and the missing allowlist named
+	if err != nil || b.Hands(broker.Git, fixture.Host, fixture.Port) || !errors.Is(missing, os.ErrNotExist) {
+		t.Errorf("Load = %v, hands %t, missing allowlist %v, want a broker without markers and %v", err, b.Hands(broker.Git, fixture.Host, fixture.Port), missing, os.ErrNotExist)
+	}
+}
+
 // The host reads the credential git's helper answers for a host over HTTPS, and nothing for a host the helper serves
 // none of.
 func TestGitCredentialNamesWhatTheHelperAnswers(t *testing.T) {
