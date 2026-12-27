@@ -1,10 +1,10 @@
 name: VM image
 on:
   # build and boot the base image on a pull request that changes its definition or the code that runs it, once it is
-  # ready for review
+  # ready for review, and boot it on macOS once the pull request asks for the vm suite
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    paths: &paths
       - cmd/o3s-bridge/**
       - cmd/o3s-nri/**
       - go.mod
@@ -40,42 +40,72 @@ on:
       - vz.entitlements
       - .github/workflows/vm-image-build.yaml
       - .github/workflows/vm-image.yaml
+  # build and boot the image again on main after a change to it lands
+  push:
+    branches:
+      - main
+    paths: *paths
   workflow_dispatch:
+  # build and boot the image on main once a day, apart from the Test workflow's nightly run, so their macOS boots
+  # take turns on the Intel runners
+  schedule:
+    - cron: '0 2 * * *'
 
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push or its readiness for review supersedes it
+# stop a pull request's run once a newer push, a label asking for the vm suite or its readiness for review supersedes
+# it, and a push's run on main once a newer push lands, keep a run that another label starts apart, and give each
+# schedule and dispatch a group of its own per commit
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
+    || (github.event_name == 'push' && github.ref) || github.sha }}${{
+    github.event.action == 'labeled' && github.event.label.name != 'verify:all'
+    && github.event.label.name != 'verify:vm' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   ready:
-    # tell the long jobs whether to run, from a pull request's draft state as it stands when this job runs, since the
-    # event that started the run can still name a draft that is ready for review by now
+    # tell the long jobs and the macOS boot whether to run, from a pull request's draft state and labels as they stand
+    # when this job runs, since the event that started the run can still name a draft that is ready for review by now
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
     outputs:
       long: ${{ steps.state.outputs.long }}
+      mac: ${{ steps.state.outputs.mac }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
+      # boot on macOS on main, nightly, by hand, and on a ready pull request that asks for the vm suite, since the
+      # boot holds one of GitHub's few concurrent macOS Intel runners for up to an hour
+      # leave a pull request to the run already under way when a label other than the vm suite's starts a run
       - id: state
         env:
           GH_TOKEN: ${{ github.token }}
+          OTHER_LABEL: >-
+            ${{ github.event.action == 'labeled' && github.event.label.name != 'verify:all'
+            && github.event.label.name != 'verify:vm' }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           long=true
-          # read a pull request's draft state from the API, which holds its state of this moment
+          mac=true
+          # read a pull request's draft state and vm suite labels from the API, which holds its state of this moment
           if [ -n "${PULL_REQUEST}" ]; then
-            draft="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" --jq .draft)"
-            # leave the long jobs out while the pull request is a draft
-            if [ "${draft}" = true ]; then
+            state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" \
+              --jq '"\(.draft) \(any(.labels[].name; . == "verify:all" or . == "verify:vm"))"')"
+            read -r draft verify <<< "${state}"
+            # leave the long jobs out while the pull request is a draft, or when another label started the run
+            if [ "${draft}" = true ] || [ "${OTHER_LABEL}" = true ]; then
               long=false
+            fi
+            # give the macOS boot to a ready pull request that asks for the vm suite
+            if [ "${long}" != true ] || [ "${verify}" != true ]; then
+              mac=false
             fi
           fi
           echo "long=${long}" >> "${GITHUB_OUTPUT}"
+          echo "mac=${mac}" >> "${GITHUB_OUTPUT}"
 
   seal:
     # check that a failed seal powers the build VM off at once, with its output on the port the build reads
@@ -119,7 +149,9 @@ jobs:
 
   vz:
     # run a home's VM from the image in Apple's Virtualization framework, on the Intel runner that offers it
-    needs: image-amd64
+    # leave macOS to the runs the ready gate gives it
+    needs: [ready, image-amd64]
+    if: ${{ needs.ready.outputs.mac == 'true' }}
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:

@@ -32,30 +32,57 @@ concurrency:
 
 jobs:
   ready:
-    # tell the long jobs whether to run, from a pull request's draft state as it stands when this job runs, since the
-    # event that started the run can still name a draft that is ready for review by now
+    # tell the long jobs and the macOS jobs whether to run, from a pull request's draft state and labels as they stand
+    # when this job runs, since the event that started the run can still name a draft that is ready for review by now
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
     outputs:
       long: ${{ steps.state.outputs.long }}
+      mac: ${{ steps.state.outputs.mac }}
+      release: ${{ steps.state.outputs.release }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
+      # run the macOS jobs on main, in the merge queue, nightly, by hand and on a ready pull request that asks for a
+      # suite, where they inform without holding the pull request, since GitHub's few concurrent macOS runners serve
+      # the whole organization
+      # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
       - id: state
         env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
+          RELEASE_APP: ase-release[bot]
+          RELEASE_BRANCH: release-please--branches--
         run: |
           long=true
-          # read a pull request's draft state from the API, which holds its state of this moment
+          mac=true
+          release=false
+          # read a pull request's draft state and suite labels from the API, which holds its state of this moment
           if [ -n "${PULL_REQUEST}" ]; then
-            draft="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" --jq .draft)"
+            state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" \
+              --jq '"\(.draft) \(any(.labels[].name; startswith("verify:")))"')"
+            read -r draft verify <<< "${state}"
             # leave the long jobs out while the pull request is a draft
             if [ "${draft}" = true ]; then
               long=false
             fi
+            # give the macOS jobs to a ready pull request that asks for a suite
+            if [ "${long}" != true ] || [ "${verify}" != true ]; then
+              mac=false
+            fi
+            # recognise the release pull request by the branch release-please opens it from and the release app that
+            # authors it, which a contributor's pull request cannot both carry
+            if [[ "${GITHUB_HEAD_REF}" == "${RELEASE_BRANCH}"* ]] && [ "${AUTHOR}" = "${RELEASE_APP}" ]; then
+              mac=false
+              release=true
+            fi
           fi
-          echo "long=${long}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "long=${long}"
+            echo "mac=${mac}"
+            echo "release=${release}"
+          } >> "${GITHUB_OUTPUT}"
 
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
@@ -142,13 +169,11 @@ jobs:
       - run: node docs/generate.ts
 
   golangci-lint:
-    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run,
-    # in the macOS 15 image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
-    # (actions/runner-images#15596), since lint reads the code alike on either release
+    # lint on every host system o3s runs on, with macOS in a job of its own that the ready gate schedules
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-15-intel, windows-2025]
+        runner: [ubuntu-latest, windows-2025]
     runs-on: ${{ matrix.runner }}
     # end a run whose runner stops answering, at about twice the longest lint the runners take
     timeout-minutes: 15
@@ -165,15 +190,37 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # lint with the toolchain and linter version the repository's lint action pins
+      - uses: $/.github/actions/golangci-lint
 
-      # lint and check formatting with the pinned linter version
-      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+  golangci-lint-macos:
+    # lint on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
+    # ones can stop (actions/runner-images#15596), since lint reads the code alike on either release
+    # leave macOS to the runs the ready gate gives it, where the lint informs without holding the pull request
+    name: golangci-lint (macos-15-intel)
+    needs: [ready]
+    if: ${{ needs.ready.outputs.mac == 'true' }}
+    runs-on: macos-15-intel
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
+    steps: &golangci-lint-macos
+      # check out the code the linters read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: v2.16.0
+          persist-credentials: false
+
+      # lint with the toolchain and linter version the repository's lint action pins
+      - uses: $/.github/actions/golangci-lint
+
+  golangci-lint-macos-release:
+    # lint the release pull request on macOS with the steps of the macOS lint, as a job merge-checks holds it to
+    name: golangci-lint (macos-15-intel, release)
+    needs: [ready]
+    if: ${{ needs.ready.outputs.release == 'true' }}
+    runs-on: macos-15-intel
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
+    steps: *golangci-lint-macos
 
   wasm-build:
     # leave the long jobs to a pull request once it is ready for review
@@ -301,13 +348,13 @@ jobs:
     # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the
     # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
     # release names
-    # leave the long jobs to a pull request once it is ready for review
+    # leave macOS to the runs the ready gate gives it, where the build informs without holding the pull request
     needs: [ready]
-    if: ${{ needs.ready.outputs.long == 'true' }}
+    if: ${{ needs.ready.outputs.mac == 'true' }}
     runs-on: macos-26-intel
     # end a run whose runner stops answering, at about twice the longest build and check the runner takes
     timeout-minutes: 20
-    steps:
+    steps: &goreleaser-sign
       # check out the release config, the code and the entitlements it signs with
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -367,6 +414,17 @@ jobs:
             test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.virtualization' "${binary}.plist")" = true
             vtool -show-build "${binary}" | grep -Eq 'minos 13\.0$'
           done
+
+  goreleaser-sign-release:
+    # build and check the release pull request's files with the steps of goreleaser-sign, as a job merge-checks holds
+    # it to
+    name: goreleaser-sign (release)
+    needs: [ready]
+    if: ${{ needs.ready.outputs.release == 'true' }}
+    runs-on: macos-26-intel
+    # end a run whose runner stops answering, at about twice the longest build and check the runner takes
+    timeout-minutes: 20
+    steps: *goreleaser-sign
 
   go-test:
     runs-on: ubuntu-latest
@@ -810,10 +868,19 @@ jobs:
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
-    # fewer suites, holding a stable release until every suite ran green, and holding a draft until a ready run
-    # stands for its long checks
+    # fewer suites, holding a stable release until every suite ran green, holding every release until macOS lints and
+    # builds it, and holding a draft until a ready run stands for its long checks
     if: ${{ !cancelled() }}
-    needs: [cage-image, cli, cli-setups, hcs, process, ready, unix]
+    needs:
+      - cage-image
+      - cli
+      - cli-setups
+      - golangci-lint-macos-release
+      - goreleaser-sign-release
+      - hcs
+      - process
+      - ready
+      - unix
     runs-on: ubuntu-latest
     steps:
       # hold a run that found its pull request a draft, so only a run that finds it ready can pass for its long checks
@@ -825,5 +892,9 @@ jobs:
 
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}
+          # let a run skip the macOS release jobs outside the release pull request, and the suites where it asks for
+          # fewer of them
+          allowed-skips: >-
+            ${{ needs.ready.outputs.release != 'true' && 'golangci-lint-macos-release, goreleaser-sign-release,' || '' }}
+            ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (needs.ready.outputs.release != 'true' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}
           jobs: ${{ toJSON(needs) }}
