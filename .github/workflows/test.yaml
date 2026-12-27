@@ -200,7 +200,7 @@ jobs:
     name: golangci-lint (macos-15-intel)
     needs: [ready]
     if: ${{ needs.ready.outputs.mac == 'true' }}
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     # end a run whose runner stops answering, at about twice the longest lint the runners take
     timeout-minutes: 15
     steps: &golangci-lint-macos
@@ -217,7 +217,7 @@ jobs:
     name: golangci-lint (macos-15-intel, release)
     needs: [ready]
     if: ${{ needs.ready.outputs.release == 'true' }}
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     # end a run whose runner stops answering, at about twice the longest lint the runners take
     timeout-minutes: 15
     steps: *golangci-lint-macos
