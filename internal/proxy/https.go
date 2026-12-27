@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/refusal"
 )
 
@@ -16,7 +17,7 @@ import (
 type httpsHandler struct{}
 
 // Protocol names HTTPS.
-func (httpsHandler) Protocol() string { return HTTPS }
+func (httpsHandler) Protocol() string { return config.HTTPS }
 
 // Refuse answers with the proxy's HTTP answer, naming the verdict.
 func (httpsHandler) Refuse(c net.Conn, e *refusal.Error) {

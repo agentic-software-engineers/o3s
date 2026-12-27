@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/refusal"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -117,7 +118,7 @@ func New(o Options) *Proxy {
 		p.resolver = net.DefaultResolver
 	}
 	p.dial = p.reach
-	p.handlers = map[string]Handler{HTTPS: httpsHandler{}}
+	p.handlers = map[string]Handler{config.HTTPS: httpsHandler{}}
 	// Drop the log when none is given
 	if p.log == nil {
 		p.log = slog.New(slog.DiscardHandler)

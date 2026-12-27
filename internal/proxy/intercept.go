@@ -25,6 +25,7 @@ import (
 	"golang.org/x/net/http/httpguts"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // Backdate is how far back the proxy's CA and every certificate it signs start, so a cage whose clock runs behind takes
@@ -109,7 +110,14 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 			secs := bindingsOf(resp.Request)
 			return p.mask(resp, t.host, func() [][]byte { return append(p.formsOf(t.rule, secs), p.signInForms(t, secs)...) })
 		},
-		ErrorHandler: p.unreachable,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			// Name a host whose key its pins leave out by its own verdict, apart from a host out of reach
+			if errors.Is(err, errUnpinned) {
+				p.refuseUnpinned(w, r, t)
+				return
+			}
+			p.unreachable(w, r, err)
+		},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		named, _, err := target(r.Host, t.port)
@@ -120,7 +128,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 			deny(w, v, http.StatusMisdirectedRequest, "o3s carries this tunnel to "+t.host+" alone")
 			return
 		}
-		secs := ofProtocol(p.secretsOf(t.rule), HTTPS)
+		secs := ofProtocol(p.secretsOf(t.rule), config.HTTPS)
 		r = withBindings(r, secs)
 		// Serve a request to a sign-in's endpoint on the host's own terms
 		if p.atEndpoint(w, r, t, func(r *http.Request) { rp.ServeHTTP(w, r) }) {

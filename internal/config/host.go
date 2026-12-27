@@ -218,6 +218,10 @@ func spelling(name string) string {
 
 // validateHost holds a host, as a change leaves it, to the rules that span its fields.
 func validateHost(h Host) error {
+	// Keep pins to a host with a secret, whose tunnels the proxy opens and checks the key of
+	if len(h.Pins) > 0 && len(h.Secrets) == 0 {
+		return fmt.Errorf("%w pins on %s, which binds no secret, want a secret beside them", ErrInvalid, h.Name)
+	}
 	// Require every pin in the one form the proxy reads
 	for _, pin := range h.Pins {
 		// Name the first pin in another form

@@ -131,8 +131,8 @@ type Host struct {
 	NeededBy NeededBy `json:"neededBy"`
 	// Expires is when the host closes, in UTC with whole seconds, and empty for a host that stays open.
 	Expires string `json:"expires,omitempty"`
-	// Pins are the keys the proxy takes the host by in place of a CA, each as sha256/ and the base64 SHA-256 of the
-	// key's SubjectPublicKeyInfo, and the proxy trusts its CAs where they are empty.
+	// Pins are the keys the proxy holds a host with a secret to, on top of the checks of its CAs, each as sha256/ and the
+	// base64 SHA-256 of the key's SubjectPublicKeyInfo.
 	Pins []string `json:"pins,omitempty"`
 }
 

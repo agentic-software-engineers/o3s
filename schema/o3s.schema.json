@@ -258,7 +258,7 @@
           "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
         },
         "pins": {
-          "description": "The keys the proxy takes the host by in place of a CA, such as a device on the local network with a certificate it signed itself. Each pin is sha256/ and the base64 SHA-256 of the key's SubjectPublicKeyInfo, the form of a pin-sha256 in RFC 7469, and the proxy checks the host's certificate against the CAs it trusts where the list is left out.",
+          "description": "The keys the proxy holds the host to, for a host with a secret. A pin adds to the checks of the host's certificate, its CA, name and time, and a certificate that passes them with a key its pins leave out is refused as unpinned. Each pin is sha256/ and the base64 SHA-256 of the key's SubjectPublicKeyInfo, the form of a pin-sha256 in RFC 7469.",
           "type": "array",
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^sha256/[A-Za-z0-9+/]{43}=$", "examples": ["sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="] }
