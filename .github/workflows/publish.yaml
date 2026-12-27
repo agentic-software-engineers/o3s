@@ -30,8 +30,35 @@ jobs:
           . internal/release/cage.env
           echo "image=${CAGE_IMAGE:?the cage image awaits its first build}" >> "${GITHUB_OUTPUT}"
 
+  lint:
+    # lint the tagged code on macOS before any of the release is built or pushed, so a release ships only code that
+    # macOS lints clean, in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
+    # ones can stop (actions/runner-images#15596)
+    runs-on: macos-15-intel
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # check out the code the linters read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names, free of any cache another workflow could have written
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # lint and check formatting with the linter version the Test workflow pins
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+
   publish:
-    needs: cage
+    # push the tool images once macOS lints the release clean
+    needs: [cage, lint]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,11 +151,10 @@ jobs:
 
   binaries:
     # build on macOS, which builds the macOS binaries with cgo and signs them with the virtualization entitlement, on
-    # Apple silicon, since the build boots no VM, and whose clang builds amd64 as well
-    needs: digests
-    runs-on: macos-26
-    # end a run whose runner stops answering, at about twice the longest release build the runner takes
-    timeout-minutes: 20
+    # its Intel runners, whose pool has the capacity to take every release, and whose clang builds arm64 as well
+    # build once macOS lints the release clean, and hold every later step of the release to this build
+    needs: [digests, lint]
+    runs-on: macos-26-intel
     permissions:
       contents: write
       id-token: write
