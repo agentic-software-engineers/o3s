@@ -1,7 +1,8 @@
 // Package providers fills a host job's providers from a cache on the host: it downloads each package the lock file of
 // the job's folder pins through the provider registry protocol and o3s's proxy, from the job's provider hosts,
 // verifies it against the lock file's hashes, keeps it by its checksum, and offers the job a read-only filesystem
-// mirror with a CLI config that names that mirror as the one way to install, so the job reaches no registry.
+// mirror with a CLI config that names that mirror as the one way to install, so the job reaches no registry. The cache
+// dates each mirror and package at every use, and drops the ones no job used within a window, so it stays bounded.
 package providers
 
 import (
@@ -12,12 +13,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"golang.org/x/mod/sumdb/dirhash"
 
@@ -64,9 +68,27 @@ type Options struct {
 	Platform string
 }
 
+// The pruning of the cache.
+const (
+	// keepFor is how long the cache keeps a mirror or a package no job uses, a span that covers nearly every reuse.
+	keepFor = 5 * 24 * time.Hour
+	// pruneEvery is how often the cache looks for entries to drop.
+	pruneEvery = 24 * time.Hour
+	// pruneMarker is the file in the cache's folder whose time dates the last prune.
+	pruneMarker = "pruned"
+	// prunedPattern names the folder an entry moves into on its way out of the cache.
+	prunedPattern = ".pruned-*"
+)
+
 // Cache readies the providers a job's lock file pins, from packages on the host verified against that lock file.
 type Cache struct {
 	o Options
+	// mu lets many jobs ready their mirrors at once and a prune run alone, so a prune never sees an entry mid-way.
+	mu sync.RWMutex
+	// heldMu guards held.
+	heldMu sync.Mutex
+	// held counts the jobs that hold each mirror and package, by its path below the cache's folder.
+	held map[string]int
 }
 
 // The cache is what a job's providers come from.
@@ -78,18 +100,42 @@ func New(o Options) *Cache {
 	if o.Platform == "" {
 		o.Platform = "linux_" + runtime.GOARCH
 	}
-	return &Cache{o: o}
+	return &Cache{o: o, held: map[string]int{}}
 }
 
 // Mirror readies the providers the lock file of the job's folder in the source pins, fetched from the job's provider
 // hosts alone, and hands back the folder on the job's Docker that holds them as a read-only mirror with the CLI config that
-// points the tools at it.
-func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (string, error) {
+// points the tools at it. The job holds the mirror and its packages until it calls the release, which then prunes the
+// cache.
+func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (string, func(), error) {
+	dir, entries, err := c.hold(ctx, src, j)
+	// Hand back providers that fail to ready
+	if err != nil {
+		return "", nil, err
+	}
+	release := sync.OnceFunc(func() {
+		c.let(entries)
+		c.prune()
+	})
+	shared, err := c.o.Transport.Share(ctx, dir)
+	// Let go of a mirror the transport fails to offer
+	if err != nil {
+		release()
+		return "", nil, err
+	}
+	return shared, release, nil
+}
+
+// hold readies the mirror of the job's lock file, holds it and its packages for the job, and dates them at this use,
+// all while no prune runs. It hands back the mirror's folder and the entries the job holds.
+func (c *Cache) hold(ctx context.Context, src job.Source, j config.Job) (string, []string, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	name := path.Join(j.Dir, lockName)
 	files, err := c.o.Repos.Files(ctx, src, name)
 	// Hand back a lock file that fails to read
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	var locks []lock
 	// Read the lock file of the job's folder alone, where the checkout holds one
@@ -97,29 +143,161 @@ func (c *Cache) Mirror(ctx context.Context, src job.Source, j config.Job) (strin
 		locks, err = parseLock(name, data)
 		// Hand back a lock file that fails to parse
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reg := newRegistries(ctx, c.o.Proxy, c.o.Roots, j.ProviderAllowlist())
 	defer reg.close()
-	var held []held
+	var packages []held
 	// Ready each provider version, verified against the lock file's entry
 	for _, l := range locks {
 		h, err := c.ready(ctx, reg, l)
 		// Hand back a package that fails to arrive or to verify
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
-		held = append(held, h)
+		packages = append(packages, h)
 	}
-	dir, err := c.layout(held)
+	dir, err := c.layout(packages)
 	// Hand back a mirror that fails to lay out
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return c.o.Transport.Share(ctx, dir)
+	entries := []string{filepath.Join(mirrorsDir, filepath.Base(dir))}
+	// Name the folder of each package the mirror holds
+	for _, p := range packages {
+		entries = append(entries, filepath.Join(packagesDir, p.sum))
+	}
+	c.take(entries)
+	// Let go of entries that keep their old date, which a prune would drop too early
+	if err := c.renew(entries); err != nil {
+		c.let(entries)
+		return "", nil, err
+	}
+	return dir, entries, nil
+}
+
+// take counts one more job that holds each entry.
+func (c *Cache) take(entries []string) {
+	c.heldMu.Lock()
+	defer c.heldMu.Unlock()
+	// Count the job once for each entry
+	for _, e := range entries {
+		c.held[e]++
+	}
+}
+
+// let counts one job less that holds each entry.
+func (c *Cache) let(entries []string) {
+	c.heldMu.Lock()
+	defer c.heldMu.Unlock()
+	// Drop the job from each entry, and the entry from the count once no job holds it
+	for _, e := range entries {
+		c.held[e]--
+		// Forget an entry no job holds
+		if c.held[e] <= 0 {
+			delete(c.held, e)
+		}
+	}
+}
+
+// holds reports whether a job holds the entry.
+func (c *Cache) holds(entry string) bool {
+	c.heldMu.Lock()
+	defer c.heldMu.Unlock()
+	return c.held[entry] > 0
+}
+
+// renew dates each entry at this use, so the window it stays for counts from now. A mirror and its packages share
+// that date, so a package outlasts every mirror that holds it.
+func (c *Cache) renew(entries []string) error {
+	now := time.Now()
+	// Date each entry at this use
+	for _, e := range entries {
+		// Hand back an entry that keeps its old date
+		if err := os.Chtimes(filepath.Join(c.o.Dir, e), now, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// prune drops every mirror and package no job holds and no job used within the window, at most once an interval and
+// only while no job readies its mirror. A prune is best effort, and what it leaves the next one drops.
+func (c *Cache) prune() {
+	// Leave the prune to a later release while a job readies its mirror
+	if !c.mu.TryLock() {
+		return
+	}
+	defer c.mu.Unlock()
+	now := time.Now()
+	marker := filepath.Join(c.o.Dir, pruneMarker)
+	// Leave the cache as it is within an interval of the last prune
+	if info, err := os.Stat(marker); err == nil && since(now, info.ModTime()) < pruneEvery {
+		return
+	}
+	// Drop the mirrors first and their packages after, both by the same date
+	for _, kind := range []string{mirrorsDir, packagesDir} {
+		// Leave the marker where a kind fails to prune, so the next release tries again
+		if err := c.drop(kind, now.Add(-keepFor)); err != nil {
+			return
+		}
+	}
+	// Date the prune once the marker takes the write
+	if err := os.WriteFile(marker, nil, 0o600); err == nil {
+		_ = os.Chtimes(marker, now, now)
+	}
+}
+
+// since is how long ago the time lies, and a whole interval where a clock set back puts it ahead of now.
+func since(now, t time.Time) time.Duration {
+	// Count a time ahead of now as a whole interval ago
+	if t.After(now) {
+		return pruneEvery
+	}
+	return now.Sub(t)
+}
+
+// drop removes every entry of a kind that no job holds and that was last used before the cutoff, together with what
+// an earlier job or prune left half done.
+func (c *Cache) drop(kind string, cutoff time.Time) error {
+	root := filepath.Join(c.o.Dir, kind)
+	entries, err := os.ReadDir(root)
+	// Take a cache that holds none of the kind as pruned
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	// Hand back a folder that fails to read
+	if err != nil {
+		return err
+	}
+	var errs []error
+	// Remove each entry past the window that no job holds
+	for _, e := range entries {
+		info, err := e.Info()
+		// Keep an entry that left meanwhile, one a job holds, and one used within the window
+		if err != nil || c.holds(filepath.Join(kind, e.Name())) || !info.ModTime().Before(cutoff) {
+			continue
+		}
+		errs = append(errs, remove(root, e.Name()))
+	}
+	return errors.Join(errs...)
+}
+
+// remove moves an entry out of its place in one step and then deletes it, so no job ever finds it half removed.
+func remove(root, name string) error {
+	out, err := os.MkdirTemp(root, prunedPattern)
+	// Hand back a folder that refuses the way out
+	if err != nil {
+		return err
+	}
+	// Hand back an entry that refuses to move, after clearing the way out
+	if err := os.Rename(filepath.Join(root, name), filepath.Join(out, name)); err != nil {
+		return errors.Join(err, os.Remove(out))
+	}
+	return os.RemoveAll(out)
 }
 
 // held is a verified package in the cache, with where it belongs in a mirror.
