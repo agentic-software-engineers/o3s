@@ -20,9 +20,11 @@ import (
 func aJob() config.Job {
 	return config.Job{
 		Name:     fixture.Job,
+		Project:  fixture.Project,
 		From:     config.FromMain,
 		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
 		Features: []string{fixture.Feature},
+		Dir:      fixture.JobDir,
 		Plan:     []string{fixture.InitStep, fixture.PlanStep},
 		PlanFile: fixture.PlanFile,
 		Apply:    []string{fixture.InitStep, fixture.ApplyStep},
@@ -32,9 +34,10 @@ func aJob() config.Job {
 			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Host: fixture.Subdomain, Ports: []int{fixture.Port}, Phases: []string{config.PlanPhase}},
 			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Host: fixture.Subdomain, Ports: []int{fixture.Port}, Phases: []string{config.ApplyPhase}},
 		},
-		Plain:   []string{fixture.PlainName},
-		Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
-		Returns: []string{fixture.EncryptedState, config.ReturnLog},
+		Plain:     []string{fixture.PlainName},
+		Hosts:     []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
+		Providers: []string{fixture.Host},
+		Returns:   []string{fixture.EncryptedState, config.ReturnLog},
 	}
 }
 
@@ -44,6 +47,7 @@ func aPullRequestJob() config.Job {
 	j.Name, j.From, j.Apply, j.Approve = fixture.OtherJob, config.FromPullRequest, nil, []string{config.ApprovePolicy}
 	j.Secrets = j.Secrets[:1]
 	j.Returns = []string{config.ReturnLog}
+	j.Plain = nil
 	return j
 }
 
@@ -117,6 +121,11 @@ var brokenJobs = map[string]func(*config.Job){
 	"empty name":                        func(j *config.Job) { j.Name = "" },
 	"uppercase name":                    func(j *config.Job) { j.Name = strings.ToUpper(fixture.Job) },
 	"unknown from":                      func(j *config.Job) { j.From = "develop" },
+	"no project":                        func(j *config.Job) { j.Project = "" },
+	"project without its host":          func(j *config.Job) { j.Project = fixture.Repo },
+	"project as an address":             func(j *config.Job) { j.Project = fixture.ProjectOrigin },
+	"project that climbs out":           func(j *config.Job) { j.Project = fixture.EscapingProject },
+	"project with a clone's suffix":     func(j *config.Job) { j.Project = fixture.ClonedProject },
 	"empty approve":                     func(j *config.Job) { j.Approve = nil },
 	"unknown approve":                   func(j *config.Job) { j.Approve = []string{"everything"} },
 	"apply without plan approval":       func(j *config.Job) { j.Approve = []string{config.ApprovePolicy} },
@@ -128,6 +137,10 @@ var brokenJobs = map[string]func(*config.Job){
 	"no plan file":                      func(j *config.Job) { j.PlanFile = "" },
 	"plan file from the root":           func(j *config.Job) { j.PlanFile = "/" + fixture.PlanFile },
 	"plan file above the checkout":      func(j *config.Job) { j.PlanFile = "../" + fixture.PlanFile },
+	"dir from the root":                 func(j *config.Job) { j.Dir = "/" + fixture.JobDir },
+	"dir above the checkout":            func(j *config.Job) { j.Dir = "../" + fixture.JobDir },
+	"dir with a closing slash":          func(j *config.Job) { j.Dir = fixture.JobDir + "/" },
+	"dir as a dot":                      func(j *config.Job) { j.Dir = "." },
 	"apply on a pull request":           func(j *config.Job) { j.From = config.FromPullRequest },
 	"no time":                           func(j *config.Job) { j.Limits.Time = "" },
 	"time of zero":                      func(j *config.Job) { j.Limits.Time = "0s" },
@@ -160,6 +173,9 @@ var brokenJobs = map[string]func(*config.Job){
 		j.Hosts = append(j.Hosts, config.JobHost{Name: fixture.LoopbackAddress, Ports: []int{fixture.Port}})
 	},
 	"host twice":                       func(j *config.Job) { j.Hosts = append(j.Hosts, j.Hosts[0]) },
+	"provider host with a broken name": func(j *config.Job) { j.Providers = []string{"bad host!"} },
+	"provider host on loopback":        func(j *config.Job) { j.Providers = []string{fixture.LoopbackAddress} },
+	"provider host twice":              func(j *config.Job) { j.Providers = []string{fixture.Host, fixture.Host} },
 	"return from the root":             func(j *config.Job) { j.Returns = []string{"/" + fixture.EncryptedState} },
 	"return of the plan file":          func(j *config.Job) { j.Returns = []string{fixture.PlanFile} },
 	"return of a decrypted file":       func(j *config.Job) { j.Returns = []string{fixture.SecretsFile} },
@@ -213,6 +229,20 @@ func TestSetJobTurnsAwayAFileReturnOnAPullRequest(t *testing.T) {
 	_, err := c.SetJob(j)
 
 	// Require the return turned away with its reason
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "pull request") {
+		t.Errorf("SetJob(%s) = %v, want ErrInvalid naming the pull request", fixture.OtherJob, err)
+	}
+}
+
+// A pull-request job takes no plain value, as the head of a pull request could write it into the log in any form.
+func TestSetJobTurnsAwayAPlainValueOnAPullRequest(t *testing.T) {
+	var c config.Config
+	j := aPullRequestJob()
+	j.Plain = []string{fixture.PlainName}
+
+	_, err := c.SetJob(j)
+
+	// Require the plain value turned away with its reason
 	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "pull request") {
 		t.Errorf("SetJob(%s) = %v, want ErrInvalid naming the pull request", fixture.OtherJob, err)
 	}
@@ -328,4 +358,69 @@ func jobsJSON(t *testing.T, jobs []config.Job) []string {
 		out[i] = jobJSON(t, j)
 	}
 	return out
+}
+
+// A job's allowlist lets through its own hosts on their ports while it runs, and keeps every other destination out.
+func TestAJobsAllowlistHoldsItsOwnHostsAlone(t *testing.T) {
+	allow := aJob().Allowlist()
+	dests := map[string]struct {
+		host string
+		port int
+		want bool
+	}{
+		"its host on its port":   {fixture.Subdomain, fixture.Port, true},
+		"its host on a port":     {fixture.Subdomain, fixture.OtherPort, false},
+		"a host outside the job": {fixture.OtherHost, fixture.Port, false},
+	}
+	// Ask the allowlist of each destination
+	for name, d := range dests {
+		t.Run(name, func(t *testing.T) {
+			_, got := allow.Rule(config.Run, "tcp", d.host, d.port)
+
+			// Require the job's hosts alone
+			if got != d.want {
+				t.Errorf("Rule(%s:%d) = %v, want %v", d.host, d.port, got, d.want)
+			}
+		})
+	}
+}
+
+// A job's provider allowlist lets the host fetch from its provider hosts over HTTPS alone, apart from the hosts its
+// containers reach.
+func TestAJobsProviderAllowlistHoldsItsProviderHostsAlone(t *testing.T) {
+	allow := aJob().ProviderAllowlist()
+	dests := map[string]struct {
+		host string
+		port int
+		want bool
+	}{
+		"its provider host over HTTPS": {fixture.Host, config.HTTPSPort, true},
+		"its provider host on a port":  {fixture.Host, fixture.OtherPort, false},
+		"a host its containers reach":  {fixture.Subdomain, fixture.Port, false},
+		"a host outside the job":       {fixture.OtherHost, config.HTTPSPort, false},
+	}
+	// Ask the allowlist of each destination
+	for name, d := range dests {
+		t.Run(name, func(t *testing.T) {
+			_, got := allow.Rule(config.Run, "tcp", d.host, d.port)
+
+			// Require the job's provider hosts alone
+			if got != d.want {
+				t.Errorf("Rule(%s:%d) = %v, want %v", d.host, d.port, got, d.want)
+			}
+		})
+	}
+}
+
+// A job that names no provider host lets the host fetch no provider.
+func TestAJobWithoutProviderHostsFetchesNone(t *testing.T) {
+	j := aJob()
+	j.Providers = nil
+
+	_, got := j.ProviderAllowlist().Rule(config.Run, "tcp", fixture.Host, config.HTTPSPort)
+
+	// Require every host kept out
+	if got {
+		t.Errorf("Rule(%s) = true, want every host kept out", fixture.Host)
+	}
 }

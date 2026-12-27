@@ -22,6 +22,7 @@ on:
       - internal/fetch/**
       - internal/home/**
       - internal/paths/**
+      - internal/project/**
       - internal/refusal/**
       - internal/relay/**
       - internal/release/**

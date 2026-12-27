@@ -60,8 +60,8 @@ func tree(t *testing.T, dir string) map[string]file {
 	return out
 }
 
-// aHostHome lays out a home on the host with its settings, its stack, the values compose reads beside the marker, and
-// the proxy's CA certificate, and hands back the home's folder and the certificate's path.
+// aHostHome lays out a home on the host with its settings, its stack, its list of filled secrets, the values compose
+// reads, and the proxy's CA certificate, and hands back the home's folder and the certificate's path.
 func aHostHome(t *testing.T) (string, string) {
 	t.Helper()
 	home, proxy := t.TempDir(), t.TempDir()
@@ -70,7 +70,8 @@ func aHostHome(t *testing.T) (string, string) {
 		"o3s.code-workspace":              {`{"folders": []}`, 0o644},
 		".devcontainer/devcontainer.json": {`{"name": "o3s"}`, 0o644},
 		".devcontainer/cage/start.sh":     {"#!/bin/sh\n", 0o755},
-		".devcontainer/.env":              {"O3S_MARKER=" + fixture.Marker + "\nO3S_SOCKETS=" + fixture.SocketDir + "\n", 0o644},
+		".devcontainer/.env":              {"O3S_SOCKETS=" + fixture.SocketDir + "\n", 0o644},
+		"secrets.filled":                  {fixture.Secret + "=" + fixture.SecretMarker + "\n", 0o644},
 	})
 	cert := host.CertFile(proxy)
 	write(t, proxy, map[string]file{"ca.crt": {fixture.Message, 0o644}})
@@ -94,8 +95,8 @@ func aGuest(t *testing.T) homeview.Place {
 	return homeview.Place{Home: filepath.Join(t.TempDir(), "o3s"), Proxy: filepath.Join(t.TempDir(), "proxy")}
 }
 
-// A home's view reaches the VM whole: every file with its permissions, the proxy's certificate, and the marker in
-// place of the values the host keeps for itself.
+// A home's view reaches the VM whole: every file with its permissions, the list of filled secrets among them, and the
+// proxy's certificate, without the values the host keeps for itself.
 func TestAViewReachesTheVMWhole(t *testing.T) {
 	home, cert := aHostHome(t)
 	guest := aGuest(t)
@@ -109,15 +110,9 @@ func TestAViewReachesTheVMWhole(t *testing.T) {
 		t.Fatalf("Receive() = %v", err)
 	}
 	got := tree(t, guest.Home)
-	env := got[host.EnvName]
-	delete(got, host.EnvName)
-	// Require every file of the home with its permissions
+	// Require every file of the home with its permissions, and none of the host's values
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("the VM's home (-want +got):\n%s", diff)
-	}
-	// Require the marker alone among the values
-	if host.Marker(guest.Home) != fixture.Marker || bytes.Contains([]byte(env.Data), []byte("O3S_SOCKETS")) {
-		t.Errorf("the VM's values =\n%s\nwant the marker %s alone", env.Data, fixture.Marker)
 	}
 	// Require the proxy's certificate
 	if crt, err := os.ReadFile(host.CertFile(guest.Proxy)); err != nil || string(crt) != fixture.Message {
@@ -125,8 +120,8 @@ func TestAViewReachesTheVMWhole(t *testing.T) {
 	}
 }
 
-// A view carries the home's folders and regular files, the certificate and the marker, and leaves out the values the
-// host keeps for itself and every link, which might lead anywhere on the host.
+// A view carries the home's folders and regular files and the certificate, and leaves out the values the host keeps for
+// itself and every link, which might lead anywhere on the host.
 func TestWriteCarriesTheHomeWithoutItsValuesOrLinks(t *testing.T) {
 	home, cert := aHostHome(t)
 	// Stop when the link fails to appear
@@ -149,9 +144,9 @@ func TestWriteCarriesTheHomeWithoutItsValuesOrLinks(t *testing.T) {
 	}
 	want := []string{
 		"o3s", "o3s/.devcontainer", "o3s/.devcontainer/cage", "o3s/.devcontainer/cage/start.sh",
-		"o3s/.devcontainer/devcontainer.json", "o3s/o3s.code-workspace", "o3s/o3s.json", "ca.crt", "marker",
+		"o3s/.devcontainer/devcontainer.json", "o3s/o3s.code-workspace", "o3s/o3s.json", "o3s/secrets.filled", "ca.crt",
 	}
-	// Require the home's folders and files, the certificate and the marker alone
+	// Require the home's folders and files and the certificate alone
 	if diff := cmp.Diff(want, names); diff != "" {
 		t.Errorf("the view's entries (-want +got):\n%s", diff)
 	}
@@ -202,6 +197,7 @@ func TestReceiveTurnsAwayAnEntryOutsideTheHome(t *testing.T) {
 		"a folder outside":         {name: "o3s/../../outside", typeflag: tar.TypeDir},
 		"a name with a dot step":   {name: "o3s/./o3s.json", typeflag: tar.TypeReg, data: fixture.Message},
 		"the receive's own folder": {name: "o3s/.o3s-receiving", typeflag: tar.TypeDir},
+		"a marker beside the home": {name: "marker", typeflag: tar.TypeReg, data: fixture.SecretMarker},
 	}
 	// Send every entry in a view of its own
 	for label, e := range tests {
@@ -248,11 +244,11 @@ func TestReceiveReplacesALinkInTheHome(t *testing.T) {
 	}
 }
 
-// A file the host removed leaves the VM's home too, while the values the VM writes beside the host's marker stay.
+// A file the host removed leaves the VM's home too, while the values the VM writes for itself stay.
 func TestReceiveRemovesWhatTheHostRemoved(t *testing.T) {
 	home, cert := aHostHome(t)
 	guest := aGuest(t)
-	values := "O3S_MARKER=" + fixture.Marker + "\nO3S_STACK=o3s\n"
+	values := "O3S_STACK=o3s\n"
 	write(t, guest.Home, map[string]file{"stale.json": {"{}", 0o644}, "gone/old.sh": {"", 0o755}, host.EnvName: {values, 0o644}})
 
 	err := homeview.Receive(bytes.NewReader(aView(t, home, cert)), guest)
@@ -264,13 +260,13 @@ func TestReceiveRemovesWhatTheHostRemoved(t *testing.T) {
 	if err != nil || staleLeft || !errors.Is(goneErr, fs.ErrNotExist) {
 		t.Errorf("Receive() = %v, stale.json left %v, gone/ %v, want both gone", err, staleLeft, goneErr)
 	}
-	// Require the VM's own values kept beside the same marker
+	// Require the VM's own values kept
 	if got[host.EnvName].Data != values {
 		t.Errorf("the VM's values = %q, want %q", got[host.EnvName].Data, values)
 	}
 }
 
-// A view that lacks its certificate or its marker is turned away.
+// A view that lacks its certificate is turned away.
 func TestReceiveTurnsAwayAViewWithoutItsParts(t *testing.T) {
 	guest := aGuest(t)
 
@@ -288,7 +284,7 @@ func TestReceiveTakesFoldersNamedWithASlash(t *testing.T) {
 	view := archive(t,
 		entry{name: "o3s/", typeflag: tar.TypeDir}, entry{name: "o3s/.devcontainer/", typeflag: tar.TypeDir},
 		entry{name: "o3s/.devcontainer/devcontainer.json", typeflag: tar.TypeReg, data: "{}"},
-		entry{name: "ca.crt", typeflag: tar.TypeReg, data: fixture.Message}, entry{name: "marker", typeflag: tar.TypeReg, data: fixture.Marker})
+		entry{name: "ca.crt", typeflag: tar.TypeReg, data: fixture.Message})
 
 	err := homeview.Receive(bytes.NewReader(view), guest)
 
@@ -313,13 +309,12 @@ func TestReceiveKeepsAFileNamedLikeAStep(t *testing.T) {
 	}
 }
 
-// A view that lacks its marker leaves the VM's home as it was.
+// A view that lacks its certificate leaves the VM's home as it was.
 func TestReceiveLeavesTheHomeForAnIncompleteView(t *testing.T) {
 	guest := aGuest(t)
 	write(t, guest.Home, map[string]file{"o3s.json": {fixture.Message, 0o644}})
 	before := tree(t, guest.Home)
-	view := archive(t, entry{name: "o3s", typeflag: tar.TypeDir}, entry{name: "o3s/o3s.json", typeflag: tar.TypeReg, data: "{}"},
-		entry{name: "ca.crt", typeflag: tar.TypeReg, data: fixture.Message})
+	view := archive(t, entry{name: "o3s", typeflag: tar.TypeDir}, entry{name: "o3s/o3s.json", typeflag: tar.TypeReg, data: "{}"})
 
 	err := homeview.Receive(bytes.NewReader(view), guest)
 
@@ -333,7 +328,7 @@ func TestReceiveLeavesTheHomeForAnIncompleteView(t *testing.T) {
 func TestReceiveTurnsAwayAnEmptyCertificate(t *testing.T) {
 	guest := aGuest(t)
 	view := archive(t, entry{name: "o3s", typeflag: tar.TypeDir},
-		entry{name: "ca.crt", typeflag: tar.TypeReg}, entry{name: "marker", typeflag: tar.TypeReg, data: fixture.Marker})
+		entry{name: "ca.crt", typeflag: tar.TypeReg})
 
 	err := homeview.Receive(bytes.NewReader(view), guest)
 

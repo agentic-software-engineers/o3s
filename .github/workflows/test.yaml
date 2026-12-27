@@ -20,11 +20,13 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push, suite label or its readiness for review supersedes it, keep a run that
-# another label starts apart, and keep every run of main, each commit and event a group of its own
+# stop a pull request's run once a newer push, suite label or its readiness for review supersedes it, and a push's run
+# on main once a newer push lands, keep a run that another label starts apart, and give each merge group, schedule and
+# dispatch a group of its own per commit
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
+    || (github.event_name == 'push' && github.ref) || github.sha }}${{
     github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
@@ -104,7 +106,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agentic-software-engineers/artwork
-          ref: 1a01e25850908383a3a0ea52ae2236390075e9ab # main
+          ref: 3e002d7bb68ca9ec27b13bb7b225a9c1aa8636c3 # main
           path: .artwork
           persist-credentials: false
           sparse-checkout: brand/ase/logo/lettering/grid.txt
@@ -140,12 +142,16 @@ jobs:
       - run: node docs/generate.ts
 
   golangci-lint:
-    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
+    # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run,
+    # in the macOS 15 image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
+    # (actions/runner-images#15596), since lint reads the code alike on either release
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-26-intel, windows-2025]
+        runner: [ubuntu-latest, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
     steps:
       # keep LF endings, which the formatters expect
       - name: Set gitconfig
@@ -299,6 +305,8 @@ jobs:
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
     runs-on: macos-26-intel
+    # end a run whose runner stops answering, at about twice the longest build and check the runner takes
+    timeout-minutes: 20
     steps:
       # check out the release config, the code and the entitlements it signs with
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

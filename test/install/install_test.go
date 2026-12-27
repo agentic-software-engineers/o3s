@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -246,6 +247,47 @@ func TestTheSignerWorkflowExists(t *testing.T) {
 	// Report a signer the repo lacks
 	if err != nil {
 		t.Errorf("signer %s: %v", m[1], err)
+	}
+}
+
+// Every download of install.sh runs through its fetch helper, which retries a transient failure.
+func TestEveryDownloadRetriesATransientFailure(t *testing.T) {
+	data, err := os.ReadFile(script)
+	// Stop when the script fails to read
+	if err != nil {
+		t.Fatalf("ReadFile(install.sh) = %v", err)
+	}
+
+	var direct, helper []string
+	inHelper := false
+	// Sort each command line that runs curl into the helper's and the ones outside it, comments left out
+	for n, line := range strings.Split(string(data), "\n") {
+		// Track the lines from the helper's opening to its closing brace
+		switch {
+		case line == "fetch() {":
+			inHelper = true
+		case inHelper && line == "}":
+			inHelper = false
+		}
+		// Skip a comment and every line whose words hold no curl
+		if strings.HasPrefix(strings.TrimSpace(line), "#") || !slices.Contains(strings.Fields(line), "curl") {
+			continue
+		}
+		// Name the line by where it runs curl
+		if inHelper {
+			helper = append(helper, line)
+		} else {
+			direct = append(direct, "install.sh:"+strconv.Itoa(n+1))
+		}
+	}
+
+	// Require every download to run through the helper
+	if len(direct) > 0 {
+		t.Errorf("curl runs directly at %v, want each download through fetch", direct)
+	}
+	// Require the helper to retry a transient failure
+	if len(helper) != 1 || !strings.Contains(helper[0], "--retry ") {
+		t.Errorf("fetch runs curl as %q, want one call with --retry", helper)
 	}
 }
 

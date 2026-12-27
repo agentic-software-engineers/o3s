@@ -58,6 +58,7 @@ type authorizer struct {
 	answers   map[string]canned
 	refreshes atomic.Int32
 	reject    atomic.Bool
+	down      atomic.Bool
 }
 
 // serve answers the token endpoint, and every other path with its status alone.
@@ -93,6 +94,11 @@ func (a *authorizer) serve(w http.ResponseWriter, r *http.Request) {
 	// Answer a refresh with new tokens, or turn its refresh token away
 	if r.PostForm.Get("grant_type") == "refresh_token" {
 		a.refreshes.Add(1)
+		// Fail the refresh for now where the test asks for it
+		if a.down.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		// Turn the refresh token away where the test asks for it
 		if a.reject.Load() || r.PostForm.Get("refresh_token") != fixture.PrefixedToken {
 			w.WriteHeader(http.StatusBadRequest)
@@ -144,14 +150,14 @@ func signingIn(t *testing.T, setup signInSetup) signedIn {
 	}
 	binding := proxy.Secret{Name: fixture.SignIn, SignIn: true, Passthrough: setup.passthrough, Sites: []string{proxy.Header + ":Authorization"}, Methods: setup.methods}
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		Log:      logger,
-		Audit:    rec.In(config.Run),
-		CA:       &ca,
-		Roots:    upstreamRoots,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		Log:       logger,
+		Audit:     rec.In(config.Run),
+		CA:        &ca,
+		Roots:     upstreamRoots,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(string) []proxy.Secret {
 			// Leave the sign-in unbound where the test asks
 			if setup.unbound {
@@ -306,8 +312,9 @@ func TestProxyTurnsAwayAStandInItCannotVouchFor(t *testing.T) {
 		standIn func(s signedIn) string
 		names   string
 	}{
-		"unknown":           {signInSetup{life: 3600}, func(signedIn) string { return fixture.StandIn }, fixture.Host},
-		"from another home": {signInSetup{life: 3600}, func(signedIn) string { other, _ := standin.Shaped(fixture.SignedToken); return other }, fixture.Host},
+		"unknown":                 {signInSetup{life: 3600}, func(signedIn) string { return fixture.StandIn }, fixture.Host},
+		"another secret's marker": {signInSetup{life: 3600}, func(signedIn) string { return fixture.SecretMarker }, fixture.Host},
+		"from another home":       {signInSetup{life: 3600}, func(signedIn) string { other, _ := standin.Shaped(fixture.SignedToken); return other }, fixture.Host},
 		"ended": {signInSetup{life: 60}, func(s signedIn) string {
 			s.auth.reject.Store(true)
 			return s.signIn(t)["access_token"].(string)
@@ -511,6 +518,41 @@ func TestProxyTradesAStandInInATokenExchange(t *testing.T) {
 	// Require the real token in the field that trades it
 	if got, _ := url.ParseQuery(first(t, s.got).Body); status != http.StatusOK || got.Get("subject_token") != fixture.SignedToken {
 		t.Errorf("POST = %d, endpoint read %v", status, got)
+	}
+}
+
+// A token exchange whose token fails to come for now is answered 502, names the host out of reach as its verdict, and
+// lands in the audit file under the sign-in.
+func TestProxyRecordsATokenExchangeWhoseTokenFailsToCome(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 60})
+	access := s.signIn(t)["access_token"].(string)
+	s.auth.down.Store(true)
+	before := strings.Count(s.file.String(), "\n")
+	form := url.Values{"grant_type": {tokenExchange}, "subject_token": {access}, "client_id": {fixture.Feature}}
+
+	status, header, _ := send(t, s.client, http.MethodPost, hostURL(fixture.EndpointPath), formHeader(), form.Encode())
+
+	events := strings.Split(strings.TrimSpace(s.file.String()), "\n")
+	// Require the 502, the verdict and one event that names the sign-in
+	if status != http.StatusBadGateway || header.Get(refusal.Header) != audit.Unreachable || len(events) != before+1 ||
+		!strings.Contains(events[len(events)-1], `"secret":"`+fixture.SignIn+`"`) {
+		t.Errorf("POST = %d %q, audit file %q", status, header.Get(refusal.Header), s.file.String())
+	}
+}
+
+// A token exchange whose grant the endpoint ends on refresh is turned away with a 403 that names the ended stand-in, as
+// a request that carries it in a header is.
+func TestProxyTurnsAwayATokenExchangeWhoseGrantEnded(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 60})
+	access := s.signIn(t)["access_token"].(string)
+	s.auth.reject.Store(true)
+	form := url.Values{"grant_type": {tokenExchange}, "subject_token": {access}, "client_id": {fixture.Feature}}
+
+	status, header, _ := send(t, s.client, http.MethodPost, hostURL(fixture.EndpointPath), formHeader(), form.Encode())
+
+	// Require the 403 and the verdict of an ended stand-in
+	if status != http.StatusForbidden || header.Get(refusal.Header) != audit.EndedStandIn {
+		t.Errorf("POST = %d %q, want %d %q", status, header.Get(refusal.Header), http.StatusForbidden, audit.EndedStandIn)
 	}
 }
 
