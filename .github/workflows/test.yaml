@@ -298,13 +298,13 @@ jobs:
         run: go test -count=1 -v ./internal/release/...
 
   goreleaser-sign:
-    # build every file of a release as the release builds it, on the Apple silicon runners the release builds on, and
-    # check the files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest
-    # macOS the release names, which the binaries' load commands state for both architectures alike
+    # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the
+    # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
+    # release names
     # leave the long jobs to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     # end a run whose runner stops answering, at about twice the longest build and check the runner takes
     timeout-minutes: 20
     steps:
