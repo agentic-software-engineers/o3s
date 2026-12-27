@@ -44,7 +44,8 @@ const freed = 1 << 28
 const (
 	// clockSkew is how far the test sets the guest's clock back.
 	clockSkew = time.Hour
-	// clockTolerance is how far the guest's clock may stand from the host's once it follows it again.
+	// clockTolerance is how far the guest's clock may stand outside the host's over the round trip of a read once it
+	// follows the host's again.
 	clockTolerance = time.Second
 	// clockSettle is how long the guest's clock may take to come back to the host's, a few of the host's samples.
 	clockSettle = 45 * time.Second
@@ -52,15 +53,25 @@ const (
 	clockPoll = 2 * time.Second
 )
 
-// bootTimes reads how long each stage of the guest's last boot took, as systemd sums them up.
+// bootSettle is how long systemd may take to finish starting the guest's units once the guest says it is up.
+const bootSettle = 5 * time.Minute
+
+// bootTimes waits for systemd to finish the guest's boot and reads how long each stage of it took, as systemd sums
+// them up, beside the state the boot ends in.
 func bootTimes(t *testing.T, d vm.Driver, name string) string {
 	t.Helper()
+	state, err := guest(t, d, name, "timeout", strconv.Itoa(int(bootSettle.Seconds())), "systemctl", "is-system-running", "--wait")
+	state = strings.TrimSpace(state)
+	// Name a boot that ends in neither a running nor a degraded system
+	if err != nil && state != "degraded" {
+		return fmt.Sprintf("%v: %s", err, state)
+	}
 	out, err := guest(t, d, name, "systemd-analyze", "time")
 	// Name a sum the guest fails to give
 	if err != nil {
 		return fmt.Sprintf("%v: %s", err, out)
 	}
-	return strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
+	return state + ": " + strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 }
 
 // A VM boots with vsock as its one link and a balloon that hands its free memory back, tells the host it is up, runs
@@ -138,7 +149,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	}
 	// Require the guest's clock back beside the host's once it was set off
 	if clockErr != nil || off.Abs() > clockTolerance {
-		t.Errorf("the guest's clock %v off the host's, %v, want within %v", off, clockErr, clockTolerance)
+		t.Errorf("the guest's clock %v off the host's beyond the read's round trip, %v, want within %v", off, clockErr, clockTolerance)
 	}
 	// Require the processors the VM was resized to after its restart
 	if resizeErr != nil || cpusErr != nil || strings.TrimSpace(cpus) != strconv.Itoa(grown.CPUs) {
@@ -201,7 +212,8 @@ func followsTheHostsClock(t *testing.T, d vm.Driver, name string) (time.Duration
 	return off, err
 }
 
-// clockOffset reads the guest's clock and hands back how far it stands from the host's at the middle of the read.
+// clockOffset reads the guest's clock and hands back how far it stands outside the host's clock over the round trip of
+// the read, as the guest reads its clock at some moment between the command's start and its end.
 func clockOffset(t *testing.T, d vm.Driver, name string) (time.Duration, error) {
 	t.Helper()
 	before := time.Now()
@@ -216,7 +228,15 @@ func clockOffset(t *testing.T, d vm.Driver, name string) (time.Duration, error) 
 	if err != nil {
 		return 0, err
 	}
-	return time.Unix(0, nsec).Sub(before.Add(after.Sub(before) / 2)), nil
+	read := time.Unix(0, nsec)
+	// Measure a reading outside the read's round trip from its nearer end
+	switch {
+	case read.Before(before):
+		return read.Sub(before), nil
+	case read.After(after):
+		return read.Sub(after), nil
+	}
+	return 0, nil
 }
 
 // number runs a command in the VM that prints one number, and hands it back.
