@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
@@ -26,6 +27,9 @@ import (
 
 // collection is the media type the Dev Container spec gives a store's collection.
 const collection types.MediaType = "application/vnd.devcontainers.collection.layer.v1+json"
+
+// readWait bounds one read of a store's collection, from the first request to the last byte.
+var readWait = 15 * time.Second
 
 // ErrNoCollection marks an artifact that lacks a feature collection.
 var ErrNoCollection = errors.New("holds no feature collection")
@@ -131,8 +135,20 @@ func (o OAuth) Setting() config.OAuth {
 }
 
 // Collection fetches a store's collection with the user's registry logins, or reads it from the page's snapshot of
-// the stores where SnapshotEnv names one, and hands back its features in id order.
+// the stores where SnapshotEnv names one, and hands back its features in id order, within readWait.
 func Collection(ctx context.Context, store string) ([]Feature, error) {
+	ctx, cancel := context.WithTimeout(ctx, readWait)
+	defer cancel()
+	features, err := read(ctx, store)
+	// Name a store whose registry stays silent past the wait as out of reach
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return nil, fmt.Errorf("%w (no answer within %s)", ErrOutOfReach, readWait)
+	}
+	return features, err
+}
+
+// read fetches a store's collection, or reads it from the page's snapshot, within the context's deadline.
+func read(ctx context.Context, store string) ([]Feature, error) {
 	// Read the store from the page's snapshot, where the build runs in a page that serves one
 	if base := os.Getenv(SnapshotEnv); base != "" {
 		return snapshot(ctx, base, store)

@@ -3,7 +3,11 @@ package registry_test
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-containerregistry/pkg/v1/static"
@@ -165,6 +169,20 @@ func TestCollectionTurnsAwayAnArtifactWithoutACollection(t *testing.T) {
 	// Require the error that names a missing collection
 	if !errors.Is(err, registry.ErrNoCollection) {
 		t.Errorf("Collection(image) = %v, want ErrNoCollection", err)
+	}
+}
+
+// A registry that stays silent past the read's wait is named out of reach.
+func TestCollectionNamesASilentRegistryOutOfReach(t *testing.T) {
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	t.Cleanup(silent.Close)
+	t.Cleanup(registry.SetReadWait(100 * time.Millisecond))
+
+	_, err := registry.Collection(t.Context(), strings.TrimPrefix(silent.URL, "http://")+"/features")
+
+	// Require the error that names a registry out of reach
+	if !errors.Is(err, registry.ErrOutOfReach) {
+		t.Errorf("Collection(features) = %v, want ErrOutOfReach", err)
 	}
 }
 
