@@ -649,7 +649,8 @@ jobs:
           retention-days: 30
 
   vm-image:
-    # build the home's VM image from this commit, which the VM suites boot
+    # build the home's VM image from this commit, which the VM suites boot, on the project's own runners, and on GitHub's
+    # for a pull request from a fork, which the project's runners take no code from
     # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
     needs: [ready]
     if: >-
@@ -661,7 +662,7 @@ jobs:
       arch: amd64
       kvm: true
       qemu: qemu-system-x86
-      runner: ubuntu-26.04
+      runner: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
       timeout: 60
 
   unix:
