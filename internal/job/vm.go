@@ -62,7 +62,7 @@ func (v VM) Share(ctx context.Context, dir string) (string, error) {
 	}
 	sum := sha256.Sum256([]byte(abs))
 	name := hex.EncodeToString(sum[:shareName])
-	var errOut bytes.Buffer
+	var errOut tail
 	err = v.stream(ctx, func(w io.Writer) error { return PackFolder(w, abs) }, io.Discard, &errOut, v.guest("share", name))
 	// Name a share that fails, in the guest's own words
 	if err != nil {
