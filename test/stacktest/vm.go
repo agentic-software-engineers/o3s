@@ -75,11 +75,8 @@ func aRelease(tb testing.TB) string {
 	// Build every binary the release holds
 	for _, asset := range assets {
 		goos := strings.Split(asset, "-")[1]
-		build := exec.CommandContext(tb.Context(), "go", "build", "-buildvcs=false", "-o", filepath.Join(dir, asset), "./cmd/o3s")
-		build.Dir = Repo(tb)
-		build.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+runtime.GOARCH, "CGO_ENABLED="+cgo(goos))
 		// Stop when a build fails
-		if out, err := build.CombinedOutput(); err != nil {
+		if out, err := goBuild(tb, []string{"GOOS=" + goos, "GOARCH=" + runtime.GOARCH, "CGO_ENABLED=" + cgo(goos)}, "-o", filepath.Join(dir, asset), "./cmd/o3s"); err != nil {
 			tb.Fatalf("Setup: build %s: %v\n%s", asset, err, out)
 		}
 		// Sign a macOS build with the entitlements of a release, the virtualization entitlement among them

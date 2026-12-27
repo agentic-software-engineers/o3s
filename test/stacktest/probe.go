@@ -2,7 +2,6 @@ package stacktest
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -22,11 +21,8 @@ func AProbeIn(tb testing.TB, service string, caPEM []byte) {
 	tb.Helper()
 	dir := tb.TempDir()
 	bin := filepath.Join(dir, "probe")
-	build := exec.CommandContext(tb.Context(), "go", "build", "-buildvcs=false", "-trimpath", "-o", bin, "./test/stacktest/probe")
-	build.Dir = Repo(tb)
-	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+runtime.GOARCH)
 	// Stop when the probe fails to build
-	if out, err := build.CombinedOutput(); err != nil {
+	if out, err := goBuild(tb, []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "-trimpath", "-o", bin, "./test/stacktest/probe"); err != nil {
 		tb.Fatalf("Setup: build the probe: %v\n%s", err, out)
 	}
 	ca := filepath.Join(dir, "ca.pem")
