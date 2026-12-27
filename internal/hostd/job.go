@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/agekey"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/broker"
@@ -19,6 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 )
 
 // jobs makes the handler of the cage's job calls from the handler of the cage's proxy. The host reaches a project's
@@ -59,8 +61,8 @@ func jobs(p Place, key string, transport job.Transport, asker approval.Asker, re
 }
 
 // jobOptions are the options of one phase's runner, which records the phase on the trail: the pinned cage and bridge
-// images, the plan kept in the home's state, and the home's marker key, from which each secret's marker derives as the
-// cage's does.
+// images, the plan kept in the home's state, the home's marker key, from which each secret's marker derives as the
+// cage's does, and the home's age keys, which open the job's encrypted files on the host.
 func jobOptions(p Place, key string, transport job.Transport, repos job.Repos, ca *tls.Certificate, trail audit.Trail, log *slog.Logger) job.Options {
 	return job.Options{
 		Home:        p.Home,
@@ -71,6 +73,7 @@ func jobOptions(p Place, key string, transport job.Transport, repos job.Repos, c
 		BridgeImage: home.ImageRef(release.BridgeImage),
 		CA:          ca,
 		MarkerKey:   key,
+		Decrypter:   sops.Values{Tool: sops.Ensured{}, Keys: agekey.Dir(p.Name)},
 		Env:         home.ProxyEnv(),
 		Trust:       home.TrustVariables(),
 		Log:         log,
