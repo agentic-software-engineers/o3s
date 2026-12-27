@@ -1,11 +1,13 @@
 package config_test
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -169,7 +171,10 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"neither phase":              fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {}}]}`, fixture.Host, fixture.Port),
 		"no port":                    fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "neededBy": {"run": ["user"]}}]}`, fixture.Host),
 		"nobody named":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d]}]}`, fixture.Host, fixture.Port),
+		"pin in another form":        fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "pins": [%[3]q], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, strings.TrimPrefix(fixture.Pin, "sha256/")),
+		"pin of another length":      fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "pins": [%[3]q], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Pin[:len(fixture.Pin)-4]+"="),
 		"port past the range":        fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.BadPort),
+		"protocol the proxy lacks":   fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q, "protocol": %[4]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret, fixture.LoginProtocol),
 		"range across a blocked one": fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user"]}}]}`, fixture.WiderThanStandIn, fixture.Port),
 		"range listed twice":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}, {"name": %[2]q, "ports": [%[3]d], "neededBy": {"run": ["user"]}}]}`, fixture.Range, fixture.RangeAddress+"/24", fixture.Port),
 		"reason listed twice":        fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {"run": ["user", "user"]}}]}`, fixture.Host, fixture.Port),
@@ -195,6 +200,36 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 				t.Errorf("Load(%s) = %v, want ErrMalformed", content, err)
 			}
 		})
+	}
+}
+
+// Loading keeps the protocol a binding names and the pins a host checks its key by.
+func TestLoadKeepsABindingsProtocolAndTheHostsPins(t *testing.T) {
+	home := writeHome(t, fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "pins": [%[3]q], "secrets": [{"name": %[4]q, "protocol": %[5]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Pin, fixture.Secret, config.HTTPS))
+
+	c, err := config.Load(home)
+
+	// Stop when the file stays unread
+	if err != nil {
+		t.Fatalf("Load() = %v", err)
+	}
+	h, _ := c.Find(fixture.Host)
+	// Require the pin and the protocol as the file names them
+	if !slices.Equal(h.Pins, []string{fixture.Pin}) || len(h.Secrets) != 1 || h.Secrets[0].Protocol != config.HTTPS {
+		t.Errorf("Load() = pins %q, secrets %+v, want %q and protocol %s", h.Pins, h.Secrets, fixture.Pin, config.HTTPS)
+	}
+}
+
+// A pin reads as the SHA-256 it names, and a pin in another form reads as none.
+func TestParsePinReadsTheHashItNames(t *testing.T) {
+	want := sha256.Sum256(nil)
+
+	got, err := config.ParsePin(fixture.Pin)
+	_, otherErr := config.ParsePin(strings.TrimPrefix(fixture.Pin, "sha256/"))
+
+	// Require the hash of the pin, and a failure for the other form
+	if err != nil || got != want || otherErr == nil {
+		t.Errorf("ParsePin() = %x, %v and %v, want %x, nil and a failure", got, err, otherErr, want)
 	}
 }
 

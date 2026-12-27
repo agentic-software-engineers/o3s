@@ -2,11 +2,13 @@ package service_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -240,6 +242,48 @@ func TestSnapshotHandsOverTheTokenEndpointABindingDeclares(t *testing.T) {
 	// Require the endpoint beside the secret
 	if diff := cmp.Diff([]proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}, Exchange: exchange}}, got); diff != "" {
 		t.Errorf("Secrets(%s) (-want +got):\n%s", rule, diff)
+	}
+}
+
+// A binding's protocol reaches the proxy with its secret, so the proxy hands the host's tunnels to that protocol.
+func TestSnapshotHandsOverTheProtocolABindingNames(t *testing.T) {
+	ch := carrying(fixture.Host, fixture.Secret)
+	ch.Secrets[0].Protocol = config.HTTPS
+	h := homeWith(t, []config.Change{ch}, fixture.Secret+"="+fixture.TokenValue)
+
+	got := service.Load(h.files, h.logger()).Secrets(config.Run, fixture.Host)
+
+	// Require the protocol beside the secret
+	if diff := cmp.Diff([]proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}, Protocol: config.HTTPS}}, got); diff != "" {
+		t.Errorf("Secrets(%s) (-want +got):\n%s", fixture.Host, diff)
+	}
+}
+
+// The pins of the entry that lets a host through reach the proxy as the hashes they name.
+func TestSnapshotHandsOverTheEntrysPins(t *testing.T) {
+	h := homeWith(t, []config.Change{open(fixture.Host)})
+	c, err := config.Load(filepath.Dir(h.files.Config))
+	// Stop when the allowlist stays unread
+	if err != nil {
+		t.Fatalf("Setup: Load = %v", err)
+	}
+	// Pin the key of the listed host
+	for i := range c.Hosts {
+		// Pin the listed host alone
+		if c.Hosts[i].Name == fixture.Host {
+			c.Hosts[i].Pins = []string{fixture.Pin}
+		}
+	}
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(filepath.Dir(h.files.Config)); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+
+	got := service.Load(h.files, h.logger()).Pins(config.Run, fixture.Host)
+
+	// Require the hash the pin names
+	if want := [][sha256.Size]byte{sha256.Sum256(nil)}; !slices.Equal(got, want) {
+		t.Errorf("Pins(%s) = %x, want %x", fixture.Host, got, want)
 	}
 }
 
