@@ -44,7 +44,7 @@ func TestPackFolderCarriesFoldersFilesAndTheirRightToRun(t *testing.T) {
 	src := t.TempDir()
 	tool := filepath.Join(src, filepath.FromSlash(fixture.PlanFile))
 	// Stop when the folder's files fail to appear
-	if err := errors.Join(os.MkdirAll(filepath.Join(src, "empty"), 0o755), os.MkdirAll(filepath.Dir(tool), 0o755), os.WriteFile(tool, []byte(fixture.PlanStep), 0o755)); err != nil { //nolint:gosec // the test's file runs
+	if err := errors.Join(os.MkdirAll(filepath.Join(src, fixture.EmptyDir), 0o755), os.MkdirAll(filepath.Dir(tool), 0o755), os.WriteFile(tool, []byte(fixture.PlanStep), 0o755)); err != nil { //nolint:gosec // the test's file runs
 		t.Fatalf("Setup: %v", err)
 	}
 	var archive bytes.Buffer
@@ -57,7 +57,7 @@ func TestPackFolderCarriesFoldersFilesAndTheirRightToRun(t *testing.T) {
 	err := job.Unpack(&archive, dir)
 
 	info, statErr := os.Stat(filepath.Join(dir, filepath.FromSlash(fixture.PlanFile)))
-	_, emptyErr := os.Stat(filepath.Join(dir, "empty"))
+	_, emptyErr := os.Stat(filepath.Join(dir, fixture.EmptyDir))
 	// Require the file with its content and its right to run, and the empty folder
 	if err != nil || statErr != nil || emptyErr != nil || read(t, dir, fixture.PlanFile) != fixture.PlanStep || info.Mode().Perm()&0o100 == 0 {
 		t.Errorf("Unpack = %v, file %v, folder %v, want the file runnable and the empty folder", err, statErr, emptyErr)
