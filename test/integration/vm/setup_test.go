@@ -79,6 +79,32 @@ func TestOnePortMovesOnWhenItsStreamSocketIsRefused(t *testing.T) {
 	}
 }
 
+// The system picks the port for TCP, steering clear of the ranges it keeps for itself, so a refusal of every TCP port
+// it did not pick leaves the search unharmed.
+func TestOnePortLetsTheSystemPickTheStreamPort(t *testing.T) {
+	datagram := refusing(t, 0, datagramsAt)
+	stream := func(addr string) (net.Listener, error) {
+		_, port, err := net.SplitHostPort(addr)
+		// Refuse every port the system did not pick, as a range it keeps for itself does
+		if err != nil || port != "0" {
+			return nil, syscall.EACCES
+		}
+		return streamsAt(t.Context(), addr)
+	}
+
+	pc, l, err := onePort(datagram, stream)
+
+	// Require both sockets on one port
+	if err != nil {
+		t.Fatalf("onePort() = %v, want both sockets", err)
+	}
+	t.Cleanup(func() { _ = pc.Close(); _ = l.Close() })
+	// Require the two sockets to share their port
+	if got, want := pc.LocalAddr().(*net.UDPAddr).Port, l.Addr().(*net.TCPAddr).Port; got != want {
+		t.Errorf("onePort() = UDP %d and TCP %d, want one port", got, want)
+	}
+}
+
 // A system that refuses every port ends the search with the refusal after a bounded number of tries.
 func TestOnePortGivesUpWithTheRefusal(t *testing.T) {
 	datagram := refusing(t, 0, datagramsAt)
