@@ -3,6 +3,7 @@ package proxy
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -111,6 +112,14 @@ func (j *jsonRewriter) next() error {
 		f.key, f.name = name, false
 		return nil
 	}
+	// Hold each top-level value of a declared endpoint's answer to its spec
+	if d, delim := tok.(json.Delim); j.atTop() && (!delim || d == '{' || d == '[') {
+		_, text := tok.(string)
+		// Turn away a member the spec forbids
+		if err := j.a.checkField(j.inner().key, text); err != nil {
+			return err
+		}
+	}
 	// Write the token in its own way
 	switch t := tok.(type) {
 	case json.Delim:
@@ -128,7 +137,7 @@ func (j *jsonRewriter) next() error {
 		j.starts()
 		f := j.inner()
 		// Put a stand-in in place of a token, which a member's name or a token's name above it names
-		if name := j.tokenName(); name != "" && t != "" {
+		if name := j.tokenName(); name != "" && (t != "" || j.a.spec != nil) {
 			m, err := j.a.standIn(name, t)
 			// Hand back a stand-in that fails to draw
 			if err != nil {
@@ -137,7 +146,7 @@ func (j *jsonRewriter) next() error {
 			t = m
 		}
 		// Read when the answer's access tokens end from a member at its top
-		if len(j.frames) == 1 && f.object {
+		if j.atTop() {
 			j.a.top(f.key, t)
 		}
 		writeText(&j.out, t)
@@ -145,8 +154,8 @@ func (j *jsonRewriter) next() error {
 	case json.Number:
 		j.starts()
 		// Read when the answer's access tokens end from a member at its top
-		if f := j.inner(); len(j.frames) == 1 && f.object {
-			j.a.top(f.key, t.String())
+		if j.atTop() {
+			j.a.top(j.inner().key, t.String())
 		}
 		j.out.WriteString(t.String())
 		j.ended()
@@ -170,6 +179,14 @@ func (j *jsonRewriter) tokenName() string {
 	if f == nil {
 		return ""
 	}
+	// Take a top-level field of a declared endpoint's spec alone
+	if j.a.spec != nil {
+		// Name the field where the value stands at the top under it
+		if j.atTop() && j.a.specField(f.key) {
+			return f.key
+		}
+		return ""
+	}
 	// Take the token's name above, which covers every value inside
 	if f.tokenOf != "" {
 		return f.tokenOf
@@ -179,6 +196,11 @@ func (j *jsonRewriter) tokenName() string {
 		return f.key
 	}
 	return ""
+}
+
+// atTop reports whether the next value is a member of the answer's top-level object.
+func (j *jsonRewriter) atTop() bool {
+	return len(j.frames) == 1 && j.frames[0].object
 }
 
 // inner is the object or array the rewriter stands in, and nil at the top.
@@ -260,8 +282,19 @@ func (f *formRewriter) next() error {
 	rawName, rawValue, hasValue := strings.Cut(body, "=")
 	name, nameErr := url.QueryUnescape(rawName)
 	value, valueErr := url.QueryUnescape(rawValue)
+	// Hold a pair of a declared endpoint's answer to its spec, turning away one that fails to read
+	if f.a.spec != nil {
+		// Turn away a pair whose name or value fails to read, as it may hide a token
+		if err := cmp.Or(nameErr, valueErr); err != nil {
+			return err
+		}
+		// Turn away a pair the spec forbids
+		if err := f.a.checkField(name, true); err != nil {
+			return err
+		}
+	}
 	// Put a stand-in in place of a token a pair's name names
-	if hasValue && nameErr == nil && valueErr == nil && value != "" && tokenName(name) {
+	if hasValue && nameErr == nil && valueErr == nil && f.tokenPair(name, value) {
 		m, err := f.a.standIn(name, value)
 		// Hand back a stand-in that fails to draw
 		if err != nil {
@@ -275,4 +308,14 @@ func (f *formRewriter) next() error {
 	}
 	f.out.WriteString(body + sep)
 	return nil
+}
+
+// tokenPair reports whether a pair holds a token: a field of a declared endpoint's spec, or a token's name in any
+// other answer, whose empty value holds none.
+func (f *formRewriter) tokenPair(name, value string) bool {
+	// Take the spec's fields alone in a declared endpoint's answer
+	if f.a.spec != nil {
+		return f.a.specField(name)
+	}
+	return value != "" && tokenName(name)
 }

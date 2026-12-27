@@ -278,7 +278,28 @@
       "description": "The fields every secret binding carries, wherever it is named: the secret, where the proxy places it, and the rules it travels under.",
       "type": "object",
       "required": ["name"],
+      "if": { "required": ["inject"], "properties": { "inject": { "contains": { "const": "cert" } } } },
+      "then": { "not": { "required": ["exchange"] } },
       "properties": {
+        "exchange": {
+          "description": "Narrows the token exchange to the endpoint of this host that hands back tokens the secret buys, such as a registry's token endpoint. A binding without one takes a stand-in for every token field at any depth of each answer its secret buys. With one, the proxy rewrites that endpoint's answer alone, read whole, in the top-level fields the spec defines, and answers 502 where that answer fails to read, lacks its token, spells a token field in another case, or holds a token too short to keep. Elsewhere on the host, an answer to a request that carried the secret in a method other than GET or HEAD gets a 502 where it holds a token field at its top, and every other answer goes back as sent. The path matches once cleaned, with the trailing slash trimmed and in any case, and a secret shown as the client certificate takes none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "spec"],
+          "properties": {
+            "path": {
+              "description": "The endpoint's path, without a glob or a query.",
+              "type": "string",
+              "pattern": "^/[^?#*\\s]*$",
+              "examples": ["/token"],
+              "x-refused-examples": ["/token?service=registry", "/v4/**"]
+            },
+            "spec": {
+              "description": "The spec the endpoint's answer follows: registry for the registry token spec, whose answer holds token and access_token beside the refresh_token an offline token asks for.",
+              "enum": ["registry"]
+            }
+          }
+        },
         "expires": {
           "description": "When the binding ends, in UTC with whole seconds, at or before its host closes. A binding left without one ends with its host.",
           "type": "string",

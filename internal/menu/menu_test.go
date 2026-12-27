@@ -434,6 +434,12 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
+			"a value encrypted into a project's file to a new age key",
+			[][]string{{"credential"}, {"Secrets", encrypt}, {fixture.NewSecret}, {"github.com/" + fixture.Repo}, {fixture.SecretsFile}, {newKey}, {fixture.AgeKey}, {value}, {yes}},
+			[]string{"do", "view", "name", "project", "file", "key", "keyName", "value", ReviewKey},
+			[]Command{{Args: []string{"key", "add", fixture.AgeKey, "--age"}}, {Args: []string{"secret", "add", fixture.NewSecret, "--sops", fixture.SecretsFile, "--project", "github.com/" + fixture.Repo, "--key", fixture.AgeKey}, Stdin: &value}},
+		},
+		{
 			"a value replacing the one a secret holds",
 			[][]string{{"credential"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", ReviewKey},

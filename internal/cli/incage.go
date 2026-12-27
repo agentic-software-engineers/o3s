@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os/exec"
 
 	"github.com/spf13/cobra"
@@ -17,6 +18,9 @@ import (
 type inCage interface {
 	// run runs a command in the cage, its stderr on stderr, and hands back its stdout and exit code.
 	run(cmd *cobra.Command, args ...string) (string, int, error)
+	// pipe runs a command in the cage with its stdin from a reader, its stderr on stderr, and hands back its stdout and
+	// exit code.
+	pipe(cmd *cobra.Command, stdin io.Reader, args ...string) (string, int, error)
 	// land hands the home's files to where the cage runs.
 	land(ctx context.Context) error
 }
@@ -58,9 +62,15 @@ type guestCage struct {
 // run runs a command in the cage through the o3s the VM runs, its stderr on stderr, and hands back its stdout and exit
 // code.
 func (g guestCage) run(cmd *cobra.Command, args ...string) (string, int, error) {
+	return g.pipe(cmd, nil, args...)
+}
+
+// pipe runs a command in the cage through the o3s the VM runs, with its stdin from a reader, its stderr on stderr, and
+// hands back its stdout and exit code.
+func (g guestCage) pipe(cmd *cobra.Command, stdin io.Reader, args ...string) (string, int, error) {
 	var out bytes.Buffer
 	line := g.m.guest(append([]string{"cage", "exec", "--"}, args...)...)
-	err := g.m.d.Exec(cmd.Context(), g.m.name, nil, &out, cmd.ErrOrStderr(), line...)
+	err := g.m.d.Exec(cmd.Context(), g.m.name, stdin, &out, cmd.ErrOrStderr(), line...)
 	// Hand back the exit code of a command that ran and failed
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return out.String(), exit.ExitCode(), nil

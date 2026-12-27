@@ -1,0 +1,31 @@
+# --age makes an age key in the home's state on this machine and names its recipient
+exec o3s key add $AGE_KEY --age
+stdout '^Made '$AGE_KEY', an age key on this machine$'
+stdout '^Recipient: age1pq1[0-9a-z]+$'
+exists $WORK/.local/state/o3s/homes/o3s/keys/age/$AGE_KEY.txt
+grep '"kind": "age"' o3s.json
+! grep 'AGE-SECRET-KEY' o3s.json
+
+# The keys list the age key with its recipient in place of its agent
+exec o3s key --json
+stdout '"name": "'$AGE_KEY'"'
+stdout '"recipient": "age1pq1[0-9a-z]+"'
+
+# Taken off the home, the key stays on this machine, and adding it again takes it up with the same recipient
+exec o3s key --json
+cp stdout $WORK/before.json
+exec o3s key rm $AGE_KEY --yes
+exists $WORK/.local/state/o3s/homes/o3s/keys/age/$AGE_KEY.txt
+exec o3s key add $AGE_KEY --age
+stdout '^Added '$AGE_KEY', an age key on this machine$'
+exec o3s key --json
+cmp stdout $WORK/before.json
+
+# Hosts and namespaces bind SSH keys alone, and an age key takes a name a job's policy names
+! exec o3s key add $JOB --age --host $SSH_HOST
+stderr '--host and --sign bind SSH keys alone'
+! exec o3s key add $SECRET --age
+stderr 'name the age key in lowercase words joined by dashes'
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}

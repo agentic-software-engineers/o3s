@@ -149,7 +149,7 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 		if len(sites) == 0 {
 			sites = []string{proxy.Header}
 		}
-		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Until: until, SignIn: signIn, Passthrough: o.Passthrough})
+		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Exchange: b.Exchange, Until: until, SignIn: signIn, Passthrough: o.Passthrough})
 	}
 	return out
 }

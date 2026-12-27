@@ -110,3 +110,27 @@ func TestFileReadsAFileAddress(t *testing.T) {
 		t.Errorf("File() = %v, wrote %q, want %q", err, got, fixture.Message)
 	}
 }
+
+// A checksum list reads as the checksum of the file it names, past the lines of other files.
+func TestChecksumOfReadsTheLineOfTheFile(t *testing.T) {
+	url := serving(t, sum(fixture.Reply)+"  "+fixture.OtherFeature+"\n"+sum(fixture.Message)+"  "+fixture.Feature+"\n")
+
+	got, err := fetch.ChecksumOf(t.Context(), url, fixture.Feature)
+
+	// Require the file's checksum alone
+	if err != nil || got != sum(fixture.Message) {
+		t.Errorf("ChecksumOf() = %q, %v, want %q", got, err, sum(fixture.Message))
+	}
+}
+
+// A checksum list that leaves the file out is turned away.
+func TestChecksumOfTurnsAwayAListWithoutTheFile(t *testing.T) {
+	url := serving(t, sum(fixture.Reply)+"  "+fixture.OtherFeature+"\n")
+
+	_, err := fetch.ChecksumOf(t.Context(), url, fixture.Feature)
+
+	// Require a failure
+	if err == nil {
+		t.Error("ChecksumOf() = nil, want a failure for a list without the file")
+	}
+}

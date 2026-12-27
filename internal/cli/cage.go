@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/agekey"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -284,6 +285,15 @@ func newCageRm() *cobra.Command {
 			if inVM {
 				say(out, fmt.Sprintf("  - the VM %s and its disks, with the projects inside", m.name))
 				say(out, fmt.Sprintf("  - the home's files in %s", m.r.Path))
+				keys, err := agekey.Names(agekey.Dir(m.r.Name))
+				// Hand back age keys that fail to read
+				if err != nil {
+					return err
+				}
+				// Name every age key that goes with the home's files, and what it leaves closed
+				for _, k := range keys {
+					say(out, fmt.Sprintf("  - the age key %s, and files encrypted to it can no longer be opened", k))
+				}
 			} else {
 				// Hand back a folder that lacks a home
 				if _, err := cageHome(); err != nil {
@@ -476,10 +486,16 @@ func (c cage) exec(args ...string) []string {
 
 // run runs a command inside the cage, its stderr on stderr, and hands back its stdout and exit code.
 func (c cage) run(cmd *cobra.Command, args ...string) (string, int, error) {
+	return c.pipe(cmd, nil, args...)
+}
+
+// pipe runs a command inside the cage with its stdin from a reader, its stderr on stderr, and hands back its stdout and
+// exit code.
+func (c cage) pipe(cmd *cobra.Command, stdin io.Reader, args ...string) (string, int, error) {
 	line := c.exec(args...)
 	run := exec.CommandContext(cmd.Context(), line[0], line[1:]...) //nolint:gosec // o3s runs the devcontainer CLI it found, with the commands it builds itself
 	var out bytes.Buffer
-	run.Stdout, run.Stderr = &out, cmd.ErrOrStderr()
+	run.Stdin, run.Stdout, run.Stderr = stdin, &out, cmd.ErrOrStderr()
 	err := run.Run()
 	// Hand back the exit code of a command that ran and failed
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {

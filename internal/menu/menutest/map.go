@@ -311,6 +311,7 @@ var chosen = map[string]string{"ports": "port", "portsTyped": "port", "for": "du
 // TypedWords names the placeholder each typed question stands as in the map, by the question's key.
 var TypedWords = map[string]string{
 	"destinations": "destination",
+	"file":         "file",
 	"forTyped":     "duration",
 	"hosts":        "host",
 	"jobName":      "job",

@@ -182,6 +182,46 @@ func (s scriptVM) Exec(ctx context.Context, name string, in io.Reader, out, errO
 		return guestLogs(filepath.Join(s.work(), "guest-logs"), out)
 	case command == "init":
 		return s.guestInit(ctx, errOut)
+	case strings.HasPrefix(command, "cage exec -- "):
+		return s.guestCageFile(ctx, words[3:], in, out)
+	}
+	return nil
+}
+
+// guestCageFile stands in for the files of the guest's cage below $WORK/vmcage: a look whether a file exists, a read
+// and a write from stdin. It leaves every other command in the cage to the log.
+func (s scriptVM) guestCageFile(ctx context.Context, line []string, in io.Reader, out io.Writer) error {
+	// Leave a command without a path to the log
+	if len(line) < 2 {
+		return nil
+	}
+	file := filepath.Join(s.work(), "vmcage", filepath.FromSlash(line[len(line)-1]))
+	// Answer each file command the way the cage's own tools do
+	switch line[0] {
+	case "test":
+		// Fail with test's own exit code where the file is missing
+		if _, err := os.Stat(file); err != nil {
+			return exec.CommandContext(ctx, "sh", "-c", "exit 1").Run()
+		}
+	case "cat":
+		b, err := os.ReadFile(file)
+		// Hand back a file that fails to read
+		if err != nil {
+			return err
+		}
+		_, err = out.Write(b)
+		return err
+	case "install":
+		// Hand back a folder that fails to appear
+		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+			return err
+		}
+		b, err := io.ReadAll(in)
+		// Hand back stdin that fails to read
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(file, b, 0o600)
 	}
 	return nil
 }
