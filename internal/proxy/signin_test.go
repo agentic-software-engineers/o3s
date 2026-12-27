@@ -539,6 +539,22 @@ func TestProxyRecordsATokenExchangeWhoseTokenFailsToCome(t *testing.T) {
 	}
 }
 
+// A token exchange whose grant the endpoint ends on refresh is turned away with a 403 that names the ended stand-in, as
+// a request that carries it in a header is.
+func TestProxyTurnsAwayATokenExchangeWhoseGrantEnded(t *testing.T) {
+	s := signingIn(t, signInSetup{life: 60})
+	access := s.signIn(t)["access_token"].(string)
+	s.auth.reject.Store(true)
+	form := url.Values{"grant_type": {tokenExchange}, "subject_token": {access}, "client_id": {fixture.Feature}}
+
+	status, header, _ := send(t, s.client, http.MethodPost, hostURL(fixture.EndpointPath), formHeader(), form.Encode())
+
+	// Require the 403 and the verdict of an ended stand-in
+	if status != http.StatusForbidden || header.Get(refusal.Header) != audit.EndedStandIn {
+		t.Errorf("POST = %d %q, want %d %q", status, header.Get(refusal.Header), http.StatusForbidden, audit.EndedStandIn)
+	}
+}
+
 // A stand-in in any other field of a request to the token endpoint is turned away with a 403, and the endpoint never
 // hears of it, so no answer can echo the real token back.
 func TestProxyTurnsAwayAStandInOutsideATokenExchange(t *testing.T) {
