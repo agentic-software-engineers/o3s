@@ -29,10 +29,10 @@ type Device interface {
 
 // Serve lays a VM's vsock device out on the host's Unix sockets the way Cloud Hypervisor lays out its own, until the
 // context ends. A connection on the VM's socket asks for a port in the guest and reaches it once the device takes it,
-// and a connection the guest opens to a service's port reaches the socket beside the VM's for that port. Every
-// service's port listens before the VM's socket does, so once that socket answers the guest finds each port open.
+// and a connection the guest opens to a service's port reaches the socket beside the VM's for that port. The VM's
+// socket appears last, so a socket that answers stands for a device served in full.
 func (v VsockHost) Serve(ctx context.Context, d Device) error {
-	listeners := make([]net.Listener, 0, len(services)+1)
+	var listeners []net.Listener
 	var wg sync.WaitGroup
 	// Carry the guest's connections on every service's port to the host's socket for that port
 	for _, s := range services {

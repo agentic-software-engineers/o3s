@@ -425,6 +425,24 @@ const (
 	ProjectOrigin = "https://example.com/example/app"
 )
 
+// The providers a host job's lock files name.
+const (
+	// ProviderLockFile is a provider lock file of a job's checkout, relative to the checkout.
+	ProviderLockFile = "deploy/.terraform.lock.hcl"
+	// OtherProviderLockFile is a second provider lock file of the checkout, apart from ProviderLockFile.
+	OtherProviderLockFile = "other/.terraform.lock.hcl"
+	// ProviderNamespace is the namespace of a provider a lock file names.
+	ProviderNamespace = "examplecorp"
+	// ProviderType is the type of a provider a lock file names.
+	ProviderType = "widget"
+	// ProviderVersion is the version of the provider a lock file pins.
+	ProviderVersion = "1.2.3"
+	// OtherProviderVersion is a second version of the provider, apart from ProviderVersion.
+	OtherProviderVersion = "1.3.0"
+	// ProviderPlatform is the operating system and architecture a job's providers run on.
+	ProviderPlatform = "linux_amd64"
+)
+
 // Stores and the features they offer.
 const (
 	// Store is a store the tests reach.
@@ -775,6 +793,13 @@ func Env() map[string]string {
 		"LOCK_FILE":                  LockFile,
 		"LOCK_GLOB":                  LockGlob,
 		"BRANCH":                     Branch,
+		"PROVIDER_LOCK_FILE":         ProviderLockFile,
+		"OTHER_PROVIDER_LOCK_FILE":   OtherProviderLockFile,
+		"PROVIDER_NAMESPACE":         ProviderNamespace,
+		"PROVIDER_TYPE":              ProviderType,
+		"PROVIDER_VERSION":           ProviderVersion,
+		"OTHER_PROVIDER_VERSION":     OtherProviderVersion,
+		"PROVIDER_PLATFORM":          ProviderPlatform,
 		"PULL_HEAD":                  PullHead,
 		"MERGE_REQUEST_HEAD":         MergeRequestHead,
 		"PROJECT":                    Project,
