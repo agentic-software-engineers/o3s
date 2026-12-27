@@ -49,6 +49,8 @@ type registry struct {
 	redirect bool
 	// moved counts the downloads the other host answers.
 	moved atomic.Int32
+	// arrived hears of each download, which then waits for proceed, where the test holds downloads back.
+	arrived, proceed chan struct{}
 }
 
 // newRegistry raises a registry that serves the packages, each by the file name the registry protocol gives it.
@@ -108,6 +110,11 @@ func (r *registry) serve(w http.ResponseWriter, req *http.Request) {
 	if !ok {
 		http.NotFound(w, req)
 		return
+	}
+	// Hold the download back until the test lets it proceed
+	if r.arrived != nil {
+		r.arrived <- struct{}{}
+		<-r.proceed
 	}
 	// Send the download on to the other host where the test redirects it
 	if r.redirect {
