@@ -141,6 +141,20 @@ func TestGitAnswersABoundHostWithTheMarker(t *testing.T) {
 	}
 }
 
+// The host reads the credential git's helper answers for a host over HTTPS, and nothing for a host the helper serves
+// none of.
+func TestGitCredentialNamesWhatTheHelperAnswers(t *testing.T) {
+	b := broker.New(home(bound(fixture.Host, broker.Git)), markers, fixture.Now)
+
+	user, marker, ok := b.GitCredential(fixture.Host)
+	_, _, other := b.GitCredential(fixture.OtherHost)
+
+	// Require the username and marker for the bound host alone
+	if user != config.DefaultUsername || marker != fixture.SecretMarker || !ok || other {
+		t.Errorf("GitCredential = %q, %q, %t and %t elsewhere, want %q, %q", user, marker, ok, other, config.DefaultUsername, fixture.SecretMarker)
+	}
+}
+
 // git's helper keeps the username the request already names, and answers the marker alone.
 func TestGitKeepsTheUsernameTheRequestNames(t *testing.T) {
 	b := broker.New(home(bound(fixture.Host, broker.Git)), markers, fixture.Now)

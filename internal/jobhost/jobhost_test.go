@@ -102,6 +102,7 @@ type repos struct {
 	commit  string
 	origin  map[string]string
 	asked   []string
+	creds   []*job.Credential
 	bundled []byte
 }
 
@@ -120,10 +121,11 @@ func (r *repos) Holds(context.Context, string, string) error {
 }
 
 // RemoteRefs notes the remote asked for and hands back the origin's refs.
-func (r *repos) RemoteRefs(_ context.Context, url string, _ *job.Credential) (map[string]string, error) {
+func (r *repos) RemoteRefs(_ context.Context, url string, cred *job.Credential) (map[string]string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.asked = append(r.asked, url)
+	r.creds = append(r.creds, cred)
 	return r.origin, nil
 }
 
@@ -192,6 +194,8 @@ type world struct {
 	events bytes.Buffer
 	bounds jobhost.Bounds
 	notes  notes
+	// credential is what the host presents to an origin's host, nothing where it is empty.
+	credential func(host string) *job.Credential
 }
 
 // notes keeps the host's notes on its calls.
@@ -249,16 +253,17 @@ func (w *world) call(t *testing.T, name, commit string, bundle []byte) result {
 	t.Helper()
 	rec := audit.New(audit.Options{File: &w.events, OCSF: func() bool { return true }, Now: func() time.Time { return fixture.Now }})
 	s := jobhost.New(jobhost.Options{
-		Home:   w.home,
-		Copies: t.TempDir(),
-		Repos:  w.repos,
-		Runner: func(audit.Trail) jobhost.Runner { return w.runner },
-		Asker:  w.asker,
-		Audit:  rec,
-		Answer: time.Minute,
-		RunID:  func() string { return fixture.JobRunID },
-		Bounds: w.bounds,
-		Log:    slog.New(slog.DiscardHandler),
+		Home:       w.home,
+		Copies:     t.TempDir(),
+		Repos:      w.repos,
+		Runner:     func(audit.Trail) jobhost.Runner { return w.runner },
+		Asker:      w.asker,
+		Audit:      rec,
+		Answer:     time.Minute,
+		RunID:      func() string { return fixture.JobRunID },
+		Bounds:     w.bounds,
+		Credential: w.credential,
+		Log:        slog.New(slog.DiscardHandler),
 	})
 	host, cage := net.Pipe()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -471,6 +476,24 @@ func TestAProjectOutsideTheWorkspaceIsTurnedAway(t *testing.T) {
 	// Require the refusal, with nobody asked
 	if got.err == nil || !strings.Contains(got.err.Error(), jobhost.ErrUnknownProject.Error()) || len(w.asker.requests) != 0 {
 		t.Errorf("Call() = %d, %v, want the project turned away", got.code, got.err)
+	}
+}
+
+// The host presents to the project's origin the credential it holds for the origin's host.
+func TestTheOriginSeesTheCredentialOfItsHost(t *testing.T) {
+	w := aWorld(t, aJob())
+	cred := &job.Credential{Username: config.DefaultUsername, Password: fixture.SecretMarker}
+	var asked []string
+	w.credential = func(host string) *job.Credential {
+		asked = append(asked, host)
+		return cred
+	}
+
+	got := w.call(t, fixture.Job, fixture.Commit, []byte(fixture.Commit))
+
+	// Require the credential of the project's host on the call to its origin
+	if got.err != nil || !slices.Equal(asked, []string{fixture.Host}) || len(w.repos.creds) != 1 || w.repos.creds[0] != cred {
+		t.Errorf("Call() = %v, hosts asked %v, credentials presented %v, want %s's", got.err, asked, w.repos.creds, fixture.Host)
 	}
 }
 
