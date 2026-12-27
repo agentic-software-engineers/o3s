@@ -83,20 +83,15 @@ func jobOptions(p Place, key string, transport job.Transport, repos job.Repos, c
 
 // originCredential names what the host presents to the origin on a host: the username and the marker git's helper in
 // the cage answers for the host, by the home's settings and the list of its filled secrets as they stand, and nothing
-// for a host the helper serves none of.
+// for a host the helper serves none of or while the home's settings fail to read.
 func originCredential(homeDir string) func(host string) *job.Credential {
 	return func(host string) *job.Credential {
-		c, err := config.Load(homeDir)
-		// Present nothing while the settings fail to read
+		b, err := broker.Load(filepath.Join(homeDir, config.File), filepath.Join(homeDir, secrets.FilledFile), time.Now())
+		// Present nothing while the home's settings or its list fail to read
 		if err != nil {
 			return nil
 		}
-		markers, err := secrets.ReadFilled(filepath.Join(homeDir, secrets.FilledFile))
-		// Present nothing while the list fails to read
-		if err != nil {
-			return nil
-		}
-		user, marker, ok := broker.New(c, markers, time.Now()).GitCredential(host)
+		user, marker, ok := b.GitCredential(host)
 		// Present nothing for a host git's helper serves none of
 		if !ok {
 			return nil
