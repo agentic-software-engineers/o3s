@@ -43,7 +43,7 @@ func TestTheCagesGitAsksO3sAlone(t *testing.T) {
 		t.Skip("git is out of reach")
 	}
 	dir := t.TempDir()
-	script(t, dir, broker.GitProgram, `cat >/dev/null; [ "$1" = get ] && echo password=`+fixture.Marker+"\n")
+	script(t, dir, broker.GitProgram, `cat >/dev/null; [ "$1" = get ] && echo password=`+fixture.SecretMarker+"\n")
 	global := filepath.Join(dir, "gitconfig")
 	// Stop when the user's own config stays unwritten
 	if err := os.WriteFile(global, []byte("[credential]\n\thelper = \"!f() { echo password="+fixture.SecretValue+"; }; f\"\n"), 0o600); err != nil {
@@ -60,7 +60,7 @@ func TestTheCagesGitAsksO3sAlone(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 
 	// Require the marker from o3s's helper and nothing from the user's own
-	if err != nil || !strings.Contains(string(out), "password="+fixture.Marker) || strings.Contains(string(out), fixture.SecretValue) {
+	if err != nil || !strings.Contains(string(out), "password="+fixture.SecretMarker) || strings.Contains(string(out), fixture.SecretValue) {
 		t.Errorf("git credential fill = %v\n%s\nwant the marker from o3s alone", err, out)
 	}
 }

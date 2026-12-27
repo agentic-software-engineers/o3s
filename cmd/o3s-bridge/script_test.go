@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // TestMain runs the bridge under each name it answers to, as the cage's tool volume links them.
@@ -30,8 +32,9 @@ func TestScripts(t *testing.T) {
 				env.Setenv(name, value)
 			}
 			env.Setenv(broker.ConfigVariable, filepath.Join(env.WorkDir, "o3s.json"))
-			env.Setenv(broker.MarkerVariable, fixture.Marker)
-			return nil
+			filled := filepath.Join(env.WorkDir, secrets.FilledFile)
+			env.Setenv(broker.FilledVariable, filled)
+			return os.WriteFile(filled, []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"+fixture.OtherSecret+"="+fixture.OtherSecretMarker+"\n"), 0o600)
 		},
 	})
 }
