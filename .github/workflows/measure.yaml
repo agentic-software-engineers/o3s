@@ -1,0 +1,157 @@
+name: Measure
+# MEASURE: build the VM image at several build VM sizes and sample the runner's memory across the whole job
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 8G}
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 3G}
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 2560M}
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 2G}
+          - {arch: amd64, kvm: true, qemu: qemu-system-x86, runner: ubuntu-26.04, timeout: 60, memory: 1536M}
+          - {arch: arm64, kvm: false, qemu: qemu-system-arm qemu-efi-aarch64, runner: ubuntu-26.04-arm, timeout: 180, memory: 8G}
+          - {arch: arm64, kvm: false, qemu: qemu-system-arm qemu-efi-aarch64, runner: ubuntu-26.04-arm, timeout: 180, memory: 2G}
+    name: image (${{ matrix.arch }}, ${{ matrix.memory }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      O3S_BUILD_MEMORY: ${{ matrix.memory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # sample the host's memory and the RSS of the heavy processes every two seconds for the rest of the job
+      - name: Sample memory
+        run: |
+          cat > "${RUNNER_TEMP}/sample.sh" <<'SH'
+          while :; do
+            read -r _ total used free shared cache avail < <(free -m | grep '^Mem:')
+            rss() { ps -eo rss=,comm= | awk -v re="$1" '$2 ~ re {s+=$1} END{print int(s/1024)}'; }
+            echo "$(date +%s) total=${total} used=${used} cache=${cache} avail=${avail} qemu=$(rss '^qemu-system') ch=$(rss '^cloud-hyperviso') docker=$(rss '^(dockerd|containerd|containerd-shim|buildkitd|buildctl)') go=$(rss '^(go|compile|link|vm.test)') all=$(ps -eo rss= | awk '{s+=$1} END{print int(s/1024)}') psi=$(awk '/^some/{split($2,a,"="); print a[2]}' /proc/pressure/memory)"
+            sleep 2
+          done
+          SH
+          nohup bash "${RUNNER_TEMP}/sample.sh" > "${RUNNER_TEMP}/host-mem.log" 2>&1 &
+          free -m
+          nproc
+
+      - name: Set up the image tools
+        env:
+          QEMU: ${{ matrix.qemu }}
+        run: |
+          read -ra qemu <<< "${QEMU}"
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
+
+      - name: Set up KVM
+        if: matrix.kvm
+        run: |
+          sudo modprobe kvm
+          sudo chown "${USER}" /dev/kvm
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build the release files
+        run: |
+          mkdir -p "${RUNNER_TEMP}/release"
+          go build -o "${RUNNER_TEMP}/release/o3s-linux-${ARCH}" ./cmd/o3s
+          cp install.sh "${RUNNER_TEMP}/release/"
+          (cd "${RUNNER_TEMP}/release" && sha256sum "o3s-linux-${ARCH}" install.sh > checksums.txt)
+
+      - run: echo "docker start $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/bridge/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-bridge:latest
+          outputs: type=docker,dest=${{ runner.temp }}/bridge.tar
+          provenance: false
+          sbom: false
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/cage/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-cage:latest
+          outputs: type=docker,dest=${{ runner.temp }}/cage.tar
+          provenance: false
+          sbom: false
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: images/nri/Dockerfile
+          tags: ghcr.io/agentic-software-engineers/o3s-nri:latest
+          outputs: type=docker,dest=${{ runner.temp }}/nri.tar
+          provenance: false
+          sbom: false
+
+      - name: Build the image
+        run: |
+          echo "build start $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+          /usr/bin/time -v images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" \
+            "${RUNNER_TEMP}/bridge.tar" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/nri.tar"
+          echo "build end $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+
+      - name: Check the image
+        if: matrix.kvm
+        run: |
+          echo "check start $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
+            ghcr.io/agentic-software-engineers/o3s-bridge:latest \
+            ghcr.io/agentic-software-engineers/o3s-cage:latest \
+            ghcr.io/agentic-software-engineers/o3s-nri:latest
+          echo "check end $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+
+      - name: Run the VM through its life
+        if: matrix.kvm
+        env:
+          O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
+        run: |
+          echo "life start $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+          go test -tags integration -count=1 -v ./test/integration/vm/...
+          echo "life end $(date +%s)" >> "${RUNNER_TEMP}/host-mem.log"
+
+      # name the peaks of the job as a whole and of each phase
+      - name: Report memory
+        if: always()
+        run: |
+          cp "${RUNNER_TEMP}/image/guest-mem.log" "${RUNNER_TEMP}/guest-mem.log" 2>/dev/null || true
+          awk '
+            /^[a-z]+ (start|end) /{ph=($2=="start")?$1:"other"; next}
+            { for(i=2;i<=NF;i++){split($i,kv,"="); k=kv[1]; v=kv[2]+0
+                if(k=="avail"){ if(!(k in mn)||v<mn[k])mn[k]=v; if(!((ph,k) in pmn)||v<pmn[ph,k])pmn[ph,k]=v }
+                else { if(v>mx[k])mx[k]=v; if(v>pmx[ph,k])pmx[ph,k]=v } }
+              if(!seen){first=$0; seen=1} }
+            BEGIN{ph="other"}
+            END{ print "first sample: " first
+                 printf "job peak:"; for(k in mx) printf " %s=%g", k, mx[k]; printf " min avail=%s\n", mn["avail"]
+                 n=split("docker build check life other",P," ")
+                 for(j=1;j<=n;j++){ p=P[j]; printf "%s peak:", p; for(k in mx) if((p,k) in pmx) printf " %s=%g", k, pmx[p,k]; printf " min avail=%s\n", pmn[p,"avail"] } }
+          ' "${RUNNER_TEMP}/host-mem.log" | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mem-${{ matrix.arch }}-${{ matrix.memory }}
+          path: |
+            ${{ runner.temp }}/host-mem.log
+            ${{ runner.temp }}/guest-mem.log
+          retention-days: 3
