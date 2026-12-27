@@ -101,6 +101,13 @@ func (b Broker) Hands(helper, host string, port int) bool {
 	return ok
 }
 
+// GitCredential names what git's helper answers for a host over HTTPS: the username and the marker of the binding's
+// secret. It reports whether the helper hands out a marker there.
+func (b Broker) GitCredential(host string) (string, string, bool) {
+	c, ok := b.answer(Git, host, impliedPort("https"))
+	return c.username, c.marker, ok
+}
+
 // credential is what a helper answers with for a host: the username and the marker of the binding's secret.
 type credential struct {
 	username, marker string

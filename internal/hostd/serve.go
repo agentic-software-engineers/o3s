@@ -134,7 +134,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 			Log:       o.Log,
 			Audit:     rec,
 			Agent:     signer.Handle,
-			Job:       jobs(p, o.Jobs, controls.Approvals, rec, o.Log),
+			Job:       jobs(p, key, o.Jobs, controls.Approvals, rec, o.Log),
 			Listening: func() { close(listening) },
 		})
 	}()

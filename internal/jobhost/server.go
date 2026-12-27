@@ -45,9 +45,9 @@ type Options struct {
 	Copies string
 	// Repos keeps the copies and lists the refs of a project's origin.
 	Repos job.Repos
-	// Credential is what the host presents to a project's origin, the home's marker the proxy swaps for the secret it
-	// binds to the origin's host, and nothing where it is empty.
-	Credential *job.Credential
+	// Credential names what the host presents to the origin on a host: the marker of the secret the home binds to the
+	// host, which the proxy swaps for the secret. The host presents nothing where it or its answer is empty.
+	Credential func(host string) *job.Credential
 	// Runner makes the runner of one phase, whose proxy and DNS record their decisions on the trail, and the home runs
 	// no host jobs while it is empty.
 	Runner func(trail audit.Trail) Runner
@@ -266,7 +266,17 @@ func (s *Server) source(ctx context.Context, j config.Job, a jobcall.Ask, bundle
 	if !slices.Contains(slices.Collect(maps.Values(refs)), a.Commit) {
 		return job.Source{}, fmt.Errorf("%w: %s", ErrUnbundled, a.Commit)
 	}
-	return job.NewSource(ctx, s.o.Repos, j, s.o.Copies, s.o.Credential, a.Commit)
+	return job.NewSource(ctx, s.o.Repos, j, s.o.Copies, s.credential(j.Project), a.Commit)
+}
+
+// credential is what the host presents to the origin of the project, by the project's host.
+func (s *Server) credential(name string) *job.Credential {
+	repo, err := project.Parse(name)
+	// Present nothing where the options name no credential, or for a project in another shape
+	if s.o.Credential == nil || err != nil {
+		return nil
+	}
+	return s.o.Credential(repo.Host)
 }
 
 // run asks for the policy, plans, asks for the plan, and applies, each where the job's policy names it, and hands back
