@@ -20,6 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/rotate"
 )
 
 // The files of the VM's process in a VM's folder.
@@ -34,6 +35,9 @@ const (
 	// lastSerialLog keeps the console of the VM's boot before the current one.
 	lastSerialLog = "serial.last.log"
 )
+
+// trailLimit is the size at which the trail moves aside to one older file, which holds many starts of the VM.
+const trailLimit = 1 << 20
 
 // trailFlags stamp each line of the trail with its time in UTC, to the microsecond.
 const trailFlags = log.LUTC | log.Ldate | log.Ltime | log.Lmicroseconds
@@ -321,7 +325,7 @@ type vzVM interface {
 // console stays beside the new one. Once the context ends, it asks the guest to power off and stops the VM through the
 // framework where the guest is still up at the grace's end.
 func RunVZ(ctx context.Context, dir string) error {
-	f, err := openTrail(dir)
+	f, err := openTrail(dir, trailLimit)
 	// Hand back a trail that fails to open
 	if err != nil {
 		return err
@@ -348,9 +352,10 @@ func RunVZ(ctx context.Context, dir string) error {
 	return runVZ(ctx, vm, filepath.Join(dir, vsockSocket), defaultGrace, trail)
 }
 
-// openTrail opens the trail of the VM's process in a folder to add to it, so it carries every start of the VM in turn.
-func openTrail(dir string) (*os.File, error) {
-	return os.OpenFile(filepath.Join(dir, trailLog), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+// openTrail opens the trail of the VM's process in a folder to add to it, so it carries every start of the VM in turn,
+// moving aside to one older file at the limit in bytes.
+func openTrail(dir string, limit int64) (*rotate.File, error) {
+	return rotate.Open(filepath.Join(dir, trailLog), limit)
 }
 
 // keepLastConsole moves the console of the VM's last boot aside under its own name, so the new boot's console starts

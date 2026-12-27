@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/rotate"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
@@ -94,13 +95,13 @@ func newHostServe() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			w, err := hostd.Rotating(p.Log(), hostLogLimit)
+			w, err := rotate.Open(p.Log(), hostLogLimit)
 			// Hand back a log that fails to open
 			if err != nil {
 				return err
 			}
 			defer w.Close()
-			audit := hostd.Deferred(p.Audit(), hostLogLimit)
+			audit := rotate.Deferred(p.Audit(), hostLogLimit)
 			defer audit.Close()
 			jobs, err := jobsOn(r)
 			// Hand back an engine whose driver this system lacks
