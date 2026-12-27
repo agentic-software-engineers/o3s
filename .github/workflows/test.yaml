@@ -20,11 +20,13 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push, suite label or its readiness for review supersedes it, keep a run that
-# another label starts apart, and keep every run of main, each commit and event a group of its own
+# stop a pull request's run once a newer push, suite label or its readiness for review supersedes it, and a push's run
+# on main once a newer push lands, keep a run that another label starts apart, and give each merge group, schedule and
+# dispatch a group of its own per commit
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
+    || (github.event_name == 'push' && github.ref) || github.sha }}${{
     github.event.action == 'labeled' && !startsWith(github.event.label.name, 'verify') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
