@@ -393,7 +393,7 @@ func TestVZTrailCarriesOnAcrossStarts(t *testing.T) {
 
 	// Note one line at each of two starts
 	for range 2 {
-		f, err := openTrail(dir)
+		f, err := openTrail(dir, trailLimit)
 		// Stop when the trail fails to open
 		if err != nil {
 			t.Fatalf("openTrail() = %v", err)
@@ -406,6 +406,30 @@ func TestVZTrailCarriesOnAcrossStarts(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dir, trailLog))
 	if want := fixture.Message + "\n" + fixture.Message + "\n"; err != nil || string(got) != want {
 		t.Errorf("the trail = %q, %v, want %q", got, err, want)
+	}
+}
+
+// A trail that outgrows its limit moves aside to one older file, so a long-lived VM's trail stays bounded.
+func TestVZTrailStaysWithinItsLimit(t *testing.T) {
+	dir := t.TempDir()
+	line := fixture.Message + "\n"
+	f, err := openTrail(dir, int64(2*len(line)))
+	// Stop when the trail fails to open
+	if err != nil {
+		t.Fatalf("openTrail() = %v", err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+
+	// Note more lines than two trails of the limit hold
+	for range 3 {
+		log.New(f, "", 0).Print(fixture.Message)
+	}
+
+	// Require the newest line alone in the trail and the two before it in the older file
+	current, _ := os.ReadFile(filepath.Join(dir, trailLog))
+	older, _ := os.ReadFile(filepath.Join(dir, trailLog+".1"))
+	if diff := cmp.Diff([]string{line, line + line}, []string{string(current), string(older)}); diff != "" {
+		t.Errorf("trails (-want +got):\n%s", diff)
 	}
 }
 

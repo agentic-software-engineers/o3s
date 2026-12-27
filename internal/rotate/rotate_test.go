@@ -1,4 +1,4 @@
-package hostd_test
+package rotate_test
 
 import (
 	"os"
@@ -9,17 +9,17 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
-	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/rotate"
 )
 
 // A log that outgrows its limit moves aside to one older file and starts afresh.
-func TestRotatingKeepsOneOlderFile(t *testing.T) {
+func TestALogKeepsOneOlderFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "host.log")
 	line := fixture.Message + "\n"
-	w, err := hostd.Rotating(path, int64(3*len(line)))
+	w, err := rotate.Open(path, int64(3*len(line)))
 	// Stop when the log fails to open
 	if err != nil {
-		t.Fatalf("Setup: Rotating = %v", err)
+		t.Fatalf("Setup: Open = %v", err)
 	}
 	t.Cleanup(func() { _ = w.Close() })
 
@@ -40,7 +40,7 @@ func TestRotatingKeepsOneOlderFile(t *testing.T) {
 // A deferred log stays absent until its first write, and then holds what was written.
 func TestDeferredOpensOnItsFirstWrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
-	w := hostd.Deferred(path, 1<<20)
+	w := rotate.Deferred(path, 1<<20)
 	t.Cleanup(func() { _ = w.Close() })
 	_, before := os.Stat(path)
 
