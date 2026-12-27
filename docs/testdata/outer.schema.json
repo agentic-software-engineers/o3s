@@ -1,0 +1,7 @@
+{
+  "description": "A schema whose property refers to a definition in the schema beside it.",
+  "type": "object",
+  "properties": {
+    "group": { "$ref": "inner.schema.json#/$defs/group" }
+  }
+}

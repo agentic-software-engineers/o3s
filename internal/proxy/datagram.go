@@ -59,14 +59,16 @@ func (p *Proxy) datagrams(w http.ResponseWriter, r *http.Request) {
 	rule, ok := p.rule("udp", host, port)
 	// Turn away a host the policy keeps closed to datagrams
 	if !ok {
-		p.audit.Connect(source, "udp", host, port, "", audit.Listed(rule, ok))
-		refuse(w, host, port)
+		v := audit.Listed(rule, ok)
+		p.audit.Connect(source, "udp", host, port, "", v)
+		refuse(w, v, host, port)
 		return
 	}
 	// Turn away a host whose secret the proxy places in its streams, so its client falls back to them
 	if len(p.secretsOf(rule)) > 0 {
-		p.audit.Connect(source, "udp", host, port, "", audit.Denied(audit.Sealed))
-		http.Error(w, fmt.Sprintf("o3s refused UDP to %s, whose secret the proxy places over TCP alone", net.JoinHostPort(host, strconv.Itoa(port))), http.StatusForbidden)
+		v := audit.Denied(audit.Sealed)
+		p.audit.Connect(source, "udp", host, port, "", v)
+		deny(w, v, http.StatusForbidden, fmt.Sprintf("o3s refused UDP to %s, whose secret the proxy places over TCP alone", net.JoinHostPort(host, strconv.Itoa(port))))
 		return
 	}
 	up, addr, err := p.open(r.Context(), "udp", host, strconv.Itoa(port), rule)

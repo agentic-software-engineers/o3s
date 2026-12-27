@@ -6,6 +6,7 @@ Which isolation does the home run in?
 The new home runs its cage in the isolation you pick.
 
 ❯ VM   recommended
+    The cage runs on a kernel of its own, inside the home's VM.
     /dev/kvm          KVM open to you                ✓ ready
     Service manager   your service manager answers   ✓ ready
   Process
@@ -14,7 +15,6 @@ The new home runs its cage in the isolation you pick.
     Confinement       runc with AppArmor             ✓ ready
     Service manager   your service manager answers   ✓ ready
 
-  The cage runs on a kernel of its own, inside the home's VM.
 
 
 

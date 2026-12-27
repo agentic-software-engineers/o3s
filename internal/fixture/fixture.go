@@ -38,6 +38,8 @@ const (
 	Message = "hello from the cage"
 	// Reply is what a service on the host sends back.
 	Reply = "hello from the host"
+	// Refusal is the reason the proxy gives for a tunnel it turns away.
+	Refusal = "the allowlist leaves the host out"
 	// SocketDir is the folder where the host's services listen for the cage.
 	SocketDir = "/run/o3s"
 	// VsockSocket is the socket beside which the host listens for a VM's vsock ports.
@@ -64,6 +66,8 @@ const (
 const (
 	// SSHHost is the name a client reaches the machine by over SSH.
 	SSHHost = "remote.example"
+	// SSHBanner is the line an SSH client opens with, a comment after its version.
+	SSHBanner = "SSH-2.0-Example_1.0 example\r\n"
 	// GuestUser is the user a VM signs a client in as.
 	GuestUser = "dev"
 	// CageUser is the user the cage's tools run as, as the stack names it.
@@ -237,62 +241,56 @@ const (
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
 	// Marker is the placeholder the cage sends in place of every secret.
 	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
+	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
+	SignedToken = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ.c2lnbmF0dXJlLW9mLXRoZS1pc3N1ZXI"
+	// SignedTokenParts is the header and the claims of SignedToken, which its stand-in keeps.
+	SignedTokenParts = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJleGFtcGxlIiwiZXhwIjo0MTAyNDQ0ODAwfQ."
+	// PrefixedToken is a token whose kind its first segments name, which a tool checks with its length.
+	PrefixedToken = "ex-tok01-Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_Ab3_"
+	// TokenPrefix is the kind PrefixedToken's first segments name.
+	TokenPrefix = "ex-tok01-"
+	// RandomToken is a token whose first segment is random, with letters after its digits.
+	RandomToken = "f47ac10b-Q2xZr8LmVt3NpKw7YdHs5JcBf"
+	// LongSegmentToken is a token whose first segment runs longer than a kind's name.
+	LongSegmentToken = "abcdefghijkl-0123456789abcdef0123456789abcdef"
+	// SignIn is a sign-in whose tokens the proxy keeps on the host.
+	SignIn = "EXAMPLE_SIGNIN"
+	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
+	VerifiedSignIn = "VERIFIED_SIGNIN"
+	// TokenEndpoint is the address a sign-in's tokens come from.
+	TokenEndpoint = "https://example.com/oauth/token"
+	// RevokeEndpoint is the address a sign-in's tokens are revoked at.
+	RevokeEndpoint = "https://example.com/oauth/revoke"
+	// EndpointPath is the path of TokenEndpoint.
+	EndpointPath = "/oauth/token"
+	// KeyEndpoint is the address where a sign-in mints a long-lived key.
+	KeyEndpoint = "https://example.com/api/keys"
+	// KeyPath is the path of KeyEndpoint.
+	KeyPath = "/api/keys"
+	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
+	KeyField = "raw_key"
 )
 
-// What waits in the approval queue for the user's answer.
+// The keys the cage's agent signs with, and where.
 const (
-	// ApprovalID is the ID the queue gives its first entry.
-	ApprovalID = "1"
-	// OtherApprovalID is the ID the queue gives its second entry.
-	OtherApprovalID = "2"
-	// Key is a key in the user's SSH agent, by its comment.
-	Key = "work"
-	// Namespace is the signature namespace commit signing signs in.
-	Namespace = "git"
-	// Job is a host job the cage asks to run.
-	Job = "apply-example"
-	// PlanHash is the hash of the plan a job applies.
-	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
-)
-
-// What a host job runs with.
-const (
-	// OtherJob is a second host job, which plans on a pull request.
-	OtherJob = "plan-example"
-	// InitStep is a job's step that readies the tool in the checkout.
-	InitStep = "tool init"
-	// PlanStep is a job's step that writes its plan to PlanFile.
-	PlanStep = "tool plan -out=deploy/example.plan"
-	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
-	ApplyStep = "tool apply deploy/example.plan"
-	// EscapingPath is a path that climbs out of a job's checkout.
-	EscapingPath = "../deploy/example.plan"
-	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
-	PlanFile = "deploy/example.plan"
-	// StateFile is a file a job hands back to the cage, relative to the checkout.
-	StateFile = "deploy/state.json"
-	// JobTime is how long a job may run before its deadline stops it.
-	JobTime = "10m"
-	// JobCPUs is how many processors a job may use.
-	JobCPUs = 2
-	// JobMemory is how much memory a job may use.
-	JobMemory = "1GiB"
-	// JobPIDs is how many processes a job may hold at once.
-	JobPIDs = 256
-	// AgeKey is a key on the host a job decrypts with, by its name.
-	AgeKey = "example-age"
-	// KeyKind is the kind of AgeKey.
-	KeyKind = "age"
-	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
-	SecretsFile = "secrets/example.yaml"
-	// PlainName is a value a job receives in plain form.
-	PlainName = "EXAMPLE_PASSPHRASE"
-	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
-	LockFile = "deploy/tool.lock"
-	// LockGlob matches every lock file of a checkout, at any depth.
-	LockGlob = "**/*.lock"
-	// Branch is the ref a repository's main line goes by.
-	Branch = "refs/heads/main"
+	// Fingerprint is the SHA256 fingerprint of the key Key names.
+	Fingerprint = "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY"
+	// OtherFingerprint is the SHA256 fingerprint of a second key in the user's SSH agent.
+	OtherFingerprint = "SHA256:b3RoZXJleGFtcGxla2V5ZmluZ2VycHJpbnRvdGhlcmU"
+	// OtherKey is the name a second key is bound under.
+	OtherKey = "deploy"
+	// OtherSSHUser is a user apart from the one a key logs in as.
+	OtherSSHUser = "admin"
+	// UserDestination is a destination that names the user a key logs in as.
+	UserDestination = "git@remote.example"
+	// OtherSSHHost is a second host a key logs in to over SSH.
+	OtherSSHHost = "other.remote.example"
+	// SSHUser is the user a key logs in as.
+	SSHUser = "git"
+	// OtherNamespace is a signature namespace apart from the one commit signing signs in.
+	OtherNamespace = "file"
 )
 
 // The rules a secret's binding carries.
@@ -311,12 +309,22 @@ const (
 	InsidePath = "/v4/zones/records"
 	// OutsidePath is a path outside PathGlob.
 	OutsidePath = "/v3/zones"
+	// TokenPath is the path of the endpoint where a host hands out tokens in exchange for its secret.
+	TokenPath = "/token"
+	// EmptySegmentPath is a path whose segment SegmentGlob's wildcard leaves empty.
+	EmptySegmentPath = "/v4//records"
+	// EncodedSlashPath is a path that hides a slash inside the segment SegmentGlob's wildcard takes.
+	EncodedSlashPath = "/v4/zones%2Fone/records"
+	// EncodedBackslashPath is a path that hides a backslash inside the segment SegmentGlob's wildcard takes.
+	EncodedBackslashPath = "/v4/zones%5Cone/records"
 	// HeaderName is the one header a binding swaps its secret in.
 	HeaderName = "Authorization"
 	// HeaderSite is the inject site that swaps a secret in HeaderName alone.
 	HeaderSite = "header:Authorization"
 	// OtherHeaderName is a header outside HeaderName's binding.
 	OtherHeaderName = "X-Api-Key"
+	// ThirdHeaderName is a third header a binding names.
+	ThirdHeaderName = "X-Api-Token"
 	// Helper is a credential helper a binding names.
 	Helper = "git"
 	// OtherHelper is a second credential helper.
@@ -325,6 +333,92 @@ const (
 	HelperUser = "__token__"
 	// UnknownHelper is a helper o3s lacks.
 	UnknownHelper = "shell"
+)
+
+// What waits in the approval queue for the user's answer.
+const (
+	// ApprovalID is the ID the queue gives its first entry.
+	ApprovalID = "1"
+	// OtherApprovalID is the ID the queue gives its second entry.
+	OtherApprovalID = "2"
+	// ThirdApprovalID is the ID the queue gives its third entry.
+	ThirdApprovalID = "3"
+	// Key is a key in the user's SSH agent, by its comment.
+	Key = "work"
+	// Namespace is the signature namespace commit signing signs in.
+	Namespace = "git"
+	// Job is a host job the cage asks to run.
+	Job = "apply-example"
+	// PlanHash is the hash of the plan a job applies.
+	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+)
+
+// What a host job runs with.
+const (
+	// OtherJob is a second host job, which plans on a pull request.
+	OtherJob = "plan-example"
+	// InitStep is a job's step that readies the tool in the checkout.
+	InitStep = "tool init"
+	// JobDir is the folder of a job's checkout its steps run in.
+	JobDir = "deploy"
+	// PlanStep is a job's step that writes its plan to PlanFile, run in JobDir.
+	PlanStep = "tool plan -out=example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile, run in JobDir.
+	ApplyStep = "tool apply example.plan"
+	// EscapingPath is a path that climbs out of a job's checkout.
+	EscapingPath = "../deploy/example.plan"
+	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
+	PlanFile = "deploy/example.plan"
+	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
+	EncryptedState = "deploy/state.enc.json"
+	// JobProxy is the proxy a job's steps reach the network through, the bridge in its container.
+	JobProxy = "http://127.0.0.1:3128"
+	// JobTime is how long a job may run before its deadline stops it.
+	JobTime = "10m"
+	// JobCPUs is how many processors a job may use.
+	JobCPUs = 2
+	// JobMemory is how much memory a job may use.
+	JobMemory = "1GiB"
+	// JobPIDs is how many processes a job may hold at once.
+	JobPIDs = 256
+	// AgeKey is a key on the host a job decrypts with, by its name.
+	AgeKey = "example-age"
+	// KeyKind is the kind of AgeKey.
+	KeyKind = "age"
+	// SecretsFile is an encrypted file a job's key decrypts, relative to the checkout.
+	SecretsFile = "secrets/example.yaml"
+	// JSONSecretsFile is an encrypted JSON file, relative to the checkout.
+	JSONSecretsFile = "secrets/example.json"
+	// DotenvSecretsFile is an encrypted file of env lines, relative to the checkout.
+	DotenvSecretsFile = "secrets/example.env"
+	// IniSecretsFile is a file in a format without a top-level key for a single value.
+	IniSecretsFile = "secrets/example.ini"
+	// SecretValueLines is a secret's value that spans two lines.
+	SecretValueLines = "s3cr3t\nsecond line"
+	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
+	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
+	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
+	// PlainName is a value a job receives in plain form.
+	PlainName = "EXAMPLE_PASSPHRASE"
+	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
+	LockFile = "deploy/tool.lock"
+	// LockGlob matches every lock file of a checkout, at any depth.
+	LockGlob = "**/*.lock"
+	// Branch is the ref a repository's main line goes by.
+	Branch = "refs/heads/main"
+	// PullHead is the ref a pull request's head goes by on one forge.
+	PullHead = "refs/pull/1/head"
+	// MergeRequestHead is the ref a pull request's head goes by on another forge.
+	MergeRequestHead = "refs/merge-requests/1/head"
+	// Project is the project a job runs in, by its host, owner and name.
+	Project = "example.com/example/app"
+	// EscapingProject is a project whose path climbs out of its host's folder.
+	EscapingProject = "example.com/../example/app"
+	// ClonedProject is Project with the suffix of a clone's address.
+	ClonedProject = "example.com/example/app.git"
+	// ProjectOrigin is the origin of Project, which a job's source comes from.
+	ProjectOrigin = "https://example.com/example/app"
 )
 
 // Stores and the features they offer.
@@ -337,6 +431,8 @@ const (
 	NestedStore = "registry.example.com/group/features"
 	// ShortStore is a store named without its registry's host, which the default registry serves.
 	ShortStore = "example/features"
+	// LongStore is a store whose registry's host runs wider than a narrow terminal leaves a column.
+	LongStore = "registry.with-a-rather-long-name.example.com/features"
 	// Feature is a feature that needs hosts, a secret and options.
 	Feature = "tool"
 	// OtherFeature is a plain second feature.
@@ -409,6 +505,10 @@ const (
 	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	// NewerCageVersion is a later build of the cage image.
 	NewerCageVersion = "2026.02.03.040506"
+	// BridgeDigest is the digest the bridge image is pinned at.
+	BridgeDigest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+	// NewerBridgeDigest is the digest of the later build of the bridge image.
+	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
 )
@@ -531,6 +631,7 @@ func Env() map[string]string {
 		"NEXT_HOST":                  NextHost,
 		"MESSAGE":                    Message,
 		"REPLY":                      Reply,
+		"REFUSAL":                    Refusal,
 		"SOCKET_DIR":                 SocketDir,
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
@@ -538,6 +639,7 @@ func Env() map[string]string {
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,
+		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),
@@ -592,8 +694,51 @@ func Env() map[string]string {
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
 		"MARKER":                     Marker,
+		"FINGERPRINT":                Fingerprint,
+		"OTHER_FINGERPRINT":          OtherFingerprint,
+		"OTHER_KEY":                  OtherKey,
+		"USER_DESTINATION":           UserDestination,
+		"OTHER_SSH_USER":             OtherSSHUser,
+		"OTHER_SSH_HOST":             OtherSSHHost,
+		"SSH_USER":                   SSHUser,
+		"OTHER_NAMESPACE":            OtherNamespace,
+		"STAND_IN":                   StandIn,
+		"SIGNED_TOKEN":               SignedToken,
+		"PREFIXED_TOKEN":             PrefixedToken,
+		"SIGN_IN":                    SignIn,
+		"VERIFIED_SIGN_IN":           VerifiedSignIn,
+		"TOKEN_ENDPOINT":             TokenEndpoint,
+		"REVOKE_ENDPOINT":            RevokeEndpoint,
+		"ENDPOINT_PATH":              EndpointPath,
+		"KEY_ENDPOINT":               KeyEndpoint,
+		"KEY_PATH":                   KeyPath,
+		"KEY_FIELD":                  KeyField,
+		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
+		"TOKEN_PREFIX":               TokenPrefix,
+		"RANDOM_TOKEN":               RandomToken,
+		"LONG_SEGMENT_TOKEN":         LongSegmentToken,
+		"METHOD":                     Method,
+		"OTHER_METHOD":               OtherMethod,
+		"PATH_GLOB":                  PathGlob,
+		"SEGMENT_GLOB":               SegmentGlob,
+		"INSIDE_PATH":                InsidePath,
+		"OUTSIDE_PATH":               OutsidePath,
+		"TOKEN_PATH":                 TokenPath,
+		"EMPTY_SEGMENT_PATH":         EmptySegmentPath,
+		"ENCODED_SLASH_PATH":         EncodedSlashPath,
+		"ENCODED_BACKSLASH_PATH":     EncodedBackslashPath,
+		"HEADER_NAME":                HeaderName,
+		"HEADER_SITE":                HeaderSite,
+		"BROKEN_GLOB":                BrokenGlob,
+		"OTHER_HEADER_NAME":          OtherHeaderName,
+		"THIRD_HEADER_NAME":          ThirdHeaderName,
+		"HELPER":                     Helper,
+		"OTHER_HELPER":               OtherHelper,
+		"UNKNOWN_HELPER":             UnknownHelper,
+		"HELPER_USER":                HelperUser,
 		"APPROVAL_ID":                ApprovalID,
 		"OTHER_APPROVAL_ID":          OtherApprovalID,
+		"THIRD_APPROVAL_ID":          ThirdApprovalID,
 		"KEY":                        Key,
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
@@ -604,7 +749,8 @@ func Env() map[string]string {
 		"APPLY_STEP":                 ApplyStep,
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
-		"STATE_FILE":                 StateFile,
+		"ENCRYPTED_STATE":            EncryptedState,
+		"JOB_PROXY":                  JobProxy,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
@@ -612,28 +758,28 @@ func Env() map[string]string {
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
+		"JSON_SECRETS_FILE":          JSONSecretsFile,
+		"DOTENV_SECRETS_FILE":        DotenvSecretsFile,
+		"INI_SECRETS_FILE":           IniSecretsFile,
+		"SECRET_VALUE_LINES":         SecretValueLines,
+		"AGE_RECIPIENT":              AgeRecipient,
+		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
+		"JOB_DIR":                    JobDir,
 		"LOCK_FILE":                  LockFile,
 		"LOCK_GLOB":                  LockGlob,
 		"BRANCH":                     Branch,
-		"METHOD":                     Method,
-		"OTHER_METHOD":               OtherMethod,
-		"PATH_GLOB":                  PathGlob,
-		"SEGMENT_GLOB":               SegmentGlob,
-		"INSIDE_PATH":                InsidePath,
-		"OUTSIDE_PATH":               OutsidePath,
-		"HEADER_NAME":                HeaderName,
-		"HEADER_SITE":                HeaderSite,
-		"BROKEN_GLOB":                BrokenGlob,
-		"OTHER_HEADER_NAME":          OtherHeaderName,
-		"HELPER":                     Helper,
-		"OTHER_HELPER":               OtherHelper,
-		"UNKNOWN_HELPER":             UnknownHelper,
-		"HELPER_USER":                HelperUser,
+		"PULL_HEAD":                  PullHead,
+		"MERGE_REQUEST_HEAD":         MergeRequestHead,
+		"PROJECT":                    Project,
+		"PROJECT_ORIGIN":             ProjectOrigin,
+		"ESCAPING_PROJECT":           EscapingProject,
+		"CLONED_PROJECT":             ClonedProject,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
 		"SHORT_STORE":                ShortStore,
+		"LONG_STORE":                 LongStore,
 		"FEATURE":                    Feature,
 		"OTHER_FEATURE":              OtherFeature,
 		"THIRD_FEATURE":              ThirdFeature,
@@ -657,6 +803,8 @@ func Env() map[string]string {
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,
+		"BRIDGE_DIGEST":              BridgeDigest,
+		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
 		"MAJOR":                      Major,

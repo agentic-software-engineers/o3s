@@ -8,7 +8,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
-	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
@@ -76,7 +75,7 @@ func homeStack(ctx context.Context, r homes.Record) stack {
 // hostState reads whether the host process of a home answers.
 func hostState(ctx context.Context, r homes.Record) status.Word {
 	// Name a host process that answers as running
-	if _, err := hostd.GetInfo(ctx, hostd.Place{Sockets: paths.Sockets(r.Name)}.Control()); err == nil {
+	if _, err := hostd.GetInfo(ctx, hostd.Locate(r.Name, r.Path).Control()); err == nil {
 		return running
 	}
 	return stopped

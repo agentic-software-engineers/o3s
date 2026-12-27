@@ -106,11 +106,12 @@ func TestScreenDiscoverScrolls(t *testing.T) {
 	var b strings.Builder
 	// keep writes the frame and requires it within the rules
 	keep := func(name string) {
+		p, lines := drawnPage(m)
 		// Require every frame within the rules of a screen
-		if breaks := screenBreaks(m, screen(m)); len(breaks) > 0 {
+		if breaks := screenBreaks(m, p, lines); len(breaks) > 0 {
 			t.Errorf("%s breaks %v", name, breaks)
 		}
-		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(screen(m), "\n"), "\n"))
+		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(lines, "\n"), "\n"))
 	}
 
 	keep("top")
@@ -126,6 +127,50 @@ func TestScreenDiscoverScrolls(t *testing.T) {
 		m, _ = drive(m, up)
 		keep(fmt.Sprintf("up %d", i+1))
 	}
+
+	golden.RequireEqual(t, b.String())
+}
+
+// namedLongStore is the test store under a registry whose name runs wider than a narrow terminal leaves a column.
+type namedLongStore struct{ menutest.Lookup }
+
+// Catalog lists the test store's features under any name.
+func (s namedLongStore) Catalog(string) ([]menu.Offer, error) {
+	return s.Lookup.Catalog(fixture.Store)
+}
+
+// Peek lists the test store's features at once, as a catalog read already.
+func (s namedLongStore) Peek(store string) ([]menu.Offer, bool, error) {
+	catalog, err := s.Catalog(store)
+	return catalog, true, err
+}
+
+// On the smallest screen a list keeps every state whole and shortens the label and the other columns first: the
+// Discover tab with an installed feature from a store with a long name, and the secret choice, every frame within the
+// rules of a screen.
+func TestScreenListsKeepStatesWholeOnTheSmallestScreen(t *testing.T) {
+	t.Setenv("HOME", fixture.UserHome)
+	h := homeNamed(t, "running")
+	h.Stores, h.Lookup = []string{fixture.LongStore}, namedLongStore{}
+	h.Installed = []menu.Installed{{Package: fixture.LongStore + "/" + fixture.Feature, Tag: fixture.Major}}
+	var b strings.Builder
+	// keep writes the frame and requires it within the rules
+	keep := func(name string, m model) {
+		p, lines := drawnPage(m)
+		// Require every frame within the rules of a screen
+		if breaks := screenBreaks(m, p, lines); len(breaks) > 0 {
+			t.Errorf("%s breaks %v", name, breaks)
+		}
+		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(lines, "\n"), "\n"))
+	}
+	discover, _ := onHome(t, h, 60, 16)
+	discover = chosen(t, discover, "feature")
+	discover = toTab(t, discover, discover.field.(view), "Discover")
+	secret, _ := onHome(t, homeNamed(t, "running"), 60, 16)
+	secret, _ = drive(chosen(t, secret, "firewall"), keys(enter, fixture.NewHost, enter, "1", "1")...)
+
+	keep("discover", discover)
+	keep("secret", secret)
 
 	golden.RequireEqual(t, b.String())
 }

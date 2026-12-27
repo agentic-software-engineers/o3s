@@ -100,17 +100,19 @@ func (ds dialogs) check(t *testing.T, h Home) {
 	}
 }
 
-// The main menu of a home offers every group, each noting what it holds.
-func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
+// The main menu of a home offers every group by its name, each describing what it is in words free of counts and states.
+func TestTheMainMenuDescribesEachGroup(t *testing.T) {
 	q, _ := Next(aHome, nil)
 
 	want := []Option{
-		{Value: "cage", Note: "VM, stack and cage", State: status.Running},
-		{Value: "feature", Note: "tools in the cage · 0 installed"},
-		{Value: "firewall", Note: "hosts the cage reaches · 4 allowed"},
-		{Value: "project", Note: "repositories in the workspace · 1"},
-		{Value: "secret", Note: "values the proxy injects · 1 set · 1 waiting"},
-		{Value: "update", Note: "the cli, the stack and the features"},
+		{Value: "approval", Detail: "what waits for your answer"},
+		{Value: "cage", Detail: "VM, stack and cage"},
+		{Value: "credential", Detail: "secrets and keys the cage uses"},
+		{Value: "feature", Detail: "tools in the cage"},
+		{Value: "firewall", Detail: "hosts the cage reaches"},
+		{Value: "job", Detail: "work the host runs for the cage"},
+		{Value: "project", Detail: "repositories in the workspace"},
+		{Value: "update", Detail: "the cli, the stack and the features"},
 	}
 	// Report entries that differ
 	if diff := cmp.Diff(want, q.Options); diff != "" {
@@ -118,21 +120,87 @@ func TestTheMainMenuNotesWhatEachGroupHolds(t *testing.T) {
 	}
 }
 
-// Outside a home the main menu offers what works there: making the home, and the secrets kept on the host.
+// The duration choice describes each time it offers, and the way to type another.
+func TestTheDurationChoiceDescribesEachTime(t *testing.T) {
+	q, _ := forQuestion(true, nil)(aHome, Answers{})
+
+	want := []Option{
+		{Value: always, Label: "For good", Detail: "stays open until you remove it"},
+		{Value: "1h", Label: "1 hour", Detail: "closes on its own in an hour"},
+		{Value: "8h", Label: "8 hours", Detail: "closes on its own in 8 hours"},
+		{Value: "24h", Label: "1 day", Detail: "closes on its own in a day"},
+		{Value: typed, Label: "Type a duration…", Detail: "e.g. 90m or 2h30m"},
+	}
+	// Report options that differ
+	if diff := cmp.Diff(want, q.Options); diff != "" {
+		t.Errorf("durations (-want +got):\n%s", diff)
+	}
+}
+
+// The secret choice describes the empty choice and the new secret, and shows each known secret's state in its column.
+func TestTheSecretChoiceShowsEachSecretsState(t *testing.T) {
+	q, _ := secretQuestion(true, nil)(aHome, Answers{})
+
+	want := []Option{
+		{Value: none, Label: "None", Detail: "requests go as they are"},
+		{Value: fixture.Secret, Columns: []Cell{{State: status.Waiting}}},
+		{Value: fixture.OtherSecret, Columns: []Cell{{State: status.Set}}},
+		{Value: fresh, Label: "New secret…", Detail: "name one and set its value"},
+	}
+	// Report options that differ
+	if diff := cmp.Diff(want, q.Options); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// The credential view holds the secrets and, inside a home, the keys, each on its own tab, and outside a home the
+// secrets alone.
+func TestTheCredentialViewHoldsSecretsAndKeys(t *testing.T) {
+	inside, _ := Next(aHome, Answers{}.With("do", []string{"credential"}))
+	outside, _ := Next(Home{Dir: aHome.Dir}, Answers{}.With("do", []string{"credential"}))
+
+	// Require both tabs inside a home
+	if got := tabNames(inside); !cmp.Equal([]string{secretsTab, keysTab}, got) {
+		t.Errorf("tabs inside a home = %v, want Secrets and Keys", got)
+	}
+	// Require the secrets alone outside a home
+	if got := tabNames(outside); !cmp.Equal([]string{secretsTab}, got) {
+		t.Errorf("tabs outside a home = %v, want Secrets alone", got)
+	}
+}
+
+// tabNames lists the names of a view's tabs.
+func tabNames(q Question) []string {
+	out := make([]string, len(q.Tabs))
+	// Take every tab's name
+	for i, t := range q.Tabs {
+		out[i] = t.Name
+	}
+	return out
+}
+
+// Outside a home the main menu offers what works there: making the home, and the credentials kept on the host.
 func TestOutsideAHomeTheMainMenuOffersInit(t *testing.T) {
 	q, _ := Next(Home{Dir: aHome.Dir}, nil)
 
 	// Report entries that differ
-	if got := []string{q.Options[0].Value, q.Options[1].Value}; len(q.Options) != 2 || !cmp.Equal([]string{"init", "secret"}, got) {
-		t.Errorf("main menu = %v, want init and secret", q.Options)
+	if got := []string{q.Options[0].Value, q.Options[1].Value}; len(q.Options) != 2 || !cmp.Equal([]string{"init", "credential"}, got) {
+		t.Errorf("main menu = %v, want init and credential", q.Options)
 	}
 }
 
-// The menu opens at the view of the group a command names, the stores at the feature view's Stores tab.
+// The menu opens at the view of the group a command names, the stores at the feature view's Stores tab, and the
+// secrets and the keys at the credential view's tab of theirs.
 func TestOpenStartsAtTheGroupsView(t *testing.T) {
-	got := []Answers{Open(), Open("firewall"), Open("feature", "store")}
+	got := []Answers{Open(), Open("firewall"), Open("feature", "store"), Open("secret"), Open("key")}
 
-	want := []Answers{nil, {{Key: "do", Values: []string{"firewall"}}}, {{Key: "do", Values: []string{"feature"}}, {Key: "tab", Values: []string{storesTab}}}}
+	want := []Answers{
+		nil,
+		{{Key: "do", Values: []string{"firewall"}}},
+		{{Key: "do", Values: []string{"feature"}}, {Key: "tab", Values: []string{storesTab}}},
+		{{Key: "do", Values: []string{"credential"}}, {Key: "tab", Values: []string{secretsTab}}},
+		{{Key: "do", Values: []string{"credential"}}, {Key: "tab", Values: []string{keysTab}}},
+	}
 	// Report answers that differ
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Open() (-want +got):\n%s", diff)
@@ -349,37 +417,43 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
 		{
 			"a new secret bound to a host, into the sites chosen",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {request}, {"header", "body"}, {yes}},
+			[][]string{{"credential"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {request}, {"header", "body"}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", "host", "carry", "inject", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", "header,body", "--yes"}}},
 		},
 		{
 			"a new secret bound to a host as the client certificate",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert}, {yes}},
+			[][]string{{"credential"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {yes}, {fixture.Host}, {config.Cert}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", "host", "carry", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}, {Args: []string{"firewall", "add", fixture.Host, "--secret", fixture.NewSecret, "--inject", config.Cert, "--yes"}}},
 		},
 		{
 			"a new secret bound later",
-			[][]string{{"secret"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {notNow}, {yes}},
+			[][]string{{"credential"}, {"Secrets", add}, {fixture.NewSecret}, {value}, {notNow}, {yes}},
 			[]string{"do", "view", "name", "value", "bind", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.NewSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
+			"a value encrypted into a project's file to a new age key",
+			[][]string{{"credential"}, {"Secrets", encrypt}, {fixture.NewSecret}, {"github.com/" + fixture.Repo}, {fixture.SecretsFile}, {newKey}, {fixture.AgeKey}, {value}, {yes}},
+			[]string{"do", "view", "name", "project", "file", "key", "keyName", "value", ReviewKey},
+			[]Command{{Args: []string{"key", "add", fixture.AgeKey, "--age"}}, {Args: []string{"secret", "add", fixture.NewSecret, "--sops", fixture.SecretsFile, "--project", "github.com/" + fixture.Repo, "--key", fixture.AgeKey}, Stdin: &value}},
+		},
+		{
 			"a value replacing the one a secret holds",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.OtherSecret}, {replaceValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.OtherSecret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"a value for a secret a host carries",
-			[][]string{{"secret"}, {"Secrets", fixture.Secret}, {setValue}, {value}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.Secret}, {setValue}, {value}, {yes}},
 			[]string{"do", "view", "action", "value", ReviewKey},
 			[]Command{{Args: []string{"secret", "add", fixture.Secret, "--no-bind-hint"}, Stdin: &value}},
 		},
 		{
 			"removing a secret's value",
-			[][]string{{"secret"}, {"Secrets", fixture.OtherSecret}, {remove}, {yes}},
+			[][]string{{"credential"}, {"Secrets", fixture.OtherSecret}, {remove}, {yes}},
 			[]string{"do", "view", "action", ReviewKey},
 			[]Command{{Args: []string{"secret", "rm", fixture.OtherSecret, "--yes"}}},
 		},
@@ -504,7 +578,8 @@ func inVM(atBoot bool) *Progress {
 	return inVMNamed(fixture.HomeName, atBoot)
 }
 
-// inVMNamed is the progress of the home named inside its VM, started at boot where asked.
+// inVMNamed is the progress of the home named inside its VM, started at boot where asked, offering the
+// administrator's step where the start at boot waits.
 func inVMNamed(name string, atBoot bool) *Progress {
 	p := &Progress{
 		Title: "Creating the o3s home " + name,
@@ -517,9 +592,10 @@ func inVMNamed(name string, atBoot bool) *Progress {
 		},
 		Next: &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
 	}
-	// Name the start at boot as the last step where the user chose it
+	// Name the start at boot as the last step where the user chose it, and the step to offer where it waits
 	if atBoot {
-		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot"})
+		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot", Why: "the user's manager runs from login"})
+		p.Wait = &NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
 	}
 	return p
 }
@@ -568,20 +644,22 @@ func TestAProjectsRemovalNamesWhatGoes(t *testing.T) {
 // A host shows the same row piped and in its view: ports, when it closes, its secret with whether it holds its
 // value, and who needs it.
 func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
+	signedIn := config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
 	tests := []struct {
-		host    config.Host
-		waiting bool
-		want    []Cell
+		host  config.Host
+		value status.Word
+		want  []Cell
 	}{
-		{aHome.Hosts[0], false, []Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}},
-		{aHome.Hosts[1], true, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: "waiting"}, {Value: "user"}}},
-		{aHome.Hosts[2], false, []Cell{{Value: port}, {State: status.Expired}, {Value: none}, {Value: "user"}}},
-		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, false, []Cell{{Value: port}, {Value: "in 1h"}, {Value: none}, {Value: "user"}}},
+		{aHome.Hosts[0], status.Set, []Cell{{Value: bothPorts}, {Value: "for good"}, {Value: none}, {Value: "user"}}},
+		{aHome.Hosts[1], status.Waiting, []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.Secret, State: "waiting"}, {Value: "user"}}},
+		{aHome.Hosts[2], status.Set, []Cell{{Value: port}, {State: status.Expired}, {Value: none}, {Value: "user"}}},
+		{config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}}, status.Set, []Cell{{Value: port}, {Value: "in 1h"}, {Value: none}, {Value: "user"}}},
+		{signedIn, "", []Cell{{Value: port}, {Value: "for good"}, {Value: fixture.SignIn}, {Value: "user"}}},
 	}
 	// Check every host
 	for _, tt := range tests {
 		// Report a row that differs
-		if diff := cmp.Diff(tt.want, HostRow(tt.host, tt.waiting, fixture.Now)); diff != "" {
+		if diff := cmp.Diff(tt.want, HostRow(tt.host, tt.value, fixture.Now)); diff != "" {
 			t.Errorf("HostRow(%s) (-want +got):\n%s", tt.host.Name, diff)
 		}
 	}
@@ -590,7 +668,7 @@ func TestHostRowShowsAHostTheSameEverywhere(t *testing.T) {
 // Binding a new secret offers every host with the secret it carries, with whether it holds its value, and when it
 // closes.
 func TestBindingASecretShowsEachHostsSecretAndClosing(t *testing.T) {
-	a := Answers{}.With("do", []string{"secret"}).With("view", []string{"Secrets", add}).With("name", []string{fixture.NewSecret}).With("value", []string{fixture.SecretValue}).With("bind", []string{yes})
+	a := Answers{}.With("do", []string{"credential"}).With("view", []string{"Secrets", add}).With("name", []string{fixture.NewSecret}).With("value", []string{fixture.SecretValue}).With("bind", []string{yes})
 
 	q, _ := Next(aHome, a)
 
@@ -808,6 +886,126 @@ func TestARemovalThatLosesDataHoldsUntilTheNameMatches(t *testing.T) {
 	}
 }
 
+// aBootHome is the home on a machine that starts homes at boot, started at boot or by hand as given.
+func aBootHome(atBoot bool) Home {
+	h := aHome
+	h.Boots, h.AtBoot = true, atBoot
+	return h
+}
+
+// The cage view names whether the home starts at boot or by hand, on a machine that starts homes at boot.
+func TestTheCageNamesHowTheHomeStarts(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want string
+	}{
+		{"a home started at boot", aBootHome(true), "at boot"},
+		{"a home started by hand", aBootHome(false), "by hand"},
+	}
+	// Check both starts
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
+
+		// Require the start among the facts
+		if !slices.Contains(q.Facts, Fact{Label: "Starts", Value: tt.want}) {
+			t.Errorf("%s: facts = %v, want Starts %s", tt.name, q.Facts, tt.want)
+		}
+	}
+}
+
+// The cage view offers to switch the home's start at boot: on for a home started by hand, off for one started at boot.
+func TestTheCageOffersToSwitchTheStartAtBoot(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		want Option
+	}{
+		{"a home started by hand", aBootHome(false), Option{Value: autostart, Label: "Start at boot"}},
+		{"a home started at boot", aBootHome(true), Option{Value: autostart, Label: "Start by hand"}},
+	}
+	// Check both starts
+	for _, tt := range tests {
+		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
+
+		// Require the switch among the actions
+		if !slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == tt.want.Value && o.Label == tt.want.Label }) {
+			t.Errorf("%s: actions = %v, want %v", tt.name, q.Options, tt.want)
+		}
+	}
+}
+
+// A machine whose homes start at the user's login alone keeps the start at boot out of the cage view.
+func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *testing.T) {
+	q, _ := Next(aHome, Answers{}.With("do", []string{"cage"}))
+
+	// Require no fact of the start
+	if slices.ContainsFunc(q.Facts, func(f Fact) bool { return f.Label == "Starts" }) {
+		t.Errorf("facts = %v, want no start", q.Facts)
+	}
+	// Require no switch of the start
+	if slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == autostart }) {
+		t.Errorf("actions = %v, want no switch", q.Options)
+	}
+}
+
+// switched is the one command switching a home's start leads to once its review is taken.
+func switched(t *testing.T, h Home) Command {
+	t.Helper()
+	plan := Plan(h, Answers{}.With("do", []string{"cage"}).With("action", []string{autostart}).With(ReviewKey, []string{yes}))
+	// Stop at a plan other than one command in steps
+	if len(plan) != 1 || plan[0].Progress == nil || len(plan[0].Progress.Steps) != 1 {
+		t.Fatalf("plan = %+v, want one command in one step", plan)
+	}
+	return plan[0]
+}
+
+// Switching the start ends in autostart once the review is taken, quiet and ticking off the start it turns to: enable
+// for a home started by hand, naming its step, and disable for one started at boot.
+func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
+	tests := []struct {
+		name string
+		h    Home
+		args []string
+		step string
+	}{
+		{"starting at boot", aBootHome(false), []string{"autostart", "enable", StepsFlag}, "Start at boot"},
+		{"starting by hand", aBootHome(true), []string{"autostart", "disable"}, "Start by hand"},
+	}
+	// Check both switches
+	for _, tt := range tests {
+		c := switched(t, tt.h)
+
+		// Require the command, quiet, with the start it turns to as its step
+		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress.Steps[0].Name != tt.step || c.Progress.Next != nil {
+			t.Errorf("%s: command = %+v, progress %+v", tt.name, c, *c.Progress)
+		}
+	}
+}
+
+// Starting at boot keeps for its step what it waits on where the command reports the wait, and the administrator's
+// step to offer then, which runs on the real terminal.
+func TestStartingAtBootOffersTheAdministratorsStepWhereItWaits(t *testing.T) {
+	c := switched(t, aBootHome(false))
+
+	wantStep := Step{Key: StepBoot, Name: "Start at boot", Why: "the user's manager runs from login"}
+	wantWait := NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
+	// Require what the step waits on, and the administrator's step to offer then
+	if diff := cmp.Diff([]any{wantStep, &wantWait}, []any{c.Progress.Steps[0], c.Progress.Wait}); diff != "" {
+		t.Errorf("progress (-want +got):\n%s", diff)
+	}
+}
+
+// A wait line names the step that waits and the step to take, which reads back from it.
+func TestAWaitLineReadsBack(t *testing.T) {
+	key, label, ok := WaitOf(WaitLine(StepBoot, fixture.Message))
+
+	// Require the step and the label back
+	if !ok || key != StepBoot || label != fixture.Message {
+		t.Errorf("WaitOf() = %q, %q, %v", key, label, ok)
+	}
+}
+
 // Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,
 // the projects among them. The removal names the VM's disks and the home's files.
 func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
@@ -822,12 +1020,8 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 		got = append(got, o.Value)
 	}
 	// Require every group but init
-	if want := []string{"cage", "feature", "firewall", "project", "secret", "update"}; !cmp.Equal(want, got) {
+	if want := []string{"approval", "cage", "credential", "feature", "firewall", "job", "project", "update"}; !cmp.Equal(want, got) {
 		t.Errorf("main menu = %v, want %v", got, want)
-	}
-	// Require the cage's row to carry the VM's state
-	if q.Options[0].State != status.Running {
-		t.Errorf("cage state = %q", q.Options[0].State)
 	}
 	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	// Require the removal to name the VM's disks and the home's files
@@ -916,7 +1110,7 @@ func TestInitReviewsTheDefaultsRightAfterTheIsolation(t *testing.T) {
 		t.Error("Check(\"Not A Name\") = nil, want it turned away")
 	}
 	// Require the start at boot asked as a confirmation left at no
-	if boot.Key != "boot" || boot.Kind != Confirm || boot.Title != "Start this home at boot?" || !slices.Equal(boot.Default, []string{"no"}) {
+	if boot.Key != "boot" || boot.Kind != Confirm || boot.Title != "Start the home at boot?" || !slices.Equal(boot.Default, []string{"no"}) {
 		t.Errorf("boot question = %q %v %q %v, want boot asked as a confirmation left at no", boot.Key, boot.Kind, boot.Title, boot.Default)
 	}
 }
@@ -996,7 +1190,7 @@ func TestInitReviewsTheNewHome(t *testing.T) {
 		if where != InBrowser {
 			rows = append(rows, Row{Label: "Start at boot", Value: "No", Edit: "boot"})
 		}
-		want := review("Create the o3s home "+fixture.HomeName+"?", place[1], rows, Action{Verb: "Create", Note: "makes the home"})
+		want := review("Create the home?", place[1], rows, Action{Verb: "Create", Note: "makes the home"})
 		// Report a review that differs
 		if diff := cmp.Diff(want, q, cmpopts.IgnoreFields(Row{}, "Question")); diff != "" {
 			t.Errorf("%s: review (-want +got):\n%s", where, diff)

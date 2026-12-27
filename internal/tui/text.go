@@ -101,3 +101,8 @@ func (t text) Keys() []key.Binding {
 func (t text) Fit(_, _ int) field {
 	return t
 }
+
+// Escape steps back.
+func (text) Escape() outcome {
+	return back
+}

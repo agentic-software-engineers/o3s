@@ -3,7 +3,6 @@
 package vm_test
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -57,11 +56,9 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := vm.HCS{Proxy: anO3s(t)}
 	name := fixture.VMName
+	d := aVM(t, aDriver(t), name)
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
-	keepingTheVMsLogs(t, name)
 	checkErr := vm.Check(d)
 	created := time.Now()
 	// Stop when the VM fails to be created
@@ -70,7 +67,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	}
 	t.Logf("create: %s", time.Since(created).Round(time.Second))
 
-	t.Logf("start to ready: %s", started(t, d, name).Round(time.Second))
+	t.Logf("start to ready: %s", started(t, d).Round(time.Second))
 	stopServing := servingTheCage(t, d.Vsock(name))
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
@@ -94,7 +91,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	grown.CPUs++
 	resizeErr := d.Create(t.Context(), grown)
 	withData(t, grown, 2*fixture.VMData)
-	t.Logf("start again to ready: %s", started(t, d, name).Round(time.Second))
+	t.Logf("start again to ready: %s", started(t, d).Round(time.Second))
 	stopServingAgain := servingTheCage(t, d.Vsock(name))
 	again, _ := d.Status(t.Context(), name)
 	cpus, cpusErr := guest(t, d, name, "nproc")

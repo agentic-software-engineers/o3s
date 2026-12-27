@@ -68,6 +68,10 @@ func (q *Queue) Ask(ctx context.Context, r Request, timeout time.Duration) (Entr
 	if err := r.Validate(); err != nil {
 		return Entry{}, err
 	}
+	// Turn away a wait with no time to answer in
+	if timeout <= 0 {
+		return Entry{}, fmt.Errorf("%w: a timeout above zero", ErrInvalid)
+	}
 	h := q.file(r)
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
@@ -76,10 +80,10 @@ func (q *Queue) Ask(ctx context.Context, r Request, timeout time.Duration) (Entr
 	case <-h.settled:
 		return q.entry(h), nil
 	case <-timer.C:
-		e, _ := q.settle(h, status.Denied, 0)
+		e, _ := q.settle(h, status.Denied, 0, ByTimeout)
 		return e, nil
 	case <-ctx.Done():
-		e, err := q.settle(h, status.Denied, 0)
+		e, err := q.settle(h, status.Denied, 0, ByCancel)
 		// Hand back the user's answer where it came in just before the context ended
 		if err != nil {
 			return e, nil
@@ -150,11 +154,14 @@ func (q *Queue) Allow(id string, span time.Duration) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	// Turn away a span for a job, which runs for the span its policy asks
-	if span != 0 && h.entry.Kind() == KindJob {
+	// Turn away a span below zero, and any span for a job, which runs for the span its policy asks
+	switch {
+	case span < 0:
+		return Entry{}, fmt.Errorf("%w: a span above zero", ErrInvalid)
+	case span != 0 && h.entry.Kind() == KindJob:
 		return Entry{}, ErrJobSpan
 	}
-	return q.settle(h, status.Allowed, span)
+	return q.settle(h, status.Allowed, span, ByUser)
 }
 
 // Deny refuses the pending entry under the ID.
@@ -164,7 +171,7 @@ func (q *Queue) Deny(id string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	return q.settle(h, status.Denied, 0)
+	return q.settle(h, status.Denied, 0, ByUser)
 }
 
 // pending finds the entry under the ID that waits for its answer.
@@ -183,9 +190,9 @@ func (q *Queue) pending(id string) (*held, error) {
 	return q.entries[i], nil
 }
 
-// settle answers a pending entry with the state, and with the span where it is above zero, wakes its producer and
-// reports the answer. An entry answered meanwhile keeps its first answer.
-func (q *Queue) settle(h *held, state status.Word, span time.Duration) (Entry, error) {
+// settle answers a pending entry with the state, the way it settled, and the span where it is above zero, wakes its
+// producer and reports the answer. An entry answered meanwhile keeps its first answer.
+func (q *Queue) settle(h *held, state status.Word, span time.Duration, by By) (Entry, error) {
 	q.mu.Lock()
 	// Keep the first answer of an entry answered meanwhile
 	if h.entry.State != status.Pending {
@@ -193,7 +200,7 @@ func (q *Queue) settle(h *held, state status.Word, span time.Duration) (Entry, e
 		q.mu.Unlock()
 		return e, fmt.Errorf("%w: %s is %s", ErrAnswered, e.ID, e.State)
 	}
-	h.entry.State, h.entry.Answered = state, q.o.Now()
+	h.entry.State, h.entry.Answered, h.entry.By = state, q.o.Now(), by
 	// Take the user's own span where they gave one
 	if span > 0 {
 		h.entry.For = span

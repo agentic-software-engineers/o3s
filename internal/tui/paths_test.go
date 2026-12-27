@@ -37,6 +37,7 @@ func walked(t *testing.T, h menu.Home, p menutest.Path, width, height int, check
 // Every path of the menu runs on the screen the way the model walks it: the screen asks the path's questions in
 // turn, takes its answers by the keys a user presses, and runs the commands its plan names.
 func TestEveryPathRunsOnTheScreen(t *testing.T) {
+	t.Parallel()
 	// Walk every home
 	for _, h := range menutest.Homes() {
 		paths, err := menutest.Walk(h.Home)
@@ -47,6 +48,7 @@ func TestEveryPathRunsOnTheScreen(t *testing.T) {
 		// Walk every path of the home on the screen
 		for i, p := range paths {
 			t.Run(fmt.Sprintf("%s/%03d", h.Name, i), func(t *testing.T) {
+				t.Parallel()
 				_, ran := walked(t, h.Home, p, usualWidth, usualHeight, func(model) {})
 
 				// Require the commands of the path's plan
@@ -76,30 +78,54 @@ func commands(plan []menu.Command) [][]string {
 // screens touch different files.
 func TestEveryScreenShowsTheSameAsBefore(t *testing.T) {
 	t.Setenv("HOME", fixture.UserHome)
+	homes := menutest.Homes()
+	asked := make([][][]shownScreen, len(homes))
 	seen := map[string]bool{}
 	screens := map[string]string{}
 
-	// Collect the screens every home first shows
-	for _, h := range menutest.Homes() {
-		paths, err := menutest.Walk(h.Home)
-		// Stop where the walk through the menu fails
-		if err != nil {
-			t.Fatalf("%s: %v", h.Name, err)
+	// Walk every path of every home, each walk beside the others
+	t.Run("walks", func(t *testing.T) {
+		// Walk every home
+		for i, h := range homes {
+			paths, err := menutest.Walk(h.Home)
+			// Stop where the walk through the menu fails
+			if err != nil {
+				t.Fatalf("%s: %v", h.Name, err)
+			}
+			asked[i] = make([][]shownScreen, len(paths))
+			// Draw every screen of a path that asks, in a subtest of its own
+			for j, p := range paths {
+				t.Run(fmt.Sprintf("%s/%03d", h.Name, j), func(t *testing.T) {
+					t.Parallel()
+					walked(t, h.Home, p, usualWidth, usualHeight, func(m model) {
+						asked[i][j] = append(asked[i][j], shownScreen{m: m, shown: strings.Join(screen(m), "\n")})
+					})
+				})
+			}
 		}
-		// Walk every path, keeping each screen the first time it shows
-		for _, p := range paths {
-			walked(t, h.Home, p, usualWidth, usualHeight, func(m model) {
-				shown := strings.Join(screen(m), "\n")
+	})
+	// Keep every screen the first time it shows, in the order of the homes and their paths
+	for i, h := range homes {
+		// Look at the screens of every path in turn
+		for _, path := range asked[i] {
+			// Look at every screen of the path in turn
+			for _, s := range path {
 				// Keep a screen once
-				if !seen[shown] {
-					seen[shown] = true
-					screens[screenKey(h, m, screens)] = strings.TrimRight(shown, "\n") + "\n"
+				if !seen[s.shown] {
+					seen[s.shown] = true
+					screens[screenKey(h, s.m, screens)] = strings.TrimRight(s.shown, "\n") + "\n"
 				}
-			})
+			}
 		}
 	}
 
 	goldentest.RequireEach(t, screens)
+}
+
+// shownScreen is a screen a walk drew: the app and the lines it shows joined.
+type shownScreen struct {
+	m     model
+	shown string
 }
 
 // screenKey names a screen by its home and its path the way the docs' map does, with the values the home holds in

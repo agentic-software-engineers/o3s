@@ -3,10 +3,13 @@
 package menutest
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
+	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -31,12 +34,12 @@ type Home struct {
 	Home menu.Home
 }
 
-// Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running or stopped,
-// an empty one, a home in its VM in every state, and a home whose files alone live where the menu runs, before and
-// after it stands.
+// Homes are every home the menu runs on in the tests: outside a home, a full home with its stack running and started
+// by hand or stopped and started at boot, an empty one on a machine that starts no home at boot, a home in its VM in
+// every state, and a home whose files alone live where the menu runs, before and after it stands.
 func Homes() []Home {
 	stopped := full()
-	stopped.Stack = stack(status.Stopped)
+	stopped.Stack, stopped.AtBoot = stack(status.Stopped), true
 	onMachine := full()
 	onMachine.Stack, onMachine.OnMachine = nil, true
 	return []Home{
@@ -82,7 +85,9 @@ var (
 )
 
 // full is a home on this machine that holds a bit of everything: hosts open for good, for a while and past their
-// end, secrets set and waiting, a store, both its features installed, the tool with an option set, and a project.
+// end, secrets set and waiting, a sign-in signed in and one passing through, keys an agent holds with a window open
+// and one no agent holds, a store, both its features installed, the tool with an option set, a project, a job, and a
+// machine that starts homes at boot.
 func full() menu.Home {
 	return menu.Home{
 		Name:   homes.Default,
@@ -92,21 +97,88 @@ func full() menu.Home {
 		Hosts: []config.Host{
 			{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, Expires: fixture.InAnHourText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
-			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{Tool}}},
+			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.VerifiedSignIn, Inject: []string{"header"}}}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
 		Secrets:   secrets(),
+		Keys:      keys(),
+		SignIns:   signIns(),
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
 		Projects:  []string{fixture.HostedRepo},
+		Jobs:      []config.Job{job()},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
+		Boots:     true,
+		Approvals: approvals(),
+	}
+}
+
+// approvals are a window to a host and a job waiting for the user's answer, and a signing window the user allowed.
+func approvals() []approval.Entry {
+	policy := json.RawMessage(`{"name":"` + fixture.Job + `","hosts":[{"name":"` + fixture.Host + `","ports":[443]}],"run":["make apply"]}`)
+	return []approval.Entry{
+		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour, ID: fixture.ApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Job: &approval.Job{Name: fixture.Job, Policy: policy, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: 10 * time.Minute, ID: fixture.OtherApprovalID, Asked: fixture.Now, State: status.Pending},
+		{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour, ID: fixture.ThirdApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser},
+	}
+}
+
+// keys are a key no agent holds that signs alone, an age key on this machine with its recipient, and a key an agent
+// holds, bound to a host and commit signing with a window open there, in the order o3s.json keeps them, by name.
+func keys() []menu.BoundKey {
+	return []menu.BoundKey{
+		{Name: fixture.OtherKey, Kind: config.KeySSH, Fingerprint: fixture.OtherFingerprint, Namespaces: []string{fixture.Namespace}, Agent: status.Missing},
+		{Name: fixture.AgeKey, Kind: config.KeyAge, Agent: status.Unknown, Recipient: fixture.AgeRecipient},
+		{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Agent: status.Ready, Open: []menu.KeyWindow{{Target: fixture.Namespace, Until: fixture.InAnHour}}},
+	}
+}
+
+// job is a job that plans on main and applies the approved plan, reaching one host with a secret in each phase.
+func job() config.Job {
+	return config.Job{
+		Name:     fixture.Job,
+		Project:  fixture.Project,
+		From:     config.FromMain,
+		Approve:  []string{config.ApprovePolicy, config.ApprovePlan},
+		Features: []string{fixture.Feature},
+		Plan:     []string{fixture.InitStep, fixture.PlanStep},
+		PlanFile: fixture.PlanFile,
+		Apply:    []string{fixture.InitStep, fixture.ApplyStep},
+		Limits:   config.JobLimits{Time: fixture.JobTime, CPUs: fixture.JobCPUs, Memory: fixture.JobMemory, PIDs: fixture.JobPIDs},
+		Keys:     []config.JobKey{{Name: fixture.AgeKey, Decrypts: []string{fixture.SecretsFile}}},
+		Secrets: []config.JobSecret{
+			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Methods: []string{fixture.Method}, Host: fixture.Subdomain, Phases: []string{config.PlanPhase}},
+			{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}, Host: fixture.Subdomain, Phases: []string{config.ApplyPhase}},
+		},
+		Plain:   []string{fixture.PlainName},
+		Hosts:   []config.JobHost{{Name: fixture.Subdomain, Ports: []int{fixture.Port}}},
+		Returns: []string{fixture.EncryptedState, config.ReturnLog},
 	}
 }
 
 // secrets are a secret waiting for its value and one that holds it.
 func secrets() []menu.Secret {
 	return []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true}}
+}
+
+// OAuth are the sign-ins the full home's settings hold: one with stand-ins, which holds a grant, and one whose tool
+// checks its tokens, which the user lets pass through.
+func OAuth() []config.OAuth {
+	return []config.OAuth{
+		{Name: fixture.SignIn, Token: fixture.TokenEndpoint, NeededBy: []string{Tool}},
+		{Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false), Passthrough: true, NeededBy: []string{"user"}},
+	}
+}
+
+// signIns are the full home's sign-ins as the menu shows them, the one with stand-ins signed in.
+func signIns() []menu.SignIn {
+	var out []menu.SignIn
+	// Show every sign-in the settings hold
+	for _, o := range OAuth() {
+		out = append(out, menu.SignIn{Name: o.Name, StandIns: o.StandIns(), Passthrough: o.Passthrough, SignedIn: o.StandIns()})
+	}
+	return out
 }
 
 // stack is where every part of the stack stands, all in the same state.

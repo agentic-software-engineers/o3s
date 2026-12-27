@@ -19,7 +19,7 @@ import (
 // The pinned cage image and the bridge an image is made from.
 var (
 	cageRef   = release.CageImage + ":" + fixture.CageVersion + "@" + fixture.CageDigest
-	bridgeRef = release.BridgeImage + ":" + fixture.Version
+	bridgeRef = release.BridgeImage + ":" + fixture.Version + "@" + fixture.BridgeDigest
 )
 
 // featureID is the id of a feature in the test store, with its major version.
@@ -106,11 +106,41 @@ func devcontainerOf(t *testing.T, img job.Image) map[string]any {
 	return dc
 }
 
+// pinned makes the image of pinned references, stopping the test where they read as unpinned.
+func pinned(t *testing.T, cage, bridge string, features []job.Feature) job.Image {
+	t.Helper()
+	img, err := job.ImageOf(cage, bridge, features)
+	// Stop when the references read as unpinned
+	if err != nil {
+		t.Fatalf("Setup: ImageOf = %v", err)
+	}
+	return img
+}
+
+// A cage or bridge image named without its digest makes no job image, as only a digest pins what the job runs on.
+func TestImageTurnsAwayAnUnpinnedReference(t *testing.T) {
+	refs := map[string][2]string{
+		"cage":   {release.CageImage + ":" + fixture.CageVersion, bridgeRef},
+		"bridge": {cageRef, release.BridgeImage + ":" + fixture.Version},
+	}
+	// Try each unpinned reference
+	for name, r := range refs {
+		t.Run(name, func(t *testing.T) {
+			_, err := job.ImageOf(r[0], r[1], nil)
+
+			// Require the reference turned away
+			if !errors.Is(err, job.ErrUnpinned) {
+				t.Errorf("ImageOf = %v, want %v", err, job.ErrUnpinned)
+			}
+		})
+	}
+}
+
 // A job's image builds on the pinned cage image with the bridge and the job's features alone.
 func TestImageBuildsOnTheCageWithTheBridgeAndTheFeatures(t *testing.T) {
 	features := []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{"version": fixture.Version}}}
 
-	img := job.ImageOf(cageRef, bridgeRef, features)
+	img := pinned(t, cageRef, bridgeRef, features)
 
 	dockerfile := string(img.Files[".devcontainer/Dockerfile"])
 	got := devcontainerOf(t, img)["features"]
@@ -124,14 +154,14 @@ func TestImageBuildsOnTheCageWithTheBridgeAndTheFeatures(t *testing.T) {
 // The same inputs make the same tag, and any other input another.
 func TestImageTagFollowsEveryInput(t *testing.T) {
 	features := []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{}}}
-	base := job.ImageOf(cageRef, bridgeRef, features)
+	base := pinned(t, cageRef, bridgeRef, features)
 
-	again := job.ImageOf(cageRef, bridgeRef, features)
+	again := pinned(t, cageRef, bridgeRef, features)
 	others := []job.Image{
-		job.ImageOf(release.CageImage+":"+fixture.NewerCageVersion+"@"+fixture.NewerCageDigest, bridgeRef, features),
-		job.ImageOf(cageRef, release.BridgeImage+":"+fixture.NewerVersion, features),
-		job.ImageOf(cageRef, bridgeRef, []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{"version": fixture.Version}}}),
-		job.ImageOf(cageRef, bridgeRef, nil),
+		pinned(t, release.CageImage+":"+fixture.NewerCageVersion+"@"+fixture.NewerCageDigest, bridgeRef, features),
+		pinned(t, cageRef, release.BridgeImage+":"+fixture.NewerVersion+"@"+fixture.NewerBridgeDigest, features),
+		pinned(t, cageRef, bridgeRef, []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{"version": fixture.Version}}}),
+		pinned(t, cageRef, bridgeRef, nil),
 	}
 
 	// Require the same tag for the same inputs

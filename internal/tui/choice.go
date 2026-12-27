@@ -43,8 +43,8 @@ func (c choice) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	// Follow the key the user pressed
 	switch k.String() {
 	case "esc":
-		// Step back where the filter is empty, else clear the filter
-		if c.filter == "" {
+		// Step back where Esc steps back, else clear the filter
+		if c.Escape() == back {
 			return c, result{outcome: back}, nil
 		}
 		c.filter, c.cursor = "", 0
@@ -109,4 +109,13 @@ func (c choice) Keys() []key.Binding {
 		keys = append(keys, keyType)
 	}
 	return append(keys, keySelect, keyBack)
+}
+
+// Escape steps back from an empty filter, and clears any other.
+func (c choice) Escape() outcome {
+	// Step back where the filter is empty
+	if c.filter == "" {
+		return back
+	}
+	return open
 }

@@ -16,6 +16,8 @@ type progress struct {
 	at       int
 	failed   bool
 	finished bool
+	// waits is the step the command reports waiting, and label the step it names to take it on.
+	waits, label string
 }
 
 // newProgress starts a command's steps at the first one.
@@ -33,6 +35,24 @@ func (p progress) started(key string) progress {
 	return p
 }
 
+// waited marks the step the command reports waiting, with the step it names to take it on.
+func (p progress) waited(key, label string) progress {
+	p.waits, p.label = key, label
+	return p
+}
+
+// offered is the step the done screen offers: the one a waiting step names where the change offers it, else the next
+// one, and nil where the change offers none.
+func (p progress) offered() *menu.NextStep {
+	// Offer the step that takes a waiting step on, under the label the command names
+	if p.waits != "" && p.Wait != nil {
+		w := *p.Wait
+		w.Label = p.label
+		return &w
+	}
+	return p.Next
+}
+
 // title is the change the steps make, as it runs and once it succeeded.
 func (p progress) title() string {
 	// Name the change as done once every step succeeded
@@ -43,7 +63,8 @@ func (p progress) title() string {
 }
 
 // rows draws every step as its name and its state: done before the one that runs, working with its note beside the
-// one that runs, failed where it failed, and pending on the ones after it.
+// one that runs, failed where it failed, and pending on the ones after it. A step the command reports waiting shows
+// what it waits on once every step ran.
 func (p progress) rows(width int) []string {
 	names := 0
 	// Measure the longest step's name, so the states line up
@@ -56,6 +77,8 @@ func (p progress) rows(width int) []string {
 		state := stateView(status.Pending)
 		// Name the step's state by where it stands against the one that runs
 		switch {
+		case p.finished && s.Key == p.waits && p.waits != "":
+			state = stateView(status.Waiting) + "  " + dim.Render(s.Why)
 		case p.finished || i < p.at:
 			state = stateView(status.Done)
 		case i == p.at && p.failed:
@@ -74,5 +97,6 @@ func (p progress) rows(width int) []string {
 
 // next draws the one step the done screen offers, on a row Enter picks.
 func (p progress) next(width int) string {
-	return cut(pointer.Render("❯ ")+"Next: "+marked.Render(p.Next.Label)+"  "+dim.Render(p.Next.Note), width)
+	n := p.offered()
+	return cut(pointer.Render("❯ ")+"Next: "+marked.Render(n.Label)+"  "+dim.Render(n.Note), width)
 }

@@ -16,13 +16,13 @@ cmp o3s.code-workspace $WORK/want.code-workspace
 ! exec o3s project add git@github.com:torvalds/linux.git
 stderr '/home/ubuntu/projects/github.com/torvalds/linux is already in the workspace'
 
-# Without an SSH agent the folder joins the workspace, and the user is told how to clone it
+# Without a key in the cage's SSH agent the folder joins the workspace, and the user is told how to bind one and clone it
 exec o3s firewall add gitlab.com --port 22
 cp $WORK/empty $WORK/no-agent
 rm $WORK/devcontainer.log
 exec o3s project add gitlab.com/group/sub/app
 stdout '^Added group/sub/app$'
-stderr '^warning: no SSH agent in the cage, clone group/sub/app yourself:$'
+stderr '^warning: no key in the cage''s SSH agent, bind one with o3s key add <name> --host gitlab.com, then clone group/sub/app:$'
 stderr '^  git clone git@gitlab.com:group/sub/app.git /home/ubuntu/projects/gitlab.com/group/sub/app$'
 ! grep 'git clone' $WORK/devcontainer.log
 grep '"path": "/home/ubuntu/projects/gitlab.com/group/sub/app"' o3s.code-workspace

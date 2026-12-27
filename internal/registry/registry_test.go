@@ -77,6 +77,7 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 		Env:      []registry.Env{{Name: "EXAMPLE_HOME", Value: "${stateDir}"}},
 		JobHosts: []registry.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}}}}},
 		Keys:     []registry.Key{{Name: fixture.AgeKey, Kind: fixture.KeyKind}},
+		OAuth:    []registry.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}}, {Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false)}},
 	}}
 	// Report metadata that differs from the published one
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -85,7 +86,7 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 }
 
 // aTool is the metadata of a feature that needs a host with a secret while it runs and another while it builds, sets
-// env from its state dir, and names a host its jobs reach and a key they use.
+// env from its state dir, names a host its jobs reach and a key they use, and signs in at a token endpoint.
 var aTool = fmt.Sprintf(`{
   "id": %q,
   "version": %q,
@@ -102,11 +103,13 @@ var aTool = fmt.Sprintf(`{
       "run": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q], "methods": [%q], "paths": [%q], "helper": [%q]}], "description": "API"}],
       "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}],
       "job": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "description": "API its jobs change"}],
-      "keys": [{"name": %q, "kind": %q}]
+      "keys": [{"name": %q, "kind": %q}],
+      "oauth": [{"name": %q, "token": %q, "revoke": %q, "keys": [{"url": %q, "field": %q}], "description": "Sign-in"}, {"name": %q, "token": %q, "standins": false, "description": "Sign-in that checks its tokens"}]
     }
   }
 }`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper,
-	fixture.Subdomain, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.AgeKey, fixture.KeyKind)
+	fixture.Subdomain, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.AgeKey, fixture.KeyKind,
+	fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.VerifiedSignIn, fixture.TokenEndpoint)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.

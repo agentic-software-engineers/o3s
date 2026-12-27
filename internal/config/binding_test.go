@@ -2,6 +2,8 @@ package config_test
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -57,6 +59,30 @@ func TestAllowBindsASecondSecretBesideTheFirst(t *testing.T) {
 	}
 }
 
+// A change that asks for any method and any path clears both rules of the binding, and reports each.
+func TestAllowClearsTheRulesAChangeOpens(t *testing.T) {
+	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}}))
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret}}, AnyMethod: true, AnyPath: true})
+
+	// Stop when the change is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the binding without rules
+	if diff := cmp.Diff([]config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+	wantDiffs := []config.Diff{
+		{Field: "secrets." + fixture.Secret + ".methods", Old: fixture.Method},
+		{Field: "secrets." + fixture.Secret + ".paths", Old: fixture.PathGlob},
+	}
+	// Require each cleared rule in the report
+	if diff := cmp.Diff(wantDiffs, diffs); diff != "" {
+		t.Errorf("diffs (-want +got):\n%s", diff)
+	}
+}
+
 // Changing a binding replaces the rules the change names, keeps the rest, and reports each one.
 func TestAllowReplacesTheRulesABindingNames(t *testing.T) {
 	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Methods: []string{fixture.OtherMethod}, Helper: []string{fixture.Helper}}))
@@ -78,6 +104,46 @@ func TestAllowReplacesTheRulesABindingNames(t *testing.T) {
 	}
 	// Require each replaced rule in the report
 	if diff := cmp.Diff(wantDiffs, diffs); diff != "" {
+		t.Errorf("diffs (-want +got):\n%s", diff)
+	}
+}
+
+// A new binding keeps the token endpoint it declares, with the spec its answer follows.
+func TestAllowKeepsTheTokenEndpointABindingDeclares(t *testing.T) {
+	c := aConfigThatAllows(aHostThatBinds())
+	exchange := config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}
+
+	_, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: exchange}}})
+
+	// Stop when the binding is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the endpoint on the binding
+	if diff := cmp.Diff([]config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Exchange: exchange}}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// Changing a binding's token endpoint replaces it and reports the one it replaces.
+func TestAllowReplacesTheTokenEndpointABindingNames(t *testing.T) {
+	old := config.Exchange{Path: fixture.TokenPath, Spec: config.RegistrySpec}
+	c := aConfigThatAllows(aHostThatBinds(config.Binding{Name: fixture.Secret, Inject: []string{"header"}, Exchange: old}))
+	exchange := config.Exchange{Path: fixture.InsidePath, Spec: config.RegistrySpec}
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Exchange: exchange}}})
+
+	// Stop when the change is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the new endpoint on the binding
+	if got := c.Hosts[0].Secrets[0].Exchange; got != exchange {
+		t.Errorf("exchange = %+v, want %+v", got, exchange)
+	}
+	want := []config.Diff{{Field: "secrets." + fixture.Secret + ".exchange", Old: old.String(), New: exchange.String()}}
+	// Require the replaced endpoint in the report
+	if diff := cmp.Diff(want, diffs); diff != "" {
 		t.Errorf("diffs (-want +got):\n%s", diff)
 	}
 }
@@ -190,5 +256,66 @@ func TestPruneTakesAnEndedBindingOff(t *testing.T) {
 	// Require the binding named on its host
 	if diff := cmp.Diff([]string{fixture.Secret + " on " + fixture.Subdomain}, pruned); diff != "" {
 		t.Errorf("Prune() (-want +got):\n%s", diff)
+	}
+}
+
+// A binding takes ports of its host alone, each once in order, and a port its host leaves closed is turned away.
+func TestAllowHoldsABindingToPortsOfItsHost(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port, fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	_, err := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.Secret, Ports: []int{fixture.OtherPort, fixture.Port, fixture.OtherPort}}}})
+	_, closed := c.Allow(config.Change{Name: fixture.Subdomain, Secrets: []config.Binding{{Name: fixture.OtherSecret, Ports: []int{fixture.ServerPort}}}})
+
+	// Stop when the binding is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the ports each once in order
+	if diff := cmp.Diff([]int{fixture.OtherPort, fixture.Port}, c.Hosts[0].Secrets[0].Ports); diff != "" {
+		t.Errorf("ports (-want +got):\n%s", diff)
+	}
+	// Require a port the host leaves closed turned away
+	if !errors.Is(closed, config.ErrInvalid) {
+		t.Errorf("Allow(a port the host leaves closed) = %v, want ErrInvalid", closed)
+	}
+}
+
+// A host that closes a port takes it off every binding that names it beside others, and reports each.
+func TestAllowTakesAClosedPortOffEveryBinding(t *testing.T) {
+	host := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Ports: []int{fixture.OtherPort, fixture.Port}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+	c := aConfigThatAllows(host)
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Subdomain, Ports: []int{fixture.Port}})
+
+	// Stop when the change is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Subdomain, err)
+	}
+	// Require the port off the binding
+	if diff := cmp.Diff([]int{fixture.Port}, c.Hosts[0].Secrets[0].Ports); diff != "" {
+		t.Errorf("binding ports (-want +got):\n%s", diff)
+	}
+	want := config.Diff{Field: "secrets." + fixture.Secret + ".ports", Old: config.JoinPorts([]int{fixture.OtherPort, fixture.Port}), New: config.JoinPorts([]int{fixture.Port})}
+	// Require the binding's ports in the report
+	if !slices.Contains(diffs, want) {
+		t.Errorf("diffs = %v, want %v among them", diffs, want)
+	}
+}
+
+// A host that closes every port a binding names is turned away, naming the binding to unbind first, and stays as it
+// was.
+func TestAllowTurnsAwayClosingEveryPortOfABinding(t *testing.T) {
+	host := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Ports: []int{fixture.OtherPort}}}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+	c := aConfigThatAllows(host)
+
+	_, err := c.Allow(config.Change{Name: fixture.Subdomain, Ports: []int{fixture.Port}})
+
+	// Require the error that names the binding to unbind
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), fixture.Secret) || !strings.Contains(err.Error(), "unbind") {
+		t.Errorf("Allow(%s) = %v, want ErrInvalid naming %s to unbind", fixture.Subdomain, err, fixture.Secret)
+	}
+	// Require the host as it was
+	if diff := cmp.Diff([]config.Host{host}, c.Hosts); diff != "" {
+		t.Errorf("hosts (-want +got):\n%s", diff)
 	}
 }

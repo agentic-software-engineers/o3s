@@ -42,6 +42,8 @@ const (
 var (
 	// ErrDeadline marks a job's container that ran past its deadline and was killed.
 	ErrDeadline = errors.New("the job ran past its deadline")
+	// ErrNotAFile marks a return that turned out to be a folder or a link, where a return names one regular file.
+	ErrNotAFile = errors.New("a return is a folder or a link, where it names one regular file")
 	// errReturned marks a file a container hands back outside what the job hands back.
 	errReturned = errors.New("handed back outside the job's returns")
 )
@@ -67,6 +69,7 @@ type container struct {
 	phase     string
 	image     string
 	limits    limits
+	dir       string
 	steps     []string
 	env       []string
 	ca        []byte
@@ -85,21 +88,22 @@ type limits struct {
 }
 
 // args are the docker run arguments of a container under its name: removed once it ends, under its limits, with no
-// network, no capabilities, no volume and no restart, its sockets and any providers mounted read-only.
+// network, no volume and no restart, its sockets and any providers mounted read-only. It keeps the two capabilities
+// that hand the steps to the job's user, the container's own user keeping the bridge to the sockets.
 func (c container) args(name string) []string {
 	mem := strconv.FormatInt(c.limits.memory>>20, 10) + "m"
 	args := []string{
 		"run", "--rm", "-i", "--name", name,
 		"--network", "none", "--dns", "127.0.0.53", "--dns-search", ".",
 		"--cpus", strconv.Itoa(c.limits.cpus), "--memory", mem, "--memory-swap", mem, "--pids-limit", strconv.Itoa(c.limits.pids),
-		"--cap-drop", "ALL", "--security-opt", "no-new-privileges=true", "--user", jobUser,
+		"--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID", "--security-opt", "no-new-privileges=true",
 		"--mount", "type=bind,src=" + c.sockets + ",dst=" + socketsDir + ",readonly",
 	}
 	// Mount the providers' mirror where the job has one
 	if c.providers != "" {
 		args = append(args, "--mount", "type=bind,src="+c.providers+",dst="+ProvidersDir+",readonly")
 	}
-	return append(args, "--entrypoint", "bash", c.image, entryPath, scratch)
+	return append(args, "--entrypoint", "bash", c.image, entryPath, scratch, jobUser)
 }
 
 // run runs the container on the transport with the checkout of the source and the job's own files on its input, its
@@ -199,6 +203,7 @@ func (c container) input(ctx context.Context, repos Repos, src Source, w io.Writ
 		}
 	}
 	own := map[string][]byte{
+		"o3s/dir":     []byte(c.workDir()),
 		"o3s/env":     nulList(c.env),
 		"o3s/steps":   nulList(c.steps),
 		"o3s/returns": nulList(c.returns),
@@ -216,6 +221,15 @@ func (c container) input(ctx context.Context, repos Repos, src Source, w io.Writ
 		}
 	}
 	return tw.Close()
+}
+
+// workDir is the folder of the checkout the steps run in, the checkout's root where the job names none.
+func (c container) workDir() string {
+	// Run the steps in the checkout's root where the job names no folder
+	if c.dir == "" {
+		return "."
+	}
+	return c.dir
 }
 
 // copyEntry copies one entry of a tar stream to another.
@@ -265,9 +279,14 @@ func (c container) output(r io.Reader) (map[string][]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read what the job's %s handed back: %w", c.phase, err)
 		}
-		// Turn away an entry other than a file of the returns, or one handed back twice
-		if h.Typeflag != tar.TypeReg || !fs.ValidPath(h.Name) || !slices.Contains(c.returns, h.Name) || files[h.Name] != nil {
-			return nil, fmt.Errorf("the job's %s handed back %s, %w", c.phase, h.Name, errReturned)
+		name := strings.TrimSuffix(h.Name, "/")
+		// Turn away an entry outside the returns, or one handed back twice
+		if !fs.ValidPath(name) || !slices.Contains(c.returns, name) || files[name] != nil {
+			return nil, fmt.Errorf("the job's %s handed back %s, %w", c.phase, name, errReturned)
+		}
+		// Turn away a return that turned out to be a folder or a link
+		if h.Typeflag != tar.TypeReg {
+			return nil, fmt.Errorf("the job's %s handed back %s: %w", c.phase, name, ErrNotAFile)
 		}
 		total += h.Size
 		// Turn away files past the bound
@@ -279,6 +298,6 @@ func (c container) output(r io.Reader) (map[string][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		files[h.Name] = data
+		files[name] = data
 	}
 }

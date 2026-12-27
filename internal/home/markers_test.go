@@ -1,3 +1,5 @@
+//go:build !js
+
 package home_test
 
 import (
@@ -7,36 +9,76 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 )
 
 // markersScript is the cage's script that exposes the secrets' markers, as the home ships it.
 const markersScript = "stack/cage/markers.sh"
 
-// The cage exposes markers for the secrets of the hosts it reaches, and leaves the builds' secrets out.
-func TestMarkersExposeTheCagesSecretsAlone(t *testing.T) {
-	// Skip where the JSON reader the cage ships is out of reach
-	if _, err := exec.LookPath("yq"); err != nil {
-		t.Skip("yq is out of reach")
-	}
+// runMarkers runs the cage's script in a home that holds the host's list of the secrets to expose where the test hands
+// one, and the list alone, and hands back the profile it wrote.
+func runMarkers(t *testing.T, filled *string) string {
+	t.Helper()
 	dir := t.TempDir()
-	c := config.New()
-	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
-	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.OtherSecret}}, Phase: config.Build})
-	// Stop when the allowlist stays unwritten
-	if err := c.Save(dir); err != nil {
-		t.Fatalf("Setup: %v", err)
+	// Write the host's list where the test hands one
+	if filled != nil {
+		// Stop when the list stays unwritten
+		if err := os.WriteFile(filepath.Join(dir, secrets.FilledFile), []byte(*filled), 0o600); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
 	}
 	profile := filepath.Join(dir, "profile.sh")
 	cmd := exec.CommandContext(t.Context(), "bash", markersScript)
-	cmd.Env = append(os.Environ(), "O3S_CONFIG_FILE="+filepath.Join(dir, config.File), "O3S_PROFILE_FILE="+profile)
-
+	cmd.Env = append(os.Environ(),
+		"O3S_FILLED_FILE="+filepath.Join(dir, secrets.FilledFile),
+		"O3S_PROFILE_FILE="+profile,
+	)
 	out, err := cmd.CombinedOutput()
-
+	// Stop when the script fails
+	if err != nil {
+		t.Fatalf("markers.sh = %v\n%s", err, out)
+	}
 	data, _ := os.ReadFile(profile)
-	// Require the cage's secret exposed and the builds' left out
-	if err != nil || !strings.Contains(string(data), "export "+fixture.Secret+"=") || strings.Contains(string(data), fixture.OtherSecret) {
-		t.Errorf("markers.sh = %v\n%s\nprofile:\n%s\nwant %s alone", err, out, data, fixture.Secret)
+	return string(data)
+}
+
+// filledWith hands back the host's list of the secrets to expose, one name per line.
+func filledWith(names ...string) *string {
+	list := strings.Join(names, "\n") + "\n"
+	return &list
+}
+
+// The cage exposes a marker for every secret the host lists, reading the list alone.
+func TestMarkersExposeEverySecretTheHostLists(t *testing.T) {
+	filled := filledWith(fixture.Secret, fixture.OtherSecret)
+
+	profile := runMarkers(t, filled)
+
+	// Require both listed secrets exposed
+	if !strings.Contains(profile, "export "+fixture.Secret+"=") || !strings.Contains(profile, "export "+fixture.OtherSecret+"=") {
+		t.Errorf("profile:\n%s\nwant %s and %s", profile, fixture.Secret, fixture.OtherSecret)
+	}
+}
+
+// An empty list exposes no marker, so every tool turns to its own sign-in.
+func TestMarkersExposeNoneForAnEmptyList(t *testing.T) {
+	empty := ""
+
+	profile := runMarkers(t, &empty)
+
+	// Require no secret exposed
+	if strings.Contains(profile, "export ") {
+		t.Errorf("profile:\n%s\nwant no export", profile)
+	}
+}
+
+// A home whose host is yet to list the secrets exposes no marker.
+func TestMarkersExposeNoneBeforeTheHostListsTheSecrets(t *testing.T) {
+	profile := runMarkers(t, nil)
+
+	// Require no secret exposed
+	if strings.Contains(profile, "export ") {
+		t.Errorf("profile:\n%s\nwant no export", profile)
 	}
 }

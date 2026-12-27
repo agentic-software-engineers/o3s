@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,8 +17,10 @@ type carriage struct {
 	secret string
 	// sites are where the secrets went, cert where one goes as the client certificate.
 	sites []string
-	// value is the first secret the request carries, which buys the tokens its answer hands back.
-	value string
+	// bought is what the first secret a site of the request carried buys with its answer.
+	bought purchase
+	// buys reports whether the answer may hand back tokens the secret bought.
+	buys bool
 	// refused names the rule that turns the request away, empty where none does.
 	refused string
 }
@@ -32,8 +33,13 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 	var c carriage
 	var forbidden []Secret
 	var names []string
+	decided := false
 	// Swap in each secret its binding allows, in the order the host binds them
 	for _, sec := range secs {
+		// Leave a sign-in to its own swap, as its stand-ins go in its headers alone
+		if sec.SignIn {
+			continue
+		}
 		rule := sec.refusal(r, port, now)
 		cert := slices.Contains(sec.Sites, Cert)
 		// Turn away every request a client certificate's rules forbid
@@ -50,6 +56,11 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if err != nil {
 			return carriage{}, err
 		}
+		// Let the first secret a site of the request carried decide what its answer buys
+		if len(sites) > 0 && !decided {
+			decided = true
+			c.bought, c.buys = purchaseOf(sec, r)
+		}
 		// Name the client certificate on every request it goes with
 		if cert {
 			sites = append(sites, Cert)
@@ -58,7 +69,6 @@ func (p *Proxy) inject(r *http.Request, entry string, port int, secs []Secret) (
 		if len(sites) > 0 {
 			names = append(names, sec.Name)
 			c.sites = append(c.sites, sites...)
-			c.value = cmp.Or(c.value, sec.Value)
 		}
 	}
 	c.secret = strings.Join(names, ",")
@@ -121,10 +131,15 @@ func (s Secret) refusal(r *http.Request, port int, now time.Time) string {
 }
 
 // pathAllowed reports whether a request's path, without its query, matches one of the globs. A path that climbs with a
-// dot segment matches none, as the host would read it as another path.
+// dot segment, or hides a slash or a backslash inside a segment, matches none, as the host may read it as another
+// path.
 func pathAllowed(globs []string, u *url.URL) bool {
 	// Match no glob with a path that holds a dot segment
 	if slices.ContainsFunc(strings.Split(u.Path, "/"), func(seg string) bool { return seg == "." || seg == ".." }) {
+		return false
+	}
+	// Match no glob with a path whose segment hides a separator
+	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || strings.Contains(u.Path, `\`) {
 		return false
 	}
 	return slices.ContainsFunc(globs, func(g string) bool { return config.MatchPath(g, u.EscapedPath()) })

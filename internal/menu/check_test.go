@@ -23,6 +23,8 @@ func TestChecksReadWhatHoldsAndNameWhatBreaks(t *testing.T) {
 		{"duration", checkFor, fixture.Duration, "open for 90 minutes", []string{"soon", "0", "-5m"}},
 		{"secret name", checkSecretName, fixture.Secret, "reads as $" + fixture.Secret, []string{"lower_case"}},
 		{"store", checkStore, fixture.Store, "reads as a store", []string{"Registry.example.com/Features"}},
+		{"SOPS file", checkSOPSFile, fixture.SecretsFile, "a yaml file", []string{"", fixture.EscapingPath, "/" + fixture.SecretsFile, fixture.IniSecretsFile}},
+		{"age key name", checkAgeKeyName, fixture.AgeKey, "a new age key", []string{"", fixture.Secret}},
 		{"repositories", checkRepos, fixture.Repo, "git@github.com:" + fixture.Repo + ".git", []string{"", "not a repo"}},
 	}
 	// Check every check

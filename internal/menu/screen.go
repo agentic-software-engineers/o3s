@@ -63,6 +63,10 @@ func HomeWords(h Home) Words {
 			}
 		}
 	}
+	// Take every job
+	for _, j := range h.Jobs {
+		w = w.With("job", j.Name)
+	}
 	// Take every project
 	for _, p := range h.Projects {
 		w = w.With("repo", p)
@@ -132,6 +136,12 @@ func (w Words) Dialog(a Answers, asked []Question) string {
 // Picks reports whether a question picks the dialog that follows: the main menu, a view and a detail's actions.
 func Picks(q Question) bool {
 	return q.Key == "do" || q.Key == "action" || q.Kind == View
+}
+
+// Trails reports whether a question's answer joins the trail: one that picks the dialog that follows, and one that
+// names what the dialog goes on with.
+func Trails(q Question) bool {
+	return Picks(q) || q.Names
 }
 
 // segment names a picking answer in a screen's name: a view's pick by its tab and row, its marks and a new order by

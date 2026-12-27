@@ -2,7 +2,7 @@
 ~/o3s
 home / project / Add a project
 
-Repositories
+Which repositories?
 owner/repo, host/owner/repo or a git URL. Several, separated by spaces.
 
 e.g. example/app  git.example/example/app

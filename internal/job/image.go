@@ -98,9 +98,19 @@ func packageOf(id string) string {
 	return id
 }
 
-// ImageOf is the image a job runs in: the pinned cage image with the bridge to the host's sockets, the job's command and
-// the job's features alone, tagged by a hash of everything it is made from.
-func ImageOf(cage, bridge string, features []Feature) Image {
+// ErrUnpinned marks an image reference that names no digest, which pins what a job runs on.
+var ErrUnpinned = errors.New("image reference without its digest")
+
+// ImageOf is the image a job runs in: the cage image with the bridge to the host's sockets, both pinned by their
+// digests, the job's command and the job's features alone, tagged by a hash of everything it is made from.
+func ImageOf(cage, bridge string, features []Feature) (Image, error) {
+	// Require a digest on each image the job builds on
+	for _, ref := range []string{cage, bridge} {
+		// Turn away a reference without its digest
+		if !strings.Contains(ref, "@sha256:") {
+			return Image{}, fmt.Errorf("%w: %s", ErrUnpinned, ref)
+		}
+	}
 	dockerfile := "FROM " + bridge + " AS bridge\n" +
 		"FROM " + cage + "\n" +
 		"COPY --from=bridge /o3s-bridge " + bridgePath + "\n" +
@@ -121,7 +131,7 @@ func ImageOf(cage, bridge string, features []Feature) Image {
 		".devcontainer/Dockerfile":        []byte(dockerfile),
 		".devcontainer/job.sh":            entry,
 	}
-	return Image{Tag: ImageName + ":" + hashOf(files), Files: files}
+	return Image{Tag: ImageName + ":" + hashOf(files), Files: files}, nil
 }
 
 // hashOf hashes every file by its name and content, in the order of the names.
@@ -135,15 +145,36 @@ func hashOf(files map[string][]byte) string {
 	return hex.EncodeToString(h.Sum(nil))[:tagLength]
 }
 
-// ensure builds the image on the transport's Docker unless that Docker holds it already.
-func ensure(ctx context.Context, t Transport, img Image, log io.Writer) error {
+// ensure builds the image on the transport's Docker unless that Docker holds it already, and hands back the ID the
+// image goes by there, which names exactly the image the tag named at this moment.
+func ensure(ctx context.Context, t Transport, img Image, log io.Writer) (string, error) {
 	// Take the image the Docker holds under its tag
-	if t.Docker(ctx, []string{"image", "inspect", "--format", "{{.Id}}", img.Tag}, nil, io.Discard, io.Discard) == nil {
-		return nil
+	if id, err := imageID(ctx, t, img.Tag); err == nil {
+		return id, nil
 	}
 	// Hand back an image that fails to build
 	if err := t.Build(ctx, img, log); err != nil {
-		return fmt.Errorf("build the job's image %s: %w", img.Tag, err)
+		return "", fmt.Errorf("build the job's image %s: %w", img.Tag, err)
 	}
-	return nil
+	id, err := imageID(ctx, t, img.Tag)
+	// Hand back a built image the Docker fails to name
+	if err != nil {
+		return "", fmt.Errorf("find the job's image %s: %w", img.Tag, err)
+	}
+	return id, nil
+}
+
+// imageID hands back the ID of the image the Docker holds under the tag.
+func imageID(ctx context.Context, t Transport, tag string) (string, error) {
+	var out strings.Builder
+	// Hand back a tag the Docker lacks
+	if err := t.Docker(ctx, []string{"image", "inspect", "--format", "{{.Id}}", tag}, nil, &out, io.Discard); err != nil {
+		return "", err
+	}
+	id := strings.TrimSpace(out.String())
+	// Turn away an answer other than an image ID
+	if !strings.HasPrefix(id, "sha256:") {
+		return "", fmt.Errorf("image %s answers with ID %q", tag, id)
+	}
+	return id, nil
 }

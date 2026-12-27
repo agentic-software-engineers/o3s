@@ -1,4 +1,4 @@
-# A feature joins the config with its options and env, and the allowlist with its hosts
+# A feature joins the config with its options and env, and the allowlist with its hosts and sign-ins
 exec o3s feature add $REGISTRY/features/tool
 env 'TOKEN=$TOKEN'
 cmpenv stdout added.txt
@@ -6,6 +6,7 @@ stderr '^warning: EXAMPLE_TOKEN waits for its value: echo "\$TOKEN" \| o3s secre
 cmpenv .devcontainer/devcontainer.json want.jsonc
 grep '"run": \[\n +"user",\n +"'${REGISTRY@R}'/features/tool"' o3s.json
 grep '"ports": \[\n +22,\n +443' o3s.json
+grep '"oauth": \[\n +\{\n +"name": "'$SIGN_IN'",\n +"token": "'$TOKEN_ENDPOINT'",\n +"neededBy": \[\n +"'${REGISTRY@R}'/features/tool"' o3s.json
 ! exists docker.log
 
 # Adding the feature again keeps both files as they were

@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/schema"
 )
 
 // StackLabel is the label that stamps the cage with the digest of the stack it is made from, the way Compose stamps a
-// container with its config hash and Kubernetes a pod with its template hash, so a start sees a cage whose stack moved.
+// container with its config hash, so a start sees a cage whose stack moved.
 const StackLabel = "io.o3s.stack.digest"
 
 // SumFile is where a home keeps the sums of its stack's files, which the cage reads as it starts.
@@ -23,7 +25,7 @@ const SumFile = "stack.sum"
 const configFile = "devcontainer.json"
 
 // editorOnly are the files of the stack that serve the editor alone, which leave the digest as it is.
-var editorOnly = []string{"o3s.schema.json"}
+var editorOnly = []string{schema.Settings}
 
 // sums lists the sum of every file of the home's stack that shapes the cage, in sha256sum's form and sorted by path.
 func sums(dir string) ([]byte, error) {

@@ -138,7 +138,7 @@ func TestServeOpensEveryServicesPortBeforeTheVMsSocket(t *testing.T) {
 	d, _ := aServedDevice(t)
 
 	// Check the port of every service
-	for _, s := range []relay.Service{relay.BuildDNS, relay.BuildProxy, relay.DNS, relay.JobDNS, relay.JobProxy, relay.Proxy, relay.Ready, relay.SSH} {
+	for _, s := range []relay.Service{relay.Agent, relay.BuildDNS, relay.BuildProxy, relay.DNS, relay.JobDNS, relay.JobProxy, relay.Proxy, relay.Ready, relay.SSH} {
 		port, _ := relay.VsockPort(s)
 		var dialer net.Dialer
 		c, err := dialer.DialContext(t.Context(), "unix", d.guestSide(port))

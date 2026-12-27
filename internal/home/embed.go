@@ -1,6 +1,11 @@
 package home
 
-import "embed"
+import (
+	"embed"
+	"io/fs"
+
+	"github.com/agentic-software-engineers/o3s/schema"
+)
 
 // source is where the binary keeps the stack it writes into every home's .devcontainer.
 const source = "stack"
@@ -12,6 +17,6 @@ var files embed.FS
 
 // Schema is the JSON schema every home's settings file follows, the one o3s writes beside it.
 func Schema() []byte {
-	data, _ := files.ReadFile(source + "/o3s.schema.json")
+	data, _ := fs.ReadFile(schema.FS, schema.Settings)
 	return data
 }

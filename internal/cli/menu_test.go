@@ -22,7 +22,7 @@ import (
 )
 
 // The menu knows every secret the home names or stores, whether it holds a value, and the home's stores, the clock,
-// and the stack aside, which the engine and the moment decide.
+// the stack and the start at boot the machine offers aside, which the engine, the system and the moment decide.
 func TestMenuHomeReadsTheHome(t *testing.T) {
 	dir := t.TempDir()
 	recorded(t, dir)
@@ -48,7 +48,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()))
 
-	got.Lookup, got.Now, got.Stack = nil, time.Time{}, nil
+	got.Lookup, got.Now, got.Stack, got.Boots = nil, time.Time{}, nil, false
 	want := menu.Home{
 		Name:    homes.Default,
 		Dir:     dir,
@@ -64,6 +64,24 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 	// Require the host the settings name
 	if len(got.Hosts) != 1 || got.Hosts[0].Name != fixture.Host {
 		t.Errorf("menuHome() hosts = %v, want %s", got.Hosts, fixture.Host)
+	}
+}
+
+// The menu reads a home recorded for boot as one the machine starts at boot.
+func TestMenuHomeReadsTheStartAtBoot(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	// Stop when the home stays unrecorded
+	if err := homes.Save(homes.Record{Name: homes.Default, Path: dir, Boot: true}); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
+	t.Chdir(dir)
+
+	got := menuHome(t.Context(), newCatalogs(t.Context()))
+
+	// Require the start at boot
+	if !got.AtBoot {
+		t.Error("menuHome() AtBoot = false, want true")
 	}
 }
 

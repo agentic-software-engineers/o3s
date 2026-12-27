@@ -21,27 +21,31 @@ type look struct {
 // looks are the symbol and color of every state, the one place they are set. The word carries the state, so the
 // screen reads the same without color.
 var looks = map[status.Word]look{
-	status.Absent:     {symbol: "!", color: warning},
-	status.Allowed:    {symbol: "✓", color: added},
-	status.Denied:     {symbol: "✗", color: removed},
-	status.Done:       {symbol: "✓", color: added},
-	status.Ended:      {symbol: "●", color: dim},
-	status.Expired:    {symbol: "!", color: warning},
-	status.Failed:     {symbol: "✗", color: removed},
-	status.Installed:  {symbol: "✓", color: added},
-	status.Invalid:    {symbol: "✗", color: removed},
-	status.Loading:    {symbol: turningMark, color: dim},
-	status.Missing:    {symbol: "✗", color: removed},
-	status.Pending:    {symbol: "·", color: dim},
-	status.Ready:      {symbol: "✓", color: added},
-	status.Running:    {symbol: "●", color: added},
-	status.Set:        {symbol: "✓", color: added},
-	status.Stopped:    {symbol: "●", color: dim},
-	status.Unfinished: {symbol: "!", color: warning},
-	status.Unknown:    {symbol: "!", color: warning},
-	status.Valid:      {symbol: "✓", color: added},
-	status.Waiting:    {symbol: "!", color: warning},
-	status.Working:    {symbol: turningMark, accented: true},
+	status.Absent:      {symbol: "!", color: warning},
+	status.Allowed:     {symbol: "✓", color: added},
+	status.Denied:      {symbol: "✗", color: removed},
+	status.Done:        {symbol: "✓", color: added},
+	status.Ended:       {symbol: "●", color: dim},
+	status.Expired:     {symbol: "!", color: warning},
+	status.Failed:      {symbol: "✗", color: removed},
+	status.Installed:   {symbol: "✓", color: added},
+	status.Invalid:     {symbol: "✗", color: removed},
+	status.Loading:     {symbol: turningMark, color: dim},
+	status.Missing:     {symbol: "✗", color: removed},
+	status.NotSignedIn: {symbol: "!", color: warning},
+	status.Off:         {symbol: "●", color: dim},
+	status.Passthrough: {symbol: "!", color: warning},
+	status.Pending:     {symbol: "·", color: dim},
+	status.Ready:       {symbol: "✓", color: added},
+	status.Running:     {symbol: "●", color: added},
+	status.Set:         {symbol: "✓", color: added},
+	status.SignedIn:    {symbol: "✓", color: added},
+	status.Stopped:     {symbol: "●", color: dim},
+	status.Unfinished:  {symbol: "!", color: warning},
+	status.Unknown:     {symbol: "!", color: warning},
+	status.Valid:       {symbol: "✓", color: added},
+	status.Waiting:     {symbol: "!", color: warning},
+	status.Working:     {symbol: turningMark, accented: true},
 }
 
 // turningMark holds the place of the spinner's current frame, which the screen draws in the accent as it shows.
@@ -83,17 +87,17 @@ func stateView(w status.Word) string {
 	return l.color.Render(l.symbol + " " + string(w))
 }
 
-// loads reports whether a question shows something loading, beside an option, in a column or as a fact.
+// loads reports whether a question shows something loading, in a column or as a fact.
 func loads(q menu.Question) bool {
 	options := slices.Clone(q.Options)
 	// Take the options of every tab
 	for _, t := range q.Tabs {
 		options = append(options, t.Options...)
 	}
-	// Look at every option and its columns
+	// Look at every option's columns
 	for _, o := range options {
-		// Report an option or a column that loads
-		if o.State == status.Loading || slices.ContainsFunc(o.Columns, func(c menu.Cell) bool { return c.State == status.Loading }) {
+		// Report a column that loads
+		if slices.ContainsFunc(o.Columns, func(c menu.Cell) bool { return c.State == status.Loading }) {
 			return true
 		}
 	}

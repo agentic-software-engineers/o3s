@@ -10,11 +10,13 @@ import (
 )
 
 // catalogs reads the stores' catalogs in the background, once each for a run of the menu, so a view shows what is read
-// while the rest comes in.
+// while the rest comes in, until the run ends them.
 type catalogs struct {
-	ctx  context.Context
-	mu   sync.Mutex
-	read map[string]*catalog
+	ctx    context.Context
+	cancel context.CancelFunc
+	mu     sync.Mutex
+	ended  bool
+	read   map[string]*catalog
 }
 
 // catalog is one store's catalog: closed once it is read, with the features it offers or why it stayed out of reach.
@@ -24,9 +26,23 @@ type catalog struct {
 	err    error
 }
 
-// newCatalogs starts the catalogs of a run of the menu, read within its context.
+// newCatalogs starts the catalogs of a run of the menu, read within its context until the run ends them.
 func newCatalogs(ctx context.Context) *catalogs {
-	return &catalogs{ctx: ctx, read: map[string]*catalog{}}
+	ctx, cancel := context.WithCancel(ctx)
+	return &catalogs{ctx: ctx, cancel: cancel, read: map[string]*catalog{}}
+}
+
+// end stops every read still running and hands back once all are over, and any catalog asked for later stays out of
+// reach.
+func (c *catalogs) end() {
+	c.mu.Lock()
+	c.ended = true
+	c.cancel()
+	c.mu.Unlock()
+	// Wait for each read to be over
+	for _, cat := range c.read {
+		<-cat.done
+	}
 }
 
 // fetch starts reading every store's catalog it has yet to read.
@@ -46,6 +62,12 @@ func (c *catalogs) of(store string) *catalog {
 		return cat
 	}
 	cat := &catalog{done: make(chan struct{})}
+	// Hand back a catalog out of reach once the run ended its reads
+	if c.ended {
+		cat.err = fmt.Errorf("read the features of %s: %w", store, c.ctx.Err())
+		close(cat.done)
+		return cat
+	}
 	c.read[store] = cat
 	go func() {
 		defer close(cat.done)

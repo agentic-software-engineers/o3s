@@ -1,0 +1,1 @@
+HTTP:POST ALLOWED POST https://example.com/oauth/token [rule:example.com phase:run secret:EXAMPLE_SIGNIN mode:passthrough]

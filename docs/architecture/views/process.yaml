@@ -1,5 +1,6 @@
 type: deployment
 scope: process
+title: "Deployment: process home"
 
 place:
   machine: {at: [0, 0], size: [120, 32]}

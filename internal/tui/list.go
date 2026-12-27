@@ -164,12 +164,12 @@ func (l list) view(width, height int) []string {
 	if len(shown) == 0 {
 		return []string{dim.Render("  No match for \"" + l.filter + "\"")}
 	}
-	label, columns := widths(shown, l.header)
+	label, columns := l.fitted(shown, width)
 	w := l.window(height)
 	var lines []string
 	// Label the columns above the rows
 	if w.header {
-		lines = append(lines, cut(dim.Render(l.heading(label, columns)), width))
+		lines = append(lines, cut(dim.Render(l.heading(l.headed(shown), label, columns)), width))
 	}
 	// Draw the options in the window
 	for i := w.start; i < min(w.start+w.fit, len(shown)); i++ {
@@ -193,7 +193,7 @@ type window struct {
 // and keeps the first row in view until the cursor leaves the window.
 func (l list) window(height int) window {
 	shown := l.shown()
-	w := window{fit: len(shown), header: len(l.header) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
+	w := window{fit: len(shown), header: len(l.headed(shown)) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
 	// Make room for the line that counts the rest where the rows run past the height
 	if w.fit+lineOf(w.header)+lineOf(w.detail) > height {
 		w.fit = height - 1 - lineOf(w.header) - lineOf(w.detail)
@@ -257,8 +257,31 @@ func tag(text string) string {
 }
 
 // row draws one option: the pointer where the cursor is, its number, its mark, its label, badge and tag and columns
-// lined up, its note, and its detail below where the list shows it.
+// lined up, and directly under the highlighted option its detail where the list shows it.
 func (l list) row(o menu.Option, i int, current, detailed bool, label int, columns []int, width int) []string {
+	var b strings.Builder
+	b.WriteString(l.lead(o, i, current))
+	b.WriteString(fitTo(badged(o), label))
+	// Line every column up with the same column of the other rows
+	for c, col := range o.Columns {
+		b.WriteString("   ")
+		b.WriteString(fitTo(cellView(col), columns[c]))
+	}
+	lines := []string{cut(strings.TrimRight(b.String(), " "), width)}
+	// Say below the highlighted option what it is
+	if current && detailed && o.Detail != "" {
+		indent := strings.Repeat(" ", ansi.StringWidth(l.lead(o, i, false))+detailInset)
+		lines = append(lines, cut(indent+dim.Render(o.Detail), width))
+	}
+	return lines
+}
+
+// detailInset sets the detail under a row in from the row's label.
+const detailInset = 2
+
+// lead is what a row draws before its label: the pointer where the cursor is, its number where a digit picks it, and
+// its mark where the user may mark it.
+func (l list) lead(o menu.Option, i int, current bool) string {
 	var b strings.Builder
 	b.WriteString("  ")
 	// Point at the highlighted option, as held where the user carries it
@@ -270,9 +293,12 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 		b.Reset()
 		b.WriteString(pointer.Render("❯ "))
 	}
-	// Number an option a digit picks
-	if l.numbered && i < 9 {
+	// Number an option a digit picks, and keep the room of the number beside one past the digits
+	switch {
+	case l.numbered && i < 9:
 		fmt.Fprintf(&b, "%d. ", i+1)
+	case l.numbered:
+		b.WriteString("   ")
 	}
 	// Show the mark of an option the user may mark
 	if l.marks != nil {
@@ -283,36 +309,36 @@ func (l list) row(o menu.Option, i int, current, detailed bool, label int, colum
 		}
 		b.WriteString(box)
 	}
-	b.WriteString(pad(badged(o), label))
-	// Line every column up with the same column of the other rows
-	for c, col := range o.Columns {
-		b.WriteString("   ")
-		b.WriteString(pad(cellView(col), columns[c]))
+	return b.String()
+}
+
+// leads is the widest lead the rows draw.
+func (l list) leads(options []menu.Option) int {
+	widest := 0
+	// Measure the lead of every row
+	for i, o := range options {
+		widest = max(widest, ansi.StringWidth(l.lead(o, i, false)))
 	}
-	// Put the note and the state beside the option
-	if aside := noteView(o); aside != "" {
-		b.WriteString("   ")
-		b.WriteString(aside)
+	return widest
+}
+
+// headed are the labels of the label and of the columns the rows hold, so a column no row fills shows no label, and
+// none where no row holds a column.
+func (l list) headed(options []menu.Option) []string {
+	held := 0
+	// Count the columns of the row that holds the most
+	for _, o := range options {
+		held = max(held, len(o.Columns))
 	}
-	lines := []string{cut(strings.TrimRight(b.String(), " "), width)}
-	// Say below the highlighted option what it is
-	if current && detailed && o.Detail != "" {
-		indent := "    "
-		// Indent the detail under the label of a numbered or markable option
-		if l.numbered {
-			indent += "   "
-		}
-		// Indent the detail under the label of a markable option
-		if l.marks != nil {
-			indent += "    "
-		}
-		lines = append(lines, cut(indent+dim.Render(o.Detail), width))
+	// Label nothing above rows without a column, such as an action alone
+	if held == 0 {
+		return nil
 	}
-	return lines
+	return l.header[:min(len(l.header), held+1)]
 }
 
 // heading lines the header up with the rows below it, past the room their pointer, number and mark take.
-func (l list) heading(label int, columns []int) string {
+func (l list) heading(header []string, label int, columns []int) string {
 	var b strings.Builder
 	b.WriteString("  ")
 	// Leave the room a number takes
@@ -323,17 +349,55 @@ func (l list) heading(label int, columns []int) string {
 	if l.marks != nil {
 		b.WriteString("    ")
 	}
-	b.WriteString(pad(l.header[0], label))
+	b.WriteString(fitTo(header[0], label))
 	// Line every column's label up with its column
-	for c, h := range l.header[1:] {
+	for c, h := range header[1:] {
 		b.WriteString("   ")
-		// Pad a label to a column the rows hold
+		// Fit a label to a column the rows hold
 		if c < len(columns) {
-			h = pad(h, columns[c])
+			h = fitTo(h, columns[c])
 		}
 		b.WriteString(h)
 	}
 	return strings.TrimRight(b.String(), " ")
+}
+
+// fitted are the widths of the label and the columns, the columns without a state shortened from the last one on and
+// the label after them until a row fits the width, so every state stays whole and the label longest.
+func (l list) fitted(options []menu.Option, width int) (int, []int) {
+	label, columns := widths(options, l.headed(options))
+	over := l.leads(options) + label - width
+	shorter := []*int{&label}
+	// Count every column in, and let the ones without a state shorten
+	for c := range columns {
+		over += len(columnGap) + columns[c]
+		// Keep a column with a state whole
+		if !slices.ContainsFunc(options, func(o menu.Option) bool { return c < len(o.Columns) && o.Columns[c].State != "" }) {
+			shorter = append(shorter, &columns[c])
+		}
+	}
+	// Shorten the last part that may shorten first, where the width is known
+	for _, part := range slices.Backward(shorter) {
+		// Stop once the row fits
+		if width <= 0 || over <= 0 {
+			break
+		}
+		by := min(over, max(*part-minPart, 0))
+		*part -= by
+		over -= by
+	}
+	return label, columns
+}
+
+// columnGap sets the columns of a row apart.
+const columnGap = "   "
+
+// minPart is the fewest cells a label or a column shortens to, a character and the ellipsis.
+const minPart = 2
+
+// fitTo cuts a value to a width with an ellipsis and fills it with spaces to the width.
+func fitTo(v string, width int) string {
+	return pad(cut(v, width), width)
 }
 
 // widths measures the widest label and the widest value of each column across options and the header's labels.
@@ -361,23 +425,6 @@ func widths(options []menu.Option, header []string) (int, []int) {
 		}
 	}
 	return label, columns
-}
-
-// noteView draws what an option says beside it: its note dim, then its state.
-func noteView(o menu.Option) string {
-	// Draw nothing beside an option without a note or a state
-	if o.Note == "" && o.State == "" {
-		return ""
-	}
-	// Draw the state alone beside an option without a note
-	if o.Note == "" {
-		return stateView(o.State)
-	}
-	// Draw the note with its state after it
-	if o.State != "" {
-		return dim.Render(o.Note+" · ") + stateView(o.State)
-	}
-	return dim.Render(o.Note)
 }
 
 // pad fills a value with spaces to a width.

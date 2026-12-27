@@ -1,8 +1,9 @@
 name: Test
 on:
-  # run the fast checks on every push to a pull request, and the long suites its labels ask for
+  # run the fast checks on every push to a pull request, and the long jobs and the suites its labels ask for once it is
+  # ready for review
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   # run the fast checks again in the merge queue, on main as it will be with the pull requests ahead in line
   merge_group:
   push:
@@ -19,8 +20,8 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push or suite label supersedes it, keep a run that another label starts
-# apart, and keep every run of main, each commit and event a group of its own
+# stop a pull request's run once a newer push, suite label or its readiness for review supersedes it, keep a run that
+# another label starts apart, and keep every run of main, each commit and event a group of its own
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}${{
@@ -28,6 +29,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ready:
+    # pass on every run but a draft's, so each long job that needs it waits for a pull request ready for review
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      # stand as the gate the long jobs need
+      - run: 'true'
+
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
     # differ or LikeC4 finds a layout drifting from the views' places
@@ -77,7 +86,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agentic-software-engineers/artwork
-          ref: 9861634c5a837a7bb2cee15243994975fa8c627f # main
+          ref: 1a01e25850908383a3a0ea52ae2236390075e9ab # main
           path: .artwork
           persist-credentials: false
           sparse-checkout: brand/ase/logo/lettering/grid.txt
@@ -90,6 +99,27 @@ jobs:
             echo "::error::internal/tui/ase-grid.txt differs from artwork's brand/ase/logo/lettering/grid.txt at the pinned commit, copy that grid over"
             exit 1
           }
+
+  docs:
+    # generate the Configuration and Commands pages from the schemas and the command tree, and fail where a page links
+    # to an anchor none of its headings define
+    runs-on: ubuntu-latest
+    steps:
+      # check out the generator and the files it reads
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # provide the Node runtime the generator runs on
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      # check the generator on the fixture schemas
+      - run: node --test docs/generate.test.ts
+
+      # write both pages, which checks every link against the headings first
+      - run: node docs/generate.ts
 
   golangci-lint:
     # lint on every host system o3s runs on, macOS on its Intel runners, whose pool has the capacity to take every run
@@ -122,6 +152,8 @@ jobs:
           version: v2.16.0
 
   wasm-build:
+    # leave the long jobs to a pull request once it is ready for review
+    needs: [ready]
     runs-on: ubuntu-latest
     steps:
       # check out the menu's code
@@ -190,7 +222,7 @@ jobs:
       # check the release config, so a broken one fails here, ahead of the release
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: v2.20.6
+          version: v2.20.7
           args: check
 
       # check the installer with the shellcheck the runner image ships
@@ -211,6 +243,8 @@ jobs:
   install-windows:
     # install o3s with install.ps1 on Windows from a release the test serves, through the Windows PowerShell a fresh
     # Windows runs it with, and swap a running binary as an update does
+    # leave the long jobs to a pull request once it is ready for review
+    needs: [ready]
     runs-on: windows-2025
     steps:
       # keep LF endings, so the checkout matches the other runners
@@ -241,6 +275,8 @@ jobs:
     # build every file of a release as the release builds it, on the Intel runners the release builds on, and check the
     # files it names and that each macOS binary carries the virtualization entitlement and runs from the oldest macOS the
     # release names
+    # leave the long jobs to a pull request once it is ready for review
+    needs: [ready]
     runs-on: macos-26-intel
     steps:
       # check out the release config, the code and the entitlements it signs with
@@ -263,7 +299,7 @@ jobs:
       # build every binary, sign the macOS ones and list the checksums the way a release does
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: v2.20.6
+          version: v2.20.7
           args: release --snapshot --clean
         env:
           O3S_WASM_EXEC: ${{ steps.wasm.outputs.exec }}
@@ -316,6 +352,15 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # compare go.mod and go.sum with what tidy writes, which weighs every system and build tag at once, and show each
+      # difference
+      - name: Check that the module is tidy
+        run: |
+          go mod tidy -diff || {
+            echo "::error::go.mod or go.sum differs from what go mod tidy writes, run go mod tidy"
+            exit 1
+          }
+
       # offer the tests vsock to this machine itself, open to the runner user
       - name: Set up vsock
         run: |
@@ -330,7 +375,8 @@ jobs:
   cage-image:
     # build the stack's images from this commit once per architecture into one archive, which every long check then
     # loads
-    # build it for every run that asks for a long suite
+    # build it for every run that asks for a long suite, on a pull request once it is ready for review
+    needs: [ready]
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:')
@@ -515,7 +561,9 @@ jobs:
           test -z "$(git status --porcelain)"
 
   cli-setups:
-    # name every setup of the table the CLI suite runs on, one job each, where the long checks run
+    # name every setup of the table the CLI suite runs on, one job each, where the long checks run, on a pull request
+    # once it is ready for review
+    needs: [ready]
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
@@ -600,7 +648,8 @@ jobs:
 
   vm-image:
     # build the home's VM image from this commit, which the VM suites boot
-    # leave the long checks to the runs that name this suite
+    # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    needs: [ready]
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || contains(github.event.pull_request.labels.*.name, 'verify:all')
@@ -732,11 +781,19 @@ jobs:
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
-    # fewer suites, and holding a stable release until every suite ran green
+    # fewer suites, holding a stable release until every suite ran green, and holding a draft until a ready run
+    # stands for its long checks
     if: ${{ !cancelled() }}
     needs: [cage-image, cli, cli-setups, hcs, process, unix]
     runs-on: ubuntu-latest
     steps:
+      # hold a draft's run, so only the run that marking it ready starts can pass for its long checks
+      - name: Require a pull request ready for review
+        if: ${{ github.event.pull_request.draft }}
+        run: |
+          echo "::error::A draft runs the quick checks only, mark the pull request ready for review to run the long jobs"
+          exit 1
+
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           allowed-skips: ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (github.head_ref != 'release-please--branches--main' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}

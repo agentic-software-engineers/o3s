@@ -5,7 +5,7 @@
   "_stage": "layouted",
   "sourcePath": "model.c4",
   "description": null,
-  "title": "Deployment diagram for process home",
+  "title": "Deployment: process home",
   "id": "process",
   "autoLayout": {
     "direction": "TB"

@@ -86,3 +86,28 @@ func TestEnabledReadsTheLingeringLogindHolds(t *testing.T) {
 		t.Errorf("Enabled = %v and %v, want true for yes and false for no", gotOn, gotOff)
 	}
 }
+
+// Step names the administrator's step that keeps the user's manager running from boot.
+func TestStepNamesTheAdministratorsLingering(t *testing.T) {
+	l, _ := aLinger("no")
+
+	step := l.Step()
+
+	// Require the step that turns the lingering on as root
+	if want := "sudo loginctl enable-linger " + fixture.HostUser; step != want {
+		t.Errorf("Step() = %q, want %q", step, want)
+	}
+}
+
+// Grant takes the administrator's step, which asks for the administrator's password on the terminal.
+func TestGrantTakesTheAdministratorsStep(t *testing.T) {
+	l, c := aLinger("no")
+
+	err := l.Grant(t.Context())
+
+	want := [][]string{{"sudo", "loginctl", "enable-linger", fixture.HostUser}}
+	// Report commands other than the administrator's step
+	if err != nil || !cmp.Equal(want, c.ran) {
+		t.Errorf("Grant() = %v, ran %v, want %v", err, c.ran, want)
+	}
+}

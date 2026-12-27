@@ -1,0 +1,37 @@
+# A window opens in the host process alone, so a host process that is down is named
+! exec o3s key open work --sign git
+stderr 'the host process is down, so no window opens, start it with o3s host start'
+
+# A window toward both a host and a namespace, or neither, is a usage error
+! exec o3s key open work
+stderr 'open work toward one host with --host or in one namespace with --sign'
+! exec o3s key open work --host remote.example --sign git
+stderr 'open work toward one host with --host or in one namespace with --sign'
+
+# With the host process up, a window opens ahead of time and shows beside its key
+exec o3s --home o3s host serve &
+hostanswers
+exec o3s key open work --sign git --for 1h
+stdout '^Opened work toward git until '
+exec o3s key --json
+stdout '"target": "git"'
+stdout '"agent": "missing"'
+exec o3s key
+stdout '^work +ssh +missing +remote.example +git +git until '
+stdout 'run any o3s command from a shell that has the key''s agent'
+
+# A window outside the key's binding stays closed
+! exec o3s key open work --host other.remote.example
+stderr 'outside the key''s binding'
+exec o3s host stop
+wait
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [],
+  "keys": [
+    {"name": "work", "kind": "ssh", "fingerprint": "SHA256:ZXhhbXBsZWtleWZpbmdlcnByaW50ZXhhbXBsZWtleWY", "destinations": ["remote.example"], "namespaces": ["git"]}
+  ]
+}

@@ -5,6 +5,7 @@
   "type_uid": 300301,
   "time": 1136214245000,
   "severity_id": 1,
+  "status_detail": "user",
   "metadata": {
     "product": {
       "name": "o3s",

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // The sites of a request a host may carry its secret in.
@@ -39,8 +41,14 @@ type Secret struct {
 	Paths []string
 	// Ports are the ports of its host a request that carries the secret may reach, every port where empty.
 	Ports []int
+	// Exchange is the endpoint of the host whose answers hand back tokens the secret buys, none where empty.
+	Exchange config.Exchange
 	// Until is when the binding ends, zero for one that ends with its host.
 	Until time.Time
+	// SignIn marks a sign-in, whose stand-ins the proxy swaps for the real tokens its grants hold, in its headers alone.
+	SignIn bool
+	// Passthrough marks a sign-in whose real tokens the cage holds, which the binding's rules hold by their hashes.
+	Passthrough bool
 }
 
 // maxSwapBody is the largest body the proxy reads whole to swap a secret into.
@@ -268,13 +276,11 @@ func secretForms(secret string) [][]byte {
 }
 
 // mask hides the secret and every token it bought in every header and the body of an answer from the host, reading the
-// forms to hide afresh as the body streams, so a token the answer itself buys stays hidden too, even where nothing is
-// hidden yet as the answer starts.
+// forms to hide afresh as the body streams, so a token bought while the answer streams stays hidden too.
 func (p *Proxy) mask(resp *http.Response, host string, forms func() [][]byte) error {
 	now := forms()
-	_, buying := resp.Body.(*rewriter)
-	// Leave the answer as sent while there is nothing to hide and the answer buys no token
-	if len(now) == 0 && !buying {
+	// Leave the answer as sent while there is nothing to hide
+	if len(now) == 0 {
 		return nil
 	}
 	// Mask each header value

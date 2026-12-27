@@ -7,15 +7,25 @@ import (
 	"context"
 	"io"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// Source is the approved commit a job checks out, in a read-only copy of the repository on the host.
+// Source is the approved commit a job checks out, in a read-only copy of the repository on the host. NewSource alone
+// makes one, from the commit the origin of the job's project serves for the job.
 type Source struct {
-	// Repo is the folder of the read-only copy of the repository on the host.
-	Repo string
-	// Commit is the full hash of the approved commit.
-	Commit string
+	repo   string
+	commit string
+}
+
+// Repo is the folder of the read-only copy of the repository on the host.
+func (s Source) Repo() string {
+	return s.repo
+}
+
+// Commit is the full hash of the approved commit.
+func (s Source) Commit() string {
+	return s.commit
 }
 
 // Credential is what a host presents for a repository over HTTPS, kept on the host.
@@ -33,6 +43,8 @@ type Repos interface {
 	Files(ctx context.Context, src Source, glob string) (map[string][]byte, error)
 	// Archive writes the tree of the source's commit as a tar stream, every path below the prefix given.
 	Archive(ctx context.Context, src Source, prefix string, w io.Writer) error
+	// Holds reports a commit the read-only copy in the folder lacks.
+	Holds(ctx context.Context, repo, commit string) error
 	// Unbundle stores the objects of a git bundle in the read-only copy in the folder, making it where it is missing,
 	// and hands back the commit each of the bundle's refs names.
 	Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error)
@@ -75,10 +87,11 @@ const (
 // Providers readies the providers a job's checkout names, from a cache on the host that holds each verified against
 // the checksums of the checkout's lock files.
 type Providers interface {
-	// Mirror readies the providers the lock files of the source name, and hands back the folder on the transport's
-	// Docker that holds them as a read-only mirror, with the CLI config file ProvidersConfig that points the tools at
-	// it, and empty where the source names none.
-	Mirror(ctx context.Context, src Source) (string, error)
+	// Mirror readies the providers the lock file of the job's folder in the source names, fetched from the job's own
+	// hosts alone, and hands back the folder on the transport's Docker that holds them as a read-only mirror, with the
+	// CLI config file ProvidersConfig that points the tools at it, a mirror that holds no provider where the folder
+	// names none.
+	Mirror(ctx context.Context, src Source, j config.Job) (string, error)
 }
 
 // Decrypter decrypts an encrypted file of the checkout on the host with a key that stays there.
@@ -88,8 +101,13 @@ type Decrypter interface {
 	Decrypt(ctx context.Context, key string, name string, file []byte) (map[string]string, error)
 }
 
-// Plan is a plan a job's plan steps wrote, kept on the host between the job's two containers.
+// Plan is a plan a job's plan steps wrote, kept on the host between the job's two containers, tied to the commit it ran
+// on and the policy it ran under.
 type Plan struct {
+	// Source is the commit the plan ran on, which the apply checks out.
+	Source Source
+	// Policy is the hash of the job's policy the plan ran under, as sha256:<hex>, which the apply checks again.
+	Policy string
 	// Path is where the plan file lies on the host.
 	Path string
 	// Hash is the plan file's hash, as sha256:<hex>, which the user approves and the apply checks again.

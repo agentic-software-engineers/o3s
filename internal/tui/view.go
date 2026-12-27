@@ -110,12 +110,11 @@ func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	// Follow the key the user pressed
 	switch k.String() {
 	case "esc":
-		// Clear a search the user left, else step back
-		if l.filter != "" {
-			l.filter, l.cursor = "", 0
-			return v, result{}, nil
+		// Step back where Esc steps back, else clear the search the user left
+		if v.Escape() == back {
+			return v, result{outcome: back}, nil
 		}
-		return v, result{outcome: back}, nil
+		l.filter, l.cursor = "", 0
 	case "left", "shift+tab":
 		v.tab = (v.tab + len(v.q.Tabs) - 1) % max(len(v.q.Tabs), 1)
 	case "right", "tab":
@@ -189,13 +188,12 @@ func (v view) carry(k tea.KeyPressMsg, l *list) (field, result, tea.Cmd) {
 	return v, result{}, nil
 }
 
-// Head is the view's title with its tabs where it has several, and what the tab in view holds.
+// Head is the view's title, its tabs where it has several, and what the tab in view holds.
 func (v view) Head() page {
 	t, _ := v.current()
-	p := page{description: t.About, tab: v.tab}
-	// Name the view and its tabs where it has several
+	p := page{title: v.q.Title, description: t.About, tab: v.tab}
+	// Name the tabs where the view has several
 	if len(v.q.Tabs) > 1 {
-		p.title = v.q.Title
 		// Name every tab
 		for _, tab := range v.q.Tabs {
 			p.tabs = append(p.tabs, tab.Name)
@@ -289,4 +287,15 @@ func (v view) Keys() []key.Binding {
 		keys = append(keys, keySelect)
 	}
 	return append(keys, keyBack)
+}
+
+// Escape steps back once the view is at rest, and otherwise puts a held row back, stops the search, or clears the
+// search the user left.
+func (v view) Escape() outcome {
+	_, l := v.current()
+	// Step back where no held row, open search or filter takes Esc first
+	if l.before == nil && !v.searching && l.filter == "" {
+		return back
+	}
+	return open
 }

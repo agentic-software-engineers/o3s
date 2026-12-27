@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -24,11 +25,11 @@ func TestTheStartScreenNamesHomeInTheTrail(t *testing.T) {
 func TestAStepAddsItsAnswerAfterHome(t *testing.T) {
 	m, _ := onHome(t, menu.Home{Dir: fixture.HomeDir, Exists: true}, usualWidth, usualHeight)
 
-	m = chosen(t, m, "secret")
+	m = chosen(t, m, "credential")
 
 	// Require the answer after home
-	if got := screen(m)[len(wordmark)-1]; got != "home / secret" {
-		t.Errorf("trail = %q, want home / secret", got)
+	if got := screen(m)[len(wordmark)-1]; got != "home / credential" {
+		t.Errorf("trail = %q, want home / credential", got)
 	}
 }
 
@@ -46,13 +47,13 @@ func TestTheSmallHeaderNamesHomeInTheTrail(t *testing.T) {
 
 // A menu that opens at a group's view starts its trail with home, as a walk there does.
 func TestAMenuOpenedAtAGroupStartsItsTrailWithHome(t *testing.T) {
-	m := newModel(Config{Home: func() menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Start: menu.Open("secret")})
+	m := appOn(t, Config{Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} }, Start: menu.Open("secret")})
 	m.width, m.height = usualWidth, usualHeight
 
 	m, _ = settle(m, m.Init())
 
-	// Require home before the group the menu opened at
-	if got := stripped(m.trail()); got != "home / secret" {
-		t.Errorf("trail = %q, want home / secret", got)
+	// Require home before the group and the tab the menu opened at
+	if got := stripped(m.trail()); got != "home / credential / Secrets" {
+		t.Errorf("trail = %q, want home / credential / Secrets", got)
 	}
 }

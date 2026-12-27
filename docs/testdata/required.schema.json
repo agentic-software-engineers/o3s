@@ -1,0 +1,7 @@
+{
+  "description": "A schema whose property requires a field its definition requires too.",
+  "type": "object",
+  "$defs": {
+    "entry": { "description": "An entry.", "type": "object", "required": ["count"], "properties": { "count": { "type": "integer" } } }
+  }
+}

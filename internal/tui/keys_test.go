@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"charm.land/bubbles/v2/key"
@@ -52,16 +54,47 @@ var (
 	bothPorts = strconv.Itoa(fixture.OtherPort) + "," + port
 )
 
-// The footer fits every width, leaving out the keys past its edge, as the screen it closes does.
-func TestFooterFitsEveryWidth(t *testing.T) {
+// The footer shows every key at every width a hint fits, breaking onto further lines that each fit the width.
+func TestFooterShowsEveryKeyAtEveryWidth(t *testing.T) {
 	bindings := []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}
 
-	// Check every width from one cell to the usual screen
-	for width := 1; width <= usualWidth; width++ {
-		// Report a footer wider than its screen
-		if got := ansi.StringWidth(footer(width, true, bindings)); got > width {
-			t.Errorf("footer(%d) is %d wide", width, got)
+	// Check every width from the widest hint to the usual screen
+	for width := len(widestHint); width <= usualWidth; width++ {
+		got := stripped(footer(width, true, bindings))
+
+		// Report a line wider than its screen, or cut at the edge
+		for line := range strings.SplitSeq(got, "\n") {
+			// Require the line within the width and whole
+			if ansi.StringWidth(line) > width || strings.HasSuffix(line, "…") {
+				t.Errorf("footer(%d) holds %q", width, line)
+			}
 		}
+		// Report a key the footer leaves out
+		for _, b := range bindings {
+			// Require the key with its action
+			if !strings.Contains(got, b.Help().Key+" "+b.Help().Desc) {
+				t.Errorf("footer(%d) = %q lacks %q", width, got, b.Help().Key)
+			}
+		}
+	}
+}
+
+// widestHint is the widest hint of the keys the footer tests show.
+const widestHint = "enter select"
+
+// A footer narrower than a hint cuts that hint alone at the edge, on a line of its own, and keeps every other key
+// whole.
+func TestFooterCutsAHintWiderThanTheScreenAlone(t *testing.T) {
+	bindings := []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}
+	width := len(widestHint) - 1
+
+	lines := strings.Split(stripped(footer(width, true, bindings)), "\n")
+
+	// Require every line within the width, the widest hint cut on a line of its own
+	if !slices.Contains(lines, "enter sele…") || slices.ContainsFunc(lines, func(l string) bool {
+		return ansi.StringWidth(l) > width || strings.Contains(l, " · ") && strings.HasSuffix(l, "…")
+	}) {
+		t.Errorf("footer(%d) = %q", width, lines)
 	}
 }
 

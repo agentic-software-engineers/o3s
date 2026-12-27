@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -12,27 +13,22 @@ import (
 func changing(t *testing.T) (model, *menu.Home) {
 	t.Helper()
 	h := homeNamed(t, "running")
-	m := newModel(Config{Home: func() menu.Home { return h }, Runner: Process{}})
+	m := appOn(t, Config{Home: func(context.Context) menu.Home { return h }, Runner: Process{}})
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 	return m, &h
 }
 
-// shows reports whether a line of the screen holds the text.
-func shows(m model, text string) bool {
-	return slices.ContainsFunc(screen(m), func(l string) bool { return strings.Contains(l, text) })
-}
-
 // A change beside the menu shows on the main menu once the caller tells the app, without a key pressed.
 func TestTheMainMenuShowsAChangeBesideIt(t *testing.T) {
 	m, h := changing(t)
-	h.Hosts = h.Hosts[:1]
+	h.OnMachine = true
 
 	m, _ = drive(m, rereadMsg{})
 
-	// Require the host count the changed home holds
-	if !shows(m, "· 1 allowed") {
-		t.Errorf("screen after the change:\n%s\nwant 1 host allowed", strings.Join(screen(m), "\n"))
+	// Require the groups the changed home offers, its cage left to a machine home
+	if slices.Contains(screen(m), "  cage") || !slices.Contains(screen(m), "  firewall") {
+		t.Errorf("screen after the change:\n%s\nwant the groups without the cage", strings.Join(screen(m), "\n"))
 	}
 }
 

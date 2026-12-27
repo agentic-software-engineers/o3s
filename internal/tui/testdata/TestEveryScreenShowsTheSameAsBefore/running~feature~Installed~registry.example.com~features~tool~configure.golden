@@ -2,6 +2,7 @@
 ~/o3s
 home / feature / Installed / tool / Configure options
 
+Which option?
 Changes apply on the next rebuild.
 
   OPTION    VALUE   DEFAULT
@@ -9,7 +10,6 @@ Changes apply on the next rebuild.
     Log every step
   mode      loose   strict
   version   none    latest
-
 
 
 

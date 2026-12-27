@@ -15,12 +15,12 @@ import (
 func aJob() config.Job {
 	b := config.Binding{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}}
 	read := b
-	read.Methods = []string{fixture.Method}
+	read.Methods, read.Ports = []string{fixture.Method}, []int{fixture.Port}
 	return config.Job{
 		Name:  fixture.Job,
 		Hosts: []config.JobHost{{Name: fixture.Host, Ports: []int{fixture.Port}}},
 		Secrets: []config.JobSecret{
-			{Binding: read, Host: fixture.Host, Ports: []int{fixture.Port}, Phases: []string{config.PlanPhase}},
+			{Binding: read, Host: fixture.Host, Phases: []string{config.PlanPhase}},
 			{Binding: b, Host: fixture.Host, Phases: []string{config.ApplyPhase}},
 		},
 	}

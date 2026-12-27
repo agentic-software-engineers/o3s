@@ -23,7 +23,7 @@ func read(t *testing.T, dir, name string) string {
 
 // An image's files packed on one side unpack as the same files on the other, each in its folder.
 func TestUnpackLaysOutThePackedFiles(t *testing.T) {
-	files := map[string][]byte{fixture.PlanFile: []byte(fixture.PlanStep), fixture.StateFile: []byte(fixture.ApplyStep)}
+	files := map[string][]byte{fixture.PlanFile: []byte(fixture.PlanStep), fixture.EncryptedState: []byte(fixture.ApplyStep)}
 	var archive bytes.Buffer
 	// Stop when the files fail to pack
 	if err := job.Pack(&archive, files); err != nil {
@@ -34,8 +34,8 @@ func TestUnpackLaysOutThePackedFiles(t *testing.T) {
 	err := job.Unpack(&archive, dir)
 
 	// Require every file with its content
-	if err != nil || read(t, dir, fixture.PlanFile) != fixture.PlanStep || read(t, dir, fixture.StateFile) != fixture.ApplyStep {
-		t.Errorf("Unpack = %v, files %q and %q, want %q and %q", err, read(t, dir, fixture.PlanFile), read(t, dir, fixture.StateFile), fixture.PlanStep, fixture.ApplyStep)
+	if err != nil || read(t, dir, fixture.PlanFile) != fixture.PlanStep || read(t, dir, fixture.EncryptedState) != fixture.ApplyStep {
+		t.Errorf("Unpack = %v, files %q and %q, want %q and %q", err, read(t, dir, fixture.PlanFile), read(t, dir, fixture.EncryptedState), fixture.PlanStep, fixture.ApplyStep)
 	}
 }
 
@@ -125,7 +125,7 @@ func TestReadImageTakesThePackedFiles(t *testing.T) {
 // A shared folder lands in the guest under its name, in place of the folder shared under that name before.
 func TestReceiveReplacesTheEarlierShare(t *testing.T) {
 	root := t.TempDir()
-	first, second := map[string][]byte{fixture.PlanFile: []byte(fixture.PlanStep)}, map[string][]byte{fixture.StateFile: []byte(fixture.ApplyStep)}
+	first, second := map[string][]byte{fixture.PlanFile: []byte(fixture.PlanStep)}, map[string][]byte{fixture.EncryptedState: []byte(fixture.ApplyStep)}
 	var a, b bytes.Buffer
 	// Stop when the files fail to pack
 	if err := errors.Join(job.Pack(&a, first), job.Pack(&b, second)); err != nil {
@@ -140,8 +140,8 @@ func TestReceiveReplacesTheEarlierShare(t *testing.T) {
 
 	entries, _ := os.ReadDir(root)
 	// Require the second share alone, under the name, and nothing else beside it
-	if err != nil || dir != filepath.Join(root, fixture.Job) || read(t, dir, fixture.StateFile) != fixture.ApplyStep || read(t, dir, fixture.PlanFile) != "" || len(entries) != 1 {
-		t.Errorf("Receive = %q, %v, %d entries, want %s holding %s alone", dir, err, len(entries), fixture.Job, fixture.StateFile)
+	if err != nil || dir != filepath.Join(root, fixture.Job) || read(t, dir, fixture.EncryptedState) != fixture.ApplyStep || read(t, dir, fixture.PlanFile) != "" || len(entries) != 1 {
+		t.Errorf("Receive = %q, %v, %d entries, want %s holding %s alone", dir, err, len(entries), fixture.Job, fixture.EncryptedState)
 	}
 }
 

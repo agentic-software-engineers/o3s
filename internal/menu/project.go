@@ -25,7 +25,7 @@ func projectView(h Home) Question {
 		}
 		t.Options = append(t.Options, Option{Value: p, Label: r.FullName(), Columns: []Cell{{Value: r.Host}}})
 	}
-	return Question{Key: "view", Kind: View, Title: "Project", Role: "Project", Tabs: []Tab{t}}
+	return Question{Key: "view", Kind: View, Title: "Which project?", Role: "Project", Tabs: []Tab{t}}
 }
 
 // projectDialog asks what cloning, creating or removing projects needs, starting at the project view.
@@ -40,18 +40,18 @@ func projectDialog(h Home, a Answers) (Question, bool) {
 	case len(picked) == 0:
 		return Question{}, true
 	case picked[0] == add && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repositories", Role: "New project", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "example/app  git.example/example/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "Which repositories?", Role: "New project", About: "owner/repo, host/owner/repo or a git URL. Several, separated by spaces.", Example: "example/app  git.example/example/app", Check: checkRepos}, false
 	case picked[0] == add:
 		return ask(a, addReview(h, a))
 	case picked[0] == create && !a.has("repos"):
-		return Question{Key: "repos", Kind: Input, Title: "Repository", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos}, false
+		return Question{Key: "repos", Kind: Input, Title: "What is the new repository called?", Role: "New repository", About: "owner/repo or host/owner/repo for the new repository, which starts without commits.", Example: "example/app", Check: checkRepos}, false
 	case picked[0] == create:
 		repo := strings.TrimSpace(a.get("repos"))
 		return ask(a, review("Create "+repo+"?", "o3s creates the repository on its host, without commits, and clones it into the workspace.", []Row{{Label: "Repository", Value: repo, Edit: "repos"}}, Action{Verb: "Create", Note: "creates the repository"}))
 	}
 	// Ask what to do with the project
 	if !a.has("action") {
-		return detail(picked[0], []Fact{{Label: "Path", Value: project.Dir + "/" + picked[0]}}, Option{Value: remove, Label: "Remove"}), false
+		return detail([]Fact{{Label: "Path", Value: project.Dir + "/" + picked[0]}}, Option{Value: remove, Label: "Remove"}), false
 	}
 	// Name the folder that goes, and ask for the name typed back before anything is deleted
 	if a.get("action") == remove {

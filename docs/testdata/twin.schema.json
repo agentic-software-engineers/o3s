@@ -1,0 +1,6 @@
+{
+  "description": "A schema that keeps a definition whose name another schema uses too.",
+  "$defs": {
+    "item": { "description": "An item defined beside the other schema.", "type": "integer" }
+  }
+}

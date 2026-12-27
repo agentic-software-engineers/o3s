@@ -10,8 +10,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// cageRoutes carries the cage's proxy and dns sockets to the cage's own services on the host.
-var cageRoutes = map[relay.Service]relay.Service{relay.DNS: relay.DNS, relay.Proxy: relay.Proxy}
+// cageRoutes carries the cage's agent, proxy and dns sockets to the cage's own services on the host.
+var cageRoutes = map[relay.Service]relay.Service{relay.Agent: relay.Agent, relay.DNS: relay.DNS, relay.Proxy: relay.Proxy}
 
 // jobRoutes carries a host job's proxy and dns sockets, named as the cage's are, to the job's services on the host.
 var jobRoutes = map[relay.Service]relay.Service{relay.DNS: relay.JobDNS, relay.Proxy: relay.JobProxy}
@@ -22,7 +22,7 @@ func newHostForward() *cobra.Command {
 	var job bool
 	c := &cobra.Command{
 		Use:   "forward <folder>",
-		Short: "Carry the connections on the proxy and dns sockets in the folder to the host, until a signal arrives",
+		Short: "Carry the connections on the sockets in the folder to the host, until a signal arrives",
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)

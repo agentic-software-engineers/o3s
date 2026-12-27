@@ -17,9 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
-// noAgent is the exit code the agent check gives where it fails to reach an agent.
-const noAgent = 2
-
 // newProject builds the commands that show, clone, create and remove the projects in the home's workspace.
 func newProject() *cobra.Command {
 	p := group("project", "Show, clone, create or remove the projects in the workspace", showProjects)
@@ -87,14 +84,14 @@ func newProjectAdd() *cobra.Command {
 // in the workspace where the cage reads it.
 func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository) error {
 	cloned := true
-	// Look for the SSH agent a clone over SSH signs with
+	// Look for a key in the cage's SSH agent, which a clone over SSH signs with
 	if repo.SSH {
 		_, code, err := cg.run(cmd, "ssh-add", "-l")
 		// Hand back an agent check that fails to run
 		if err != nil {
 			return err
 		}
-		cloned = code != noAgent
+		cloned = code == 0
 	}
 	// Clone where the cage can sign, and leave the clone to the user otherwise
 	if cloned {
@@ -108,7 +105,7 @@ func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspac
 			return fmt.Errorf("git clone %s exited with %d", repo.URL, code)
 		}
 	} else {
-		warn(cmd.ErrOrStderr(), "no SSH agent in the cage, clone %s yourself:\n  o3s cage shell\n  git clone %s %s", repo.FullName(), repo.URL, repo.Path())
+		warn(cmd.ErrOrStderr(), "no key in the cage's SSH agent, bind one with o3s key add <name> --host %s, then clone %s:\n  o3s cage shell\n  git clone %s %s", repo.Host, repo.FullName(), repo.URL, repo.Path())
 	}
 	// Hand back a workspace that stays unwritten
 	if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {

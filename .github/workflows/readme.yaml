@@ -1,0 +1,13 @@
+name: README
+# check that the README shows the tagline artwork's shared list holds for this repository
+on:
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+jobs:
+  check:
+    permissions:
+      contents: read
+    uses: agentic-software-engineers/.github/.github/workflows/readme.yaml@0de7a777051bd3ab0a47874ddf468bc32278ec49 # v0.1.14

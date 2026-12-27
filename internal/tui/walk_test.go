@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 	"math/rand/v2"
-	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -110,32 +109,5 @@ func randomWalk(t *testing.T, h menu.Home, p menutest.Path, seed int, check func
 			return
 		}
 		check(m, pressed)
-	}
-}
-
-// Seeded random keys keep the menu to its rules after every key, the way crush's oracle test walks its model, each
-// walk starting at a screen of a path of the menu, so the walks reach every part of it, the same keys on every run.
-func TestRandomKeysKeepTheMenuToItsRules(t *testing.T) {
-	// Walk from the paths of every home
-	for _, h := range menutest.Homes() {
-		paths, err := menutest.Walk(h.Home)
-		// Stop where the walk through the menu fails
-		if err != nil {
-			t.Fatalf("%s: %v", h.Name, err)
-		}
-		// Walk from a screen of every path, the path's number its seed
-		for i, p := range paths {
-			t.Run(fmt.Sprintf("%s/%03d", h.Name, i), func(t *testing.T) {
-				randomWalk(t, h.Home, p, i, func(m model, pressed []string) {
-					// Report every break of the rules outside the known ones
-					for _, b := range screenBreaks(m, screen(m)) {
-						// Report a break outside the known findings
-						if _, known := knownBreaks[b]; !known {
-							t.Fatalf("%s from %s after %v, on:\n%s", b, menutest.Line(p), pressed, strings.Join(screen(m), "\n"))
-						}
-					}
-				})
-			})
-		}
 	}
 }

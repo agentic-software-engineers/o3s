@@ -2,6 +2,7 @@ package hostd_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,5 +90,18 @@ func TestControlTurnsAwayAnswersThatDoNotFit(t *testing.T) {
 	// Report each answer that slipped through or failed otherwise
 	if !errors.Is(span, approval.ErrJobSpan) || !errors.Is(unknown, approval.ErrNoEntry) || first != nil || !errors.Is(again, approval.ErrAnswered) {
 		t.Errorf("span %v, unknown %v, first %v, again %v, want %v, %v, nil, %v", span, unknown, first, again, approval.ErrJobSpan, approval.ErrNoEntry, approval.ErrAnswered)
+	}
+}
+
+// The control socket turns away a span below zero as a bad request, and the window keeps waiting.
+func TestControlTurnsAwayANegativeSpan(t *testing.T) {
+	p, _ := aQueueAsking(t)
+
+	_, err := hostd.Allow(t.Context(), p.Control(), fixture.ApprovalID, -time.Hour)
+	got, _ := hostd.Approvals(t.Context(), p.Control())
+
+	// Report a span taken, or a window that stopped waiting
+	if err == nil || !strings.Contains(err.Error(), "400") || got[0].State != status.Pending {
+		t.Errorf("Allow(negative) = %v, entry %+v, want a bad request and the window pending", err, got[0])
 	}
 }

@@ -76,19 +76,28 @@ func digits(n int) key.Binding {
 }
 
 // footer draws the keys that apply now in the order of the hints, each key in the accent text of the screen's
-// background and its action dim, cut at the width with an ellipsis where they run longer.
+// background and its action dim, breaking onto a further line before a key that runs past the width, so every key
+// shows.
 func footer(width int, dark bool, bindings []key.Binding) string {
 	bindings = slices.Clone(bindings)
 	slices.SortStableFunc(bindings, func(a, b key.Binding) int { return rank(a) - rank(b) })
 	h := help.New()
 	h.ShortSeparator = " · "
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator, h.Styles.Ellipsis = accentText(dark), dim, dim, dim
-	h.SetWidth(width)
-	line := h.ShortHelpView(bindings)
-	// Leave out the last key until the line fits, since help keeps one key too many where the ellipsis lacks room
-	for width > 0 && ansi.StringWidth(line) > width && len(bindings) > 0 {
-		bindings = bindings[:len(bindings)-1]
-		line = h.ShortHelpView(bindings)
+	var lines []string
+	start := 0
+	// Start a further line before every key that runs past the width
+	for end := range bindings {
+		// Close the line before the key where the key runs past the width
+		if width > 0 && end > start && ansi.StringWidth(h.ShortHelpView(bindings[start:end+1])) > width {
+			lines = append(lines, h.ShortHelpView(bindings[start:end]))
+			start = end
+		}
 	}
-	return line
+	lines = append(lines, h.ShortHelpView(bindings[start:]))
+	// Cut a line a single key runs past the width with
+	for i, l := range lines {
+		lines[i] = cut(l, width)
+	}
+	return strings.Join(lines, "\n")
 }

@@ -99,12 +99,7 @@ func (m machine) boot(cmd *cobra.Command) error {
 // push has the home's host process hand the home's files to the o3s in the machine's VM, so the host process stays the
 // one that pushes into the VM.
 func (m machine) push(ctx context.Context) error {
-	p, err := placeOf(m.r)
-	// Hand back a host process whose place stays unknown
-	if err != nil {
-		return err
-	}
-	return hostd.Push(ctx, p.Control())
+	return hostd.Push(ctx, hostd.Locate(m.r.Name, m.r.Path).Control())
 }
 
 // guest is the command line that runs the o3s in the machine's VM on the home it holds.

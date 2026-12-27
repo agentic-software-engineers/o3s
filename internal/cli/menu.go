@@ -16,11 +16,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
@@ -51,8 +53,9 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		return err
 	}
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	reopen, err := tui.Run(ctx, tui.Config{
-		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
 		Start:   menu.Open(path...),
 		Resume:  menu.Open(resume...),
 		Pick:    func(name string) { homeName = name },
@@ -84,12 +87,15 @@ type Page struct {
 	Reread <-chan struct{}
 	// Options set up the program, such as the input, the output and the size of the page's terminal.
 	Options []tea.ProgramOption
+	// Exec hands the terminal to a command, the program's own way where it is left empty.
+	Exec func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd
 }
 
 // Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
 // leaves.
 func Menu(ctx context.Context, p Page) error {
 	cats := newCatalogs(ctx)
+	defer cats.end()
 	var resume menu.Answers
 	// Follow the map's path to the screen the page names
 	if p.At != "" {
@@ -101,6 +107,7 @@ func Menu(ctx context.Context, p Page) error {
 		}
 	}
 	runner := InProcess(ctx)
+	runner.Exec = p.Exec
 	run := runner.Run
 	runner.Run = func(args []string, in io.Reader, out, errOut io.Writer) (string, error) {
 		reason, err := run(args, in, out, errOut)
@@ -111,7 +118,7 @@ func Menu(ctx context.Context, p Page) error {
 		return reason, err
 	}
 	_, err := tui.Run(ctx, tui.Config{
-		Home:    func() menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
 		Resume:  resume,
 		Reread:  p.Reread,
 		Runner:  runner,
@@ -280,15 +287,15 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 		h.Pick = errors.Is(err, errSeveralHomes)
 		return h
 	}
-	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil}
+	h := menu.Home{Name: r.Name, Lookup: lookup, Now: now, OnMachine: leftToMachine(r.Engine) != nil, Boots: bootsHomes() && !r.Guest, AtBoot: r.Boot}
 	// Show the folder of a home the user's own folder holds, and keep the one o3s keeps a VM home's files in out of view
 	if !r.Driven() {
 		h.Dir = r.Path
 	}
 	c, err := config.Load(r.Path)
-	// Take the home's hosts and stores where it holds settings
+	// Take the home's hosts, sign-ins and stores where it holds settings
 	if err == nil {
-		h.Exists, h.Hosts = true, c.Hosts
+		h.Exists, h.Hosts, h.Jobs, h.Keys, h.SignIns = true, c.Hosts, c.Jobs, homeKeys(ctx, c), signIns(c, r.Name, now)
 		// Offer every store by its id
 		for _, s := range c.Stores {
 			h.Stores = append(h.Stores, s.ID)
@@ -317,8 +324,19 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 			h.Projects = append(h.Projects, p.Short())
 		}
 	}
-	h.Secrets = menuSecrets(h.Hosts)
+	h.Secrets = menuSecrets(h.Hosts, c)
+	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
 	return h
+}
+
+// approvalQueue is the approval queue of a home's host process, and empty where the process runs elsewhere or stays silent.
+func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approval.Entry {
+	// Leave the queue to the machine whose host process holds it
+	if onMachine {
+		return nil
+	}
+	entries, _ := hostd.Approvals(ctx, hostd.Locate(r.Name, r.Path).Control())
+	return entries
 }
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
@@ -336,13 +354,18 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	if !h.OnMachine {
 		h.ProcessNeeds = host.ProcessNeeds(ctx)
 	}
-	_, err := supervise.NewLinger()
-	h.Boots = err == nil
+	h.Boots = bootsHomes()
 	// Keep every home this machine keeps apart from the new one's name
 	for _, r := range homes.List() {
 		h.Homes = append(h.Homes, r.Name)
 	}
 	return h
+}
+
+// bootsHomes reports whether this machine starts homes at boot, before anyone logs in.
+func bootsHomes() bool {
+	_, err := supervise.NewLinger()
+	return err == nil
 }
 
 // vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it.
@@ -392,8 +415,8 @@ func stackFacts(ctx context.Context, r homes.Record, exists bool) []menu.Fact {
 }
 
 // menuSecrets lists every secret the hosts carry or the secrets file names, once each, noting whether it holds a
-// value.
-func menuSecrets(hosts []config.Host) []menu.Secret {
+// value, and leaves out the sign-ins, which hold none.
+func menuSecrets(hosts []config.Host, c config.Config) []menu.Secret {
 	var names []string
 	// Take every secret a host carries
 	for _, host := range hosts {
@@ -408,6 +431,10 @@ func menuSecrets(hosts []config.Host) []menu.Secret {
 	var out []menu.Secret
 	// Offer every secret once, noting whether it holds a value
 	for _, name := range slices.Compact(names) {
+		// Leave out a sign-in
+		if _, ok := c.FindSignIn(name); ok {
+			continue
+		}
 		_, set := store.Value(name)
 		out = append(out, menu.Secret{Name: name, Set: set})
 	}

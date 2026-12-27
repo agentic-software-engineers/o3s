@@ -1,0 +1,30 @@
+# Without the home's host process the queue stays out of reach
+! exec o3s approval
+stderr 'host process out of reach'
+
+# Piped, the queue lists every entry with its kind, what it opens, for how long and its state
+approvals window job
+exec o3s approval
+cmp stdout want.txt
+! stderr .
+
+# --json hands the entries to a script, each with its span, its kind's own fields and its state
+exec o3s approval --json
+stdout '"id": "'${APPROVAL_ID}'"'
+stdout '"kind": "window"'
+stdout '"destination": "'${SSH_HOST@R}'"'
+stdout '"kind": "job"'
+stdout '"planHash": "'${PLAN_HASH}'"'
+stdout '"for": "1h0m0s"'
+stdout '"state": "pending"'
+
+# A word the queue takes no action by is a usage error
+! exec o3s approval nosuch
+stderr 'unknown command "nosuch" for "o3s approval"'
+
+-- o3s.json --
+{"$schema": "./.devcontainer/o3s.schema.json", "stores": [], "hosts": []}
+-- want.txt --
+ID  KIND    OPENS                          FOR         STATE
+1   window  work to remote.example         1 hour      pending
+2   job     apply-example at 0123456789ab  10 minutes  pending

@@ -25,6 +25,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/o3s-nri ./cmd/o3s-nri
 COPY internal ./internal
+COPY schema ./schema
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=-s -o /out/10-o3s-trust ./cmd/o3s-nri
 
 # The plugin alone, under the name the engine starts it by, an index and a name

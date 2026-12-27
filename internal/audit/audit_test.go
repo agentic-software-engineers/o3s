@@ -73,15 +73,27 @@ func aRecorder(ocsf bool) (*audit.Recorder, *rendered) {
 var decisions = map[string]func(r *audit.Recorder){
 	"approval of a window allowed": func(r *audit.Recorder) {
 		w := approval.Request{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour}
-		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed})
+		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"approval of a signing window allowed": func(r *audit.Recorder) {
 		w := approval.Request{Window: &approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, For: time.Hour}
-		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed})
+		r.Approval(approval.Entry{Request: w, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
 	"approval of a job denied": func(r *audit.Recorder) {
 		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
-		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied})
+		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied, By: approval.ByTimeout})
+	},
+	"signature of a login allowed": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, User: fixture.SSHUser, Destination: fixture.SSHHost, Rule: audit.Window, Allowed: true})
+	},
+	"signature in a namespace denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Namespace: fixture.OtherNamespace, Rule: audit.Elsewhere})
+	},
+	"signature of a login to an unbound session denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, User: fixture.SSHUser, Rule: audit.UnboundSession})
+	},
+	"signature of an unread request denied": func(r *audit.Recorder) {
+		r.Signature(audit.Signature{Key: fixture.Key, Fingerprint: fixture.Fingerprint, Rule: audit.Unknown})
 	},
 	"build query allowed": func(r *audit.Recorder) {
 		r.In(config.Build).Query(fixture.Host, "A", audit.Listed(fixture.Host, true))
@@ -143,6 +155,25 @@ var decisions = map[string]func(r *audit.Recorder){
 		in := &audit.Injection{Secret: fixture.Secret, Sites: []string{"header:authorization", "query"}}
 		r.In(config.Run).Request(fixture.Source, http.MethodPost, u, audit.Listed(fixture.Subdomain, true), in)
 	},
+	"request with an unreadable exchange": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Subdomain, Path: fixture.TokenPath, Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request(fixture.Source, http.MethodGet, u, audit.Denied(audit.UnreadableExchange), &audit.Injection{Secret: fixture.Secret})
+	},
+	"request with a token off the endpoint": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Subdomain, Path: fixture.TokenPath + ".json", Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request(fixture.Source, http.MethodPost, u, audit.Denied(audit.TokenOffEndpoint), &audit.Injection{Secret: fixture.Secret})
+	},
+	"request with a sign-in passing through": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Host, Path: fixture.EndpointPath, Port: fixture.Port, Scheme: "https"}
+		in := &audit.Injection{Secret: fixture.SignIn, Mode: audit.Passthrough}
+		r.In(config.Run).Request("", http.MethodPost, u, audit.Listed(fixture.Host, true), in)
+	},
+	"request with an unvouched stand-in": func(r *audit.Recorder) {
+		u := audit.URL{Hostname: fixture.Host, Path: "/v1", Port: fixture.Port, Scheme: "https"}
+		r.In(config.Run).Request("", http.MethodGet, u, audit.Denied(audit.UnknownStandIn), nil)
+	},
+	"passthrough on":  func(r *audit.Recorder) { r.Passthrough(fixture.SignIn, true) },
+	"passthrough off": func(r *audit.Recorder) { r.Passthrough(fixture.SignIn, false) },
 	"service started": func(r *audit.Recorder) { r.Start() },
 	"service stopped": func(r *audit.Recorder) { r.Stop() },
 }

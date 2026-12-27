@@ -33,7 +33,7 @@ type manifest struct {
 
 // published is what this build offers a page, which the manifest names.
 var published = manifest{
-	APIVersion: 1,
+	APIVersion: 2,
 	Homes:      []string{homes.Browser},
 	Load:       []string{"wasm_exec.js", "o3s-web.js", "o3s-web.wasm"},
 }
@@ -57,9 +57,9 @@ var schema = sync.OnceValue(func() js.Value {
 
 // api is the object a page calls: the API version, the build's version, the homes, start, which runs the menu on the
 // page's terminal, and the calls that keep the page's editor of o3s.json and the menu in step, with the schema the
-// editor checks against. A call that works beside the page hands back a promise that rejects with the reason it fails,
-// and a call that answers at once, such as input, resize and onChange, hands back an Error for arguments it refuses,
-// as a throw from a Go callback would end the build.
+// editor checks against. A call that works beside the page, such as input, which settles once the menu took the text,
+// hands back a promise that rejects with the reason it fails, and a call that answers at once, such as resize and
+// onChange, hands back an Error for arguments it refuses, as a throw from a Go callback would end the build.
 func api() js.Value {
 	kinds := make([]any, 0, len(published.Homes))
 	// Offer every kind of home the build starts in
@@ -111,6 +111,7 @@ func start(_ js.Value, args []js.Value) any {
 		tea.WithOutput(screen{write: options.Get("write")}),
 		tea.WithWindowSize(options.Get("cols").Int(), options.Get("rows").Int()),
 		tea.WithColorProfile(pageColors),
+		tea.WithFilter(k.took),
 	}
 	return js.ValueOf(map[string]any{
 		"input":  js.FuncOf(typed(k)),
@@ -119,21 +120,27 @@ func start(_ js.Value, args []js.Value) any {
 			defer k.Close()
 			reread, stop := page.running()
 			defer stop()
-			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program})
+			return cli.Menu(context.Background(), cli.Page{At: name, Ran: page.ran, Reread: reread, Options: program, Exec: func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd {
+				handed := k.hand(c)
+				return tea.Exec(handed, handed.ended(fn))
+			}})
 		}),
 	})
 }
 
-// typed hands what the user typed on the page's terminal to the menu's input, and hands back the reason a call without
-// the text stays unread.
+// typed hands what the user typed on the page's terminal to the menu's input, and hands back a promise that resolves
+// once the menu took all of it or ended, and rejects a call without the text.
 func typed(k *keys) func(js.Value, []js.Value) any {
 	return func(_ js.Value, args []js.Value) any {
 		// Refuse a call without the text
 		if len(args) < 1 || args[0].Type() != js.TypeString {
-			return jsError(errNoText)
+			return rejected(errNoText)
 		}
-		k.add(args[0].String())
-		return nil
+		took := k.typed(args[0].String())
+		return promise(func() error {
+			<-took
+			return nil
+		})
 	}
 }
 

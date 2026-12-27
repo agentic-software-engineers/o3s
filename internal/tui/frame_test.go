@@ -27,6 +27,51 @@ func TestTheFramePinsTheHintsToTheLastLine(t *testing.T) {
 	}
 }
 
+// The frame pins hints that break onto several lines to the terminal's last lines, the content's room shrunk by them.
+func TestTheFramePinsBrokenHintsToTheLastLines(t *testing.T) {
+	f := framed()
+	f.width, f.height = 60, 16
+	p := page{title: fixture.FeatureTitle, keys: []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}}
+
+	lines := strings.Split(stripped(f.draw(p)), "\n")
+
+	// Require the hints on the last two of the terminal's lines, with the gap above them, and the room left for the rest
+	if len(lines) != 16 || lines[13] != "" || !strings.HasPrefix(lines[14], "↑/↓ move") || !strings.HasSuffix(lines[15], "esc back") || f.room(p, p.keys) != 16-topLines(60, 16)-headerGap-1-1-2 {
+		t.Errorf("draw() = %d lines with room %d:\n%s", len(lines), f.room(p, p.keys), strings.Join(lines, "\n"))
+	}
+}
+
+// Content that fills the room the frame leaves keeps the screen at the terminal's height where the hints break onto
+// several lines, so the header stays in view.
+func TestTheFrameFitsFullContentAboveBrokenHints(t *testing.T) {
+	f := framed()
+	f.width, f.height = 60, 16
+	p := page{title: fixture.FeatureTitle, keys: []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}}
+	p.content = slices.Repeat([]string{fixture.Feature}, f.room(p, p.keys))
+
+	lines := strings.Split(stripped(f.draw(p)), "\n")
+
+	// Require the terminal's height, the header on top and the hints at the bottom
+	if len(lines) != 16 || !strings.HasPrefix(lines[0], "o3s") || !strings.HasSuffix(lines[15], "esc back") {
+		t.Errorf("draw() = %d lines:\n%s", len(lines), strings.Join(lines, "\n"))
+	}
+}
+
+// The frame keeps to the terminal's height with content past the room, the header on top and the hints at the bottom.
+func TestTheFrameKeepsToTheTerminalsHeight(t *testing.T) {
+	f := framed()
+	f.width, f.height = 60, 16
+	p := page{title: fixture.FeatureTitle, keys: []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}}
+	p.content = slices.Repeat([]string{fixture.Feature}, f.room(p, p.keys)+3)
+
+	lines := strings.Split(stripped(f.draw(p)), "\n")
+
+	// Require the terminal's height, the header on top and the hints at the bottom
+	if len(lines) != 16 || !strings.HasPrefix(lines[0], "o3s") || !strings.HasSuffix(lines[15], "esc back") {
+		t.Errorf("draw() = %d lines:\n%s", len(lines), strings.Join(lines, "\n"))
+	}
+}
+
 // The frame draws a page's slots top to bottom: the header, the title, the description and the content.
 func TestTheFrameDrawsTheSlotsInOrder(t *testing.T) {
 	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout, content: []string{fixture.OtherFeature}, keys: []key.Binding{keyBack}}
@@ -57,7 +102,7 @@ func TestTheFrameSetsTheContentApartFromADescription(t *testing.T) {
 func TestTheFrameLeavesTheContentTheRoomBelowTheHeading(t *testing.T) {
 	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout}
 
-	room := framed().room(p)
+	room := framed().room(p, p.keys)
 
 	// Require the lines the header, the gap, the title, the description, its gap, the gap and the hints leave
 	if want := usualHeight - len(wordmark) - 1 - 1 - 1 - 1 - 2; room != want {
@@ -70,7 +115,7 @@ func TestTheFrameLeavesTheContentTheRoomBelowTheHeading(t *testing.T) {
 func TestAListNeedsSearchPastTheSmallestScreen(t *testing.T) {
 	p := page{title: fixture.FeatureTitle, description: fixture.FeatureAbout}
 
-	room := frame{width: 60, height: 16}.room(p)
+	room := frame{width: 60, height: 16}.room(p, p.keys)
 
 	// Require search from the row past the room
 	if room+1 != searchRows {

@@ -2,13 +2,13 @@
 ~/o3s
 home / cage
 
-Cage
-  VM   ● stopped
+What do you want to do?
+  VM       ● stopped
+  Starts   by hand
 
 ❯ Start
+  Start at boot
   Remove
-
-
 
 
 

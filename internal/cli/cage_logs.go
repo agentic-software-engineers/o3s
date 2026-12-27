@@ -21,7 +21,7 @@ import (
 const toStdout = "-"
 
 // newCageLogs builds the command that collects the home's logs and the engine's view of its cage into a folder,
-// reading alone, the way kind export logs collects a cluster's.
+// reading alone, so the bundle shows the home as it stood.
 func newCageLogs() *cobra.Command {
 	return &cobra.Command{
 		Use:   "logs [<folder>|-]",
@@ -60,7 +60,7 @@ func logsFolder(args []string) (string, error) {
 	return args[0], os.MkdirAll(args[0], 0o700)
 }
 
-// versionFile names the o3s that collected a folder of logs, as kind export logs names the kind that collected its own.
+// versionFile names the o3s that collected a folder of logs, so a reader knows which version wrote them.
 const versionFile = "o3s-version.txt"
 
 // collectLogs writes the version of this o3s, the logs o3s keeps for the home, and the engine's view of a home on this

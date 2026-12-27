@@ -63,10 +63,10 @@ func initReview(h Home, a Answers) Question {
 		if atBoot(a) {
 			boot = "Yes"
 		}
-		bootQ := Question{Key: "boot", Kind: Confirm, Title: "Start this home at boot?", Role: "Boot", About: "The machine starts the home's cage once it boots, before anyone logs in.", Default: []string{strings.ToLower(boot)}}
+		bootQ := Question{Key: "boot", Kind: Confirm, Title: "Start the home at boot?", Role: "Boot", About: "The machine starts the home's cage once it boots, before anyone logs in.", Default: []string{strings.ToLower(boot)}}
 		rows = append(rows, Row{Label: "Start at boot", Value: boot, Edit: "boot", Question: &bootQ})
 	}
-	return review("Create the o3s home "+name+"?", places[a.get("where")], rows, Action{Verb: "Create", Note: "makes the home"})
+	return review("Create the home?", places[a.get("where")], rows, Action{Verb: "Create", Note: "makes the home"})
 }
 
 // placeName is how the isolation a new home runs in shows among the choices.
@@ -159,9 +159,10 @@ func making(name, where string, boot bool) *Progress {
 		)
 		p.Next = &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", ide}}}
 	}
-	// Start the home at boot as the last step where the user chose it
+	// Start the home at boot as the last step where the user chose it, offering the administrator's step where it waits
 	if boot {
-		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot"})
+		p.Steps = append(p.Steps, bootStep("Start the home at boot"))
+		p.Wait = lingering()
 	}
 	return p
 }

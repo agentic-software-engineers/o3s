@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -38,13 +39,19 @@ type Place struct {
 	Transport relay.Transport
 }
 
-// PlaceOf settles where the host process of a home, by its name and its folder, keeps its files, making the folders open
-// to their owner alone.
-func PlaceOf(name, home string) (Place, error) {
-	p := Place{
+// Locate works out where the host process of a home, by its name and its folder, keeps its files, and leaves the disk
+// as it stands, so a view reaches the process by reading alone.
+func Locate(name, home string) Place {
+	return Place{
 		Name: name, Home: home, State: paths.Home(name), Sockets: paths.Sockets(name),
 		Build: paths.BuildSockets(name), Cage: paths.CageSockets(name),
 	}
+}
+
+// PlaceOf settles where the host process of a home, by its name and its folder, keeps its files, making the folders open
+// to their owner alone.
+func PlaceOf(name, home string) (Place, error) {
+	p := Locate(name, home)
 	// Turn away a folder whose socket paths the kernel would cut short
 	for _, path := range []string{filepath.Join(p.Sockets, longestSocket), filepath.Join(p.Cage, longestSocket), filepath.Join(p.Build, relay.SocketName(relay.BuildProxy))} {
 		// Name the first path past the limit
@@ -73,6 +80,10 @@ func (p Place) Control() string { return filepath.Join(p.Sockets, "control.sock"
 
 // Log is the process's log.
 func (p Place) Log() string { return filepath.Join(p.State, "host.log") }
+
+// Grants is the file that holds the real tokens of the home's sign-ins, in the home's state folder, which the cage
+// never mounts.
+func (p Place) Grants() string { return filepath.Join(p.State, grants.File) }
 
 // Audit is the file that holds every decision as an OCSF event, one to a line, while the home's settings ask for it.
 func (p Place) Audit() string { return filepath.Join(p.State, "audit.jsonl") }

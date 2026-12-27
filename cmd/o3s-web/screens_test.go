@@ -21,10 +21,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/tui/screentest"
@@ -77,9 +79,31 @@ func served(t *testing.T) {
 	t.Setenv(registry.SnapshotEnv, snapshotBase)
 }
 
+// signIn gives every sign-in the home shows signed in a grant in the home's state, as a sign-in in the cage leaves it.
+func signIn(t *testing.T, home string, ins []menu.SignIn) {
+	t.Helper()
+	keep, err := grants.Open(filepath.Join(paths.Home(home), grants.File), time.Now)
+	// Stop on grants that fail to open
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Sign in every sign-in the home shows signed in
+	for _, in := range ins {
+		// Pass over a sign-in that holds no grant
+		if !in.SignedIn {
+			continue
+		}
+		answer := grants.Answer{Media: "application/json", Body: []byte(`{"access_token":"` + fixture.SignedToken + `","expires_in":3600}`)}
+		// Stop on a grant that fails to write
+		if _, err := keep.Grant(in.Name, grants.Exchange{}, answer); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+	}
+}
+
 // seeded makes the browser's home the test homes show beside a machine home: hosts open for good, for a while and
-// past their end, a secret set and one waiting, a store, both its features installed with an option set, and a
-// project.
+// past their end, a secret set and one waiting, its keys, a store, both its features installed with an option set,
+// a project, and a job.
 func seeded(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
@@ -96,11 +120,16 @@ func seeded(t *testing.T) {
 	shown := menutest.Homes()
 	full := shown[slices.IndexFunc(shown, func(h menutest.Home) bool { return h.Name == menutest.BrowserHome })].Home
 	c := config.New()
-	c.Stores, c.Hosts = []config.Store{{ID: fixture.Store}}, full.Hosts
+	c.Stores, c.Hosts, c.Jobs, c.OAuth = []config.Store{{ID: fixture.Store}}, full.Hosts, full.Jobs, menutest.OAuth()
+	// Hold every key the test home holds
+	for _, k := range full.Keys {
+		c.Keys = append(c.Keys, k.Key)
+	}
 	// Stop on settings that fail to write
 	if err := c.Save(r.Path); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+	signIn(t, r.Name, full.SignIns)
 	dc, err := devcontainer.Load(r.Path)
 	// Stop on a dev container init left out
 	if err != nil {
@@ -281,9 +310,9 @@ func shown(t *testing.T, id, opens string, way []menutest.Edge, trails map[strin
 		if !ok {
 			break
 		}
-		// Press every key of the way
+		// Press every key of the way, each once the menu took the one before
 		for _, k := range h.Keys {
-			session.Call("input", pressed(k))
+			typedIn(t, session, pressed(k))
 		}
 		card, ok = term.reached(card, trails[h.Next])
 	}
@@ -297,6 +326,36 @@ func shown(t *testing.T, id, opens string, way []menutest.Edge, trails map[strin
 		t.Errorf("%s: %v", id, err)
 	}
 	return card, ok
+}
+
+// typedIn types the text on the session's terminal and waits for the menu to take all of it.
+func typedIn(t *testing.T, session js.Value, text string) {
+	t.Helper()
+	took := session.Call("input", text)
+	// Stop where the page has no promise to learn from
+	if took.Type() != js.TypeObject {
+		t.Fatalf("input() = %v, want a promise that settles once the menu took the text", took)
+	}
+	// Stop where the menu refuses the text
+	if err := settled(t, took); err != nil {
+		t.Fatalf("input(): %v", err)
+	}
+}
+
+// showing waits for the screen to show the text and hands back the screen and whether it showed in time, the time
+// covering the drawing of a frame alone.
+func (term *terminal) showing(text string) (string, bool) {
+	const patience, every = 10 * time.Second, 20 * time.Millisecond
+	now := ""
+	// Look at the screen until it shows the text
+	for start := time.Now(); time.Since(start) < patience; time.Sleep(every) {
+		now = term.card()
+		// Hand back a screen that shows the text
+		if strings.Contains(ansi.Strip(now), text) {
+			return now, true
+		}
+	}
+	return now, false
 }
 
 // watched hands the promise's end over on a channel, its handlers in place before the promise can settle, so a page
@@ -346,9 +405,9 @@ func pressed(k string) string {
 // keys on a home seeded from the fixtures, and shows the screen under the trail the native build shows there.
 func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 	// Take a typed line for every placeholder
-	for key, word := range map[string]string{"hosts": "<host>", "portsTyped": "<port>", "forTyped": "<duration>", "secretName": "<secret>", "store": "<store>", "repos": "<repo>"} {
+	for key, word := range menutest.TypedWords {
 		lines, _ := menutest.Typed(key)
-		typedFor[word] = lines[0]
+		typedFor["<"+word+">"] = lines[0]
 	}
 	data, err := os.ReadFile(docsMenu)
 	// Stop on a map that fails to read

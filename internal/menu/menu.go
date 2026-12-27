@@ -2,11 +2,11 @@
 package menu
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -28,9 +28,13 @@ type Home struct {
 	// machine home.
 	OnMachine bool
 	// Now is the moment the menu reads the home at, which end times count from.
-	Now     time.Time
-	Hosts   []config.Host
+	Now   time.Time
+	Hosts []config.Host
+	// Keys are the keys the home binds, with what the host process knows of them.
+	Keys    []BoundKey
 	Secrets []Secret
+	// SignIns are the home's sign-ins, which hold no value, as the host keeps their tokens.
+	SignIns []SignIn
 	Stores  []string
 	// Installed are the features the cage installs, in the order it installs them.
 	Installed []Installed
@@ -38,6 +42,8 @@ type Home struct {
 	Stack []Fact
 	// Projects are the projects the workspace lists, as host/owner/name.
 	Projects []string
+	// Jobs are the policies of the jobs the cage may ask the host to run.
+	Jobs []config.Job
 	// Homes are the names of the homes this machine keeps, which a new home's name stays apart from.
 	Homes []string
 	// Pick marks a machine whose several homes leave the user to pick the one the menu works on.
@@ -46,8 +52,12 @@ type Home struct {
 	// kernel.
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
-	Boots  bool
-	Lookup Lookup
+	Boots bool
+	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
+	AtBoot bool
+	// Approvals are what waits in the home's approval queue for the user's answer, and the latest answers.
+	Approvals []approval.Entry
+	Lookup    Lookup
 }
 
 // Installed is a feature the cage installs, with the tag it follows and the options it sets.
@@ -152,6 +162,8 @@ type Question struct {
 	// Check reads a line of text as the user types it, in plain words where it holds, and names the rule it breaks
 	// otherwise.
 	Check func(string) (string, error)
+	// Names marks a question whose answer names what the dialog goes on with, which the trail then carries.
+	Names bool
 	// Numbered numbers the options, so a digit picks one.
 	Numbered bool
 	// Tabs are the tabs a view shows. A view's default names the tab it opens at and the row it starts on.
@@ -248,12 +260,9 @@ type Option struct {
 	Value string
 	// Label is how the option shows, its value where the label is empty.
 	Label string
-	Note  string
 	// Columns line up beside the label across the rows of a list.
 	Columns []Cell
-	// State is the state the option is in, shown after its note.
-	State status.Word
-	// Detail says in a line below the option what it is.
+	// Detail says in a line directly under the highlighted option what it is.
 	Detail string
 	// Badge marks the option beside its label, lit.
 	Badge string
@@ -351,11 +360,17 @@ func Plan(h Home, a Answers) []Command {
 	return plan(h, a)
 }
 
-// Open is the answers that open the menu at a group's view, the stores opening at the feature view's Stores tab.
+// Open is the answers that open the menu at a group's view, the stores opening at the feature view's Stores tab, and
+// the secrets and the keys at the credential view's tab of theirs.
 func Open(path ...string) Answers {
 	var a Answers
-	// Open at the group the path names
-	if len(path) > 0 {
+	// Open at the group the path names, the secrets and the keys at their tab of the credentials
+	switch {
+	case len(path) > 0 && path[0] == "secret":
+		return a.With("do", []string{credential}).With("tab", []string{secretsTab})
+	case len(path) > 0 && path[0] == "key":
+		return a.With("do", []string{credential}).With("tab", []string{keysTab})
+	case len(path) > 0:
 		a = a.With("do", []string{path[0]})
 	}
 	// Open at the feature view's Stores tab for the stores
@@ -365,17 +380,19 @@ func Open(path ...string) Answers {
 	return a
 }
 
-// mainMenu offers the groups that work where the menu runs, each noting what it holds: inside a home every group but
-// init, outside one init and the secrets.
+// mainMenu offers the groups that work where the menu runs by their names, each describing what it is: inside a home
+// every group but init, outside one init and the credentials.
 func mainMenu(h Home) Question {
 	entries := []Option{
-		{Value: "init", Note: "make this folder a home"},
-		{Value: "cage", Note: "VM, stack and cage", State: stackState(h)},
-		{Value: "feature", Note: fmt.Sprintf("tools in the cage · %d installed", len(h.Installed))},
-		{Value: "firewall", Note: fmt.Sprintf("hosts the cage reaches · %d allowed", len(h.Hosts))},
-		{Value: "project", Note: fmt.Sprintf("repositories in the workspace · %d", len(h.Projects))},
-		{Value: "secret", Note: "values the proxy injects · " + secretCounts(h.Secrets)},
-		{Value: "update", Note: "the cli, the stack and the features"},
+		{Value: "init", Detail: "make this folder a home"},
+		{Value: "approval", Detail: "what waits for your answer"},
+		{Value: "cage", Detail: "VM, stack and cage"},
+		{Value: credential, Detail: "secrets and keys the cage uses"},
+		{Value: "feature", Detail: "tools in the cage"},
+		{Value: "firewall", Detail: "hosts the cage reaches"},
+		{Value: "job", Detail: "work the host runs for the cage"},
+		{Value: "project", Detail: "repositories in the workspace"},
+		{Value: "update", Detail: "the cli, the stack and the features"},
 	}
 	q := Question{Key: "do", Kind: Select, Title: "What do you want to do?", Role: "Opener"}
 	// Offer every group that works here
@@ -388,17 +405,17 @@ func mainMenu(h Home) Question {
 	return q
 }
 
-// works reports whether a group works where the menu runs: init outside a home, the cage beside any home whose machine
-// runs it here, the secrets on this machine always, and every other group inside a home.
+// works reports whether a group works where the menu runs: init outside a home, the approvals and the cage beside any
+// home whose machine runs it here, the credentials on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
 	inVM := h.VM != ""
 	// Judge each group by where it acts
 	switch group {
 	case "init":
 		return !h.Exists && !inVM
-	case "cage":
+	case "approval", "cage":
 		return (h.Exists || inVM) && !h.OnMachine
-	case "secret":
+	case credential:
 		return true
 	}
 	return h.Exists
@@ -430,16 +447,20 @@ func next(h Home, a Answers) (Question, bool) {
 	switch a.get("do") {
 	case "init":
 		return initQuestion(h, a)
+	case "approval":
+		return approvalDialog(h, a)
 	case "cage":
 		return cageDialog(h, a)
 	case "feature":
 		return featureDialog(h, a)
 	case "firewall":
 		return firewallDialog(h, a)
+	case credential:
+		return credentialDialog(h, a)
+	case "job":
+		return jobDialog(h, a)
 	case "project":
 		return projectDialog(h, a)
-	case "secret":
-		return secretDialog(h, a)
 	case "update":
 		return updateDialog(h, a)
 	}
@@ -466,16 +487,20 @@ func plan(h Home, a Answers) []Command {
 	switch a.get("do") {
 	case "init":
 		return initPlan(h, a)
+	case "approval":
+		return approvalPlan(a)
 	case "cage":
 		return cagePlan(h, a)
 	case "feature":
 		return featurePlan(h, a)
 	case "firewall":
 		return firewallPlan(h, a)
+	case credential:
+		return credentialPlan(h, a)
+	case "job":
+		return jobPlan(a)
 	case "project":
 		return projectPlan(h, a)
-	case "secret":
-		return secretPlan(a)
 	case "update":
 		return updatePlan(h, a)
 	}
@@ -531,8 +556,8 @@ func review(title, about string, rows []Row, action Action) Question {
 }
 
 // detail asks what to do with one row of a view, showing its facts above its actions.
-func detail(title string, facts []Fact, actions ...Option) Question {
-	return Question{Key: "action", Kind: Select, Title: title, Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
+func detail(facts []Fact, actions ...Option) Question {
+	return Question{Key: "action", Kind: Select, Title: "What do you want to do?", Role: "Entry", Facts: facts, Options: append(actions, Option{Value: back, Label: "Back"})}
 }
 
 // ask hands back a question until it is answered, and then ends the dialog.
@@ -547,16 +572,3 @@ func ask(a Answers, q Question) (Question, bool) {
 // Order is what a view answers after the tab's value where the user dropped a row in a new place, followed by the row
 // and every row's value in the new order.
 const Order = "+order"
-
-// secretCounts names how many secrets hold a value and how many wait for one.
-func secretCounts(secrets []Secret) string {
-	set := 0
-	// Count every secret that holds a value
-	for _, s := range secrets {
-		// Count a secret with a value
-		if s.Set {
-			set++
-		}
-	}
-	return fmt.Sprintf("%d set · %d waiting", set, len(secrets)-set)
-}

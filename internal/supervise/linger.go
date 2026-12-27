@@ -33,7 +33,18 @@ func (l Linger) Enable(ctx context.Context) string {
 	}
 	// Name the administrator's step where logind leaves the lingering to one
 	if _, err := l.Run(ctx, "loginctl", "--no-ask-password", "enable-linger", l.User); err != nil {
-		return "sudo loginctl enable-linger " + l.User
+		return l.Step()
 	}
 	return ""
+}
+
+// Step is the administrator's step that has logind keep the user's manager running from boot.
+func (l Linger) Step() string {
+	return "sudo loginctl enable-linger " + l.User
+}
+
+// Grant takes the administrator's step, sudo asking for the administrator's password on the terminal.
+func (l Linger) Grant(ctx context.Context) error {
+	_, err := l.Run(ctx, "sudo", "loginctl", "enable-linger", l.User)
+	return err
 }

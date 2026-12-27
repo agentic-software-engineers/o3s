@@ -17,5 +17,15 @@ func TestFlowFirewallHoldsAnUnreadableHost(t *testing.T) {
 	m, _ = drive(m, keys(clearAll, fixture.NewHost, enter)...)
 
 	// Require the ports next
-	requireLines(t, m, "Ports")
+	requireLines(t, m, "Which ports?")
+}
+
+// The host the user types joins the trail, so the questions after it name the host they are about.
+func TestFlowFirewallNamesTheTypedHostInTheTrail(t *testing.T) {
+	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
+
+	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.NewHost, enter)...)
+
+	// Require the host in the trail above the ports
+	requireLines(t, m, "home / firewall / Allowed / Allow a host / "+fixture.NewHost, "", "Which ports?")
 }

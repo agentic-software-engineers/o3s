@@ -24,8 +24,8 @@ const (
 // data living on a disk of its own.
 const VMDisk = 32 * gib
 
-// Pids is the cage's process limit, Podman's default for a container from containers/podman v6.2.1
-// vendor/go.podman.io/common/pkg/config/default.go L170-172.
+// Pids is the cage's process limit, room for a large build's processes and a ceiling that stops a runaway fork before
+// it starves the VM.
 const Pids = 2048
 
 var (

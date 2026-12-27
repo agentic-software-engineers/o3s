@@ -2,6 +2,7 @@
   {"context": "actionlint"},
   {"context": "architecture"},
   {"context": "ase-grid"},
+  {"context": "docs"},
   {"context": "go-test"},
   {"context": "golangci-lint (macos-26-intel)"},
   {"context": "golangci-lint (ubuntu-latest)"},

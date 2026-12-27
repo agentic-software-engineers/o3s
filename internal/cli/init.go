@@ -91,7 +91,7 @@ func newInit() *cobra.Command {
 				return nil
 			}
 			s.start(menu.StepBoot)
-			return startAtBoot(cmd, r)
+			return startAtBoot(cmd, r, s)
 		},
 	}
 	c.Flags().BoolVar(&skipVM, "dangerously-skip-vm", false, "run the stack on this machine's kernel, without the home's VM")
@@ -127,6 +127,14 @@ func (s steps) start(key string) {
 	// Name the step where the caller asks for the steps
 	if s.named {
 		fmt.Fprintln(s.out, menu.StepLine(key))
+	}
+}
+
+// wait reports a step waiting on the step it names, where the caller asks for the steps.
+func (s steps) wait(key, label string) {
+	// Report the wait where the caller asks for the steps
+	if s.named {
+		fmt.Fprintln(s.out, menu.WaitLine(key, label))
 	}
 }
 
@@ -528,8 +536,9 @@ func waiting(errOut io.Writer, dir string) {
 		// Look at every secret the host carries
 		for _, name := range h.SecretNames() {
 			_, set := store.Value(name)
-			// Name a secret once while it waits for its value
-			if !set && !named[name] {
+			_, signIn := c.FindSignIn(name)
+			// Name a secret once while it waits for its value, leaving out the sign-ins, which hold none
+			if !set && !signIn && !named[name] {
 				named[name] = true
 				warn(errOut, "%s waits for its value: echo \"$TOKEN\" | o3s secret add %s", name, name)
 			}
