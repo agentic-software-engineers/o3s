@@ -305,14 +305,16 @@ func (r *Runner) phase(ctx context.Context, j config.Job, src Source, p prepared
 	defer func() { _ = stop() }()
 	env := r.env(j, p.values)
 	var mirror string
+	release := func() {}
 	// Ready the providers where the runner has a cache
 	if r.o.Providers != nil {
-		mirror, err = r.o.Providers.Mirror(ctx, src, j)
+		mirror, release, err = r.o.Providers.Mirror(ctx, src, j)
 		// Hand back providers that fail to ready
 		if err != nil {
 			return nil, err
 		}
 	}
+	defer release()
 	// Point the tools at the mirror the cache readied
 	if mirror != "" {
 		env = append(env, providersConfigVar+"="+ProvidersDir+"/"+ProvidersConfig)
