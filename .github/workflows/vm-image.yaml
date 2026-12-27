@@ -148,11 +148,13 @@ jobs:
       timeout: 180
 
   vz:
-    # run a home's VM from the image in Apple's Virtualization framework, on the Intel runner that offers it
+    # run a home's VM from the image in Apple's Virtualization framework, on the Intel runner that offers it, in the
+    # macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
+    # (actions/runner-images#15596)
     # leave macOS to the runs the ready gate gives it
     needs: [ready, image-amd64]
     if: ${{ needs.ready.outputs.mac == 'true' }}
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       # check out the driver's code and the entitlements o3s is signed with
