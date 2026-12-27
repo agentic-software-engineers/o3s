@@ -218,6 +218,13 @@ func spelling(name string) string {
 
 // validateHost holds a host, as a change leaves it, to the rules that span its fields.
 func validateHost(h Host) error {
+	// Require every pin in the one form the proxy reads
+	for _, pin := range h.Pins {
+		// Name the first pin in another form
+		if _, err := ParsePin(pin); err != nil {
+			return fmt.Errorf("%w pin %q on %s, want sha256/ and the base64 SHA-256 of the key", ErrInvalid, pin, h.Name)
+		}
+	}
 	certs := 0
 	// Hold every binding to the rules that span the host
 	for _, b := range h.Secrets {

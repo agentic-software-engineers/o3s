@@ -4,6 +4,7 @@ package proxy
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -67,6 +68,9 @@ type Options struct {
 	// Secrets hands back the secrets an allowlist entry binds, with where each goes and the rules it keeps to, and none
 	// for an entry that binds none.
 	Secrets func(rule string) []Secret
+	// Pins hands back the hashes of the keys an allowlist entry takes its host by in place of the roots, and none for an
+	// entry that trusts the roots.
+	Pins func(rule string) [][sha256.Size]byte
 	// SignIns hands back the home's sign-ins, whose endpoints the proxy answers and whose stand-ins it swaps.
 	SignIns func() []SignIn
 	// Grants keeps the real tokens of the home's sign-ins, and every sign-in stays sealed while it is left empty.
@@ -88,6 +92,8 @@ type Proxy struct {
 	fwd       *httputil.ReverseProxy
 	marker    string
 	secrets   func(rule string) []Secret
+	pins      func(rule string) [][sha256.Size]byte
+	handlers  map[string]Handler
 	certs     *certs
 	secure    *http.Transport
 	upgrade   *http.Transport
@@ -100,7 +106,7 @@ type Proxy struct {
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), marker: o.Marker, secrets: o.Secrets, pins: o.Pins, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}
@@ -111,6 +117,7 @@ func New(o Options) *Proxy {
 		p.resolver = net.DefaultResolver
 	}
 	p.dial = p.reach
+	p.handlers = map[string]Handler{HTTPS: httpsHandler{}}
 	// Drop the log when none is given
 	if p.log == nil {
 		p.log = slog.New(slog.DiscardHandler)

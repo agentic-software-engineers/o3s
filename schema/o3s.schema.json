@@ -257,6 +257,12 @@
           "uniqueItems": true,
           "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
         },
+        "pins": {
+          "description": "The keys the proxy takes the host by in place of a CA, such as a device on the local network with a certificate it signed itself. Each pin is sha256/ and the base64 SHA-256 of the key's SubjectPublicKeyInfo, the form of a pin-sha256 in RFC 7469, and the proxy checks the host's certificate against the CAs it trusts where the list is left out.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^sha256/[A-Za-z0-9+/]{43}=$", "examples": ["sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="] }
+        },
         "secrets": {
           "description": "The secrets the proxy injects for this host, each bound with the rules it travels under.",
           "type": "array",
@@ -354,6 +360,11 @@
           "type": "array",
           "uniqueItems": true,
           "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
+        "protocol": {
+          "description": "The protocol whose login carries the secret, https for requests over TLS that carry it in their sites.",
+          "enum": ["https"],
+          "default": "https"
         },
         "username": {
           "description": "The name the helpers answer beside the secret's marker, o3s where left out.",

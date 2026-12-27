@@ -31,9 +31,9 @@ type scripted struct {
 	refused  chan *refusal.Error
 }
 
-// newScripted makes a handler of the protocol that runs the script on every tunnel.
-func newScripted(protocol string, script func(ctx context.Context, t *Tunnel) error) *scripted {
-	return &scripted{protocol: protocol, script: script, served: make(chan *Tunnel, 1), refused: make(chan *refusal.Error, 1)}
+// newScripted makes a handler of the login protocol that runs the script on every tunnel.
+func newScripted(script func(ctx context.Context, t *Tunnel) error) *scripted {
+	return &scripted{protocol: fixture.LoginProtocol, script: script, served: make(chan *Tunnel, 1), refused: make(chan *refusal.Error, 1)}
 }
 
 // Protocol names the protocol the handler serves.
@@ -111,8 +111,13 @@ func open(t *testing.T, p *Proxy, port int) net.Conn {
 	r := bufio.NewReader(cage)
 	resp, err := http.ReadResponse(r, &http.Request{Method: http.MethodConnect})
 	// Stop when the tunnel stays shut
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("Setup: CONNECT %s = %v, %v, want 200", addr, resp, err)
+	if err != nil {
+		t.Fatalf("Setup: CONNECT %s = %v, want 200", addr, err)
+	}
+	_ = resp.Body.Close()
+	// Stop when the proxy answers with anything but an open tunnel
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("Setup: CONNECT %s = %s, want 200", addr, resp.Status)
 	}
 	_ = cage.SetDeadline(time.Time{})
 	return opened{Conn: cage, r: r}
@@ -138,7 +143,7 @@ func loginSecret(port int) Secret {
 
 // A tunnel to a port a binding of another protocol takes reaches that protocol's handler, naming its host and port.
 func TestInterceptHandsATunnelToItsBindingsProtocol(t *testing.T) {
-	s := newScripted(fixture.LoginProtocol, idle)
+	s := newScripted(idle)
 	p, _ := handling(t, s, loginSecret(fixture.Port))
 
 	open(t, p, fixture.Port)
@@ -152,7 +157,7 @@ func TestInterceptHandsATunnelToItsBindingsProtocol(t *testing.T) {
 
 // A binding that names no protocol keeps its host's tunnels with HTTPS.
 func TestHandlerForTakesHTTPSWhereTheBindingNamesNoProtocol(t *testing.T) {
-	p, _ := handling(t, newScripted(fixture.LoginProtocol, idle))
+	p, _ := handling(t, newScripted(idle))
 
 	h := p.handlerFor(tunnelTo{host: fixture.Host, port: fixture.Port}, []Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{Header}}})
 
@@ -164,7 +169,7 @@ func TestHandlerForTakesHTTPSWhereTheBindingNamesNoProtocol(t *testing.T) {
 
 // A port no binding of another protocol takes stays with HTTPS, as every port of a host with a secret does today.
 func TestHandlerForKeepsHTTPSOnAPortNoOtherProtocolTakes(t *testing.T) {
-	p, _ := handling(t, newScripted(fixture.LoginProtocol, idle))
+	p, _ := handling(t, newScripted(idle))
 
 	h := p.handlerFor(tunnelTo{host: fixture.Host, port: fixture.Port}, []Secret{loginSecret(fixture.OtherPort)})
 
@@ -177,7 +182,7 @@ func TestHandlerForKeepsHTTPSOnAPortNoOtherProtocolTakes(t *testing.T) {
 // A refusal the handler hands back reaches the cage in the handler's own protocol.
 func TestInterceptAnswersAHandlersRefusalInItsProtocol(t *testing.T) {
 	want := &refusal.Error{Status: http.StatusForbidden, Verdict: ruleName(fixture.Secret, "ports")}
-	s := newScripted(fixture.LoginProtocol, func(context.Context, *Tunnel) error { return want })
+	s := newScripted(func(context.Context, *Tunnel) error { return want })
 	p, _ := handling(t, s, loginSecret(fixture.Port))
 
 	open(t, p, fixture.Port)
@@ -195,7 +200,7 @@ func TestInterceptAnswersAHandlersRefusalInItsProtocol(t *testing.T) {
 
 // A tunnel ends the cage's TLS with a certificate for its host, which the cage's trust in the proxy's CA takes.
 func TestTunnelEndsTheCagesTLSWithTheHostsCertificate(t *testing.T) {
-	s := newScripted(fixture.LoginProtocol, func(ctx context.Context, t *Tunnel) error {
+	s := newScripted(func(ctx context.Context, t *Tunnel) error {
 		// Greet the cage once its TLS is over
 		if err := t.StartTLS(ctx); err != nil {
 			return err
@@ -223,7 +228,7 @@ func swapping(t *testing.T, port int, field string, secs ...Secret) (string, str
 		err           error
 	}
 	out := make(chan swapped, 1)
-	s := newScripted(fixture.LoginProtocol, func(_ context.Context, t *Tunnel) error {
+	s := newScripted(func(_ context.Context, t *Tunnel) error {
 		b, secret, err := t.Swap([]byte(field))
 		out <- swapped{string(b), secret, err}
 		return nil
@@ -286,8 +291,13 @@ func TestHTTPSRefusesInHTTP(t *testing.T) {
 
 	resp, err := http.ReadResponse(bufio.NewReader(cage), nil)
 
+	// Stop when no answer arrives
+	if err != nil {
+		t.Fatalf("Refuse answered %v, want an HTTP answer", err)
+	}
+	_ = resp.Body.Close()
 	// Require 403 Forbidden naming the verdict
-	if err != nil || resp.StatusCode != http.StatusForbidden || resp.Header.Get(refusal.Header) != e.Verdict {
-		t.Errorf("Refuse answered %v, %v, want %d naming %s", resp, err, http.StatusForbidden, e.Verdict)
+	if resp.StatusCode != http.StatusForbidden || resp.Header.Get(refusal.Header) != e.Verdict {
+		t.Errorf("Refuse answered %d naming %q, want %d naming %s", resp.StatusCode, resp.Header.Get(refusal.Header), http.StatusForbidden, e.Verdict)
 	}
 }

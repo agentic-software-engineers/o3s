@@ -118,7 +118,7 @@ func Serve(ctx context.Context, o Options) error {
 func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep) (*relay.Relay, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
-		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets, SignIns: signedIn, Grants: keep,
+		CA: ca, Roots: o.Roots, Marker: o.Marker, Secrets: policy.Secrets, Pins: policy.Pins, SignIns: signedIn, Grants: keep,
 	})
 	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log, Audit: trail})
 	r := relay.New(t)
