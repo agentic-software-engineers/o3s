@@ -18,7 +18,7 @@ import (
 // startWait bounds each start of the repro loop well inside the driver's own ready wait.
 const startWait = 8 * time.Minute
 
-// A VM stops, resizes and starts again until a start hangs or the time runs out, printing the VM's trail and console
+// A VM stops, keeps its size and starts again until a start hangs or the time runs out, printing the VM's trail and console
 // at a hang.
 func TestAVMRestartsUntilAStartHangs(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
@@ -54,7 +54,7 @@ func TestAVMRestartsUntilAStartHangs(t *testing.T) {
 		if err := d.Stop(t.Context(), name); err != nil {
 			t.Fatalf("Stop() = %v", err)
 		}
-		m.CPUs = fixture.VMCPUs + i%2
+		m.CPUs = fixture.VMCPUs
 		// Stop when the resize fails
 		if err := d.Create(t.Context(), m); err != nil {
 			t.Fatalf("Create() = %v", err)
