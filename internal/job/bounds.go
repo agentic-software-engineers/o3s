@@ -22,7 +22,7 @@ const limitsDoc = "https://docs.docker.com/engine/security/rootless/tips/#limiti
 // bounded checks that the transport's Docker enforces every limit a job runs under: processors, memory and processes.
 // The deadline needs no check, as o3s holds it itself.
 func bounded(ctx context.Context, t Transport) error {
-	var out bytes.Buffer
+	var out tail
 	// Hand back a Docker that fails to say what it enforces
 	if err := t.Docker(ctx, []string{"info", "--format", host.LimitsFormat}, nil, &out, io.Discard); err != nil {
 		return fmt.Errorf("ask the job's Docker which limits it enforces: %w", err)

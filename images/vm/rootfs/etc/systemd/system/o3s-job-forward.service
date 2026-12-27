@@ -1,0 +1,19 @@
+# Carry the proxy and dns sockets of a host job to the job's services on the host over vsock, from early in the boot
+# for as long as the VM runs
+[Unit]
+Description=Carry a host job's way out to the host
+Before=docker.service o3s-ready.service
+StartLimitIntervalSec=0
+
+[Service]
+User=ubuntu
+# Offer the sockets in a folder of the unit's own, which a job's container mounts read-only
+RuntimeDirectory=o3s-job
+RuntimeDirectoryMode=0700
+ExecStart=/home/ubuntu/.local/bin/o3s host forward --job /run/o3s-job
+Restart=always
+RestartSec=1
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target
