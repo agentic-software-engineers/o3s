@@ -92,19 +92,15 @@ func o3sBinary(tb testing.TB) string {
 	if runtime.GOOS == "windows" {
 		path += ".exe"
 	}
-	cmd := exec.CommandContext(tb.Context(), "go", "build", "-buildvcs=false", "-o", path, "./cmd/o3s")
-	cmd.Dir = Repo(tb)
-	out, err := cmd.CombinedOutput()
+	out, err := GoBuild(tb, nil, "-o", path, "./cmd/o3s")
 	// Stop when the binary fails to build
 	if err != nil {
 		tb.Fatalf("Setup: build o3s: %v\n%s", err, out)
 	}
 	// Lay the windowless launcher beside o3s on Windows, where Task Scheduler starts the host process through it
 	if runtime.GOOS == "windows" {
-		launcher := exec.CommandContext(tb.Context(), "go", "build", "-buildvcs=false", "-ldflags=-H=windowsgui", "-o", filepath.Join(filepath.Dir(path), "o3sw.exe"), "./cmd/o3sw")
-		launcher.Dir = Repo(tb)
 		// Stop when the launcher fails to build
-		if out, err := launcher.CombinedOutput(); err != nil {
+		if out, err := GoBuild(tb, nil, "-ldflags=-H=windowsgui", "-o", filepath.Join(filepath.Dir(path), "o3sw.exe"), "./cmd/o3sw"); err != nil {
 			tb.Fatalf("Setup: build o3sw: %v\n%s", err, out)
 		}
 	}

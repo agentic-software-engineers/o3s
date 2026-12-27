@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -32,7 +31,7 @@ func anO3s(t *testing.T) string {
 	}
 	path := filepath.Join(t.TempDir(), name)
 	// Stop when o3s fails to build
-	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", path, "github.com/agentic-software-engineers/o3s/cmd/o3s").CombinedOutput(); err != nil {
+	if out, err := stacktest.GoBuild(t, nil, "-o", path, "./cmd/o3s"); err != nil {
 		t.Fatalf("Setup: go build = %v\n%s", err, out)
 	}
 	return path
