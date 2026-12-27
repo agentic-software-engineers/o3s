@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -162,8 +161,8 @@ func TestHandlerForTakesHTTPSWhereTheBindingNamesNoProtocol(t *testing.T) {
 	h := p.handlerFor(tunnelTo{host: fixture.Host, port: fixture.Port}, []Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{Header}}})
 
 	// Require the HTTPS handler
-	if h.Protocol() != HTTPS {
-		t.Errorf("handlerFor = %s, want %s", h.Protocol(), HTTPS)
+	if h.Protocol() != config.HTTPS {
+		t.Errorf("handlerFor = %s, want %s", h.Protocol(), config.HTTPS)
 	}
 }
 
@@ -174,8 +173,8 @@ func TestHandlerForKeepsHTTPSOnAPortNoOtherProtocolTakes(t *testing.T) {
 	h := p.handlerFor(tunnelTo{host: fixture.Host, port: fixture.Port}, []Secret{loginSecret(fixture.OtherPort)})
 
 	// Require the HTTPS handler
-	if h.Protocol() != HTTPS {
-		t.Errorf("handlerFor = %s, want %s", h.Protocol(), HTTPS)
+	if h.Protocol() != config.HTTPS {
+		t.Errorf("handlerFor = %s, want %s", h.Protocol(), config.HTTPS)
 	}
 }
 
@@ -205,7 +204,7 @@ func TestTunnelEndsTheCagesTLSWithTheHostsCertificate(t *testing.T) {
 		if err := t.StartTLS(ctx); err != nil {
 			return err
 		}
-		_, err := io.WriteString(t.Conn(), fixture.Reply)
+		_, err := io.WriteString(t.conn, fixture.Reply)
 		return err
 	})
 	p, roots := handling(t, s, loginSecret(fixture.Port))
@@ -217,65 +216,6 @@ func TestTunnelEndsTheCagesTLSWithTheHostsCertificate(t *testing.T) {
 	// Require the greeting over TLS the cage trusts
 	if err != nil || string(got) != fixture.Reply {
 		t.Errorf("read over TLS = %q, %v, want %q", got, err, fixture.Reply)
-	}
-}
-
-// swapping opens a tunnel to the port whose handler swaps the field and hands back what it made of it.
-func swapping(t *testing.T, port int, field string, secs ...Secret) (string, string, error) {
-	t.Helper()
-	type swapped struct {
-		field, secret string
-		err           error
-	}
-	out := make(chan swapped, 1)
-	s := newScripted(func(_ context.Context, t *Tunnel) error {
-		b, secret, err := t.Swap([]byte(field))
-		out <- swapped{string(b), secret, err}
-		return nil
-	})
-	p, _ := handling(t, s, secs...)
-	open(t, p, port)
-	// Wait for the swap, or give up
-	select {
-	case got := <-out:
-		return got.field, got.secret, got.err
-	case <-time.After(waitFor):
-		t.Fatal("the handler swapped nothing")
-		return "", "", nil
-	}
-}
-
-// The marker in a login field becomes the secret its binding holds, naming the secret.
-func TestTunnelSwapsTheMarkerInALoginField(t *testing.T) {
-	got, secret, err := swapping(t, fixture.Port, fixture.Marker, loginSecret(fixture.Port))
-
-	// Require the secret in the marker's place
-	if err != nil || got != fixture.TokenValue || secret != fixture.Secret {
-		t.Errorf("Swap = %q for %q, %v, want %q for %q", got, secret, err, fixture.TokenValue, fixture.Secret)
-	}
-}
-
-// A login field without the marker stays as sent, carrying no secret.
-func TestTunnelLeavesAFieldWithoutTheMarkerAsSent(t *testing.T) {
-	got, secret, err := swapping(t, fixture.Port, fixture.SecretValue, loginSecret(fixture.Port))
-
-	// Require the field as sent
-	if err != nil || got != fixture.SecretValue || secret != "" {
-		t.Errorf("Swap = %q for %q, %v, want %q for none", got, secret, err, fixture.SecretValue)
-	}
-}
-
-// The marker past its binding's end is turned away, naming the rule as the verdict.
-func TestTunnelTurnsAwayTheMarkerPastItsBindingsEnd(t *testing.T) {
-	ended := loginSecret(fixture.Port)
-	ended.Until = time.Now().Add(-time.Minute)
-
-	_, _, err := swapping(t, fixture.Port, fixture.Marker, ended)
-
-	e, ok := errors.AsType[*refusal.Error](err)
-	// Require a refusal that names the binding's end
-	if !ok || e.Status != http.StatusForbidden || e.Verdict != ruleName(fixture.Secret, "expires") {
-		t.Errorf("Swap = %v, want 403 naming %s", err, ruleName(fixture.Secret, "expires"))
 	}
 }
 

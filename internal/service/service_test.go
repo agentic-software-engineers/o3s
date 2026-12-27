@@ -261,7 +261,7 @@ func TestSnapshotHandsOverTheProtocolABindingNames(t *testing.T) {
 
 // The pins of the entry that lets a host through reach the proxy as the hashes they name.
 func TestSnapshotHandsOverTheEntrysPins(t *testing.T) {
-	h := homeWith(t, []config.Change{open(fixture.Host)})
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret)}, fixture.Secret+"="+fixture.TokenValue)
 	c, err := config.Load(filepath.Dir(h.files.Config))
 	// Stop when the allowlist stays unread
 	if err != nil {
