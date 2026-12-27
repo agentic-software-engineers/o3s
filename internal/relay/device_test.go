@@ -179,3 +179,36 @@ func TestServeEndsWithItsContext(t *testing.T) {
 		t.Errorf("Serve() = %v, socket %v, want a clean end and the socket gone", err, left)
 	}
 }
+
+// watchedDevice is a fake vsock device that notes, for each port it listens on, whether the VM's socket answers yet.
+type watchedDevice struct {
+	fakeDevice
+	socket string
+	early  *[]uint32
+}
+
+// Listen notes a port taken while the VM's socket already answers, then takes the guest's connections to it.
+func (w watchedDevice) Listen(port uint32) (net.Listener, error) {
+	// Note a port whose listener comes after the VM's socket
+	if _, err := os.Stat(w.socket); err == nil {
+		*w.early = append(*w.early, port)
+	}
+	return w.fakeDevice.Listen(port)
+}
+
+// A served device takes the guest's connections on every service's port before its VM's socket answers, so a socket
+// that answers stands for a device served in full.
+func TestServeListensOnEveryServicePortBeforeTheVMSocket(t *testing.T) {
+	dir := sockettest.Dir(t)
+	v := relay.VsockHost{Socket: filepath.Join(dir, filepath.Base(fixture.VsockSocket))}
+	var early []uint32
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := v.Serve(ctx, watchedDevice{dir: dir, socket: v.Socket, early: &early})
+
+	// Require a clean end with no port taken after the VM's socket
+	if err != nil || len(early) > 0 {
+		t.Errorf("Serve() = %v, ports taken after the VM's socket %v, want a clean end and none", err, early)
+	}
+}
