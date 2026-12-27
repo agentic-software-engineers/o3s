@@ -47,10 +47,13 @@ type Enforced struct {
 	Pids   bool `json:"pids"`
 }
 
+// LimitsFormat is the format of docker info that reports, as an Enforced in JSON, which limits the daemon enforces.
+const LimitsFormat = `{"cpus":{{json .CPUCfsQuota}},"memory":{{json .MemoryLimit}},"pids":{{json .PidsLimit}}}`
+
 // DaemonLimits reports which of the cage's limits the Docker daemon enforces.
 func DaemonLimits(ctx context.Context) (Enforced, error) {
 	var e Enforced
-	err := daemonInfo(ctx, `{"cpus":{{json .CPUCfsQuota}},"memory":{{json .MemoryLimit}},"pids":{{json .PidsLimit}}}`, "limits", &e)
+	err := daemonInfo(ctx, LimitsFormat, "limits", &e)
 	return e, err
 }
 

@@ -29,12 +29,12 @@ func pinning(t *testing.T, s *httptest.Server, roots *x509.CertPool, pins ...[sh
 	u := newUpstreams()
 	u.route(fixture.Port, s)
 	p := proxy.New(proxy.Options{
-		Policy:   (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
-		Dial:     u.dial,
-		Resolver: u,
-		CA:       &ca,
-		Roots:    roots,
-		Marker:   fixture.Marker,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
+		Dial:      u.dial,
+		Resolver:  u,
+		CA:        &ca,
+		Roots:     roots,
+		MarkerKey: fixture.MarkerKey,
 		Secrets: func(string) []proxy.Secret {
 			return []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header}}}
 		},

@@ -239,8 +239,12 @@ const (
 	ExchangedToken = "xtk-fedcba9876543210fedcba9876543210"
 	// RefreshToken is a token a host hands back beside ExchangedToken, which buys further tokens.
 	RefreshToken = "rtk-aaaabbbbccccddddaaaabbbbccccdddd"
-	// Marker is the placeholder the cage sends in place of every secret.
-	Marker = "o3s-00112233445566778899aabbccddeeff"
+	// MarkerKey is a home's key, from which each secret's marker derives.
+	MarkerKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	// SecretMarker is the marker the cage sends in place of Secret under MarkerKey.
+	SecretMarker = "o3s-e42fae2cc5b39d4586c0df15cb670f7225d838d86ab0c35526b8bb6bcc3b0b4c"
+	// OtherSecretMarker is the marker the cage sends in place of OtherSecret under MarkerKey.
+	OtherSecretMarker = "o3s-e7730b230d34de609efedf56755a7096528abc22dff5385ba64ad6c4cb73a7ba"
 	// Pin is a host's key as a pin names it, the SHA-256 of its SubjectPublicKeyInfo in base64.
 	Pin = "sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
 	// LoginProtocol is a protocol whose login a handler swaps a secret into.
@@ -363,16 +367,22 @@ const (
 	OtherJob = "plan-example"
 	// InitStep is a job's step that readies the tool in the checkout.
 	InitStep = "tool init"
-	// PlanStep is a job's step that writes its plan to PlanFile.
-	PlanStep = "tool plan -out=deploy/example.plan"
-	// ApplyStep is a job's step that applies exactly the plan in PlanFile.
-	ApplyStep = "tool apply deploy/example.plan"
+	// JobDir is the folder of a job's checkout its steps run in.
+	JobDir = "deploy"
+	// PlanStep is a job's step that writes its plan to PlanFile, run in JobDir.
+	PlanStep = "tool plan -out=example.plan"
+	// ApplyStep is a job's step that applies exactly the plan in PlanFile, run in JobDir.
+	ApplyStep = "tool apply example.plan"
 	// EscapingPath is a path that climbs out of a job's checkout.
 	EscapingPath = "../deploy/example.plan"
 	// PlanFile is where a job's plan steps write the plan, relative to the checkout.
 	PlanFile = "deploy/example.plan"
 	// EncryptedState is a job's state, encrypted, which the job hands back to the cage, relative to the checkout.
 	EncryptedState = "deploy/state.enc.json"
+	// EmptyDir is a folder of a job's checkout that holds no files.
+	EmptyDir = "empty"
+	// JobProxy is the proxy a job's steps reach the network through, the bridge in its container.
+	JobProxy = "http://127.0.0.1:3128"
 	// JobTime is how long a job may run before its deadline stops it.
 	JobTime = "10m"
 	// JobCPUs is how many processors a job may use.
@@ -401,6 +411,42 @@ const (
 	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
 	PlainName = "EXAMPLE_PASSPHRASE"
+	// LockFile is a lock file in a job's checkout, which names the providers the job's tools fetch.
+	LockFile = "deploy/tool.lock"
+	// LockGlob matches every lock file of a checkout, at any depth.
+	LockGlob = "**/*.lock"
+	// Branch is the ref a repository's main line goes by.
+	Branch = "refs/heads/main"
+	// PullHead is the ref a pull request's head goes by on one forge.
+	PullHead = "refs/pull/1/head"
+	// MergeRequestHead is the ref a pull request's head goes by on another forge.
+	MergeRequestHead = "refs/merge-requests/1/head"
+	// Project is the project a job runs in, by its host, owner and name.
+	Project = "example.com/example/app"
+	// EscapingProject is a project whose path climbs out of its host's folder.
+	EscapingProject = "example.com/../example/app"
+	// ClonedProject is Project with the suffix of a clone's address.
+	ClonedProject = "example.com/example/app.git"
+	// ProjectOrigin is the origin of Project, which a job's source comes from.
+	ProjectOrigin = "https://example.com/example/app"
+)
+
+// The providers a host job's lock files name.
+const (
+	// ProviderLockFile is a provider lock file of a job's checkout, relative to the checkout.
+	ProviderLockFile = "deploy/.terraform.lock.hcl"
+	// OtherProviderLockFile is a second provider lock file of the checkout, apart from ProviderLockFile.
+	OtherProviderLockFile = "other/.terraform.lock.hcl"
+	// ProviderNamespace is the namespace of a provider a lock file names.
+	ProviderNamespace = "examplecorp"
+	// ProviderType is the type of a provider a lock file names.
+	ProviderType = "widget"
+	// ProviderVersion is the version of the provider a lock file pins.
+	ProviderVersion = "1.2.3"
+	// OtherProviderVersion is a second version of the provider, apart from ProviderVersion.
+	OtherProviderVersion = "1.3.0"
+	// ProviderPlatform is the operating system and architecture a job's providers run on.
+	ProviderPlatform = "linux_amd64"
 )
 
 // Stores and the features they offer.
@@ -487,6 +533,10 @@ const (
 	NewerCageDigest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	// NewerCageVersion is a later build of the cage image.
 	NewerCageVersion = "2026.02.03.040506"
+	// BridgeDigest is the digest the bridge image is pinned at.
+	BridgeDigest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+	// NewerBridgeDigest is the digest of the later build of the bridge image.
+	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
 )
@@ -671,7 +721,9 @@ func Env() map[string]string {
 		"TOKEN_VALUE":                TokenValue,
 		"EXCHANGED_TOKEN":            ExchangedToken,
 		"REFRESH_TOKEN":              RefreshToken,
-		"MARKER":                     Marker,
+		"MARKER_KEY":                 MarkerKey,
+		"SECRET_MARKER":              SecretMarker,
+		"OTHER_SECRET_MARKER":        OtherSecretMarker,
 		"PIN":                        Pin,
 		"LOGIN_PROTOCOL":             LoginProtocol,
 		"FINGERPRINT":                Fingerprint,
@@ -730,6 +782,8 @@ func Env() map[string]string {
 		"PLAN_FILE":                  PlanFile,
 		"ESCAPING_PATH":              EscapingPath,
 		"ENCRYPTED_STATE":            EncryptedState,
+		"EMPTY_DIR":                  EmptyDir,
+		"JOB_PROXY":                  JobProxy,
 		"JOB_TIME":                   JobTime,
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
@@ -744,6 +798,23 @@ func Env() map[string]string {
 		"AGE_RECIPIENT":              AgeRecipient,
 		"AGE_KEY_FILE":               AgeKeyFile,
 		"PLAIN_NAME":                 PlainName,
+		"JOB_DIR":                    JobDir,
+		"LOCK_FILE":                  LockFile,
+		"LOCK_GLOB":                  LockGlob,
+		"BRANCH":                     Branch,
+		"PROVIDER_LOCK_FILE":         ProviderLockFile,
+		"OTHER_PROVIDER_LOCK_FILE":   OtherProviderLockFile,
+		"PROVIDER_NAMESPACE":         ProviderNamespace,
+		"PROVIDER_TYPE":              ProviderType,
+		"PROVIDER_VERSION":           ProviderVersion,
+		"OTHER_PROVIDER_VERSION":     OtherProviderVersion,
+		"PROVIDER_PLATFORM":          ProviderPlatform,
+		"PULL_HEAD":                  PullHead,
+		"MERGE_REQUEST_HEAD":         MergeRequestHead,
+		"PROJECT":                    Project,
+		"PROJECT_ORIGIN":             ProjectOrigin,
+		"ESCAPING_PROJECT":           EscapingProject,
+		"CLONED_PROJECT":             ClonedProject,
 		"STORE":                      Store,
 		"ABSENT_STORE":               AbsentStore,
 		"NESTED_STORE":               NestedStore,
@@ -772,6 +843,8 @@ func Env() map[string]string {
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,
+		"BRIDGE_DIGEST":              BridgeDigest,
+		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
 		"MAJOR":                      Major,

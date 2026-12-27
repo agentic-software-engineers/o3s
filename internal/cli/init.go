@@ -255,7 +255,7 @@ func initDriven(cmd *cobra.Command, r homes.Record, s steps) error {
 		return err
 	}
 	// Hand back what the home's files need, where it fails to appear
-	if err := own(r); err != nil {
+	if err := own(); err != nil {
 		return err
 	}
 	out := cmd.OutOrStdout()
@@ -381,19 +381,15 @@ func recordProcess(dir string, skipAppArmor bool) error {
 	return c.Save(dir)
 }
 
-// own readies what a home's files need from where they live: the secrets file and the marker the cage sends in place
-// of every secret.
-func own(r homes.Record) error {
+// own readies what a home's files need from where they live: the secrets file.
+func own() error {
 	path, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
 	if err != nil {
 		return err
 	}
-	// Hand back a secrets file that stays unwritten
-	if _, err := home.SeedSecrets(path); err != nil {
-		return err
-	}
-	return host.Mark(r.Path)
+	_, err = home.SeedSecrets(path)
+	return err
 }
 
 // prepare readies the host for a home whose stack runs on this machine: what the home's files need, the machine the
@@ -401,7 +397,7 @@ func own(r homes.Record) error {
 // stack mounts.
 func prepare(cmd *cobra.Command, r homes.Record, s steps) error {
 	// Hand back what the home's files need, where it fails to appear
-	if err := own(r); err != nil {
+	if err := own(); err != nil {
 		return err
 	}
 	s.start(menu.StepStack)

@@ -65,11 +65,11 @@ func handling(t *testing.T, h Handler, secs ...Secret) (*Proxy, *x509.CertPool) 
 	ca, roots := certtest.CA(t)
 	host := config.Host{Name: fixture.Host, Ports: []int{fixture.Port, fixture.OtherPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}
 	p := New(Options{
-		Policy:   (&config.Config{Hosts: []config.Host{host}}).In(config.Run),
-		Resolver: outwardResolver{},
-		CA:       &ca,
-		Marker:   fixture.Marker,
-		Secrets:  func(string) []Secret { return secs },
+		Policy:    (&config.Config{Hosts: []config.Host{host}}).In(config.Run),
+		Resolver:  outwardResolver{},
+		CA:        &ca,
+		MarkerKey: fixture.MarkerKey,
+		Secrets:   func(string) []Secret { return secs },
 	})
 	t.Cleanup(func() { _ = p.Close() })
 	p.handlers[h.Protocol()] = h

@@ -65,7 +65,7 @@ func homeOOM(r homes.Record) func(context.Context, func(oom.Kill)) error {
 }
 
 // newHost builds the commands that run the home's host process, install it as a service, start, stop and show it,
-// remove its service, and stream the out-of-memory kills of the system it runs in.
+// remove its service, stream the out-of-memory kills of the system it runs in, and ready a host job in a home's VM.
 func newHost() *cobra.Command {
 	c := &cobra.Command{
 		Use:    "host",
@@ -73,7 +73,7 @@ func newHost() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHostCapture(), newHostClock(), newHostForward(), newHostInstall(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), newHostWatch())
+	c.AddCommand(newHostCapture(), newHostClock(), newHostForward(), newHostInstall(), newHostJob(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), newHostWatch())
 	return c
 }
 

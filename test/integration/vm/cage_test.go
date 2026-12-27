@@ -58,28 +58,28 @@ const portTries = 8
 // errEndedEarly is how background work ends when it stops without returning.
 var errEndedEarly = errors.New("the work ended without returning")
 
-// onePort opens a UDP socket on a loopback port the system picks and a TCP listener on the same port, moving on to
-// a fresh port when the system refuses either, as it does for a port in a range it keeps for itself, and hands back
-// both or the last refusal once the tries run out.
+// onePort opens a TCP listener on a loopback port the system picks, which steers clear of the TCP ranges the system
+// keeps for itself, and a UDP socket on the same port, moving on to a fresh port when the system refuses either, and
+// hands back both or the last refusal once the tries run out.
 func onePort(datagram func(string) (net.PacketConn, error), stream func(string) (net.Listener, error)) (net.PacketConn, net.Listener, error) {
 	var err error
 	// Try fresh ports until both kinds open on one of them
 	for range portTries {
-		var pc net.PacketConn
-		pc, err = datagram(net.JoinHostPort(fixture.LoopbackAddress, "0"))
-		// Move on when the system refuses a UDP port
+		var l net.Listener
+		l, err = stream(net.JoinHostPort(fixture.LoopbackAddress, "0"))
+		// Move on when the system refuses a TCP port
 		if err != nil {
 			continue
 		}
-		var l net.Listener
-		l, err = stream(pc.LocalAddr().String())
-		// Hand back both once the port opens for TCP as well
+		var pc net.PacketConn
+		pc, err = datagram(l.Addr().String())
+		// Hand back both once the port opens for UDP as well
 		if err == nil {
 			return pc, l, nil
 		}
-		_ = pc.Close()
+		_ = l.Close()
 	}
-	return nil, nil, fmt.Errorf("a port for UDP and TCP after %d tries: %w", portTries, err)
+	return nil, nil, fmt.Errorf("a port for TCP and UDP after %d tries: %w", portTries, err)
 }
 
 // inBackground runs the work on a goroutine of its own and hands back what stops it, which cancels the work, waits
@@ -205,7 +205,7 @@ func servingTheCage(t *testing.T, v relay.VsockHost) func() {
 		return service.Serve(ctx, service.Options{
 			Live:      service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File)}, slog.New(slog.DiscardHandler)),
 			CA:        caFile,
-			Marker:    fixture.Marker,
+			MarkerKey: fixture.MarkerKey,
 			Transport: v,
 			Build:     v,
 			Log:       slog.New(slog.DiscardHandler),

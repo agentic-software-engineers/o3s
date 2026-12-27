@@ -76,6 +76,7 @@
   "jobs": [
     {
       "name": "apply-example",
+      "project": "example.com/example/app",
       "from": "main",
       "approve": [
         "policy",
@@ -84,14 +85,15 @@
       "features": [
         "tool"
       ],
+      "dir": "deploy",
       "plan": [
         "tool init",
-        "tool plan -out=deploy/example.plan"
+        "tool plan -out=example.plan"
       ],
       "planFile": "deploy/example.plan",
       "apply": [
         "tool init",
-        "tool apply deploy/example.plan"
+        "tool apply example.plan"
       ],
       "limits": {
         "time": "10m",
@@ -149,6 +151,9 @@
           ]
         }
       ],
+      "providers": [
+        "example.com"
+      ],
       "returns": [
         "deploy/state.enc.json",
         "log"
@@ -156,6 +161,7 @@
     },
     {
       "name": "plan-example",
+      "project": "example.com/example/app",
       "from": "pull-request",
       "approve": [
         "policy"
@@ -163,9 +169,10 @@
       "features": [
         "tool"
       ],
+      "dir": "deploy",
       "plan": [
         "tool init",
-        "tool plan -out=deploy/example.plan"
+        "tool plan -out=example.plan"
       ],
       "planFile": "deploy/example.plan",
       "limits": {
@@ -200,9 +207,6 @@
           ]
         }
       ],
-      "plain": [
-        "EXAMPLE_PASSPHRASE"
-      ],
       "hosts": [
         {
           "name": "api.example.com",
@@ -210,6 +214,9 @@
             443
           ]
         }
+      ],
+      "providers": [
+        "example.com"
       ],
       "returns": [
         "log"

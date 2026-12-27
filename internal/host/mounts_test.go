@@ -75,11 +75,7 @@ func TestTheStackMountsNoFolderThatHoldsTheHomesState(t *testing.T) {
 			if err == nil {
 				_, err = stack.Init(r.Path)
 			}
-			// Draw the marker the values carry once the home stands
-			if err == nil {
-				err = Mark(r.Path)
-			}
-			// Write the values compose reads once the marker stands
+			// Write the values compose reads once the home stands
 			if err == nil {
 				_, err = Env(r, Cage{Runtime: "runc", AppArmorProfile: "o3s-cage"})
 			}

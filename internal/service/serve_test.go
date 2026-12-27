@@ -114,7 +114,7 @@ func servingBoth(t *testing.T, h aHome, upstream *httptest.Server) (run, build r
 		done <- service.Serve(ctx, service.Options{
 			Live:      live,
 			CA:        caFile,
-			Marker:    fixture.Marker,
+			MarkerKey: fixture.MarkerKey,
 			Transport: relay.Unix{Dir: dir},
 			Build:     relay.Unix{Dir: buildDir},
 			Log:       h.logger(),
@@ -191,7 +191,7 @@ func TestServeSwapsTheSecretForTheCagesRequest(t *testing.T) {
 	}
 	t.Cleanup(tr.CloseIdleConnections)
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+fixture.Host+"/", nil)
-	req.Header.Set("Authorization", "Bearer "+fixture.Marker)
+	req.Header.Set("Authorization", "Bearer "+fixture.SecretMarker)
 
 	resp, err := (&http.Client{Transport: tr, Timeout: 5 * time.Second}).Do(req)
 
