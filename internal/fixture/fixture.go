@@ -245,6 +245,10 @@ const (
 	SecretMarker = "o3s-e42fae2cc5b39d4586c0df15cb670f7225d838d86ab0c35526b8bb6bcc3b0b4c"
 	// OtherSecretMarker is the marker the cage sends in place of OtherSecret under MarkerKey.
 	OtherSecretMarker = "o3s-e7730b230d34de609efedf56755a7096528abc22dff5385ba64ad6c4cb73a7ba"
+	// Pin is a host's key as a pin names it, the SHA-256 of its SubjectPublicKeyInfo in base64.
+	Pin = "sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+	// LoginProtocol is a protocol whose login a handler swaps a secret into.
+	LoginProtocol = "login"
 	// StandIn is a value in the shape of what the cage holds in place of a token a host handed back.
 	StandIn = "o3s-00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 	// SignedToken is a token in the shape of a signed JWT, whose claims a tool reads.
@@ -355,6 +359,12 @@ const (
 	Job = "apply-example"
 	// PlanHash is the hash of the plan a job applies.
 	PlanHash = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	// JobRunID names one run of a host job across its phases.
+	JobRunID = "5555555555555555"
+	// PullRef is the ref a remote serves the head of a pull request under.
+	PullRef = "refs/pull/7/head"
+	// MainRef is the ref a remote serves its main branch under.
+	MainRef = "refs/heads/main"
 )
 
 // What a host job runs with.
@@ -387,6 +397,8 @@ const (
 	JobMemory = "1GiB"
 	// JobPIDs is how many processes a job may hold at once.
 	JobPIDs = 256
+	// BundleBound is the most bytes of bundle a call takes.
+	BundleBound = 1048576
 	// AgeKey is a key on the host a job decrypts with, by its name.
 	AgeKey = "example-age"
 	// KeyKind is the kind of AgeKey.
@@ -521,6 +533,8 @@ const (
 	DevBuild = "1.0.0-SNAPSHOT-abc1234"
 	// Commit is a full commit ID other than the one a checkout holds.
 	Commit = "0123456789abcdef0123456789abcdef01234567"
+	// OtherCommit is a second full commit ID, apart from Commit.
+	OtherCommit = "89abcdef0123456789abcdef0123456789abcdef"
 	// CageDigest is the digest the cage image is pinned at.
 	CageDigest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	// CageVersion is the version the cage image is pinned at, the moment of its commit.
@@ -720,6 +734,8 @@ func Env() map[string]string {
 		"MARKER_KEY":                 MarkerKey,
 		"SECRET_MARKER":              SecretMarker,
 		"OTHER_SECRET_MARKER":        OtherSecretMarker,
+		"PIN":                        Pin,
+		"LOGIN_PROTOCOL":             LoginProtocol,
 		"FINGERPRINT":                Fingerprint,
 		"OTHER_FINGERPRINT":          OtherFingerprint,
 		"OTHER_KEY":                  OtherKey,
@@ -769,6 +785,9 @@ func Env() map[string]string {
 		"NAMESPACE":                  Namespace,
 		"JOB":                        Job,
 		"PLAN_HASH":                  PlanHash,
+		"JOB_RUN_ID":                 JobRunID,
+		"PULL_REF":                   PullRef,
+		"MAIN_REF":                   MainRef,
 		"OTHER_JOB":                  OtherJob,
 		"INIT_STEP":                  InitStep,
 		"PLAN_STEP":                  PlanStep,
@@ -782,6 +801,7 @@ func Env() map[string]string {
 		"JOB_CPUS":                   strconv.Itoa(JobCPUs),
 		"JOB_MEMORY":                 JobMemory,
 		"JOB_PIDS":                   strconv.Itoa(JobPIDs),
+		"BUNDLE_BOUND":               strconv.Itoa(BundleBound),
 		"AGE_KEY":                    AgeKey,
 		"KEY_KIND":                   KeyKind,
 		"SECRETS_FILE":               SecretsFile,
@@ -834,6 +854,7 @@ func Env() map[string]string {
 		"FURTHER_CANDIDATE":          FurtherCandidate,
 		"DEV_BUILD":                  DevBuild,
 		"COMMIT":                     Commit,
+		"OTHER_COMMIT":               OtherCommit,
 		"CAGE_DIGEST":                CageDigest,
 		"CAGE_VERSION":               CageVersion,
 		"NEWER_CAGE_DIGEST":          NewerCageDigest,

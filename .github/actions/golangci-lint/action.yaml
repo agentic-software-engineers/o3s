@@ -1,0 +1,19 @@
+name: golangci-lint
+description: Lint and check the formatting of a checked out module with the Go toolchain it names and the pinned linter.
+inputs:
+  cache:
+    description: Whether setup-go keeps a module and build cache, which a release build leaves off.
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    # install the Go toolchain the module names
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: ${{ inputs.cache }}
+
+    # lint and check formatting with the pinned linter version
+    - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+      with:
+        version: v2.16.0

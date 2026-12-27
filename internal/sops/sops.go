@@ -115,6 +115,29 @@ type Tool interface {
 	Decrypt(ctx context.Context, name string, doc []byte, keyFile string) ([]byte, error)
 }
 
+// Ensured is the pinned SOPS release on the host, fetched and checked by Ensure on the first call that needs it.
+type Ensured struct{}
+
+// Encrypt encrypts a new document to an age recipient with the pinned release.
+func (Ensured) Encrypt(ctx context.Context, name string, plain []byte, recipient string) ([]byte, error) {
+	b, err := Ensure(ctx)
+	// Hand back a release out of reach
+	if err != nil {
+		return nil, err
+	}
+	return b.Encrypt(ctx, name, plain, recipient)
+}
+
+// Decrypt opens an encrypted document with an age key file with the pinned release.
+func (Ensured) Decrypt(ctx context.Context, name string, doc []byte, keyFile string) ([]byte, error) {
+	b, err := Ensure(ctx)
+	// Hand back a release out of reach
+	if err != nil {
+		return nil, err
+	}
+	return b.Decrypt(ctx, name, doc, keyFile)
+}
+
 // Binary is the SOPS binary at a path on the host.
 type Binary struct {
 	Path string

@@ -511,8 +511,8 @@ func walkMenu(u *user, f found) {
 		if err != nil {
 			t.Fatalf("ptytest.Start() = %v", err)
 		}
-		// Stop where o3s fails to draw a menu in the user's terminal
-		if !s.Until(func(screen string) bool { return strings.Contains(screen, "o3s  ") }) {
+		// Stop where o3s fails to draw the path's first question in the user's terminal, whichever top the size draws
+		if !s.Until(func(screen string) bool { return strings.Contains(screen, p.Asked[0].Title) }) {
 			t.Fatalf("o3s drew no menu within %v, on:\n%s", ptytest.Wait(), s.Screen())
 		}
 		s.Settle()

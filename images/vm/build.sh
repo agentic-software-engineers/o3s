@@ -25,6 +25,9 @@ set -euo pipefail
 
 # The disk's size, which a home's copy grows from at its first boot
 DISK_SIZE=10G
+# The build VM's memory, which holds the provisioning's peak with room to spare and keeps the build within a small
+# runner
+BUILD_MEMORY=1536M
 # The UEFI firmware the arm64 build VM boots from, as Ubuntu's qemu-efi-aarch64 installs it
 ARM64_FIRMWARE=/usr/share/AAVMF/AAVMF_CODE.fd
 # The processor the arm64 build VM emulates, a named model with 48-bit physical addresses, which that firmware maps
@@ -120,7 +123,7 @@ cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
 # Boot the build VM from its disk with a network until it powers itself off, its console and the port that carries the
 # provisioning's output and the seal's mark each in a log of the build. The network card goes without a boot ROM, as
 # the firmware boots the disk and the guest's kernel drives the card.
-timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m 8G \
+timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m "${BUILD_MEMORY}" \
 	-display none -serial "file:${work}/console.log" \
 	-chardev "file,id=build,path=${work}/build.log" -device virtio-serial -device virtserialport,chardev=build,name=o3s.build \
 	-drive "file=${work}/${name},format=raw,if=virtio,discard=unmap" \

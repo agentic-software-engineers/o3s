@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/sha256"
 	"log/slog"
 	"os"
 	"sync"
@@ -142,6 +143,12 @@ func (v Phase) Rule(network, host string, port int) (string, bool) {
 // NameRule hands back the entry of the latest snapshot that holds the name in the phase.
 func (v Phase) NameRule(name string) (string, bool) {
 	return v.live.latest().NameRule(v.phase, name)
+}
+
+// Pins hands back the hashes of the keys the entry the rule names takes its host by in the phase in the latest
+// snapshot.
+func (v Phase) Pins(rule string) [][sha256.Size]byte {
+	return v.live.latest().Pins(v.phase, rule)
 }
 
 // Secrets hands back the secrets the entry the rule names binds in the phase in the latest snapshot.

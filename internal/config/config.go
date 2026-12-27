@@ -131,6 +131,9 @@ type Host struct {
 	NeededBy NeededBy `json:"neededBy"`
 	// Expires is when the host closes, in UTC with whole seconds, and empty for a host that stays open.
 	Expires string `json:"expires,omitempty"`
+	// Pins are the keys the proxy holds a host with a secret to, on top of the checks of its CAs, each as sha256/ and the
+	// base64 SHA-256 of the key's SubjectPublicKeyInfo.
+	Pins []string `json:"pins,omitempty"`
 }
 
 // NeededBy lists who needs a host in each phase, and holds a phase only while someone needs the host in it.
@@ -146,6 +149,8 @@ type NeededBy struct {
 type Binding struct {
 	// Name is the secret's name, the environment variable it travels in.
 	Name string `json:"name"`
+	// Protocol is the protocol whose login the proxy places the secret in, HTTPS where it is empty.
+	Protocol string `json:"protocol,omitempty"`
 	// Inject lists where in a request the proxy places the secret: the header, one header by its name, the query or
 	// the body, or cert alone.
 	Inject []string `json:"inject,omitempty"`

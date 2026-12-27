@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 )
 
 // writeJSON writes a JSON file, making its folder.
@@ -59,7 +60,7 @@ func TestTheHelpersScriptHandsTheToolsO3sHelpers(t *testing.T) {
 		t.Errorf("docker config = %s, want the user's tokens left out", data)
 	}
 	// Require each helper on the path, leading to the tool volume
-	for _, name := range []string{broker.GitProgram, broker.DockerProgram} {
+	for _, name := range []string{broker.GitProgram, broker.DockerProgram, jobcall.Program} {
 		// Report a helper the path lacks
 		if target, err := os.Readlink(filepath.Join(bin, name)); err != nil || target != filepath.Join(tools, name) {
 			t.Errorf("%s on the path = %q, %v, want a link to %s", name, target, err, filepath.Join(tools, name))

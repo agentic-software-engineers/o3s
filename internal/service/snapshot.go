@@ -3,6 +3,7 @@
 package service
 
 import (
+	"crypto/sha256"
 	"log/slog"
 	"net/url"
 	"path/filepath"
@@ -149,7 +150,22 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 		if len(sites) == 0 {
 			sites = []string{proxy.Header}
 		}
-		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Exchange: b.Exchange, Until: until, SignIn: signIn, Passthrough: o.Passthrough})
+		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Protocol: b.Protocol, Exchange: b.Exchange, Until: until, SignIn: signIn, Passthrough: o.Passthrough})
+	}
+	return out
+}
+
+// Pins hands back the hashes of the keys the phase's open entry the rule names takes its host by, none where it trusts
+// the proxy's CAs.
+func (s *Snapshot) Pins(p config.Phase, rule string) [][sha256.Size]byte {
+	h, _ := s.open(p, time.Now()).Find(rule)
+	var out [][sha256.Size]byte
+	// Read the hash of every pin the entry holds, each checked as the settings loaded
+	for _, pin := range h.Pins {
+		// Take a pin that reads as a hash
+		if sum, err := config.ParsePin(pin); err == nil {
+			out = append(out, sum)
+		}
 	}
 	return out
 }

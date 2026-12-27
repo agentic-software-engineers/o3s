@@ -45,9 +45,10 @@ type Repos interface {
 	Archive(ctx context.Context, src Source, prefix string, w io.Writer) error
 	// Holds reports a commit the read-only copy in the folder lacks.
 	Holds(ctx context.Context, repo, commit string) error
-	// Unbundle stores the objects of a git bundle in the read-only copy in the folder, making it where it is missing,
-	// and hands back the commit each of the bundle's refs names.
-	Unbundle(ctx context.Context, repo string, bundle io.Reader) (map[string]string, error)
+	// Unbundle stores the objects of a git bundle of up to the bound in bytes in the read-only copy in the folder,
+	// making it where it is missing, and hands back the commit each of the bundle's refs names. A bundle past the bound
+	// fails with ErrTooLarge.
+	Unbundle(ctx context.Context, repo string, bundle io.Reader, bound int64) (map[string]string, error)
 	// RemoteRefs lists the refs a remote repository serves over HTTPS, with the commit each names, presenting the
 	// credential where one is given.
 	RemoteRefs(ctx context.Context, url string, cred *Credential) (map[string]string, error)

@@ -1,0 +1,36 @@
+# The job service answers on a Unix socket, as in the cage
+[!unix] skip
+
+# A checkout of the project whose origin the home's workspace lists, at a commit on main
+env GIT_AUTHOR_NAME=$GUEST_USER GIT_AUTHOR_EMAIL=$GUEST_USER@$HOST GIT_COMMITTER_NAME=$GUEST_USER GIT_COMMITTER_EMAIL=$GUEST_USER@$HOST
+exec git init -q -b main repo
+cd repo
+exec git remote add origin https://$GIT_HOST/$REPO
+cp ../README.md README.md
+exec git add README.md
+exec git commit -q -m start
+mkdir deploy
+
+# The job runs at the checkout's commit, its log on stdout and its returns in the checkout
+exec o3s-job run -sockets $WORK/run $JOB
+stdout '^planned$'
+stdout '^applied$'
+cmpenv deploy/state.enc.json ../state.txt
+
+# A job the home lacks is turned away by its name
+! exec o3s-job run -sockets $WORK/run $ABSENT_NAME
+stderr 'unknown job'
+
+# A step that fails hands back its exit code
+! exec o3s-job run -sockets $WORK/run $OTHER_JOB
+stdout '^planned$'
+stderr 'exit code 3'
+
+# A call without a name names the usage
+! exec o3s-job run -sockets $WORK/run
+stderr 'usage: o3s-job run'
+
+-- README.md --
+An example project.
+-- state.txt --
+$SECRET_VALUE

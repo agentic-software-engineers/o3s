@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -18,9 +19,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/jobcall"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -132,14 +135,44 @@ func TestServeTakesTheVMsConnectionsOverVsock(t *testing.T) {
 	_, dnsErr := os.Stat(v.Path(relay.DNS))
 	_, buildProxyErr := os.Stat(v.Path(relay.BuildProxy))
 	_, buildDNSErr := os.Stat(v.Path(relay.BuildDNS))
+	_, jobErr := os.Stat(v.Path(relay.Job))
 
 	// Require the proxy to answer, refusing a host the home leaves unlisted
 	if err != nil || !strings.Contains(status, "403") {
 		t.Errorf("proxy over vsock answered %q, %v, want a 403", status, err)
 	}
-	// Require the dns and the builds' proxy and dns to listen beside it
-	if dnsErr != nil || buildProxyErr != nil || buildDNSErr != nil {
-		t.Errorf("dns, build proxy and build dns vsock sockets = %v, %v, %v, want them in place", dnsErr, buildProxyErr, buildDNSErr)
+	// Require the dns, the jobs and the builds' proxy and dns to listen beside it
+	if dnsErr != nil || jobErr != nil || buildProxyErr != nil || buildDNSErr != nil {
+		t.Errorf("dns, job, build proxy and build dns vsock sockets = %v, %v, %v, %v, want them in place", dnsErr, jobErr, buildProxyErr, buildDNSErr)
+	}
+}
+
+// A home on this machine answers the cage's job calls on the cage's job socket from the moment its process answers,
+// turning away a job its settings lack by name.
+func TestServeAnswersTheCagesJobCalls(t *testing.T) {
+	p := aPlace(t)
+	p.Home = t.TempDir()
+	c := config.New()
+	// Stop on settings that fail to write
+	if err := c.Save(p.Home); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	running(t, p)
+	_ = answering(t, p)
+	conn, err := relay.Unix{Dir: p.Cage}.Dial(t.Context(), relay.Job)
+	// Stop when the job socket stays shut
+	if err != nil {
+		t.Fatalf("dial the job socket = %v", err)
+	}
+	defer conn.Close()
+	root, _ := os.OpenRoot(t.TempDir())
+	defer root.Close()
+
+	_, err = jobcall.Call(t.Context(), conn, jobcall.Ask{Job: fixture.AbsentName, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit}, strings.NewReader(""), io.Discard, root)
+
+	// Require the call turned away for the job the home lacks
+	if err == nil || !strings.Contains(err.Error(), config.ErrUnknownJob.Error()) {
+		t.Errorf("Call(%s) = %v, want the unknown job named", fixture.AbsentName, err)
 	}
 }
 

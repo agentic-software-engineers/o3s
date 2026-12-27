@@ -80,6 +80,12 @@ func validateExchange(b Binding) error {
 	return nil
 }
 
+// HTTPS is the protocol a binding places its secret in where it names none, a request over HTTPS.
+const HTTPS = "https"
+
+// Protocols lists the protocols whose login the proxy places a secret in.
+var Protocols = []string{HTTPS}
+
 // DefaultUsername is the name the helpers answer beside the marker where a binding names none.
 const DefaultUsername = "o3s"
 
@@ -101,6 +107,10 @@ func validateBinding(host string, b Binding) error {
 	// Require the secret to read as an environment variable
 	if !envName.MatchString(b.Name) {
 		return fmt.Errorf("%w secret %q, want an uppercase env name", ErrInvalid, b.Name)
+	}
+	// Require a protocol the proxy places secrets in
+	if b.Protocol != "" && !slices.Contains(Protocols, b.Protocol) {
+		return fmt.Errorf("%w protocol %q on %s, want %s", ErrInvalid, b.Protocol, b.Name, strings.Join(Protocols, ", "))
 	}
 	// Require every inject site to be one the proxy knows
 	for _, site := range b.Inject {

@@ -10,8 +10,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
-// cageRoutes carries the cage's agent, proxy and dns sockets to the cage's own services on the host.
-var cageRoutes = map[relay.Service]relay.Service{relay.Agent: relay.Agent, relay.DNS: relay.DNS, relay.Proxy: relay.Proxy}
+// cageRoutes carries the cage's agent, dns, job and proxy sockets to the cage's own services on the host.
+var cageRoutes = map[relay.Service]relay.Service{relay.Agent: relay.Agent, relay.DNS: relay.DNS, relay.Job: relay.Job, relay.Proxy: relay.Proxy}
 
 // jobRoutes carries a host job's proxy and dns sockets, named as the cage's are, to the job's services on the host.
 var jobRoutes = map[relay.Service]relay.Service{relay.DNS: relay.JobDNS, relay.Proxy: relay.JobProxy}

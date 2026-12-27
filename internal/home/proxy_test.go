@@ -65,3 +65,21 @@ func TestTheProxyFileSharesNoVariableWithTheTrustFile(t *testing.T) {
 		t.Errorf("proxy.env sets %d variables, %v of them trust variables, want proxy variables alone", len(set), shared)
 	}
 }
+
+// The proxy variables a job's container gets are the stack's proxy file's, each as NAME=value, in its order.
+func TestProxyEnvSetsTheProxyFilesVariables(t *testing.T) {
+	set := assignments(t, "proxy.env")
+
+	got := home.ProxyEnv()
+
+	env := map[string]string{}
+	// Read back every entry as its name and value
+	for _, entry := range got {
+		name, value, _ := strings.Cut(entry, "=")
+		env[name] = value
+	}
+	// Require every assignment of the file, once each
+	if diff := cmp.Diff(set, env); diff != "" || len(got) != len(set) {
+		t.Errorf("ProxyEnv() (-file +env):\n%s", diff)
+	}
+}
