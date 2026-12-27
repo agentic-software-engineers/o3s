@@ -130,6 +130,8 @@ jobs:
       matrix:
         runner: [ubuntu-latest, macos-26-intel, windows-2025]
     runs-on: ${{ matrix.runner }}
+    # end a run whose runner stops answering, at about twice the longest lint the runners take
+    timeout-minutes: 15
     steps:
       # keep LF endings, which the formatters expect
       - name: Set gitconfig
