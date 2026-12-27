@@ -166,7 +166,7 @@ func ensure(ctx context.Context, t Transport, img Image, log io.Writer) (string,
 
 // imageID hands back the ID of the image the Docker holds under the tag.
 func imageID(ctx context.Context, t Transport, tag string) (string, error) {
-	var out strings.Builder
+	var out tail
 	// Hand back a tag the Docker lacks
 	if err := t.Docker(ctx, []string{"image", "inspect", "--format", "{{.Id}}", tag}, nil, &out, io.Discard); err != nil {
 		return "", err
