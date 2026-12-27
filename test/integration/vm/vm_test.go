@@ -4,7 +4,6 @@
 package vm_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -74,11 +73,9 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := aDriver(t)
 	name := fixture.VMName
+	d := aVM(t, aDriver(t), name)
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
-	keepingTheVMsLogs(t, name)
 	created := time.Now()
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
@@ -87,7 +84,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	t.Logf("create: %s", time.Since(created).Round(time.Second))
 
 	stopServing := servingTheCage(t, d.Vsock(name))
-	t.Logf("start to ready: %s", started(t, d, name).Round(time.Second))
+	t.Logf("start to ready: %s", started(t, d).Round(time.Second))
 	t.Logf("boot: %s", bootTimes(t, d, name))
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
@@ -109,7 +106,7 @@ func TestAVMLivesThroughItsLifeWithVsockAlone(t *testing.T) {
 	grown := m
 	grown.CPUs++
 	resizeErr := d.Create(t.Context(), grown)
-	t.Logf("start again to ready: %s", started(t, d, name).Round(time.Second))
+	t.Logf("start again to ready: %s", started(t, d).Round(time.Second))
 	t.Logf("boot again: %s", bootTimes(t, d, name))
 	again, _ := d.Status(t.Context(), name)
 	_, againErr := guest(t, d, name, "true")
@@ -242,17 +239,15 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := aDriver(t)
 	name := fixture.VMName
+	d := aVM(t, aDriver(t), name)
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
-	keepingTheVMsLogs(t, name)
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
 	data := filepath.Join(paths.VMs(), name, "data.raw")
-	started(t, d, name)
+	started(t, d)
 
 	disk, diskErr := guest(t, d, name, "readlink", "-f", dataDevice)
 	mounts, mountErr := guest(t, d, name, "sh", "-c", "for p in "+dataMount+" /var/lib/containerd /var/lib/docker /var/lib/sysbox "+homeFolder+`; do findmnt -rn -o SOURCE,FSTYPE --target "$p"; done`)
@@ -264,7 +259,7 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 	size, sizeErr := number(t, d, name, "sh", "-c", "df -B1 --output=size "+dataMount+" | tail -n 1")
 	stopErr := d.Stop(t.Context(), name)
 	withData(t, m, 2*fixture.VMData)
-	started(t, d, name)
+	started(t, d)
 	kept, keptErr := guest(t, d, name, "cat", homeFolder+"/kept")
 	device, deviceErr := number(t, d, name, "lsblk", "-bdno", "SIZE", dataDevice)
 	grown, grownErr := number(t, d, name, "sh", "-c", "df -B1 --output=size "+dataMount+" | tail -n 1")

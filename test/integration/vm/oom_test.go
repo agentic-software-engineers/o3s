@@ -81,15 +81,14 @@ func TestTheHostLearnsOfAGuestOOMKill(t *testing.T) {
 		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
 	}
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	d := vm.CloudHypervisor{Proxy: anO3s(t)}
 	name := fixture.VMName
+	d := aVM(t, aDriver(t), name)
 	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
 	// Stop when the VM fails to be created
 	if err := d.Create(t.Context(), m); err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
-	started(t, d, name)
+	started(t, d)
 	var log lockedLog
 	logged := oom.Log(slog.New(slog.NewJSONHandler(&log, nil)))
 	kills := make(chan oom.Kill, 4)
