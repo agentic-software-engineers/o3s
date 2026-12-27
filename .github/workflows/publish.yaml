@@ -124,9 +124,11 @@ jobs:
 
   binaries:
     # build on macOS, which builds the macOS binaries with cgo and signs them with the virtualization entitlement, on
-    # its Intel runners, whose pool has the capacity to take every release, and whose clang builds arm64 as well
+    # Apple silicon, since the build boots no VM, and whose clang builds amd64 as well
     needs: digests
-    runs-on: macos-26-intel
+    runs-on: macos-26
+    # end a run whose runner stops answering, at about twice the longest release build the runner takes
+    timeout-minutes: 20
     permissions:
       contents: write
       id-token: write
