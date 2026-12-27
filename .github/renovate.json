@@ -45,6 +45,22 @@
   ],
   "packageRules": [
     {
+      "description": "The macOS jobs stay on the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel ones can stop (actions/runner-images#15596). Lift this rule once that issue is fixed and a ready run of the macOS jobs passes on the macOS 26 Intel image.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "matchDepNames": [
+        "macos"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "A SOPS release moves the version alone, and its pull request names the command that pins the new binaries and checksums.",
       "matchDepNames": [
         "getsops/sops"
