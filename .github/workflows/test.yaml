@@ -649,8 +649,9 @@ jobs:
           retention-days: 30
 
   vm-image:
-    # build the home's VM image from this commit, which the VM suites boot, on the project's own runners, and on GitHub's
-    # for a pull request from a fork, which the project's runners take no code from
+    # build the home's VM image from this commit, which the VM suites boot, on the project's own runners, and by default
+    # on GitHub's for a pull request from a fork, whose run a maintainer approves after reading its workflow changes,
+    # since that run follows the fork's own copy of this file
     # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
     needs: [ready]
     if: >-

@@ -74,7 +74,8 @@ jobs:
 
   image-amd64:
     # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot, on the project's own
-    # runners, and on GitHub's for a pull request from a fork, which the project's runners take no code from
+    # runners, and by default on GitHub's for a pull request from a fork, whose run a maintainer approves after reading
+    # its workflow changes, since that run follows the fork's own copy of this file
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     uses: $/.github/workflows/vm-image-build.yaml
