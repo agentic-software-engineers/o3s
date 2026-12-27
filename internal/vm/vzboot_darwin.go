@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"os"
+	"strings"
 
 	"github.com/Code-Hex/vz/v4"
 )
@@ -25,8 +27,9 @@ type vzMachine struct {
 }
 
 // boot starts a VM in the framework from a spec, on EFI with its disks, its console's log, an entropy source, a memory
-// balloon and a vsock device as its one link to the host, and watches it until it stops.
-func boot(s vzSpec) (vzVM, error) {
+// balloon and a vsock device as its one link to the host, and watches it until it stops, noting the start and each
+// state the VM moves to on the trail.
+func boot(s vzSpec, trail *log.Logger) (vzVM, error) {
 	config, err := vzConfig(s)
 	// Hand back a VM the framework refuses to lay out
 	if err != nil {
@@ -50,6 +53,7 @@ func boot(s vzSpec) (vzVM, error) {
 		unwatch()
 		return nil, err
 	}
+	trail.Print("start the VM")
 	// Hand back a VM that fails to start
 	if err := machine.Start(); err != nil {
 		unwatch()
@@ -64,20 +68,26 @@ func boot(s vzSpec) (vzVM, error) {
 		return nil, fmt.Errorf("the VM has %d vsock devices, want one", len(sockets))
 	}
 	m.socket = sockets[0]
-	go m.watch(changed, func() {
+	go m.watch(changed, trail, func() {
 		unwatch()
 		unfail()
 	})
 	return m, nil
 }
 
-// watch follows the VM's state until it stops, and hands its end over: empty where it stopped and the framework's
-// words where it failed.
-func (m *vzMachine) watch(changed <-chan vz.VirtualMachineState, unwatch func()) {
+// watch follows the VM's state until it stops, noting each state it moves to, and hands its end over: empty where it
+// stopped and the framework's words where it failed.
+func (m *vzMachine) watch(changed <-chan vz.VirtualMachineState, trail *log.Logger, unwatch func()) {
 	defer unwatch()
+	last := vz.VirtualMachineState(-1)
 	// Look at the state at each change until the VM stops
 	for {
 		state := m.machine.State()
+		// Note each state the VM moves to
+		if state != last {
+			trail.Printf("the VM's state is %s", strings.ToLower(strings.TrimPrefix(state.String(), "VirtualMachineState")))
+			last = state
+		}
 		// Hand over the end of a VM that stopped
 		if state == vz.VirtualMachineStateStopped {
 			m.stopped <- nil

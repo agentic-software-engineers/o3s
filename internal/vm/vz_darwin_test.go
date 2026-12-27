@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"net"
 	"os"
 	"os/exec"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/exp/golden"
+	"github.com/google/go-cmp/cmp"
 	"golang.org/x/sys/unix"
 
 	"github.com/agentic-software-engineers/o3s/internal/clocktest"
@@ -262,7 +264,7 @@ func TestRunVZEndsAtTheGuestsPowerOff(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard)
+	err := runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, log.New(io.Discard, "", 0))
 
 	// Require a clean end after one request, the framework left idle
 	if err != nil || len(f.requests) != 1 || len(f.forced) != 0 {
@@ -321,7 +323,9 @@ func TestRunVZSendsTheGuestTheHostsClockOnceItIsUp(t *testing.T) {
 	ran := make(chan error, 1)
 	before := time.Now()
 
-	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, io.Discard) }()
+	go func() {
+		ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, log.New(io.Discard, "", 0))
+	}()
 	f.awaitListening(t, relay.ReadyPort)
 	f.sayUp(t)
 	line, readErr := bufio.NewReader(guest).ReadString('\n')
@@ -342,13 +346,122 @@ func TestRunVZStopsAGuestThatRefusesTheRequest(t *testing.T) {
 	f := aFakeVZ(t, false)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	var log bytes.Buffer
+	var trail bytes.Buffer
 
-	err := runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Millisecond, &log)
+	err := runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Millisecond, log.New(&trail, "", 0))
 
-	// Require a clean end through a forced stop, with the refusal in the log
-	if err != nil || len(f.forced) != 1 || !strings.Contains(log.String(), errRefused.Error()) {
-		t.Errorf("runVZ() = %v, forced %d, log %q, want a clean end through one forced stop and the refusal logged", err, len(f.forced), log.String())
+	// Require a clean end through a forced stop, with the refusal in the trail
+	if err != nil || len(f.forced) != 1 || !strings.Contains(trail.String(), errRefused.Error()) {
+		t.Errorf("runVZ() = %v, forced %d, trail %q, want a clean end through one forced stop and the refusal noted", err, len(f.forced), trail.String())
+	}
+}
+
+// notes is a trail whose every line arrives on a channel, in the order the VM's process writes them.
+type notes chan string
+
+// Write hands the line over without its line break.
+func (n notes) Write(p []byte) (int, error) {
+	n <- strings.TrimSpace(string(p))
+	return len(p), nil
+}
+
+// A VM's process notes the guest's word that it is up, the request to power off and the VM's stop, in turn.
+func TestRunVZNotesEachStepOfTheVMsLife(t *testing.T) {
+	f := aFakeVZ(t, true)
+	n := make(notes, 64)
+	ctx, cancel := context.WithCancel(t.Context())
+	ran := make(chan error, 1)
+
+	go func() { ran <- runVZ(ctx, f, filepath.Join(f.dir, vsockSocket), time.Minute, log.New(n, "", 0)) }()
+	f.awaitListening(t, relay.ReadyPort)
+	f.sayUp(t)
+	got := []string{<-n}
+	cancel()
+	err := <-ran
+	close(n)
+	// Take every later note the run left
+	for line := range n {
+		got = append(got, line)
+	}
+
+	// Require each step noted in turn and a clean end
+	want := []string{"the guest says it is up", "ask the guest to power off", "the VM stopped"}
+	if diff := cmp.Diff(want, got); diff != "" || err != nil {
+		t.Errorf("runVZ() = %v, notes (-want +got):\n%s", err, diff)
+	}
+}
+
+// The trail of the VM's process carries on across starts, so a restart leaves the starts before it readable.
+func TestVZTrailCarriesOnAcrossStarts(t *testing.T) {
+	dir := t.TempDir()
+
+	// Note one line at each of two starts
+	for range 2 {
+		f, err := openTrail(dir, trailLimit)
+		// Stop when the trail fails to open
+		if err != nil {
+			t.Fatalf("openTrail() = %v", err)
+		}
+		log.New(f, "", 0).Print(fixture.Message)
+		_ = f.Close()
+	}
+
+	// Require both starts' lines in turn
+	got, err := os.ReadFile(filepath.Join(dir, trailLog))
+	if want := fixture.Message + "\n" + fixture.Message + "\n"; err != nil || string(got) != want {
+		t.Errorf("the trail = %q, %v, want %q", got, err, want)
+	}
+}
+
+// A trail that outgrows its limit moves aside to one older file, so a long-lived VM's trail stays bounded.
+func TestVZTrailStaysWithinItsLimit(t *testing.T) {
+	dir := t.TempDir()
+	line := fixture.Message + "\n"
+	f, err := openTrail(dir, int64(2*len(line)))
+	// Stop when the trail fails to open
+	if err != nil {
+		t.Fatalf("openTrail() = %v", err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+
+	// Note more lines than two trails of the limit hold
+	for range 3 {
+		log.New(f, "", 0).Print(fixture.Message)
+	}
+
+	// Require the newest line alone in the trail and the two before it in the older file
+	current, _ := os.ReadFile(filepath.Join(dir, trailLog))
+	older, _ := os.ReadFile(filepath.Join(dir, trailLog+".1"))
+	if diff := cmp.Diff([]string{line, line + line}, []string{string(current), string(older)}); diff != "" {
+		t.Errorf("trails (-want +got):\n%s", diff)
+	}
+}
+
+// A new boot keeps the console of the VM's last boot beside its own, so a restart leaves the last boot readable.
+func TestVZKeepsTheLastBootsConsole(t *testing.T) {
+	dir := t.TempDir()
+	// Stop when the last boot's console fails to appear
+	if err := os.WriteFile(filepath.Join(dir, serialLog), []byte(fixture.Message), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	err := keepLastConsole(dir)
+
+	// Require the last boot's console under its own name and the place of the new one free
+	last, readErr := os.ReadFile(filepath.Join(dir, lastSerialLog))
+	_, current := os.Stat(filepath.Join(dir, serialLog))
+	if err != nil || readErr != nil || string(last) != fixture.Message || !errors.Is(current, fs.ErrNotExist) {
+		t.Errorf("keepLastConsole() = %v, last console %q, %v, current console %v, want the last console kept and the current one free", err, last, readErr, current)
+	}
+}
+
+// A VM's first boot has no console to keep and goes on.
+func TestVZFirstBootHasNoConsoleToKeep(t *testing.T) {
+	err := keepLastConsole(t.TempDir())
+
+	// Require the boot to go on
+	if err != nil {
+		t.Errorf("keepLastConsole() = %v, want none", err)
 	}
 }
 

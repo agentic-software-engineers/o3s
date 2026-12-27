@@ -1,12 +1,13 @@
-package hostd
+// Package rotate keeps the logs o3s appends to within a limit, each moving aside to one older file once full.
+package rotate
 
 import (
 	"os"
 	"sync"
 )
 
-// RotatingFile is a log that moves aside to one older file once it reaches its limit, and starts afresh.
-type RotatingFile struct {
+// File is a log that moves aside to one older file once it reaches its limit, and starts afresh.
+type File struct {
 	path  string
 	limit int64
 
@@ -15,9 +16,9 @@ type RotatingFile struct {
 	size int64
 }
 
-// Rotating opens the log at the path for appending, to move aside at the limit in bytes.
-func Rotating(path string, limit int64) (*RotatingFile, error) {
-	r := &RotatingFile{path: path, limit: limit}
+// Open opens the log at the path for appending, to move aside at the limit in bytes.
+func Open(path string, limit int64) (*File, error) {
+	r := &File{path: path, limit: limit}
 	// Hand back a log that fails to open
 	if err := r.open(); err != nil {
 		return nil, err
@@ -27,12 +28,12 @@ func Rotating(path string, limit int64) (*RotatingFile, error) {
 
 // Deferred is a log at the path that opens on its first write, so a log nothing writes to stays absent, to move aside
 // at the limit in bytes.
-func Deferred(path string, limit int64) *RotatingFile {
-	return &RotatingFile{path: path, limit: limit}
+func Deferred(path string, limit int64) *File {
+	return &File{path: path, limit: limit}
 }
 
 // open opens the log for appending and notes how much it holds.
-func (r *RotatingFile) open() error {
+func (r *File) open() error {
 	f, err := os.OpenFile(r.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	// Hand back a log that fails to open
 	if err != nil {
@@ -49,7 +50,7 @@ func (r *RotatingFile) open() error {
 }
 
 // Write appends the bytes, moving the log aside first when they would take it past its limit.
-func (r *RotatingFile) Write(p []byte) (int, error) {
+func (r *File) Write(p []byte) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	// Open a deferred log on its first write
@@ -72,7 +73,7 @@ func (r *RotatingFile) Write(p []byte) (int, error) {
 }
 
 // rotate closes the log, puts it in place of the older file, and opens a fresh one.
-func (r *RotatingFile) rotate() error {
+func (r *File) rotate() error {
 	_ = r.f.Close()
 	// Hand back a log that fails to move aside
 	if err := os.Rename(r.path, r.path+".1"); err != nil {
@@ -82,7 +83,7 @@ func (r *RotatingFile) rotate() error {
 }
 
 // Close closes the log.
-func (r *RotatingFile) Close() error {
+func (r *File) Close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	// Leave a deferred log that stayed shut as it is

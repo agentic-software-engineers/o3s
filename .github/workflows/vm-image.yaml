@@ -28,6 +28,7 @@ on:
       - internal/refusal/**
       - internal/relay/**
       - internal/release/**
+      - internal/rotate/**
       - internal/secrets/**
       - internal/selfcopy/**
       - internal/size/**
