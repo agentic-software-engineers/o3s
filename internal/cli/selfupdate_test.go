@@ -75,9 +75,9 @@ func aReleasePage(t *testing.T, stable string, versions ...string) {
 // aRunningBinary plays the running binary at a release under a name, in a folder the test owns, and records the restart.
 func aRunningBinary(t *testing.T, at, name string) (string, *[]string) {
 	t.Helper()
-	old := Version
-	Version = at
-	t.Cleanup(func() { Version = old })
+	old := release.Version
+	release.Version = at
+	t.Cleanup(func() { release.Version = old })
 	path := filepath.Join(t.TempDir(), name)
 	// Stop when the running binary stays unwritten
 	if err := os.WriteFile(path, []byte("old"), 0o755); err != nil { //nolint:gosec // the test plays a binary

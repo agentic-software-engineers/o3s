@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
@@ -70,7 +71,7 @@ func collectLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 	state := paths.Home(h.Name)
 	host := hostd.Place{State: state}
 	err := errors.Join(
-		os.WriteFile(filepath.Join(dir, versionFile), []byte(cmd.Root().Name()+" version "+version()+"\n"), 0o600),
+		os.WriteFile(filepath.Join(dir, versionFile), []byte(cmd.Root().Name()+" version "+release.Running()+"\n"), 0o600),
 		cagelogs.Files(dir, cageLogPath(h.Name), host.Log(), host.Crash()))
 	// Collect the logs of a home in its VM from the VM's folder and from inside the VM
 	if h.Driven() {

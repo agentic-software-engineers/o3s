@@ -1,4 +1,4 @@
-package cli
+package release
 
 import (
 	"runtime/debug"
@@ -8,7 +8,7 @@ import (
 )
 
 // The version the release sets wins, a module build reads its own, and a checkout shows dev.
-func TestVersionNamesTheBuild(t *testing.T) {
+func TestRunningNamesTheBuild(t *testing.T) {
 	module := &debug.BuildInfo{Main: debug.Module{Version: "v" + fixture.Version}}
 	checkout := &debug.BuildInfo{Main: debug.Module{Version: "(devel)"}}
 	tests := []struct {
@@ -25,8 +25,8 @@ func TestVersionNamesTheBuild(t *testing.T) {
 	// Check every kind of build
 	for _, tt := range tests {
 		// Report a version that differs
-		if got := versionOf(tt.released, tt.info); got != tt.want {
-			t.Errorf("%s: versionOf() = %q, want %q", tt.name, got, tt.want)
+		if got := runningOf(tt.released, tt.info); got != tt.want {
+			t.Errorf("%s: runningOf() = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }

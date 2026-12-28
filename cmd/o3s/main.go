@@ -19,7 +19,7 @@ var (
 )
 
 func main() {
-	cli.Version = version
+	release.Version = version
 	cli.Digests = map[string]string{release.BridgeImage: bridgeDigest, release.NRIImage: nriDigest}
 	os.Exit(cli.Run(context.Background(), os.Args[1:], cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}))
 }

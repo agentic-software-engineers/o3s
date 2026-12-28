@@ -56,8 +56,6 @@ type pin struct {
 // CloudHypervisor runs each home's VM in a hypervisor process of its own, which keeps running after o3s ends, with
 // vsock as the VM's one device to the host.
 type CloudHypervisor struct {
-	// Version is the o3s release whose base image a new VM starts from.
-	Version string
 	// Proxy is the o3s an SSH client runs to reach the VM, this o3s where empty.
 	Proxy string
 	// grace is how long a VM has to power off at the power button, the default where empty.
@@ -94,7 +92,7 @@ func (CloudHypervisor) Vsock(name string) relay.VsockHost {
 // size, and gives a VM that already exists the machine's processors and memory for its next start. The disk comes last,
 // so a VM reads as created once all of it is in place.
 func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
-	return create(ctx, c.Version, m)
+	return create(ctx, m)
 }
 
 // Start grows the VM's data disk to the machine's size, boots the VM in a hypervisor of its own, which keeps running

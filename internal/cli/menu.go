@@ -25,6 +25,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 	"github.com/agentic-software-engineers/o3s/internal/update"
@@ -59,7 +60,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Start:   menu.Open(path...),
 		Resume:  menu.Open(resume...),
 		Pick:    func(name string) { homeName = name },
-		Version: version(),
+		Version: release.Running(),
 		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
 			return exec.CommandContext(ctx, self, onTheHome(args)...) //nolint:gosec // the menu runs its own binary with the arguments its dialogs plan
 		}},
@@ -123,7 +124,7 @@ func Menu(ctx context.Context, p Page) error {
 		Reread:  p.Reread,
 		Runner:  runner,
 		Options: p.Options,
-		Version: version(),
+		Version: release.Running(),
 	})
 	return err
 }

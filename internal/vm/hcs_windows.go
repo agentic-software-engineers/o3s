@@ -43,8 +43,6 @@ var (
 // HCS runs each home's VM as a compute system of the Host Compute Service, which keeps running after o3s ends, with
 // Hyper-V sockets as the VM's one link to the host. Its user, a member of Hyper-V Administrators, owns the VM's files.
 type HCS struct {
-	// Version is the o3s release whose base image a new VM starts from.
-	Version string
 	// Proxy is the o3s an SSH client runs to reach the VM, this o3s where empty.
 	Proxy string
 	// grace is how long a VM has to power off once asked, the default where empty.
@@ -430,7 +428,7 @@ func (h HCS) Delete(ctx context.Context, name string) error {
 // base hands back the packed base image a VM's disk starts from, downloaded once per image into the data folder: the
 // image the environment names, else the one of the running release.
 func (h HCS) base(ctx context.Context) (string, error) {
-	url, err := imageURL(h.Version)
+	url, err := imageURL()
 	// Hand back an image that stays unnamed
 	if err != nil {
 		return "", err
