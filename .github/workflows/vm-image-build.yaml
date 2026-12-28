@@ -50,11 +50,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
-      - name: Set up KVM
-        if: inputs.kvm
-        run: |
-          sudo modprobe kvm
-          sudo chown "${USER}" /dev/kvm
+      - if: inputs.kvm
+        uses: $/.github/actions/kvm
 
       # install the Go toolchain the module names, free of any cache another workflow could have written
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

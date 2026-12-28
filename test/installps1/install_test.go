@@ -132,9 +132,10 @@ func holding(t *testing.T) map[string][]byte {
 	return map[string][]byte{"o3s-windows-" + runtime.GOARCH + ".exe": data, "o3sw-windows-" + runtime.GOARCH + ".exe": data}
 }
 
-// aFeed serves a releases feed that lists releases newest first, as GitHub's releases.atom does, and points the
-// installer at it.
-func aFeed(t *testing.T, versions ...string) {
+// aFeed serves a releases feed that lists releases newest first, as GitHub's releases.atom does, beside a releases
+// page whose latest address leads to the latest release given, and answers that it has none where that stays empty,
+// and points the installer at both.
+func aFeed(t *testing.T, latest string, versions ...string) {
 	t.Helper()
 	var feed strings.Builder
 	feed.WriteString("<feed>\n")
@@ -143,11 +144,22 @@ func aFeed(t *testing.T, versions ...string) {
 		feed.WriteString(`<link href="https://github.com/` + release.Repo + `/releases/tag/v` + v + `"/>` + "\n")
 	}
 	feed.WriteString("</feed>\n")
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /releases.atom", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(feed.String()))
-	}))
+	})
+	mux.HandleFunc("GET /releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		// Answer that the page has no latest release where the test names none
+		if latest == "" {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/releases/tag/v"+latest, http.StatusFound)
+	})
+	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	t.Setenv("O3S_RELEASES_FEED", s.URL+"/releases.atom")
+	t.Setenv("O3S_RELEASES_URL", s.URL+"/releases")
 }
 
 // install runs install.ps1 with its options against a release into a folder, on a machine of an architecture where
@@ -241,7 +253,7 @@ func TestInstallReplacesAProgramThatRuns(t *testing.T) {
 func TestInstallTakesTheNewestReleaseAsTheCandidatesChannel(t *testing.T) {
 	onWindows(t)
 	ps := powerShell(t)
-	aFeed(t, fixture.NextCandidate, fixture.Candidate, fixture.Version)
+	aFeed(t, fixture.Version, fixture.NextCandidate, fixture.Candidate, fixture.Version)
 	dir := filepath.Join(t.TempDir(), "bin")
 
 	out, err := install(t, ps, aRelease(t, built(t), false), dir, "", "-Rc")
@@ -302,11 +314,11 @@ func TestInstallTurnsAwayTheCandidatesChannelBesideAGivenRelease(t *testing.T) {
 	}
 }
 
-// -Rc takes the highest release in the feed by semver, whatever the feed's order, as o3s update does, and names it
-// before anything installs.
+// -Rc takes the highest release candidate in the feed by semver, whatever the feed's order, above the latest release,
+// as o3s update does, and names it before anything installs.
 func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
 	ps := powerShell(t)
-	aFeed(t, fixture.Version, "nightly", fixture.NextCandidate, fixture.Candidate)
+	aFeed(t, fixture.Version, fixture.Version, "nightly", fixture.NextCandidate, fixture.Candidate)
 	dir := filepath.Join(t.TempDir(), "bin")
 
 	out, _ := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
@@ -317,10 +329,10 @@ func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
 	}
 }
 
-// -Rc takes a release over its own candidate, which ranks below it by semver.
+// -Rc takes the latest release over its own candidate, which ranks below it by semver.
 func TestInstallTakesTheReleaseOverItsCandidate(t *testing.T) {
 	ps := powerShell(t)
-	aFeed(t, fixture.NextCandidate, fixture.NewerVersion)
+	aFeed(t, fixture.NewerVersion, fixture.NextCandidate, fixture.NewerVersion)
 	dir := filepath.Join(t.TempDir(), "bin")
 
 	out, _ := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
@@ -331,18 +343,32 @@ func TestInstallTakesTheReleaseOverItsCandidate(t *testing.T) {
 	}
 }
 
-// -Rc on a feed that names no release stops and names the feed.
-func TestInstallStopsOnAFeedWithoutARelease(t *testing.T) {
+// -Rc leaves a release in the feed aside until it is the latest release, and takes the candidate below it.
+func TestInstallLeavesAReleaseAsideUntilItIsTheLatest(t *testing.T) {
 	ps := powerShell(t)
-	aFeed(t)
+	aFeed(t, fixture.Version, fixture.NewerVersion, fixture.NextCandidate)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, _ := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
+
+	// Require the candidate taken
+	if !strings.Contains(out, "Taking the newest release, "+fixture.NextCandidate) {
+		t.Errorf("install.ps1 -Rc output lacks %s taken:\n%s", fixture.NextCandidate, out)
+	}
+}
+
+// -Rc stops where the latest release stays unknown, whatever the feed names, and names the releases page.
+func TestInstallNeedsTheLatestForTheCandidatesChannel(t *testing.T) {
+	ps := powerShell(t)
+	aFeed(t, "", fixture.NewerVersion, fixture.NextCandidate)
 	dir := filepath.Join(t.TempDir(), "bin")
 
 	out, err := install(t, ps, aRelease(t, stubs(), false), dir, "AMD64", "-Rc")
 
 	_, statErr := os.Stat(dir)
-	// Require a stop that names the feed, with the folder left unmade
-	if err == nil || statErr == nil || !strings.Contains(out, "names no release") {
-		t.Errorf("install.ps1 -Rc on an empty feed = %v, folder %v, want a stop naming the feed\n%s", err, statErr, out)
+	// Require a stop that names the latest release, with the folder left unmade
+	if err == nil || statErr == nil || !strings.Contains(out, "no latest release") {
+		t.Errorf("install.ps1 -Rc without a latest release = %v, folder %v, want a stop naming the page\n%s", err, statErr, out)
 	}
 }
 
