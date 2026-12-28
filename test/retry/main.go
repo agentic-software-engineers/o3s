@@ -1,6 +1,7 @@
 // Command retry runs go test with the arguments given and runs each failed test again on its own, up to a cap of
 // attempts in all, so a test that passes on a later attempt passes the run and shows as flaky, in an annotation and in
-// the job's summary, and a test that fails on every attempt fails the run.
+// the job's summary, and a test that fails on every attempt fails the run. On a runner, each flaky test also joins
+// flaky-tests.jsonl in the runner's temporary folder, one JSON object a line, for a later job to read.
 //
 // A run whose package stops short of its end, from a build failure, a panic or a timeout, or that finds a data race,
 // fails without a retry, since its failed tests are then not all of its failures.
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,6 +26,9 @@ import (
 
 // attempts is how often a failed test runs in all, the first run included.
 const attempts = 3
+
+// flakyFile is the name of the list of flaky tests in the runner's temporary folder.
+const flakyFile = "flaky-tests.jsonl"
 
 // event is one line of a go test -json stream.
 type event struct {
@@ -37,6 +42,13 @@ type event struct {
 type test struct {
 	pkg  string
 	name string
+}
+
+// flaky is one line of the list of flaky tests, naming the test and the attempt it passed on.
+type flaky struct {
+	Package string `json:"package"`
+	Test    string `json:"test"`
+	Attempt int    `json:"attempt"`
 }
 
 // result is what one go test run reports.
@@ -70,6 +82,18 @@ func exitCode() int {
 		defer f.Close()
 		summary = f
 	}
+	list := io.Discard
+	// Add each flaky test to the runner's list, which every run of the job adds to
+	if dir := os.Getenv("RUNNER_TEMP"); dir != "" {
+		f, err := os.OpenFile(filepath.Join(dir, flakyFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		// Stop when the runner's temporary folder is out of reach
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		defer f.Close()
+		list = f
+	}
 	goTest := func(args []string, stdout io.Writer) error {
 		cmd := exec.CommandContext(ctx, "go", append([]string{"test"}, args...)...) //nolint:gosec // the job names the arguments go test runs with
 		cmd.Stdout = stdout
@@ -77,15 +101,16 @@ func exitCode() int {
 		return cmd.Run()
 	}
 	// Fail the job where a test failed on every attempt or a package stopped short
-	if !run(os.Args[1:], goTest, os.Stdout, summary) {
+	if !run(os.Args[1:], goTest, os.Stdout, summary, list) {
 		return 1
 	}
 	return 0
 }
 
 // run runs go test with args, and each failed test again on its own up to the cap of attempts, writes the log and the
-// annotations to out and a line for each flaky test to summary, and says whether the run passed.
-func run(args []string, goTest runner, out, summary io.Writer) bool {
+// annotations to out, a line for each flaky test to summary and a JSON line for each to list, and says whether the run
+// passed.
+func run(args []string, goTest runner, out, summary, list io.Writer) bool {
 	first, err := once(goTest, append([]string{"-json"}, args...), out)
 	// Pass a run where every test passed the first time
 	if err == nil && first.whole && len(first.failed) == 0 {
@@ -124,6 +149,7 @@ func run(args []string, goTest runner, out, summary io.Writer) bool {
 			wrote = true
 		}
 		fmt.Fprintf(summary, "- `%s` `%s` passed on attempt %d of %d\n", t.pkg, t.name, passedOn, attempts)
+		_ = json.NewEncoder(list).Encode(flaky{Package: t.pkg, Test: t.name, Attempt: passedOn})
 	}
 	return ok
 }

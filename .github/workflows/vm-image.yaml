@@ -243,6 +243,10 @@ jobs:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -timeout=45m -v ./test/integration/vm/...
 
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+
       # keep the VM's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -311,6 +315,7 @@ jobs:
             "set GOTOOLCHAIN=local",
             "set O3S_VM_IMAGE=$work\image\o3s-vm-amd64.raw.zst",
             "set O3S_FAILURE_LOGS=$work\failure-logs",
+            "set RUNNER_TEMP=$work",
             "cd /d $work\src",
             "whoami /groups > $work\groups.txt",
             "go run ./test/retry -tags=integration -count=1 -v -timeout=55m -run=TestAVMLivesThroughItsLifeWithHyperVSocketsAlone ./test/integration/vm/... > $work\test.log 2>&1",
@@ -324,6 +329,8 @@ jobs:
           Start-Sleep -Seconds 2
           Get-Content "$work\groups.txt"
           Get-Content "$work\test.log"
+          # hand the runner the task's list of flaky tests, where the task found one
+          if (Test-Path "$work\flaky-tests.jsonl") { Copy-Item -Force "$work\flaky-tests.jsonl" "$env:RUNNER_TEMP" }
           # show the logs a failing test kept, the VM's console among them
           Get-ChildItem -Recurse -File "$work\failure-logs" -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName }
           $groups = Get-Content "$work\groups.txt" -Raw
@@ -331,3 +338,17 @@ jobs:
           if ($groups -notmatch 'Medium Mandatory Level' -or $groups -match 'BUILTIN\\Administrators\s+Alias\s+\S+\s+Mandatory group, Enabled') { throw 'the test ran with admin rights' }
           # stop on a failing test
           if ((Get-Content "$work\exit.txt").Trim() -ne '0') { throw 'the VM test failed' }
+
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+
+  flaky:
+    # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads
+    if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
+    needs: [hcs, image-amd64, image-arm64, vz]
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    uses: $/.github/workflows/flaky.yaml
