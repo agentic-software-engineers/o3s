@@ -111,11 +111,6 @@ func stack() ([]file, error) {
 			if err != nil {
 				return err
 			}
-			data, err = trusted(data)
-			// Hand back a config that fails to take the trust feature
-			if err != nil {
-				return err
-			}
 			data = hooked(data)
 		}
 		// Run the images of the release the binary belongs to

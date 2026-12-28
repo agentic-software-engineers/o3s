@@ -1,6 +1,0 @@
-{
-    "id": "o3s-trust",
-    "version": "1.0.0",
-    "name": "o3s proxy CA",
-    "description": "Installs the home's proxy CA into the system's trust store ahead of every other feature, so their downloads through the proxy trust it"
-}

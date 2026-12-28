@@ -30,11 +30,6 @@ func Load(home string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(data)
-}
-
-// Parse reads a dev container config from its text.
-func Parse(data []byte) (*Config, error) {
 	v, err := hujson.Parse(data)
 	// Hand back a config that fails to parse as JSON with comments
 	if err != nil {
@@ -49,24 +44,15 @@ func Parse(data []byte) (*Config, error) {
 
 // Save writes the config back into the o3s home in a single step.
 func (c *Config) Save(home string) error {
-	return atomicfile.Write(filepath.Join(home, File), c.Pack(), 0o644)
-}
-
-// Pack hands back the config's text, every comment and the layout kept.
-func (c *Config) Pack() []byte {
-	return c.v.Pack()
+	return atomicfile.Write(filepath.Join(home, File), c.v.Pack(), 0o644)
 }
 
 // Features lists the features the config names, in its order.
 func (c *Config) Features() []string {
 	o := c.find("features")
 	var keys []string
-	// Take every feature's name, the trust feature kept out of view
+	// Take every feature's name
 	for _, m := range o.Members {
-		// Pass over the trust feature, which the stack owns
-		if name(m) == Trust {
-			continue
-		}
 		keys = append(keys, name(m))
 	}
 	return keys

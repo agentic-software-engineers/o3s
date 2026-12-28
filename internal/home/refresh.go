@@ -107,7 +107,7 @@ func withHomeKeys(shipped, home []byte) ([]byte, error) {
 			dst.Members = append(dst.Members, m)
 		}
 	}
-	return trusted(out.Pack())
+	return out.Pack(), nil
 }
 
 // withoutHomeKeys hands back a home's config with the keys the home owns left out, the part of it the binary ships.

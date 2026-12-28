@@ -26,7 +26,7 @@ func (c *Config) InstallOrder() []string {
 			v := m.Value.Clone()
 			v.Standardize()
 			_ = json.Unmarshal(v.Pack(), &order)
-			return slices.DeleteFunc(order, func(f string) bool { return f == Trust })
+			return order
 		}
 	}
 	return nil
@@ -34,11 +34,6 @@ func (c *Config) InstallOrder() []string {
 
 // SetInstallOrder fixes the order the features install in, and drops the member where the order is empty.
 func (c *Config) SetInstallOrder(order []string) {
-	order = slices.DeleteFunc(slices.Clone(order), func(f string) bool { return f == Trust })
-	// Keep the trust feature first where the config names it
-	if c.trusted() {
-		order = append([]string{Trust}, order...)
-	}
 	root := c.v.Value.(*hujson.Object)
 	i := slices.IndexFunc(root.Members, func(m hujson.ObjectMember) bool { return name(m) == orderKey })
 	// Drop the member where the list of features to order is empty

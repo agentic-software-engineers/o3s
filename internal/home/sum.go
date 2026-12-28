@@ -43,7 +43,6 @@ func sums(dir string) ([]byte, error) {
 		}
 		paths = append(paths, f.path)
 	}
-	paths = append(paths, TrustCert)
 	slices.Sort(paths)
 	var out strings.Builder
 	// Sum every file as the home holds it
