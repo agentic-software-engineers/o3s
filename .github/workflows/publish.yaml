@@ -240,11 +240,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
-      - name: Set up KVM
-        if: matrix.kvm
-        run: |
-          sudo modprobe kvm
-          sudo chown "${USER}" /dev/kvm
+      - if: matrix.kvm
+        uses: $/.github/actions/kvm
 
       # fetch the files a bare machine installs o3s from, as the release published them
       - name: Fetch the release files
@@ -288,104 +285,79 @@ jobs:
     permissions:
       contents: write
     steps:
-      # turn the draft into the release, which makes it the latest where it is stable
+      # turn the draft into a pre-release, which the installers and o3s update leave aside until the smoke test passes
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false
+        run: gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false --prerelease
 
   smoke:
-    needs: [cage, release]
+    # install the published release the way a user does and make a home with its VM on every system o3s runs on
+    needs: release
+    uses: $/.github/workflows/smoke.yaml
+    with:
+      tag: ${{ github.ref_name }}
+    permissions:
+      contents: read
+      attestations: read
+
+  promote:
+    # make a stable release the latest once its smoke test passes, so the installers and o3s update offer it
+    if: ${{ !contains(github.ref_name, '-rc.') }}
+    needs: smoke
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      attestations: read # read the release's attestation, which the smoke verifies with the command install.sh names
+      contents: write
     env:
-      CAGE_IMAGE: ${{ needs.cage.outputs.image }}
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
-      # install the release just published the way a user does, then run the attestation check install.sh names
-      - name: Install the release
+      # mark the release stable and the latest
+      - name: Promote the release
+        run: gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --prerelease=false --latest
+
+      # require the latest release's address to lead to the tag, read the way o3s update and the installers read it
+      - name: Check the latest release
         run: |
-          curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh" \
-            | sh -s -- --version "${TAG#v}" --no-devcontainer | tee install.log
-          grep -q '^Verify its build attestation with: gh attestation verify ' install.log
-          gh attestation verify "${HOME}/.local/bin/o3s-${TAG#v}" --repo "${GITHUB_REPOSITORY}" \
-            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/publish.yaml"
+          location="$(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{redirect_url}' "https://github.com/${GITHUB_REPOSITORY}/releases/latest")"
+          test "${location##*/}" = "${TAG}"
 
-      # require the installed binary to name the release it came from
-      - name: Check the version
-        run: test "$("${HOME}/.local/bin/o3s-${TAG#v}" --version)" = "o3s version ${TAG#v}"
-
-      # raise the stack with a Compose that starts the cage anew on a changed mount, which init requires
-      - uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
-        with:
-          version: v5.8.1
-
-      # require a fresh home on this runner to start the pinned cage and the exact tool images this release pushed, the
-      # stack's files being the same in a VM, read from the folder o3s gives the default home in the user's home folder
-      - name: Check the pinned images
-        run: |
-          "${HOME}/.local/bin/o3s-${TAG#v}" init --dangerously-skip-vm >/dev/null
-          grep -Fq "image: ${CAGE_IMAGE}" "${HOME}/o3s/.devcontainer/compose.yaml"
-          for image in o3s-bridge o3s-nri; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${image}:${TAG#v}" --format '{{.Manifest.Digest}}')"
-            grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${TAG#v}@${digest}$" "${HOME}/o3s/.devcontainer/compose.yaml"
-          done
-
-      # require the fresh home on the latest release to be up to date, which reads the real latest release
-      - name: Check the update
-        run: |
-          "${HOME}/.local/bin/o3s-${TAG#v}" update --yes | tee update.log
-          grep -q '^Up to date$' update.log
-
-  smoke-windows:
-    needs: release
-    runs-on: windows-2025
+  report:
+    # open one issue for a release whose smoke test fails, assigned and planned for the patch that fixes it
+    if: ${{ failure() }}
+    needs: smoke
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
-      attestations: read # read the release's attestation, which the smoke verifies with the command install.ps1 names
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TAG: ${{ github.ref_name }}
     steps:
-      # install the release just published the way a user does, through Windows PowerShell, then run the attestation
-      # check install.ps1 names on both programs
-      - name: Install the release
-        shell: powershell
+      # comment on the release's open issue, and open one where none stands, in the milestone of the next patch
+      - name: Report the failure
         run: |
-          $ErrorActionPreference = 'Stop'
-          $script = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
-          $log = & ([scriptblock]::Create($script)) -Version $env:TAG.TrimStart('v')
-          $log
-          # Require the line that names the attestation check
-          if (-not ($log -match '^Verify its build attestation with: gh attestation verify ')) {
-            exit 1
-          }
-          # Verify each program the release installed, the CLI under the name of its version
-          foreach ($program in "o3s-$($env:TAG.TrimStart('v')).exe", 'o3sw.exe') {
-            gh attestation verify "$env:LOCALAPPDATA\o3s\bin\$program" --repo $env:GITHUB_REPOSITORY `
-              --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/publish.yaml"
-            # Stop on an attestation that fails to verify
-            if ($LASTEXITCODE -ne 0) {
-              exit 1
-            }
-          }
-
-      # require the binary on the user's PATH to name the release it came from and to carry no mark of the web, so
-      # Windows runs it without asking
-      - name: Check the version
-        shell: powershell
-        run: |
-          $env:Path = "$env:Path;$([Environment]::GetEnvironmentVariable('Path', 'User'))"
-          $version = $env:TAG.TrimStart('v')
-          # Require the release's version
-          if ((& "o3s-$version" --version) -ne "o3s version $version") {
-            exit 1
-          }
-          # Require the binary free of the stream Windows marks downloads with
-          if (Get-Item "$env:LOCALAPPDATA\o3s\bin\o3s-$version.exe" -Stream Zone.Identifier -ErrorAction SilentlyContinue) {
-            exit 1
-          }
+          title="Release ${TAG} fails its smoke test"
+          body="The smoke test of ${TAG} fails in ${RUN}, so the release stays a pre-release that the installers and o3s update leave aside."
+          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "map(select(.title == \"${title}\"))[0].number // empty")"
+          # Add the run to the issue that stands for the release
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+            exit 0
+          fi
+          version="${TAG#v}"
+          core="${version%%-*}"
+          next="${core%.*}.$((${core##*.} + 1))"
+          # Plan a release candidate's fix for its own release
+          if [ "${version}" != "${core}" ]; then
+            next="${core}"
+          fi
+          milestone=()
+          # Plan the fix in the milestone of its patch where one stands
+          if gh api "repos/${GITHUB_REPOSITORY}/milestones" --jq '.[].title' | grep -Fqx "${next}"; then
+            milestone=(--milestone "${next}")
+          fi
+          gh issue create --repo "${GITHUB_REPOSITORY}" --title "${title}" --body "${body}" --label bug \
+            --assignee hansehart "${milestone[@]}"

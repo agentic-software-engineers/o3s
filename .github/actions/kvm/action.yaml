@@ -1,0 +1,12 @@
+name: kvm
+description: Hand the runner user the hardware virtualization a home's VM boots on, on a Linux runner that offers KVM.
+runs:
+  using: composite
+  steps:
+    # load KVM and hand its device to the runner user
+    - name: Set up KVM
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo modprobe kvm
+        sudo chown "${USER}" /dev/kvm
