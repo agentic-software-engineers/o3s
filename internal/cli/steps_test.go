@@ -30,8 +30,8 @@ func TestACommandRunForTheMenuReportsItsStepsAsEvents(t *testing.T) {
 			kinds = append(kinds, e.Kind)
 		}
 	}
-	want := []report.EventKind{report.StartEvent, report.DoneEvent}
-	// Require the step to start and settle as done
+	want := []report.EventKind{report.StartEvent, report.DoneEvent, report.OutcomeEvent}
+	// Require the step to start and settle as done, then the outcome
 	if !slices.Equal(kinds, want) {
 		t.Errorf("events = %v, want %v, output:\n%s", kinds, want, out.String())
 	}

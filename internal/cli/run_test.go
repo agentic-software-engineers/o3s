@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // aHome works inside a new home with an empty allowlist and an engine that stays idle.
@@ -111,17 +112,23 @@ func TestRunPassesTheDigestsOn(t *testing.T) {
 	}
 }
 
-// A failure also lands in the file the menu names, so the menu still shows it once the terminal it printed on is gone.
-func TestRunWritesItsErrorWhereTheMenuAsks(t *testing.T) {
+// A failure also lands as the outcome in the events file the menu names, so the menu still shows it once the terminal
+// it printed on is gone.
+func TestRunWritesItsOutcomeWhereTheMenuAsks(t *testing.T) {
 	aHome(t)
-	file := filepath.Join(t.TempDir(), "error")
-	t.Setenv("O3S_ERROR_FILE", file)
+	file := filepath.Join(t.TempDir(), "events")
+	// Stop where the menu's file stays unmade
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv(report.EventsFileEnv, file)
 
 	status, _ := run(t, "firewall", "rm", fixture.AbsentName)
 
 	got, err := os.ReadFile(file)
-	// Require the failure's own line in the file
-	if status != 1 || err != nil || !strings.HasPrefix(string(got), "error: unknown host "+fixture.AbsentName) {
-		t.Errorf("Run() = %d, file %q (%v), want 1 and the error line", status, got, err)
+	o, ok := report.ReadOutcome(string(got))
+	// Require the failure as the outcome in the file
+	if status != 1 || err != nil || !ok || o.Result != report.Failed || !strings.HasPrefix(o.Summary, "unknown host "+fixture.AbsentName) {
+		t.Errorf("Run() = %d, file %q (%v), want 1 and the failure", status, got, err)
 	}
 }

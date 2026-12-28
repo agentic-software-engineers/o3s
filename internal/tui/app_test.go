@@ -23,6 +23,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // appOn is the app on the configuration, reading its home within the test's context.
@@ -244,11 +245,11 @@ func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 	m, _ := anApp(t, nil)
 	process, _ := m.cfg.Runner.(Process)
 	process.Exec = func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
-		// Write the reason where the command is told to, as o3s does
+		// Write the outcome where the command is told to, as o3s does
 		for _, kv := range cmd.Env {
 			// Write into the file the menu named
-			if file, ok := strings.CutPrefix(kv, "O3S_ERROR_FILE="); ok {
-				_ = os.WriteFile(file, []byte("error: the cage needs AppArmor\n"), 0o600)
+			if file, ok := strings.CutPrefix(kv, report.EventsFileEnv+"="); ok {
+				_ = os.WriteFile(file, []byte(`{"report":"outcome","text":"the cage needs AppArmor","result":"failed"}`+"\n"), 0o600)
 			}
 		}
 		return func() tea.Msg { return fn(errors.New("exit status 1")) }

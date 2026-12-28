@@ -227,7 +227,7 @@ func TestAnEventReadsBack(t *testing.T) {
 // Off a live terminal, the lines name every step once as it settles, and nothing while it runs.
 func TestLinesNameEachStepOnceItSettles(t *testing.T) {
 	var out bytes.Buffer
-	r := report.Lines(&out, false)
+	r := report.Lines(&out, &out, false)
 	r.Start(fixture.StepKey, fixture.StepTitle).Done()
 	r.Start(fixture.OtherStepKey, fixture.OtherStepTitle).Fail(errors.New(fixture.Refusal))
 
@@ -244,7 +244,7 @@ func TestLinesNameEachStepOnceItSettles(t *testing.T) {
 // shows above the running step.
 func TestLiveLinesKeepASettledStepWhole(t *testing.T) {
 	var out syncBuffer
-	r := report.Lines(&out, true)
+	r := report.Lines(&out, &out, true)
 	s := r.Start(fixture.StepKey, fixture.StepTitle)
 	time.Sleep(3 * 100 * time.Millisecond)
 	_, _ = io.WriteString(r.Above(&out), fixture.Message+"\n")
@@ -265,7 +265,7 @@ func TestLiveLinesKeepASettledStepWhole(t *testing.T) {
 // A line written above the running step in pieces stays whole while the spinner turns between them.
 func TestLiveLinesKeepALineWrittenInPiecesWhole(t *testing.T) {
 	var out syncBuffer
-	r := report.Lines(&out, true)
+	r := report.Lines(&out, &out, true)
 	s := r.Start(fixture.StepKey, fixture.StepTitle)
 	above := r.Above(&out)
 	_, _ = io.WriteString(above, fixture.Message[:3])
@@ -315,4 +315,56 @@ func (b *syncBuffer) Bytes() []byte {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return slices.Clone(b.buf.Bytes())
+}
+
+// A command names how it ended once at its end: the first ending stands, and the step still running settles before it.
+func TestACommandNamesHowItEndedOnce(t *testing.T) {
+	r, events := recorded()
+	r.Start(fixture.StepKey, fixture.StepTitle)
+
+	r.Changed(fixture.Message)
+	r.Current(fixture.OtherStepTitle)
+	r.Finish()
+
+	got, ok := r.Outcome()
+	// Require the step settled, then the one ending
+	if want := []report.EventKind{report.StartEvent, report.DoneEvent, report.OutcomeEvent}; !slices.Equal(kinds(*events), want) {
+		t.Errorf("events = %v, want %v", kinds(*events), want)
+	}
+	// Require the first ending
+	if !ok || got != (report.Outcome{Result: report.Changed, Summary: fixture.Message}) {
+		t.Errorf("Outcome() = %+v, %v, want the change", got, ok)
+	}
+}
+
+// A failure fails the step still running and ends the command with its cause, over a change it named before.
+func TestAFailureEndsTheCommandWithItsCause(t *testing.T) {
+	r, events := recorded()
+	r.Start(fixture.StepKey, fixture.StepTitle)
+
+	r.Changed(fixture.StepTitle)
+	r.Failed(errors.New(fixture.Message))
+	r.Finish()
+
+	b := board(*events)
+	got, _ := b.Outcome()
+	// Require the step failed and the outcome naming the cause
+	if !slices.Equal(states(b), []status.Word{status.Failed}) || got != (report.Outcome{Result: report.Failed, Summary: fixture.Message}) {
+		t.Errorf("states = %v, outcome = %+v, want the step failed and the cause", states(b), got)
+	}
+}
+
+// Lines write the summary of a command that changed something on its output, apart from the steps.
+func TestLinesWriteTheSummaryOnTheOutput(t *testing.T) {
+	var out, steps bytes.Buffer
+	r := report.Lines(&out, &steps, false)
+	r.Start(fixture.StepKey, fixture.StepTitle)
+
+	r.Changed(fixture.Message)
+	r.Finish()
+
+	// Require the summary on the output and the step on its own
+	if out.String() != fixture.Message+"\n" || steps.String() != "✓ "+fixture.StepTitle+"\n" {
+		t.Errorf("output = %q, steps = %q", out.String(), steps.String())
+	}
 }
