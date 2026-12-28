@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // sum is the checksum of a text, as a pin names it.
@@ -132,5 +133,26 @@ func TestChecksumOfTurnsAwayAListWithoutTheFile(t *testing.T) {
 	// Require a failure
 	if err == nil {
 		t.Error("ChecksumOf() = nil, want a failure for a list without the file")
+	}
+}
+
+// A download moves the step that runs on by its bytes, towards the size the server names.
+func TestFileMovesTheRunningStepOnByItsBytes(t *testing.T) {
+	url := serving(t, fixture.Message)
+	var events []report.Event
+	r := report.New(func(e report.Event) { events = append(events, e) }, func() {})
+	r.Start(fixture.StepKey, fixture.StepTitle)
+
+	err := fetch.File(report.WithReporter(t.Context(), r), url, sum(fixture.Message), filepath.Join(t.TempDir(), fixture.Feature))
+
+	var b report.Board
+	// Take every event onto a board
+	for _, e := range events {
+		b = b.Apply(e)
+	}
+	row := b.Rows()[0]
+	// Require the size and every byte counted
+	if err != nil || row.Total != int64(len(fixture.Message)) || row.Count != row.Total || row.Unit != report.Bytes {
+		t.Errorf("File() = %v, row = %+v, want %d bytes of %d", err, row, len(fixture.Message), len(fixture.Message))
 	}
 }

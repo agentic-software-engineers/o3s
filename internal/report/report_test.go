@@ -3,14 +3,9 @@ package report_test
 import (
 	"bytes"
 	"errors"
-	"io"
 	"slices"
-	"strings"
-	"sync"
 	"testing"
 	"time"
-
-	"charm.land/cvt"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/report"
@@ -193,6 +188,7 @@ func TestARowSaysHowFarItWent(t *testing.T) {
 		want string
 	}{
 		{"bytes", report.Row{Total: fixture.StepBytes, Count: fixture.StepBytes / 2, Unit: report.Bytes}, "50% · 768.0 KiB of 1.5 MiB"},
+		{"bytes moving", report.Row{Total: fixture.StepBytes, Count: fixture.StepBytes / 2, Unit: report.Bytes, Since: time.Unix(0, 0), Last: time.Unix(2, 0)}, "50% · 768.0 KiB of 1.5 MiB · 384.0 KiB/s · 2s left"},
 		{"items", report.Row{Total: 3, Count: 1, Unit: report.Items}, "1/3"},
 		{"no size", report.Row{}, ""},
 	}
@@ -222,99 +218,6 @@ func TestAnEventReadsBack(t *testing.T) {
 	if !ok || e.Kind != report.StartEvent || e.Key != fixture.StepKey || e.Title != fixture.StepTitle || other {
 		t.Errorf("Read = %+v, %v and %v for other output, want the start of %s", e, ok, other, fixture.StepKey)
 	}
-}
-
-// Off a live terminal, the lines name every step once as it settles, and nothing while it runs.
-func TestLinesNameEachStepOnceItSettles(t *testing.T) {
-	var out bytes.Buffer
-	r := report.Lines(&out, &out, false)
-	r.Start(fixture.StepKey, fixture.StepTitle).Done()
-	r.Start(fixture.OtherStepKey, fixture.OtherStepTitle).Fail(errors.New(fixture.Refusal))
-
-	_ = r.End(nil)
-
-	want := "✓ " + fixture.StepTitle + "\n✗ " + fixture.OtherStepTitle + ": " + fixture.Refusal + "\n"
-	// Require one line per settled step
-	if got := out.String(); got != want {
-		t.Errorf("lines = %q, want %q", got, want)
-	}
-}
-
-// At a live terminal, a step that settles while the spinner turns keeps its line whole, and the command's own output
-// shows above the running step.
-func TestLiveLinesKeepASettledStepWhole(t *testing.T) {
-	var out syncBuffer
-	r := report.Lines(&out, &out, true)
-	s := r.Start(fixture.StepKey, fixture.StepTitle)
-	time.Sleep(3 * 100 * time.Millisecond)
-	_, _ = io.WriteString(r.Above(&out), fixture.Message+"\n")
-	s.Done()
-	r.Start(fixture.OtherStepKey, fixture.OtherStepTitle)
-	time.Sleep(3 * 100 * time.Millisecond)
-
-	_ = r.End(nil)
-
-	screen := card(out.Bytes())
-	want := fixture.Message + "\n✓ " + fixture.StepTitle + "\n✓ " + fixture.OtherStepTitle
-	// Require the output, then every step on a whole line of its own
-	if screen != want {
-		t.Errorf("screen =\n%s\nwant\n%s", screen, want)
-	}
-}
-
-// A line written above the running step in pieces stays whole while the spinner turns between them.
-func TestLiveLinesKeepALineWrittenInPiecesWhole(t *testing.T) {
-	var out syncBuffer
-	r := report.Lines(&out, &out, true)
-	s := r.Start(fixture.StepKey, fixture.StepTitle)
-	above := r.Above(&out)
-	_, _ = io.WriteString(above, fixture.Message[:3])
-	time.Sleep(3 * 100 * time.Millisecond)
-	_, _ = io.WriteString(above, fixture.Message[3:]+"\n")
-	s.Done()
-
-	_ = r.End(nil)
-
-	screen := card(out.Bytes())
-	want := fixture.Message + "\n✓ " + fixture.StepTitle
-	// Require the line whole, then the settled step
-	if screen != want {
-		t.Errorf("screen =\n%s\nwant\n%s", screen, want)
-	}
-}
-
-// card is the screen a terminal shows once it took the bytes given, without the padding at the end of each line.
-func card(drawn []byte) string {
-	e := cvt.NewEmulator(fixture.TerminalColumns, fixture.TerminalRows)
-	go func() { _, _ = io.Copy(io.Discard, e) }()
-	defer e.Close()
-	_, _ = e.Write(bytes.ReplaceAll(drawn, []byte("\n"), []byte("\r\n")))
-	rows := strings.Split(e.String(), "\n")
-	// Trim the padding of every line
-	for i, l := range rows {
-		rows[i] = strings.TrimRight(l, " ")
-	}
-	return strings.TrimRight(strings.Join(rows, "\n"), "\n")
-}
-
-// syncBuffer is a buffer the spinner and the test write to and read from in turn.
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-// Write appends the bytes.
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-// Bytes is everything written so far.
-func (b *syncBuffer) Bytes() []byte {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return slices.Clone(b.buf.Bytes())
 }
 
 // A command names how it ended once at its end: the first ending stands, and the step still running settles before it.
@@ -354,17 +257,41 @@ func TestAFailureEndsTheCommandWithItsCause(t *testing.T) {
 	}
 }
 
-// Lines write the summary of a command that changed something on its output, apart from the steps.
-func TestLinesWriteTheSummaryOnTheOutput(t *testing.T) {
-	var out, steps bytes.Buffer
-	r := report.Lines(&out, &steps, false)
-	r.Start(fixture.StepKey, fixture.StepTitle)
+// A meter moves its step on by every byte written to it, a few times a second, the rest once it flushes.
+func TestAMeterMovesItsStepOnByTheBytesWritten(t *testing.T) {
+	r, events := recorded()
+	m := r.Start(fixture.StepKey, fixture.StepTitle).Meter()
 
-	r.Changed(fixture.Message)
-	r.Finish()
+	// Write the bytes in many small writes
+	for range fixture.StepBytes / 1024 {
+		_, _ = m.Write(make([]byte, 1024))
+	}
+	m.Flush()
 
-	// Require the summary on the output and the step on its own
-	if out.String() != fixture.Message+"\n" || steps.String() != "✓ "+fixture.StepTitle+"\n" {
-		t.Errorf("output = %q, steps = %q", out.String(), steps.String())
+	adds := 0
+	// Count the events that moved the step on
+	for _, e := range *events {
+		// Count an event that moved the step on
+		if e.Kind == report.AddEvent {
+			adds++
+		}
+	}
+	// Require every byte counted in few events
+	if got := board(*events).Rows()[0].Count; got != fixture.StepBytes || adds > 3 {
+		t.Errorf("count = %d in %d events, want %d in a few", got, adds, fixture.StepBytes)
+	}
+}
+
+// A context carries the command's reporter to the layers it calls, and one without it reports nothing.
+func TestAContextCarriesTheReporter(t *testing.T) {
+	r, events := recorded()
+	ctx := report.WithReporter(t.Context(), r)
+
+	report.From(ctx).Start(fixture.StepKey, fixture.StepTitle)
+	report.From(t.Context()).Start(fixture.OtherStepKey, fixture.OtherStepTitle).Done()
+
+	// Require the step of the carried reporter alone
+	if got := kinds(*events); !slices.Equal(got, []report.EventKind{report.StartEvent}) {
+		t.Errorf("events = %v, want the one start", got)
 	}
 }

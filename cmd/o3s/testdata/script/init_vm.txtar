@@ -16,7 +16,7 @@ exists $WORK/.local/state/o3s/homes/o3s/vm-ready
 # init names its steps: it makes the VM at the default share of this machine, starts it, hands it the home's files,
 # and has the o3s there ready the stack
 stderr '^✓ Write the home''s files$'
-stderr '^✓ Make the VM$'
+stderr '^✓ Start the VM$'
 stdout '^Starting the VM o3s$'
 stderr '^✓ Start the host process$'
 stderr '^✓ Ready the stack$'
@@ -40,11 +40,11 @@ stdout 'o3s --home dev cage ide'
 grep '^start o3s-dev$' $WORK/vm.log
 grep '^exec o3s-dev /home/ubuntu/\.local/bin/o3s --home dev init$' $WORK/vm.log
 
-# Asked for its steps as events, init plans each step of a home in its VM and starts each in turn, the start at boot
-# last
+# Asked for its steps as events, init plans each step of a home in its VM, those of making the VM its driver's, and
+# starts each in turn, the start at boot last
 exec o3s init --yes --name stepped --events --start-at-boot
-stdout '^\{"report":"plan","steps":\[\{"key":"files".*\{"key":"vm".*\{"key":"host".*\{"key":"stack".*\{"key":"boot"'
-stdout '(?s)"start","key":"files".*"start","key":"vm".*"start","key":"host".*"start","key":"stack".*"start","key":"boot"'
+stdout '^\{"report":"plan","steps":\[\{"key":"files".*\{"key":"image".*\{"key":"unpack".*\{"key":"vm".*\{"key":"start".*\{"key":"host".*\{"key":"stack".*\{"key":"boot"'
+stdout '(?s)"start","key":"files".*"start","key":"start".*"start","key":"host".*"start","key":"stack".*"start","key":"boot"'
 
 # A machine that lacks what runs the VM stops before anything is written or downloads
 cp $WORK/token $WORK/no-engine
