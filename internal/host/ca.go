@@ -93,6 +93,25 @@ func CA(dir string) (bool, error) {
 	return made, nil
 }
 
+// ShareCert hands the CA's public cert from the CA's folder to a folder that holds that cert alone, where the CA holds
+// one, so a reader of that folder meets the cert apart from the CA's key.
+func ShareCert(from, to string) error {
+	cert, err := os.ReadFile(CertFile(from))
+	// Leave the folder as it is where the machine holds no CA yet
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	// Hand back a cert that fails to read
+	if err != nil {
+		return err
+	}
+	// Hand back a folder that fails to appear
+	if err := os.MkdirAll(to, 0o755); err != nil { //nolint:gosec // the folder holds the public cert alone, which every reader may read
+		return err
+	}
+	return atomicfile.Write(CertFile(to), cert, 0o644)
+}
+
 // newCA makes a self-signed root that signs leaf certs alone, as PEM blocks of its key and cert.
 func newCA() ([]byte, []byte, error) {
 	key, err := rsa.GenerateKey(rand.Reader, keyBits)

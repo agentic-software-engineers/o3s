@@ -193,7 +193,7 @@ func Images(dir string) ([]ImageChange, error) {
 func tagOf(compose []byte, image string) string {
 	// Look at every line for the image
 	for line := range strings.Lines(string(compose)) {
-		_, rest, ok := strings.Cut(line, "image: "+image+":")
+		_, rest, ok := strings.Cut(line, ": "+image+":")
 		// Take the tag up to the digest or the end of the line
 		if ok {
 			tag, _, _ := strings.Cut(strings.TrimSpace(rest), "@")

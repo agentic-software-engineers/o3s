@@ -477,6 +477,10 @@ func stage(cmd *cobra.Command, r homes.Record) error {
 			warn(cmd.ErrOrStderr(), "the home %s in %s runs on this machine too, and o3s runs one home per machine for now", other.Name, other.Path)
 		}
 	}
+	// Hand the proxy's cert alone to the folder the build of the cage's image takes it from
+	if err := host.ShareCert(paths.Proxy(), paths.ProxyCert()); err != nil {
+		return err
+	}
 	digest, err := host.Env(r, cage)
 	// Hand back values compose reads that stay unwritten
 	if err != nil {

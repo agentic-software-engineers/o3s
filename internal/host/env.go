@@ -54,7 +54,7 @@ func Env(r homes.Record, cage Cage) (string, error) {
 	var buf bytes.Buffer
 	buf.WriteString(header)
 	fmt.Fprintf(&buf, "O3S_STACK=%s\n", r.Stack())
-	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), cageSockets(r))
+	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_PROXY_CERT_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), paths.ProxyCert(), cageSockets(r))
 	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
 	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
 	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
