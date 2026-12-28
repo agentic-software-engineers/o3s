@@ -47,7 +47,7 @@ on:
       - main
     paths: *paths
   workflow_dispatch:
-  # build and boot the image on main once a day, apart from the Test workflow's nightly run, so their macOS boots
+  # build and boot the image on main once a day, apart from the check workflow's nightly run, so their macOS boots
   # take turns on the Intel runners
   schedule:
     - cron: '0 2 * * *'

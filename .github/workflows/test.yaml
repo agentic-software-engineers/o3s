@@ -1,4 +1,4 @@
-name: Test
+name: check
 on:
   # run the fast checks on every push to a pull request, and the long jobs and the suites its labels ask for once it is
   # ready for review
