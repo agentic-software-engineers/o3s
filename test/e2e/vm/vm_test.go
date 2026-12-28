@@ -294,6 +294,12 @@ func TestTheHomesVM(t *testing.T) {
 		if err != nil {
 			t.Errorf("devcontainer up with a feature that downloads through the proxy = %v\n%s\nwant the build to trust the proxy", err, out)
 		}
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
+			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" read-configuration --workspace-folder . --include-merged-configuration`)
+		// Require the merged config read through the base the build arg names, with the user the cage runs as
+		if err != nil || !regexp.MustCompile(`"mergedConfiguration":\{.*"remoteUser":"ubuntu"`).MatchString(out) {
+			t.Errorf("devcontainer read-configuration --include-merged-configuration = %v\n%s\nwant the merged config with remoteUser ubuntu", err, out)
+		}
 	})
 
 	t.Run("opens in VS Code over an SSH entry that reaches the VM", func(t *testing.T) {

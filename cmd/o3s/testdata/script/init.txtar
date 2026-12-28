@@ -34,6 +34,7 @@ grep '^O3S_STACK=o3s$' .devcontainer/.env
 grep '^O3S_STACK_DIGEST=[0-9a-f]{64}$' .devcontainer/.env
 grep '^[0-9a-f]{64}  cage/start\.sh$' .devcontainer/stack.sum
 grep '^O3S_PROXY_DIR='$WORK'/.local/state/o3s/proxy$' .devcontainer/.env
+grep '^O3S_PROXY_CERT_DIR='$WORK'/.local/state/o3s/proxy-cert$' .devcontainer/.env
 grep '^O3S_SOCKETS=' .devcontainer/.env
 ! grep '^O3S_SECRETS_DIR=' .devcontainer/.env
 ! exists $WORK/.local/state/o3s/proxy
@@ -56,9 +57,10 @@ exec o3s host serve &
 hostanswers
 exists $WORK/.local/state/o3s/proxy/ca.crt
 exec o3s host stop
-# and hands it to the trust feature, which the next start's digest takes in
-cmp .devcontainer/o3s-trust/ca.crt $WORK/.local/state/o3s/proxy/ca.crt
+# and the next start hands its cert alone to the folder the cage's image builds from
 exec o3s init --guest
+cmp $WORK/.local/state/o3s/proxy-cert/ca.crt $WORK/.local/state/o3s/proxy/ca.crt
+! exists $WORK/.local/state/o3s/proxy-cert/ca.pem
 
 # Every start prepares the host again and keeps the home and its CA as they are
 cp $WORK/.local/state/o3s/proxy/ca.pem $WORK/ca.pem
