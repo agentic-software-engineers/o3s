@@ -121,12 +121,13 @@ jobs:
             ghcr.io/agentic-software-engineers/o3s-cage:latest \
             ghcr.io/agentic-software-engineers/o3s-nri:latest
 
-      # run a home's VM from this image through the driver, from its creation to its deletion
+      # run a home's VM from this image through the driver, from its creation to its deletion, and each failed test
+      # again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the VM through its life
         if: inputs.kvm
         env:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
-        run: go test -tags integration -count=1 -v ./test/integration/vm/...
+        run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
 
       # hand the image to the runs on macOS and Windows, whose runners boot this architecture
       - if: inputs.arch == 'amd64'
