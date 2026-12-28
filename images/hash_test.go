@@ -66,7 +66,7 @@ func hashOf(t *testing.T, root, name, arch string) string {
 		in, err = aVM.inputs(root, arch)
 		// Hash the VM whose inputs list
 		if err == nil {
-			sum, err = in.digest(root)
+			sum, err = in.digest(root, version)
 		}
 	} else {
 		sum, err = Hash(root, name, arch)
@@ -90,6 +90,35 @@ func change(t *testing.T, root, name string) {
 	// Stop when the file stays unchanged
 	if err := os.WriteFile(path, append(data, "// changed\n"...), 0o600); err != nil { //nolint:gosec // the test writes into the module it made
 		t.Fatalf("Setup: write %s = %v", path, err)
+	}
+}
+
+// A new version makes a new hash for every image, so a bump rebuilds them all.
+func TestANewVersionChangesEveryHash(t *testing.T) {
+	root := aModule(t)
+	images := []struct {
+		name string
+		list func() (inputs, error)
+	}{
+		{"plain", func() (inputs, error) { return imageInputs(root, "plain", arch) }},
+		{"tool", func() (inputs, error) { return imageInputs(root, "tool", arch) }},
+		{aVM.name, func() (inputs, error) { return aVM.inputs(root, arch) }},
+	}
+
+	// Hash each image at the version and at the next one
+	for _, image := range images {
+		in, err := image.list()
+		// Stop when the image's inputs stay unlisted
+		if err != nil {
+			t.Fatalf("Setup: list %s = %v", image.name, err)
+		}
+		before, errBefore := in.digest(root, version)
+		after, errAfter := in.digest(root, version+".next")
+
+		// Report a hash the version leaves the same
+		if errBefore != nil || errAfter != nil || after == before {
+			t.Errorf("%s hash at a new version = %s, %v, want other than %s, %v", image.name, after, errAfter, before, errBefore)
+		}
 	}
 }
 
