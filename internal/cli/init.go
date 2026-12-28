@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
+	"github.com/agentic-software-engineers/o3s/internal/ide"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
@@ -542,13 +543,19 @@ func waiting(errOut io.Writer, dir string) {
 	}
 }
 
-// nextSteps points a new home at the commands that fill it and the one that opens its cage.
+// nextSteps points a new home at the commands that fill it and the one that opens its cage: VS Code where it reaches
+// the cage from here, and a shell for a home in its VM that VS Code leaves out.
 func nextSteps(out io.Writer, r homes.Record) {
 	fmt.Fprintf(out, "\nNext steps:\n")
 	w := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
 	fmt.Fprintf(w, "  %s\tallow a host\n", homeCommand(r, "firewall add <host> --port 443"))
 	fmt.Fprintf(w, "  echo \"$TOKEN\" | %s\tstore a secret\n", homeCommand(r, "secret add <name>"))
-	fmt.Fprintf(w, "  %s\topen it in the cage\n", homeCommand(r, "cage ide"))
+	open, note := "cage ide", "open it in the cage"
+	// Point a home in its VM that VS Code leaves out at the shell in its cage
+	if r.Driven() && !ide.OpensVM(ide.Detect()) {
+		open, note = "cage shell", "open a shell in the cage"
+	}
+	fmt.Fprintf(w, "  %s\t%s\n", homeCommand(r, open), note)
 	_ = w.Flush()
 }
 

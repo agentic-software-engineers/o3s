@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/ide"
 	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 )
@@ -84,7 +85,7 @@ func (m machine) stop(cmd *cobra.Command) error {
 	return nil
 }
 
-// remove deletes the machine's VM with its disks, and the SSH entry o3s wrote for it.
+// remove deletes the machine's VM with its disks, and the SSH entry and the Docker context o3s made for it.
 func (m machine) remove(cmd *cobra.Command) error {
 	// Hand back a VM that stays, in the driver's words
 	if err := m.d.Delete(cmd.Context(), m.name); err != nil {
@@ -92,6 +93,10 @@ func (m machine) remove(cmd *cobra.Command) error {
 	}
 	// Hand back an SSH entry that outlives its VM
 	if err := sshconfig.RemoveHost(sshEntry(m.name)); err != nil {
+		return err
+	}
+	// Hand back a Docker context that outlives its VM
+	if err := ide.RemoveDockerContext(cmd.Context(), m.name); err != nil {
 		return err
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Deleted the VM %s\n", m.name)
