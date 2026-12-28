@@ -246,8 +246,6 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: vz
 
       # keep the VM's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
@@ -344,8 +342,6 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: hcs
 
   flaky:
     # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads

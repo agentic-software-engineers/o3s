@@ -197,6 +197,4 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: vm-image-${{ inputs.arch }}
 

@@ -2,18 +2,15 @@ name: flaky-tests
 description: >-
   Hand on the job's list of tests that passed only on a later attempt, from a push to main and the nightly run alone,
   for the run's flaky workflow to file as issues.
-inputs:
-  name:
-    description: the name that sets the job's list apart from the lists of the run's other jobs
-    required: true
 runs:
   using: composite
   steps:
-    # name the job's list after the job, so the lists of every job sit side by side once the report fetches them
+    # name the job's list after the job's check run, which sets it apart from every other job of the run, matrix and
+    # reusable workflow jobs among them, and leads the report to the job
     - if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule'
       shell: bash
       env:
-        NAME: ${{ inputs.name }}
+        NAME: ${{ job.check_run_id }}
       run: |
         # Hand on a list where the job found a flaky test
         if [ -f "${RUNNER_TEMP}/flaky-tests.jsonl" ]; then
@@ -25,7 +22,7 @@ runs:
     - if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: flaky-tests-${{ inputs.name }}
+        name: flaky-tests-${{ job.check_run_id }}
         path: ${{ runner.temp }}/flaky-tests
         if-no-files-found: ignore
         retention-days: 7

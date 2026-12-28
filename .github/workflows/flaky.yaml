@@ -8,26 +8,30 @@ jobs:
   list:
     # name one issue for each test that passed only on a later attempt, with the run and every job it was flaky in
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      actions: read
     outputs:
       issues: ${{ steps.issues.outputs.issues }}
     steps:
-      # fetch the lists of flaky tests the run's jobs handed on, each named after its job
+      # fetch the lists of flaky tests the run's jobs handed on, each named after its job's check run
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: flaky-tests-*
           path: ${{ runner.temp }}/flaky-tests
           merge-multiple: true
 
-      # group the lists by test, titled by the test's package within the module and its name
+      # group the lists by test, titled by the test's package within the module and its name, and link each job by name
       - id: issues
         env:
+          GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           shopt -s nullglob
           module="${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}/"
           issues="$(for list in "${RUNNER_TEMP}"/flaky-tests/*.jsonl; do
-            jq -c --arg job "$(basename "${list}" .jsonl)" '. + {job: $job}' "${list}"
+            id="$(basename "${list}" .jsonl)"
+            name="$(gh api "repos/${GITHUB_REPOSITORY}/actions/jobs/${id}" --jq .name)"
+            jq -c --arg job "[${name}](${RUN}/job/${id})" '. + {job: $job}' "${list}"
           done | jq -sc --arg module "${module}" --arg run "${RUN}" 'group_by(.package, .test) | map(
             (.[0].package | ltrimstr($module)) as $package | .[0].test as $test | {
               title: "\($package): \($test) is flaky",

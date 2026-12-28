@@ -708,8 +708,6 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: process-${{ matrix.runner }}
 
       # keep the logs of every failing test's home, which the suite gathers before it removes the stack
       - if: failure()
@@ -806,8 +804,6 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: cli-${{ matrix.setup }}
 
       # keep the screens the suite walked, as the user's terminal showed them
       - if: always()
@@ -884,8 +880,6 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: unix-${{ matrix.runner }}
 
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
@@ -942,8 +936,6 @@ jobs:
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
       - if: always()
         uses: $/.github/actions/flaky-tests
-        with:
-          name: hcs
 
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
