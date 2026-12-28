@@ -56,11 +56,10 @@ cd $WORK/o3s
 exec o3s host serve &
 hostanswers
 exists $WORK/.local/state/o3s/proxy/ca.crt
-exec o3s host stop
-# and the next start hands its cert alone to the folder the cage's image builds from
-exec o3s init --guest
+# and hands its cert alone to the folder the cage's image builds from
 cmp $WORK/.local/state/o3s/proxy-cert/ca.crt $WORK/.local/state/o3s/proxy/ca.crt
 ! exists $WORK/.local/state/o3s/proxy-cert/ca.pem
+exec o3s host stop
 
 # Every start prepares the host again and keeps the home and its CA as they are
 cp $WORK/.local/state/o3s/proxy/ca.pem $WORK/ca.pem
