@@ -28,6 +28,9 @@ import (
 // probeSecret is the name of the secret the suite binds to the registry the probe reaches.
 const probeSecret = "PROBE_TOKEN"
 
+// buildFeature is a feature whose install downloads its tool from github.com over TLS during the build.
+const buildFeature = "ghcr.io/agentic-software-engineers/devcontainer-features/age"
+
 // vscodeCommit is the VS Code release whose server the editor copies in, 1.150.0.
 const vscodeCommit = "c1c08d4bc39acf595a956a93846b9cd257d466af"
 
@@ -267,6 +270,29 @@ func TestTheHomesVM(t *testing.T) {
 			trust, err := inCage(`docker run --rm o3s-probe sh -c "echo ` + base64.StdEncoding.EncodeToString(script) +
 				` | base64 -d > /tmp/trust.sh && sh /tmp/trust.sh '` + stacktest.ProxyIssuer + `' https://ghcr.io/v2/"`)
 			t.Logf("what the nested client trusts (%v):\n%s", err, trust)
+		}
+	})
+
+	t.Run("builds a feature whose download the proxy opens for a secret", func(t *testing.T) {
+		out, err := stacktest.O3sInReading(t, dir, fixture.TokenValue+"\n", "secret", "add", probeSecret)
+		// Stop when the secret stays unstored on this machine
+		if err != nil {
+			t.Fatalf("Setup: store the probe's secret = %v\n%s", err, out)
+		}
+		// Stop when the feature, the secret on its download's host for the builds, or the push into the VM fails
+		for _, args := range [][]string{{"feature", "add", buildFeature}, {"firewall", "add", "github.com", "--build", "--port", "443", "--secret", probeSecret}, {"init"}} {
+			// Stop at the first step that fails
+			if out, err := stacktest.O3sIn(t, dir, args...); err != nil {
+				t.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
+			}
+		}
+
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
+			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container --log-format json`)
+
+		// Require the feature's TLS download through the proxy to trust the proxy's CA during the build
+		if err != nil {
+			t.Errorf("devcontainer up with a feature that downloads through the proxy = %v\n%s\nwant the build to trust the proxy", err, out)
 		}
 	})
 

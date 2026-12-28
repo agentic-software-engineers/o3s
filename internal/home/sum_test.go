@@ -3,7 +3,6 @@ package home_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -94,18 +94,18 @@ func TestStampMovesWithEveryFileThatShapesTheCage(t *testing.T) {
 // withTheHomesOwnKeys gives a home's config features, env and an install order of its own, the keys the home owns.
 func withTheHomesOwnKeys(t *testing.T, dir string) {
 	t.Helper()
-	config := filepath.Join(dir, ".devcontainer", "devcontainer.json")
-	data, err := os.ReadFile(config)
+	c, err := devcontainer.Load(dir)
 	// Stop when the config fails to read
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	ref := fixture.Store + "/" + fixture.Feature
-	edited := strings.Replace(string(data), `"features": {}`, fmt.Sprintf(`"features": {%q: {}}`, ref+":"+fixture.Major), 1)
-	edited = strings.Replace(edited, "\n}", fmt.Sprintf(",\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"},\n    \"overrideFeatureInstallOrder\": [%q]\n}", ref), 1)
-	// Stop when the config stays unedited
-	if edited == string(data) || os.WriteFile(config, []byte(edited), 0o600) != nil { //nolint:gosec // the tests edit the stack of a home they made
-		t.Fatalf("Setup: the config of %s stays unedited", dir)
+	c.SetFeature(ref, ref+":"+fixture.Major, map[string]any{})
+	c.SetEnv("EXAMPLE_MODE", "strict")
+	c.SetInstallOrder([]string{ref})
+	// Stop when the config stays unwritten
+	if err := c.Save(dir); err != nil {
+		t.Fatalf("Setup: %v", err)
 	}
 }
 
@@ -151,7 +151,7 @@ func TestStampWritesTheSumsItHandsBack(t *testing.T) {
 		t.Errorf("Stamp() = %q, %v, want the sums the home holds %q", got, err, data)
 	}
 	// Require every line in sha256sum's form
-	if !regexp.MustCompile(`^([0-9a-f]{64}  [a-z/.-]+\n)+$`).Match(data) {
+	if !regexp.MustCompile(`^([0-9a-f]{64}  [a-z0-9/.-]+\n)+$`).Match(data) {
 		t.Errorf("%s =\n%s\nwant sha256sum's lines", home.SumFile, data)
 	}
 }
@@ -207,5 +207,28 @@ func TestComposeLabelsTheCageWithItsStack(t *testing.T) {
 	// Require the label filled from the value a start writes
 	if want := "      " + home.StackLabel + ": ${O3S_STACK_DIGEST}\n"; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("compose.yaml = %v, lacks %q", err, want)
+	}
+}
+
+// The proxy's CA the trust feature installs moves the sums, so a cage made under another CA reads as made from another
+// stack.
+func TestStampMovesWithTheProxyCA(t *testing.T) {
+	dir := anInitializedHome(t)
+	before := sumsOf(t, dir)
+	cert := filepath.Join(t.TempDir(), "ca.crt")
+	// Stop when the certificate stays unwritten
+	if err := os.WriteFile(cert, []byte(fixture.Message), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the certificate fails to reach the trust feature
+	if err := home.TrustCA(dir, cert); err != nil {
+		t.Fatalf("Setup: TrustCA() = %v", err)
+	}
+
+	after := sumsOf(t, dir)
+
+	// Require the sums to move with the certificate
+	if after == before || !strings.Contains(after, home.TrustCert) {
+		t.Errorf("Stamp() = %q after the CA arrived, want the sums of %s beside %q", after, home.TrustCert, before)
 	}
 }

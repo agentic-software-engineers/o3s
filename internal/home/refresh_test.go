@@ -4,11 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 )
@@ -74,7 +77,7 @@ func TestRefreshBringsBackEditedAndLostFiles(t *testing.T) {
 	}
 }
 
-// The config takes the binary's keys and keeps the home's features, env and install order, comments and all.
+// A refresh keeps the home's features, env and order, and brings the trust feature in first where the home lacks it.
 func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 	dir := anInitializedHome(t)
 	config := filepath.Join(dir, ".devcontainer", "devcontainer.json")
@@ -83,11 +86,12 @@ func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	features := fmt.Sprintf("{\n        // The tool\n        %q: {}\n    }", fixture.Store+"/"+fixture.Feature+":"+fixture.Major)
-	edited := strings.Replace(string(data), `"features": {}`, `"features": `+features, 1)
+	tool := fixture.Store + "/" + fixture.Feature
+	features := fmt.Sprintf("{\n        // The tool\n        %q: {}\n    }", tool+":"+fixture.Major)
+	edited := regexp.MustCompile(`"features": \{(?:[^{}]|\{[^{}]*\})*\}`).ReplaceAllLiteralString(string(data), `"features": `+features)
+	edited = regexp.MustCompile(`"overrideFeatureInstallOrder": \[[^\]]*\]`).ReplaceAllLiteralString(edited, fmt.Sprintf("\"overrideFeatureInstallOrder\": [%q]", tool))
 	edited = strings.Replace(edited, `"name": "o3s"`, `"name": "edited"`, 1)
-	order := fmt.Sprintf("\"overrideFeatureInstallOrder\": [%q]", fixture.Store+"/"+fixture.Feature)
-	edited = strings.Replace(edited, "\n}", ",\n    // The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"},\n    "+order+"\n}", 1)
+	edited = strings.Replace(edited, "\n}", ",\n    // The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"}\n}", 1)
 	// Stop when the edit fails
 	if err := os.WriteFile(config, []byte(edited), 0o600); err != nil { //nolint:gosec // the test writes inside its own temp home
 		t.Fatalf("Setup: %v", err)
@@ -108,13 +112,27 @@ func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() = %v", err)
 	}
-	text := string(written)
-	// Require the binary's name back, and the home's features, env and order as they were
-	for _, want := range []string{`"name": "o3s"`, `"features": ` + features, "// The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"}", order} {
-		// Report a part the config lacks
-		if !strings.Contains(text, want) {
-			t.Errorf("config lacks %q:\n%s", want, text)
-		}
+	c := readConfig(t, slices.Clone(written))
+	want := map[string]any{tool + ":" + fixture.Major: map[string]any{}, devcontainer.Trust: map[string]any{}}
+	// Require the binary's name back
+	if c["name"] != "o3s" {
+		t.Errorf("config name = %v, want o3s", c["name"])
+	}
+	// Require the home's features beside the trust feature
+	if diff := cmp.Diff(want, c["features"]); diff != "" {
+		t.Errorf("features (-want +got):\n%s", diff)
+	}
+	// Require the home's env as it was
+	if diff := cmp.Diff(map[string]any{"EXAMPLE_MODE": "strict"}, c["containerEnv"]); diff != "" {
+		t.Errorf("containerEnv (-want +got):\n%s", diff)
+	}
+	// Require the home's order behind the trust feature
+	if diff := cmp.Diff([]any{devcontainer.Trust, tool}, c["overrideFeatureInstallOrder"]); diff != "" {
+		t.Errorf("overrideFeatureInstallOrder (-want +got):\n%s", diff)
+	}
+	// Require the comment the home gave its env
+	if !strings.Contains(string(written), "// The env") {
+		t.Errorf("config lacks the home's comment:\n%s", written)
 	}
 }
 

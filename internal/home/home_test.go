@@ -14,6 +14,7 @@ import (
 	"github.com/tailscale/hujson"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -107,8 +108,9 @@ func TestInitWritesThePublishedSettingsSchema(t *testing.T) {
 	}
 }
 
-// A new home's config keeps the stack's settings and starts free of features.
-func TestInitStartsTheConfigWithoutFeatures(t *testing.T) {
+// A new home starts its config with the trust feature alone, first in the install order, and every other setting of
+// the stack.
+func TestInitStartsTheConfigWithTheTrustFeatureAlone(t *testing.T) {
 	dir := anInitializedHome(t)
 	source, _ := home.Files.ReadFile("stack/devcontainer.json")
 
@@ -119,8 +121,9 @@ func TestInitStartsTheConfigWithoutFeatures(t *testing.T) {
 		t.Fatalf("read the home's config: %v", err)
 	}
 	want, got := readConfig(t, source), readConfig(t, written)
-	want["features"] = map[string]any{}
-	// Require every setting of the stack with the features emptied
+	want["features"] = map[string]any{devcontainer.Trust: map[string]any{}}
+	want["overrideFeatureInstallOrder"] = []any{devcontainer.Trust}
+	// Require every setting of the stack with the trust feature as its one feature
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("home config (-want +got):\n%s", diff)
 	}

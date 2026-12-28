@@ -56,6 +56,9 @@ exec o3s host serve &
 hostanswers
 exists $WORK/.local/state/o3s/proxy/ca.crt
 exec o3s host stop
+# and hands it to the trust feature, which the next start's digest takes in
+cmp .devcontainer/o3s-trust/ca.crt $WORK/.local/state/o3s/proxy/ca.crt
+exec o3s init --guest
 
 # Every start prepares the host again and keeps the home and its CA as they are
 cp $WORK/.local/state/o3s/proxy/ca.pem $WORK/ca.pem
