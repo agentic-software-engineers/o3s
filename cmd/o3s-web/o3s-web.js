@@ -220,15 +220,20 @@ function pageStores() {
 	return globalThis.location ? new URL("/stores/", globalThis.location.href).href : "";
 }
 
+// tempFolder is the folder on the page's fs the build keeps its temp files in, the one Go names on Unix.
+const tempFolder = "/tmp";
+
 // run mounts the page's fs, starts the build from the response or the URL given with the home folder given, the menu
 // reading the feature stores from the snapshot at the address given, and hands back the API it offers once it is
 // ready.
 export async function run(fs, wasm, home = "/home/o3s", stores = pageStores()) {
-	// Make the home folder, and stop on a failure to make it
-	await new Promise((made, failed) => fs.mkdir(home, { recursive: true }, (err) => (err ? failed(err) : made())));
+	// Make the home folder and the temp folder, and stop on a failure to make either
+	for (const folder of [home, tempFolder]) {
+		await new Promise((made, failed) => fs.mkdir(folder, { recursive: true }, (err) => (err ? failed(err) : made())));
+	}
 	const { flush } = mount(fs, home);
 	const go = new globalThis.Go();
-	go.env = { HOME: home };
+	go.env = { HOME: home, TMPDIR: tempFolder };
 	// Point the menu at the snapshot of the feature stores, where there is one
 	if (stores) {
 		go.env.O3S_STORE_SNAPSHOT = String(stores);
