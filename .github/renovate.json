@@ -132,9 +132,11 @@
       "groupName": "go modules"
     },
     {
-      "description": "Images tracking a rolling tag do not need a digest pin.",
+      "description": "Images tracking a rolling tag do not need a digest pin, as the stack names each by latest and the binary turns that into its release's tag and digest.",
       "matchPackageNames": [
-        "ghcr.io/agentic-software-engineers/o3s-cage"
+        "ghcr.io/agentic-software-engineers/o3s-bridge",
+        "ghcr.io/agentic-software-engineers/o3s-cage",
+        "ghcr.io/agentic-software-engineers/o3s-nri"
       ],
       "pinDigests": false
     },
