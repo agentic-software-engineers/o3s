@@ -30,6 +30,9 @@ type Reporter struct {
 	emit    func(Event)
 	close   func()
 	running *Step
+	// outcome is how the command ended, once concluded marks it named.
+	outcome   Outcome
+	concluded bool
 	// above hands back a writer whose output shows above the steps, where the reporter draws them on a terminal.
 	above func(io.Writer) io.Writer
 	// hold runs a function with the steps off the screen, where the reporter draws them on a terminal.

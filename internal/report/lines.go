@@ -18,7 +18,9 @@ var symbols = map[status.Word]string{status.Done: "✓", status.Waiting: "!", st
 // lines draws a command's steps on its terminal: every step on a line of its own once it settles, which stays as it
 // is, and at a live terminal the running step on the line below, which the spinner turns on until it settles.
 type lines struct {
-	mu    sync.Mutex
+	mu sync.Mutex
+	// out takes the line that names how the command ended, and w the steps.
+	out   io.Writer
 	w     io.Writer
 	live  bool
 	board Board
@@ -30,13 +32,15 @@ type lines struct {
 	// partial marks a line written above the running step that has yet to end, which the running step's line waits for.
 	partial bool
 	stop    chan struct{}
+	once    sync.Once
 	ended   sync.WaitGroup
 }
 
 // Lines makes a reporter that draws the steps on w, with the running step turning beside the spinner where w is a live
-// terminal.
-func Lines(w io.Writer, live bool) *Reporter {
-	l := &lines{w: w, live: live, stop: make(chan struct{})}
+// terminal, and the line that names how the command changed something or found it current on out. A failure's line is
+// the caller's to draw, beside the help it points at.
+func Lines(out, w io.Writer, live bool) *Reporter {
+	l := &lines{out: out, w: w, live: live, stop: make(chan struct{})}
 	// Turn the spinner on a live terminal until the command ends
 	if live {
 		l.ended.Add(1)
@@ -53,20 +57,35 @@ func (l *lines) take(e Event) {
 	defer l.mu.Unlock()
 	before := l.board
 	l.board = l.board.Apply(e)
+	// Name how the command ended on a line of its own, a failure left to the caller
+	if e.Kind == OutcomeEvent {
+		l.clear()
+		// Write the summary of a command that changed something or found it current
+		if e.Result != Failed && e.Text != "" {
+			l.endLine()
+			fmt.Fprintln(l.out, e.Text)
+		}
+		return
+	}
 	// Draw the line of every step this event settled
 	for i, r := range l.board.rows {
 		// Draw a step that settled just now
 		if r.Settled() && (i >= len(before.rows) || !before.rows[i].Settled()) {
 			l.clear()
-			// End a line above that ran on, so the settled step's line starts on a line of its own
-			if l.partial {
-				fmt.Fprintln(l.w)
-				l.partial = false
-			}
+			l.endLine()
 			fmt.Fprintln(l.w, settledLine(r))
 		}
 	}
 	l.draw()
+}
+
+// endLine ends a line above that ran on, so the next line starts on a line of its own.
+func (l *lines) endLine() {
+	// End the line that ran on
+	if l.partial {
+		fmt.Fprintln(l.w)
+		l.partial = false
+	}
 }
 
 // settledLine is the line a settled step keeps: its symbol and title, with why it waits or failed and the command
@@ -153,7 +172,7 @@ func (l *lines) turn() {
 func (l *lines) close() {
 	// Stop the spinner of a live terminal
 	if l.live {
-		close(l.stop)
+		l.once.Do(func() { close(l.stop) })
 		l.ended.Wait()
 	}
 	l.mu.Lock()

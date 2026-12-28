@@ -42,11 +42,11 @@ func newCageLogs() *cobra.Command {
 			// Name the folder, which a caller reads the logs from, where the logs stay in it
 			if len(args) == 0 || args[0] != toStdout {
 				fmt.Fprintln(cmd.OutOrStdout(), dir)
-				return collectLogs(cmd, h, dir)
+				return shown(cmd, collectLogs(cmd, h, dir))
 			}
 			defer os.RemoveAll(dir)
 			err = collectLogs(cmd, h, dir)
-			return errors.Join(err, cagelogs.Archive(cmd.OutOrStdout(), dir))
+			return shown(cmd, errors.Join(err, cagelogs.Archive(cmd.OutOrStdout(), dir)))
 		},
 	}
 }

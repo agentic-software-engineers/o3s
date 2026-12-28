@@ -31,11 +31,12 @@ func newUpdate() *cobra.Command {
 				done, err := selfUpdate(cmd.Context(), cmd.InOrStdin(), out, cmd.ErrOrStderr(), yes, t.rest())
 				// Leave the home to the new binary, which carries the update on
 				if err != nil || done {
-					return err
+					return outcome(cmd, err)
 				}
 			}
-			// End an update that takes in the binary alone
+			// End an update that takes in the binary alone, which found it current
 			if !t.stack && len(t.features) == 0 && !t.all {
+				current(cmd, "")
 				return nil
 			}
 			dir, err := workingHome()
@@ -56,7 +57,7 @@ func newUpdate() *cobra.Command {
 			show(out, cmd.ErrOrStderr(), plan)
 			// Leave a home that already holds what the binary and its stores ship
 			if plan.Empty() {
-				fmt.Fprintln(out, "Up to date")
+				current(cmd, "Up to date")
 				return nil
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "update")
@@ -66,7 +67,7 @@ func newUpdate() *cobra.Command {
 			}
 			// Leave the home as it was when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the home as it was")
+				current(cmd, "Left the home as it was")
 				return nil
 			}
 			hosts, err := plan.Apply(dir)
@@ -76,8 +77,8 @@ func newUpdate() *cobra.Command {
 			}
 			// Restart the stack where the allowlist changed
 			if hosts {
-				// Hand back a stack that fails to restart
-				if err := restartStack(cmd); err != nil {
+				// Hand back a home that stays unknown
+				if err := noteEffect(cmd); err != nil {
 					return err
 				}
 			}
@@ -85,7 +86,7 @@ func newUpdate() *cobra.Command {
 			// Leave the rebuild to the user where the host lacks the devcontainer CLI
 			if !ok {
 				fmt.Fprintln(out, "Updated")
-				fmt.Fprintln(out, "Rebuild the cage to apply it")
+				changed(cmd, "Rebuild the cage to apply it")
 				return nil
 			}
 			fmt.Fprintln(out, "Updated, rebuilding the cage")
@@ -93,6 +94,7 @@ func newUpdate() *cobra.Command {
 			if err := rebuild.Run(cmd.Context(), cli, dir, out); err != nil {
 				return fmt.Errorf("updated the home, rebuild the cage to apply it: %w", err)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}

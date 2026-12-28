@@ -53,9 +53,20 @@ func bytesOf(n int64) string {
 	return fmt.Sprintf("%.1f %s", v, units[i])
 }
 
-// Board is where every step of a command stands, built from its events in the order they came.
+// Board is where every step of a command stands, built from its events in the order they came, and how the command
+// ended once it named that.
 type Board struct {
-	rows []Row
+	rows    []Row
+	outcome *Outcome
+}
+
+// Outcome is how the command ended, and whether it named that yet.
+func (b Board) Outcome() (Outcome, bool) {
+	// Report a command still under way
+	if b.outcome == nil {
+		return Outcome{}, false
+	}
+	return *b.outcome, true
 }
 
 // Rows are the board's steps in the order the command laid them out or started them.
@@ -76,6 +87,14 @@ func (b Board) Waiting() (Row, bool) {
 // Apply takes an event onto the board. A settled step stays as it settled, whatever comes after it.
 func (b Board) Apply(e Event) Board {
 	b.rows = slices.Clone(b.rows)
+	// Keep the first outcome the command names
+	if e.Kind == OutcomeEvent {
+		// Take the outcome where the board lacks one
+		if b.outcome == nil {
+			b.outcome = &Outcome{Result: e.Result, Summary: e.Text}
+		}
+		return b
+	}
 	// Lay out every planned step the board lacks, pending
 	if e.Kind == PlanEvent {
 		// Add each step the board lacks
@@ -123,8 +142,8 @@ func (r Row) apply(e Event) Row {
 		r.State, r.Note = status.Done, ""
 	case FailEvent:
 		r.State, r.Why, r.Note = status.Failed, e.Text, ""
-	case PlanEvent:
-		// The board lays out a plan's rows itself
+	case PlanEvent, OutcomeEvent:
+		// The board lays out a plan's rows and keeps the outcome itself
 	}
 	return r
 }

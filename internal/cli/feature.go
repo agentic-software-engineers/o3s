@@ -115,17 +115,17 @@ func newFeatureAdd() *cobra.Command {
 			}
 			// Restart the stack where the allowlist changed
 			if hosts {
-				// Hand back a stack that fails to restart
-				if err := restartStack(cmd); err != nil {
+				// Hand back a home that stays unknown
+				if err := noteEffect(cmd); err != nil {
 					return err
 				}
 			}
 			// Name the rebuild that installs the feature, or the features
 			if len(setups) == 1 {
-				fmt.Fprintln(out, "Rebuild the cage to install it")
+				changed(cmd, "Rebuild the cage to install it")
 				return nil
 			}
-			fmt.Fprintln(out, "Rebuild the cage to install them")
+			changed(cmd, "Rebuild the cage to install them")
 			return nil
 		},
 	}
@@ -213,7 +213,7 @@ func newFeatureRm() *cobra.Command {
 			}
 			// Leave the home as it was when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the features as they were")
+				current(cmd, "Left the features as they were")
 				return nil
 			}
 			// Hand back an install order the remaining features break
@@ -232,6 +232,7 @@ func newFeatureRm() *cobra.Command {
 			if len(all.hosts) > 0 {
 				return restartStack(cmd)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}
@@ -273,7 +274,7 @@ func newFeatureConfigure() *cobra.Command {
 			out := cmd.OutOrStdout()
 			// Show the options and the values they hold where the command leaves them all unset
 			if len(options) == 0 {
-				return showOptions(out, s.Offered, had)
+				return shown(cmd, showOptions(out, s.Offered, had))
 			}
 			setups := []registry.Setup{s}
 			// Hand back an option outside the feature's own as given
@@ -294,7 +295,7 @@ func newFeatureConfigure() *cobra.Command {
 				}
 				say(out, fmt.Sprintf("  ~ %s %s -> %v", name, valueOrDefault(had, name, s.Offered), setups[0].Options[name]))
 			}
-			fmt.Fprintln(out, "Rebuild the cage to apply it")
+			changed(cmd, "Rebuild the cage to apply it")
 			return nil
 		},
 	}
@@ -337,7 +338,7 @@ func newFeatureOrder() *cobra.Command {
 			for i, pkg := range dc.InstallOrder() {
 				fmt.Fprintf(out, "%d. %s\n", i+1, pkg)
 			}
-			fmt.Fprintln(out, "Rebuild the cage to apply it")
+			changed(cmd, "Rebuild the cage to apply it")
 			return nil
 		},
 	}

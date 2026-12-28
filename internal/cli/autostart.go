@@ -66,7 +66,7 @@ func newAutostartDisable() *cobra.Command {
 			if err := rep.End(homes.Save(r)); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "The home %s starts with %s\n", r.Name, homeCommand(r, "cage start"))
+			changed(cmd, "The home %s starts with %s", r.Name, homeCommand(r, "cage start"))
 			return nil
 		},
 	}
@@ -95,11 +95,11 @@ func startAtBoot(cmd *cobra.Command, r homes.Record, s *report.Step) error {
 	if err := homes.Save(r); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "The home %s starts at boot\n", r.Name)
 	// Settle the step as waiting on the administrator's step where logind leaves the lingering to one
 	if step != "" {
 		s.Wait("the user's manager runs from login", step)
 	}
+	changed(cmd, "The home %s starts at boot", r.Name)
 	return nil
 }
 

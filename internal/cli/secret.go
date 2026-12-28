@@ -94,6 +94,7 @@ func newSecretAdd() *cobra.Command {
 			if !noBindHint && len(hostsNaming(name)) == 0 {
 				fmt.Fprintf(out, "Bind it to a host with: o3s firewall add <host> --secret %s\n", name)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}
@@ -139,7 +140,7 @@ func newSecretRm() *cobra.Command {
 			}
 			// Leave the secrets as they were when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the secrets as they were")
+				current(cmd, "Left the secrets as they were")
 				return nil
 			}
 			// Remove every value the command names
@@ -154,6 +155,7 @@ func newSecretRm() *cobra.Command {
 			for _, name := range args {
 				fmt.Fprintf(out, "Removed %s\n", name)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}

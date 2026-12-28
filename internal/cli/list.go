@@ -37,7 +37,7 @@ func newList() *cobra.Command {
 				}
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Name, isolation, r.Path, state)
 			}
-			return w.Flush()
+			return shown(cmd, w.Flush())
 		},
 	}
 }

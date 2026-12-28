@@ -222,7 +222,7 @@ func newKeyRm() *cobra.Command {
 			}
 			// Leave the keys as they were when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the keys as they were")
+				current(cmd, "Left the keys as they were")
 				return nil
 			}
 			err = change(cmd, config.Load, func(c *config.Config) error {
@@ -281,7 +281,7 @@ func newKeyOpen() *cobra.Command {
 				return err
 			}
 			now := time.Now()
-			fmt.Fprintf(cmd.OutOrStdout(), "Opened %s toward %s until %s\n", args[0], host+ns, config.ClosesAt(config.EndTime(open.Until), now))
+			changed(cmd, "Opened %s toward %s until %s", args[0], host+ns, config.ClosesAt(config.EndTime(open.Until), now))
 			return nil
 		},
 	}

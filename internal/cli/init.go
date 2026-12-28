@@ -58,7 +58,7 @@ func newInit() *cobra.Command {
 			// open, the name the user gives offered first
 			if asks {
 				homeName = cmp.Or(name, homeName)
-				return openMenu(cmd.Context(), nil, []string{"init"})
+				return shown(cmd, openMenu(cmd.Context(), nil, []string{"init"}))
 			}
 			// Give a new home on this machine its folder in the user's home folder, named as its stack
 			if isNew && (guest || skipVM) {
@@ -79,10 +79,10 @@ func newInit() *cobra.Command {
 			}
 			// Ready the stack of a home its host pushed into this VM, the host keeping what it owns
 			if r.Guest {
-				return stage(cmd, r)
+				return outcome(cmd, stage(cmd, r))
 			}
 			rep := reporter(cmd)
-			return rep.End(initHome(cmd, r, isNew && skipVM, skipAppArmor, atBoot, rep))
+			return outcome(cmd, rep.End(initHome(cmd, r, isNew && skipVM, skipAppArmor, atBoot, rep)))
 		},
 	}
 	c.Flags().BoolVar(&skipVM, "dangerously-skip-vm", false, "run the stack on this machine's kernel, without the home's VM")

@@ -21,9 +21,6 @@ type lineMsg struct {
 	redraw bool
 }
 
-// ErrorFileEnv names where the menu asks a command on the real terminal to leave the reason it failed.
-const ErrorFileEnv = "O3S_ERROR_FILE"
-
 // endMsg is the end of a running command, and how it ended.
 type endMsg struct {
 	err error
@@ -120,24 +117,30 @@ func (p Process) Capture(args []string, stdin string, out io.Writer) error {
 	return cmd.Run()
 }
 
-// Terminal runs the command's process on the real terminal and keeps the reason it gives for failing.
+// Terminal runs the command's process on the real terminal and keeps the reason it gives for failing, which it names
+// in the events it adds to a file of the menu's.
 func (p Process) Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd {
 	hand, cmd := p.Exec, p.Command(args)
 	// Hand the terminal over the program's own way where the caller leaves it open
 	if hand == nil {
 		hand = tea.ExecProcess
 	}
-	file, err := os.CreateTemp("", "o3s-error-*")
+	file, err := os.CreateTemp("", "o3s-events-*")
 	// Run the command as before where the handoff is out of reach
 	if err != nil {
 		return hand(inTerminal(cmd), func(err error) tea.Msg { return done(err, "") })
 	}
 	_ = file.Close()
-	cmd.Env = append(cmd.Environ(), ErrorFileEnv+"="+file.Name())
+	cmd.Env = append(cmd.Environ(), report.EventsFileEnv+"="+file.Name())
 	return hand(inTerminal(cmd), func(err error) tea.Msg {
 		data, _ := os.ReadFile(file.Name())
 		_ = os.Remove(file.Name())
-		return done(err, strings.TrimSpace(string(data)))
+		reason := ""
+		// Take the cause of a failure the command named in its events
+		if o, ok := report.ReadOutcome(string(data)); ok && o.Result == report.Failed {
+			reason = "error: " + o.Summary
+		}
+		return done(err, reason)
 	})
 }
 

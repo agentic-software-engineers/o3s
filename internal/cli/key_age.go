@@ -53,7 +53,7 @@ func addAgeKey(cmd *cobra.Command, b config.KeyBinding) error {
 	}
 	out := cmd.OutOrStdout()
 	fmt.Fprintf(out, "%s %s, an age key on this machine\n", verb, k.Name)
-	fmt.Fprintf(out, "Recipient: %s\n", k.Recipient)
+	changed(cmd, "Recipient: %s", k.Recipient)
 	return nil
 }
 

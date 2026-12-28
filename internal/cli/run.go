@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
@@ -28,11 +27,7 @@ type Streams struct {
 
 // Run executes a command line and returns 0, 2 for a usage error, the exit code of a command run in the VM, or 1 for any other failure.
 func Run(ctx context.Context, args []string, s Streams) int {
-	code, err := execute(ctx, args, s)
-	// Leave the error where the menu asks for it, which outlasts the terminal it printed on
-	if file := os.Getenv(tui.ErrorFileEnv); err != nil && file != "" {
-		_ = os.WriteFile(file, fmt.Appendf(nil, "error: %v\n", err), 0o600) //nolint:gosec // the menu names a file it made for this run alone
-	}
+	code, _ := execute(ctx, args, s)
 	return code
 }
 
@@ -71,6 +66,7 @@ func execute(ctx context.Context, args []string, s Streams) (int, error) {
 	root := newRoot(s)
 	root.SetArgs(append([]string{}, args...))
 	cmd, err := root.ExecuteContextC(ctx)
+	err = conclude(cmd, err)
 	// Report success
 	if err == nil {
 		return 0, nil

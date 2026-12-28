@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// EventKind is what an event tells about a step.
+// EventKind is what an event tells about a step, or about how the command ended.
 type EventKind string
 
 const (
@@ -26,6 +26,8 @@ const (
 	DoneEvent EventKind = "done"
 	// FailEvent settles a step as failed.
 	FailEvent EventKind = "fail"
+	// OutcomeEvent names how the command ended.
+	OutcomeEvent EventKind = "outcome"
 )
 
 // Event is one thing a command tells about its steps, written as one line of JSON where the menu reads it.
@@ -41,7 +43,13 @@ type Event struct {
 	Text string `json:"text,omitempty"`
 	// Next is the command line that takes a waiting step on.
 	Next string `json:"next,omitempty"`
+	// Result is how the command ended, on the event that names it, whose text is the line that says so.
+	Result Result `json:"result,omitempty"`
 }
+
+// EventsFileEnv names a file a command run on the menu's terminal adds its events to, beside what it draws there, so
+// the menu learns how the command ended once it hands the terminal back.
+const EventsFileEnv = "O3S_EVENTS_FILE"
 
 // EventsFlag asks a command to report its steps as events, one line of JSON each, for the menu that runs it.
 const EventsFlag = "--events"
@@ -53,6 +61,30 @@ const lead = `{"report":`
 func Events(w io.Writer) *Reporter {
 	enc := json.NewEncoder(w)
 	return New(func(e Event) { _ = enc.Encode(e) }, func() {})
+}
+
+// Tee hands back a reporter that reports as this one does, and writes every event as one line of JSON to w as well.
+func (r *Reporter) Tee(w io.Writer) *Reporter {
+	enc := json.NewEncoder(w)
+	t := New(func(e Event) {
+		r.emit(e)
+		_ = enc.Encode(e)
+	}, r.close)
+	t.above, t.hold = r.above, r.hold
+	return t
+}
+
+// ReadOutcome reads how a command ended from the events it wrote, one line of JSON each, and whether it named that.
+func ReadOutcome(events string) (Outcome, bool) {
+	var b Board
+	// Take every line that holds an event onto the board
+	for line := range strings.Lines(events) {
+		// Take a line that holds an event
+		if e, ok := Read(line); ok {
+			b = b.Apply(e)
+		}
+	}
+	return b.Outcome()
 }
 
 // Read reads the event a line holds, and reports whether it holds one.

@@ -114,7 +114,7 @@ func newFirewallAdd() *cobra.Command {
 				}
 				// Leave the allowlist as it was when the user declines
 				if !ok {
-					fmt.Fprintln(out, "Left the allowlist as it was")
+					current(cmd, "Left the allowlist as it was")
 					return nil
 				}
 			}
@@ -218,7 +218,7 @@ func newFirewallRm() *cobra.Command {
 			}
 			// Leave the allowlist as it was when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the allowlist as it was")
+				current(cmd, "Left the allowlist as it was")
 				return nil
 			}
 			return change(cmd, config.LoadToRemove, func(c *config.Config) error {
@@ -351,7 +351,7 @@ func newFirewallPrune() *cobra.Command {
 			names := dry.Prune(now)
 			// Say that the expired list is empty
 			if len(names) == 0 {
-				fmt.Fprintln(out, "No expired host")
+				current(cmd, "No expired host")
 				return nil
 			}
 			fmt.Fprintf(out, "Removes the expired entries %s from %s.\n", strings.Join(names, ", "), config.File)
@@ -362,7 +362,7 @@ func newFirewallPrune() *cobra.Command {
 			}
 			// Leave the allowlist as it was when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the allowlist as it was")
+				current(cmd, "Left the allowlist as it was")
 				return nil
 			}
 			return change(cmd, config.LoadToRemove, func(c *config.Config) error {
@@ -408,21 +408,41 @@ func change(cmd *cobra.Command, load func(string) (config.Config, error), apply 
 	return restartStack(cmd)
 }
 
-// restartStack names how a saved change to the command's home takes effect, now that the host process reads the
-// home's files as they change.
+// restartStack ends a command that saved a change to its home, naming how the change takes effect.
 func restartStack(cmd *cobra.Command) error {
-	r, err := currentHome()
+	line, err := takesEffect(cmd)
 	// Hand back a home that stays unknown
 	if err != nil {
 		return err
 	}
-	// Name how the change takes effect: at once where the host process runs, and once it starts otherwise
-	if hostState(cmd.Context(), r) == running {
-		fmt.Fprintln(cmd.OutOrStdout(), "The host process applies the change")
-		return nil
-	}
-	fmt.Fprintln(cmd.OutOrStdout(), "The host process picks the change up when it starts")
+	changed(cmd, "%s", line)
 	return nil
+}
+
+// noteEffect names how a saved change takes effect on the command's output, for a command that ends on another line.
+func noteEffect(cmd *cobra.Command) error {
+	line, err := takesEffect(cmd)
+	// Hand back a home that stays unknown
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(cmd.OutOrStdout(), line)
+	return nil
+}
+
+// takesEffect says how a saved change to the command's home takes effect, now that the host process reads the home's
+// files as they change: at once where the host process runs, and once it starts otherwise.
+func takesEffect(cmd *cobra.Command) (string, error) {
+	r, err := currentHome()
+	// Hand back a home that stays unknown
+	if err != nil {
+		return "", err
+	}
+	// Name the change applied at once where the host process runs
+	if hostState(cmd.Context(), r) == running {
+		return "The host process applies the change", nil
+	}
+	return "The host process picks the change up when it starts", nil
 }
 
 // edit applies a change to the home as the load reads it and saves it.

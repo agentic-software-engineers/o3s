@@ -317,12 +317,16 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.state = running
 		return m.runNext()
 	case lineMsg:
-		// Take an event the command reports onto its steps, and keep every other line for a failure to show
+		// Take an event the command reports onto its steps and its outcome, and keep every other line for a failure to show
 		if e, isEvent := report.Read(msg.text); isEvent {
 			// Move the steps of a command that shows them
 			if m.progress != nil {
 				p := m.progress.took(e)
 				m.progress = &p
+			}
+			// Show the summary of a command that changed something or found it current, as its output's last line
+			if e.Kind == report.OutcomeEvent && e.Result != report.Failed && e.Text != "" {
+				m.out.add(e.Text)
 			}
 			return m, m.stream.next()
 		}
