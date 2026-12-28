@@ -203,7 +203,7 @@ jobs:
           "${cli}" --home o3s firewall add github.com --build --port 443 --secret SMOKE_TOKEN
           "${cli}" --home o3s init
           "${cli}" --home o3s cage shell --vm -- sh -c \
-            'cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container'
+            "cd \"\$HOME/o3s\" && \"\$HOME/.local/share/o3s/devcontainers/bin/devcontainer\" up --workspace-folder . --remove-existing-container"
 
       # keep the home's logs of a failing run, whatever state its VM stands in
       - name: Collect the home's logs
