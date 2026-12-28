@@ -33,6 +33,7 @@ func aModule(t *testing.T) string {
 			"FROM scratch\nCOPY --from=build /out/tool /tool\n",
 		"images/plain/Dockerfile": "FROM ubuntu\nCOPY images/plain/script.sh /script.sh\n",
 		"images/plain/script.sh":  "echo ready\n",
+		"images/build.sh":         "docker build\n",
 		"vm/build.sh":             "echo build\n",
 		"vm/rootfs/etc/example":   "example\n",
 	}
@@ -127,6 +128,20 @@ func TestAnImageHashChangesWithItsDockerfile(t *testing.T) {
 	// Report a hash that stays the same
 	if after == before {
 		t.Errorf("Hash after a change to the Dockerfile = %s, want a new hash", after)
+	}
+}
+
+// An image's hash changes with the script that builds every image from its Dockerfile.
+func TestAnImageHashChangesWithTheScriptThatBuildsIt(t *testing.T) {
+	root := aModule(t)
+	before := hashOf(t, root, "plain", arch)
+
+	change(t, root, "images/build.sh")
+	after := hashOf(t, root, "plain", arch)
+
+	// Report a hash that stays the same
+	if after == before {
+		t.Errorf("Hash after a change to the build script = %s, want a new hash", after)
 	}
 }
 

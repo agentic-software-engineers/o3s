@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -194,6 +195,106 @@ func TestTheVMImageWorkflowRunsOnEverySourceOfItsImages(t *testing.T) {
 		if len(missing) > 0 {
 			slices.Sort(missing)
 			t.Errorf("%s %s paths filter misses %v, want an entry for each", workflow, event, slices.Compact(missing))
+		}
+	}
+}
+
+// The VM image workflow runs on every change to a file the VM's hash reads, on a pull request and on main.
+func TestTheVMImageWorkflowRunsOnEveryInputOfTheVM(t *testing.T) {
+	var inputs []string
+	// Take the VM's inputs on every architecture it ships for
+	for _, arch := range arches {
+		files, err := images.Inputs(root, "vm", arch)
+		// Stop when the VM's inputs stay unlisted
+		if err != nil {
+			t.Fatalf("Setup: Inputs(vm, %s) = %v", arch, err)
+		}
+		inputs = append(inputs, files...)
+	}
+
+	// Hold the filter of each event that starts the workflow
+	for _, event := range []string{"pull_request", "push"} {
+		paths := pathsFilter(t, event)
+		var missing []string
+		// Flag each input the filter leaves out
+		for _, file := range inputs {
+			// Name the input a change to which starts no run
+			if !covered(file, paths) {
+				missing = append(missing, file)
+			}
+		}
+
+		// Require every input in the filter, each named once
+		if len(missing) > 0 {
+			slices.Sort(missing)
+			t.Errorf("%s %s paths filter misses %v, want an entry for each", workflow, event, slices.Compact(missing))
+		}
+	}
+}
+
+// script matches each script under images/ a build step runs.
+var script = regexp.MustCompile(`images/[\w/.-]+\.sh`)
+
+// runScripts hands back every script under images/ the run steps of the named job of a workflow or action file run.
+func runScripts(t *testing.T, file, job string) []string {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	// Stop when the file stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", file, err)
+	}
+	type steps struct {
+		Steps []struct {
+			Run string `yaml:"run"`
+		} `yaml:"steps"`
+	}
+	var doc struct {
+		Jobs map[string]steps `yaml:"jobs"`
+		Runs steps            `yaml:"runs"`
+	}
+	// Stop when the file holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", file, err)
+	}
+	found := doc.Runs
+	// Read the named job's steps, where the file is a workflow
+	if job != "" {
+		found = doc.Jobs[job]
+	}
+	var scripts []string
+	// Take every script each step runs
+	for _, step := range found.Steps {
+		scripts = append(scripts, script.FindAllString(step.Run, -1)...)
+	}
+	// Require a script, so the check always holds one
+	if len(scripts) == 0 {
+		t.Fatalf("Setup: %s runs no script under images/", file)
+	}
+	return scripts
+}
+
+// Every image's hash covers each script its build runs, so a change to how an image builds makes a new hash.
+func TestEveryImageHashCoversTheScriptsItsBuildRuns(t *testing.T) {
+	builds := []struct{ image, file, job string }{
+		{"bridge", "../.github/actions/stack-images/action.yaml", ""},
+		{"cage", "../.github/actions/stack-images/action.yaml", ""},
+		{"nri", "../.github/actions/stack-images/action.yaml", ""},
+		{"vm", "../.github/workflows/vm-image-build.yaml", "image"},
+	}
+
+	// Hold each image's inputs to the scripts its build runs
+	for _, build := range builds {
+		inputs, err := images.Inputs(root, build.image, "amd64")
+		// Stop when the image's inputs stay unlisted
+		if err != nil {
+			t.Fatalf("Setup: Inputs(%s) = %v", build.image, err)
+		}
+		// Flag each script the hash leaves out
+		for _, s := range runScripts(t, build.file, build.job) {
+			// Report the script the image's hash misses
+			if !slices.Contains(inputs, s) {
+				t.Errorf("the %s image's hash leaves out %s, which %s runs", build.image, s, build.file)
+			}
 		}
 	}
 }
