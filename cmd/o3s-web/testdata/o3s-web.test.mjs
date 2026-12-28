@@ -97,6 +97,18 @@ test("a gzipped build compressed again in transit starts unpacked", async (t) =>
 	assert.ok(module instanceof WebAssembly.Module);
 });
 
+// A gzipped build its host serves with Content-Encoding: gzip, which fetch unpacks, starts as it arrives.
+test("a gzipped build its host serves unpacked starts as it arrives", async (t) => {
+	const url = await served(t, 200, gzipSync(emptyBuild), {
+		"Content-Encoding": "gzip",
+		"Content-Type": "application/wasm",
+	});
+
+	const { module } = await WebAssembly.instantiateStreaming(loadable(url), {});
+
+	assert.ok(module instanceof WebAssembly.Module);
+});
+
 // A build the server answers with an error status stops the start with that status.
 test("a build the server refuses stops the start with its status", async (t) => {
 	const url = await served(t, 404, "");

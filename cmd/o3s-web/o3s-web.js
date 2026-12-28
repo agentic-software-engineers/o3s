@@ -224,14 +224,14 @@ function pageStores() {
 const gzipMagic = [0x1f, 0x8b];
 
 // loadable hands back the build at the URL, or in the response given, as WebAssembly.instantiateStreaming takes it,
-// unpacking a gzipped build on its way in. It tells a gzipped build by its own first bytes, so a server that compresses
-// the build again in transit, which fetch undoes, leaves the build as it was published.
+// unpacking a gzipped build on its way in. It tells a gzipped build by its own first bytes, so a host that serves the
+// gzipped file with Content-Encoding: gzip, which fetch already unpacks, hands over a plain build that starts as it is.
 export async function loadable(wasm) {
 	// Fetch a build the page names by its URL, and take a response the page fetched itself as it is
 	const response = await (typeof wasm === "string" || wasm instanceof URL ? fetch(wasm) : wasm);
 	// Stop on a build the server refuses, naming its status
 	if (!response.ok) {
-		throw new Error(`o3s-web.wasm.gz failed to load with status ${response.status}`);
+		throw new Error(`${response.url || "the build"} failed to load with status ${response.status}`);
 	}
 	const reader = response.body.getReader();
 	let head = new Uint8Array(0);
