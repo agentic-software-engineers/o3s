@@ -1,4 +1,4 @@
-// o3s-web.js runs o3s-web.wasm in a page on the files the page keeps, such as a ZenFS fs over IndexedDB.
+// o3s-web.js runs o3s-web.wasm.gz in a page on the files the page keeps, such as a ZenFS fs over IndexedDB.
 //
 // Go's js build reads and writes files through a Node-style fs, process and path on globalThis, which it reads once as
 // it starts. mount puts them in place on the fs the page hands over, and run mounts them, starts the build and hands
@@ -220,6 +220,56 @@ function pageStores() {
 	return globalThis.location ? new URL("/stores/", globalThis.location.href).href : "";
 }
 
+// gzipMagic are the first bytes of every gzip stream, which tell a gzipped build from a plain one.
+const gzipMagic = [0x1f, 0x8b];
+
+// loadable hands back the build at the URL, or in the response given, as WebAssembly.instantiateStreaming takes it,
+// unpacking a gzipped build on its way in. It tells a gzipped build by its own first bytes, so a server that compresses
+// the build again in transit, which fetch undoes, leaves the build as it was published.
+export async function loadable(wasm) {
+	// Fetch a build the page names by its URL, and take a response the page fetched itself as it is
+	const response = await (typeof wasm === "string" || wasm instanceof URL ? fetch(wasm) : wasm);
+	// Stop on a build the server refuses, naming its status
+	if (!response.ok) {
+		throw new Error(`o3s-web.wasm.gz failed to load with status ${response.status}`);
+	}
+	const reader = response.body.getReader();
+	let head = new Uint8Array(0);
+	// Read until the head holds the bytes that tell a gzipped build, or the body ends
+	while (head.length < gzipMagic.length) {
+		const { done, value } = await reader.read();
+		// Keep a body shorter than the bytes that tell a gzipped build as it is
+		if (done) {
+			break;
+		}
+		const joined = new Uint8Array(head.length + value.length);
+		joined.set(head);
+		joined.set(value, head.length);
+		head = joined;
+	}
+	const body = new ReadableStream({
+		start(controller) {
+			controller.enqueue(head);
+		},
+		async pull(controller) {
+			const { done, value } = await reader.read();
+			// Close the body once the response ends, and pass each chunk on until then
+			if (done) {
+				controller.close();
+			} else {
+				controller.enqueue(value);
+			}
+		},
+		cancel(reason) {
+			return reader.cancel(reason);
+		},
+	});
+	const gzipped = gzipMagic.every((byte, i) => head[i] === byte);
+	// Unpack a gzipped build, and pass a plain one on as it is
+	const build = gzipped ? body.pipeThrough(new DecompressionStream("gzip")) : body;
+	return new Response(build, { headers: { "Content-Type": "application/wasm" } });
+}
+
 // run mounts the page's fs, starts the build from the response or the URL given with the home folder given, the menu
 // reading the feature stores from the snapshot at the address given, and hands back the API it offers once it is
 // ready.
@@ -233,9 +283,7 @@ export async function run(fs, wasm, home = "/home/o3s", stores = pageStores()) {
 	if (stores) {
 		go.env.O3S_STORE_SNAPSHOT = String(stores);
 	}
-	// Fetch a build the page names by its URL, and take a response the page fetched itself as it is
-	const source = typeof wasm === "string" || wasm instanceof URL ? fetch(wasm) : wasm;
-	const { instance } = await WebAssembly.instantiateStreaming(source, go.importObject);
+	const { instance } = await WebAssembly.instantiateStreaming(loadable(wasm), go.importObject);
 	const exited = go.run(instance).finally(flush);
 	// Wait until the build offers its API, or ends without one
 	while (!globalThis.o3s) {

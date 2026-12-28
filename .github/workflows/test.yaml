@@ -480,7 +480,7 @@ jobs:
           o3s-linux-arm64
           o3s-web.js
           o3s-web.json
-          o3s-web.wasm
+          o3s-web.wasm.gz
           o3s-windows-amd64.exe
           o3s-windows-arm64.exe
           o3sw-windows-amd64.exe
@@ -491,6 +491,21 @@ jobs:
           for launcher in dist/o3sw_windows_*/o3sw.exe; do
             file "${launcher}" | grep -q '(GUI)'
           done
+
+      # hold the menu for the browser to the size budget its page loads it within, with headroom below the 25 MiB a
+      # static host serves as one file
+      - name: Check the menu's size budget
+        env:
+          BUDGET: 12582912 # 12 MiB
+        run: |
+          size=$(($(wc -c < dist/o3s-web.wasm.gz)))
+          budget="${BUDGET} bytes ($((BUDGET / 1048576)) MiB)"
+          # name the size and the budget of a menu that outgrows it
+          if [ "${size}" -gt "${BUDGET}" ]; then
+            echo "::error::o3s-web.wasm.gz is ${size} bytes, above its budget of ${budget}"
+            exit 1
+          fi
+          echo "o3s-web.wasm.gz is ${size} bytes, within its budget of ${budget}"
 
       # require a valid signature, the virtualization entitlement and the oldest macOS on each binary
       - name: Check the signatures
