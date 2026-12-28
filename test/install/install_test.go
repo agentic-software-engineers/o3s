@@ -45,6 +45,13 @@ func aRelease(t *testing.T, tampered bool) string {
 // aReleaseListedIn serves a release as aRelease does, beside a releases feed of the test's own.
 func aReleaseListedIn(t *testing.T, tampered bool, feed string) string {
 	t.Helper()
+	return aReleaseLatestAt(t, tampered, feed, fixture.Version)
+}
+
+// aReleaseLatestAt serves a release as aReleaseListedIn does, beside a releases page whose latest address leads to the
+// release given, and answers that it has none where the version stays empty.
+func aReleaseLatestAt(t *testing.T, tampered bool, feed, latest string) string {
+	t.Helper()
 	dir := t.TempDir()
 	sum := sha256.Sum256([]byte(stub))
 	digest := hex.EncodeToString(sum[:])
@@ -67,7 +74,18 @@ func aReleaseListedIn(t *testing.T, tampered bool, feed string) string {
 			t.Fatalf("Setup: %v", err)
 		}
 	}
-	s := httptest.NewServer(http.FileServer(http.Dir(dir)))
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.Dir(dir)))
+	mux.HandleFunc("GET /releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		// Answer that the page has no latest release where the test names none
+		if latest == "" {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/releases/tag/v"+latest, http.StatusFound)
+	})
+	mux.HandleFunc("GET /releases/tag/", func(http.ResponseWriter, *http.Request) {})
+	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	return s.URL
 }
@@ -116,7 +134,8 @@ func (h host) install(t *testing.T, release string) (string, error) {
 func (h host) run(t *testing.T, release string, args ...string) (string, error) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "sh", append([]string{script}, args...)...)
-	cmd.Env = append(slices.Clone(h.env), "O3S_RELEASE_URL="+release, "O3S_RELEASES_FEED="+release+"/releases.atom")
+	cmd.Env = append(slices.Clone(h.env), "O3S_RELEASE_URL="+release, "O3S_RELEASES_FEED="+release+"/releases.atom",
+		"O3S_RELEASES_URL="+release+"/releases")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
@@ -349,7 +368,8 @@ const unordered = `<feed>
 </feed>
 `
 
-// --rc takes the highest release in the feed by semver, whatever the feed's order, as o3s update does.
+// --rc takes the highest release candidate in the feed by semver, whatever the feed's order, above the latest release,
+// as o3s update does.
 func TestInstallTakesTheHighestReleaseForTheCandidatesChannel(t *testing.T) {
 	h := aHost(t, "Linux", "x86_64", map[string]string{})
 
@@ -368,15 +388,39 @@ const beside = `<feed>
 </feed>
 `
 
-// --rc takes a release over its own candidate, which ranks below it by semver.
+// --rc takes the latest release over its own candidate, which ranks below it by semver.
 func TestInstallTakesTheReleaseOverItsCandidate(t *testing.T) {
 	h := aHost(t, "Linux", "x86_64", map[string]string{})
 
-	out, err := h.run(t, aReleaseListedIn(t, false, beside), "--rc", "--no-devcontainer")
+	out, err := h.run(t, aReleaseLatestAt(t, false, beside, fixture.NewerVersion), "--rc", "--no-devcontainer")
 
 	// Require the release taken
 	if err != nil || !strings.Contains(out, "Taking the newest release, "+fixture.NewerVersion+"\n") {
 		t.Errorf("install.sh --rc = %v, want %s taken\n%s", err, fixture.NewerVersion, out)
+	}
+}
+
+// --rc leaves a release in the feed aside until it is the latest release, and takes the candidate below it.
+func TestInstallLeavesAReleaseAsideUntilItIsTheLatest(t *testing.T) {
+	h := aHost(t, "Linux", "x86_64", map[string]string{})
+
+	out, err := h.run(t, aReleaseListedIn(t, false, beside), "--rc", "--no-devcontainer")
+
+	// Require the candidate taken
+	if err != nil || !strings.Contains(out, "Taking the newest release, "+fixture.NextCandidate+"\n") {
+		t.Errorf("install.sh --rc = %v, want %s taken\n%s", err, fixture.NextCandidate, out)
+	}
+}
+
+// --rc stops where the latest release stays unknown, whatever the feed names, and installs nothing.
+func TestInstallNeedsTheLatestForTheCandidatesChannel(t *testing.T) {
+	h := aHost(t, "Linux", "x86_64", map[string]string{})
+
+	out, err := h.run(t, aReleaseLatestAt(t, false, beside, ""), "--rc", "--no-devcontainer")
+
+	// Require a stop that names the latest release, with nothing installed
+	if err == nil || h.holds("o3s-rc") || !strings.Contains(out, "no latest release") {
+		t.Errorf("install.sh --rc without a latest release = %v, o3s-rc %v, want a stop\n%s", err, h.holds("o3s-rc"), out)
 	}
 }
 

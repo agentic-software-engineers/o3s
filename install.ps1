@@ -11,8 +11,8 @@
 #        release's checksums, installs them side by side to %LOCALAPPDATA%\o3s\bin under the binary's
 #        channel name, puts that folder on the user's PATH, and names the command that verifies their
 #        build attestation by hand. The latest stable release goes to o3s.exe. -Rc takes the newest
-#        release, release candidates included, as o3s-rc.exe, and -Version a given release as
-#        o3s-<version>.exe. Each updates within its channel, and every channel shares the launcher. A
+#        release candidate where it ranks above the latest release, and the latest release otherwise,
+#        as o3s-rc.exe, and -Version a given release as o3s-<version>.exe. Each updates within its channel, and every channel shares the launcher. A
 #        program that runs during the install, such as a home's host process, moves aside and keeps its
 #        release until it restarts. Every home runs in its VM on Windows' own Hyper-V, whose guest brings
 #        the devcontainer CLI, so the binaries are all this machine needs.
@@ -21,6 +21,7 @@
 #        O3S_INSTALL_DIR             where the binaries go (default: %LOCALAPPDATA%\o3s\bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
 #        O3S_RELEASES_FEED           the releases feed -Rc reads (default: GitHub's releases.atom)
+#        O3S_RELEASES_URL            the releases page -Rc reads the latest release from (default: GitHub releases)
 #
 # SEE ALSO
 #        install.sh, o3s init, .github/workflows/publish.yaml
@@ -151,6 +152,28 @@ function Select-HighestRelease {
 	return $best
 }
 
+# Get-LatestRelease reads the version the releases page's latest address leads to, as o3s update does, and nothing where
+# the page names none.
+function Get-LatestRelease {
+	param([string]$Page)
+	$request = [Net.WebRequest]::Create("$Page/latest")
+	$request.Method = 'HEAD'
+	$request.AllowAutoRedirect = $false
+	# Take the answer, which PowerShell 7's runtime hands over within an error for a redirect
+	try {
+		$response = $request.GetResponse()
+	} catch [Net.WebException] {
+		$response = $_.Exception.Response
+	}
+	# Name no release where the page stays out of reach
+	if (-not $response) {
+		return ''
+	}
+	$location = [string]$response.Headers['Location']
+	$response.Close()
+	return Select-HighestRelease @(($location -split '/tag/v')[-1])
+}
+
 # Install-Release installs the binaries of a release, apart from the session that runs the script.
 function Install-Release {
 	param([switch]$NoPathUpdate, [switch]$Rc, [string]$Version)
@@ -187,8 +210,19 @@ function Install-Release {
 	if ($Version) {
 		$binary = "o3s-$Version.exe"
 	}
-	# Take the newest release from the releases feed for the candidates' channel
+	# Take the newest release for the candidates' channel: the highest candidate the releases feed names where it ranks
+	# above the latest release, which a stable release becomes once it passes its smoke test
 	if ($Rc) {
+		$page = "https://github.com/$repo/releases"
+		# Read the releases page from where the environment points, a mirror or a test
+		if ($env:O3S_RELEASES_URL) {
+			$page = $env:O3S_RELEASES_URL.TrimEnd('/')
+		}
+		$latest = Get-LatestRelease $page
+		# Stop where the releases page names no latest release
+		if (-not $latest) {
+			throw "install.ps1: no latest release on the releases page $page"
+		}
 		$feed = "https://github.com/$repo/releases.atom"
 		# Read the feed from where the environment points, a mirror or a test
 		if ($env:O3S_RELEASES_FEED) {
@@ -200,11 +234,8 @@ function Install-Release {
 		} catch {
 			throw "install.ps1: failed to read the releases feed $feed"
 		}
-		$Version = Select-HighestRelease ([regex]::Matches($atom, 'releases/tag/v([^"]+)') | ForEach-Object { $_.Groups[1].Value })
-		# Stop where the feed names no release
-		if (-not $Version) {
-			throw "install.ps1: the releases feed $feed names no release"
-		}
+		$candidates = [regex]::Matches($atom, 'releases/tag/v([^"]+-rc\.[^"]+)') | ForEach-Object { $_.Groups[1].Value }
+		$Version = Select-HighestRelease (@($candidates) + $latest)
 		$binary = 'o3s-rc.exe'
 		Write-Output "Taking the newest release, $Version"
 	}

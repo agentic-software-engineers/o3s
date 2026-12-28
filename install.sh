@@ -10,15 +10,16 @@
 #        Downloads the o3s binary of a release for this host, checks it against the release's
 #        checksums, installs it to ~/.local/bin under its channel's name, and names the command
 #        that verifies its build attestation by hand. The latest stable release goes to
-#        o3s-latest, which o3s links to. --rc takes the newest release, release candidates
-#        included, as o3s-rc, and --version a given release as o3s-<version>. Each updates
-#        within its channel. Then installs the devcontainer CLI o3s rebuilds the cage with, with
+#        o3s-latest, which o3s links to. --rc takes the newest release candidate where it ranks
+#        above the latest release, and the latest release otherwise, as o3s-rc, and --version a
+#        given release as o3s-<version>. Each updates within its channel. Then installs the devcontainer CLI o3s rebuilds the cage with, with
 #        its own Node, into ~/.local/share/o3s/devcontainers.
 #
 # ENVIRONMENT
 #        O3S_INSTALL_DIR             where the binary goes (default: ~/.local/bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
 #        O3S_RELEASES_FEED           the releases feed --rc reads (default: GitHub's releases.atom)
+#        O3S_RELEASES_URL            the releases page --rc reads the latest release from (default: GitHub releases)
 #        XDG_DATA_HOME               the data folder o3s keeps its devcontainer CLI in (default: ~/.local/share)
 #
 # SEE ALSO
@@ -44,11 +45,20 @@ die() {
 }
 
 # fetch downloads a URL into a file, over HTTPS alone for the default addresses, and retries a transient failure, a
-# timeout, a refused connection or a passing HTTP error such as 503, with curl's growing wait between tries.
+# timeout, a refused connection or a passing HTTP error such as 503, with curl's growing wait between tries. Any further
+# arguments go to curl as they stand.
 fetch() {
+	url="$1"
+	out="$2"
+	shift 2
 	# The protocol flags split into words on purpose
 	# shellcheck disable=SC2086
-	curl -fsSL --retry 5 --retry-connrefused ${proto} -o "$2" "$1"
+	curl -fsSL --retry 5 --retry-connrefused ${proto} -o "${out}" "$@" "${url}"
+}
+
+# latest_release reads the version the releases page's latest address leads to, as o3s update does.
+latest_release() {
+	fetch "$1/latest" /dev/null --head --write-out '%{url_effective}' | sed 's|.*/tag/v||'
 }
 
 # check_sums checks every file a checksum list names in the folder that holds it, with the checksum tool the host carries.
@@ -165,8 +175,18 @@ fi
 proto="--proto =https --tlsv1.2"
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT
-# Take the newest release from the releases feed for the release candidates' channel
+# Take the newest release for the release candidates' channel: the highest candidate the releases feed names where it
+# ranks above the latest release, which a stable release becomes once it passes its smoke test
 if [ "${channel}" = "rc" ]; then
+	page="https://github.com/${repo}/releases"
+	# Read the releases page from where the environment points, a mirror or a test, over any protocol
+	if [ -n "${O3S_RELEASES_URL:-}" ]; then
+		page="${O3S_RELEASES_URL%/}"
+		proto=""
+	fi
+	latest=$(latest_release "${page}" | highest_release) || latest=""
+	[ -n "${latest}" ] || die "no latest release on the releases page ${page}"
+	proto="--proto =https --tlsv1.2"
 	feed="https://github.com/${repo}/releases.atom"
 	# Read the feed from where the environment points, a mirror or a test, over any protocol
 	if [ -n "${O3S_RELEASES_FEED:-}" ]; then
@@ -174,8 +194,10 @@ if [ "${channel}" = "rc" ]; then
 		proto=""
 	fi
 	fetch "${feed}" "${tmp}/releases.atom" || die "failed to read the releases feed ${feed}"
-	version=$(grep -o 'releases/tag/v[^"]*' "${tmp}/releases.atom" | sed 's|.*/tag/v||' | highest_release)
-	[ -n "${version}" ] || die "the releases feed ${feed} names no release"
+	version=$({
+		grep -o 'releases/tag/v[^"]*-rc[.][^"]*' "${tmp}/releases.atom" | sed 's|.*/tag/v||' || true
+		echo "${latest}"
+	} | highest_release)
 	say "Taking the newest release, ${version}"
 	proto="--proto =https --tlsv1.2"
 fi
