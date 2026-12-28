@@ -44,13 +44,6 @@ func newCageRebuild() *cobra.Command {
 	}
 }
 
-// rebuildable reports whether this machine reaches what the rebuild of a home's cage takes: the home's VM, or the
-// devcontainer CLI for a home whose stack runs here.
-func rebuildable(r homes.Record) bool {
-	_, ok := rebuild.CLI()
-	return r.Driven() || ok
-}
-
 // rebuildCage rebuilds the cage of a home where its stack runs: through the o3s in the home's VM for a home in one, and
 // with the devcontainer CLI on this machine otherwise.
 func rebuildCage(cmd *cobra.Command, r homes.Record) error {

@@ -85,17 +85,8 @@ func newUpdate() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Leave the rebuild to the user where this machine lacks what the rebuild takes
-			if !rebuildable(r) {
-				fmt.Fprintln(out, "Updated")
-				fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))
-				return nil
-			}
-			fmt.Fprintln(out, "Updated, rebuilding the cage")
-			// Hand back a rebuild that fails, the home already updated
-			if err := rebuildCage(cmd, r); err != nil {
-				return fmt.Errorf("updated the home, rebuild the cage to apply it with %s: %w", rebuildCommand(r), err)
-			}
+			fmt.Fprintln(out, "Updated")
+			fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))
 			return nil
 		},
 	}
