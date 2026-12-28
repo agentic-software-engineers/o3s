@@ -7,38 +7,82 @@ on:
     paths: &paths
       - cmd/o3s-bridge/**
       - cmd/o3s-nri/**
+      - cmd/o3s/**
+      - docs/menu.go
+      - docs/paths.json
       - go.mod
       - go.sum
       - images/bridge/**
+      - images/build.sh
+      - images/cage/**
+      - images/hash/**
+      - images/images.go
       - images/nri/**
       - images/vm/**
+      - install.sh
+      - internal/agekey/**
+      - internal/approval/**
       - internal/atomicfile/**
+      - internal/audit/**
       - internal/broker/**
       - internal/cagebridge/**
+      - internal/cagelogs/**
+      - internal/capsule/**
+      - internal/capture/**
+      - internal/cli/**
       - internal/clock/**
       - internal/config/**
+      - internal/devcontainer/**
+      - internal/dns/**
       - internal/dnswire/**
       - internal/fakeip/**
       - internal/fetch/**
+      - internal/gatedns/**
+      - internal/grants/**
       - internal/home/**
+      - internal/homes/**
+      - internal/homeview/**
+      - internal/host/**
+      - internal/hostd/**
+      - internal/ide/**
+      - internal/job/**
       - internal/jobcall/**
+      - internal/jobhost/**
+      - internal/menu/**
+      - internal/need/**
+      - internal/oom/**
       - internal/paths/**
       - internal/project/**
+      - internal/proxy/**
       - internal/proxyname/**
+      - internal/rebuild/**
       - internal/refusal/**
+      - internal/registry/**
       - internal/relay/**
       - internal/release/**
+      - internal/restart/**
       - internal/rotate/**
       - internal/secrets/**
       - internal/selfcopy/**
+      - internal/service/**
       - internal/size/**
+      - internal/sops/**
+      - internal/sshagent/**
+      - internal/sshconfig/**
       - internal/sshproxy/**
       - internal/standin/**
+      - internal/status/**
+      - internal/supervise/**
+      - internal/tui/**
+      - internal/update/**
       - internal/vm/**
+      - internal/vmstate/**
       - internal/words/**
+      - internal/workspace/**
       - schema/**
       - test/integration/vm/**
       - vz.entitlements
+      - .github/actions/stack-images/**
       - .github/workflows/vm-image-build.yaml
       - .github/workflows/vm-image.yaml
   # build and boot the image again on main after a change to it lands
@@ -127,6 +171,9 @@ jobs:
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
+    permissions:
+      contents: read # read the image's definition
+      packages: write # pull the image an earlier run built and push the one a run on main builds
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
@@ -140,6 +187,9 @@ jobs:
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
+    permissions:
+      contents: read # read the image's definition
+      packages: write # pull the image an earlier run built and push the one a run on main builds
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: arm64
