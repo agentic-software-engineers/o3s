@@ -45,5 +45,9 @@ stderr 'run o3s secret add on the host'
 exec o3s firewall
 stdout '^HOST'
 
+# cage rebuild in the VM rebuilds the cage from the home's files there with the VM's devcontainer CLI
+exec o3s cage rebuild
+grep '^up --workspace-folder '$WORK'/o3s --log-format json --remove-existing-container$' $WORK/devcontainer.log
+
 -- token --
 example-token
