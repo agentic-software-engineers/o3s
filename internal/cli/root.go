@@ -11,6 +11,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // newRoot builds the o3s command tree, wired to the given streams.
@@ -36,8 +37,13 @@ func newRoot(s Streams) *cobra.Command {
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
-	// Turn away a change to the files of a home whose host owns them, and tell the host process of the shell's agent
+	// Hand the command's reporter on, turn away a change to the files of a home whose host owns them, and tell the host
+	// process of the shell's agent
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		// Hand the command's reporter to the layers it calls, so they report their own steps
+		if !reportsNothing(cmd) {
+			cmd.SetContext(report.WithReporter(cmd.Context(), reporter(cmd)))
+		}
 		// Hand back a change the host owns
 		if err := ownedByHost(cmd); err != nil {
 			return err

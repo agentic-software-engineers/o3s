@@ -40,6 +40,7 @@ func newAutostartEnable() *cobra.Command {
 				return err
 			}
 			rep := reporter(cmd)
+			drawAbove(cmd)
 			return rep.End(startAtBoot(cmd, r, start(rep, stepBoot)))
 		},
 	}

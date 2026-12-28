@@ -51,6 +51,7 @@ func create(ctx context.Context, m Machine) error {
 	if err != nil {
 		return err
 	}
+	begin(ctx, MakeStep)
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedFile); err != nil {
 		return err
@@ -226,9 +227,11 @@ func baseImage(ctx context.Context) (string, error) {
 	}
 	packed := raw + ".zst"
 	defer os.Remove(packed)
+	begin(ctx, ImageStep)
 	// Hand back an image that fails to download
 	if err := fetch.File(ctx, url, sum, packed); err != nil {
 		return "", err
 	}
+	begin(ctx, UnpackStep)
 	return raw, unpack(packed, raw)
 }

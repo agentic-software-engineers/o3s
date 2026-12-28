@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/report"
+	"github.com/agentic-software-engineers/o3s/internal/report/lines"
 )
 
 // reportEvents marks a run whose steps go as events to the menu that runs it.
@@ -30,7 +31,7 @@ var runReport *report.Reporter
 
 // reporter is how the command reports its steps and how it ended: as events for the menu that runs it, and otherwise
 // as lines, the steps on its error output, which a terminal shows turning while a step runs, and the summary on its
-// output. The command's own output then shows above the running step's line, so every line it writes stays whole.
+// output.
 func reporter(cmd *cobra.Command) *report.Reporter {
 	// Keep one reporter for the whole run
 	if runReport != nil {
@@ -42,14 +43,20 @@ func reporter(cmd *cobra.Command) *report.Reporter {
 		return runReport
 	}
 	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
-	runReport = report.Lines(out, errOut, isTerminal(errOut))
+	runReport = lines.New(out, errOut, isTerminal(errOut))
 	// Hand the events to the menu that runs the command on its terminal as well, in the file it names
 	if file := os.Getenv(report.EventsFileEnv); file != "" {
 		runReport = runReport.Tee(appending(file))
 	}
-	cmd.SetOut(runReport.Above(out))
-	cmd.SetErr(runReport.Above(errOut))
 	return runReport
+}
+
+// drawAbove has a command that runs steps write its own output above the running step's line, so every line it
+// writes stays whole. A command whose output reaches a prompt or a program of the user's keeps its streams as they are.
+func drawAbove(cmd *cobra.Command) {
+	rep := reporter(cmd)
+	cmd.SetOut(rep.Above(cmd.OutOrStdout()))
+	cmd.SetErr(rep.Above(cmd.ErrOrStderr()))
 }
 
 // appending is a writer that adds to the file the menu named, opening it for every write, so the file stays closed

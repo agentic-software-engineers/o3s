@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+	"time"
 )
 
 // EventKind is what an event tells about a step, or about how the command ended.
@@ -45,6 +46,8 @@ type Event struct {
 	Next string `json:"next,omitempty"`
 	// Result is how the command ended, on the event that names it, whose text is the line that says so.
 	Result Result `json:"result,omitempty"`
+	// At is when a step got its size or moved on, which tells how fast it moves.
+	At time.Time `json:"at,omitzero"`
 }
 
 // EventsFileEnv names a file a command run on the menu's terminal adds its events to, beside what it draws there, so

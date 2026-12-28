@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
@@ -14,6 +15,8 @@ type Row struct {
 	Total      int64
 	Count      int64
 	Unit       Unit
+	// Since is when the step got its size, and Last when it last moved on, which tell how fast it moves.
+	Since, Last time.Time
 	// Note is what the step takes while it runs, Why what keeps it waiting or the cause it failed with, and Next the
 	// command line that takes a waiting step on.
 	Note, Why, Next string
@@ -24,8 +27,8 @@ func (r Row) Settled() bool {
 	return r.State == status.Done || r.State == status.Waiting || r.State == status.Failed
 }
 
-// Amount says how far a step with a size went: a count of items, or the bytes and the share of the whole, and empty
-// for a step without a size.
+// Amount says how far a step with a size went: a count of items, or the bytes, the share of the whole, and once they
+// moved for a second how fast they move and how long the rest takes, and empty for a step without a size.
 func (r Row) Amount() string {
 	// Name nothing for a step without a size
 	if r.Total <= 0 {
@@ -35,7 +38,15 @@ func (r Row) Amount() string {
 	if r.Unit != Bytes {
 		return fmt.Sprintf("%d/%d", r.Count, r.Total)
 	}
-	return fmt.Sprintf("%d%% · %s of %s", r.Count*100/r.Total, bytesOf(r.Count), bytesOf(r.Total))
+	amount := fmt.Sprintf("%d%% · %s of %s", r.Count*100/r.Total, bytesOf(r.Count), bytesOf(r.Total))
+	took := r.Last.Sub(r.Since)
+	// Say how fast the bytes move and how long the rest takes, once they moved for a while
+	if r.Since.IsZero() || took < time.Second || r.Count <= 0 {
+		return amount
+	}
+	speed := float64(r.Count) / took.Seconds()
+	left := time.Duration(float64(r.Total-r.Count) / speed * float64(time.Second)).Round(time.Second)
+	return fmt.Sprintf("%s · %s/s · %s left", amount, bytesOf(int64(speed)), left)
 }
 
 // bytesOf says a number of bytes in the largest binary unit that keeps it above one.
@@ -131,9 +142,9 @@ func (r Row) apply(e Event) Row {
 			r.Title = e.Title
 		}
 	case SizeEvent:
-		r.Total, r.Unit = e.Total, e.Unit
+		r.Total, r.Unit, r.Since = e.Total, e.Unit, e.At
 	case AddEvent:
-		r.Count += e.Count
+		r.Count, r.Last = r.Count+e.Count, e.At
 	case NoteEvent:
 		r.Note = e.Text
 	case WaitEvent:

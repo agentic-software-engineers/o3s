@@ -5,6 +5,7 @@ package report
 import (
 	"io"
 	"sync"
+	"time"
 )
 
 // Unit is what a step's size counts.
@@ -42,6 +43,14 @@ type Reporter struct {
 // New makes a reporter that hands every event to emit, and calls end once the command ends.
 func New(emit func(Event), end func()) *Reporter {
 	return &Reporter{emit: emit, close: end, above: func(w io.Writer) io.Writer { return w }, hold: func(f func() error) error { return f() }}
+}
+
+// NewDrawn makes a reporter that draws its steps on a terminal: it hands every event to emit, calls end once the
+// command ends, writes the command's other output through above, and runs a prompt through hold.
+func NewDrawn(emit func(Event), end func(), above func(io.Writer) io.Writer, hold func(func() error) error) *Reporter {
+	r := New(emit, end)
+	r.above, r.hold = above, hold
+	return r
 }
 
 // Above hands back a writer for the command's other output, which shows above the steps where they show on the same
@@ -115,14 +124,14 @@ func (s *Step) Pause(f func() error) error {
 	return s.r.hold(f)
 }
 
-// Size gives the step the total it moves towards, in the unit it counts.
+// Size gives the step the total it moves towards, in the unit it counts, from now on.
 func (s *Step) Size(total int64, u Unit) {
-	s.send(Event{Kind: SizeEvent, Total: total, Unit: u})
+	s.send(Event{Kind: SizeEvent, Total: total, Unit: u, At: time.Now()})
 }
 
 // Add moves the step on by the bytes or items it just took.
 func (s *Step) Add(n int64) {
-	s.send(Event{Kind: AddEvent, Count: n})
+	s.send(Event{Kind: AddEvent, Count: n, At: time.Now()})
 }
 
 // Note says what the running step takes, beside it.

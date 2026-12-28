@@ -82,6 +82,7 @@ func newInit() *cobra.Command {
 				return outcome(cmd, stage(cmd, r))
 			}
 			rep := reporter(cmd)
+			drawAbove(cmd)
 			return outcome(cmd, rep.End(initHome(cmd, r, isNew && skipVM, skipAppArmor, atBoot, rep)))
 		},
 	}
@@ -98,7 +99,7 @@ func newInit() *cobra.Command {
 // The steps init takes, each by its key and title.
 var (
 	stepFiles = report.Planned{Key: "files", Title: "Write the home's files"}
-	stepVM    = report.Planned{Key: "vm", Title: "Make the VM"}
+	stepStart = report.Planned{Key: "start", Title: "Start the VM"}
 	stepHost  = report.Planned{Key: "host", Title: "Start the host process"}
 	stepStack = report.Planned{Key: "stack", Title: "Ready the stack"}
 	stepBoot  = report.Planned{Key: "boot", Title: "Start the home at boot"}
@@ -245,7 +246,7 @@ func initDriven(cmd *cobra.Command, r homes.Record, after []report.Planned, rep 
 	planned := []report.Planned{stepFiles}
 	// Plan the steps of the VM where this machine runs it
 	if checked == nil {
-		planned = append(planned, stepVM, stepHost, stepStack)
+		planned = append(append(planned, vm.MakeSteps...), stepStart, stepHost, stepStack)
 	}
 	rep.Plan(append(planned, after...)...)
 	start(rep, stepFiles)
@@ -283,17 +284,16 @@ func initDriven(cmd *cobra.Command, r homes.Record, after []report.Planned, rep 
 // runVM runs the steps of init that need the machine the home's VM runs on: it makes and starts the VM, brings up the
 // host process, hands the VM the home's files, has the o3s there ready the stack, and marks the VM finished.
 func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool, rep *report.Reporter) error {
-	made := start(rep, stepVM)
 	// Hand back a VM whose finish stays recorded, so a VM made again reads as unfinished until its guest init ends
 	if err := vm.MarkUnfinished(r.Name); err != nil {
 		return err
 	}
 	ctx, out := cmd.Context(), cmd.OutOrStdout()
-	made.Note("its first start downloads its image and takes a few minutes")
-	// Hand back a VM that fails to appear
+	// Hand back a VM that fails to appear, the driver reporting the steps that make it
 	if err := m.make(ctx); err != nil {
 		return err
 	}
+	start(rep, stepStart)
 	// Hand back a VM that stays down
 	if err := m.boot(cmd); err != nil {
 		return err

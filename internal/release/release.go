@@ -4,8 +4,6 @@ package release
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +17,7 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
+	"github.com/agentic-software-engineers/o3s/internal/fetch"
 )
 
 const (
@@ -146,25 +144,25 @@ func Fetch(ctx context.Context, p Platform, version, dir string) (Download, erro
 	return d, err
 }
 
-// fetchChecked downloads a release's file into a folder and checks it against its line in the release's checksums.
+// fetchChecked streams a release's file into a folder and checks it against its line in the release's checksums, the
+// step the context's reporter runs moving on by its bytes.
 func fetchChecked(ctx context.Context, url, version, asset string, sums []byte, dir string) (string, error) {
-	data, err := get(ctx, url+asset)
-	// Hand back a file that fails to download
-	if err != nil {
-		return "", err
-	}
 	want, ok := checksum(sums, asset)
 	// Turn away a release whose checksums lack the file
 	if !ok {
 		return "", fmt.Errorf("checksums.txt of %s names no %s", version, asset)
 	}
-	sum := sha256.Sum256(data)
+	target := filepath.Join(dir, asset)
+	err := fetch.File(ctx, url+asset, want, target)
 	// Turn away a file whose checksum differs
-	if hex.EncodeToString(sum[:]) != want {
+	if errors.Is(err, fetch.ErrChecksum) {
 		return "", fmt.Errorf("%s of %s %w", asset, version, ErrChecksum)
 	}
-	target := filepath.Join(dir, asset)
-	return target, atomicfile.Write(target, data, 0o755)
+	// Hand back a file that fails to download
+	if err != nil {
+		return "", err
+	}
+	return target, os.Chmod(target, 0o755) //nolint:gosec // the release's binary runs
 }
 
 // ErrNoFolder marks a build that lacks a release to take its files from.

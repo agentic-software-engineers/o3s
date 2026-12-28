@@ -12,6 +12,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
@@ -102,11 +103,13 @@ func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bo
 		return false, err
 	}
 	defer os.RemoveAll(dir)
+	download := report.From(ctx).Start("download", "Download o3s "+target)
 	dl, err := release.Fetch(ctx, platform, target, dir)
 	// Hand back a release that fails to download or to match its checksums
 	if err != nil {
 		return false, err
 	}
+	download.Done()
 	dest := path
 	// Give a plain o3s from before the channels the name of the stable channel
 	if filepath.Base(path) == "o3s" {
