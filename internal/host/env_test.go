@@ -190,3 +190,17 @@ func TestDigestReadsTheDigestTheValuesHold(t *testing.T) {
 		t.Errorf("Digest() = %q, want %q", got, written)
 	}
 }
+
+// The values compose reads in a home's VM name the folder the view lands the proxy's cert in as the build's proxy
+// context, a folder that holds that cert alone.
+func TestEnvNamesTheViewsCertInTheVM(t *testing.T) {
+	home := aHome(t)
+
+	_, err := Env(homes.Record{Name: fixture.HomeName, Path: home, Guest: true}, Cage{Runtime: "runc"})
+
+	data, _ := os.ReadFile(filepath.Join(home, EnvName))
+	// Require the folder the view lands the cert in
+	if want := "O3S_PROXY_CERT_DIR=" + paths.Proxy() + "\n"; err != nil || !strings.Contains(string(data), want) {
+		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
+	}
+}
