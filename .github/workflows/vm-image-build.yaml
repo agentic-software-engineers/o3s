@@ -1,6 +1,6 @@
 name: VM image build
-# build the base image for one architecture with this commit's o3s and cage, then boot it the way a home runs it where
-# the runner offers KVM
+# take the base image for one architecture with this commit's o3s and cage from GHCR by its content hash, or build it
+# where its inputs are new, then boot it the way a home runs it where the runner offers KVM
 on:
   workflow_call:
     inputs:
@@ -32,15 +32,130 @@ jobs:
   image:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout }}
+    permissions:
+      contents: read # read the image's definition
+      packages: write # pull the image an earlier run built and push the one a run on main builds
     env:
       ARCH: ${{ inputs.arch }}
+      # push an image this job builds only from main, so every image GHCR holds comes from a commit on main
+      PUSH: ${{ github.ref == 'refs/heads/main' }}
     steps:
       # check out the image's definition, the installer and the source of o3s and the cage
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # install the tools the build and the boot use
+      # install the Go toolchain the module names, free of any cache another workflow could have written
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # name the image by the hash of the inputs that go into it
+      - id: hash
+        run: echo "ref=ghcr.io/agentic-software-engineers/o3s-ci:vm-${ARCH}-$(go run ./images/hash vm "${ARCH}")" >> "${GITHUB_OUTPUT}"
+
+      # install the client that moves the image's files to and from GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # sign in to GHCR, which holds every image an earlier run built by its content hash
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # take the image a run built from the same inputs, and leave its build to this job where none did
+      - id: pull
+        env:
+          REF: ${{ steps.hash.outputs.ref }}
+        run: |
+          # report a pull that finds the image as a hit
+          if oras pull -o "${RUNNER_TEMP}/image" "${REF}"; then
+            echo "hit=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "hit=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # install the tools the build uses
+      - if: steps.pull.outputs.hit != 'true'
+        name: Set up the image tools
+        env:
+          QEMU: ${{ inputs.qemu }}
+        run: |
+          read -ra qemu <<< "${QEMU}"
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd
+
+      # hand the runner user the hardware virtualization
+      - if: steps.pull.outputs.hit != 'true' && inputs.kvm
+        uses: $/.github/actions/kvm
+
+      # write the release files a bare machine installs o3s from, with this commit's build
+      - if: steps.pull.outputs.hit != 'true'
+        name: Build the release files
+        run: images/vm/release.sh "${RUNNER_TEMP}/release" "${ARCH}"
+
+      # take the bridge, the cage and the plugin the cage mounts from GHCR, or build them where their inputs are new,
+      # under the names the stack runs them by
+      - if: steps.pull.outputs.hit != 'true'
+        uses: $/.github/actions/stack-images
+        with:
+          push: ${{ env.PUSH }}
+
+      # build the base image from the cloud image, with o3s and the stack's images inside, each image as an archive
+      # docker load reads
+      - if: steps.pull.outputs.hit != 'true'
+        name: Build the image
+        run: |
+          # save each image the stack runs as an archive of its own
+          for name in bridge cage nri; do
+            docker save -o "${RUNNER_TEMP}/${name}.tar" "ghcr.io/agentic-software-engineers/o3s-${name}:latest"
+          done
+          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" \
+            "${RUNNER_TEMP}/bridge.tar" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/nri.tar"
+
+      # keep the image for every later run with the same inputs, where this run may write
+      - if: steps.pull.outputs.hit != 'true' && env.PUSH == 'true'
+        name: Push the image
+        env:
+          REF: ${{ steps.hash.outputs.ref }}
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          oras push "${REF}" "o3s-vm-${ARCH}.raw.zst" "o3s-vm-${ARCH}.raw.zst.sha256" "o3s-vm-${ARCH}.packages.txt"
+
+      # keep the image's package list, so a review compares the packages of two builds
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm-packages-${{ env.ARCH }}
+          path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
+
+      # hand the image to the boots on Linux, macOS and Windows, whose runners boot this architecture
+      - if: inputs.kvm || inputs.arch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm-image-${{ env.ARCH }}
+          path: |
+            ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
+            ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst.sha256
+          retention-days: 1
+          if-no-files-found: error
+
+  check:
+    # boot the image with vsock as its one link to the host, on the runner that offers KVM
+    needs: image
+    if: inputs.kvm
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    env:
+      ARCH: ${{ inputs.arch }}
+    steps:
+      # check out the image's checks and the driver's tests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the tools the boot uses
       - name: Set up the image tools
         env:
           QEMU: ${{ inputs.qemu }}
@@ -50,8 +165,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
-      - if: inputs.kvm
-        uses: $/.github/actions/kvm
+      - uses: $/.github/actions/kvm
 
       # install the Go toolchain the module names, free of any cache another workflow could have written
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -59,62 +173,14 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # write the release files a bare machine installs o3s from, with this commit's build
-      - name: Build the release files
-        run: |
-          mkdir -p "${RUNNER_TEMP}/release"
-          go build -o "${RUNNER_TEMP}/release/o3s-linux-${ARCH}" ./cmd/o3s
-          cp install.sh "${RUNNER_TEMP}/release/"
-          (cd "${RUNNER_TEMP}/release" && sha256sum "o3s-linux-${ARCH}" install.sh > checksums.txt)
-
-      # enable the buildx container driver, which saves an image as an archive
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # build the bridge the cage mounts under the name the stack mounts it by, as an archive docker load reads
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # fetch the image the image job took or built
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: images/bridge/Dockerfile
-          tags: ghcr.io/agentic-software-engineers/o3s-bridge:latest
-          outputs: type=docker,dest=${{ runner.temp }}/bridge.tar
-          provenance: false
-          sbom: false
-
-      # build the cage image under the name a home's stack runs and save it as an archive docker load reads
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: images/cage/Dockerfile
-          tags: ghcr.io/agentic-software-engineers/o3s-cage:latest
-          outputs: type=docker,dest=${{ runner.temp }}/cage.tar
-          provenance: false
-          sbom: false
-
-      # build the plugin the cage mounts under the name the stack mounts it by, as an archive docker load reads
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: images/nri/Dockerfile
-          tags: ghcr.io/agentic-software-engineers/o3s-nri:latest
-          outputs: type=docker,dest=${{ runner.temp }}/nri.tar
-          provenance: false
-          sbom: false
-
-      # build the base image from the cloud image, with o3s and the stack's images inside
-      - name: Build the image
-        run: |
-          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" \
-            "${RUNNER_TEMP}/bridge.tar" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/nri.tar"
-
-      # keep the image's package list, so a review compares the packages of two builds
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vm-packages-${{ env.ARCH }}
-          path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
+          name: vm-image-${{ env.ARCH }}
+          path: ${{ runner.temp }}/image
 
       # boot the image with vsock as its one link to the host and check what it holds
       - name: Check the image
-        if: inputs.kvm
         run: |
           images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
             ghcr.io/agentic-software-engineers/o3s-bridge:latest \
@@ -124,18 +190,6 @@ jobs:
       # run a home's VM from this image through the driver, from its creation to its deletion, and each failed test
       # again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the VM through its life
-        if: inputs.kvm
         env:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
-
-      # hand the image to the runs on macOS and Windows, whose runners boot this architecture
-      - if: inputs.arch == 'amd64'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vm-image-amd64
-          path: |
-            ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
-            ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst.sha256
-          retention-days: 1
-          if-no-files-found: error
