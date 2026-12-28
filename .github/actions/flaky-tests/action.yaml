@@ -29,3 +29,4 @@ runs:
         path: ${{ runner.temp }}/flaky-tests
         if-no-files-found: ignore
         retention-days: 7
+        overwrite: true

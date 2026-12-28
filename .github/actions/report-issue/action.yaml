@@ -1,0 +1,55 @@
+name: report-issue
+description: >-
+  Comment on the open issue with the title given, and open one where none stands, assigned and planned in the milestone
+  of the next patch, of its minor line, or the unplanned work, whichever stands first, counting from the version the
+  release manifest names.
+inputs:
+  title:
+    description: the title of the issue that stands for the case
+    required: true
+  body:
+    description: the text of the new issue or of the comment on the open one
+    required: true
+  label:
+    description: the label a new issue carries
+    required: true
+  token:
+    description: the token that reads and writes the repository's issues
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    # comment on the issue that stands for the case, or open it in the milestone that plans its fix
+    - shell: bash
+      env:
+        BODY: ${{ inputs.body }}
+        GH_TOKEN: ${{ inputs.token }}
+        LABEL: ${{ inputs.label }}
+        TITLE: ${{ inputs.title }}
+      run: |
+        number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --label "${LABEL}" --json number,title \
+          --limit 1000 | jq --arg title "${TITLE}" 'map(select(.title == $title))[0].number // empty')"
+        # Add to the issue that stands for the case
+        if [ -n "${number}" ]; then
+          gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${BODY}"
+          exit 0
+        fi
+        version="$(jq -r '."."' .github/release-please/manifest.json)"
+        core="${version%%-*}"
+        next="${core%.*}.$((${core##*.} + 1))"
+        # Plan a release candidate's fix for its own release
+        if [ "${version}" != "${core}" ]; then
+          next="${core}"
+        fi
+        milestones="$(gh api "repos/${GITHUB_REPOSITORY}/milestones" --jq '.[].title')"
+        milestone=()
+        # Take the first milestone that stands among the patch's, its minor line's and the unplanned work's
+        for name in "${next}" "${core%.*}.X" Unplanned; do
+          # Plan the fix in the milestone where it stands
+          if printf '%s\n' "${milestones}" | grep -Fqx "${name}"; then
+            milestone=(--milestone "${name}")
+            break
+          fi
+        done
+        gh issue create --repo "${GITHUB_REPOSITORY}" --title "${TITLE}" --body "${BODY}" --label "${LABEL}" \
+          --assignee hansehart "${milestone[@]}"
