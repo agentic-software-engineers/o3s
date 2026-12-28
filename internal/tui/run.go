@@ -6,9 +6,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // lineMsg is one line a running command printed, and whether it redraws the line before it, as a progress bar that
@@ -47,14 +50,15 @@ type Runner interface {
 	Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd
 }
 
-// capture runs a command through the runner with the value given on stdin, its output passed into a stream line by
-// line and its end last.
+// capture runs a command through the runner with the value given on stdin, asking it to report its steps as events,
+// its output passed into a stream line by line and its end last.
 func capture(r Runner, args []string, stdin string) stream {
 	s := make(stream, 64)
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
+	reporting := append(slices.Clone(args), report.EventsFlag)
 	go func() {
-		err := r.Capture(args, stdin, pw)
+		err := r.Capture(reporting, stdin, pw)
 		_ = pw.Close()
 		done <- err
 	}()
@@ -106,11 +110,13 @@ type Process struct {
 	Exec func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd
 }
 
-// Capture runs the command's process with the value given on stdin, its output and its errors written to out.
+// Capture runs the command's process with the value given on stdin, its output and its errors written to out, in a
+// session of its own, so nothing it starts reaches the terminal the menu draws on.
 func (p Process) Capture(args []string, stdin string, out io.Writer) error {
 	cmd := p.Command(args)
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = out, out
+	cmd.SysProcAttr = detached()
 	return cmd.Run()
 }
 

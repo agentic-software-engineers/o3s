@@ -15,6 +15,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/tui"
 )
 
 // manifestFile is the manifest each release publishes beside the build, which a page reads before it loads the build.
@@ -109,7 +110,7 @@ func start(_ js.Value, args []js.Value) any {
 	k := newKeys()
 	program := []tea.ProgramOption{
 		tea.WithInput(k),
-		tea.WithOutput(screen{write: options.Get("write")}),
+		tea.WithOutput(tui.Page(screen{write: options.Get("write")})),
 		tea.WithWindowSize(options.Get("cols").Int(), options.Get("rows").Int()),
 		tea.WithColorProfile(pageColors),
 		tea.WithFilter(k.took),

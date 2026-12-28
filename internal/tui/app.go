@@ -16,6 +16,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
@@ -316,16 +317,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.state = running
 		return m.runNext()
 	case lineMsg:
-		// Move the steps on where a command in steps starts one, and keep every other line for a failure to show
-		if key, isStep := menu.StepOf(msg.text); isStep && m.progress != nil {
-			p := m.progress.started(key)
-			m.progress = &p
-			return m, m.stream.next()
-		}
-		// Mark a step the command reports waiting, with the step it names to take it on
-		if key, label, waits := menu.WaitOf(msg.text); waits && m.progress != nil {
-			p := m.progress.waited(key, label)
-			m.progress = &p
+		// Take an event the command reports onto its steps, and keep every other line for a failure to show
+		if e, isEvent := report.Read(msg.text); isEvent {
+			// Move the steps of a command that shows them
+			if m.progress != nil {
+				p := m.progress.took(e)
+				m.progress = &p
+			}
 			return m, m.stream.next()
 		}
 		// Redraw the last line where the command redraws it, and add a line otherwise
@@ -653,8 +651,7 @@ func (m model) finish() (tea.Model, tea.Cmd) {
 	}
 	// Keep the steps of a command in steps on the screen, every one ticked off
 	if m.progress != nil {
-		p := *m.progress
-		p.finished = true
+		p := m.progress.ended(false)
 		m.progress, m.state = &p, done
 		return m, nil
 	}
@@ -688,8 +685,7 @@ func (m model) ended(end endMsg) (tea.Model, tea.Cmd) {
 	m.queue, m.failed, m.state = nil, true, done
 	// Mark the step a command in steps failed at, which names the failure
 	if m.progress != nil {
-		p := *m.progress
-		p.failed = true
+		p := m.progress.ended(true)
 		m.progress = &p
 		return m, nil
 	}
@@ -913,7 +909,7 @@ func (m model) outputRoom(keys []key.Binding) int {
 func (m model) outputShows() bool {
 	// Show the output of a change in steps where a step failed
 	if m.progress != nil {
-		return m.progress.failed
+		return m.failed
 	}
 	return !m.busy()
 }

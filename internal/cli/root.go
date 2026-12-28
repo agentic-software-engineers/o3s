@@ -31,6 +31,7 @@ func newRoot(s Streams) *cobra.Command {
 	root.SetErr(s.Err)
 	homeName = ""
 	root.PersistentFlags().StringVar(&homeName, "home", "", "the home to work on, by its name, in place of the one the working folder or the default names")
+	addEventsFlag(root)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
