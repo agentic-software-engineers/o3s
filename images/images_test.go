@@ -299,6 +299,91 @@ func TestEveryImageHashCoversTheScriptsItsBuildRuns(t *testing.T) {
 	}
 }
 
+// Every workflow and action takes an image's reference from the hash command, so the reference has one owner.
+func TestEveryWorkflowTakesImageRefsFromTheHashCommand(t *testing.T) {
+	workflows, errWorkflows := filepath.Glob("../.github/workflows/*.yaml")
+	actions, errActions := filepath.Glob("../.github/actions/*/action.yaml")
+	// Stop when the files stay unlisted
+	if errWorkflows != nil || errActions != nil || len(workflows) == 0 || len(actions) == 0 {
+		t.Fatalf("Setup: list the workflows and actions = %v, %v, %v, %v", workflows, errWorkflows, actions, errActions)
+	}
+
+	// Read each file for a reference of its own
+	for _, file := range append(workflows, actions...) {
+		data, err := os.ReadFile(file)
+		// Stop when a file stays unread
+		if err != nil {
+			t.Fatalf("Setup: read %s = %v", file, err)
+		}
+		// Report a file that spells the store itself
+		if strings.Contains(string(data), images.Store) {
+			t.Errorf("%s names %s, want its references from go run ./images/hash -ref", file, images.Store)
+		}
+	}
+}
+
+// loop matches the images a run step takes one by one.
+var loop = regexp.MustCompile(`for name in ([\w ]+); do`)
+
+// loopedImages hands back the images the run steps of the named job of a workflow or action file take one by one.
+func loopedImages(t *testing.T, file, job string) []string {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	// Stop when the file stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", file, err)
+	}
+	type steps struct {
+		Steps []struct {
+			Run string `yaml:"run"`
+		} `yaml:"steps"`
+	}
+	var doc struct {
+		Jobs map[string]steps `yaml:"jobs"`
+		Runs steps            `yaml:"runs"`
+	}
+	// Stop when the file holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", file, err)
+	}
+	found := doc.Runs
+	// Read the named job's steps, where the file is a workflow
+	if job != "" {
+		found = doc.Jobs[job]
+	}
+	// Take the images of the first step that loops over them
+	for _, step := range found.Steps {
+		// Read the images the step names
+		if m := loop.FindStringSubmatch(step.Run); m != nil {
+			return strings.Fields(m[1])
+		}
+	}
+	t.Fatalf("Setup: %s takes no images one by one", file)
+	return nil
+}
+
+// The ready job looks up every image the stack's action loads, so a run it finds cached holds no image to build.
+func TestTheCacheCheckLooksUpEveryImageTheStackLoads(t *testing.T) {
+	files, err := filepath.Glob("*/Dockerfile")
+	// Stop when the Dockerfiles stay unlisted
+	if err != nil || len(files) == 0 {
+		t.Fatalf("Setup: list the Dockerfiles = %v, %v", files, err)
+	}
+	var want []string
+	// Name each image by its folder
+	for _, file := range files {
+		want = append(want, filepath.Dir(file))
+	}
+
+	loaded := loopedImages(t, "../.github/actions/stack-images/action.yaml", "")
+	checked := loopedImages(t, "../.github/workflows/test.yaml", "ready")
+
+	// Report a list other than every image a Dockerfile builds
+	if !slices.Equal(loaded, want) || !slices.Equal(checked, want) {
+		t.Errorf("the stack loads %v and the ready job looks up %v, want %v each", loaded, checked, want)
+	}
+}
+
 // A build's arguments end with the word a semicolon closes, so the next command's words stay out of its packages.
 func TestABuildEndsAtTheSemicolonThatClosesItsLastWord(t *testing.T) {
 	dockerfile := "RUN go build -o /out/a ./cmd/a; echo ./cmd/b\n"

@@ -223,6 +223,19 @@ func TestAnImageHashDiffersPerArchitecture(t *testing.T) {
 	}
 }
 
+// An image's reference names its architecture and hash in the store, the tag every run pulls it by.
+func TestAnImageRefNamesItsArchitectureAndHashInTheStore(t *testing.T) {
+	root := aModule(t)
+	sum := hashOf(t, root, "tool", arch)
+
+	ref, err := Ref(root, "tool", arch)
+
+	// Report a reference other than the store's tag for the hash
+	if want := Store + ":tool-" + arch + "-" + sum; err != nil || ref != want {
+		t.Errorf("Ref(tool, %s) = %q, %v, want %q", arch, ref, err, want)
+	}
+}
+
 // The VM's hash changes with an image the VM holds.
 func TestTheVMHashChangesWithAnImageItHolds(t *testing.T) {
 	root := aModule(t)
