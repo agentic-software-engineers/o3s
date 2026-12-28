@@ -12,16 +12,16 @@
 #        channel name, puts that folder on the user's PATH, and names the command that verifies their
 #        build attestation by hand. The latest stable release goes to o3s.exe. -Rc takes the newest
 #        release candidate where it ranks above the latest release, and the latest release otherwise,
-#        as o3s-rc.exe, and -Version a given release as o3s-<version>.exe. Each updates within its channel, and every channel shares the launcher. A
-#        program that runs during the install, such as a home's host process, moves aside and keeps its
-#        release until it restarts. Every home runs in its VM on Windows' own Hyper-V, whose guest brings
+#        as o3s-rc.exe, and -Version a given release as o3s-<version>.exe. Each updates within its
+#        channel, and every channel shares the launcher. A program that runs during the install,
+#        such as a home's host process, moves aside and keeps its release until it restarts. Every home runs in its VM on Windows' own Hyper-V, whose guest brings
 #        the devcontainer CLI, so the binaries are all this machine needs.
 #
 # ENVIRONMENT
 #        O3S_INSTALL_DIR             where the binaries go (default: %LOCALAPPDATA%\o3s\bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
 #        O3S_RELEASES_FEED           the releases feed -Rc reads (default: GitHub's releases.atom)
-#        O3S_RELEASES_URL            the releases page -Rc reads the latest release from (default: GitHub releases)
+#        O3S_RELEASES_URL            the releases page -Rc reads the latest from (default: GitHub releases)
 #
 # SEE ALSO
 #        install.sh, o3s init, .github/workflows/publish.yaml

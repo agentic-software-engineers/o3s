@@ -12,14 +12,15 @@
 #        that verifies its build attestation by hand. The latest stable release goes to
 #        o3s-latest, which o3s links to. --rc takes the newest release candidate where it ranks
 #        above the latest release, and the latest release otherwise, as o3s-rc, and --version a
-#        given release as o3s-<version>. Each updates within its channel. Then installs the devcontainer CLI o3s rebuilds the cage with, with
-#        its own Node, into ~/.local/share/o3s/devcontainers.
+#        given release as o3s-<version>. Each updates within its channel. Then installs the
+#        devcontainer CLI o3s rebuilds the cage with, with its own Node, into
+#        ~/.local/share/o3s/devcontainers.
 #
 # ENVIRONMENT
 #        O3S_INSTALL_DIR             where the binary goes (default: ~/.local/bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
 #        O3S_RELEASES_FEED           the releases feed --rc reads (default: GitHub's releases.atom)
-#        O3S_RELEASES_URL            the releases page --rc reads the latest release from (default: GitHub releases)
+#        O3S_RELEASES_URL            the releases page --rc reads the latest from (default: GitHub releases)
 #        XDG_DATA_HOME               the data folder o3s keeps its devcontainer CLI in (default: ~/.local/share)
 #
 # SEE ALSO

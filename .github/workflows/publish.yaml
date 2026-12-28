@@ -324,24 +324,31 @@ jobs:
           test "${location##*/}" = "${TAG}"
 
   report:
-    # open one issue for a release whose smoke test fails, assigned and planned for the patch that fixes it
-    if: ${{ failure() }}
-    needs: smoke
+    # open one issue for a release whose smoke test or promotion fails, assigned and planned for the patch that fixes it
+    if: ${{ always() && (needs.smoke.result == 'failure' || needs.promote.result == 'failure') }}
+    needs: [smoke, promote]
     runs-on: ubuntu-latest
     permissions:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SMOKE: ${{ needs.smoke.result }}
       TAG: ${{ github.ref_name }}
     steps:
-      # comment on the release's open issue, and open one where none stands, in the milestone of the next patch
+      # comment on the release's open issue, and open one where none stands, in the milestone of the next patch, of its
+      # minor line, or the unplanned work, whichever stands first
       - name: Report the failure
         run: |
-          title="Release ${TAG} fails its smoke test"
-          body="The smoke test of ${TAG} fails in ${RUN}, so the release stays a pre-release that the installers and o3s update leave aside."
-          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"${title}\" in:title" --json number,title \
-            --jq "map(select(.title == \"${title}\"))[0].number // empty")"
+          step="its promotion to the latest release"
+          body="${TAG} fails ${step} in ${RUN}."
+          # Name the smoke test where it is the step that fails, which keeps the release a pre-release
+          if [ "${SMOKE}" = failure ]; then
+            step="its smoke test"
+            body="${TAG} fails ${step} in ${RUN}, so the release stays a pre-release that the installers and o3s update leave aside."
+          fi
+          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"Release ${TAG} fails\" in:title" \
+            --json number,title --jq "map(select(.title | startswith(\"Release ${TAG} fails \")))[0].number // empty")"
           # Add the run to the issue that stands for the release
           if [ -n "${number}" ]; then
             gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
@@ -354,10 +361,15 @@ jobs:
           if [ "${version}" != "${core}" ]; then
             next="${core}"
           fi
+          milestones="$(gh api "repos/${GITHUB_REPOSITORY}/milestones" --jq '.[].title')"
           milestone=()
-          # Plan the fix in the milestone of its patch where one stands
-          if gh api "repos/${GITHUB_REPOSITORY}/milestones" --jq '.[].title' | grep -Fqx "${next}"; then
-            milestone=(--milestone "${next}")
-          fi
-          gh issue create --repo "${GITHUB_REPOSITORY}" --title "${title}" --body "${body}" --label bug \
+          # Take the first milestone that stands among the patch's, its minor line's and the unplanned work's
+          for name in "${next}" "${core%.*}.X" Unplanned; do
+            # Plan the fix in the milestone where it stands
+            if printf '%s\n' "${milestones}" | grep -Fqx "${name}"; then
+              milestone=(--milestone "${name}")
+              break
+            fi
+          done
+          gh issue create --repo "${GITHUB_REPOSITORY}" --title "Release ${TAG} fails ${step}" --body "${body}" --label bug \
             --assignee hansehart "${milestone[@]}"
