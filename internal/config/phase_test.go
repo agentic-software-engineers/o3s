@@ -137,3 +137,156 @@ func TestBoundSecretsListsThePhasesSecretsOnce(t *testing.T) {
 		t.Errorf("BoundSecrets(run) (-want +got):\n%s", diff)
 	}
 }
+
+// A secret a feature declares on a host it needs while it builds is bound for the build alone.
+func TestNeedForTheBuildBindsTheSecretForTheBuild(t *testing.T) {
+	var c config.Config
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}, Phase: config.Build})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{config.HeaderSite}, Phases: []config.Phase{config.Build}}}
+	// Require the binding for the build alone
+	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// A host a feature needs while it builds without a secret, and while it runs with one, binds the secret for the run
+// alone, so the build never carries it.
+func TestNeedKeepsARunSecretOutOfTheBuild(t *testing.T) {
+	var c config.Config
+	// Stop when the build's host is turned away
+	if err := c.Need(tool, config.Change{Name: fixture.Host, Phase: config.Build}); err != nil {
+		t.Fatalf("Setup: Need(%s) = %v", fixture.Host, err)
+	}
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+
+	// Stop when the run's host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	got := [2]bool{c.Hosts[0].Secrets[0].Serves(config.Build), c.Hosts[0].Secrets[0].Serves(config.Run)}
+	// Require the secret for the run alone
+	if got != [2]bool{false, true} {
+		t.Errorf("binding serves build, run = %v, want false, true", got)
+	}
+}
+
+// A secret a feature declares in both phases is bound once, for both.
+func TestNeedInBothPhasesBindsTheSecretForBoth(t *testing.T) {
+	var c config.Config
+	// Stop when the run's host is turned away
+	if err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}}); err != nil {
+		t.Fatalf("Setup: Need(%s) = %v", fixture.Host, err)
+	}
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}, Phase: config.Build})
+
+	// Stop when the build's host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{config.HeaderSite}, Phases: []config.Phase{config.Build, config.Run}}}
+	// Require one binding for both phases
+	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// A binding the user set for the run keeps its rules and serves the build too once a feature's build declares it.
+func TestNeedForTheBuildWidensAUsersBinding(t *testing.T) {
+	user := config.Binding{Name: fixture.Secret, Inject: []string{"query"}, Methods: []string{fixture.Method}}
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{user}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	err := c.Need(tool, config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret, Methods: []string{fixture.OtherMethod}}}, Phase: config.Build})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Need(%s) = %v", fixture.Host, err)
+	}
+	user.Phases = []config.Phase{config.Build, config.Run}
+	// Require the user's rules for both phases
+	if diff := cmp.Diff([]config.Binding{user}, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// The user can bind a secret for the build alone.
+func TestAllowForTheBuildBindsTheSecretForTheBuild(t *testing.T) {
+	var c config.Config
+
+	_, err := c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}, Phase: config.Build})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{config.HeaderSite}, Phases: []config.Phase{config.Build}}}
+	// Require the binding for the build alone
+	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
+		t.Errorf("secrets (-want +got):\n%s", diff)
+	}
+}
+
+// Binding a secret for the run that the host binds for the build widens the binding to both phases, and names the
+// change.
+func TestAllowForTheRunWidensABuildBinding(t *testing.T) {
+	var c config.Config
+	// Stop when the build's binding is turned away
+	if _, err := c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}, Phase: config.Build}); err != nil {
+		t.Fatalf("Setup: Allow(%s) = %v", fixture.Host, err)
+	}
+
+	diffs, err := c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+
+	// Stop when the host is turned away
+	if err != nil {
+		t.Fatalf("Allow(%s) = %v", fixture.Host, err)
+	}
+	want := []config.Diff{{Field: "secrets." + fixture.Secret + ".phases", Old: "build", New: "build,run"}, {Field: "neededBy.run", New: "user"}}
+	// Require the binding widened to both phases
+	if diff := cmp.Diff(want, diffs); diff != "" || !c.Hosts[0].Secrets[0].Serves(config.Build) || !c.Hosts[0].Secrets[0].Serves(config.Run) {
+		t.Errorf("Allow(%s) (-want +got):\n%s\nsecrets %+v", fixture.Host, diff, c.Hosts[0].Secrets)
+	}
+}
+
+// A binding serves the phases it lists, and the run alone where it lists none.
+func TestBindingServesThePhasesItLists(t *testing.T) {
+	bindings := map[string]config.Binding{
+		"none listed": {Name: fixture.Secret},
+		"build":       {Name: fixture.Secret, Phases: []config.Phase{config.Build}},
+		"run":         {Name: fixture.Secret, Phases: []config.Phase{config.Run}},
+		"both":        {Name: fixture.Secret, Phases: []config.Phase{config.Build, config.Run}},
+	}
+
+	got := map[string][2]bool{}
+	// Ask every binding about each phase
+	for name, b := range bindings {
+		got[name] = [2]bool{b.Serves(config.Build), b.Serves(config.Run)}
+	}
+
+	want := map[string][2]bool{"none listed": {false, true}, "build": {true, false}, "run": {false, true}, "both": {true, true}}
+	// Require each binding in the phases it lists
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("serves build, run (-want +got):\n%s", diff)
+	}
+}
+
+// The secrets a phase binds leave out a binding of the other phase on a host both phases need.
+func TestBoundSecretsLeavesOutTheOtherPhasesBinding(t *testing.T) {
+	c := config.New()
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Phase: config.Build})
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+
+	got := [2][]string{c.BoundSecrets(config.Build), c.BoundSecrets(config.Run)}
+
+	// Require the secret in the run alone
+	if diff := cmp.Diff([2][]string{nil, {fixture.Secret}}, got); diff != "" {
+		t.Errorf("BoundSecrets(build, run) (-want +got):\n%s", diff)
+	}
+}

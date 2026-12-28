@@ -513,3 +513,18 @@ func TestSnapshotListsTheSignInsThatRun(t *testing.T) {
 		t.Errorf("SignIns (-want +got):\n%s", diff)
 	}
 }
+
+// A host the build needs without a secret and the cage needs with one hands the secret to the run alone.
+func TestSnapshotKeepsARunSecretOutOfTheBuild(t *testing.T) {
+	build := open(fixture.Host)
+	build.Phase = config.Build
+	h := homeWith(t, []config.Change{build, carrying(fixture.Host, fixture.Secret)}, fixture.Secret+"="+fixture.TokenValue)
+	s := service.Load(h.files, h.logger())
+
+	got := [2]int{len(s.Secrets(config.Build, fixture.Host)), len(s.Secrets(config.Run, fixture.Host))}
+
+	// Require the secret in the run alone
+	if got != [2]int{0, 1} {
+		t.Errorf("secrets in the build, the run = %v, want 0, 1", got)
+	}
+}

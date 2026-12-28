@@ -577,3 +577,72 @@ func TestTheSchemaAndTheParserAgreeOnProjects(t *testing.T) {
 		})
 	}
 }
+
+// The schema and o3s each take a binding that lists the phases it serves, and turn away one that lists none, lists a
+// phase twice or names an unknown one.
+func TestTheSchemaAgreesOnBindingPhases(t *testing.T) {
+	phases := map[string][]string{
+		"left out":      nil,
+		"build":         {"build"},
+		"run":           {"run"},
+		"both":          {"build", "run"},
+		"listed empty":  {},
+		"listed twice":  {"build", "build"},
+		"unknown phase": {"deploy"},
+	}
+	// Hand every binding to o3s and to the schema
+	for name, list := range phases {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			binding := map[string]any{"name": fixture.Secret}
+			// Carry the phases the binding lists
+			if list != nil {
+				binding["phases"] = list
+			}
+			host := map[string]any{"name": fixture.Host, "ports": []int{fixture.Port}, "secrets": []any{binding}, "neededBy": map[string]any{"build": []string{"user"}, "run": []string{"user"}}}
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
+
+			schemaErr := check(t, data)
+
+			// Require both to agree on the binding
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
+// Saving writes the phases of a binding that serves the build, and leaves out the run a binding serves by default.
+func TestSaveLeavesTheRunsPhaseOut(t *testing.T) {
+	home := t.TempDir()
+	c := config.New()
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.Secret}}, Phase: config.Build})
+	c.Hosts[slices.IndexFunc(c.Hosts, func(h config.Host) bool { return h.Name == fixture.Host })].Secrets[0].Phases = []config.Phase{config.Run}
+	// Stop when the file stays unwritten
+	if err := c.Save(home); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got, err := config.Load(home)
+
+	// Stop when the file fails to read
+	if err != nil {
+		t.Fatalf("Load = %v", err)
+	}
+	want := map[string][]config.Phase{fixture.Host: nil, fixture.OtherHost: {config.Build}}
+	have := map[string][]config.Phase{}
+	// Read the phases of each host's binding
+	for _, h := range got.Hosts {
+		// Read a host that binds a secret
+		if len(h.Secrets) > 0 {
+			have[h.Name] = h.Secrets[0].Phases
+		}
+	}
+	// Require the build listed and the run left out
+	if diff := cmp.Diff(want, have); diff != "" {
+		t.Errorf("phases (-want +got):\n%s", diff)
+	}
+}
