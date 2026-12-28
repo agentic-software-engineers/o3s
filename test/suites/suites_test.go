@@ -167,12 +167,12 @@ func TestTheSuitesSkipOnlyPathsNoBuildReads(t *testing.T) {
 
 // A pattern's * matches across slashes the way the shell's [[ == ]] does, so a directory's pattern holds its tree.
 func TestAPatternMatchesAcrossSlashes(t *testing.T) {
-	pattern := "docs/content/*"
+	pattern := "docs/architecture/*"
 
-	got := matches(pattern, "docs/content/cli/index.mdx")
+	got := matches(pattern, "docs/architecture/views/vm.yaml")
 
 	// Require the nested file matched
 	if !got {
-		t.Errorf("matches(%q, docs/content/cli/index.mdx) = false, want true", pattern)
+		t.Errorf("matches(%q, docs/architecture/views/vm.yaml) = false, want true", pattern)
 	}
 }
