@@ -129,6 +129,12 @@ jobs:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
 
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+        with:
+          name: vm-image-${{ inputs.arch }}
+
       # hand the image to the runs on macOS and Windows, whose runners boot this architecture
       - if: inputs.arch == 'amd64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
