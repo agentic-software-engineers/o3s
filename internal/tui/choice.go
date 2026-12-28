@@ -28,9 +28,18 @@ func newChoice(q menu.Question) choice {
 	return c
 }
 
-// Update follows a key: a digit takes its option, typing filters, Enter takes the highlighted option, Esc clears the
-// filter or steps back.
+// Update follows a key or a click: a click takes the option it lands on, a digit takes its option, typing filters,
+// Enter takes the highlighted option, Esc clears the filter or steps back.
 func (c choice) Update(msg tea.Msg) (field, result, tea.Cmd) {
+	// Take the option a click lands on, as Enter takes the highlighted one
+	if click, isClick := msg.(clickMsg); isClick {
+		above := len(c.above(click.width))
+		// Keep the choice where the click misses every option
+		if !c.clicked(click.line-above, click.height-above) {
+			return c, result{}, nil
+		}
+		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
+	}
 	k, isKey := msg.(tea.KeyPressMsg)
 	// Keep the field as it is on anything but a key
 	if !isKey {

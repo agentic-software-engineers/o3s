@@ -27,6 +27,12 @@ type result struct {
 	values  []string
 }
 
+// clickMsg is a click or a tap on a line of a field's view, counted from its first line, on the field drawn within the
+// width and the height given.
+type clickMsg struct {
+	line, width, height int
+}
+
 // field asks one question on the screen the app draws.
 type field interface {
 	// Update follows a message and reports what it did.
