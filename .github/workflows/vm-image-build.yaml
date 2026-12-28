@@ -51,9 +51,9 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # name the image by the hash of the inputs that go into it
+      # name the image by the reference the hash of the inputs that go into it names in the store
       - id: hash
-        run: echo "ref=ghcr.io/agentic-software-engineers/o3s-ci:vm-${ARCH}-$(go run ./images/hash vm "${ARCH}")" >> "${GITHUB_OUTPUT}"
+        run: echo "ref=$(go run ./images/hash -ref vm "${ARCH}")" >> "${GITHUB_OUTPUT}"
 
       # install the client that moves the image's files to and from GHCR
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5

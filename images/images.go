@@ -60,6 +60,21 @@ const version = "1"
 // recipe is the script that builds every image a Dockerfile defines, the way the workflows build it.
 const recipe = "images/build.sh"
 
+// Store is the registry repository that holds every image the workflows build, each under a tag its content hash
+// names.
+const Store = "ghcr.io/agentic-software-engineers/o3s-ci"
+
+// Ref hands back the reference the named image for the architecture goes by in the store, read from the repository at
+// root: its name, its architecture and its content hash.
+func Ref(root, name, arch string) (string, error) {
+	sum, err := Hash(root, name, arch)
+	// Hand back an image that fails to hash
+	if err != nil {
+		return "", err
+	}
+	return Store + ":" + name + "-" + arch + "-" + sum, nil
+}
+
 // Hash hands back the content hash of the named image for the architecture, read from the repository at root: the VM
 // image by its name, and every other image by its Dockerfile under images/.
 func Hash(root, name, arch string) (string, error) {

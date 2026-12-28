@@ -37,9 +37,11 @@ jobs:
     # review by now, and name the suites the run holds
     runs-on: ubuntu-latest
     permissions:
+      contents: read # read the stack's images' definitions, which name their content hashes
       pull-requests: read
     outputs:
       aside: ${{ steps.state.outputs.aside }}
+      cached: ${{ steps.cached.outputs.cached }}
       cli: ${{ steps.state.outputs.cli }}
       long: ${{ steps.state.outputs.long }}
       mac: ${{ steps.state.outputs.mac }}
@@ -172,6 +174,33 @@ jobs:
             echo "release=${release}"
             echo "vm=${vm}"
           } >> "${GITHUB_OUTPUT}"
+
+      # check out the stack's images' definitions, for every run whose suites take the stack's images
+      - if: &stack steps.state.outputs.cli != '' || steps.state.outputs.process == 'true' || steps.state.outputs.vm == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names, which hashes each image's inputs
+      - if: *stack
+        uses: $/.github/actions/go
+
+      # find whether GHCR holds every image of the stack for amd64 by its content hash, so cage-image pulls them on
+      # GitHub's runners and leaves the project's own runners to a build of new inputs
+      - id: cached
+        if: *stack
+        run: |
+          cached=true
+          # look up each image the stack loads by the reference its content hash names
+          for name in bridge cage nri; do
+            ref="$(go run ./images/hash -ref "${name}" amd64)"
+            # mark the stack new where GHCR lacks one of its images
+            if ! docker manifest inspect "${ref}" > /dev/null; then
+              echo "GHCR holds no ${ref} yet"
+              cached=false
+            fi
+          done
+          echo "cached=${cached}" >> "${GITHUB_OUTPUT}"
 
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
@@ -558,11 +587,14 @@ jobs:
       fail-fast: false
       matrix:
         runner:
-          - ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+          - >-
+            ${{ (github.event.pull_request.head.repo.fork || needs.ready.outputs.cached == 'true') && 'ubuntu-24.04'
+            || 'self-hosted-ubuntu-24.04' }}
           - ubuntu-24.04-arm
-    # build amd64 on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a
-    # pull request from a fork, whose run a maintainer approves after reading its workflow changes, since that run
-    # follows the fork's own copy of this file
+    # build amd64 on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and on GitHub's where GHCR holds
+    # every image for amd64 already, which the job then only pulls, and by default for a pull request from a fork,
+    # whose run a maintainer approves after reading its workflow changes, since that run follows the fork's own copy
+    # of this file
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read # read the images' definitions
