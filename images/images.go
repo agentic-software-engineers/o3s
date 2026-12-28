@@ -4,7 +4,8 @@
 // An image a Dockerfile builds takes the script that builds it, its Dockerfile, and either the source files its Go
 // commands' builds read with the module's go.mod and go.sum, or, where it builds no Go, every file it copies. The VM
 // image takes the scripts and files its build reads, the source files of the command it carries and the hashes of the
-// images it holds. Every hash names the image and its architecture, as each architecture is a build of its own.
+// images it holds. Every hash names the image and its architecture, as each architecture is a build of its own, and
+// the version of the hashes, whose bump builds every image anew.
 package images
 
 import (
@@ -52,6 +53,10 @@ var vm = machine{
 	images:  []string{"bridge", "cage", "nri"},
 }
 
+// version is the version of every image's hash, which a bump moves to new hashes, so every image builds anew from the
+// same inputs. Bump it to take in what the inputs leave open, such as newer Ubuntu packages.
+const version = "1"
+
 // recipe is the script that builds every image a Dockerfile defines, the way the workflows build it.
 const recipe = "images/build.sh"
 
@@ -63,7 +68,7 @@ func Hash(root, name, arch string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return in.digest(root)
+	return in.digest(root, version)
 }
 
 // Inputs hands back every file of the repository at root the named image's hash reads for the architecture, the
@@ -322,11 +327,11 @@ func walk(root string, paths []string) ([]string, error) {
 	return slices.Compact(files), nil
 }
 
-// digest hashes the image's name and architecture, every file with its kind and content, and the hash of every image
-// it holds, in an order that holds across runs.
-func (in inputs) digest(root string) (string, error) {
+// digest hashes the version, the image's name and architecture, every file with its kind and content, and the hash of
+// every image it holds, in an order that holds across runs.
+func (in inputs) digest(root, version string) (string, error) {
 	sum := sha256.New()
-	fmt.Fprintf(sum, "%s %s\n", in.name, in.arch)
+	fmt.Fprintf(sum, "version %s\n%s %s\n", version, in.name, in.arch)
 	// Write each file's entry
 	for _, file := range in.files {
 		entry, err := fileEntry(root, file)
@@ -338,7 +343,7 @@ func (in inputs) digest(root string) (string, error) {
 	}
 	// Write the hash of each image the image holds
 	for _, held := range in.held {
-		heldSum, err := held.digest(root)
+		heldSum, err := held.digest(root, version)
 		// Hand back an image that fails to hash
 		if err != nil {
 			return "", err
