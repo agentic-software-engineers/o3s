@@ -107,7 +107,7 @@ func TestAStepInProgressTakesTheAccentOfTheBackground(t *testing.T) {
 	// Check a dark screen and a light one
 	for _, dark := range []bool{true, false} {
 		m := appOn(t, Config{})
-		p := newProgress(making).started(menu.StepVM)
+		p := newProgress(making).took(started(vmStep))
 		m.dark, m.state, m.progress = dark, running, &p
 
 		content := strings.Join(m.page().content, "\n")

@@ -33,7 +33,7 @@ func newSecretPassthrough() *cobra.Command {
 			out := cmd.OutOrStdout()
 			// Leave a sign-in that passes its tokens through already as it is
 			if o.Passthrough {
-				fmt.Fprintf(out, "%s passes its real tokens through already\n", name)
+				current(cmd, "%s passes its real tokens through already", name)
 				return nil
 			}
 			fmt.Fprintln(out, menu.PassthroughWarning(name))
@@ -44,7 +44,7 @@ func newSecretPassthrough() *cobra.Command {
 			}
 			// Leave the sign-in as it was when the user declines
 			if !ok {
-				fmt.Fprintf(out, "%s keeps its real tokens on the host\n", name)
+				current(cmd, "%s keeps its real tokens on the host", name)
 				return nil
 			}
 			// Hand back a change that fails to save

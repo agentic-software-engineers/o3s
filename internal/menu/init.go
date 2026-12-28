@@ -130,7 +130,7 @@ func initPlan(h Home, a Answers) []Command {
 		return nil
 	}
 	name, where := newHomeName(h, a), a.get("where")
-	made := Command{Args: []string{"init", "--yes", "--name", name, StepsFlag}, Progress: making(name, where, atBoot(a))}
+	made := Command{Args: []string{"init", "--yes", "--name", name}, Progress: making(name, where, atBoot(a))}
 	// Make the home on this machine's kernel on the real terminal
 	if where == InProcess {
 		made = Command{Args: []string{"init", "--dangerously-skip-vm", "--name", name}, Terminal: true}
@@ -142,26 +142,16 @@ func initPlan(h Home, a Answers) []Command {
 	return []Command{made, {Home: name}}
 }
 
-// making is the progress of a new home: its files, then the steps of its VM where it runs one here, and its start at
-// boot where the user chose it. A home whose VM runs here offers its cage next.
+// making is the progress of a new home, whose steps init reports. A home whose VM runs here offers its cage next, and
+// a start at boot that waits offers the administrator's step.
 func making(name, where string, boot bool) *Progress {
-	p := &Progress{
-		Title: "Creating the o3s home " + name,
-		Done:  "Created the o3s home " + name,
-		Steps: []Step{{Key: StepFiles, Name: "Write the home's files"}},
-	}
-	// Run the steps of the VM where the home's VM runs here, and offer its cage
+	p := &Progress{Title: "Creating the o3s home " + name, Done: "Created the o3s home " + name}
+	// Offer the cage of a home whose VM runs here
 	if where == InVM {
-		p.Steps = append(p.Steps,
-			Step{Key: StepVM, Name: "Make the VM", Note: "its first start downloads its image and takes a few minutes"},
-			Step{Key: StepHost, Name: "Start the host process"},
-			Step{Key: StepStack, Name: "Ready the stack"},
-		)
 		p.Next = &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", ide}}}
 	}
-	// Start the home at boot as the last step where the user chose it, offering the administrator's step where it waits
+	// Offer the administrator's step where the start at boot waits on it
 	if boot {
-		p.Steps = append(p.Steps, bootStep("Start the home at boot"))
 		p.Wait = lingering()
 	}
 	return p

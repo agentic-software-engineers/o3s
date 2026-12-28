@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // ErrChecksum marks a download that differs from its pinned checksum.
@@ -49,14 +51,22 @@ func (localFiles) Open(name string) (http.File, error) {
 }
 
 // File downloads a URL to dst and checks it against a SHA-256 checksum, writing beside dst and moving the file into
-// place once it matches, so dst holds a whole and checked file or stays as it was.
+// place once it matches, so dst holds a whole and checked file or stays as it was. The step the context's reporter runs
+// moves on by the bytes, towards the size the server names.
 func File(ctx context.Context, url, sum, dst string) error {
-	body, err := open(ctx, url)
+	body, size, err := sized(ctx, url)
 	// Hand back a download out of reach
 	if err != nil {
 		return err
 	}
 	defer body.Close()
+	step := report.From(ctx).Running()
+	// Give the step that runs the size the server names
+	if size > 0 {
+		step.Size(size, report.Bytes)
+	}
+	meter := step.Meter()
+	defer meter.Flush()
 	tmp, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*")
 	// Hand back a folder that refuses a new file
 	if err != nil {
@@ -66,7 +76,7 @@ func File(ctx context.Context, url, sum, dst string) error {
 	defer os.Remove(tmp.Name())
 	h := sha256.New()
 	// Hand back a download that breaks off part way
-	if _, err := io.Copy(io.MultiWriter(tmp, h), body); err != nil {
+	if _, err := io.Copy(io.MultiWriter(tmp, h, meter), body); err != nil {
 		return errors.Join(fmt.Errorf("download %s: %w", url, err), tmp.Close())
 	}
 	// Hand back a file that fails to close
@@ -120,20 +130,26 @@ func ChecksumOf(ctx context.Context, url, name string) (string, error) {
 
 // open starts a download, turning away an answer other than the file itself.
 func open(ctx context.Context, url string) (io.ReadCloser, error) {
+	body, _, err := sized(ctx, url)
+	return body, err
+}
+
+// sized opens a URL for reading, and hands back the size its server names, or -1 where it names none.
+func sized(ctx context.Context, url string) (io.ReadCloser, int64, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	// Hand back a request that fails to build
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	resp, err := client.Do(req)
 	// Hand back a download out of reach
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	// Turn away a download the server lacks
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
-		return nil, fmt.Errorf("download %s: %s", url, resp.Status)
+		return nil, 0, fmt.Errorf("download %s: %s", url, resp.Status)
 	}
-	return resp.Body, nil
+	return resp.Body, resp.ContentLength, nil
 }

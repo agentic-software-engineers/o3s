@@ -32,7 +32,7 @@ import (
 // newCage builds the commands that show the home's cage, start, stop and remove it, step into it, and collect its logs.
 func newCage() *cobra.Command {
 	c := group("cage", "Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs", showCage)
-	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
+	c.AddCommand(streams(newCageExec()), newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
 	return c
 }
 
@@ -102,7 +102,7 @@ func newCageIDE() *cobra.Command {
 			if err := exec.CommandContext(cmd.Context(), code, "--file-uri", uri).Run(); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", r.Path)
+			changed(cmd, "Opening %s in the cage", r.Path)
 			return nil
 		},
 	}
@@ -143,7 +143,7 @@ func openInVM(cmd *cobra.Command, h homes.Record) error {
 	if err := exec.CommandContext(cmd.Context(), code, "--file-uri", uri).Run(); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Opening the home %s in the cage\n", h.Name)
+	changed(cmd, "Opening the home %s in the cage", h.Name)
 	return nil
 }
 
@@ -184,7 +184,7 @@ func startCage(cmd *cobra.Command, r homes.Record, existing bool) error {
 	s := homeStack(cmd.Context(), r)
 	// Leave a cage that runs as it is
 	if s.caged() {
-		fmt.Fprintln(cmd.OutOrStdout(), "The cage runs already")
+		current(cmd, "The cage runs already")
 		return nil
 	}
 	var args []string
@@ -204,7 +204,7 @@ func startCage(cmd *cobra.Command, r homes.Record, existing bool) error {
 	if _, err := raise(cmd, r, args...); err != nil {
 		return err
 	}
-	fmt.Fprintln(cmd.OutOrStdout(), "The cage runs")
+	changed(cmd, "The cage runs")
 	return nil
 }
 
@@ -253,7 +253,7 @@ func newCageStop() *cobra.Command {
 			}
 			// Leave a stopped stack as it is
 			if !homeStack(cmd.Context(), r).up() {
-				fmt.Fprintln(cmd.OutOrStdout(), "The cage is stopped already")
+				current(cmd, "The cage is stopped already")
 				return nil
 			}
 			n, err := restart.Stop(cmd.Context(), r.Path)
@@ -261,7 +261,7 @@ func newCageStop() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Stopped %s\n", words.Count(n, "container", "containers"))
+			changed(cmd, "Stopped %s", words.Count(n, "container", "containers"))
 			return nil
 		},
 	}
@@ -309,7 +309,7 @@ func newCageRm() *cobra.Command {
 			}
 			// Leave the cage as it was when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the cage as it was")
+				current(cmd, "Left the cage as it was")
 				return nil
 			}
 			// Stop the host service of a home that lives in a VM, which serves sockets in the VM's folder, then delete the
@@ -335,7 +335,7 @@ func newCageRm() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "Removed %s\n", words.Count(n, "container", "containers"))
+			changed(cmd, "Removed %s", words.Count(n, "container", "containers"))
 			return nil
 		},
 	}
@@ -368,7 +368,7 @@ func newCageShell() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return m.shell(cmd, args...)
+				return shown(cmd, m.shell(cmd, args...))
 			}
 			// Turn away a command, which runs in the VM alone
 			if len(args) > 0 {
@@ -386,7 +386,7 @@ func newCageShell() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return m.shell(cmd, m.guest("cage", "shell")...)
+				return shown(cmd, m.shell(cmd, m.guest("cage", "shell")...))
 			}
 			r, err := cageHome()
 			// Hand back a folder that lacks a home
@@ -398,7 +398,7 @@ func newCageShell() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return replaceProcess(c.cli, c.exec("bash"))
+			return shown(cmd, replaceProcess(c.cli, c.exec("bash")))
 		},
 	}
 	cmd.Flags().BoolVar(&inVM, "vm", false, "open the shell in the home's VM, or run the command that follows there")

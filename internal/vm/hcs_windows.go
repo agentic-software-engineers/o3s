@@ -129,6 +129,7 @@ func (h HCS) Create(ctx context.Context, m Machine) error {
 	if err != nil {
 		return err
 	}
+	begin(ctx, MakeStep)
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedISO); err != nil {
 		return err
@@ -448,5 +449,6 @@ func (h HCS) base(ctx context.Context) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
+	begin(ctx, ImageStep)
 	return packed, fetch.File(ctx, url, sum, packed)
 }

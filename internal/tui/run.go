@@ -6,9 +6,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // lineMsg is one line a running command printed, and whether it redraws the line before it, as a progress bar that
@@ -17,9 +20,6 @@ type lineMsg struct {
 	text   string
 	redraw bool
 }
-
-// ErrorFileEnv names where the menu asks a command on the real terminal to leave the reason it failed.
-const ErrorFileEnv = "O3S_ERROR_FILE"
 
 // endMsg is the end of a running command, and how it ended.
 type endMsg struct {
@@ -47,14 +47,15 @@ type Runner interface {
 	Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd
 }
 
-// capture runs a command through the runner with the value given on stdin, its output passed into a stream line by
-// line and its end last.
+// capture runs a command through the runner with the value given on stdin, asking it to report its steps as events,
+// its output passed into a stream line by line and its end last.
 func capture(r Runner, args []string, stdin string) stream {
 	s := make(stream, 64)
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
+	reporting := append(slices.Clone(args), report.EventsFlag)
 	go func() {
-		err := r.Capture(args, stdin, pw)
+		err := r.Capture(reporting, stdin, pw)
 		_ = pw.Close()
 		done <- err
 	}()
@@ -106,32 +107,40 @@ type Process struct {
 	Exec func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd
 }
 
-// Capture runs the command's process with the value given on stdin, its output and its errors written to out.
+// Capture runs the command's process with the value given on stdin, its output and its errors written to out, in a
+// session of its own, so nothing it starts reaches the terminal the menu draws on.
 func (p Process) Capture(args []string, stdin string, out io.Writer) error {
 	cmd := p.Command(args)
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = out, out
+	cmd.SysProcAttr = detached()
 	return cmd.Run()
 }
 
-// Terminal runs the command's process on the real terminal and keeps the reason it gives for failing.
+// Terminal runs the command's process on the real terminal and keeps the reason it gives for failing, which it names
+// in the events it adds to a file of the menu's.
 func (p Process) Terminal(args []string, done func(err error, reason string) tea.Msg) tea.Cmd {
 	hand, cmd := p.Exec, p.Command(args)
 	// Hand the terminal over the program's own way where the caller leaves it open
 	if hand == nil {
 		hand = tea.ExecProcess
 	}
-	file, err := os.CreateTemp("", "o3s-error-*")
+	file, err := os.CreateTemp("", "o3s-events-*")
 	// Run the command as before where the handoff is out of reach
 	if err != nil {
 		return hand(inTerminal(cmd), func(err error) tea.Msg { return done(err, "") })
 	}
 	_ = file.Close()
-	cmd.Env = append(cmd.Environ(), ErrorFileEnv+"="+file.Name())
+	cmd.Env = append(cmd.Environ(), report.EventsFileEnv+"="+file.Name())
 	return hand(inTerminal(cmd), func(err error) tea.Msg {
 		data, _ := os.ReadFile(file.Name())
 		_ = os.Remove(file.Name())
-		return done(err, strings.TrimSpace(string(data)))
+		reason := ""
+		// Take the cause of a failure the command named in its events
+		if o, ok := report.ReadOutcome(string(data)); ok && o.Result == report.Failed {
+			reason = "error: " + o.Summary
+		}
+		return done(err, reason)
 	})
 }
 

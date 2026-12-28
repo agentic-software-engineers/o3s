@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
@@ -38,7 +39,7 @@ func TestAReleaseBinaryMakesItsVMFromItsReleasesImage(t *testing.T) {
 	}))
 	t.Cleanup(releases.Close)
 	home := t.TempDir()
-	cmd := exec.CommandContext(t.Context(), bin, "init", "--yes", "--name", fixture.HomeName, "--steps")
+	cmd := exec.CommandContext(t.Context(), bin, "init", "--yes", "--name", fixture.HomeName, report.EventsFlag)
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "XDG_") || strings.HasPrefix(kv, "O3S_") }),
 		"HOME="+home, "O3S_RELEASES_URL="+releases.URL, "O3S_HOST=skip", "O3S_SECRETS_DIR="+filepath.Join(home, "secrets"))
 

@@ -519,7 +519,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			"a new home inside its VM, its isolation first, then its review, ticking off its steps",
 			[][]string{{"init"}, {InVM}, {yes}},
 			[]string{"do", "where", ReviewKey},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: inVM(false)}, {Home: fixture.HomeName}},
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}, Progress: inVM(false)}, {Home: fixture.HomeName}},
 		},
 		{
 			"a new home on this machine's kernel, on the real terminal",
@@ -532,12 +532,11 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 	// Check the dialog where the menu runs in the browser
 	dialogs{
 		{
-			"a new home whose files alone live here, writing them as its one step",
+			"a new home whose files alone live here, which offers no next step",
 			[][]string{{"init"}, {InBrowser}, {yes}},
 			[]string{"do", "where", ReviewKey},
-			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: &Progress{
+			[]Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}, Progress: &Progress{
 				Title: "Creating the o3s home " + fixture.HomeName, Done: "Created the o3s home " + fixture.HomeName,
-				Steps: []Step{{Key: StepFiles, Name: "Write the home's files"}},
 			}}, {Home: fixture.HomeName}},
 		},
 	}.check(t, Home{Name: fixture.HomeName, Dir: aHome.Dir, OnMachine: true})
@@ -552,10 +551,10 @@ func TestInitMakesTheHomeTheReviewHolds(t *testing.T) {
 		edited Answers
 		want   []Command
 	}{
-		{"its defaults", Answers{}, []Command{{Args: []string{"init", "--yes", "--name", homes.Default, StepsFlag}, Progress: inVMNamed(homes.Default, false)}, {Home: homes.Default}}},
-		{"a name of its own", Answers{}.With("homeName", []string{fixture.HomeName}), []Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag}, Progress: inVM(false)}, {Home: fixture.HomeName}}},
-		{"started at boot", Answers{}.With("homeName", []string{fixture.HomeName}).With("boot", []string{yes}), []Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, StepsFlag, "--start-at-boot"}, Progress: inVM(true)}, {Home: fixture.HomeName}}},
-		{"left to the user's start", Answers{}.With("boot", []string{"no"}), []Command{{Args: []string{"init", "--yes", "--name", homes.Default, StepsFlag}, Progress: inVMNamed(homes.Default, false)}, {Home: homes.Default}}},
+		{"its defaults", Answers{}, []Command{{Args: []string{"init", "--yes", "--name", homes.Default}, Progress: inVMNamed(homes.Default, false)}, {Home: homes.Default}}},
+		{"a name of its own", Answers{}.With("homeName", []string{fixture.HomeName}), []Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName}, Progress: inVM(false)}, {Home: fixture.HomeName}}},
+		{"started at boot", Answers{}.With("homeName", []string{fixture.HomeName}).With("boot", []string{yes}), []Command{{Args: []string{"init", "--yes", "--name", fixture.HomeName, "--start-at-boot"}, Progress: inVM(true)}, {Home: fixture.HomeName}}},
+		{"left to the user's start", Answers{}.With("boot", []string{"no"}), []Command{{Args: []string{"init", "--yes", "--name", homes.Default}, Progress: inVMNamed(homes.Default, false)}, {Home: homes.Default}}},
 	}
 	// Check every set of edited rows
 	for _, tt := range tests {
@@ -584,17 +583,10 @@ func inVMNamed(name string, atBoot bool) *Progress {
 	p := &Progress{
 		Title: "Creating the o3s home " + name,
 		Done:  "Created the o3s home " + name,
-		Steps: []Step{
-			{Key: StepFiles, Name: "Write the home's files"},
-			{Key: StepVM, Name: "Make the VM", Note: "its first start downloads its image and takes a few minutes"},
-			{Key: StepHost, Name: "Start the host process"},
-			{Key: StepStack, Name: "Ready the stack"},
-		},
-		Next: &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
+		Next:  &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", "ide"}}},
 	}
-	// Name the start at boot as the last step where the user chose it, and the step to offer where it waits
+	// Offer the administrator's step where the start at boot the user chose waits
 	if atBoot {
-		p.Steps = append(p.Steps, Step{Key: StepBoot, Name: "Start the home at boot", Why: "the user's manager runs from login"})
 		p.Wait = &NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
 	}
 	return p
@@ -953,56 +945,44 @@ func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *test
 func switched(t *testing.T, h Home) Command {
 	t.Helper()
 	plan := Plan(h, Answers{}.With("do", []string{"cage"}).With("action", []string{autostart}).With(ReviewKey, []string{yes}))
-	// Stop at a plan other than one command in steps
-	if len(plan) != 1 || plan[0].Progress == nil || len(plan[0].Progress.Steps) != 1 {
-		t.Fatalf("plan = %+v, want one command in one step", plan)
+	// Stop at a plan other than one command that shows its steps
+	if len(plan) != 1 || plan[0].Progress == nil {
+		t.Fatalf("plan = %+v, want one command that shows its steps", plan)
 	}
 	return plan[0]
 }
 
-// Switching the start ends in autostart once the review is taken, quiet and ticking off the start it turns to: enable
-// for a home started by hand, naming its step, and disable for one started at boot.
+// Switching the start ends in autostart once the review is taken, quiet and showing the steps the command reports:
+// enable for a home started by hand, and disable for one started at boot.
 func TestSwitchingTheStartAtBootEndsInAutostart(t *testing.T) {
 	tests := []struct {
 		name string
 		h    Home
 		args []string
-		step string
 	}{
-		{"starting at boot", aBootHome(false), []string{"autostart", "enable", StepsFlag}, "Start at boot"},
-		{"starting by hand", aBootHome(true), []string{"autostart", "disable"}, "Start by hand"},
+		{"starting at boot", aBootHome(false), []string{"autostart", "enable"}},
+		{"starting by hand", aBootHome(true), []string{"autostart", "disable"}},
 	}
 	// Check both switches
 	for _, tt := range tests {
 		c := switched(t, tt.h)
 
-		// Require the command, quiet, with the start it turns to as its step
-		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress.Steps[0].Name != tt.step || c.Progress.Next != nil {
-			t.Errorf("%s: command = %+v, progress %+v", tt.name, c, *c.Progress)
+		// Require the command, quiet, showing its steps
+		if !cmp.Equal(tt.args, c.Args) || !c.Quiet || c.Progress == nil || c.Progress.Next != nil {
+			t.Errorf("%s: command = %+v", tt.name, c)
 		}
 	}
 }
 
-// Starting at boot keeps for its step what it waits on where the command reports the wait, and the administrator's
-// step to offer then, which runs on the real terminal.
+// Starting at boot keeps the administrator's step to offer where the command reports its step waiting, which runs on
+// the real terminal.
 func TestStartingAtBootOffersTheAdministratorsStepWhereItWaits(t *testing.T) {
 	c := switched(t, aBootHome(false))
 
-	wantStep := Step{Key: StepBoot, Name: "Start at boot", Why: "the user's manager runs from login"}
-	wantWait := NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
-	// Require what the step waits on, and the administrator's step to offer then
-	if diff := cmp.Diff([]any{wantStep, &wantWait}, []any{c.Progress.Steps[0], c.Progress.Wait}); diff != "" {
-		t.Errorf("progress (-want +got):\n%s", diff)
-	}
-}
-
-// A wait line names the step that waits and the step to take, which reads back from it.
-func TestAWaitLineReadsBack(t *testing.T) {
-	key, label, ok := WaitOf(WaitLine(StepBoot, fixture.Message))
-
-	// Require the step and the label back
-	if !ok || key != StepBoot || label != fixture.Message {
-		t.Errorf("WaitOf() = %q, %q, %v", key, label, ok)
+	want := &NextStep{Note: "lets the home start before anyone logs in", Command: Command{Args: []string{"autostart", "enable"}, Terminal: true}}
+	// Require the administrator's step to offer
+	if diff := cmp.Diff(want, c.Progress.Wait); diff != "" {
+		t.Errorf("wait (-want +got):\n%s", diff)
 	}
 }
 
@@ -1222,18 +1202,5 @@ func TestAHomeOnAMachineOffersNoCage(t *testing.T) {
 		if o.Value == "cage" {
 			t.Errorf("main menu = %v, want no cage", q.Options)
 		}
-	}
-}
-
-// The line a command prints as it starts a step reads back as that step, and any other line as none.
-func TestAStepsLineReadsBackAsItsStep(t *testing.T) {
-	line := StepLine(StepVM)
-
-	key, isStep := StepOf(line)
-	_, otherIsStep := StepOf(fixture.Message)
-
-	// Require the step back from its line alone
-	if !isStep || key != StepVM || otherIsStep {
-		t.Errorf("StepOf(%q) = %q %v, StepOf(%q) = %v, want %q true and false", line, key, isStep, fixture.Message, otherIsStep, StepVM)
 	}
 }

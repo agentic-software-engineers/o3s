@@ -52,6 +52,7 @@ func newStoreAdd() *cobra.Command {
 			for _, id := range args {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s\n  + %s\nAdded %s\n", id, strings.Join(ids(offered[id]), ", "), id)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}
@@ -77,7 +78,7 @@ func newStoreRm() *cobra.Command {
 			}
 			// Leave the stores as they were when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the stores as they were")
+				current(cmd, "Left the stores as they were")
 				return nil
 			}
 			err = edit(config.Load, func(c *config.Config) error {
@@ -98,6 +99,7 @@ func newStoreRm() *cobra.Command {
 			for _, id := range args {
 				fmt.Fprintf(out, "Removed %s\n", id)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}

@@ -100,26 +100,17 @@ func startSwitch(h Home) Question {
 	return review(next.Title, next.About, rows, Action{Verb: next.Verb, Note: next.Note})
 }
 
-// startCommand switches the home's start in one step, quiet as its step shows the outcome. A start at boot names its
-// step and reports where it waits on the user's manager, which runs from login, and the menu then offers the
-// administrator's step the command names, on the real terminal where sudo asks for the password.
+// startCommand switches the home's start in one step, quiet as its step shows the outcome. A start at boot reports
+// where it waits on the user's manager, which runs from login, and the menu then offers the administrator's step the
+// command names, on the real terminal where sudo asks for the password.
 func startCommand(h Home) Command {
 	_, next := starts(h)
-	p := &Progress{Title: "Switching the home's start", Done: "Switched the home's start", Steps: []Step{{Name: next.Label}}}
-	c := Command{Args: []string{"autostart", next.Command}, Quiet: true, Progress: p}
-	// Ask the start at boot for its step and the wait it reports, and keep the administrator's step to offer then
+	p := &Progress{Title: "Switching the home's start", Done: "Switched the home's start"}
+	// Keep the administrator's step to offer where the start at boot waits on it
 	if next == startAtBoot {
-		c.Args = append(c.Args, StepsFlag)
-		p.Steps[0] = bootStep(next.Label)
 		p.Wait = lingering()
 	}
-	return c
-}
-
-// bootStep is the step that starts a home at boot under the name given, which waits on the user's manager where it
-// runs from login.
-func bootStep(name string) Step {
-	return Step{Key: StepBoot, Name: name, Why: "the user's manager runs from login"}
+	return Command{Args: []string{"autostart", next.Command}, Quiet: true, Progress: p}
 }
 
 // lingering is the step a start at boot offers where it waits on the user's manager: autostart enable again, on the

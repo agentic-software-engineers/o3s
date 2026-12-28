@@ -61,6 +61,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 		Resume:  menu.Open(resume...),
 		Pick:    func(name string) { homeName = name },
 		Version: release.Running(),
+		Options: tui.OwnTerminal(),
 		Runner: tui.Process{Command: func(args []string) *exec.Cmd {
 			return exec.CommandContext(ctx, self, onTheHome(args)...) //nolint:gosec // the menu runs its own binary with the arguments its dialogs plan
 		}},

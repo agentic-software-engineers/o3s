@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // Keys the driver presses beside the ones the tests share.
@@ -30,6 +31,7 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	m := appOn(t, Config{
 		Home: func(context.Context) menu.Home { return h },
 		Runner: InProcess{Run: func(args []string, _ io.Reader, out, _ io.Writer) (string, error) {
+			args = ownArgs(args)
 			ran = append(ran, args)
 			_, err := fmt.Fprintln(out, strings.Join(append([]string{"ran"}, args...), " "))
 			return "", err
@@ -42,6 +44,12 @@ func onHome(t *testing.T, h menu.Home, width, height int) (model, *[][]string) {
 	m.width, m.height = width, height
 	m, _ = settle(m, m.Init())
 	return m, &ran
+}
+
+// ownArgs are a command's arguments without the flag the menu adds to every command it captures, as the binary takes
+// that flag apart from the command.
+func ownArgs(args []string) []string {
+	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == report.EventsFlag })
 }
 
 // screen is what the app shows, stripped of colors, the wordmark and each line's padding at its end, so the masthead

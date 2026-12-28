@@ -91,7 +91,7 @@ func answer(cmd *cobra.Command, send func(control string) (approval.Entry, error
 	if e.State == status.Allowed {
 		line += " for " + menu.ApprovalSpan(e)
 	}
-	fmt.Fprintln(cmd.OutOrStdout(), line)
+	changed(cmd, "%s", line)
 	return nil
 }
 

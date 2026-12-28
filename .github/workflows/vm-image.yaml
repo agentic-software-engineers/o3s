@@ -60,6 +60,7 @@ on:
       - internal/registry/**
       - internal/relay/**
       - internal/release/**
+      - internal/report/**
       - internal/restart/**
       - internal/rotate/**
       - internal/secrets/**

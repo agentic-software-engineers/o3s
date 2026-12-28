@@ -22,7 +22,7 @@ func newHome() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHomeReceive())
+	c.AddCommand(streams(newHomeReceive()))
 	return c
 }
 

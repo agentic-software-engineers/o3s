@@ -111,7 +111,7 @@ func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspac
 	if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Added %s\n", repo.FullName())
+	changed(cmd, "Added %s", repo.FullName())
 	return nil
 }
 
@@ -185,7 +185,7 @@ func newProjectCreate() *cobra.Command {
 			if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", repo.FullName())
+			changed(cmd, "Created %s", repo.FullName())
 			return nil
 		},
 	}
@@ -257,6 +257,7 @@ func newProjectRm() *cobra.Command {
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "Removed %s\n", repo.FullName())
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}

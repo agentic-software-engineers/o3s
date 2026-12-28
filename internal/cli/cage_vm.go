@@ -70,7 +70,7 @@ func (m machine) startCage(cmd *cobra.Command, flags ...string) error {
 	if err := m.run(cmd, m.guest(append([]string{"cage", "start"}, flags...)...)...); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "The cage runs in the VM %s\n", m.name)
+	changed(cmd, "The cage runs in the VM %s", m.name)
 	return nil
 }
 
@@ -80,7 +80,7 @@ func (m machine) stop(cmd *cobra.Command) error {
 	if err := m.d.Stop(cmd.Context(), m.name); err != nil {
 		return m.failure("stop the VM", err)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Stopped the VM %s\n", m.name)
+	changed(cmd, "Stopped the VM %s", m.name)
 	return nil
 }
 
@@ -94,7 +94,7 @@ func (m machine) remove(cmd *cobra.Command) error {
 	if err := sshconfig.RemoveHost(sshEntry(m.name)); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Deleted the VM %s\n", m.name)
+	changed(cmd, "Deleted the VM %s", m.name)
 	return nil
 }
 

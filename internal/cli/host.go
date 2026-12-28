@@ -75,7 +75,7 @@ func newHost() *cobra.Command {
 		Hidden: true,
 		Args:   usage(cobra.NoArgs),
 	}
-	c.AddCommand(newHostCapture(), newHostClock(), newHostForward(), newHostInstall(), newHostJob(), newHostServe(), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), newHostWatch())
+	c.AddCommand(streams(newHostCapture()), streams(newHostClock()), streams(newHostForward()), newHostInstall(), streams(newHostJob()), streams(newHostServe()), newHostStart(), newHostStatus(), newHostStop(), newHostUninstall(), streams(newHostWatch()))
 	return c
 }
 
@@ -151,7 +151,7 @@ func newHostInstall() *cobra.Command {
 			if err := m.Install(cmd.Context()); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "host service installed")
+			changed(cmd, "host service installed")
 			return nil
 		},
 	}
@@ -173,7 +173,7 @@ func newHostUninstall() *cobra.Command {
 			if err := removeHostService(cmd, r); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "host service removed")
+			changed(cmd, "host service removed")
 			return nil
 		},
 	}
@@ -235,7 +235,7 @@ func newHostStart() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "host process running, pid %d\n", info.PID)
+			changed(cmd, "host process running, pid %d", info.PID)
 			return nil
 		},
 	}
@@ -283,7 +283,7 @@ func newHostStop() *cobra.Command {
 			if err := hostd.Shutdown(cmd.Context(), control); err != nil {
 				return fmt.Errorf("host process out of reach: %w", err)
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "host process stopping")
+			changed(cmd, "host process stopping")
 			return nil
 		},
 	}
@@ -306,7 +306,7 @@ func newHostStatus() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("host process out of reach: %w", err)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "host process running, pid %d, version %s\n", info.PID, info.Version)
+			current(cmd, "host process running, pid %d, version %s", info.PID, info.Version)
 			return nil
 		},
 	}

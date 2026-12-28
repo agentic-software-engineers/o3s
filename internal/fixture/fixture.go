@@ -54,6 +54,18 @@ const (
 	LogFile = "/var/log/o3s/example.log"
 )
 
+// The steps a command reports.
+const (
+	// StepKey and StepTitle name a step a command takes first.
+	StepKey   = "first"
+	StepTitle = "Write the files"
+	// OtherStepKey and OtherStepTitle name the step a command takes after it.
+	OtherStepKey   = "second"
+	OtherStepTitle = "Start the service"
+	// StepBytes is the size of a step that moves bytes, a mebibyte and a half.
+	StepBytes = 1572864
+)
+
 // The terminal a test draws on.
 const (
 	// TerminalColumns is how many columns a usual terminal opens with.
@@ -674,6 +686,11 @@ func Env() map[string]string {
 		"VSOCK_SOCKET":               VsockSocket,
 		"DURATION":                   Duration,
 		"LOG_FILE":                   LogFile,
+		"STEP_KEY":                   StepKey,
+		"STEP_TITLE":                 StepTitle,
+		"OTHER_STEP_KEY":             OtherStepKey,
+		"OTHER_STEP_TITLE":           OtherStepTitle,
+		"STEP_BYTES":                 strconv.Itoa(StepBytes),
 		"TERMINAL_COLUMNS":           strconv.Itoa(TerminalColumns),
 		"TERMINAL_ROWS":              strconv.Itoa(TerminalRows),
 		"SSH_HOST":                   SSHHost,

@@ -11,6 +11,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // newRoot builds the o3s command tree, wired to the given streams.
@@ -23,6 +24,7 @@ func newRoot(s Streams) *cobra.Command {
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			current(cmd, "")
 			return cmd.Help()
 		},
 	}
@@ -31,11 +33,17 @@ func newRoot(s Streams) *cobra.Command {
 	root.SetErr(s.Err)
 	homeName = ""
 	root.PersistentFlags().StringVar(&homeName, "home", "", "the home to work on, by its name, in place of the one the working folder or the default names")
+	addEventsFlag(root)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
 	})
-	// Turn away a change to the files of a home whose host owns them, and tell the host process of the shell's agent
+	// Hand the command's reporter on, turn away a change to the files of a home whose host owns them, and tell the host
+	// process of the shell's agent
 	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		// Hand the command's reporter to the layers it calls, so they report their own steps
+		if !reportsNothing(cmd) {
+			cmd.SetContext(report.WithReporter(cmd.Context(), reporter(cmd)))
+		}
 		// Hand back a change the host owns
 		if err := ownedByHost(cmd); err != nil {
 			return err
@@ -44,8 +52,26 @@ func newRoot(s Streams) *cobra.Command {
 		return nil
 	}
 	root.AddCommand(newInit(), newList(), newHome(), newApproval(), newFirewall(), newJob(), newKey(), newSecret(), newFeature(),
-		newProject(), newCage(), edits(newUpdate()), newAutostart(), newHost(), newSSHProxy(), newVZRun())
+		newProject(), newCage(), edits(newUpdate()), newAutostart(), newHost(), streams(newSSHProxy()), streams(newVZRun()))
 	return root
+}
+
+// carriesStreams marks a command whose output carries a stream or a protocol of its own, such as a connection or the
+// output of a command in the cage, which names no outcome of its own.
+const carriesStreams = "o3s.carries-streams"
+
+// streams marks a command, and every command under it, as one whose output carries a stream of its own.
+func streams(c *cobra.Command) *cobra.Command {
+	// Mark the command itself
+	if c.Annotations == nil {
+		c.Annotations = map[string]string{}
+	}
+	c.Annotations[carriesStreams] = "true"
+	// Mark every command under it
+	for _, sub := range c.Commands() {
+		streams(sub)
+	}
+	return c
 }
 
 // changesHome marks a command that changes a home's files, which the host owns for a home in its VM.
@@ -95,10 +121,13 @@ func group(use, short string, show func(cmd *cobra.Command) error) *cobra.Comman
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			// Open the group's view for a user at a terminal whose call sets zero flags of its own
+			show := show
 			if cmd.LocalNonPersistentFlags().NFlag() == 0 && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout()) {
-				return openMenu(cmd.Context(), nil, strings.Fields(cmd.CommandPath())[1:])
+				show = func(cmd *cobra.Command) error {
+					return openMenu(cmd.Context(), nil, strings.Fields(cmd.CommandPath())[1:])
+				}
 			}
-			return show(cmd)
+			return shown(cmd, show(cmd))
 		},
 	}
 }

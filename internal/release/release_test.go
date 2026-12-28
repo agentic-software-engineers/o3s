@@ -17,6 +17,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 )
 
 // latest is the release the releases page offers as the newest.
@@ -111,6 +112,27 @@ func TestFetchKeepsAMatchingBinary(t *testing.T) {
 	// Require the release's binary
 	if err != nil || string(data) != binaryOf(asset) {
 		t.Errorf("Fetch() wrote %q, %v, want the release's binary", data, err)
+	}
+}
+
+// A release's binary streams to its file, the step that runs moving on by its bytes.
+func TestFetchMovesTheRunningStepOnByTheBinarysBytes(t *testing.T) {
+	aRelease(t, false)
+	var events []report.Event
+	r := report.New(func(e report.Event) { events = append(events, e) }, func() {})
+	r.Start(fixture.StepKey, fixture.StepTitle)
+
+	_, err := release.Fetch(report.WithReporter(t.Context(), r), release.Current(), latest, t.TempDir())
+
+	var b report.Board
+	// Take every event onto a board
+	for _, e := range events {
+		b = b.Apply(e)
+	}
+	row := b.Rows()[0]
+	// Require every byte of the binary counted
+	if want := int64(len(binaryOf(asset))); err != nil || row.Count != want || row.Total != want {
+		t.Errorf("Fetch() = %v, row = %+v, want %d bytes of %d", err, row, want, want)
 	}
 }
 

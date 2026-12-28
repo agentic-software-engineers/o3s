@@ -334,7 +334,7 @@ func under(lines []string, at int, detail string) bool {
 func stateBreaks(m model, _ page, lines []string) []string {
 	var out []string
 	trail := strings.Join(m.crumbs(), " / ")
-	drawn := m.state == done && m.progress != nil && !m.progress.failed
+	drawn := m.state == done && m.progress != nil && !m.failed
 	// Look at every line for a symbol, a stand-in and a raw warning
 	for _, l := range lines {
 		// Note a raw warning on a screen whose states the menu draws

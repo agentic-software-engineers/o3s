@@ -1,54 +1,46 @@
 package tui
 
 import (
-	"slices"
-
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/report"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
-// progress is where a command in steps stands: the step it runs, and whether it failed there or finished them all.
+// progress is where a command that reports its steps stands: the steps its events built, and whether it finished.
 type progress struct {
 	menu.Progress
-	// at is the step that runs, the first one from the start.
-	at       int
-	failed   bool
+	board    report.Board
 	finished bool
-	// waits is the step the command reports waiting, and label the step it names to take it on.
-	waits, label string
 }
 
-// newProgress starts a command's steps at the first one.
+// newProgress starts a command's progress before it reported any step.
 func newProgress(p menu.Progress) progress {
 	return progress{Progress: p}
 }
 
-// started moves on to the step the command names, which ticks off every step before it, and stays where it is on a
-// step the command leaves unplanned.
-func (p progress) started(key string) progress {
-	// Move on to a step the command plans
-	if i := slices.IndexFunc(p.Steps, func(s menu.Step) bool { return s.Key == key }); i >= 0 {
-		p.at = i
-	}
+// took takes an event the command reported onto its steps.
+func (p progress) took(e report.Event) progress {
+	p.board = p.board.Apply(e)
 	return p
 }
 
-// waited marks the step the command reports waiting, with the step it names to take it on.
-func (p progress) waited(key, label string) progress {
-	p.waits, p.label = key, label
+// ended settles the steps once the command ended, as it failed or succeeded.
+func (p progress) ended(failed bool) progress {
+	p.board = p.board.Finish(failed)
+	p.finished = !failed
 	return p
 }
 
 // offered is the step the done screen offers: the one a waiting step names where the change offers it, else the next
 // one, and nil where the change offers none.
 func (p progress) offered() *menu.NextStep {
-	// Offer the step that takes a waiting step on, under the label the command names
-	if p.waits != "" && p.Wait != nil {
-		w := *p.Wait
-		w.Label = p.label
-		return &w
+	// Offer the step that takes a waiting step on, under the command line the step names
+	if w, waits := p.board.Waiting(); waits && p.Wait != nil {
+		next := *p.Wait
+		next.Label = w.Next
+		return &next
 	}
 	return p.Next
 }
@@ -62,37 +54,39 @@ func (p progress) title() string {
 	return p.Title
 }
 
-// rows draws every step as its name and its state: done before the one that runs, working with its note beside the
-// one that runs, failed where it failed, and pending on the ones after it. A step the command reports waiting shows
-// what it waits on once every step ran.
+// rows draws every step as its title and its state: done, working with how far it went and its note beside it,
+// waiting with why, failed, or pending.
 func (p progress) rows(width int) []string {
+	steps := p.board.Rows()
 	names := 0
-	// Measure the longest step's name, so the states line up
-	for _, s := range p.Steps {
-		names = max(names, ansi.StringWidth(s.Name))
+	// Measure the longest step's title, so the states line up
+	for _, s := range steps {
+		names = max(names, ansi.StringWidth(s.Title))
 	}
-	rows := make([]string, len(p.Steps))
+	rows := make([]string, len(steps))
 	// Draw every step by where it stands
-	for i, s := range p.Steps {
-		state := stateView(status.Pending)
-		// Name the step's state by where it stands against the one that runs
-		switch {
-		case p.finished && s.Key == p.waits && p.waits != "":
-			state = stateView(status.Waiting) + "  " + dim.Render(s.Why)
-		case p.finished || i < p.at:
-			state = stateView(status.Done)
-		case i == p.at && p.failed:
-			state = stateView(status.Failed)
-		case i == p.at:
-			state = stateView(status.Working)
-			// Say what the running step takes beside it
-			if s.Note != "" {
-				state += "  " + dim.Render(s.Note)
-			}
+	for i, s := range steps {
+		state := stateView(s.State)
+		// Say how far a working step went and what it takes
+		if s.State == status.Working {
+			state += aside(s.Amount()) + aside(s.Note)
 		}
-		rows[i] = cut("  "+pad(s.Name, names)+needGap+state, width)
+		// Say why a waiting step waits
+		if s.State == status.Waiting {
+			state += aside(s.Why)
+		}
+		rows[i] = cut("  "+pad(s.Title, names)+needGap+state, width)
 	}
 	return rows
+}
+
+// aside sets a text apart after a state, dimmed, and leaves an empty text out.
+func aside(text string) string {
+	// Leave an empty text out
+	if text == "" {
+		return ""
+	}
+	return "  " + dim.Render(text)
 }
 
 // next draws the one step the done screen offers, on a row Enter picks.

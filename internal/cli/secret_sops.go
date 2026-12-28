@@ -162,7 +162,7 @@ func addSOPS(cmd *cobra.Command, name string, t sopsTarget) error {
 	if err := writeCageFile(cmd, cg, file, encrypted); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Stored %s in %s, encrypted to %s\n", name, file, k.Name)
+	changed(cmd, "Stored %s in %s, encrypted to %s", name, file, k.Name)
 	return nil
 }
 

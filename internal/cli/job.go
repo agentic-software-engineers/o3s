@@ -56,7 +56,7 @@ func newJobAdd() *cobra.Command {
 			if replaced {
 				added = "Replaced"
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%s %s\n", added, name)
+			changed(cmd, "%s %s", added, name)
 			return nil
 		},
 	}
@@ -91,7 +91,7 @@ func newJobRm() *cobra.Command {
 			}
 			// Leave the jobs as they were when the user declines
 			if !ok {
-				fmt.Fprintln(out, "Left the jobs as they were")
+				current(cmd, "Left the jobs as they were")
 				return nil
 			}
 			err = edit(config.Load, func(c *config.Config) error {
@@ -112,6 +112,7 @@ func newJobRm() *cobra.Command {
 			for _, name := range args {
 				fmt.Fprintf(out, "Removed %s\n", name)
 			}
+			changed(cmd, "")
 			return nil
 		},
 	}
