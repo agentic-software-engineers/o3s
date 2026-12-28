@@ -189,6 +189,22 @@ jobs:
           & "$env:LOCALAPPDATA\o3s\bin\o3s-$env:VERSION.exe" init --yes --steps
           exit $LASTEXITCODE
 
+      # build a feature whose download the proxy opens for a secret, so the build has to trust the proxy's CA
+      - name: Build a feature through the proxy
+        shell: bash
+        run: |
+          cli="${HOME}/.local/bin/o3s-${VERSION}"
+          # Name the binary install.ps1 places on Windows
+          if [ "${RUNNER_OS}" = Windows ]; then
+            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
+          fi
+          echo smoke-token | "${cli}" --home o3s secret add SMOKE_TOKEN
+          "${cli}" --home o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/age
+          "${cli}" --home o3s firewall add github.com --build --port 443 --secret SMOKE_TOKEN
+          "${cli}" --home o3s init
+          "${cli}" --home o3s cage shell --vm -- sh -c \
+            'cd "$HOME/o3s" && "$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container'
+
       # keep the home's logs of a failing run, whatever state its VM stands in
       - name: Collect the home's logs
         if: failure()
