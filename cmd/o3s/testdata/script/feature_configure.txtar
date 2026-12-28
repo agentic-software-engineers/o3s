@@ -33,7 +33,7 @@ version  none   latest
 $REGISTRY/features/tool
   ~ debug false -> true
   ~ mode loose -> strict
-Rebuild the cage to apply it
+Rebuild the cage to apply it with o3s cage rebuild
 -- want.jsonc --
 {
     "features": {

@@ -1,0 +1,23 @@
+# A home whose stack runs on this machine
+exec o3s init --guest
+cd $WORK/o3s
+
+# cage rebuild rebuilds the cage from the home's files with the devcontainer CLI on this machine
+exec o3s cage rebuild
+cmpenv $WORK/devcontainer.log $WORK/want.log
+
+# Without the devcontainer CLI the rebuild points at the installer that brings it
+rm $WORK/.bin/devcontainer
+! exec o3s cage rebuild
+stderr 'o3s cage rebuild runs the devcontainer CLI, which install.sh installs unless run with --no-devcontainer'
+
+# Without the devcontainer CLI an update writes the home and names the command that rebuilds the cage
+cp $WORK/edited.yaml .devcontainer/compose.yaml
+exec o3s update stack --yes
+stdout '^Updated$'
+stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
+
+-- want.log --
+up --workspace-folder $WORK/o3s --log-format json --remove-existing-container
+-- edited.yaml --
+services: {}

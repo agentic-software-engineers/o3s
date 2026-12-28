@@ -11,7 +11,7 @@ stderr 'the home holds no cage yet, build it with o3s cage start'
 # A cage made from an earlier stack names its rebuild
 exec sh -c 'touch $WORK/cage-listed && echo $STACK_DIGEST > $WORK/cage-digest'
 ! exec o3s cage start --existing
-stderr 'the cage comes from an earlier stack, rebuild the cage to apply it'
+stderr 'the cage comes from an earlier stack, rebuild the cage to apply it with o3s cage rebuild'
 ! exists $WORK/devcontainer.log
 
 # A cage made from the stack as it stands starts as it is

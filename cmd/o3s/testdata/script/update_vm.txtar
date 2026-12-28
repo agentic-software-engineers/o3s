@@ -21,12 +21,22 @@ grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage rebuild$' $WORK/vm.log
 ! exists $WORK/devcontainer.log
 
+# cage rebuild hands the VM the home's files and has the o3s the VM runs rebuild the cage there
+rm $WORK/vm.log
+exec o3s cage rebuild
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage rebuild$' $WORK/vm.log
+! exists $WORK/devcontainer.log
+
 # A stopped VM leaves the update written and points at what starts it
 cp $WORK/edited.yaml .devcontainer/compose.yaml
 exec o3s cage stop
 ! exec o3s update stack --yes
-stderr 'updated the home, rebuild the cage to apply it: the VM o3s is stopped, start it with o3s cage start'
+stderr 'updated the home, rebuild the cage to apply it with o3s cage rebuild: the VM o3s is stopped, start it with o3s cage start'
 ! cmp .devcontainer/compose.yaml $WORK/edited.yaml
+! exec o3s cage rebuild
+stderr 'the VM o3s is stopped, start it with o3s cage start'
 
 -- edited.yaml --
 services: {}
+-- run-units --

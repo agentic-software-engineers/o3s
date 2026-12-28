@@ -24,7 +24,7 @@ waitgrep '^up --workspace-folder \S+ --log-format json --expect-existing-contain
 exec sh -c 'echo $STACK_DIGEST > $WORK/cage-digest'
 rm $WORK/.local/state/o3s/homes/o3s/boot
 exec o3s host start
-waitgrep 'the cage comes from an earlier stack, rebuild the cage to apply it' $WORK/.local/state/o3s/homes/o3s/host.log
+waitgrep 'the cage comes from an earlier stack, rebuild the cage to apply it with o3s cage rebuild' $WORK/.local/state/o3s/homes/o3s/host.log
 exec o3s host stop
 
 -- run-units --
