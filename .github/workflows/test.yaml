@@ -32,23 +32,38 @@ concurrency:
 
 jobs:
   ready:
-    # tell the long jobs and the macOS jobs whether to run, from a pull request's draft state and labels as they stand
-    # when this job runs, since the event that started the run can still name a draft that is ready for review by now
+    # tell the long jobs and the macOS jobs whether to run, from a pull request's draft state, labels and changed paths
+    # as they stand when this job runs, since the event that started the run can still name a draft that is ready for
+    # review by now, and name the suites the run holds
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
     outputs:
+      aside: ${{ steps.state.outputs.aside }}
+      cli: ${{ steps.state.outputs.cli }}
       long: ${{ steps.state.outputs.long }}
       mac: ${{ steps.state.outputs.mac }}
+      process: ${{ steps.state.outputs.process }}
       release: ${{ steps.state.outputs.release }}
+      vm: ${{ steps.state.outputs.vm }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
       # run the macOS jobs on main, in the merge queue, nightly, by hand and on a ready pull request that asks for a
       # suite, where they inform without holding the pull request, since GitHub's few concurrent macOS runners serve
       # the whole organization
       # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
+      # run every suite nightly and by hand, every CLI setup in the merge queue, and on a ready pull request the CLI
+      # setups that hold every value of the model once plus the suites its labels name
+      # leave the suites out of a pull request whose every changed path is one ASIDE names, the docs and the TUI, which
+      # its own tests cover and the merge queue runs the CLI suite on
       - id: state
         env:
+          ASIDE: |
+            *.md
+            *.mdx
+            docs/architecture/*
+            docs/content/*
+            internal/tui/*
           AUTHOR: ${{ github.event.pull_request.user.login }}
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
@@ -58,17 +73,36 @@ jobs:
           long=true
           mac=true
           release=false
-          # read a pull request's draft state and suite labels from the API, which holds its state of this moment
+          aside=false
+          cli=setups.golden
+          process=true
+          vm=true
+          # hold the merge queue to every CLI setup and leave main's pushes to the quick checks
+          case "${GITHUB_EVENT_NAME}" in
+            # run the CLI suite alone in the merge queue
+            merge_group)
+              process=false
+              vm=false
+              ;;
+            # leave every suite out of a push to main
+            push)
+              cli=
+              process=false
+              vm=false
+              ;;
+          esac
+          # read a pull request's draft state, suite labels and changed paths from the API, which holds its state of
+          # this moment
           if [ -n "${PULL_REQUEST}" ]; then
             state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" \
-              --jq '"\(.draft) \(any(.labels[].name; startswith("verify:")))"')"
-            read -r draft verify <<< "${state}"
+              --jq '"\(.draft) ,\([.labels[].name | select(startswith("verify:"))] | join(",")),"')"
+            read -r draft labels <<< "${state}"
             # leave the long jobs out while the pull request is a draft
             if [ "${draft}" = true ]; then
               long=false
             fi
             # give the macOS jobs to a ready pull request that asks for a suite
-            if [ "${long}" != true ] || [ "${verify}" != true ]; then
+            if [ "${long}" != true ] || [ "${labels}" = ,, ]; then
               mac=false
             fi
             # recognise the release pull request by the branch release-please opens it from and the release app that
@@ -77,11 +111,66 @@ jobs:
               mac=false
               release=true
             fi
+            # give a pull request the few CLI setups and the suites its labels name
+            cli=setups-pr.tsv
+            process=false
+            vm=false
+            # give every suite to a pull request that asks for them all
+            if [[ "${labels}" == *,verify:all,* ]]; then
+              cli=setups.golden
+              process=true
+              vm=true
+            fi
+            # give every CLI setup to a pull request that asks for the CLI suite
+            if [[ "${labels}" == *,verify:cli,* ]]; then
+              cli=setups.golden
+            fi
+            # give the process suite to a pull request that asks for it
+            if [[ "${labels}" == *,verify:process,* ]]; then
+              process=true
+            fi
+            # give the VM suite to a pull request that asks for it
+            if [[ "${labels}" == *,verify:vm,* ]]; then
+              vm=true
+            fi
+            # set a pull request aside where it changes paths and every one of them is one ASIDE names, the release
+            # pull request kept to its suites, and a list as long as the API's limit read as one that runs them
+            mapfile -t patterns <<< "${ASIDE}"
+            mapfile -t files < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            if [ "${release}" != true ] && [ "${#files[@]}" -gt 0 ] && [ "${#files[@]}" -lt 3000 ]; then
+              aside=true
+            fi
+            # hold each changed path to the patterns, and keep the suites for a path none of them names
+            for file in "${files[@]}"; do
+              named=false
+              # match the path against every pattern the way the shell matches a glob, * across slashes too
+              for pattern in "${patterns[@]}"; do
+                # shellcheck disable=SC2053
+                if [ -n "${pattern}" ] && [[ "${file}" == ${pattern} ]]; then
+                  named=true
+                fi
+              done
+              # keep the suites for a path no pattern names
+              if [ "${named}" != true ]; then
+                aside=false
+              fi
+            done
+            # leave the suites out of a draft and a pull request set aside
+            if [ "${long}" != true ] || [ "${aside}" = true ]; then
+              cli=
+              process=false
+              vm=false
+            fi
           fi
           {
+            echo "aside=${aside}"
+            echo "cli=${cli}"
             echo "long=${long}"
             echo "mac=${mac}"
+            echo "process=${process}"
             echo "release=${release}"
+            echo "vm=${vm}"
           } >> "${GITHUB_OUTPUT}"
 
   architecture:
@@ -467,11 +556,10 @@ jobs:
   cage-image:
     # build the stack's images from this commit once per architecture into one archive, which every long check then
     # loads
-    # build it for every run that asks for a long suite, on a pull request once it is ready for review
+    # build it for every run that holds a suite
     needs: [ready]
     if: >-
-      needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(join(github.event.pull_request.labels.*.name, ' '), 'verify:'))
+      needs.ready.outputs.cli != '' || needs.ready.outputs.process == 'true' || needs.ready.outputs.vm == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -546,12 +634,9 @@ jobs:
 
   process:
     # run the suite on every supported release and every architecture the images ship for
-    # leave the long checks to the runs that name this suite
-    if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:process')
-    needs: [cage-image]
+    # leave the long checks to the runs that hold this suite
+    if: ${{ needs.ready.outputs.process == 'true' }}
+    needs: [cage-image, ready]
     strategy:
       fail-fast: false
       matrix:
@@ -658,13 +743,9 @@ jobs:
           test -z "$(git status --porcelain)"
 
   cli-setups:
-    # name every setup of the table the CLI suite runs on, one job each, where the long checks run, on a pull request
-    # once it is ready for review
+    # name every setup of the table the run holds, one job each, every setup or the few a pull request runs
     needs: [ready]
-    if: >-
-      needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:cli'))
+    if: ${{ needs.ready.outputs.cli != '' }}
     # run on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a pull
     # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
     # the fork's own copy of this file
@@ -672,14 +753,16 @@ jobs:
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
     steps:
-      # check out the table
+      # check out the tables
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # name every setup the way the suite names it
+      # name every setup of the run's table the way the suite names it
       - id: setups
-        run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' test/usagetest/testdata/setups.golden | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+        env:
+          TABLE: test/usagetest/testdata/${{ needs.ready.outputs.cli }}
+        run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' "${TABLE}" | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
   cli:
     # use o3s the way a user does on the real stack, one setup per job
@@ -748,12 +831,9 @@ jobs:
 
   vm-image:
     # build the home's VM image from this commit, which the VM suites boot
-    # leave the long checks to the runs that name this suite, on a pull request once it is ready for review
+    # leave the long checks to the runs that hold this suite
     needs: [ready]
-    if: >-
-      needs.ready.outputs.long == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm'))
+    if: ${{ needs.ready.outputs.vm == 'true' }}
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
@@ -766,12 +846,9 @@ jobs:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
     # boot on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
     # ones can stop (actions/runner-images#15596)
-    # leave the long checks to the runs that name this suite
-    if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
-    needs: [cage-image, vm-image]
+    # leave the long checks to the runs that hold this suite
+    if: ${{ needs.ready.outputs.vm == 'true' }}
+    needs: [cage-image, ready, vm-image]
     strategy:
       fail-fast: false
       matrix:
@@ -823,12 +900,9 @@ jobs:
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator
-    # leave the long checks to the runs that name this suite
-    if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      || contains(github.event.pull_request.labels.*.name, 'verify:all')
-      || contains(github.event.pull_request.labels.*.name, 'verify:vm')
-    needs: [cage-image, vm-image]
+    # leave the long checks to the runs that hold this suite
+    if: ${{ needs.ready.outputs.vm == 'true' }}
+    needs: [cage-image, ready, vm-image]
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
@@ -878,9 +952,10 @@ jobs:
           retention-days: 7
 
   merge-checks:
-    # stand for the long checks as one required check: passing where they ran green, skipped where a run asks for
-    # fewer suites, holding a stable release until every suite ran green, holding every release until macOS lints and
-    # builds it, and holding a draft until a ready run stands for its long checks
+    # stand for the long checks as one required check: passing where they ran green, skipped where a run holds fewer
+    # suites or its pull request changes only paths set aside, holding a stable release until every suite ran green,
+    # holding every release until macOS lints and builds it, and holding a draft until a ready run stands for its long
+    # checks
     if: ${{ !cancelled() }}
     needs:
       - cage-image
@@ -903,9 +978,14 @@ jobs:
 
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          # let a run skip the macOS release jobs outside the release pull request, and the suites where it asks for
-          # fewer of them
+          # let a run skip the macOS release jobs outside the release pull request, and each suite it leaves out where
+          # its pull request changes only paths set aside or the run is none of those that hold every suite, nightly,
+          # from a tag, asking for every suite or a stable release
           allowed-skips: >-
             ${{ needs.ready.outputs.release != 'true' && 'golangci-lint-macos-release, goreleaser-sign-release,' || '' }}
-            ${{ github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (needs.ready.outputs.release != 'true' || contains(github.event.pull_request.title, '-rc.')) && 'cage-image, cli, cli-setups, hcs, process, unix' || '' }}
+            ${{ (needs.ready.outputs.aside == 'true' || github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (needs.ready.outputs.release != 'true' || contains(github.event.pull_request.title, '-rc.'))) && format('{0}{1}{2}{3}',
+            needs.ready.outputs.cli == '' && needs.ready.outputs.process != 'true' && needs.ready.outputs.vm != 'true' && 'cage-image,' || '',
+            needs.ready.outputs.cli == '' && 'cli, cli-setups,' || '',
+            needs.ready.outputs.process != 'true' && 'process,' || '',
+            needs.ready.outputs.vm != 'true' && 'hcs, unix,' || '') || '' }}
           jobs: ${{ toJSON(needs) }}
