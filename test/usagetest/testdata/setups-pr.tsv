@@ -1,0 +1,6 @@
+Session	Agent	Size	Fault
+local	none	80x24	none
+ssh	none	200x50	~network-cut
+local	host	200x50	~proxy-down
+ssh	host	80x14	~agent-gone
+local	host	80x14	~registry-down
