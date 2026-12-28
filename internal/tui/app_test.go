@@ -77,11 +77,15 @@ func anApp(t *testing.T, scripts map[string]string) (model, *[]string) {
 	m := appOn(t, Config{
 		Home: func(context.Context) menu.Home { return menu.Home{Dir: fixture.HomeDir, Exists: true} },
 		Runner: Process{Command: func(args []string) *exec.Cmd {
-			line := strings.Join(args, " ")
-			script, ok := scripts[line]
+			own := strings.Join(ownArgs(args), " ")
+			script, ok := scripts[strings.Join(args, " ")]
+			// Take the script of the command's own arguments where none names the whole line
+			if !ok {
+				script, ok = scripts[own]
+			}
 			// Echo a command lacking its own script
 			if !ok {
-				script = "echo ran " + line
+				script = "echo ran " + own
 			}
 			return exec.CommandContext(t.Context(), "sh", "-c", script)
 		}, Exec: func(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
@@ -479,7 +483,7 @@ func TestTheHintsNamePagingWhereTheOutputPages(t *testing.T) {
 		"steps running":  func(m *model) { p := newProgress(making); m.state, m.progress = running, &p },
 		"steps offering": func(m *model) { p := newProgress(making); p.finished = true; m.state, m.progress = done, &p },
 		"steps finished": func(m *model) { p := newProgress(ended); p.finished = true; m.state, m.progress = done, &p },
-		"steps failed":   func(m *model) { p := newProgress(making); p.failed = true; m.state, m.progress = done, &p },
+		"steps failed":   func(m *model) { p := newProgress(making).ended(true); m.state, m.progress, m.failed = done, &p, true },
 	}
 	// Draw every phase at every width, with output past the screen's height
 	for _, width := range []int{narrow, usualWidth} {
@@ -860,7 +864,7 @@ type recorded map[string]string
 
 // Capture writes the output recorded for the command.
 func (r recorded) Capture(args []string, _ string, out io.Writer) error {
-	_, err := io.WriteString(out, r[strings.Join(args, " ")])
+	_, err := io.WriteString(out, r[strings.Join(ownArgs(args), " ")])
 	return err
 }
 
