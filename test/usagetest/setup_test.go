@@ -3,6 +3,7 @@ package usagetest
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -79,6 +80,73 @@ func TestSetupsCoverEveryPair(t *testing.T) {
 						t.Errorf("no setup holds %s", pair)
 					}
 				}
+			}
+		}
+	}
+}
+
+// Every setup a pull request runs is a row of the table, so its job runs a setup the suite knows.
+func TestEveryPullRequestSetupIsARowOfTheTable(t *testing.T) {
+	setups, err := Setups()
+	// Stop where the table stays unread
+	if err != nil {
+		t.Fatalf("Setups() = %v", err)
+	}
+
+	chosen, err := PullRequestSetups()
+
+	// Stop where the pull request's rows stay unread
+	if err != nil {
+		t.Fatalf("PullRequestSetups() = %v", err)
+	}
+	// Report a row the table lacks
+	for _, s := range chosen {
+		// Name the row outside the table
+		if !slices.Contains(setups, s) {
+			t.Errorf("PullRequestSetups() holds %s, want a row of setups.golden", s.Name())
+		}
+	}
+}
+
+// A pull request runs three to five setups, a few jobs that still reach every value of the model.
+func TestAPullRequestRunsThreeToFiveSetups(t *testing.T) {
+	chosen, err := PullRequestSetups()
+
+	// Stop where the pull request's rows stay unread
+	if err != nil {
+		t.Fatalf("PullRequestSetups() = %v", err)
+	}
+	// Require a few setups
+	if len(chosen) < 3 || len(chosen) > 5 {
+		t.Errorf("PullRequestSetups() holds %d setups, want 3 to 5", len(chosen))
+	}
+}
+
+// The setups a pull request runs hold every value of the model at least once, every failure among them.
+func TestThePullRequestSetupsHoldEveryValue(t *testing.T) {
+	params := parameters(t)
+
+	chosen, err := PullRequestSetups()
+
+	// Stop where the pull request's rows stay unread
+	if err != nil {
+		t.Fatalf("PullRequestSetups() = %v", err)
+	}
+	seen := map[string]bool{}
+	// Note every value a chosen setup holds
+	for _, s := range chosen {
+		// Note the setup's value of every parameter
+		for name, value := range values(s) {
+			seen[name+"="+value] = true
+		}
+	}
+	// Report every value no chosen setup holds
+	for name, all := range params {
+		// Check every value of the parameter
+		for _, value := range all {
+			// Name the value the chosen setups miss
+			if !seen[name+"="+value] {
+				t.Errorf("no pull request setup holds %s=%s", name, value)
 			}
 		}
 	}
