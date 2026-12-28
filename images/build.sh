@@ -18,4 +18,4 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-docker build --provenance=false -t "$2" -f "images/$1/Dockerfile" .
+docker buildx build --load --provenance=false -t "$2" -f "images/$1/Dockerfile" .
