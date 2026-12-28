@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/agentic-software-engineers/o3s/images"
 )
 
 // root is the repository's root, the context every image builds from.
@@ -34,7 +36,7 @@ func goImages(t *testing.T) []image {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("Setup: list the Dockerfiles = %v, %v", files, err)
 	}
-	var images []image
+	var found []image
 	// Read every Dockerfile for its commands and its copies
 	for _, file := range files {
 		data, err := os.ReadFile(file)
@@ -42,71 +44,18 @@ func goImages(t *testing.T) []image {
 		if err != nil {
 			t.Fatalf("Setup: read %s = %v", file, err)
 		}
-		img := image{dir: "images/" + filepath.Dir(file)}
-		// Take the packages each build line names and the sources each copy from the context names
-		for line := range strings.Lines(strings.ReplaceAll(string(data), "\\\n", " ")) {
-			fields := strings.Fields(line)
-			// Take the command packages of a Go build a RUN line starts
-			if len(fields) > 0 && fields[0] == "RUN" {
-				img.commands = append(img.commands, builtPackages(fields[1:])...)
-			}
-			// Take the sources of a copy from the build context, the last field its target
-			if len(fields) > 2 && fields[0] == "COPY" && !strings.HasPrefix(fields[1], "--") {
-				img.copies = append(img.copies, fields[1:len(fields)-1]...)
-			}
-		}
+		df := images.ReadDockerfile(string(data))
+		img := image{dir: "images/" + filepath.Dir(file), commands: df.Commands, copies: df.Copies}
 		// Keep the images that build Go
 		if len(img.commands) > 0 {
-			images = append(images, img)
+			found = append(found, img)
 		}
 	}
 	// Require a Dockerfile that builds Go, so the checks always hold an image
-	if len(images) == 0 {
+	if len(found) == 0 {
 		t.Fatalf("Setup: no Dockerfile in %v runs go build", files)
 	}
-	return images
-}
-
-// valued names the build flags that take their value as the next word.
-var valued = map[string]bool{
-	"-asmflags": true, "-buildmode": true, "-gcflags": true, "-ldflags": true, "-mod": true,
-	"-o": true, "-overlay": true, "-p": true, "-pgo": true, "-tags": true, "-toolexec": true,
-}
-
-// builtPackages hands back the packages each go build in a shell command names, its flags and their values left out.
-func builtPackages(words []string) []string {
-	var packages []string
-	// Find each go build and read the arguments up to the end of its command
-	for i := 0; i+1 < len(words); i++ {
-		// Skip every word that starts no go build
-		if words[i] != "go" || words[i+1] != "build" {
-			continue
-		}
-		// Read the arguments that follow, a flag's value with it
-		for j := i + 2; j < len(words); j++ {
-			word := words[j]
-			// Close the build's arguments at the shell's next command
-			if word == "&&" || word == "||" || word == ";" || word == "|" {
-				break
-			}
-			// Step over a flag, and over the next word where the flag takes it as its value
-			if strings.HasPrefix(word, "-") {
-				name, _, inline := strings.Cut(word, "=")
-				// Step over the value the flag takes as the next word
-				if valued[name] && !inline {
-					j++
-				}
-				continue
-			}
-			pkg, closed := strings.CutSuffix(word, ";")
-			packages = append(packages, pkg)
-			// Close the build's arguments at the word a semicolon ends
-			if closed {
-				break
-			}
-		}
-	}
-	return packages
+	return found
 }
 
 // arches are the architectures the images ship for, each a build of its own.
@@ -251,13 +200,13 @@ func TestTheVMImageWorkflowRunsOnEverySourceOfItsImages(t *testing.T) {
 
 // A build's arguments end with the word a semicolon closes, so the next command's words stay out of its packages.
 func TestABuildEndsAtTheSemicolonThatClosesItsLastWord(t *testing.T) {
-	words := strings.Fields("go build -o /out/a ./cmd/a; echo ./cmd/b")
+	dockerfile := "RUN go build -o /out/a ./cmd/a; echo ./cmd/b\n"
 
-	packages := builtPackages(words)
+	packages := images.ReadDockerfile(dockerfile).Commands
 
 	// Require the one package the build names
 	if !slices.Equal(packages, []string{"./cmd/a"}) {
-		t.Errorf("builtPackages(%q) = %q, want [./cmd/a]", words, packages)
+		t.Errorf("ReadDockerfile(%q).Commands = %q, want [./cmd/a]", dockerfile, packages)
 	}
 }
 

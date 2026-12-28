@@ -1,0 +1,45 @@
+name: stack-images
+description: >-
+  Load the stack's images for the runner's architecture under the names a home's stack runs them by, each pulled from
+  GHCR by its content hash, and built from this checkout where GHCR holds no image of that hash yet.
+inputs:
+  push:
+    description: whether to push an image this job builds, under its content hash, for every later run to pull
+    required: true
+  revision:
+    description: the commit the loaded images name in their revision label, which the suites hold them to
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    # pull or build each image by its content hash, and name it the way a home's stack runs it
+    - name: Load the stack's images
+      shell: bash
+      env:
+        PUSH: ${{ inputs.push }}
+        REVISION: ${{ inputs.revision }}
+        STORE: ghcr.io/agentic-software-engineers/o3s-ci
+      run: |
+        arch="$(go env GOARCH)"
+        # take each image the stack runs, by the folder its Dockerfile lies in
+        for name in bridge cage nri; do
+          ref="${STORE}:${name}-${arch}-$(go run ./images/hash "${name}" "${arch}")"
+          image="ghcr.io/agentic-software-engineers/o3s-${name}:latest"
+          # take the image a run built from the same inputs, and build it from this checkout where none did
+          if docker pull -q "${ref}"; then
+            echo "Pulled ${ref}"
+          else
+            docker build --provenance=false -t "${ref}" -f "images/${name}/Dockerfile" .
+            # keep the image for every later run with the same inputs, where this run may write
+            if [ "${PUSH}" = true ]; then
+              docker push -q "${ref}"
+            fi
+          fi
+          # name the image the way the stack runs it, with this commit in its revision label where the suites ask
+          if [ -n "${REVISION}" ]; then
+            echo "FROM ${ref}" | docker build -q --provenance=false --label "org.opencontainers.image.revision=${REVISION}" -t "${image}" -
+          else
+            docker tag "${ref}" "${image}"
+          fi
+        done

@@ -10,6 +10,8 @@ on:
       - go.mod
       - go.sum
       - images/bridge/**
+      - images/hash/**
+      - images/images.go
       - images/nri/**
       - images/vm/**
       - internal/atomicfile/**
@@ -39,6 +41,7 @@ on:
       - schema/**
       - test/integration/vm/**
       - vz.entitlements
+      - .github/actions/stack-images/**
       - .github/workflows/vm-image-build.yaml
       - .github/workflows/vm-image.yaml
   # build and boot the image again on main after a change to it lands
@@ -127,6 +130,9 @@ jobs:
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
+    permissions:
+      contents: read # read the image's definition
+      packages: write # pull the image an earlier run built and push the one a run on main builds
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
@@ -140,6 +146,9 @@ jobs:
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
+    permissions:
+      contents: read # read the image's definition
+      packages: write # pull the image an earlier run built and push the one a run on main builds
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: arm64
