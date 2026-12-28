@@ -34,7 +34,7 @@ jobs:
   ready:
     # tell the long jobs and the macOS jobs whether to run, from a pull request's draft state, labels and changed paths
     # as they stand when this job runs, since the event that started the run can still name a draft that is ready for
-    # review by now, and name the suites the run holds
+    # review by now, and from a merge group's changed paths, and name the suites the run holds
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -54,8 +54,9 @@ jobs:
       # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
       # run every suite nightly and by hand, every CLI setup in the merge queue, and on a ready pull request the CLI
       # setups that hold every value of the model once plus the suites its labels name
-      # leave the suites out of a pull request whose every changed path is one ASIDE names, the docs and the TUI, which
-      # its own tests cover and the merge queue runs the CLI suite on
+      # leave the suites out of a pull request and a merge group whose every changed path is one ASIDE names, the docs,
+      # and out of a pull request whose every changed path ASIDE or ASIDE_PULL_REQUEST names, the TUI added, which its
+      # own tests cover and the merge queue runs the CLI suite on
       - id: state
         env:
           ASIDE: |
@@ -63,9 +64,12 @@ jobs:
             *.mdx
             docs/architecture/*
             docs/content/*
+          ASIDE_PULL_REQUEST: |
             internal/tui/*
           AUTHOR: ${{ github.event.pull_request.user.login }}
           GH_TOKEN: ${{ github.token }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           RELEASE_APP: ase-release[bot]
           RELEASE_BRANCH: release-please--branches--
@@ -77,6 +81,9 @@ jobs:
           cli=setups.golden
           process=true
           vm=true
+          # hold every run's changed paths to the docs' patterns, and leave a run that reads no paths to its suites
+          files=()
+          mapfile -t patterns <<< "${ASIDE}"
           # hold the merge queue to every CLI setup and leave main's pushes to the quick checks
           case "${GITHUB_EVENT_NAME}" in
             # run the CLI suite alone in the merge queue
@@ -133,35 +140,51 @@ jobs:
             if [[ "${labels}" == *,verify:vm,* ]]; then
               vm=true
             fi
-            # set a pull request aside where it changes paths and every one of them is one ASIDE names, the release
-            # pull request kept to its suites, and a list as long as the API's limit read as one that runs them
-            mapfile -t patterns <<< "${ASIDE}"
-            mapfile -t files < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}/files?per_page=100" \
-              --jq '.[] | .filename, (.previous_filename // empty)')
-            if [ "${release}" != true ] && [ "${#files[@]}" -gt 0 ] && [ "${#files[@]}" -lt 3000 ]; then
-              aside=true
-            fi
-            # hold each changed path to the patterns, and keep the suites for a path none of them names
-            for file in "${files[@]}"; do
-              named=false
-              # match the path against every pattern the way the shell matches a glob, * across slashes too
-              for pattern in "${patterns[@]}"; do
-                # shellcheck disable=SC2053
-                if [ -n "${pattern}" ] && [[ "${file}" == ${pattern} ]]; then
-                  named=true
-                fi
-              done
-              # keep the suites for a path no pattern names
-              if [ "${named}" != true ]; then
-                aside=false
-              fi
-            done
-            # leave the suites out of a draft and a pull request set aside
-            if [ "${long}" != true ] || [ "${aside}" = true ]; then
+            # leave the suites out of a draft
+            if [ "${long}" != true ]; then
               cli=
               process=false
               vm=false
             fi
+            # read the paths the pull request changes from the API, both names of a renamed file, and hold them to
+            # the TUI's patterns as well
+            mapfile -t -O "${#patterns[@]}" patterns <<< "${ASIDE_PULL_REQUEST}"
+            mapfile -t files < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+          fi
+          # read the paths a merge group changes from git, between main as the queue found it and the group's head,
+          # fetching the two commits' trees alone and naming both sides of a rename
+          if [ "${GITHUB_EVENT_NAME}" = merge_group ]; then
+            git init -q "${RUNNER_TEMP}/group"
+            git -C "${RUNNER_TEMP}/group" fetch -q --no-tags --depth=1 --filter=blob:none \
+              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" "${GROUP_BASE}" "${GROUP_HEAD}"
+            mapfile -t files < <(git -C "${RUNNER_TEMP}/group" diff --name-only --no-renames "${GROUP_BASE}" "${GROUP_HEAD}")
+          fi
+          # set a run aside where it changes paths and every one of them is one the patterns name, the release pull
+          # request kept to its suites, and a list as long as the API's limit read as one that runs them
+          if [ "${release}" != true ] && [ "${#files[@]}" -gt 0 ] && [ "${#files[@]}" -lt 3000 ]; then
+            aside=true
+          fi
+          # hold each changed path to the patterns, and keep the suites for a path none of them names
+          for file in "${files[@]}"; do
+            named=false
+            # match the path against every pattern the way the shell matches a glob, * across slashes too
+            for pattern in "${patterns[@]}"; do
+              # shellcheck disable=SC2053
+              if [ -n "${pattern}" ] && [[ "${file}" == ${pattern} ]]; then
+                named=true
+              fi
+            done
+            # keep the suites for a path no pattern names
+            if [ "${named}" != true ]; then
+              aside=false
+            fi
+          done
+          # leave the suites out of a run set aside
+          if [ "${aside}" = true ]; then
+            cli=
+            process=false
+            vm=false
           fi
           {
             echo "aside=${aside}"
@@ -932,7 +955,7 @@ jobs:
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run holds fewer
-    # suites or its pull request changes only paths set aside, holding a stable release until every suite ran green,
+    # suites or its change touches only paths set aside, holding a stable release until every suite ran green,
     # holding every release until macOS lints and builds it, and holding a draft until a ready run stands for its long
     # checks
     if: ${{ !cancelled() }}
@@ -958,7 +981,7 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # let a run skip the macOS release jobs outside the release pull request, and each suite it leaves out where
-          # its pull request changes only paths set aside or the run is none of those that hold every suite, nightly,
+          # its change touches only paths set aside or the run is none of those that hold every suite, nightly,
           # from a tag, asking for every suite or a stable release
           allowed-skips: >-
             ${{ needs.ready.outputs.release != 'true' && 'golangci-lint-macos-release, goreleaser-sign-release,' || '' }}
