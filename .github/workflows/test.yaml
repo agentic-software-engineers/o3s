@@ -951,6 +951,7 @@ jobs:
     if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
     needs: [cli, hcs, process, unix, vm-image]
     permissions:
+      actions: read
       contents: read
       issues: write
     uses: $/.github/workflows/flaky.yaml
