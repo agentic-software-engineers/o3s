@@ -122,10 +122,10 @@ func newFeatureAdd() *cobra.Command {
 			}
 			// Name the rebuild that installs the feature, or the features
 			if len(setups) == 1 {
-				fmt.Fprintln(out, "Rebuild the cage to install it")
+				fmt.Fprintf(out, "Rebuild the cage to install it with %s\n", rebuildHere())
 				return nil
 			}
-			fmt.Fprintln(out, "Rebuild the cage to install them")
+			fmt.Fprintf(out, "Rebuild the cage to install them with %s\n", rebuildHere())
 			return nil
 		},
 	}
@@ -294,7 +294,7 @@ func newFeatureConfigure() *cobra.Command {
 				}
 				say(out, fmt.Sprintf("  ~ %s %s -> %v", name, valueOrDefault(had, name, s.Offered), setups[0].Options[name]))
 			}
-			fmt.Fprintln(out, "Rebuild the cage to apply it")
+			fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildHere())
 			return nil
 		},
 	}
@@ -337,7 +337,7 @@ func newFeatureOrder() *cobra.Command {
 			for i, pkg := range dc.InstallOrder() {
 				fmt.Fprintf(out, "%d. %s\n", i+1, pkg)
 			}
-			fmt.Fprintln(out, "Rebuild the cage to apply it")
+			fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildHere())
 			return nil
 		},
 	}
