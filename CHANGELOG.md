@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/agentic-software-engineers/o3s/compare/v0.9.0...v0.9.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **vm:** make a release build's VM from its own release ([#999](https://github.com/agentic-software-engineers/o3s/issues/999)) ([@hansehart](https://github.com/hansehart)) ([31d7117](https://github.com/agentic-software-engineers/o3s/commit/31d7117648ee6928ca3ece7ea0f56b9d763b0282))
+
 ## [0.9.0](https://github.com/agentic-software-engineers/o3s/compare/v0.9.0-rc.2...v0.9.0) (2026-12-28)
 
 
