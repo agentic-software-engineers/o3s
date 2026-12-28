@@ -682,6 +682,7 @@ func Env() map[string]string {
 		"SSH_BANNER":                 SSHBanner,
 		"GUEST_USER":                 GuestUser,
 		"VM_NAME":                    VMName,
+		"CAGE_CONTAINER":             CageContainer,
 		"VM_CPUS":                    strconv.Itoa(VMCPUs),
 		"VM_MEMORY":                  strconv.Itoa(VMMemory),
 		"VM_DISK":                    strconv.Itoa(VMDisk),
