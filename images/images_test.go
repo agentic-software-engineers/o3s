@@ -4,12 +4,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/agentic-software-engineers/o3s/images"
 )
 
 // root is the repository's root, the context every image builds from.
@@ -34,7 +37,7 @@ func goImages(t *testing.T) []image {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("Setup: list the Dockerfiles = %v, %v", files, err)
 	}
-	var images []image
+	var found []image
 	// Read every Dockerfile for its commands and its copies
 	for _, file := range files {
 		data, err := os.ReadFile(file)
@@ -42,71 +45,18 @@ func goImages(t *testing.T) []image {
 		if err != nil {
 			t.Fatalf("Setup: read %s = %v", file, err)
 		}
-		img := image{dir: "images/" + filepath.Dir(file)}
-		// Take the packages each build line names and the sources each copy from the context names
-		for line := range strings.Lines(strings.ReplaceAll(string(data), "\\\n", " ")) {
-			fields := strings.Fields(line)
-			// Take the command packages of a Go build a RUN line starts
-			if len(fields) > 0 && fields[0] == "RUN" {
-				img.commands = append(img.commands, builtPackages(fields[1:])...)
-			}
-			// Take the sources of a copy from the build context, the last field its target
-			if len(fields) > 2 && fields[0] == "COPY" && !strings.HasPrefix(fields[1], "--") {
-				img.copies = append(img.copies, fields[1:len(fields)-1]...)
-			}
-		}
+		df := images.ReadDockerfile(string(data))
+		img := image{dir: "images/" + filepath.Dir(file), commands: df.Commands, copies: df.Copies}
 		// Keep the images that build Go
 		if len(img.commands) > 0 {
-			images = append(images, img)
+			found = append(found, img)
 		}
 	}
 	// Require a Dockerfile that builds Go, so the checks always hold an image
-	if len(images) == 0 {
+	if len(found) == 0 {
 		t.Fatalf("Setup: no Dockerfile in %v runs go build", files)
 	}
-	return images
-}
-
-// valued names the build flags that take their value as the next word.
-var valued = map[string]bool{
-	"-asmflags": true, "-buildmode": true, "-gcflags": true, "-ldflags": true, "-mod": true,
-	"-o": true, "-overlay": true, "-p": true, "-pgo": true, "-tags": true, "-toolexec": true,
-}
-
-// builtPackages hands back the packages each go build in a shell command names, its flags and their values left out.
-func builtPackages(words []string) []string {
-	var packages []string
-	// Find each go build and read the arguments up to the end of its command
-	for i := 0; i+1 < len(words); i++ {
-		// Skip every word that starts no go build
-		if words[i] != "go" || words[i+1] != "build" {
-			continue
-		}
-		// Read the arguments that follow, a flag's value with it
-		for j := i + 2; j < len(words); j++ {
-			word := words[j]
-			// Close the build's arguments at the shell's next command
-			if word == "&&" || word == "||" || word == ";" || word == "|" {
-				break
-			}
-			// Step over a flag, and over the next word where the flag takes it as its value
-			if strings.HasPrefix(word, "-") {
-				name, _, inline := strings.Cut(word, "=")
-				// Step over the value the flag takes as the next word
-				if valued[name] && !inline {
-					j++
-				}
-				continue
-			}
-			pkg, closed := strings.CutSuffix(word, ";")
-			packages = append(packages, pkg)
-			// Close the build's arguments at the word a semicolon ends
-			if closed {
-				break
-			}
-		}
-	}
-	return packages
+	return found
 }
 
 // arches are the architectures the images ship for, each a build of its own.
@@ -249,15 +199,115 @@ func TestTheVMImageWorkflowRunsOnEverySourceOfItsImages(t *testing.T) {
 	}
 }
 
+// The VM image workflow runs on every change to a file the VM's hash reads, on a pull request and on main.
+func TestTheVMImageWorkflowRunsOnEveryInputOfTheVM(t *testing.T) {
+	var inputs []string
+	// Take the VM's inputs on every architecture it ships for
+	for _, arch := range arches {
+		files, err := images.Inputs(root, "vm", arch)
+		// Stop when the VM's inputs stay unlisted
+		if err != nil {
+			t.Fatalf("Setup: Inputs(vm, %s) = %v", arch, err)
+		}
+		inputs = append(inputs, files...)
+	}
+
+	// Hold the filter of each event that starts the workflow
+	for _, event := range []string{"pull_request", "push"} {
+		paths := pathsFilter(t, event)
+		var missing []string
+		// Flag each input the filter leaves out
+		for _, file := range inputs {
+			// Name the input a change to which starts no run
+			if !covered(file, paths) {
+				missing = append(missing, file)
+			}
+		}
+
+		// Require every input in the filter, each named once
+		if len(missing) > 0 {
+			slices.Sort(missing)
+			t.Errorf("%s %s paths filter misses %v, want an entry for each", workflow, event, slices.Compact(missing))
+		}
+	}
+}
+
+// script matches each script under images/ a build step runs.
+var script = regexp.MustCompile(`images/[\w/.-]+\.sh`)
+
+// runScripts hands back every script under images/ the run steps of the named job of a workflow or action file run.
+func runScripts(t *testing.T, file, job string) []string {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	// Stop when the file stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", file, err)
+	}
+	type steps struct {
+		Steps []struct {
+			Run string `yaml:"run"`
+		} `yaml:"steps"`
+	}
+	var doc struct {
+		Jobs map[string]steps `yaml:"jobs"`
+		Runs steps            `yaml:"runs"`
+	}
+	// Stop when the file holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", file, err)
+	}
+	found := doc.Runs
+	// Read the named job's steps, where the file is a workflow
+	if job != "" {
+		found = doc.Jobs[job]
+	}
+	var scripts []string
+	// Take every script each step runs
+	for _, step := range found.Steps {
+		scripts = append(scripts, script.FindAllString(step.Run, -1)...)
+	}
+	// Require a script, so the check always holds one
+	if len(scripts) == 0 {
+		t.Fatalf("Setup: %s runs no script under images/", file)
+	}
+	return scripts
+}
+
+// Every image's hash covers each script its build runs, so a change to how an image builds makes a new hash.
+func TestEveryImageHashCoversTheScriptsItsBuildRuns(t *testing.T) {
+	builds := []struct{ image, file, job string }{
+		{"bridge", "../.github/actions/stack-images/action.yaml", ""},
+		{"cage", "../.github/actions/stack-images/action.yaml", ""},
+		{"nri", "../.github/actions/stack-images/action.yaml", ""},
+		{"vm", "../.github/workflows/vm-image-build.yaml", "image"},
+	}
+
+	// Hold each image's inputs to the scripts its build runs
+	for _, build := range builds {
+		inputs, err := images.Inputs(root, build.image, "amd64")
+		// Stop when the image's inputs stay unlisted
+		if err != nil {
+			t.Fatalf("Setup: Inputs(%s) = %v", build.image, err)
+		}
+		// Flag each script the hash leaves out
+		for _, s := range runScripts(t, build.file, build.job) {
+			// Report the script the image's hash misses
+			if !slices.Contains(inputs, s) {
+				t.Errorf("the %s image's hash leaves out %s, which %s runs", build.image, s, build.file)
+			}
+		}
+	}
+}
+
 // A build's arguments end with the word a semicolon closes, so the next command's words stay out of its packages.
 func TestABuildEndsAtTheSemicolonThatClosesItsLastWord(t *testing.T) {
-	words := strings.Fields("go build -o /out/a ./cmd/a; echo ./cmd/b")
+	dockerfile := "RUN go build -o /out/a ./cmd/a; echo ./cmd/b\n"
 
-	packages := builtPackages(words)
+	packages := images.ReadDockerfile(dockerfile).Commands
 
 	// Require the one package the build names
 	if !slices.Equal(packages, []string{"./cmd/a"}) {
-		t.Errorf("builtPackages(%q) = %q, want [./cmd/a]", words, packages)
+		t.Errorf("ReadDockerfile(%q).Commands = %q, want [./cmd/a]", dockerfile, packages)
 	}
 }
 
