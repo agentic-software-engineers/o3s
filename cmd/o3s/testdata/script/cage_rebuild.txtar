@@ -11,7 +11,7 @@ rm $WORK/.bin/devcontainer
 ! exec o3s cage rebuild
 stderr 'o3s cage rebuild runs the devcontainer CLI, which install.sh installs unless run with --no-devcontainer'
 
-# Without the devcontainer CLI an update writes the home and names the command that rebuilds the cage
+# An update writes the home and names the command that rebuilds the cage, which stays the user's
 cp $WORK/edited.yaml .devcontainer/compose.yaml
 exec o3s update stack --yes
 stdout '^Updated$'
