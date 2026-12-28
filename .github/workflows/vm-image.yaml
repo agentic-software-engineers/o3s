@@ -185,12 +185,13 @@ jobs:
         run: go test -count=1 ./internal/vm/...
 
       # run a home's VM from this image through the driver, from its creation to its deletion, with time for both lives
-      # the suite runs, since each boot on this runner takes minutes
+      # the suite runs, since each boot on this runner takes minutes, and each failed test again on its own, so a test
+      # that passes on a later attempt shows as flaky
       - name: Run the VM through its life
         env:
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
-        run: go test -tags integration -count=1 -timeout 45m -v ./test/integration/vm/...
+        run: go run ./test/retry -tags=integration -count=1 -timeout=45m -v ./test/integration/vm/...
 
       # keep the VM's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
@@ -234,7 +235,8 @@ jobs:
       - name: Run the Windows unit tests
         run: go test -count=1 ./internal/atomicfile/... ./internal/fetch/... ./internal/relay/... ./internal/sshproxy/... ./internal/vm/...
 
-      # run the VM's life as a local user in Hyper-V Administrators, from a task that runs without elevation
+      # run the VM's life as a local user in Hyper-V Administrators, from a task that runs without elevation, and the
+      # test again where it fails, so a test that passes on a later attempt shows as flaky
       - name: Run the VM through its life without admin rights
         shell: pwsh
         run: |
@@ -261,7 +263,7 @@ jobs:
             "set O3S_FAILURE_LOGS=$work\failure-logs",
             "cd /d $work\src",
             "whoami /groups > $work\groups.txt",
-            "go test -tags integration -count=1 -v -timeout 55m -run TestAVMLivesThroughItsLifeWithHyperVSocketsAlone ./test/integration/vm/... > $work\test.log 2>&1",
+            "go run ./test/retry -tags=integration -count=1 -v -timeout=55m -run=TestAVMLivesThroughItsLifeWithHyperVSocketsAlone ./test/integration/vm/... > $work\test.log 2>&1",
             "echo %ERRORLEVEL% > $work\exit.txt"
           ) | Set-Content -Encoding ascii "$work\run.cmd"
           $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c $work\run.cmd"

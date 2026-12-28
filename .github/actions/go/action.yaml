@@ -1,0 +1,39 @@
+name: go
+description: >-
+  Install the Go toolchain the module names and restore the module and build caches main's runs wrote, writing them
+  back from a push to main and the nightly run alone, so every other run starts warm and leaves the cache store to main.
+runs:
+  using: composite
+  steps:
+    # install the Go toolchain the module names, with the caches left to the steps below
+    - id: go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+
+    # name the caches by the runner's system, architecture and image, the toolchain and the module's sums
+    - id: key
+      shell: bash
+      env:
+        SUMS: ${{ hashFiles('go.sum') }}
+        VERSION: ${{ steps.go.outputs.go-version }}
+      run: echo "key=go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-self-hosted}-${VERSION}-${SUMS}" >> "${GITHUB_OUTPUT}"
+
+    # restore the caches and write them back at the job's end, on a push to main and the nightly run
+    - if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.GOMODCACHE }}
+          ${{ steps.go.outputs.GOCACHE }}
+        key: ${{ steps.key.outputs.key }}
+
+    # restore the caches alone on every other run
+    - if: (github.event_name != 'push' || github.ref != 'refs/heads/main') && github.event_name != 'schedule'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.GOMODCACHE }}
+          ${{ steps.go.outputs.GOCACHE }}
+        key: ${{ steps.key.outputs.key }}
