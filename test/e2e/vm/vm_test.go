@@ -28,8 +28,9 @@ import (
 // probeSecret is the name of the secret the suite binds to the registry the probe reaches.
 const probeSecret = "PROBE_TOKEN"
 
-// buildFeature is a feature whose install downloads its tool from github.com over TLS during the build.
-const buildFeature = "ghcr.io/agentic-software-engineers/devcontainer-features/age"
+// buildFeature is a feature whose install downloads its tool from github.com over TLS during the build, a host its
+// tool binds secrets to once the cage runs.
+const buildFeature = "ghcr.io/agentic-software-engineers/devcontainer-features/gh"
 
 // vscodeCommit is the VS Code release whose server the editor copies in, 1.150.0.
 const vscodeCommit = "c1c08d4bc39acf595a956a93846b9cd257d466af"
@@ -273,21 +274,16 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	t.Run("builds a feature whose download the proxy opens for a secret", func(t *testing.T) {
-		out, err := stacktest.O3sInReading(t, dir, fixture.TokenValue+"\n", "secret", "add", probeSecret)
-		// Stop when the secret stays unstored on this machine
-		if err != nil {
-			t.Fatalf("Setup: store the probe's secret = %v\n%s", err, out)
-		}
-		// Stop when the feature, the secret on its download's host for the builds, or the push into the VM fails
-		for _, args := range [][]string{{"feature", "add", buildFeature}, {"firewall", "add", "github.com", "--build", "--port", "443", "--secret", probeSecret}, {"init"}} {
+	t.Run("builds a feature whose download host carries its run secrets", func(t *testing.T) {
+		// Stop when the feature or the push into the VM fails
+		for _, args := range [][]string{{"feature", "add", buildFeature}, {"init"}} {
 			// Stop at the first step that fails
 			if out, err := stacktest.O3sIn(t, dir, args...); err != nil {
 				t.Fatalf("Setup: o3s %s = %v\n%s", strings.Join(args, " "), err, out)
 			}
 		}
 
-		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
+		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
 			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" up --workspace-folder . --remove-existing-container --log-format json`)
 
 		// Require the feature's TLS download through the proxy to trust the proxy's CA during the build
