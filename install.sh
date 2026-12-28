@@ -20,7 +20,7 @@
 #        O3S_INSTALL_DIR             where the binary goes (default: ~/.local/bin)
 #        O3S_RELEASE_URL             where the release's files come from (default: GitHub releases)
 #        O3S_RELEASES_FEED           the releases feed --rc reads (default: GitHub's releases.atom)
-#        O3S_RELEASES_URL            the releases page --rc reads the latest from (default: GitHub releases)
+#        O3S_RELEASES_URL            where --rc reads the latest release (default: GitHub releases)
 #        XDG_DATA_HOME               the data folder o3s keeps its devcontainer CLI in (default: ~/.local/share)
 #
 # SEE ALSO
