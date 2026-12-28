@@ -322,10 +322,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # build the menu, its screen, the CLI and the page's entry for the browser, so a page that embeds them keeps
       # building
@@ -420,10 +418,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # run the installer's tests, which build o3s and its launcher and install them the way a user does
       - name: Run the installer's tests
@@ -528,10 +524,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # compare go.mod and go.sum with what tidy writes, which weighs every system and build tag at once, and show each
       # difference
@@ -583,12 +577,8 @@ jobs:
       - id: revision
         run: echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      # install the Go toolchain the module names, free of any cache another workflow could have written, which hashes
-      # each image's inputs
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
+      # install the Go toolchain the module names, which hashes each image's inputs
+      - uses: $/.github/actions/go
 
       # sign in to GHCR, which holds every image an earlier run built by its content hash
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -662,10 +652,8 @@ jobs:
         with:
           version: v5.8.1
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # install this commit's build with this branch's install.sh into a fresh home, the devcontainer CLI included, the way a bare machine does
       - name: Install o3s on a bare home
@@ -692,11 +680,12 @@ jobs:
           test -S "${runtime}/systemd/private"
           echo "XDG_RUNTIME_DIR=${runtime}" >> "${GITHUB_ENV}"
 
-      # run the tests that raise one component of the stack, on the cage image this run built
+      # run the tests that raise one component of the stack, on the cage image this run built, and each failed test
+      # again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the integration tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
-        run: go test -tags integration -count=1 -v ./test/integration/...
+        run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/...
 
       # install the CLI this host's editor raises the stack with, at the version the lockfile pins
       - name: Install the dev container CLI
@@ -705,7 +694,8 @@ jobs:
           echo "$GITHUB_WORKSPACE/.github/tools/node_modules/.bin" >> "$GITHUB_PATH"
 
       # run the tests that raise the whole stack on this host, the way the editor raises it, with the network suite's
-      # cases for this home among them
+      # cases for this home among them, and each failed test again on its own, so a test that passes on a later
+      # attempt shows as flaky
       - name: Run the e2e tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
@@ -713,7 +703,7 @@ jobs:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
-        run: go test -tags e2e -count=1 -timeout 30m -v ./test/e2e/process/...
+        run: go run ./test/retry -tags=e2e -count=1 -timeout=30m -v ./test/e2e/process/...
 
       # keep the logs of every failing test's home, which the suite gathers before it removes the stack
       - if: failure()
@@ -777,10 +767,8 @@ jobs:
           name: cage-${{ runner.arch }}
           path: ${{ runner.temp }}/cage
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # install the CLI the stack comes up with, at the version the lockfile pins
       - name: Install the dev container CLI
@@ -797,7 +785,8 @@ jobs:
           cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
           chmod 600 ~/.ssh/authorized_keys
 
-      # use o3s on the job's setup
+      # use o3s on the job's setup, and the setup again where it fails, so a setup that passes on a later attempt
+      # shows as flaky
       - name: Run the CLI suite
         env:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
@@ -806,7 +795,7 @@ jobs:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_SCREENS: ${{ runner.temp }}/screens
           O3S_SETUP: ${{ matrix.setup }}
-        run: go test -tags e2e -count=1 -timeout 140m -v -run TestUsingO3sOnEverySetupKeepsTheRules ./test/e2e/usage/...
+        run: go run ./test/retry -tags=e2e -count=1 -timeout=140m -v -run=TestUsingO3sOnEverySetupKeepsTheRules ./test/e2e/usage/...
 
       # keep the screens the suite walked, as the user's terminal showed them
       - if: always()
@@ -859,10 +848,8 @@ jobs:
           name: cage-${{ runner.arch }}
           path: ${{ runner.temp }}/cage
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # hand the runner user the hardware virtualization
       - uses: $/.github/actions/kvm
@@ -873,13 +860,14 @@ jobs:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
 
-      # run the suite that boots the home's VM through the o3s CLI
+      # run the suite that boots the home's VM through the o3s CLI, and each failed test again on its own, so a test
+      # that passes on a later attempt shows as flaky
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
-        run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
+        run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v ./test/e2e/vm/...
 
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
@@ -915,10 +903,8 @@ jobs:
           name: cage-${{ runner.arch }}
           path: ${{ runner.temp }}/cage
 
-      # install the Go toolchain the module names
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
+      # install the Go toolchain the module names, with the caches main's runs write
+      - uses: $/.github/actions/go
 
       # fetch the home's VM image this run built
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -926,13 +912,14 @@ jobs:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
 
-      # run the suite that boots the home's VM through the o3s CLI
+      # run the suite that boots the home's VM through the o3s CLI, and each failed test again on its own, so a test
+      # that passes on a later attempt shows as flaky
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
-        run: go test -tags e2e -count=1 -timeout 60m -v ./test/e2e/vm/...
+        run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v ./test/e2e/vm/...
 
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
