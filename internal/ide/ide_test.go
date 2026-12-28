@@ -258,6 +258,34 @@ func TestOpensVMNeedsTheRouteAndItsPrograms(t *testing.T) {
 	}
 }
 
+// Without a route the check names what a Remote-SSH session lacks, and the shell elsewhere, and passes where a route
+// stands.
+func TestVMCheckNamesWhatTheRouteLacks(t *testing.T) {
+	tests := []struct {
+		name   string
+		window bool
+		host   string
+		want   string
+	}{
+		{"a Remote-SSH window naming its host", true, fixture.SSHHost, ""},
+		{"a Remote-SSH window without its host", true, "", "O3S_SSH_HOST"},
+		{"a plain SSH terminal", false, fixture.SSHHost, "Remote-SSH"},
+	}
+	// Check every session
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			aSession(t, tt.window, tt.host)
+
+			err := ide.VMCheck(t.Context(), ide.Detect())
+
+			// Report a check that passes or fails against the case
+			if (tt.want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("VMCheck() = %v, want it to name %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // The attach URI names the running cage and the Docker context that reaches it, the host the window connected with,
 // and the workspace inside the cage.
 func TestAttachURIOpensTheRunningCageThroughTheHost(t *testing.T) {
@@ -291,7 +319,7 @@ esac`})
 // calls reads the arguments every run of the fake Docker took, one run per line.
 func calls(t *testing.T, log string) []string {
 	t.Helper()
-	data, err := os.ReadFile(log) //nolint:gosec // the test reads its own log
+	data, err := os.ReadFile(log)
 	// Read a log the fake never wrote as no runs
 	if os.IsNotExist(err) {
 		return nil
