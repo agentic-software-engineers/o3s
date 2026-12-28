@@ -54,7 +54,7 @@ func Env(r homes.Record, cage Cage) (string, error) {
 	var buf bytes.Buffer
 	buf.WriteString(header)
 	fmt.Fprintf(&buf, "O3S_STACK=%s\n", r.Stack())
-	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_PROXY_CERT_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), paths.ProxyCert(), cageSockets(r))
+	fmt.Fprintf(&buf, "O3S_PROXY_DIR=%s\nO3S_PROXY_CERT_DIR=%s\nO3S_SOCKETS=%s\n", paths.Proxy(), proxyCert(r), cageSockets(r))
 	fmt.Fprintf(&buf, "O3S_RUNTIME=%s\n", cage.Runtime)
 	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
 	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
@@ -62,6 +62,16 @@ func Env(r homes.Record, cage Cage) (string, error) {
 	digest := home.Digest(cage.Sums, buf.Bytes())
 	fmt.Fprintf(&buf, "%s=%s\n", home.DigestVariable, digest)
 	return digest, atomicfile.Write(envFile(r.Path), buf.Bytes(), 0o644)
+}
+
+// proxyCert is the folder that holds the proxy's cert alone, which the build of the cage's image takes it from: the one
+// the view lands the cert in for a home its host pushed into the VM, and the one the CA shares its cert to otherwise.
+func proxyCert(r homes.Record) string {
+	// Take the folder the view lands the cert in, which holds that cert alone
+	if r.Guest {
+		return paths.Proxy()
+	}
+	return paths.ProxyCert()
 }
 
 // cageSockets is the folder the cage mounts its sockets from: the one the VM's forward offers them in for a home its

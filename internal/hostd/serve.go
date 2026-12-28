@@ -69,7 +69,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer func() { _ = lock.Release() }()
 	log.SetFlags(0)
 	log.SetOutput(debugLines(o.Log))
-	made, err := host.CA(paths.Proxy())
+	made, err := host.CA(paths.Proxy(), paths.ProxyCert())
 	// Hand back a CA that fails to appear, which the proxy and the cage need before the first connection
 	if err != nil {
 		return err
