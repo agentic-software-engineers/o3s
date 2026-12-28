@@ -1,8 +1,8 @@
 name: report-issue
 description: >-
   Comment on the open issue with the title given, and open one where none stands, assigned and planned in the milestone
-  of the next patch, of its minor line, or the unplanned work, whichever stands first, counting from the version the
-  release manifest names.
+  of the next patch, counting from the version the release manifest names, or in the milestone of work not planned
+  where the patch has none.
 inputs:
   title:
     description: the title of the issue that stands for the case
@@ -43,8 +43,8 @@ runs:
         fi
         milestones="$(gh api "repos/${GITHUB_REPOSITORY}/milestones" --jq '.[].title')"
         milestone=()
-        # Take the first milestone that stands among the patch's, its minor line's and the unplanned work's
-        for name in "${next}" "${core%.*}.X" Unplanned; do
+        # Take the patch's milestone where it stands, and the milestone of work not planned otherwise
+        for name in "${next}" N.P.; do
           # Plan the fix in the milestone where it stands
           if printf '%s\n' "${milestones}" | grep -Fqx "${name}"; then
             milestone=(--milestone "${name}")
