@@ -19,6 +19,8 @@
     "service": "cage",
     // Software layered onto the o3s image, managed with o3s feature
     "features": {},
+    // The proxy's CA, installed ahead of every other feature so their downloads through the proxy trust it
+    "overrideFeatureInstallOrder": [],
     // Non-root user VS Code connects as
     "remoteUser": "ubuntu",
     // Which folder is the default inside the dev container

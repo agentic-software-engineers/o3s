@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/job"
@@ -77,6 +78,10 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	// Name a CA the process made, for a home whose machine lacked one
 	if made {
 		o.Log.Info("made the proxy's CA", "dir", paths.Proxy())
+	}
+	// Hand the CA to the home's trust feature, so the builds of the cage's image trust the proxy as the cage does
+	if err := home.TrustCA(p.Home, host.CertFile(paths.Proxy())); err != nil {
+		return err
 	}
 	t, err := cageTransport(p)
 	// Hand back a system the cage's transport awaits
