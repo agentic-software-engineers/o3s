@@ -62,7 +62,12 @@ func hashOf(t *testing.T, root, name, arch string) string {
 	var err error
 	// Hash the VM the module holds by its own definition, and every other image by its Dockerfile
 	if name == aVM.name {
-		sum, err = aVM.hash(root, arch)
+		var in inputs
+		in, err = aVM.inputs(root, arch)
+		// Hash the VM whose inputs list
+		if err == nil {
+			sum, err = in.digest(root)
+		}
 	} else {
 		sum, err = Hash(root, name, arch)
 	}

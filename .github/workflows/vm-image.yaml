@@ -7,37 +7,78 @@ on:
     paths: &paths
       - cmd/o3s-bridge/**
       - cmd/o3s-nri/**
+      - cmd/o3s/**
+      - docs/menu.go
+      - docs/paths.json
       - go.mod
       - go.sum
       - images/bridge/**
+      - images/build.sh
+      - images/cage/**
       - images/hash/**
       - images/images.go
       - images/nri/**
       - images/vm/**
+      - install.sh
+      - internal/agekey/**
+      - internal/approval/**
       - internal/atomicfile/**
+      - internal/audit/**
       - internal/broker/**
       - internal/cagebridge/**
+      - internal/cagelogs/**
+      - internal/capsule/**
+      - internal/capture/**
+      - internal/cli/**
       - internal/clock/**
       - internal/config/**
+      - internal/devcontainer/**
+      - internal/dns/**
       - internal/dnswire/**
       - internal/fakeip/**
       - internal/fetch/**
+      - internal/gatedns/**
+      - internal/grants/**
       - internal/home/**
+      - internal/homes/**
+      - internal/homeview/**
+      - internal/host/**
+      - internal/hostd/**
+      - internal/ide/**
+      - internal/job/**
       - internal/jobcall/**
+      - internal/jobhost/**
+      - internal/menu/**
+      - internal/need/**
+      - internal/oom/**
       - internal/paths/**
       - internal/project/**
+      - internal/proxy/**
       - internal/proxyname/**
+      - internal/rebuild/**
       - internal/refusal/**
+      - internal/registry/**
       - internal/relay/**
       - internal/release/**
+      - internal/restart/**
       - internal/rotate/**
       - internal/secrets/**
       - internal/selfcopy/**
+      - internal/service/**
       - internal/size/**
+      - internal/sops/**
+      - internal/sshagent/**
+      - internal/sshconfig/**
       - internal/sshproxy/**
       - internal/standin/**
+      - internal/status/**
+      - internal/supervise/**
+      - internal/tui/**
+      - internal/update/**
       - internal/vm/**
+      - internal/vmstate/**
       - internal/words/**
+      - internal/workspace/**
       - schema/**
       - test/integration/vm/**
       - vz.entitlements

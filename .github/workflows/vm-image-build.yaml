@@ -91,17 +91,10 @@ jobs:
       - if: steps.pull.outputs.hit != 'true' && inputs.kvm
         uses: $/.github/actions/kvm
 
-      # write the release files a bare machine installs o3s from, with this commit's build, static and free of the
-      # commit's name like a release's, so the image's hash names every input of the binary
+      # write the release files a bare machine installs o3s from, with this commit's build
       - if: steps.pull.outputs.hit != 'true'
         name: Build the release files
-        env:
-          CGO_ENABLED: 0
-        run: |
-          mkdir -p "${RUNNER_TEMP}/release"
-          go build -trimpath -buildvcs=false -o "${RUNNER_TEMP}/release/o3s-linux-${ARCH}" ./cmd/o3s
-          cp install.sh "${RUNNER_TEMP}/release/"
-          (cd "${RUNNER_TEMP}/release" && sha256sum "o3s-linux-${ARCH}" install.sh > checksums.txt)
+        run: images/vm/release.sh "${RUNNER_TEMP}/release" "${ARCH}"
 
       # take the bridge, the cage and the plugin the cage mounts from GHCR, or build them where their inputs are new,
       # under the names the stack runs them by

@@ -30,7 +30,7 @@ runs:
           if docker pull -q "${ref}"; then
             echo "Pulled ${ref}"
           else
-            docker build --provenance=false -t "${ref}" -f "images/${name}/Dockerfile" .
+            images/build.sh "${name}" "${ref}"
             # keep the image for every later run with the same inputs, where this run may write
             if [ "${PUSH}" = true ]; then
               docker push -q "${ref}"

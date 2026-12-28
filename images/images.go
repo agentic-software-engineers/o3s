@@ -1,10 +1,10 @@
 // Package images names what goes into each image the workflows build, so a build runs once per content hash and
 // every later run with the same inputs takes the image it made.
 //
-// An image a Dockerfile builds takes its Dockerfile, and either the source files its Go commands' builds read with
-// the module's go.mod and go.sum, or, where it builds no Go, every file it copies. The VM image takes the files its
-// build copies, the source files of the command it carries and the hashes of the images it holds. Every hash names
-// the image and its architecture, as each architecture is a build of its own.
+// An image a Dockerfile builds takes the script that builds it, its Dockerfile, and either the source files its Go
+// commands' builds read with the module's go.mod and go.sum, or, where it builds no Go, every file it copies. The VM
+// image takes the scripts and files its build reads, the source files of the command it carries and the hashes of the
+// images it holds. Every hash names the image and its architecture, as each architecture is a build of its own.
 package images
 
 import (
@@ -31,8 +31,8 @@ type machine struct {
 	images  []string
 }
 
-// vm is the base image a home's VM boots from, as images/vm/build.sh makes it with the release files and the stack's
-// images.
+// vm is the base image a home's VM boots from, as images/vm/release.sh writes its release files and images/vm/build.sh
+// makes it with them and the stack's images.
 var vm = machine{
 	name: "vm",
 	files: []string{
@@ -40,6 +40,7 @@ var vm = machine{
 		"images/vm/fetch.sh",
 		"images/vm/o3s-seal.service",
 		"images/vm/provision.sh",
+		"images/vm/release.sh",
 		"images/vm/rootfs",
 		"images/vm/seal.sh",
 		"install.sh",
@@ -51,58 +52,101 @@ var vm = machine{
 	images:  []string{"bridge", "cage", "nri"},
 }
 
+// recipe is the script that builds every image a Dockerfile defines, the way the workflows build it.
+const recipe = "images/build.sh"
+
 // Hash hands back the content hash of the named image for the architecture, read from the repository at root: the VM
 // image by its name, and every other image by its Dockerfile under images/.
 func Hash(root, name, arch string) (string, error) {
-	// Hash the VM image from its build's inputs
-	if name == vm.name {
-		return vm.hash(root, arch)
+	in, err := inputsOf(root, name, arch)
+	// Hand back an image whose inputs stay unlisted
+	if err != nil {
+		return "", err
 	}
-	return hashImage(root, name, arch)
+	return in.digest(root)
 }
 
-// hashImage hands back the content hash of the image images/<name>/Dockerfile builds for the architecture.
-func hashImage(root, name, arch string) (string, error) {
+// Inputs hands back every file of the repository at root the named image's hash reads for the architecture, the
+// inputs of the images it holds among them.
+func Inputs(root, name, arch string) ([]string, error) {
+	in, err := inputsOf(root, name, arch)
+	// Hand back an image whose inputs stay unlisted
+	if err != nil {
+		return nil, err
+	}
+	files := slices.Clone(in.files)
+	// Take the files of every image the image holds
+	for _, held := range in.held {
+		files = append(files, held.files...)
+	}
+	slices.Sort(files)
+	return slices.Compact(files), nil
+}
+
+// inputs is what one image's hash reads: its name, its architecture, its files and the images it holds.
+type inputs struct {
+	name, arch string
+	files      []string
+	held       []inputs
+}
+
+// inputsOf lists the inputs of the named image: the VM image by its name, and every other image by its Dockerfile.
+func inputsOf(root, name, arch string) (inputs, error) {
+	// Take the VM image's inputs from its build
+	if name == vm.name {
+		return vm.inputs(root, arch)
+	}
+	return imageInputs(root, name, arch)
+}
+
+// imageInputs lists the inputs of the image images/<name>/Dockerfile builds for the architecture.
+func imageInputs(root, name, arch string) (inputs, error) {
 	dockerfile := path.Join("images", name, "Dockerfile")
 	data, err := os.ReadFile(filepath.Join(root, dockerfile))
 	// Hand back a Dockerfile that stays unread
 	if err != nil {
-		return "", err
+		return inputs{}, err
 	}
 	df := ReadDockerfile(string(data))
-	files := []string{dockerfile}
+	paths := []string{recipe, dockerfile}
 	// Take the Go build's sources where the image builds Go, and every copied file otherwise
 	if len(df.Commands) > 0 {
 		sources, err := goSources(root, arch, df.Commands...)
 		// Hand back a build that stays unlisted
 		if err != nil {
-			return "", err
+			return inputs{}, err
 		}
-		files = append(files, sources...)
+		paths = append(paths, sources...)
 	} else {
-		files = append(files, df.Copies...)
+		paths = append(paths, df.Copies...)
 	}
-	return digest(root, name, arch, files, nil)
+	files, err := walk(root, paths)
+	return inputs{name: name, arch: arch, files: files}, err
 }
 
-// hash hands back the content hash of the VM image for the architecture.
-func (m machine) hash(root, arch string) (string, error) {
+// inputs lists the inputs of the VM image for the architecture.
+func (m machine) inputs(root, arch string) (inputs, error) {
 	sources, err := goSources(root, arch, m.command)
 	// Hand back a build that stays unlisted
 	if err != nil {
-		return "", err
+		return inputs{}, err
 	}
-	var held []string
-	// Take the hash of every image the VM holds
+	files, err := walk(root, append(slices.Clone(m.files), sources...))
+	// Hand back a file that fails to list
+	if err != nil {
+		return inputs{}, err
+	}
+	in := inputs{name: m.name, arch: arch, files: files}
+	// Take the inputs of every image the VM holds
 	for _, name := range m.images {
-		sum, err := hashImage(root, name, arch)
-		// Hand back an image that fails to hash
+		held, err := imageInputs(root, name, arch)
+		// Hand back an image whose inputs stay unlisted
 		if err != nil {
-			return "", err
+			return inputs{}, err
 		}
-		held = append(held, name+" "+sum)
+		in.held = append(in.held, held)
 	}
-	return digest(root, m.name, arch, append(slices.Clone(m.files), sources...), held)
+	return in, nil
 }
 
 // Dockerfile is what one Dockerfile builds from its context: the Go packages its builds name and the sources it
@@ -255,63 +299,68 @@ func goSources(root, arch string, commands ...string) ([]string, error) {
 	return files, nil
 }
 
-// digest hashes the image's name and architecture, every file under the paths with its executable bit and the lines
-// given, in an order that holds across runs.
-func digest(root, name, arch string, paths, lines []string) (string, error) {
-	var entries []string
+// walk hands back every file under the paths relative to the root, each named once and in order.
+func walk(root string, paths []string) ([]string, error) {
+	var files []string
 	// Take each file under every path
 	for _, p := range paths {
 		err := filepath.WalkDir(filepath.Join(root, p), func(file string, d fs.DirEntry, err error) error {
-			// Hand back a path that fails to read
-			if err != nil {
+			// Hand back a path that fails to read, and step into a folder for the files it holds
+			if err != nil || d.IsDir() {
 				return err
 			}
-			// Step into a folder for the files it holds
-			if d.IsDir() {
-				return nil
-			}
-			entry, err := fileEntry(root, file, d)
-			// Hand back a file that fails to hash
-			if err != nil {
-				return err
-			}
-			entries = append(entries, entry)
-			return nil
+			rel, err := filepath.Rel(root, file)
+			files = append(files, filepath.ToSlash(rel))
+			return err
 		})
 		// Hand back a path that fails to walk
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	slices.Sort(entries)
-	entries = slices.Compact(entries)
+	slices.Sort(files)
+	return slices.Compact(files), nil
+}
+
+// digest hashes the image's name and architecture, every file with its kind and content, and the hash of every image
+// it holds, in an order that holds across runs.
+func (in inputs) digest(root string) (string, error) {
 	sum := sha256.New()
-	fmt.Fprintf(sum, "%s %s\n", name, arch)
-	// Write each file's entry, then each line given
-	for _, line := range slices.Concat(entries, lines) {
-		fmt.Fprintln(sum, line)
+	fmt.Fprintf(sum, "%s %s\n", in.name, in.arch)
+	// Write each file's entry
+	for _, file := range in.files {
+		entry, err := fileEntry(root, file)
+		// Hand back a file that fails to hash
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintln(sum, entry)
+	}
+	// Write the hash of each image the image holds
+	for _, held := range in.held {
+		heldSum, err := held.digest(root)
+		// Hand back an image that fails to hash
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintln(sum, held.name, heldSum)
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
 // fileEntry names one file by its path relative to the root, its kind and its content's hash: a link by its target,
 // and a regular file with its executable bit.
-func fileEntry(root, file string, d fs.DirEntry) (string, error) {
-	rel, err := filepath.Rel(root, file)
-	// Hand back a file outside the root
-	if err != nil {
-		return "", err
-	}
-	rel = filepath.ToSlash(rel)
-	// Name a link by its target
-	if d.Type()&fs.ModeSymlink != 0 {
-		target, err := os.Readlink(file)
-		return "link " + rel + " " + target, err
-	}
-	info, err := d.Info()
+func fileEntry(root, rel string) (string, error) {
+	file := filepath.Join(root, filepath.FromSlash(rel))
+	info, err := os.Lstat(file)
 	// Hand back a file whose mode stays unread
 	if err != nil {
 		return "", err
+	}
+	// Name a link by its target
+	if info.Mode()&fs.ModeSymlink != 0 {
+		target, err := os.Readlink(file)
+		return "link " + rel + " " + target, err
 	}
 	data, err := os.ReadFile(file)
 	// Hand back a file that stays unread
