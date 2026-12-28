@@ -78,6 +78,8 @@ const (
 const (
 	// VMName is the name of the VM a test's home lives in, as o3s names a home's VM.
 	VMName = "o3s-dev"
+	// CageContainer is the container the stack in the VM runs the cage in, as Compose names it.
+	CageContainer = "o3s-dev-cage-1"
 	// VMCPUs is how many processors the VM sees.
 	VMCPUs = 2
 	// VMMemory is the size of the VM's memory, in bytes.
