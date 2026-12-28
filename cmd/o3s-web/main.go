@@ -7,14 +7,14 @@ package main
 import (
 	"syscall/js"
 
-	"github.com/agentic-software-engineers/o3s/internal/cli"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // version is the version a release build sets.
 var version string
 
 func main() {
-	cli.Version = version
+	release.Version = version
 	js.Global().Set("o3s", api())
 	// Serve the page's calls for as long as the page lives
 	select {}

@@ -56,7 +56,7 @@ func InProcess(ctx context.Context) tui.InProcess {
 // execute runs a command line and hands back its exit code with the failure it reported, empty for a command run in
 // the VM, which printed its own.
 func execute(ctx context.Context, args []string, s Streams) (int, error) {
-	home.Version = version()
+	home.Version = release.Running()
 	home.Digests = Digests
 	home.Executable, _ = executable()
 	// Remove the binary and the launcher an earlier update moved aside, where the binary knows its file

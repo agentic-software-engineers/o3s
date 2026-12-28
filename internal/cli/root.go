@@ -10,6 +10,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // newRoot builds the o3s command tree, wired to the given streams.
@@ -17,7 +18,7 @@ func newRoot(s Streams) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "o3s",
 		Short:         "Set up the cage an o3s home runs",
-		Version:       version(),
+		Version:       release.Running(),
 		Args:          usage(cobra.NoArgs),
 		SilenceErrors: true,
 		SilenceUsage:  true,

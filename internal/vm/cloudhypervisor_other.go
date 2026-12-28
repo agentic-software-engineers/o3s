@@ -18,8 +18,6 @@ var errLinuxOnly = errors.New("a home's VM runs in Cloud Hypervisor on Linux alo
 // CloudHypervisor stands for the Linux engine on the other host systems, where each of its steps reports that it
 // belongs to Linux.
 type CloudHypervisor struct {
-	// Version is the o3s release whose base image a new VM starts from.
-	Version string
 	// Proxy is the o3s an SSH client runs to reach the VM.
 	Proxy string
 }

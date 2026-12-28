@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/rotate"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
@@ -108,7 +109,7 @@ func newHostServe() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			o := hostd.ServeOptions{Version: version(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r), Boot: hostd.BootID(), Jobs: jobs}
+			o := hostd.ServeOptions{Version: release.Running(), Log: slog.New(slog.NewJSONHandler(w, nil)), Audit: audit, OOM: homeOOM(r), Boot: hostd.BootID(), Jobs: jobs}
 			// Bring a home recorded for boot up on the process's first start since the machine booted
 			if r.Boot {
 				o.Start = bootStart(r)
@@ -258,7 +259,7 @@ func ensureHost(cmd *cobra.Command, r homes.Record) (hostd.Info, error) {
 		return hostd.Info{}, err
 	}
 	return hostd.Ensure(cmd.Context(), p, hostd.EnsureOptions{
-		Version:    version(),
+		Version:    release.Running(),
 		Supervisor: m,
 		Ready:      hostReady,
 		Gone:       hostGone,

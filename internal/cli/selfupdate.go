@@ -63,7 +63,7 @@ func runAsChild(path string, args []string) error {
 // selfUpdate brings the binary to the newest release of its channel and hands the parts of the update left to it, and
 // reports whether it did. It ends with the binary where the rest is empty.
 func selfUpdate(ctx context.Context, in io.Reader, out, errOut io.Writer, yes bool, rest []string) (bool, error) {
-	current := version()
+	current := release.Running()
 	// Leave a dev build to the way it was built
 	if !release.IsRelease(current) {
 		fmt.Fprintln(out, "o3s dev builds update with go install or install.sh")
@@ -151,7 +151,7 @@ func installAnother(p release.Platform) string {
 // newerRelease reads the release the binary's channel would update to and the binary's own, and whether that release
 // is newer.
 func newerRelease(ctx context.Context) (string, string, bool) {
-	current := version()
+	current := release.Running()
 	path, err := executable()
 	// Report the binary current for a dev build or a binary whose file stays unknown
 	if !release.IsRelease(current) || err != nil {

@@ -48,8 +48,6 @@ const runCommand = "vz-run"
 // VZ runs each home's VM in Apple's Virtualization framework, in an o3s process of its own that keeps running after
 // the caller ends, with vsock as the VM's one device to the host.
 type VZ struct {
-	// Version is the o3s release whose base image a new VM starts from.
-	Version string
 	// O3s is the o3s that runs the VM and that an SSH client runs to reach it, this o3s where empty. It carries the
 	// virtualization entitlement.
 	O3s string
@@ -91,7 +89,7 @@ func (VZ) Vsock(name string) relay.VsockHost {
 // size, and gives a VM that already exists the machine's processors and memory for its next start. The disk comes last,
 // so a VM reads as created once all of it is in place.
 func (z VZ) Create(ctx context.Context, m Machine) error {
-	return create(ctx, z.Version, m)
+	return create(ctx, m)
 }
 
 // Start grows the VM's data disk to the machine's size, boots the VM in an o3s process of its own, which keeps running

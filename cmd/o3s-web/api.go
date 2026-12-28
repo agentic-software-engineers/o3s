@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
 // manifestFile is the manifest each release publishes beside the build, which a page reads before it loads the build.
@@ -68,7 +69,7 @@ func api() js.Value {
 	}
 	return js.ValueOf(map[string]any{
 		"apiVersion": published.APIVersion,
-		"version":    cli.BuildVersion(),
+		"version":    release.Running(),
 		"homes":      kinds,
 		"start":      js.FuncOf(start),
 		"get":        js.FuncOf(page.get),

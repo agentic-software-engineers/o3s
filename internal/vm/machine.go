@@ -184,14 +184,14 @@ func orDefault(d, fallback time.Duration) time.Duration {
 	return d
 }
 
-// imageURL names where the packed base image lives: the file the environment names, else the release's.
-func imageURL(version string) (string, error) {
+// imageURL names where the packed base image lives: the file the environment names, else the running release's.
+func imageURL() (string, error) {
 	// Take the image this machine holds
 	if local := os.Getenv(imageSetting); local != "" {
 		abs, err := filepath.Abs(local)
 		return fetch.FileURL(abs), err
 	}
-	folder, err := release.Folder(version)
+	folder, err := release.Folder(release.Running())
 	return folder + "/" + release.Current().ImageAsset(), err
 }
 

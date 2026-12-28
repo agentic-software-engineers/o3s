@@ -35,10 +35,10 @@ const (
 // dataSerial names the data disk to the guest, which finds it by this name.
 const dataSerial = "o3s-data"
 
-// create makes the VM's keys, its seed, its empty data disk and its disk from the base image of a release, grown to the
-// machine's size, and gives a VM that already exists the machine's processors and memory for its next start. The disk
-// comes last, so a VM reads as created once all of it is in place.
-func create(ctx context.Context, version string, m Machine) error {
+// create makes the VM's keys, its seed, its empty data disk and its disk from the base image of the running release,
+// grown to the machine's size, and gives a VM that already exists the machine's processors and memory for its next
+// start. The disk comes last, so a VM reads as created once all of it is in place.
+func create(ctx context.Context, m Machine) error {
 	dir := vmDir(m.Name)
 	disk := filepath.Join(dir, diskFile)
 	// Resize a VM that exists, which takes the new size at its next start
@@ -46,7 +46,7 @@ func create(ctx context.Context, version string, m Machine) error {
 		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
-	base, err := baseImage(ctx, version)
+	base, err := baseImage(ctx)
 	// Hand back a base image out of reach
 	if err != nil {
 		return err
@@ -202,9 +202,9 @@ func gone(ctx context.Context, pid int, dir string, wait time.Duration) error {
 }
 
 // baseImage hands back the raw base image a VM's disk starts from, unpacked once per image into the data folder: the
-// image the environment names, else the one of the release.
-func baseImage(ctx context.Context, version string) (string, error) {
-	url, err := imageURL(version)
+// image the environment names, else the one of the running release.
+func baseImage(ctx context.Context) (string, error) {
+	url, err := imageURL()
 	// Hand back an image that stays unnamed
 	if err != nil {
 		return "", err
