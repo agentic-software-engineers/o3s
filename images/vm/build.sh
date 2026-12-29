@@ -1,21 +1,28 @@
 #!/usr/bin/env bash
 #
 # NAME
-#        build.sh — build the base image a home's VM boots from
+#        build.sh â build the base image a home's VM boots from
 #
 # SYNOPSIS
 #        build.sh <release-dir> <out-dir> <image>...
 #
 # DESCRIPTION
-#        Boots the pinned Ubuntu cloud image under QEMU with a network, its software installed
-#        by provision.sh from a payload disk, and sealed by seal.sh, which powers it off. Builds
-#        for the host's architecture, amd64 or arm64, with KVM where the host offers it and
-#        QEMU's emulation otherwise. The release dir holds o3s-linux-<arch>, checksums.txt and
-#        install.sh, the files a bare machine installs o3s from. Each image is an archive docker
-#        load reads, or the reference of a published image to pull: the cage and the images it
-#        mounts its tools from. Writes the sparse raw disk, compressed with zstd, and its
-#        checksum into the out dir as o3s-vm-<arch>.raw.zst and .sha256, and the packages the
-#        image holds, each with its version, as o3s-vm-<arch>.packages.txt.
+#        Runs as root on a host of the image's architecture, amd64 or arm64. Mounts the
+#        pinned Ubuntu cloud image's filesystems from a loop device, grown to the disk's size,
+#        and installs a home's software into them through provision.sh in a chroot, with no
+#        VM booted. Then resets the image as a fresh machine through seal.sh and hands its
+#        freed blocks back to the disk. The chroot runs in a mount and process namespace of
+#        its own, so its mounts and processes end with it, and with a policy that keeps the
+#        packages from starting their services. The release dir holds o3s-linux-<arch>,
+#        checksums.txt and install.sh, the files a bare machine installs o3s from. Each image
+#        is the reference of an image the host's container engine holds, or one it pulls: the
+#        cage and the images it mounts its tools from. Writes the sparse raw disk, compressed
+#        with zstd, and its checksum into the out dir as o3s-vm-<arch>.raw.zst and .sha256,
+#        and the packages the image holds, each with its version, as
+#        o3s-vm-<arch>.packages.txt.
+#
+#        Builds the way image builders that assemble a disk in a chroot do, such as OpenStack's
+#        diskimage-builder, mkosi and debos.
 #
 # SEE ALSO
 #        provision.sh, seal.sh, check.sh, fetch.sh, internal/vm/versions.env, internal/vm/rootfs,
@@ -25,17 +32,6 @@ set -euo pipefail
 
 # The disk's size, which a home's copy grows from at its first boot
 DISK_SIZE=10G
-# The build VM's memory, which holds the provisioning's peak with room to spare and keeps the build within a small
-# runner
-BUILD_MEMORY=1536M
-# The UEFI firmware the arm64 build VM boots from, as Ubuntu's qemu-efi-aarch64 installs it
-ARM64_FIRMWARE=/usr/share/AAVMF/AAVMF_CODE.fd
-# The processor the arm64 build VM emulates, a named model with 48-bit physical addresses, which that firmware maps
-# its memory with
-ARM64_EMULATED_CPU=neoverse-n1
-# How long the build VM may take from boot to power off, with KVM and under emulation
-BUILD_TIMEOUT_KVM=40m
-BUILD_TIMEOUT_TCG=150m
 # The label of the root filesystem in Ubuntu's cloud images
 ROOT_LABEL=cloudimg-rootfs
 
@@ -51,36 +47,28 @@ versions="${here}/../../internal/vm/versions.env"
 # shellcheck source=fetch.sh
 . "${here}/fetch.sh"
 work="$(mktemp -d)"
-trap 'rm -rf "${work}"' EXIT
+loop=""
+# Detach the image's loop device and drop the build's files
+cleanup() {
+	if [ -n "${loop}" ]; then
+		losetup -d "${loop}"
+	fi
+	rm -rf "${work}"
+}
+trap cleanup EXIT
 arch="$(dpkg --print-architecture)"
 name="o3s-vm-${arch}.raw"
 cloud_image="UBUNTU_IMAGE_${arch^^}"
 cloud_image_sum="${cloud_image}_SHA256"
 
-# Boot the build VM on the machine QEMU offers for the architecture, with the firmware the cloud image boots from
+# Build for the architectures a home's VM runs on, each on a host of its own architecture
 case "${arch}" in
-amd64)
-	qemu=(qemu-system-x86_64 -machine q35)
-	emulated_cpu=max
-	;;
-arm64)
-	qemu=(qemu-system-aarch64 -machine virt -drive "if=pflash,format=raw,readonly=on,file=${ARM64_FIRMWARE}")
-	emulated_cpu=${ARM64_EMULATED_CPU}
-	;;
+amd64 | arm64) ;;
 *)
 	echo "build.sh builds the image for amd64 and arm64, and this host is ${arch}" >&2
 	exit 1
 	;;
 esac
-# Run the build VM on the host's processor through KVM where the user holds it, and on QEMU's emulation otherwise
-if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-	qemu+=(-accel kvm -cpu host)
-	build_timeout=${BUILD_TIMEOUT_KVM}
-else
-	echo "build.sh builds under QEMU's emulation, which takes a few times longer than KVM" >&2
-	qemu+=(-accel tcg -cpu "${emulated_cpu}")
-	build_timeout=${BUILD_TIMEOUT_TCG}
-fi
 
 # Fetch the cloud image, checked against its digest, as a sparse raw disk at the image's size
 fetch "${!cloud_image}" "${work}/cloud.img"
@@ -89,71 +77,106 @@ qemu-img convert -f qcow2 -O raw "${work}/cloud.img" "${work}/${name}"
 rm "${work}/cloud.img"
 qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 
-# Gather what the build VM installs on a payload disk
-mkdir -p "${work}/payload/release"
-cp -R "${here}/rootfs" "${here}/fetch.sh" "${here}/o3s-seal.service" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${work}/payload/"
+# Gather what the chroot installs
+payload="${work}/payload"
+mkdir -p "${payload}/release"
+cp -R "${here}/rootfs" "${here}/fetch.sh" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${payload}/"
 # Lay the guest files every VM carries over the image's own
-cp -R "${here}/../../internal/vm/rootfs/." "${work}/payload/rootfs/"
+cp -R "${here}/../../internal/vm/rootfs/." "${payload}/rootfs/"
 # Carry the variables the cage's tools read the trust store by, for every command in the VM
-cp "${here}/../../internal/home/stack/trust.env" "${work}/payload/"
-cp "${release}/o3s-linux-${arch}" "${release}/checksums.txt" "${release}/install.sh" "${work}/payload/release/"
-# Carry each image's archive, or the reference the VM pulls
-mkdir -p "${work}/payload/images"
-for image in "$@"; do
-	if [ -f "${image}" ]; then
-		cp "${image}" "${work}/payload/images/$(basename "${image}")"
-	else
-		echo "${image}" >> "${work}/payload/images.ref"
-	fi
+cp "${here}/../../internal/home/stack/trust.env" "${payload}/"
+cp "${release}/o3s-linux-${arch}" "${release}/checksums.txt" "${release}/install.sh" "${payload}/release/"
+
+# Keep the stack's images as one archive for the image's architecture, saved by the host's engine, each listed by the
+# name the stack runs it by
+: > "${payload}/images.ref"
+for ref in "$@"; do
+	# Pull an image the host's engine lacks
+	docker image inspect "${ref}" > /dev/null 2>&1 || docker pull --platform "linux/${arch}" "${ref}"
+	# Name it by its tag as well, which an archive keeps where it drops the name of an image pinned by digest
+	docker tag "${ref}" "${ref%@*}"
+	echo "${ref}" >> "${payload}/images.ref"
 done
-size_mb=$(($(du -sm "${work}/payload" | cut -f1) * 2 + 64))
-mkfs.ext4 -q -F -L o3s-payload -d "${work}/payload" "${work}/payload.img" "${size_mb}M"
-rm -rf "${work}/payload"
+test -s "${payload}/images.ref"
+sed 's/@.*//' "${payload}/images.ref" | xargs docker save --platform "linux/${arch}" -o "${payload}/images.tar"
 
-# Run the payload's provisioning at the build VM's first boot, its output on the build's port, powering off early where
-# it stops
-cat > "${work}/user-data" <<'SEED'
-#cloud-config
-runcmd:
-  - [sh, -c, "mkdir -p /run/o3s-payload && mount -o ro LABEL=o3s-payload /run/o3s-payload && sh /run/o3s-payload/provision.sh > /dev/virtio-ports/o3s.build 2>&1 || systemctl poweroff"]
-SEED
-echo "instance-id: o3s-image-build" > "${work}/meta-data"
-cloud-localds "${work}/seed.img" "${work}/user-data" "${work}/meta-data"
+# Attach the disk with its partitions, and grow the root partition and its filesystem to the disk's size, as a home's
+# first boot does
+loop="$(losetup --find --show --partscan "${work}/${name}")"
+udevadm settle
+root_part="$(lsblk -nrpo NAME,LABEL "${loop}" | awk -v label="${ROOT_LABEL}" '$2 == label { print $1 }')"
+test -n "${root_part}"
+growpart "${loop}" "$(cat "/sys/class/block/$(basename "${root_part}")/partition")"
+e2fsck -pf "${root_part}"
+resize2fs "${root_part}"
 
-# Boot the build VM from its disk with a network until it powers itself off, its console and the port that carries the
-# provisioning's output and the seal's mark each in a log of the build. The network card goes without a boot ROM, as
-# the firmware boots the disk and the guest's kernel drives the card.
-timeout "${build_timeout}" "${qemu[@]}" -smp "$(nproc)" -m "${BUILD_MEMORY}" \
-	-display none -serial "file:${work}/console.log" \
-	-chardev "file,id=build,path=${work}/build.log" -device virtio-serial -device virtserialport,chardev=build,name=o3s.build \
-	-drive "file=${work}/${name},format=raw,if=virtio,discard=unmap" \
-	-drive "file=${work}/seed.img,format=raw,if=virtio,readonly=on" \
-	-drive "file=${work}/payload.img,format=raw,if=virtio,readonly=on" \
-	-netdev user,id=net0 -device virtio-net-pci,netdev=net0,romfile= || true
-# Require the seal's mark, written once provisioning completes, and show the console and the provisioning's output to
-# explain a build that stops early
-if ! grep -q 'o3s-image: sealed' "${work}/build.log"; then
-	tail -n 100 "${work}/console.log" "${work}/build.log"
-	exit 1
-fi
+# The partition of the image's loop device that holds the filesystem with the label
+partition() {
+	lsblk -nrpo NAME,LABEL "$1" | awk -v label="$2" '$2 == label { print $1 }'
+}
 
-# Find the root filesystem among the image's partitions by its label
-root_start=""
-while read -r start; do
-	# Take the partition whose filesystem carries the root's label
-	if [ "$(blkid -p -O "$((start * 512))" -s LABEL -o value "${work}/${name}")" = "${ROOT_LABEL}" ]; then
-		root_start=${start}
-	fi
-done < <(partx -g -o START "${work}/${name}")
-test -n "${root_start}"
+# Provision and seal the image in a chroot, from the root's mount to its unmount, in the mount and process namespace
+# the caller makes for it
+in_image() {
+	set -euo pipefail
+	local loop="$1" root="$2" payload="$3" packages="$4" root_label="$5"
 
-# List the packages the sealed image holds, each with its version, read from the package database on its root
-# filesystem, so two builds compare by their lists
-mkdir -p "${work}/dpkg" "${out}"
-debugfs -R "dump /var/lib/dpkg/status ${work}/dpkg/status" "${work}/${name}?offset=$((root_start * 512))"
-dpkg-query --admindir "${work}/dpkg" -W -f '${db:Status-Abbrev}${binary:Package}\t${Version}\n' |
-	sed -n 's/^ii *//p' | sort > "${out}/o3s-vm-${arch}.packages.txt"
-test -s "${out}/o3s-vm-${arch}.packages.txt"
+	# Mount the root, then each filesystem the image's fstab names by label, in the fstab's order
+	mount "$(partition "${loop}" "${root_label}")" "${root}"
+	while read -r spec dir type _; do
+		# Take the image's own filesystems besides the root, and leave every other line
+		case "${spec}:${dir}:${type}" in
+		LABEL=*:/:* | LABEL=*:*:swap | \#*) ;;
+		LABEL=*) mount "$(partition "${loop}" "${spec#LABEL=}")" "${root}${dir}" ;;
+		esac
+	done < "${root}/etc/fstab"
+
+	# Give the chroot the host's devices and kernel interfaces, a /proc of its own process namespace and a /run of its
+	# own
+	mount --rbind /dev "${root}/dev"
+	mount --make-rslave "${root}/dev"
+	mount --rbind /sys "${root}/sys"
+	mount --make-rslave "${root}/sys"
+	mount -t proc proc "${root}/proc"
+	mount -t tmpfs tmpfs "${root}/run"
+	# Carry the payload in read-only, where provision.sh finds its files beside it
+	mkdir -p "${root}/run/o3s-payload"
+	mount --bind -o ro "${payload}" "${root}/run/o3s-payload"
+	# Resolve names through the host's resolver, at the path under /run the image's resolv.conf links to
+	resolv="$(chroot "${root}" readlink -m /etc/resolv.conf)"
+	case "${resolv}" in
+	/run/*) ;;
+	*)
+		echo "the image's /etc/resolv.conf resolves to ${resolv}, outside /run" >&2
+		return 1
+		;;
+	esac
+	mkdir -p "${root}$(dirname "${resolv}")"
+	cp -L /etc/resolv.conf "${root}${resolv}"
+
+	# Keep the packages from starting their services in the chroot, as Debian's policy-rc.d interface lets a build
+	printf '#!/bin/sh\nexit 101\n' > "${root}/usr/sbin/policy-rc.d"
+	chmod 755 "${root}/usr/sbin/policy-rc.d"
+	chroot "${root}" /bin/sh /run/o3s-payload/provision.sh
+	rm "${root}/usr/sbin/policy-rc.d"
+	chroot "${root}" /bin/sh /run/o3s-payload/seal.sh
+
+	# List the packages the sealed image holds, each with its version, so two builds compare by their lists
+	dpkg-query --admindir "${root}/var/lib/dpkg" -W -f '${db:Status-Abbrev}${binary:Package}\t${Version}\n' |
+		sed -n 's/^ii *//p' | sort > "${packages}"
+	test -s "${packages}"
+
+	# Hand the freed blocks of the image's filesystems back to the disk, so the image stays sparse, and unmount them
+	findmnt -rno TARGET,SOURCE -R "${root}" | awk -v loop="${loop}" 'index($2, loop) == 1 { print $1 }' |
+		xargs -r -n 1 fstrim -v
+	umount -R "${root}"
+}
+
+mkdir -p "${work}/root" "${out}"
+unshare --mount --pid --fork bash -c "$(declare -f partition in_image); in_image \"\$@\"" in_image \
+	"${loop}" "${work}/root" "${payload}" "${out}/o3s-vm-${arch}.packages.txt" "${ROOT_LABEL}"
+losetup -d "${loop}"
+loop=""
 
 # Compress the disk, its holes kept for the copy that unpacks it, and write its checksum
 zstd -q -T0 -12 -f "${work}/${name}" -o "${out}/${name}.zst"

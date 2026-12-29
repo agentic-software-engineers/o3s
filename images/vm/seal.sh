@@ -1,14 +1,13 @@
 #!/bin/sh
 #
 # NAME
-#        seal.sh — leave the base image as a fresh machine and power the build VM off
+#        seal.sh â leave the base image as a fresh machine
 #
 # DESCRIPTION
-#        Runs once provision.sh finishes and cloud-init with it. Resets cloud-init, so every
-#        home's first boot reads its own seed, along with the machine ID, the SSH host keys,
-#        the network config of the build VM, the package caches and the logs. Then hands the
-#        freed blocks back to the disk, so the image stays sparse, marks the build as sealed
-#        and powers off.
+#        Runs in the chroot once provision.sh finishes. Resets cloud-init, so every home's
+#        first boot reads its own seed, along with the machine ID, the SSH host keys, the
+#        package caches and the files of the build. build.sh then hands the freed blocks back
+#        to the disk, so the image stays sparse.
 #
 # SEE ALSO
 #        provision.sh, build.sh
@@ -17,17 +16,8 @@ set -eu
 
 # Reset cloud-init with its logs and seed, and the machine ID every home makes afresh
 cloud-init clean --logs --seed --machine-id
-rm -f /etc/ssh/ssh_host_* /etc/netplan/50-cloud-init.yaml
+rm -f /etc/ssh/ssh_host_*
 
-# Drop the package caches and the files of this boot
+# Drop the package caches and the files of the build
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-journalctl --rotate
-journalctl --vacuum-time=1s
-
-# Hand the freed blocks back, so the image stays sparse
-fstrim -av
-
-# Mark the build as sealed on the output build.sh reads, then power off
-echo "o3s-image: sealed"
-systemctl poweroff

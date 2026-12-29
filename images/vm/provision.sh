@@ -1,19 +1,20 @@
 #!/bin/sh
 #
 # NAME
-#        provision.sh — install a home's software into the base image, inside the VM that builds it
+#        provision.sh â install a home's software into the base image, in the chroot that builds it
 #
 # DESCRIPTION
-#        Runs once as root in the build VM, from the payload disk build.sh attaches. Lays the
-#        image's own files over the system, installs the pinned container engine and Sysbox,
-#        the clock daemon and the vsock tool, keeps the stack's images as one archive for a
-#        home's first boot, installs o3s for the VM's user from the release files, and masks the
-#        waits for a network. Then moves the engine's, the runtime's and the home's data onto the
-#        data disk a home's VM attaches, with the stores of this build emptied, and hands the VM
-#        to seal.sh through o3s-seal.service, which runs it once cloud-init finishes.
+#        Runs once as root in the chroot build.sh mounts the image in, from the payload it
+#        carries in beside this script, with no service started. Lays the image's own files
+#        over the system, creates the VM's user the way cloud-init creates it at a first boot,
+#        installs the pinned container engine and Sysbox, the clock daemon and the vsock
+#        tool, keeps the stack's images as one archive for a home's first boot, installs o3s
+#        for the VM's user from the release files, enables the image's units and masks the
+#        waits for a network. Then moves the engine's, the runtime's and the home's data onto
+#        the data disk a home's VM attaches, with the stores of this build emptied.
 #
 # SEE ALSO
-#        build.sh, fetch.sh, seal.sh, o3s-seal.service, rootfs, internal/vm/versions.env
+#        build.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
 
 set -eu
 
@@ -27,9 +28,12 @@ export DEBIAN_FRONTEND=noninteractive
 
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
-systemctl daemon-reload
 # Boot with the kernel's command line the image's files add to
 update-grub
+
+# Create the VM's user from the image's cloud-init config, as its module does at a first boot, so the user's files
+# install into the user's home
+cloud-init single --name cc_users_groups --frequency always
 
 # Put the guest's o3s on every command's path, so the cage's hooks and every command the host runs in the VM find it
 ln -sf /home/ubuntu/.local/bin/o3s /usr/local/bin/o3s
@@ -37,13 +41,13 @@ ln -sf /home/ubuntu/.local/bin/o3s /usr/local/bin/o3s
 # Give every command the host runs in the VM the variables the cage's tools read the system's trust store by
 grep -v '^#' "${payload}/trust.env" >> /etc/environment
 
-# Install the pinned container engine through its pinned installer, checked against its checksum
+# Install the pinned container engine through its pinned installer, checked against its checksum, which the image's
+# units start at boot
 fetch "${DOCKER_INSTALL_URL}" /tmp/install-docker.sh
 echo "${DOCKER_INSTALL_SHA256}  /tmp/install-docker.sh" | sha256sum -c
-sh /tmp/install-docker.sh --version "${DOCKER_VERSION}"
+sh /tmp/install-docker.sh --version "${DOCKER_VERSION}" --no-autostart
 
 # Install the pinned Sysbox runtime, checked against its checksum, which runs the cage in a user namespace of its own
-apparmor_parser -r /etc/apparmor.d/fusermount3
 deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
 (cd /tmp && fetch "https://github.com/nestybox/sysbox/releases/download/v${SYSBOX_VERSION}/${deb}" "${deb}" &&
 	printf '%s  %s\n' "${SYSBOX_AMD64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_amd64.deb" \
@@ -56,28 +60,10 @@ apt-get install -y -q chrony nftables socat
 sed -i 's/^\(server \|pool \|peer \|makestep \)/# &/' /etc/chrony/chrony.conf
 rm -f /etc/chrony/sources.d/*.sources
 
-# Load the images this build carries and pull the published ones it names, listing each by the name the stack runs it by
+# Keep the stack's images, which build.sh saved, as one archive with the names the stack runs them by, for the engine
+# on a home's data disk to load
 mkdir -p /usr/lib/o3s
-: > /usr/lib/o3s/images.ref
-# Load each archive the build carries
-for archive in "${payload}"/images/*.tar; do
-	# Pass over the pattern itself where the build carries no archive
-	[ -f "${archive}" ] || continue
-	docker load -i "${archive}" > /tmp/loaded
-	sed -n 's/^Loaded image: //p' /tmp/loaded >> /usr/lib/o3s/images.ref
-done
-# Pull the published images where the build names them
-if [ -f "${payload}/images.ref" ]; then
-	# Pull each image by its reference
-	while read -r ref; do docker pull "${ref}"; done < "${payload}/images.ref"
-	cat "${payload}/images.ref" >> /usr/lib/o3s/images.ref
-fi
-test -s /usr/lib/o3s/images.ref
-
-# Name each image by its tag as well, which an archive keeps where it drops the name of an image pinned by digest
-while read -r ref; do docker tag "${ref}" "${ref%@*}"; done < /usr/lib/o3s/images.ref
-# Keep the images as one archive under those names, for the engine on a home's data disk to load
-sed 's/@.*//' /usr/lib/o3s/images.ref | xargs docker save -o /usr/lib/o3s/images.tar
+cp "${payload}/images.tar" "${payload}/images.ref" /usr/lib/o3s/
 
 # Install o3s for the VM's user from the release files, the way a bare machine installs it
 sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}/release/install.sh"
@@ -87,7 +73,6 @@ systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.s
 systemctl enable fstrim.timer o3s-capture.service o3s-clock.service o3s-forward.service o3s-images.service o3s-job-forward.service o3s-ready.service sshd-vsock.socket systemd-networkd.service
 
 # Empty the stores of this build, whose folders the data disk takes over
-systemctl stop docker.socket docker.service containerd.service sysbox.service
 rm -rf /var/lib/containerd /var/lib/docker /var/lib/sysbox
 
 # Mount the data disk, made and grown at boot, and keep the engine's, the runtime's and the home's data on it
@@ -98,8 +83,3 @@ cat >> /etc/fstab <<'FSTAB'
 /var/lib/o3s-data/home /home/ubuntu/o3s none bind,nofail,x-systemd.requires=o3s-data.service 0 0
 /var/lib/o3s-data/sysbox /var/lib/sysbox none bind,nofail,x-systemd.requires=o3s-data.service 0 0
 FSTAB
-
-# Seal the image once cloud-init finishes this boot, through the unit that powers the VM off where the seal fails
-cp "${payload}/o3s-seal.service" /run/systemd/system/
-systemctl daemon-reload
-systemctl start --no-block o3s-seal.service
