@@ -224,11 +224,24 @@ func (VZ) Status(_ context.Context, name string) (string, error) {
 	return StatusRunning, nil
 }
 
+// procArgs reads the command line a process runs.
+var procArgs = func(pid int) ([]byte, error) { return unix.SysctlRaw("kern.procargs2", pid) }
+
 // running reports whether a process is the one that runs the VM in a folder, known by the command and folder its
-// command line names, so a process that took the number of one that is gone reads as gone.
+// command line names, so a process that took the number of one that is gone reads as gone. A look at the command line
+// that fails leaves a process of this user that is still there as running, so a VM keeps its record and its stop
+// through a look the system turned away, and only a process that is gone or belongs to another user reads as gone.
 func running(pid int, dir string) bool {
-	args, err := unix.SysctlRaw("kern.procargs2", pid)
-	return err == nil && bytes.Contains(args, []byte("\x00"+runCommand+"\x00"+dir+"\x00"))
+	// Read a number that names no single process as gone
+	if pid <= 0 {
+		return false
+	}
+	args, err := procArgs(pid)
+	// Know the process by its command line where the look reads it
+	if err == nil {
+		return bytes.Contains(args, []byte("\x00"+runCommand+"\x00"+dir+"\x00"))
+	}
+	return unix.Kill(pid, 0) == nil
 }
 
 // Stop asks the VM's process to power the guest off, which stops the VM through the framework at the grace's end, and
