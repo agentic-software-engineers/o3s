@@ -1047,7 +1047,7 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 
 // Allowing hosts reviews each value on its own row, each row editing the question that gave it.
 func TestAllowingHostsReviewsEachValueOnItsRow(t *testing.T) {
-	a := Answers{}.With("ports", []string{port}).With("for", []string{"1h"}).With("secret", []string{fixture.Secret}).With("carry", []string{request}).With("inject", []string{"header"})
+	a := Answers{}.With("hosts", []string{fixture.NewHost + " " + fixture.OtherWildcard}).With("ports", []string{port}).With("for", []string{"1h"}).With("secret", []string{fixture.Secret}).With("carry", []string{request}).With("inject", []string{"header"})
 
 	q := allowReview(aHome, a, []string{fixture.NewHost, fixture.OtherWildcard})
 
