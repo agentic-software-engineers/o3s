@@ -49,6 +49,33 @@ env WSL_DISTRO_NAME=Ubuntu
 stderr 'o3s cage shell'
 env WSL_DISTRO_NAME=
 
+# In a VS Code Remote-SSH window on this machine, cage ide attaches to the running cage through this machine, over a
+# Docker context that reaches the VM's engine over the VM's SSH entry
+rm $WORK/code.log
+env SSH_CONNECTION=$ADDRESS VSCODE_IPC_HOOK_CLI=$WORK/vscode-ipc.sock O3S_SSH_HOST=$SSH_HOST
+exec o3s cage ide
+stdout '^Opening the home o3s in the cage$'
+grep '^context create o3s --description the engine of the o3s VM o3s --docker host=ssh://o3s$' $WORK/docker.log
+grep '^--context o3s ps --filter label=com\.docker\.compose\.project\.working_dir=/home/ubuntu/o3s/\.devcontainer --filter label=com\.docker\.compose\.service=cage --format \{\{\.Names\}\}$' $WORK/docker.log
+grep '^--file-uri vscode-remote://attached-container\+[0-9a-f]+@ssh-remote\+'${SSH_HOST@R}'/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^Host o3s$' $WORK/.local/state/o3s/ssh/o3s.config
+
+# In that window a cage that runs nowhere in the VM points at its start, and VS Code opens nothing
+rm $WORK/code.log $WORK/vm-cage-up
+! exec o3s cage ide
+stderr 'the cage in the VM o3s is stopped, start it with o3s cage start'
+! exists $WORK/code.log
+
+# In that window without Docker's CLI, cage ide names it and the shell
+env FULLPATH=$PATH
+mkdir $WORK/code-only
+cp $WORK/.bin/code $WORK/code-only/code
+env PATH=$WORK/code-only${:}$O3S_DIR
+! exec o3s cage ide
+stderr 'Docker''s CLI docker'
+stderr 'o3s cage shell'
+env SSH_CONNECTION= VSCODE_IPC_HOOK_CLI= O3S_SSH_HOST= PATH=$FULLPATH
+
 # Bare cage and list show the VM's state
 exec o3s cage
 stdout '^vm +running$'
@@ -98,7 +125,8 @@ stdout 'the VM o3s and its disks, with the projects inside'
 stdout 'the home''s files in '$FILES
 stderr 'pass --yes'
 
-# rm deletes the VM and forgets the home, its files and its SSH entry, its host service stopped and removed first
+# rm deletes the VM and forgets the home, its files, its SSH entry and its Docker context, its host service stopped and
+# removed first
 [linux] mkdir $WORK/.config/systemd/user
 [linux] cp $WORK/host.service $WORK/.config/systemd/user/o3s-host-o3s.service
 exec o3s cage rm --yes
@@ -107,6 +135,8 @@ grep '^delete o3s$' $WORK/vm.log
 [linux] grep '^--user disable --now o3s-host-o3s.service$' $WORK/systemctl.log
 [linux] ! exists $WORK/.config/systemd/user/o3s-host-o3s.service
 ! exists $WORK/.local/state/o3s/ssh/o3s.config
+grep '^context rm --force o3s$' $WORK/docker.log
+! exists $WORK/docker-context
 ! exists $WORK/.local/state/o3s/homes/o3s
 ! exec o3s cage shell --vm -- true
 stderr 'no o3s home yet, make one with o3s init'
@@ -115,3 +145,4 @@ stderr 'no o3s home yet, make one with o3s init'
 [Service]
 ExecStart=o3s --home o3s host serve
 -- run-units --
+-- vm-cage-up --

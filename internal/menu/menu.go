@@ -53,6 +53,8 @@ type Home struct {
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
 	Boots bool
+	// IDE marks a machine where VS Code opens the cage of a home in its VM from the terminal o3s runs in.
+	IDE bool
 	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
 	AtBoot bool
 	// Approvals are what waits in the home's approval queue for the user's answer, and the latest answers.
