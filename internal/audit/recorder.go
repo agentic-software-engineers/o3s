@@ -25,9 +25,9 @@ type Options struct {
 	OCSF func() bool
 	// Version is the o3s version the events name.
 	Version string
-	// Refused takes the name of every ask of the cage the allowlist turns away, and the names go nowhere while it is
-	// empty.
-	Refused func(name string)
+	// Refused takes the name of every ask of the cage the allowlist turns away, at the time its event names, and the
+	// names go nowhere while it is empty.
+	Refused func(name string, at time.Time)
 	// Now tells the time of an event, and the clock does where it is empty.
 	Now func() time.Time
 }
@@ -62,13 +62,14 @@ func (r *Recorder) record(e Event) {
 	if r == nil {
 		return
 	}
-	e.Time = r.o.Now().UnixMilli()
+	now := r.o.Now()
+	e.Time = now.UnixMilli()
 	e.Metadata.Product = Product{Name: product, Version: r.o.Version}
 	e.Metadata.Version = Version
 	r.o.Log.LogAttrs(context.Background(), slog.LevelInfo, short(e))
 	// Hand the name of an ask the cage was refused on to the record of refused names
 	if name, ok := refusedName(e); ok && r.o.Refused != nil {
-		r.o.Refused(name)
+		r.o.Refused(name, now)
 	}
 	// Leave the file alone while the setting is off
 	if !r.o.OCSF() {

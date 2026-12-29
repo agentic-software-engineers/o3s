@@ -2,6 +2,7 @@ package menu
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -718,7 +719,7 @@ const blockedName = "Blocked"
 // blockedTab lists the names the cage asked for and the firewall refused, the most recent first, to allow several at
 // once, a name the allowlist holds by now left out.
 func blockedTab(h Home) Tab {
-	tab := Tab{Name: blockedName, About: "Names the cage asked for and the firewall refused, last 30 days.", Empty: "Nothing blocked yet.", Header: BlockedHeader, Multi: true}
+	tab := Tab{Name: blockedName, About: fmt.Sprintf("Names the cage asked for and the firewall refused, last %d days.", blocked.SpanDays), Empty: "Nothing blocked yet.", Header: BlockedHeader, Multi: true}
 	// Offer every refused name the allowlist still lacks
 	for _, n := range Unlisted(h.Hosts, h.Blocked) {
 		tab.Options = append(tab.Options, Option{Value: n.Name, Columns: BlockedRow(n, h.Now)})

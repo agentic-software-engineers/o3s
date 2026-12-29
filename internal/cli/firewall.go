@@ -309,7 +309,7 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	}
 	// Point the refused names at the command that allows them
 	if len(refused) > 0 {
-		fmt.Fprintln(out, "blocked: refused in the last 30 days, allow these with o3s firewall add <name>")
+		fmt.Fprintf(out, "blocked: refused in the last %d days, allow these with o3s firewall add <name>\n", blocked.SpanDays)
 	}
 	return nil
 }

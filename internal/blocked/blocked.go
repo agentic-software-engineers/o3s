@@ -23,8 +23,11 @@ import (
 // File is the name of the record in a home's state folder.
 const File = "blocked.json"
 
+// SpanDays is how many days a refused name stays on the record after its last refusal, which the screens name.
+const SpanDays = 30
+
 // Span is how long a refused name stays on the record after its last refusal.
-const Span = 30 * 24 * time.Hour
+const Span = SpanDays * 24 * time.Hour
 
 // WriteAfter is how long a note waits for the notes after it, so the record takes a burst of refusals in one write.
 const WriteAfter = time.Second
@@ -56,7 +59,6 @@ type Record struct {
 	writing sync.Mutex
 	names   map[string]Name
 	pending *time.Timer
-	err     error
 }
 
 // Open opens the record at the path, going on from the names it holds, with the clock that ages its names out. A
@@ -94,7 +96,8 @@ func (r *Record) Note(name string, at time.Time) {
 	}
 }
 
-// Close writes the notes that wait for their write, and hands back the first write that failed.
+// Close writes the notes that wait for their write, and hands back whether that write failed, which leaves the file as
+// it stands.
 func (r *Record) Close() error {
 	r.mu.Lock()
 	// Call off the write that waits, which the close takes over
@@ -105,7 +108,7 @@ func (r *Record) Close() error {
 	return r.write()
 }
 
-// write writes the names refused within the span to the file, and keeps the first failure for the close.
+// write writes the names refused within the span to the file.
 func (r *Record) write() error {
 	r.writing.Lock()
 	defer r.writing.Unlock()
@@ -119,17 +122,11 @@ func (r *Record) write() error {
 	}
 	r.mu.Unlock()
 	data, err := json.Marshal(names)
-	// Write the names where they encode
-	if err == nil {
-		err = atomicfile.Write(r.path, data, 0o600)
+	// Hand back names that fail to encode
+	if err != nil {
+		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	// Keep the first failure for the close
-	if r.err == nil {
-		r.err = err
-	}
-	return r.err
+	return atomicfile.Write(r.path, data, 0o600)
 }
 
 // load reads the names of the record at the path, none where it is yet to be written.
