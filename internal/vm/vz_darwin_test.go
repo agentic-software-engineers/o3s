@@ -566,10 +566,11 @@ func failedLooks(t *testing.T, looks int) {
 	}
 }
 
-// A look at the VM's process that fails leaves a process that runs as running, its record kept.
+// A look at the VM's process that fails leaves a process that runs and holds the VM's disk as running, its record kept.
 func TestVZAFailedLookLeavesTheVMRunning(t *testing.T) {
 	dir := aVM(t)
 	aVMProcess(t, dir, true)
+	held(t, filepath.Join(dir, diskFile))
 	failedLooks(t, -1)
 
 	got, err := VZ{}.Status(t.Context(), fixture.VMName)
@@ -604,6 +605,12 @@ func TestVZAFailedLookAtAProcessThatIsGoneReadsAsStopped(t *testing.T) {
 func TestVZStopEndsTheVMPastAFailedLook(t *testing.T) {
 	dir := aVM(t)
 	_, ended := aVMProcess(t, dir, true)
+	letGo := held(t, filepath.Join(dir, diskFile))
+	// Let go of the disk once the process ends, as the framework does
+	go func() {
+		<-ended
+		letGo()
+	}()
 	failedLooks(t, 1)
 
 	err := VZ{grace: time.Minute, settle: time.Minute}.Stop(t.Context(), fixture.VMName)
@@ -638,5 +645,34 @@ func TestVZAFailedLookAtAnotherUsersProcessReadsAsStopped(t *testing.T) {
 	// Require the VM read as stopped
 	if err != nil || got != "Stopped" {
 		t.Errorf("Status() = %q, %v, want Stopped", got, err)
+	}
+}
+
+// signals records every signal Stop sends, and sends none of them.
+func signals(t *testing.T) *[]unix.Signal {
+	t.Helper()
+	send := signal
+	t.Cleanup(func() { signal = send })
+	var sent []unix.Signal
+	signal = func(_ int, sig unix.Signal) error {
+		sent = append(sent, sig)
+		return nil
+	}
+	return &sent
+}
+
+// A look that fails at a process of this user while the VM's disks stay free reads it as a process that took the
+// number of a VM that is gone, so Stop leaves it alone.
+func TestVZStopLeavesAProcessThatTookTheNumberOfAVMThatIsGone(t *testing.T) {
+	dir := aVM(t)
+	aVMProcess(t, dir, true)
+	failedLooks(t, -1)
+	sent := signals(t)
+
+	err := VZ{grace: time.Minute, settle: time.Minute}.Stop(t.Context(), fixture.VMName)
+
+	// Require a clean stop that signals no process
+	if err != nil || len(*sent) > 0 {
+		t.Errorf("Stop() = %v, sent %v, want a clean stop that sends no signal", err, *sent)
 	}
 }
