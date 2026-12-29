@@ -30,3 +30,23 @@ func TestTryLockHoldsTheHomeForOneProcess(t *testing.T) {
 		_ = third.Release()
 	}
 }
+
+// The holder of a home names its pid in the lock file, and the name goes once it lets go.
+func TestTheHolderNamesItsPIDUntilItLetsGo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lock")
+	lock, err := hostd.TryLock(path)
+	// Stop when the hold fails
+	if err != nil {
+		t.Fatalf("Setup: TryLock = %v", err)
+	}
+
+	err = lock.Name(holderPID)
+	named := hostd.Holder(path)
+	_ = lock.Release()
+	left := hostd.Holder(path)
+
+	// Require the pid while the hold lasts, and none after
+	if err != nil || named != holderPID || left != 0 {
+		t.Errorf("Name = %v, holder %d then %d, want nil, %d then 0", err, named, left, holderPID)
+	}
+}
