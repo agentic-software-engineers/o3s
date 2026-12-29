@@ -98,6 +98,10 @@ func (c *Config) Remove(name string) ([]string, error) {
 			h = withoutReason(h, p, r)
 		}
 	}
+	// Take the user and o3s off every binding, so a secret they bound leaves with them
+	for _, r := range removable {
+		h = withoutBindingsOf(h, r)
+	}
 	// Drop the host once it is left unneeded
 	if !needed(h) {
 		c.Hosts = slices.Delete(c.Hosts, i, i+1)

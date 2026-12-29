@@ -176,13 +176,9 @@ func neededIn(b Binding, p Phase, reason string) Binding {
 }
 
 // unneededBy hands back the binding with the reason taken off every phase, and reports whether anyone still needs
-// it. A binding that names no one stays the user's.
+// it. A binding that names no one reads as the user's in the run, so only the user's leaving takes it off.
 func unneededBy(b Binding, reason string) (Binding, bool) {
-	// Keep a binding that names no one, which the user needs
-	if b.NeededBy == nil {
-		return b, true
-	}
-	n := *b.NeededBy
+	n := needsOf(b)
 	// Take the reason off every phase
 	for _, p := range Phases {
 		n = withReasonsIn(n, p, slices.DeleteFunc(slices.Clone(reasonsIn(n, p)), func(r string) bool { return r == reason }))

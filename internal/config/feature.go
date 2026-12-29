@@ -92,11 +92,11 @@ func (c *Config) Release(by string) []string {
 	return dropped
 }
 
-// withoutBindingsOf takes the feature off who needs each of the host's bindings, so a binding the feature widened
-// serves only the phases others still need it in, and drops a binding no one needs any longer.
+// withoutBindingsOf takes who leaves off who needs each of the host's bindings, so a binding they widened serves only
+// the phases others still need it in, and drops a binding no one needs any longer.
 func withoutBindingsOf(h Host, by string) Host {
 	kept := h.Secrets[:0:0]
-	// Take the feature off every binding
+	// Take who leaves off every binding
 	for _, b := range h.Secrets {
 		b, still := unneededBy(b, by)
 		// Keep a binding someone still needs
