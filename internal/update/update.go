@@ -205,37 +205,10 @@ func neededBy(c config.Config, pkg string) []string {
 	return names
 }
 
-// sameHosts reports whether two allowlists hold the same hosts, whatever order their reasons come in.
+// sameHosts reports whether two allowlists hold the same hosts, each the same in value, whatever order they come in.
 func sameHosts(a, b []config.Host) bool {
-	key := func(hs []config.Host) []string {
-		out := make([]string, len(hs))
-		// Describe every host in one line, its reasons in each phase sorted
-		for i, h := range hs {
-			build := slices.Sorted(slices.Values(h.NeededBy.Build))
-			run := slices.Sorted(slices.Values(h.NeededBy.Run))
-			out[i] = fmt.Sprint(h.Name, h.Ports, bindingKeys(h.Secrets), build, run)
-		}
-		slices.Sort(out)
-		return out
-	}
-	return slices.Equal(key(a), key(b))
-}
-
-// bindingKeys describes every binding in one line by what it holds, who needs it in each phase sorted, so two
-// bindings alike in value describe alike whatever their reasons' order.
-func bindingKeys(bs []config.Binding) []string {
-	out := make([]string, len(bs))
-	// Describe every binding with who needs it by value
-	for i, b := range bs {
-		needs := ""
-		// Name who needs a binding that names anyone, each phase sorted
-		if b.NeededBy != nil {
-			needs = fmt.Sprint(slices.Sorted(slices.Values(b.NeededBy.Build)), slices.Sorted(slices.Values(b.NeededBy.Run)))
-		}
-		b.NeededBy = nil
-		out[i] = fmt.Sprint(b, needs)
-	}
-	return out
+	byName := func(x, y config.Host) int { return strings.Compare(x.Name, y.Name) }
+	return slices.EqualFunc(slices.SortedFunc(slices.Values(a), byName), slices.SortedFunc(slices.Values(b), byName), config.Host.Same)
 }
 
 // isMajor reports whether a tag names a major version alone.

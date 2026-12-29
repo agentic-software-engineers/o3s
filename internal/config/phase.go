@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 )
 
@@ -216,4 +217,32 @@ func validateNeeds(b Binding) error {
 // SecretNamesIn lists the names of the secrets a host binds for the phase, in the order it binds them.
 func (h Host) SecretNamesIn(p Phase) []string {
 	return secretNames(slices.DeleteFunc(slices.Clone(h.Secrets), func(b Binding) bool { return !b.Serves(p) }))
+}
+
+// Same reports whether two hosts hold the same in value, whatever order their reasons come in and whether a binding
+// names the user's run or leaves it to the default.
+func (h Host) Same(o Host) bool {
+	return reflect.DeepEqual(normalized(h), normalized(o))
+}
+
+// normalized hands back a copy of the host whose reasons are sorted in every phase and whose bindings each name who
+// needs them, so two hosts alike in value compare equal.
+func normalized(h Host) Host {
+	h.NeededBy = sortedNeeds(h.NeededBy)
+	h.Secrets = slices.Clone(h.Secrets)
+	// Name who needs every binding, each phase sorted
+	for i, b := range h.Secrets {
+		n := sortedNeeds(needsOf(b))
+		h.Secrets[i].NeededBy = &n
+	}
+	return h
+}
+
+// sortedNeeds hands back the needs with every phase's reasons sorted, a phase without one left out.
+func sortedNeeds(n NeededBy) NeededBy {
+	// Sort every phase's reasons
+	for _, p := range Phases {
+		n = withReasonsIn(n, p, slices.Sorted(slices.Values(reasonsIn(n, p))))
+	}
+	return n
 }
