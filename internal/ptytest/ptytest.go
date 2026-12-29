@@ -99,8 +99,14 @@ func (s *Session) Render() string {
 }
 
 // Press presses keys one after another: a key by its name in Keys, any other word typed as it reads, with a moment
-// between them as a user's hands leave.
+// between them as a user's hands leave. An Esc comes last, since the program reads it as a key of its own only once
+// its escape wait runs out, and an Esc that meets the next key reads as one key with it, so the caller waits for the
+// screen the Esc leads to before it presses more.
 func (s *Session) Press(keys ...string) error {
+	// Turn away an Esc that another key follows
+	if i := slices.Index(keys, "esc"); i >= 0 && i < len(keys)-1 {
+		return fmt.Errorf("keys %q press esc before %q, wait for the screen esc leads to first", keys, keys[i+1])
+	}
 	// Press every key in turn
 	for _, k := range keys {
 		seq, named := Keys[k]
@@ -112,12 +118,7 @@ func (s *Session) Press(keys ...string) error {
 		if _, err := io.WriteString(s.pty, seq); err != nil {
 			return err
 		}
-		pause := 50 * time.Millisecond
-		// Give a lone Esc the time a terminal waits before it reads it as a key of its own, apart from any sequence
-		if seq == Keys["esc"] {
-			pause = 300 * time.Millisecond
-		}
-		time.Sleep(pause)
+		time.Sleep(50 * time.Millisecond)
 	}
 	return nil
 }
