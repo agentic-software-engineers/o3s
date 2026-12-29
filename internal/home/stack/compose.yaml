@@ -13,7 +13,7 @@
 #
 # USAGE
 #        o3s init writes this file into a home, and the editor raises it when it opens the
-#        home's workspace in the container. o3s update rebuilds it.
+#        home's workspace in the container. o3s cage rebuild rebuilds it.
 #
 # SEE ALSO
 #        apparmor.conf, devcontainer.json, o3s.json

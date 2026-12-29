@@ -555,8 +555,8 @@ var docsSizes = [][2]int{{100, 24}, {60, 16}}
 // breaks are every break of the rules on the screens of every path of every home, the screens paths end at, the
 // loading, running and failed screens beside them, and the seeded walks from them included, on every screen of the
 // docs, and in the plans, at the sizes the menu runs at, with every key under each label the screens name it by. The
-// walks run beside each other, one subtest per path and size, and a seeded walk that meets a break outside the known
-// ones stops with the keys that led to it.
+// walks run beside each other, one subtest per path and size, each screen checked by the first path that reaches it,
+// and a seeded walk that meets a break outside the known ones stops with the keys that led to it.
 func breaks(t *testing.T) map[string]bool {
 	t.Helper()
 	var mu sync.Mutex
@@ -600,13 +600,21 @@ func breaks(t *testing.T) map[string]bool {
 			if err != nil {
 				t.Fatalf("%s: %v", h.Name, err)
 			}
+			first := firstSteps(paths)
 			// Walk the home at every size
 			for _, size := range ruleSizes {
 				// Check every screen and the plan of every path in a subtest of its own
 				for i, p := range paths {
 					t.Run(fmt.Sprintf("%dx%d/%s/%03d", size[0], size[1], h.Name, i), func(t *testing.T) {
 						t.Parallel()
-						m, _ := walked(t, h.Home, p, size[0], size[1], func(m model) { note(m) })
+						step := 0
+						m, _ := walked(t, h.Home, p, size[0], size[1], func(m model) {
+							// Check the screens of the steps no earlier path reached
+							if step >= first[i] {
+								note(m)
+							}
+							step++
+						})
 						note(m)
 						// Check the loading, running and failed screens of a path that ends on its result
 						if m.state == done {
@@ -766,4 +774,43 @@ func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
 	if diff := cmp.Diff(slices.Sorted(maps.Keys(knownBreaks)), slices.Sorted(maps.Keys(found))); diff != "" {
 		t.Errorf("breaks of the rules (-known +found):\n%s", diff)
 	}
+}
+
+// Each screen of the walks is checked by the first path that reaches it, so a path checks the screens from the first
+// answer it gives that no earlier path gave on the way.
+func TestAPathChecksTheScreensNoEarlierPathReached(t *testing.T) {
+	t.Parallel()
+	pick := func(key string, values ...string) menu.Answer { return menu.Answer{Key: key, Values: values} }
+	paths := []menutest.Path{
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "start")}},
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "stop")}},
+		{Answers: menu.Answers{pick("group", "host"), pick("action", "stop")}},
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "start"), pick("name", "a")}},
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "start", "stop")}},
+	}
+
+	// Require the home screen from the first path, and every later screen from the path that reaches it first
+	if diff := cmp.Diff([]int{0, 2, 1, 3, 2}, firstSteps(paths)); diff != "" {
+		t.Errorf("first steps (-want +got):\n%s", diff)
+	}
+}
+
+// firstSteps are, for each path, the first step whose screen no earlier path reaches, where step k is the screen the
+// first k answers lead to. The screen a step shows follows from its answers alone, so each screen is checked once.
+func firstSteps(paths []menutest.Path) []int {
+	reached := map[string]bool{}
+	out := make([]int, len(paths))
+	// Find the first new step of every path, in the order of the paths
+	for i, p := range paths {
+		out[i] = len(p.Answers) + 1
+		// Mark every step of the path as reached, keeping the first one no earlier path reached
+		for k := len(p.Answers); k >= 0; k-- {
+			// Keep the step as the path's first new one while no earlier path reached it
+			if prefix := fmt.Sprintf("%q", p.Answers[:k]); !reached[prefix] {
+				reached[prefix] = true
+				out[i] = k
+			}
+		}
+	}
+	return out
 }

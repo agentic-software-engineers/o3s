@@ -10,6 +10,7 @@
     "o3s cage": {"usage":"o3s cage","short":"Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs"},
     "o3s cage ide": {"usage":"o3s cage ide","short":"Open the home's workspace in VS Code inside the cage"},
     "o3s cage logs": {"usage":"o3s cage logs [\u003cfolder\u003e|-]","short":"Collect the home's logs and the engine's view of its cage into a folder, or with - as a tar archive on stdout"},
+    "o3s cage rebuild": {"usage":"o3s cage rebuild","short":"Rebuild the home's cage from its files, in the home's VM where it lives in one"},
     "o3s cage rm": {"usage":"o3s cage rm [flags]","short":"Remove the home's VM with its disk, or its stack's containers on this machine","flags":[{"name":"yes","shorthand":"y","type":"bool","usage":"remove without asking"}]},
     "o3s cage shell": {"usage":"o3s cage shell [--vm [command] [args...]] [flags]","short":"Open a shell inside the home's cage, or with --vm a shell or a command in the home's VM itself","flags":[{"name":"vm","type":"bool","usage":"open the shell in the home's VM, or run the command that follows there"}]},
     "o3s cage start": {"usage":"o3s cage start","short":"Start the home's VM, or its stack and cage on this machine"},

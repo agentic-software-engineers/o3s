@@ -83,7 +83,7 @@ func failing(failed []string, tests ...string) []step {
 func TestATestThatPassesOnALaterAttemptPassesTheRun(t *testing.T) {
 	f := &fake{streams: [][]step{failing([]string{"TestSecond"}, "TestFirst", "TestSecond"), passing("TestSecond")}}
 
-	ok := run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard)
+	ok := run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard, io.Discard)
 
 	// Require the run to pass
 	if !ok {
@@ -96,7 +96,7 @@ func TestATestThatPassesOnALaterAttemptShowsAsFlaky(t *testing.T) {
 	f := &fake{streams: [][]step{failing([]string{"TestSecond"}, "TestFirst", "TestSecond"), passing("TestSecond")}}
 	var out, summary strings.Builder
 
-	run([]string{"-v", "./..."}, f.goTest, &out, &summary)
+	run([]string{"-v", "./..."}, f.goTest, &out, &summary, io.Discard)
 
 	// Require a warning annotation naming the test
 	if !strings.Contains(out.String(), "::warning title=Flaky test::"+suite+" TestSecond") {
@@ -108,12 +108,39 @@ func TestATestThatPassesOnALaterAttemptShowsAsFlaky(t *testing.T) {
 	}
 }
 
+// A test that passes only on a later attempt joins the list of flaky tests, one JSON object a line.
+func TestATestThatPassesOnALaterAttemptJoinsTheFlakyList(t *testing.T) {
+	f := &fake{streams: [][]step{failing([]string{"TestSecond"}, "TestFirst", "TestSecond"), passing("TestSecond")}}
+	var flaky strings.Builder
+
+	run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard, &flaky)
+
+	want := `{"package":"` + suite + `","test":"TestSecond","attempt":2}` + "\n"
+	// Require one line naming the test, its package and its passing attempt
+	if flaky.String() != want {
+		t.Errorf("flaky list = %q, want %q", flaky.String(), want)
+	}
+}
+
+// A test that fails on every attempt stays off the list of flaky tests.
+func TestATestThatFailsEveryAttemptStaysOffTheFlakyList(t *testing.T) {
+	f := &fake{streams: [][]step{failing([]string{"TestSecond"}, "TestFirst", "TestSecond"), failing([]string{"TestSecond"}, "TestSecond")}}
+	var flaky strings.Builder
+
+	run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard, &flaky)
+
+	// Require an empty list
+	if flaky.Len() != 0 {
+		t.Errorf("flaky list = %q, want it empty", flaky.String())
+	}
+}
+
 // A test that fails on every attempt fails the run after the cap of attempts.
 func TestATestThatFailsEveryAttemptFailsTheRun(t *testing.T) {
 	f := &fake{streams: [][]step{failing([]string{"TestSecond"}, "TestFirst", "TestSecond"), failing([]string{"TestSecond"}, "TestSecond")}}
 	var out strings.Builder
 
-	ok := run([]string{"-v", "./..."}, f.goTest, &out, io.Discard)
+	ok := run([]string{"-v", "./..."}, f.goTest, &out, io.Discard, io.Discard)
 
 	// Require the run to fail
 	if ok {
@@ -133,7 +160,7 @@ func TestATestThatFailsEveryAttemptFailsTheRun(t *testing.T) {
 func TestARetryRunsOnlyTheFailedTestInItsPackage(t *testing.T) {
 	f := &fake{streams: [][]step{failing([]string{"TestSecond"}, "TestFirst", "TestSecond"), passing("TestSecond")}}
 
-	run([]string{"-tags=e2e", "-count=1", "-run=TestFirst|TestSecond", "-v", "./...", "./other/..."}, f.goTest, io.Discard, io.Discard)
+	run([]string{"-tags=e2e", "-count=1", "-run=TestFirst|TestSecond", "-v", "./...", "./other/..."}, f.goTest, io.Discard, io.Discard, io.Discard)
 
 	want := []string{"-json", "-tags=e2e", "-v", "-count=1", "-run=^TestSecond$", suite}
 	// Require the second call to name the failed test and its package alone
@@ -145,17 +172,17 @@ func TestARetryRunsOnlyTheFailedTestInItsPackage(t *testing.T) {
 // A passing run runs go test once and shows no flaky test.
 func TestAPassingRunRunsOnceAndShowsNoFlakyTest(t *testing.T) {
 	f := &fake{streams: [][]step{passing("TestFirst", "TestSecond")}}
-	var out, summary strings.Builder
+	var out, summary, flaky strings.Builder
 
-	ok := run([]string{"-v", "./..."}, f.goTest, &out, &summary)
+	ok := run([]string{"-v", "./..."}, f.goTest, &out, &summary, &flaky)
 
 	// Require the run to pass after one call
 	if !ok || len(f.calls) != 1 {
 		t.Errorf("run() = %v after %d calls, want true after 1", ok, len(f.calls))
 	}
-	// Require no flaky warning and an empty summary
-	if strings.Contains(out.String(), "::warning") || summary.Len() != 0 {
-		t.Errorf("log = %q, summary = %q, want neither to name a flaky test", out.String(), summary.String())
+	// Require no flaky warning, an empty summary and an empty list
+	if strings.Contains(out.String(), "::warning") || summary.Len() != 0 || flaky.Len() != 0 {
+		t.Errorf("log = %q, summary = %q, flaky list = %q, want none to name a flaky test", out.String(), summary.String(), flaky.String())
 	}
 }
 
@@ -164,7 +191,7 @@ func TestTheLogShowsEveryTestsOutput(t *testing.T) {
 	f := &fake{streams: [][]step{passing("TestFirst", "TestSecond")}}
 	var out strings.Builder
 
-	run([]string{"-v", "./..."}, f.goTest, &out, io.Discard)
+	run([]string{"-v", "./..."}, f.goTest, &out, io.Discard, io.Discard)
 
 	// Require each test's output in the log, as plain text
 	if !strings.Contains(out.String(), "=== RUN   TestFirst\n=== RUN   TestSecond\n") {
@@ -180,7 +207,7 @@ func TestAPackageThatFailsToBuildFailsWithoutARetry(t *testing.T) {
 		{Action: "fail", Package: suite},
 	}}}
 
-	ok := run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard)
+	ok := run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard, io.Discard)
 
 	// Require the run to fail after one call
 	if ok || len(f.calls) != 1 {
@@ -198,7 +225,7 @@ func TestATestThatNeverEndsFailsWithoutARetry(t *testing.T) {
 		{Action: "fail", Package: suite},
 	}}}
 
-	ok := run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard)
+	ok := run([]string{"-v", "./..."}, f.goTest, io.Discard, io.Discard, io.Discard)
 
 	// Require the run to fail after one call
 	if ok || len(f.calls) != 1 {
@@ -212,7 +239,7 @@ func TestADataRaceFailsWithoutARetry(t *testing.T) {
 	stream = slices.Insert(stream, 1, step{Action: "output", Package: suite, Test: "TestSecond", Output: "WARNING: DATA RACE\n"})
 	f := &fake{streams: [][]step{stream, passing("TestSecond")}}
 
-	ok := run([]string{"-race", "./..."}, f.goTest, io.Discard, io.Discard)
+	ok := run([]string{"-race", "./..."}, f.goTest, io.Discard, io.Discard, io.Discard)
 
 	// Require the run to fail after one call
 	if ok || len(f.calls) != 1 {

@@ -527,7 +527,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 			[]string{"do", "where", ReviewKey},
 			[]Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", fixture.HomeName}, Terminal: true}, {Home: fixture.HomeName}},
 		},
-	}.check(t, Home{Name: fixture.HomeName, Dir: aHome.Dir})
+	}.check(t, Home{Name: fixture.HomeName, Dir: aHome.Dir, IDE: true})
 
 	// Check the dialog where the menu runs in the browser
 	dialogs{
@@ -546,7 +546,7 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 // A new home makes itself under the name and the start at boot its review's rows hold, the ones the user edited and
 // the defaults of the others.
 func TestInitMakesTheHomeTheReviewHolds(t *testing.T) {
-	h := Home{Name: homes.Default, Dir: aHome.Dir, Boots: true}
+	h := Home{Name: homes.Default, Dir: aHome.Dir, Boots: true, IDE: true}
 	tests := []struct {
 		name   string
 		edited Answers
@@ -570,6 +570,21 @@ func TestInitMakesTheHomeTheReviewHolds(t *testing.T) {
 	// Require a home on this machine's kernel started at boot on the real terminal
 	if want := []Command{{Args: []string{"init", "--dangerously-skip-vm", "--name", homes.Default, "--start-at-boot"}, Terminal: true}, {Home: homes.Default}}; !cmp.Equal(want, Plan(h, a)) {
 		t.Errorf("process at boot = %+v, want %+v", Plan(h, a), want)
+	}
+}
+
+// A new home inside its VM made where no VS Code reaches the VM offers the shell in its cage next, on the real
+// terminal, as the command that opens the cage there.
+func TestInitOffersTheShellWhereVSCodeLeavesTheVMOut(t *testing.T) {
+	h := Home{Name: fixture.HomeName, Dir: aHome.Dir}
+	a := Answers{}.With("do", []string{"init"}).With("where", []string{InVM}).With(ReviewKey, []string{yes})
+
+	got := Plan(h, a)
+
+	want := &NextStep{Label: "o3s cage shell", Note: "opens a shell in the cage", Command: Command{Args: []string{"cage", "shell"}, Terminal: true}}
+	// Report a next step that differs
+	if len(got) == 0 || got[0].Progress == nil || !cmp.Equal(want, got[0].Progress.Next) {
+		t.Errorf("plan = %+v, want the shell offered next", got)
 	}
 }
 

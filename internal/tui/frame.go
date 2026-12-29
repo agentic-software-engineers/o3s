@@ -39,9 +39,7 @@ const (
 // draw draws the page in the frame, the key hints pinned to the terminal's last lines where its height is known, and
 // the content in the room above them, so the screen keeps to the terminal's height.
 func (f frame) draw(p page) string {
-	lines := strings.Split(screenTop(f.width, f.height, f.dark, f.version, f.place, f.trail), "\n")
-	lines = append(lines, make([]string, headerGap)...)
-	lines = append(lines, f.heading(p)...)
+	lines := f.top(p)
 	// Draw the content line by line, a part that spans several lines included
 	if len(p.content) > 0 {
 		lines = append(lines, strings.Split(strings.Join(p.content, "\n"), "\n")...)
@@ -56,6 +54,13 @@ func (f frame) draw(p page) string {
 	}
 	lines = append(lines, make([]string, first-len(lines))...)
 	return strings.Join(append(lines, hints), "\n")
+}
+
+// top draws the lines above a page's content: the header, the gap below it, and the page's heading.
+func (f frame) top(p page) []string {
+	lines := strings.Split(screenTop(f.width, f.height, f.dark, f.version, f.place, f.trail), "\n")
+	lines = append(lines, make([]string, headerGap)...)
+	return append(lines, f.heading(p)...)
 }
 
 // heading draws the title with the tabs beside it, the description broken to the width, and the gap that sets a
@@ -80,7 +85,7 @@ func (f frame) heading(p page) []string {
 // room is how many lines of content the frame leaves a page below its heading and above the hints of the keys given,
 // which break onto as many lines as the width needs.
 func (f frame) room(heading page, keys []key.Binding) int {
-	hints := strings.Count(footer(f.width, f.dark, keys), "\n") + 1
+	hints := len(hintRows(f.width, keys))
 	return f.height - topLines(f.width, f.height) - headerGap - len(f.heading(heading)) - hintGap - hints
 }
 

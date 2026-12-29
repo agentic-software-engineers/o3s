@@ -75,29 +75,49 @@ func digits(n int) key.Binding {
 	return bind("1-"+strconv.Itoa(n), "choose", keys...)
 }
 
+// hintSeparator sets the keys of a line of hints apart.
+const hintSeparator = " · "
+
 // footer draws the keys that apply now in the order of the hints, each key in the accent text of the screen's
-// background and its action dim, breaking onto a further line before a key that runs past the width, so every key
-// shows.
+// background and its action dim, on the lines hintRows breaks them onto.
 func footer(width int, dark bool, bindings []key.Binding) string {
-	bindings = slices.Clone(bindings)
-	slices.SortStableFunc(bindings, func(a, b key.Binding) int { return rank(a) - rank(b) })
 	h := help.New()
-	h.ShortSeparator = " · "
+	h.ShortSeparator = hintSeparator
 	h.Styles.ShortKey, h.Styles.ShortDesc, h.Styles.ShortSeparator, h.Styles.Ellipsis = accentText(dark), dim, dim, dim
 	var lines []string
-	start := 0
-	// Start a further line before every key that runs past the width
-	for end := range bindings {
-		// Close the line before the key where the key runs past the width
-		if width > 0 && end > start && ansi.StringWidth(h.ShortHelpView(bindings[start:end+1])) > width {
-			lines = append(lines, h.ShortHelpView(bindings[start:end]))
-			start = end
-		}
-	}
-	lines = append(lines, h.ShortHelpView(bindings[start:]))
-	// Cut a line a single key runs past the width with
-	for i, l := range lines {
-		lines[i] = cut(l, width)
+	// Draw every line of keys, a line a single key runs past the width with cut at the edge
+	for _, row := range hintRows(width, bindings) {
+		lines = append(lines, cut(h.ShortHelpView(row), width))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// hintRows are the keys that apply now in the order of the hints, broken onto a further line before a key that runs
+// past the width, so every key shows. Each key counts as wide as its label and action, which the colors of the hints
+// leave as they are, so the lines are known without drawing them.
+func hintRows(width int, bindings []key.Binding) [][]key.Binding {
+	bindings = slices.Clone(bindings)
+	slices.SortStableFunc(bindings, func(a, b key.Binding) int { return rank(a) - rank(b) })
+	gap := ansi.StringWidth(hintSeparator)
+	var rows [][]key.Binding
+	start, used := 0, 0
+	// Start a further line before every key that runs past the width
+	for end, b := range bindings {
+		// Leave out a key that is off, which the hints skip
+		if !b.Enabled() {
+			continue
+		}
+		w := ansi.StringWidth(b.Help().Key) + 1 + ansi.StringWidth(b.Help().Desc)
+		// Close the line before the key where the key runs past the width
+		if width > 0 && used > 0 && used+gap+w > width {
+			rows = append(rows, bindings[start:end])
+			start, used = end, 0
+		}
+		// Count the separator before a key on a line already started
+		if used > 0 {
+			used += gap
+		}
+		used += w
+	}
+	return append(rows, bindings[start:])
 }

@@ -2,7 +2,7 @@
 exec o3s feature add $REGISTRY/features/tool $REGISTRY/features/go
 stdout '^Added '${REGISTRY@R}'/features/tool$'
 stdout '^Added '${REGISTRY@R}'/features/go$'
-stdout '^Rebuild the cage to install them$'
+stdout '^Rebuild the cage to install them with o3s cage rebuild$'
 grep '/features/tool:2' .devcontainer/devcontainer.json
 grep '/features/go:1' .devcontainer/devcontainer.json
 ! exists docker.log

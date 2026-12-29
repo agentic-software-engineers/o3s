@@ -91,17 +91,24 @@
       "semanticCommitType": "test"
     },
     {
-      "description": "Indirect Go modules get updates too, and go mod tidy keeps go.sum in step.",
+      "description": "Every Go update runs go mod tidy, which keeps go.mod and go.sum in step, and a major moves the code's import paths to the new module.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "postUpdateOptions": [
+        "gomodTidy",
+        "gomodUpdateImportPaths"
+      ]
+    },
+    {
+      "description": "Indirect Go modules get updates too.",
       "matchManagers": [
         "gomod"
       ],
       "matchDepTypes": [
         "indirect"
       ],
-      "enabled": true,
-      "postUpdateOptions": [
-        "gomodTidy"
-      ]
+      "enabled": true
     },
     {
       "description": "A major of an indirect Go module is a new module path, which arrives once a direct dependency moves to it.",
@@ -132,11 +139,16 @@
       "groupName": "go modules"
     },
     {
-      "description": "Images tracking a rolling tag do not need a digest pin.",
-      "matchPackageNames": [
-        "ghcr.io/agentic-software-engineers/o3s-cage"
+      "description": "This repository's own images, which the stack, the workflows and the test images name by latest and whose tag and digest the release and the binary write.",
+      "matchManagers": [
+        "docker-compose",
+        "dockerfile",
+        "github-actions"
       ],
-      "pinDigests": false
+      "matchPackageNames": [
+        "ghcr.io/agentic-software-engineers/o3s-*"
+      ],
+      "enabled": false
     },
     {
       "description": "The cage image is this repository's own build, so each new one is pinned as soon as it is pushed.",

@@ -54,7 +54,7 @@ grep '"overrideFeatureInstallOrder": \[\n +"'${REGISTRY@R}'/features/node",\n +"
 1. $REGISTRY/features/tool
 2. $REGISTRY/features/node
 3. $REGISTRY/features/go
-Rebuild the cage to apply it
+Rebuild the cage to apply it with o3s cage rebuild
 -- want-ordered.jsonc --
 {
     "features": {

@@ -480,7 +480,7 @@ jobs:
           o3s-linux-arm64
           o3s-web.js
           o3s-web.json
-          o3s-web.wasm
+          o3s-web.wasm.gz
           o3s-windows-amd64.exe
           o3s-windows-arm64.exe
           o3sw-windows-amd64.exe
@@ -491,6 +491,21 @@ jobs:
           for launcher in dist/o3sw_windows_*/o3sw.exe; do
             file "${launcher}" | grep -q '(GUI)'
           done
+
+      # hold the menu for the browser to the size budget its page loads it within, with headroom below the 25 MiB a
+      # static host serves as one file
+      - name: Check the menu's size budget
+        env:
+          BUDGET: 12582912 # 12 MiB
+        run: |
+          size=$(($(wc -c < dist/o3s-web.wasm.gz)))
+          budget="${BUDGET} bytes ($((BUDGET / 1048576)) MiB)"
+          # name the size and the budget of a menu that outgrows it
+          if [ "${size}" -gt "${BUDGET}" ]; then
+            echo "::error::o3s-web.wasm.gz is ${size} bytes, above its budget of ${budget}"
+            exit 1
+          fi
+          echo "o3s-web.wasm.gz is ${size} bytes, within its budget of ${budget}"
 
       # require a valid signature, the virtualization entitlement and the oldest macOS on each binary
       - name: Check the signatures
@@ -514,10 +529,8 @@ jobs:
     steps: *goreleaser-sign
 
   go-test:
-    # run on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a pull
-    # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
-    # the fork's own copy of this file
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
+    # run on GitHub's runners, which offer Docker and the vsock modules on 4 threads and 16 GB
+    runs-on: ubuntu-24.04
     steps:
       # check out the code the tests cover
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -558,11 +571,9 @@ jobs:
       fail-fast: false
       matrix:
         runner:
-          - ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
+          - ubuntu-24.04
           - ubuntu-24.04-arm
-    # build amd64 on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a
-    # pull request from a fork, whose run a maintainer approves after reading its workflow changes, since that run
-    # follows the fork's own copy of this file
+    # build each architecture on GitHub's runners, which offer Docker on 4 threads and 16 GB
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read # read the images' definitions
@@ -705,6 +716,10 @@ jobs:
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
         run: go run ./test/retry -tags=e2e -count=1 -timeout=30m -v ./test/e2e/process/...
 
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+
       # keep the logs of every failing test's home, which the suite gathers before it removes the stack
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -724,10 +739,8 @@ jobs:
     # name every setup of the table the run holds, one job each, every setup or the few a pull request runs
     needs: [ready]
     if: ${{ needs.ready.outputs.cli != '' }}
-    # run on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a pull
-    # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
-    # the fork's own copy of this file
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
+    # run on GitHub's runners, which offer the awk and jq that read the table
+    runs-on: ubuntu-24.04
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
     steps:
@@ -797,6 +810,10 @@ jobs:
           O3S_SETUP: ${{ matrix.setup }}
         run: go run ./test/retry -tags=e2e -count=1 -timeout=140m -v -run=TestUsingO3sOnEverySetupKeepsTheRules ./test/e2e/usage/...
 
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+
       # keep the screens the suite walked, as the user's terminal showed them
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -827,13 +844,24 @@ jobs:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
     # boot on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
     # ones can stop (actions/runner-images#15596)
+    # share the suite out over macOS jobs by its top-level tests, each booting a VM of its own, where every boot and case
+    # takes several times as long as on Linux, and keep to two of them, so a run holds at most four of GitHub's five
+    # concurrent macOS runners together with the macOS lint and build
     # leave the long checks to the runs that hold this suite
     if: ${{ needs.ready.outputs.vm == 'true' }}
     needs: [cage-image, ready, vm-image]
+    name: unix (${{ matrix.runner }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-15-intel]
+        include:
+          - runner: ubuntu-24.04
+          - runner: macos-15-intel
+            shard: home
+            tests: ^TestTheHomesVM$
+          - runner: macos-15-intel
+            shard: nested-engine
+            tests: ^TestTheHomesVMWithANestedEngine$
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
     steps:
@@ -860,20 +888,25 @@ jobs:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
 
-      # run the suite that boots the home's VM through the o3s CLI, and each failed test again on its own, so a test
-      # that passes on a later attempt shows as flaky
+      # run the suite that boots the home's VM through the o3s CLI, the tests of the job's shard where it names one, and
+      # each failed test again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
-        run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v ./test/e2e/vm/...
+          TESTS: ${{ matrix.tests }}
+        run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v -run="${TESTS}" ./test/e2e/vm/...
+
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
 
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failure-logs-${{ matrix.runner }}
+          name: failure-logs-${{ matrix.runner }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
@@ -921,6 +954,10 @@ jobs:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
         run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v ./test/e2e/vm/...
 
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -929,6 +966,16 @@ jobs:
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
+
+  flaky:
+    # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads
+    if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
+    needs: [cli, hcs, process, unix, vm-image]
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    uses: $/.github/workflows/flaky.yaml
 
   merge-checks:
     # stand for the long checks as one required check: passing where they ran green, skipped where a run holds fewer

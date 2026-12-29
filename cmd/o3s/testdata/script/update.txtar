@@ -17,8 +17,9 @@ cmp .devcontainer/compose.yaml $WORK/edited.yaml
 exec o3s update --yes
 stdout '^\.devcontainer/$'
 stdout '^  ~ compose\.yaml$'
-stdout '^Updated, rebuilding the cage$'
-cmpenv $WORK/devcontainer.log $WORK/want.log
+stdout '^Updated$'
+stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
+! exists $WORK/devcontainer.log
 exec o3s update
 stdout '^Up to date$'
 
@@ -58,7 +59,5 @@ stdout '^o3s dev builds update with go install or install\.sh$'
 stderr 'nosuch is up to date or not installed'
 stderr 'for usage'
 
--- want.log --
-up --workspace-folder $WORK/o3s --log-format json --remove-existing-container
 -- edited.yaml --
 services: {}
