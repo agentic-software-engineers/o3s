@@ -6,9 +6,8 @@ import (
 )
 
 // Need opens a host for a feature and lists the feature among the host's reasons in the change's phase. A host the
-// allowlist holds keeps its ports and gains the feature's, and a binding it holds already stays exactly as it stands,
-// its rules and its end, so what the user set holds. The feature's own rules shape a binding it
-// adds.
+// allowlist holds keeps its ports and gains the feature's. A binding it holds already keeps its rules and its end, so
+// what the user set holds, and serves the change's phase as well. The feature's own rules shape a binding it adds.
 func (c *Config) Need(by string, ch Change) error {
 	ch.Secrets = spelled(ch.Secrets)
 	// Turn away a host that breaks a rule of a single field
@@ -40,12 +39,15 @@ func (c *Config) Need(by string, ch Change) error {
 	for j := range h.Secrets {
 		h.Secrets[j].Expires = cmp.Or(h.Secrets[j].Expires, h.Expires)
 	}
-	// Add each of the feature's secrets the host lacks, keeping every binding it holds as it stands
+	// Add each of the feature's secrets the host lacks, and let a binding it holds serve the change's phase too
 	for _, b := range want.Secrets {
+		j, ok := h.bindingOf(b.Name)
 		// Add a binding the host lacks
-		if _, ok := h.bindingOf(b.Name); !ok {
+		if !ok {
 			h.Secrets = append(h.Secrets, b)
+			continue
 		}
+		h.Secrets[j] = servingIn(h.Secrets[j], p)
 	}
 	h = withReason(h, p, by)
 	// Keep the host open for good, since a feature needs it for as long as it is installed

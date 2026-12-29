@@ -1,6 +1,10 @@
 package config
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // Phase is when a host's rules apply: while features build the cage's image, or while the cage runs.
 type Phase string
@@ -108,16 +112,88 @@ func (v View) NameRule(name string) (string, bool) {
 	return v.config.NameRule(v.phase, name)
 }
 
-// BoundSecrets lists the name of every secret the hosts a phase needs bind, each once and sorted.
+// BoundSecrets lists the name of every secret the hosts a phase needs bind for that phase, each once and sorted.
 func (c Config) BoundSecrets(p Phase) []string {
 	var names []string
 	// Take the secrets of every host the phase needs
 	for _, h := range c.Hosts {
-		// Keep the secrets a host the phase needs binds
+		// Keep the secrets a host the phase needs binds for it
 		if h.Needed(p) {
-			names = append(names, h.SecretNames()...)
+			names = append(names, h.SecretNamesIn(p)...)
 		}
 	}
 	slices.Sort(names)
 	return slices.Compact(names)
+}
+
+// Serves reports whether the binding's secret goes with the phase's requests, the run alone for a binding that lists
+// no phase.
+func (b Binding) Serves(p Phase) bool {
+	return slices.Contains(phasesOf(b), p)
+}
+
+// phasesOf lists the phases a binding serves, the run alone where it lists none.
+func phasesOf(b Binding) []Phase {
+	// Read a binding that lists no phase as one for the run
+	if len(b.Phases) == 0 {
+		return []Phase{Run}
+	}
+	return b.Phases
+}
+
+// servingIn hands back the binding serving the phase as well, its phases in the order o3s lists them.
+func servingIn(b Binding, p Phase) Binding {
+	have := phasesOf(b)
+	b.Phases = slices.DeleteFunc(slices.Clone(Phases), func(q Phase) bool { return q != p && !slices.Contains(have, q) })
+	return withPhasesWritten(b)
+}
+
+// boundIn hands back a new binding serving the phase alone.
+func boundIn(b Binding, p Phase) Binding {
+	b.Phases = []Phase{p}
+	return withPhasesWritten(b)
+}
+
+// withPhasesWritten leaves out the phases of a binding that serves the run alone, which a binding serves by default.
+func withPhasesWritten(b Binding) Binding {
+	// Leave the run's phase out, as a binding serves it by default
+	if slices.Equal(b.Phases, []Phase{Run}) {
+		b.Phases = nil
+	}
+	return b
+}
+
+// joinPhases writes the phases a binding serves as one comma-separated value.
+func joinPhases(b Binding) string {
+	words := make([]string, 0, len(Phases))
+	// Write every phase the binding serves
+	for _, p := range phasesOf(b) {
+		words = append(words, string(p))
+	}
+	return strings.Join(words, ",")
+}
+
+// validatePhases turns away a binding that lists its phases empty, lists one twice or names one o3s lacks.
+func validatePhases(b Binding) error {
+	// Turn away a list of phases written empty
+	if b.Phases != nil && len(b.Phases) == 0 {
+		return fmt.Errorf("%w phases of %s listed empty, list build, run or both, or leave them out for the run", ErrInvalid, b.Name)
+	}
+	// Turn away a phase o3s lacks
+	for _, p := range b.Phases {
+		// Name the first phase o3s lacks
+		if !slices.Contains(Phases, p) {
+			return fmt.Errorf("%w phase %q of %s, want build or run", ErrInvalid, p, b.Name)
+		}
+	}
+	// Turn away a phase listed twice
+	if len(slices.Compact(slices.Sorted(slices.Values(b.Phases)))) != len(b.Phases) {
+		return fmt.Errorf("%w phases of %s list one phase twice", ErrInvalid, b.Name)
+	}
+	return nil
+}
+
+// SecretNamesIn lists the names of the secrets a host binds for the phase, in the order it binds them.
+func (h Host) SecretNamesIn(p Phase) []string {
+	return secretNames(slices.DeleteFunc(slices.Clone(h.Secrets), func(b Binding) bool { return !b.Serves(p) }))
 }

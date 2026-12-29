@@ -201,13 +201,19 @@ func bindAll(h Host, ch Change) (Host, []Diff) {
 		// Add a binding the host lacks, with its defaults
 		if !ok {
 			old := strings.Join(secretNames(h.Secrets), ",")
-			h.Secrets = append(h.Secrets, newBinding(b))
+			h.Secrets = append(h.Secrets, boundIn(newBinding(b), phaseOf(ch)))
 			diffs = append(diffs, Diff{Field: "secrets", Old: old, New: strings.Join(secretNames(h.Secrets), ",")})
 			continue
 		}
 		var changed []Diff
 		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch)
 		diffs = append(diffs, changed...)
+		widened := servingIn(h.Secrets[i], phaseOf(ch))
+		// Serve the change's phase too, reporting the phases the binding served before
+		if !slices.Equal(phasesOf(widened), phasesOf(h.Secrets[i])) {
+			diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".phases", Old: joinPhases(h.Secrets[i]), New: joinPhases(widened)})
+			h.Secrets[i] = widened
+		}
 	}
 	return h, diffs
 }
