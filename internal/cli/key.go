@@ -319,7 +319,7 @@ func homeKeys(ctx context.Context, c config.Config) []menu.BoundKey {
 		return out
 	}
 	withRecipients(out, r.Name)
-	states, err := hostd.KeyStates(ctx, hostd.Locate(r.Name, r.Path).Control(), shellAgent(r))
+	states, err := keyStates(ctx, r)
 	// Leave the states unknown while the host process stays silent
 	if err != nil {
 		return out
@@ -420,7 +420,22 @@ func reportAgent(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, reportWait)
 	defer cancel()
-	_ = hostd.ReportAgent(ctx, hostd.Locate(r.Name, r.Path).Control(), sock)
+	_, _ = hostd.ReportAgent(ctx, hostd.Locate(r.Name, r.Path).Control(), sock)
+}
+
+// keyStates asks the home's host process for its key states. Where the shell names an agent, it reports the agent and
+// takes the states the report answers with, so the keys the agent holds show as held. Where the report is turned away
+// or the shell names none, it asks for the states as they stand.
+func keyStates(ctx context.Context, r homes.Record) ([]hostd.KeyState, error) {
+	control := hostd.Locate(r.Name, r.Path).Control()
+	// Report the shell's agent and take the states its report answers with
+	if sock := shellAgent(r); sock != "" {
+		// Hand back the states the report answers with
+		if states, err := hostd.ReportAgent(ctx, control, sock); err == nil {
+			return states, nil
+		}
+	}
+	return hostd.KeyStates(ctx, control)
 }
 
 // shellAgent is the socket of the shell's agent the home's host process takes, and empty where the shell names none or
