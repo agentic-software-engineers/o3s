@@ -67,6 +67,10 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		return err
 	}
 	defer func() { _ = lock.Release() }()
+	// Hand back a hold that fails to name this process, which a stop ends where it stays silent
+	if err := lock.Name(os.Getpid()); err != nil {
+		return err
+	}
 	log.SetFlags(0)
 	log.SetOutput(debugLines(o.Log))
 	made, err := host.CA(paths.Proxy())

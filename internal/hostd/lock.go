@@ -5,6 +5,8 @@ package hostd
 import (
 	"errors"
 	"os"
+	"strconv"
+	"strings"
 )
 
 // ErrHeld reports a home another host process holds already.
@@ -30,8 +32,46 @@ func TryLock(path string) (*Lock, error) {
 	return &Lock{f: f}, nil
 }
 
-// Release lets go of the hold.
+// nameAt is where the lock file names its holder, past the first byte, which the hold covers on systems whose locks
+// keep other processes from reading what they cover.
+const nameAt = 1
+
+// nameRoom bounds the holder's name, a pid in decimal.
+const nameRoom = 20
+
+// Name records the pid of the process that holds the home in the lock file, so a stop finds the process to end where it
+// stays silent.
+func (l *Lock) Name(pid int) error {
+	// Hand back a name that fails to clear
+	if err := l.f.Truncate(nameAt); err != nil {
+		return err
+	}
+	_, err := l.f.WriteAt([]byte(strconv.Itoa(pid)), nameAt)
+	return err
+}
+
+// Holder is the pid the holder of the lock file at the path named, and 0 where none named itself. It reads past the
+// byte the hold covers, so it reads while another process holds the home.
+func Holder(path string) int {
+	f, err := os.Open(path)
+	// Name no holder where the file stays shut
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	buf := make([]byte, nameRoom)
+	n, _ := f.ReadAt(buf, nameAt)
+	pid, err := strconv.Atoi(strings.TrimSpace(string(buf[:n])))
+	// Name no holder where the file names none
+	if err != nil {
+		return 0
+	}
+	return pid
+}
+
+// Release clears the holder's name and lets go of the hold.
 func (l *Lock) Release() error {
+	_ = l.f.Truncate(0)
 	_ = unlock(l.f)
 	return l.f.Close()
 }

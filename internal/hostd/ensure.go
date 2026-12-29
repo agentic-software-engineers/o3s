@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"time"
 )
 
@@ -67,25 +66,9 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 	return Info{}, fmt.Errorf("%w after %d starts, see %s", ErrUnready, o.Attempts, p.Crash())
 }
 
-// retire asks the process to stop and waits until it lets go of the home, which a new process takes next, and ends it
-// where it keeps the home past the wait. The ask and the wait share one window, so a process that never answers is
-// ended once the window closes, as one that answers and stays is.
+// retire stops the process of another version the way a stop does, so the home is free for a new process.
 func retire(ctx context.Context, p Place, info Info, gone time.Duration) {
-	window, cancel := context.WithTimeout(ctx, gone)
-	defer cancel()
-	_ = Shutdown(window, p.Control())
-	// Leave the process be once it lets go of the home within the window
-	if released(window, p, gone) {
-		return
-	}
-	// End a process that stays past the wait, keeping the one asking alive
-	if info.PID > 0 && info.PID != os.Getpid() {
-		// End the process where the system still knows it
-		if proc, err := os.FindProcess(info.PID); err == nil {
-			_ = proc.Kill()
-		}
-	}
-	released(ctx, p, gone)
+	_ = stop(ctx, p, info.PID, gone)
 }
 
 // await asks the control socket until it answers or the wait runs out.
@@ -116,7 +99,7 @@ func released(ctx context.Context, p Place, wait time.Duration) bool {
 			return true
 		}
 		// Report the home still held once the wait runs out, or the context ends
-		if time.Now().After(deadline) || !pause(ctx, pollEvery) {
+		if !time.Now().Before(deadline) || !pause(ctx, pollEvery) {
 			return false
 		}
 	}
