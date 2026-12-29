@@ -836,13 +836,24 @@ jobs:
     # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
     # boot on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
     # ones can stop (actions/runner-images#15596)
+    # share the suite out over macOS jobs by its top-level tests, each booting a VM of its own, where every boot and case
+    # takes several times as long as on Linux, and keep to two of them, so a run holds at most four of GitHub's five
+    # concurrent macOS runners together with the macOS lint and build
     # leave the long checks to the runs that hold this suite
     if: ${{ needs.ready.outputs.vm == 'true' }}
     needs: [cage-image, ready, vm-image]
+    name: unix (${{ matrix.runner }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-15-intel]
+        include:
+          - runner: ubuntu-24.04
+          - runner: macos-15-intel
+            shard: home
+            tests: ^TestTheHomesVM$
+          - runner: macos-15-intel
+            shard: nested-engine
+            tests: ^TestTheHomesVMWithANestedEngine$
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
     steps:
@@ -869,20 +880,21 @@ jobs:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
 
-      # run the suite that boots the home's VM through the o3s CLI, and each failed test again on its own, so a test
-      # that passes on a later attempt shows as flaky
+      # run the suite that boots the home's VM through the o3s CLI, the tests of the job's shard where it names one, and
+      # each failed test again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the VM tests
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
-        run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v ./test/e2e/vm/...
+          TESTS: ${{ matrix.tests }}
+        run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v -run="${TESTS}" ./test/e2e/vm/...
 
       # keep the home's logs of a failing run, which the suite gathers before it removes the VM
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failure-logs-${{ matrix.runner }}
+          name: failure-logs-${{ matrix.runner }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
