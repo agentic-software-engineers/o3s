@@ -767,3 +767,22 @@ func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
 		t.Errorf("breaks of the rules (-known +found):\n%s", diff)
 	}
 }
+
+// Each screen of the walks is checked by the first path that reaches it, so a path checks the screens from the first
+// answer it gives that no earlier path gave on the way.
+func TestAPathChecksTheScreensNoEarlierPathReached(t *testing.T) {
+	t.Parallel()
+	pick := func(key string, values ...string) menu.Answer { return menu.Answer{Key: key, Values: values} }
+	paths := []menutest.Path{
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "start")}},
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "stop")}},
+		{Answers: menu.Answers{pick("group", "host"), pick("action", "stop")}},
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "start"), pick("name", "a")}},
+		{Answers: menu.Answers{pick("group", "cage"), pick("action", "start", "stop")}},
+	}
+
+	// Require the home screen from the first path, and every later screen from the path that reaches it first
+	if diff := cmp.Diff([]int{0, 2, 1, 3, 2}, firstSteps(paths)); diff != "" {
+		t.Errorf("first steps (-want +got):\n%s", diff)
+	}
+}
