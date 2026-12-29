@@ -514,10 +514,10 @@ jobs:
     steps: *goreleaser-sign
 
   go-test:
-    # run on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a pull
+    # run on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a pull
     # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
     # the fork's own copy of this file
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
     steps:
       # check out the code the tests cover
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -548,8 +548,8 @@ jobs:
         run: go test -race -count=1 ./...
 
   cage-image:
-    # build the stack's images from this commit once per architecture into one archive, which every long check then
-    # loads
+    # take the stack's images for this commit once per architecture into one archive, which every long check then
+    # loads, each from GHCR by its content hash or built where its inputs are new
     # build it for every run that holds a suite
     needs: [ready]
     if: >-
@@ -558,12 +558,15 @@ jobs:
       fail-fast: false
       matrix:
         runner:
-          - ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+          - ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
           - ubuntu-24.04-arm
-    # build amd64 on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a
+    # build amd64 on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a
     # pull request from a fork, whose run a maintainer approves after reading its workflow changes, since that run
     # follows the fork's own copy of this file
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read # read the images' definitions
+      packages: write # pull the images earlier runs built and push the ones a run on main builds
     steps:
       # check out the repo so the build has the Dockerfile and the bridge's source
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -574,41 +577,22 @@ jobs:
       - id: revision
         run: echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      # enable the buildx container driver, which saves an image as an archive
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # install the Go toolchain the module names, which hashes each image's inputs
+      - uses: $/.github/actions/go
 
-      # build the bridge the cage mounts, under the name the stack mounts it by
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # sign in to GHCR, which holds every image an earlier run built by its content hash
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          context: .
-          file: images/bridge/Dockerfile
-          tags: ghcr.io/agentic-software-engineers/o3s-bridge:latest
-          labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
-          load: true
-          provenance: false
-          sbom: false
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      # build the cage under the name a home's stack runs it by
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # take the bridge, the cage and the plugin the cage mounts from GHCR, or build them where their inputs are new,
+      # pushing only from main, under the names the stack runs them by and labelled with this commit
+      - uses: $/.github/actions/stack-images
         with:
-          context: .
-          file: images/cage/Dockerfile
-          tags: ghcr.io/agentic-software-engineers/o3s-cage:latest
-          labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
-          load: true
-          provenance: false
-          sbom: false
-
-      # build the plugin the cage mounts, under the name the stack mounts it by
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: images/nri/Dockerfile
-          tags: ghcr.io/agentic-software-engineers/o3s-nri:latest
-          labels: org.opencontainers.image.revision=${{ steps.revision.outputs.revision }}
-          load: true
-          provenance: false
-          sbom: false
+          push: ${{ github.ref == 'refs/heads/main' }}
+          revision: ${{ steps.revision.outputs.revision }}
 
       # save the three images as one archive docker load reads
       - name: Save the images
@@ -740,10 +724,10 @@ jobs:
     # name every setup of the table the run holds, one job each, every setup or the few a pull request runs
     needs: [ready]
     if: ${{ needs.ready.outputs.cli != '' }}
-    # run on the project's own runners, which offer Docker on 4 CPUs and 4 GiB, and by default on GitHub's for a pull
+    # run on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a pull
     # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
     # the fork's own copy of this file
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'self-hosted-ubuntu-24.04' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
     steps:
@@ -823,10 +807,14 @@ jobs:
           retention-days: 30
 
   vm-image:
-    # build the home's VM image from this commit, which the VM suites boot
+    # take the home's VM image for this commit from GHCR by its content hash, or build it where its inputs are new,
+    # which the VM suites boot
     # leave the long checks to the runs that hold this suite
     needs: [ready]
     if: ${{ needs.ready.outputs.vm == 'true' }}
+    permissions:
+      contents: read # read the image's definition
+      packages: write # pull the image an earlier run built and push the one a run on main builds
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
