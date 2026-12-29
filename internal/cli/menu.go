@@ -17,6 +17,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
@@ -328,7 +329,19 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	}
 	h.Secrets = menuSecrets(h.Hosts, c)
 	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
+	h.Blocked = blockedNames(r, h.OnMachine, now)
 	return h
+}
+
+// blockedNames are the names a home's firewall refused, the most recent first, and none where its host process runs on
+// the machine or its record stays unread.
+func blockedNames(r homes.Record, onMachine bool, now time.Time) []blocked.Name {
+	// Leave the record to the machine whose host process keeps it
+	if onMachine {
+		return nil
+	}
+	names, _ := blocked.Read(hostd.Locate(r.Name, r.Path).Blocked(), now)
+	return names
 }
 
 // approvalQueue is the approval queue of a home's host process, and empty where the process runs elsewhere or stays silent.

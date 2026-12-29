@@ -1,8 +1,10 @@
 package audit
 
 import (
+	"cmp"
 	"net"
 	"net/http"
+	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -319,4 +321,24 @@ func process(activity int, run JobRun, code *int) Event {
 		ExitCode:    code,
 		Unmapped:    &Unmapped{Job: &run},
 	}
+}
+
+// refusedName hands back the name an ask of the cage's own run phase asked for where the allowlist turned it away, the
+// host of a tunnel or a request and the name of a lookup, and reports whether the event is one.
+func refusedName(e Event) (string, bool) {
+	// Pass over an event the allowlist decided otherwise, and an ask of a job or of a build
+	if e.ActionID != actionDenied || e.FirewallRule == nil || e.FirewallRule.Name != Unlisted ||
+		e.FirewallRule.Condition != "phase="+sides[config.Run].phase || e.SrcEndpoint != nil && strings.HasPrefix(e.SrcEndpoint.Name, jobSource) {
+		return "", false
+	}
+	// Name the host or the lookup by the event's class
+	switch {
+	case e.HTTPRequest != nil:
+		return e.HTTPRequest.URL.Hostname, true
+	case e.Query != nil:
+		return e.Query.Hostname, true
+	case e.DstEndpoint != nil:
+		return cmp.Or(e.DstEndpoint.Hostname, e.DstEndpoint.IP), true
+	}
+	return "", false
 }

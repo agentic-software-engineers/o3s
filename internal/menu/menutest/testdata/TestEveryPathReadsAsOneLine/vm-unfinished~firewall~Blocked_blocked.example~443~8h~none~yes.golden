@@ -1,0 +1,1 @@
+firewall / Blocked [blocked.example] / 443 / 8 hours / None / Allow → o3s firewall add blocked.example --port 443 --for 8h --yes

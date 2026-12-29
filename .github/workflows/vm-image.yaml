@@ -24,6 +24,7 @@ on:
       - internal/approval/**
       - internal/atomicfile/**
       - internal/audit/**
+      - internal/blocked/**
       - internal/broker/**
       - internal/cagebridge/**
       - internal/cagelogs/**

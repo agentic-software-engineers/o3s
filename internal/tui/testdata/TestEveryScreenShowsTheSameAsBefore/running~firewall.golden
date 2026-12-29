@@ -2,7 +2,7 @@
 ~/o3s
 home / firewall
 
-Which host?   Allowed    Secrets
+Which host?   Allowed    Secrets    Blocked
 The cage reaches only these hosts.
 
   HOST              PORTS    CLOSES      SECRET                    NEEDED BY
