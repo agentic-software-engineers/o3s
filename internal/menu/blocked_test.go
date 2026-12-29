@@ -1,6 +1,8 @@
 package menu
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,5 +76,15 @@ func TestARefusedNameStaysUnlistedUntilTheAllowlistHoldsIt(t *testing.T) {
 	// Require the names the allowlist lacks, in the record's order
 	if diff := cmp.Diff(names[:2], got); diff != "" {
 		t.Errorf("Unlisted() (-want +got):\n%s", diff)
+	}
+}
+
+// The Blocked tab names the span the record keeps its names for.
+func TestTheBlockedTabNamesTheSpanOfTheRecord(t *testing.T) {
+	q, _ := Next(aHome, Answers{}.With("do", []string{"firewall"}))
+
+	// Require the record's span in the tab's words
+	if want := strconv.Itoa(blocked.SpanDays) + " days"; !strings.Contains(q.Tabs[2].About, want) {
+		t.Errorf("About = %q, want it to name %q", q.Tabs[2].About, want)
 	}
 }

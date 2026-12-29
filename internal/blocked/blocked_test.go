@@ -163,3 +163,33 @@ func TestARecordThatFailsToReadOpensEmpty(t *testing.T) {
 		t.Errorf("Read() (-want +got):\n%s", diff)
 	}
 }
+
+// A write that failed while the record stayed open leaves the close clean once the close's own write lands, so the
+// close reports the file as it stands.
+func TestACloseThatWritesReportsNoEarlierFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "state")
+		path := filepath.Join(dir, blocked.File)
+		r, _ := blocked.Open(path, func() time.Time { return day })
+		r.Note("example.org", day)
+		time.Sleep(blocked.WriteAfter)
+		synctest.Wait()
+		_ = os.Mkdir(dir, 0o700)
+
+		err := r.Close()
+		got, readErr := blocked.Read(path, day)
+
+		// Require a clean close and the name in the file
+		if err != nil || readErr != nil || len(got) != 1 {
+			t.Errorf("Close() = %v, Read() = %v, %v, want a clean close and the name", err, got, readErr)
+		}
+	})
+}
+
+// The span the record keeps names for is a whole number of days, the one the screens name.
+func TestTheSpanIsTheDaysTheScreensName(t *testing.T) {
+	// Require the span in whole days
+	if blocked.Span != time.Duration(blocked.SpanDays)*24*time.Hour {
+		t.Errorf("Span = %v, want %d days", blocked.Span, blocked.SpanDays)
+	}
+}

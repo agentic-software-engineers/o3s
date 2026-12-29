@@ -297,7 +297,13 @@ func TestTheCagesUnlistedAsksNameTheirHost(t *testing.T) {
 	got := map[string][]string{}
 	// Record every decision with a recorder of its own
 	for name, decide := range decisions {
-		r := audit.New(audit.Options{Refused: func(host string) { got[name] = append(got[name], host) }})
+		r := audit.New(audit.Options{Now: func() time.Time { return fixture.Now }, Refused: func(host string, at time.Time) {
+			// Require the event's own time
+			if !at.Equal(fixture.Now) {
+				t.Errorf("%s: refused at %v, want %v", name, at, fixture.Now)
+			}
+			got[name] = append(got[name], host)
+		}})
 
 		decide(r)
 	}
