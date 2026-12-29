@@ -167,3 +167,48 @@ func TestGetInfoReportsAMissingProcess(t *testing.T) {
 		t.Error("GetInfo with no process = nil, want an error")
 	}
 }
+
+// busy stands in for a host process that takes its time over a shutdown: it holds the place's home, serves the control
+// socket with the info, and answers a shutdown once the hold returns, stopping right after.
+func busy(t *testing.T, p hostd.Place, info hostd.Info, hold func()) {
+	t.Helper()
+	lock, err := hostd.TryLock(p.Lock())
+	// Stop when the home stays held
+	if err != nil {
+		t.Fatalf("Setup: TryLock = %v", err)
+	}
+	l, err := relay.Listen(p.Control())
+	// Stop when the control socket fails to listen
+	if err != nil {
+		t.Fatalf("Setup: Listen = %v", err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	c := hostd.Controls{Stop: func() {
+		hold()
+		stop()
+	}}
+	done := make(chan struct{})
+	go func() {
+		defer func() { _ = lock.Release() }()
+		defer close(done)
+		_ = hostd.ServeControl(ctx, l, info, c, slog.New(slog.DiscardHandler))
+	}()
+	t.Cleanup(func() {
+		stop()
+		<-done
+	})
+}
+
+// A shutdown waits for the answer of a process busy for longer than any question to it takes, for as long as the
+// caller waits.
+func TestShutdownWaitsForABusyProcessAsLongAsTheCallerDoes(t *testing.T) {
+	p := aPlace(t)
+	busy(t, p, hostd.Info{Version: fixture.Version}, func() { time.Sleep(4 * time.Second) })
+
+	err := hostd.Shutdown(t.Context(), p.Control())
+
+	// Require the answer the busy process gives
+	if err != nil {
+		t.Errorf("Shutdown = %v, want nil", err)
+	}
+}

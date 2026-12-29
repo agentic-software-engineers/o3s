@@ -74,3 +74,26 @@ func TestEnsureEndsAProcessThatStaysAfterItsShutdown(t *testing.T) {
 		t.Errorf("Ensure = %+v, %v, want version %s", info, err, fixture.Version)
 	}
 }
+
+// A process of another version that never answers its shutdown is ended once the wait for it to go runs out.
+func TestEnsureEndsAProcessThatNeverAnswersItsShutdown(t *testing.T) {
+	p := aPlace(t)
+	pid, ended := sleeper(t)
+	busy(t, p, hostd.Info{Version: fixture.NewerVersion, PID: pid}, func() { <-ended })
+	s := &supervisor{t: t, p: p, version: fixture.Version, start: true}
+	o := ensuring(s)
+	o.Gone = 200 * time.Millisecond
+
+	info, err := hostd.Ensure(t.Context(), p, o)
+
+	// Require the process behind the old pid ended and this version answering
+	select {
+	case <-ended:
+	default:
+		t.Error("the process that never answered its shutdown keeps running")
+	}
+	// Require this version answering
+	if err != nil || info.Version != fixture.Version {
+		t.Errorf("Ensure = %+v, %v, want version %s", info, err, fixture.Version)
+	}
+}
