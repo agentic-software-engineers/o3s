@@ -620,3 +620,23 @@ func TestVZStopEndsTheVMPastAFailedLook(t *testing.T) {
 		t.Errorf("Stop() = %v, record %v, want a clean stop and the record removed", err, left)
 	}
 }
+
+// A look that fails at a process of another user reads it as gone, since a process this user may not signal is never
+// the VM this user started.
+func TestVZAFailedLookAtAnotherUsersProcessReadsAsStopped(t *testing.T) {
+	// Skip where the tests run as root, which may signal every process
+	if os.Geteuid() == 0 {
+		t.Skip("root may signal every process")
+	}
+	dir := aVM(t)
+	launchd := 1
+	_ = os.WriteFile(filepath.Join(dir, pidFile), []byte(strconv.Itoa(launchd)), 0o600)
+	failedLooks(t, -1)
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as stopped
+	if err != nil || got != "Stopped" {
+		t.Errorf("Status() = %q, %v, want Stopped", got, err)
+	}
+}
