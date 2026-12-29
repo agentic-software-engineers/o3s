@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # NAME
-#        check.sh — boot the base image the way a home runs it and check what it holds
+#        check.sh â boot the base image the way a home runs it and check what it holds
 #
 # SYNOPSIS
 #        check.sh <image.raw.zst> <image-reference>...
@@ -125,6 +125,7 @@ ready() {
 }
 check "the ready line reaches the host over vsock" ready
 echo "boot to ready: $((SECONDS - start))s"
+guest "systemd-analyze; systemd-analyze blame | head -25; systemd-analyze critical-chain o3s-ready.service; snap list; snap changes" || true
 
 # Succeed where the kernel's messages reach the virtio console's log
 virtio_console_logs() {
