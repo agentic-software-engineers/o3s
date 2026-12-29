@@ -17,8 +17,10 @@ type Lock struct {
 	f *os.File
 }
 
-// TryLock takes the hold on the lock file at once, and reports ErrHeld while another process keeps it.
-func TryLock(path string) (*Lock, error) {
+// TryLock takes the hold on the lock file at once for the process with the pid, and reports ErrHeld while another
+// process keeps it. It names the holder before it hands the hold back, so a held file always names its holder, never
+// one that crashed before it.
+func TryLock(path string, pid int) (*Lock, error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	// Hand back a lock file that fails to open
 	if err != nil {
@@ -29,7 +31,12 @@ func TryLock(path string) (*Lock, error) {
 		_ = f.Close()
 		return nil, err
 	}
-	return &Lock{f: f}, nil
+	l := &Lock{f: f}
+	// Let go of a hold that fails to name its holder
+	if err := l.name(pid); err != nil {
+		return nil, errors.Join(err, l.Release())
+	}
+	return l, nil
 }
 
 // nameAt is where the lock file names its holder, past the first byte, which the hold covers on systems whose locks
@@ -39,9 +46,9 @@ const nameAt = 1
 // nameRoom bounds the holder's name, a pid in decimal.
 const nameRoom = 20
 
-// Name records the pid of the process that holds the home in the lock file, so a stop finds the process to end where it
-// stays silent.
-func (l *Lock) Name(pid int) error {
+// name records the pid of the process that holds the home in the lock file, over any name before it, so a stop finds
+// the process to end where it stays silent.
+func (l *Lock) name(pid int) error {
 	// Hand back a name that fails to clear
 	if err := l.f.Truncate(nameAt); err != nil {
 		return err

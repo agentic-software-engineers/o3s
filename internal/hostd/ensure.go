@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 )
 
@@ -47,7 +48,7 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 		}
 		// Stop a process of another version before a new one takes its place
 		if err == nil {
-			retire(ctx, p, info, o.Gone)
+			_ = stop(ctx, p, o.Gone)
 		}
 		// Hand back a start that fails
 		if err := o.Supervisor.Start(ctx); err != nil {
@@ -64,11 +65,6 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 		}
 	}
 	return Info{}, fmt.Errorf("%w after %d starts, see %s", ErrUnready, o.Attempts, p.Crash())
-}
-
-// retire stops the process of another version the way a stop does, so the home is free for a new process.
-func retire(ctx context.Context, p Place, info Info, gone time.Duration) {
-	_ = stop(ctx, p, info.PID, gone)
 }
 
 // await asks the control socket until it answers or the wait runs out.
@@ -94,7 +90,7 @@ func released(ctx context.Context, p Place, wait time.Duration) bool {
 	// Try the hold again while another process keeps it and the wait lasts
 	for {
 		// Report the home free once the hold is taken, letting go of it at once
-		if lock, err := TryLock(p.Lock()); err == nil {
+		if lock, err := TryLock(p.Lock(), os.Getpid()); err == nil {
 			_ = lock.Release()
 			return true
 		}

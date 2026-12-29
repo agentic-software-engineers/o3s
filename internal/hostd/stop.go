@@ -29,12 +29,13 @@ func Stop(ctx context.Context, p Place, gone time.Duration) error {
 	if released(ctx, p, 0) {
 		return ErrNoProcess
 	}
-	return stop(ctx, p, Holder(p.Lock()), gone)
+	return stop(ctx, p, gone)
 }
 
 // stop asks the process to go and waits until it lets go of the home, within one window for the ask and the wait, and
-// ends the process with the pid where it keeps the home past the window, unless the context ended first.
-func stop(ctx context.Context, p Place, pid int, gone time.Duration) error {
+// ends the process the home's hold names where it keeps the home past the window, unless the context ended first.
+// The hold is the one source of the pid, so every caller ends the process that holds the home at that moment.
+func stop(ctx context.Context, p Place, gone time.Duration) error {
 	window, cancel := context.WithTimeout(ctx, gone)
 	defer cancel()
 	_ = Shutdown(window, p.Control())
@@ -47,7 +48,7 @@ func stop(ctx context.Context, p Place, pid int, gone time.Duration) error {
 		return err
 	}
 	// End a process that stays past the window, keeping the one asking alive
-	if pid > 0 && pid != os.Getpid() {
+	if pid := Holder(p.Lock()); pid > 0 && pid != os.Getpid() {
 		end(pid)
 	}
 	// Name a process that keeps the home after its end
