@@ -522,3 +522,76 @@ func TestServeKeepsASignInsTokensOutOfTheRecords(t *testing.T) {
 		t.Errorf("%d refreshes, records:\n%s", refreshes.Load(), records)
 	}
 }
+
+// authorizationThrough sends a request with the secret's marker to the host through a proxy socket, and hands back the
+// Authorization header the host read, empty where the request never reached it.
+func authorizationThrough(t *testing.T, u relay.Unix, s relay.Service, roots *x509.CertPool, read <-chan string) string {
+	t.Helper()
+	tr := &http.Transport{
+		Proxy:           http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy.invalid"}),
+		DialContext:     func(ctx context.Context, _, _ string) (net.Conn, error) { return u.Dial(ctx, s) },
+		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+	}
+	t.Cleanup(tr.CloseIdleConnections)
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+fixture.Host+"/", nil)
+	req.Header.Set("Authorization", "Bearer "+fixture.SecretMarker)
+	resp, err := (&http.Client{Transport: tr, Timeout: 5 * time.Second}).Do(req)
+	// Read an answer the proxy or the host gave
+	if err == nil {
+		_ = resp.Body.Close()
+	}
+	// Hand back what the host read, or nothing where the request stopped short of it
+	select {
+	case a := <-read:
+		return a
+	default:
+		return ""
+	}
+}
+
+// readingAuthorization is a host that passes the Authorization header of every request it reads to the channel.
+func readingAuthorization(t *testing.T) (*httptest.Server, <-chan string) {
+	t.Helper()
+	read := make(chan string, 4)
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		read <- r.Header.Get("Authorization")
+	}))
+	t.Cleanup(upstream.Close)
+	return upstream, read
+}
+
+// A host the build needs without a secret and the cage needs with one keeps the secret out of the build's requests,
+// while the cage's requests carry it.
+func TestServeKeepsARunSecretOutOfTheBuild(t *testing.T) {
+	upstream, read := readingAuthorization(t)
+	build := open(fixture.Host)
+	build.Phase = config.Build
+	h := homeWith(t, []config.Change{build, carrying(fixture.Host, fixture.Secret, proxy.Header)}, fixture.Secret+"="+fixture.TokenValue)
+	run, builds, roots := servingBoth(t, h, upstream)
+
+	got := [2]bool{
+		authorizationThrough(t, builds, relay.BuildProxy, roots, read) == "Bearer "+fixture.TokenValue,
+		authorizationThrough(t, run, relay.Proxy, roots, read) == "Bearer "+fixture.TokenValue,
+	}
+
+	// Require the secret in the cage's request alone
+	if got != [2]bool{false, true} {
+		t.Errorf("secret reached the host through the build, the cage = %v, want false, true", got)
+	}
+}
+
+// A secret bound for the build reaches the host in the build's requests.
+func TestServeSwapsABuildSecretForTheBuildsRequest(t *testing.T) {
+	upstream, read := readingAuthorization(t)
+	build := carrying(fixture.Host, fixture.Secret, proxy.Header)
+	build.Phase = config.Build
+	h := homeWith(t, []config.Change{build}, fixture.Secret+"="+fixture.TokenValue)
+	_, builds, roots := servingBoth(t, h, upstream)
+
+	got := authorizationThrough(t, builds, relay.BuildProxy, roots, read)
+
+	// Require the host to read its own secret
+	if got != "Bearer "+fixture.TokenValue {
+		t.Errorf("host read Authorization %q through the build, want %q", got, "Bearer "+fixture.TokenValue)
+	}
+}

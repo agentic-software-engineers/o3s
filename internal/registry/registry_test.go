@@ -198,3 +198,30 @@ func TestHostChangeOpensItsPhase(t *testing.T) {
 		t.Errorf("phases (-want +got):\n%s", diff)
 	}
 }
+
+// A secret a feature declares on its build list serves the build alone, and one on its run list serves the run alone.
+func TestHostChangeBindsItsSecretsInItsPhase(t *testing.T) {
+	var c config.Config
+	secrets := []config.Binding{{Name: fixture.Secret}}
+	build := registry.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: secrets, Build: true}
+	run := registry.Host{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: secrets}
+	// Open each host as the feature needs it
+	for _, h := range []registry.Host{build, run} {
+		// Stop when a host is turned away
+		if err := c.Need(fixture.Feature, h.Change()); err != nil {
+			t.Fatalf("Setup: Need(%s) = %v", h.Name, err)
+		}
+	}
+
+	got := map[string][2]bool{}
+	// Ask each host's binding about each phase
+	for _, h := range c.Hosts {
+		got[h.Name] = [2]bool{h.Secrets[0].Serves(config.Build), h.Secrets[0].Serves(config.Run)}
+	}
+
+	want := map[string][2]bool{fixture.Host: {true, false}, fixture.OtherHost: {false, true}}
+	// Require each binding in its own list's phase alone
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("binding serves build, run (-want +got):\n%s", diff)
+	}
+}

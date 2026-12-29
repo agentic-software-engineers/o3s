@@ -23,7 +23,7 @@ func TestNeedAddsAHostForAFeature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{tool}}}}
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, NeededBy: &config.NeededBy{Run: []string{tool}}}}, NeededBy: config.NeededBy{Run: []string{tool}}}}
 	// Require the host with its defaults and the feature as its reason
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("hosts (-want +got):\n%s", diff)
@@ -40,7 +40,7 @@ func TestNeedJoinsAHostTheUserAllows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"body"}}}, NeededBy: config.NeededBy{Run: []string{"user", tool}}}}
+	want := []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{"body"}, NeededBy: &config.NeededBy{Run: []string{tool}}}}, NeededBy: config.NeededBy{Run: []string{"user", tool}}}}
 	// Require the joined host
 	if diff := cmp.Diff(want, c.Hosts); diff != "" {
 		t.Errorf("hosts (-want +got):\n%s", diff)
@@ -75,7 +75,7 @@ func TestNeedBindsASecondSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}, {Name: fixture.OtherSecret, Inject: []string{"header"}, Methods: []string{fixture.Method}}}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}}, {Name: fixture.OtherSecret, Inject: []string{"header"}, Methods: []string{fixture.Method}, NeededBy: &config.NeededBy{Run: []string{tool}}}}
 	// Require both bindings, the feature's after the user's
 	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
 		t.Errorf("secrets (-want +got):\n%s", diff)
@@ -83,8 +83,8 @@ func TestNeedBindsASecondSecret(t *testing.T) {
 }
 
 // A secret the host and the feature both bind widens to what either lets through, a rule left empty letting
-// A binding the user set stays exactly as it stands, its rules and its end, and the feature only joins the host's
-// reasons, so what the user set holds.
+// A binding the user set keeps its rules and its end, and the feature joins who needs the binding and the host, so
+// what the user set holds.
 func TestNeedKeepsABindingTheUserSet(t *testing.T) {
 	user := config.Binding{Name: fixture.Secret, Inject: []string{"query"}, Methods: []string{fixture.Method}, Paths: []string{fixture.PathGlob}, Expires: fixture.InAnHourText}
 	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}, Expires: fixture.InTwoHoursText, Secrets: []config.Binding{user}, NeededBy: config.NeededBy{Run: []string{"user"}}})
@@ -95,7 +95,8 @@ func TestNeedKeepsABindingTheUserSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	// Require the user's binding as it stood
+	user.NeededBy = &config.NeededBy{Run: []string{"user", tool}}
+	// Require the user's rules, with the feature among who needs the binding
 	if diff := cmp.Diff([]config.Binding{user}, c.Hosts[0].Secrets); diff != "" {
 		t.Errorf("secrets (-want +got):\n%s", diff)
 	}
@@ -115,7 +116,7 @@ func TestNeedKeepsTheEndABindingTookFromItsHost(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
-	want := []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Expires: fixture.InAnHourText}}
+	want := []config.Binding{{Name: fixture.Secret, Inject: []string{"header"}, Expires: fixture.InAnHourText, NeededBy: &config.NeededBy{Run: []string{"user", tool}}}}
 	// Require the binding to end when its host would have
 	if diff := cmp.Diff(want, c.Hosts[0].Secrets); diff != "" {
 		t.Errorf("secrets (-want +got):\n%s", diff)
@@ -204,6 +205,7 @@ func TestNeedBindsASecretToSeveralHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Need(%s) = %v", fixture.Host, err)
 	}
+	binding.NeededBy = &config.NeededBy{Run: []string{tool}}
 	// Require the one binding with every header
 	if diff := cmp.Diff([]config.Binding{binding}, c.Hosts[0].Secrets); diff != "" {
 		t.Errorf("secrets (-want +got):\n%s", diff)
