@@ -23,14 +23,10 @@ const gone = 5 * time.Second
 // hands back the release and a channel that closes once the stand-in has let go.
 func silent(t *testing.T, p hostd.Place) (func(), <-chan struct{}) {
 	t.Helper()
-	lock, err := hostd.TryLock(p.Lock())
+	lock, err := hostd.TryLock(p.Lock(), holderPID)
 	// Stop when the home stays held
 	if err != nil {
 		t.Fatalf("Setup: TryLock = %v", err)
-	}
-	// Stop when the holder's pid fails to land
-	if err := lock.Name(holderPID); err != nil {
-		t.Fatalf("Setup: Name = %v", err)
 	}
 	l := inMemory(t)
 	release := make(chan struct{})

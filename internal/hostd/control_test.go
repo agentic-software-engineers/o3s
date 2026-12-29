@@ -63,7 +63,7 @@ func controlled(t *testing.T, p hostd.Place, info hostd.Info) <-chan struct{} {
 // that closes once it stops. It lets go of the home right after, the way a process that ends does.
 func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends <-chan struct{}, c hostd.Controls) <-chan struct{} {
 	t.Helper()
-	lock, err := hostd.TryLock(p.Lock())
+	lock, err := hostd.TryLock(p.Lock(), info.PID)
 	// Stop when the home stays held
 	if err != nil {
 		t.Fatalf("Setup: TryLock = %v", err)
@@ -173,7 +173,7 @@ func TestGetInfoReportsAMissingProcess(t *testing.T) {
 // socket with the info, and answers a shutdown once the hold returns, stopping right after.
 func busy(t *testing.T, p hostd.Place, info hostd.Info, hold func()) {
 	t.Helper()
-	lock, err := hostd.TryLock(p.Lock())
+	lock, err := hostd.TryLock(p.Lock(), info.PID)
 	// Stop when the home stays held
 	if err != nil {
 		t.Fatalf("Setup: TryLock = %v", err)
