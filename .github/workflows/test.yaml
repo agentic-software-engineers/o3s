@@ -514,10 +514,8 @@ jobs:
     steps: *goreleaser-sign
 
   go-test:
-    # run on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a pull
-    # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
-    # the fork's own copy of this file
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
+    # run on GitHub's runners, which offer Docker and the vsock modules on 4 threads and 16 GB
+    runs-on: ubuntu-24.04
     steps:
       # check out the code the tests cover
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -558,11 +556,9 @@ jobs:
       fail-fast: false
       matrix:
         runner:
-          - ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
+          - ubuntu-24.04
           - ubuntu-24.04-arm
-    # build amd64 on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a
-    # pull request from a fork, whose run a maintainer approves after reading its workflow changes, since that run
-    # follows the fork's own copy of this file
+    # build each architecture on GitHub's runners, which offer Docker on 4 threads and 16 GB
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read # read the images' definitions
@@ -724,10 +720,8 @@ jobs:
     # name every setup of the table the run holds, one job each, every setup or the few a pull request runs
     needs: [ready]
     if: ${{ needs.ready.outputs.cli != '' }}
-    # run on the project's own runners, which offer Docker on 4 threads and 2 GiB, and by default on GitHub's for a pull
-    # request from a fork, whose run a maintainer approves after reading its workflow changes, since that run follows
-    # the fork's own copy of this file
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'ubuntu-24.04-4core' }}
+    # run on GitHub's runners, which offer the awk and jq that read the table
+    runs-on: ubuntu-24.04
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
     steps:
