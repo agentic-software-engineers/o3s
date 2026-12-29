@@ -242,40 +242,38 @@ func normalized(h Host) Host {
 // emptiesLeftOut sets every empty list and map within the value to none, through its fields, lists and pointers, each
 // copied before it changes, so the value it came from stays as it was.
 func emptiesLeftOut(v reflect.Value) {
-	// Follow the value by its kind
-	switch v.Kind() {
-	case reflect.Map:
-		// Leave out an empty map
-		if v.Len() == 0 {
-			v.SetZero()
-		}
-	case reflect.Slice:
-		// Leave out an empty list
-		if v.Len() == 0 {
-			v.SetZero()
-			return
-		}
+	k := v.Kind()
+	// Leave out an empty list or map
+	if (k == reflect.Slice || k == reflect.Map) && v.Len() == 0 {
+		v.SetZero()
+		return
+	}
+	// Follow every element of a list, through a copy
+	if k == reflect.Slice {
 		c := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
 		reflect.Copy(c, v)
 		v.Set(c)
-		// Follow every element of the copy
+		// Follow each element in turn
 		for i := range c.Len() {
 			emptiesLeftOut(c.Index(i))
 		}
-	case reflect.Pointer:
-		// Follow what a pointer points at, through a copy
-		if !v.IsNil() {
-			c := reflect.New(v.Type().Elem())
-			c.Elem().Set(v.Elem())
-			v.Set(c)
-			emptiesLeftOut(c.Elem())
-		}
-	case reflect.Struct:
-		// Follow every field the value lets change
-		for i := range v.NumField() {
+		return
+	}
+	// Follow what a pointer points at, through a copy
+	if k == reflect.Pointer && !v.IsNil() {
+		c := reflect.New(v.Type().Elem())
+		c.Elem().Set(v.Elem())
+		v.Set(c)
+		emptiesLeftOut(c.Elem())
+		return
+	}
+	// Follow every field of a struct the value lets change
+	if k == reflect.Struct {
+		// Follow each field within reach
+		for _, f := range v.Fields() {
 			// Pass over a field that stays out of reach
-			if v.Field(i).CanSet() {
-				emptiesLeftOut(v.Field(i))
+			if f.CanSet() {
+				emptiesLeftOut(f)
 			}
 		}
 	}
