@@ -14,13 +14,18 @@ import (
 // askTimeout bounds one question to the control socket.
 const askTimeout = 3 * time.Second
 
+// dial reaches the control socket at the path, the way a test replaces with a connection of its own.
+var dial = func(ctx context.Context, path string) (net.Conn, error) {
+	var d net.Dialer
+	return d.DialContext(ctx, "unix", path)
+}
+
 // client reaches the control socket at the path.
 func client(path string) *http.Client {
 	return &http.Client{
 		Timeout: askTimeout,
 		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "unix", path)
+			return dial(ctx, path)
 		}},
 	}
 }
