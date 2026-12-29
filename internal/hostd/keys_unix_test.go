@@ -115,7 +115,8 @@ func aShellAgent(t *testing.T) (string, string) {
 		t.Fatalf("Setup: Add = %v", err)
 	}
 	sock := filepath.Join(sockettest.Dir(t), "agent.sock")
-	l, err := net.Listen("unix", sock)
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "unix", sock)
 	// Stop when the socket fails to listen
 	if err != nil {
 		t.Fatalf("Setup: Listen = %v", err)
