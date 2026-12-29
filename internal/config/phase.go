@@ -225,8 +225,8 @@ func (h Host) Same(o Host) bool {
 	return reflect.DeepEqual(normalized(h), normalized(o))
 }
 
-// normalized hands back a copy of the host whose reasons are sorted in every phase and whose bindings each name who
-// needs them, so two hosts alike in value compare equal.
+// normalized hands back a copy of the host whose reasons are sorted in every phase, whose bindings each name who needs
+// them, and whose every empty list reads as one left out, so two hosts alike in value compare equal.
 func normalized(h Host) Host {
 	h.NeededBy = sortedNeeds(h.NeededBy)
 	h.Secrets = slices.Clone(h.Secrets)
@@ -235,7 +235,50 @@ func normalized(h Host) Host {
 		n := sortedNeeds(needsOf(b))
 		h.Secrets[i].NeededBy = &n
 	}
+	emptiesLeftOut(reflect.ValueOf(&h).Elem())
 	return h
+}
+
+// emptiesLeftOut sets every empty list and map within the value to none, through its fields, lists and pointers, each
+// copied before it changes, so the value it came from stays as it was.
+func emptiesLeftOut(v reflect.Value) {
+	// Follow the value by its kind
+	switch v.Kind() {
+	case reflect.Map:
+		// Leave out an empty map
+		if v.Len() == 0 {
+			v.SetZero()
+		}
+	case reflect.Slice:
+		// Leave out an empty list
+		if v.Len() == 0 {
+			v.SetZero()
+			return
+		}
+		c := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		reflect.Copy(c, v)
+		v.Set(c)
+		// Follow every element of the copy
+		for i := range c.Len() {
+			emptiesLeftOut(c.Index(i))
+		}
+	case reflect.Pointer:
+		// Follow what a pointer points at, through a copy
+		if !v.IsNil() {
+			c := reflect.New(v.Type().Elem())
+			c.Elem().Set(v.Elem())
+			v.Set(c)
+			emptiesLeftOut(c.Elem())
+		}
+	case reflect.Struct:
+		// Follow every field the value lets change
+		for i := range v.NumField() {
+			// Pass over a field that stays out of reach
+			if v.Field(i).CanSet() {
+				emptiesLeftOut(v.Field(i))
+			}
+		}
+	}
 }
 
 // sortedNeeds hands back the needs with every phase's reasons sorted, a phase without one left out.
