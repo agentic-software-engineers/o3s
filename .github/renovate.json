@@ -132,11 +132,16 @@
       "groupName": "go modules"
     },
     {
-      "description": "Images tracking a rolling tag do not need a digest pin.",
-      "matchPackageNames": [
-        "ghcr.io/agentic-software-engineers/o3s-cage"
+      "description": "This repository's own images, which the stack, the workflows and the test images name by latest and whose tag and digest the release and the binary write.",
+      "matchManagers": [
+        "docker-compose",
+        "dockerfile",
+        "github-actions"
       ],
-      "pinDigests": false
+      "matchPackageNames": [
+        "ghcr.io/agentic-software-engineers/o3s-*"
+      ],
+      "enabled": false
     },
     {
       "description": "The cage image is this repository's own build, so each new one is pinned as soon as it is pushed.",
