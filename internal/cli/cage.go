@@ -32,7 +32,7 @@ import (
 // newCage builds the commands that show the home's cage, start, stop and remove it, step into it, and collect its logs.
 func newCage() *cobra.Command {
 	c := group("cage", "Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs", showCage)
-	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
+	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRebuild(), newCageRm(), newCageShell(), newCageStart(), newCageStop())
 	return c
 }
 
@@ -264,7 +264,7 @@ func madeFromStack(cmd *cobra.Command, r homes.Record) error {
 			return nil
 		}
 	}
-	return errors.New("the cage comes from an earlier stack, rebuild the cage to apply it")
+	return fmt.Errorf("the cage comes from an earlier stack, rebuild the cage to apply it with %s", rebuildCommand(r))
 }
 
 // newCageStop builds the command that stops the home's VM where it lives in one, and its stack and cage otherwise.

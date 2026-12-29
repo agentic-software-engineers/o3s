@@ -75,6 +75,25 @@ func (m machine) startCage(cmd *cobra.Command, flags ...string) error {
 	return nil
 }
 
+// rebuild hands the running VM the home's files and has the o3s in the VM rebuild the cage from them, and points a VM
+// that stays down at what starts it.
+func (m machine) rebuild(cmd *cobra.Command) error {
+	state, err := m.state(cmd.Context())
+	// Hand back a VM whose state stays unknown
+	if err != nil {
+		return err
+	}
+	// Point a VM that stays down at what starts it
+	if state != vmstate.Running {
+		return notRunning(m.name, state)
+	}
+	// Hand back files that fail to reach the VM
+	if err := m.push(cmd.Context()); err != nil {
+		return err
+	}
+	return m.run(cmd, m.guest("cage", "rebuild")...)
+}
+
 // stop stops the machine's VM.
 func (m machine) stop(cmd *cobra.Command) error {
 	// Hand back a VM that keeps running, in the driver's words
