@@ -280,12 +280,27 @@
       "$ref": "#/$defs/bindingFields",
       "unevaluatedProperties": false,
       "properties": {
-        "phases": {
-          "description": "The phases whose proxy holds the secret: build while features build the cage's image, run while the cage runs. A binding left without them holds in the run alone, so a build never carries a secret the run needs.",
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "enum": ["build", "run"] }
+        "neededBy": {
+          "description": "Who needs the secret in each phase, whose proxy holds it there: the user or a feature by its id. A binding left without it is the user's for the run alone, so a build never carries a secret the run needs, and a feature's removal takes it off every binding it asked for.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "build": {
+              "description": "Who needs the secret while features build the cage's image.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "run": {
+              "description": "Who needs the secret while the cage runs.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       }
     },

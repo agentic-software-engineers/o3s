@@ -201,18 +201,20 @@ func bindAll(h Host, ch Change) (Host, []Diff) {
 		// Add a binding the host lacks, with its defaults
 		if !ok {
 			old := strings.Join(secretNames(h.Secrets), ",")
-			h.Secrets = append(h.Secrets, boundIn(newBinding(b), phaseOf(ch)))
+			h.Secrets = append(h.Secrets, boundIn(newBinding(b), phaseOf(ch), user))
 			diffs = append(diffs, Diff{Field: "secrets", Old: old, New: strings.Join(secretNames(h.Secrets), ",")})
 			continue
 		}
 		var changed []Diff
 		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch)
 		diffs = append(diffs, changed...)
-		widened := servingIn(h.Secrets[i], phaseOf(ch))
-		// Serve the change's phase too, reporting the phases the binding served before
-		if !slices.Equal(phasesOf(widened), phasesOf(h.Secrets[i])) {
-			diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".phases", Old: joinPhases(h.Secrets[i]), New: joinPhases(widened)})
-			h.Secrets[i] = widened
+		p := phaseOf(ch)
+		before := reasonsIn(needsOf(h.Secrets[i]), p)
+		h.Secrets[i] = neededIn(h.Secrets[i], p, user)
+		after := reasonsIn(needsOf(h.Secrets[i]), p)
+		// Report the user listed among who needs the binding in the change's phase
+		if !slices.Equal(before, after) {
+			diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".neededBy." + string(p), Old: strings.Join(before, ","), New: strings.Join(after, ",")})
 		}
 	}
 	return h, diffs
