@@ -365,3 +365,18 @@ func TestHostsWhoseBindingsServeOtherPhasesDiffer(t *testing.T) {
 		t.Errorf("Same(%+v, %+v) = true, want false", a, b)
 	}
 }
+
+// Two hosts that differ only in an empty list against one left out are the same, in the host as in its bindings.
+func TestHostsWhoseListsAreEmptyOrLeftOutAreTheSame(t *testing.T) {
+	a := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{}, Methods: []string{}}}}
+	b := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Secrets: []config.Binding{{Name: fixture.Secret}}}
+	c := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Secrets: []config.Binding{}}
+	d := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}}
+
+	bindings, hosts := a.Same(b), c.Same(d)
+
+	// Require an empty list and one left out the same
+	if !bindings || !hosts {
+		t.Errorf("Same with empty binding lists = %t, with an empty secrets list = %t, want both true", bindings, hosts)
+	}
+}
