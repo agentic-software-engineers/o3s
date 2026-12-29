@@ -720,6 +720,7 @@ jobs:
     # name every setup of the table the run holds, one job each, every setup or the few a pull request runs
     needs: [ready]
     if: ${{ needs.ready.outputs.cli != '' }}
+    # run on GitHub's runners, which offer the awk and jq that read the table
     runs-on: ubuntu-24.04
     outputs:
       setups: ${{ steps.setups.outputs.setups }}
