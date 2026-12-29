@@ -274,16 +274,16 @@ func newHostStop() *cobra.Command {
 		Short: "Stop the home's host process",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			control, err := hostControl()
+			r, err := cageHome()
 			// Hand back a folder that lacks a home
 			if err != nil {
 				return err
 			}
-			// Hand back a process that fails to take the stop
-			if err := hostd.Shutdown(cmd.Context(), control); err != nil {
-				return fmt.Errorf("host process out of reach: %w", err)
+			// Hand back a process that fails to stop
+			if err := hostd.Stop(cmd.Context(), hostd.Locate(r.Name, r.Path), hostGone); err != nil {
+				return fmt.Errorf("host process: %w", err)
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "host process stopping")
+			fmt.Fprintln(cmd.OutOrStdout(), "host process stopped")
 			return nil
 		},
 	}

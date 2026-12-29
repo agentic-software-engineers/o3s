@@ -34,7 +34,7 @@ func TestTryLockRefusesAHomeAnotherTabHolds(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "host.lock")
 	t.Cleanup(anotherTab(t, path))
 
-	_, err := hostd.TryLock(path)
+	_, err := hostd.TryLock(path, holderPID)
 
 	// Require the refusal while the other tab holds the home
 	if !errors.Is(err, hostd.ErrHeld) {
@@ -48,7 +48,7 @@ func TestTryLockTakesAHomeOnceAnotherTabLetsGo(t *testing.T) {
 	letGo := anotherTab(t, path)
 	letGo()
 
-	lock, err := hostd.TryLock(path)
+	lock, err := hostd.TryLock(path, holderPID)
 
 	// Require the hold once the other tab lets go
 	if err != nil {

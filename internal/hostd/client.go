@@ -14,13 +14,18 @@ import (
 // askTimeout bounds one question to the control socket.
 const askTimeout = 3 * time.Second
 
+// dial reaches the control socket at the path, the way a test replaces with a connection of its own.
+var dial = func(ctx context.Context, path string) (net.Conn, error) {
+	var d net.Dialer
+	return d.DialContext(ctx, "unix", path)
+}
+
 // client reaches the control socket at the path.
 func client(path string) *http.Client {
 	return &http.Client{
 		Timeout: askTimeout,
 		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "unix", path)
+			return dial(ctx, path)
 		}},
 	}
 }
@@ -47,14 +52,17 @@ func GetInfo(ctx context.Context, path string) (Info, error) {
 	return info, err
 }
 
-// Shutdown asks the process on the control socket to stop.
+// Shutdown asks the process on the control socket to stop, and waits for its answer for as long as the context lasts,
+// since the caller waits for the stop it asks for.
 func Shutdown(ctx context.Context, path string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://o3s/v1/shutdown", nil)
 	// Hand back a request that fails to build
 	if err != nil {
 		return err
 	}
-	resp, err := client(path).Do(req)
+	c := client(path)
+	c.Timeout = 0
+	resp, err := c.Do(req)
 	// Hand back a process that stays silent
 	if err != nil {
 		return err
