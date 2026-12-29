@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -30,6 +31,8 @@ type Home struct {
 	// Now is the moment the menu reads the home at, which end times count from.
 	Now   time.Time
 	Hosts []config.Host
+	// Blocked are the names the cage asked for and the firewall refused, the most recent first.
+	Blocked []blocked.Name
 	// Keys are the keys the home binds, with what the host process knows of them.
 	Keys    []BoundKey
 	Secrets []Secret

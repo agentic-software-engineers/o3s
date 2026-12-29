@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
@@ -47,7 +48,7 @@ func firewallView(h Home) Question {
 	if expired {
 		allowed.Keys = []Key{{Key: "p", Help: "prune expired", Value: prune}}
 	}
-	return Question{Key: "view", Kind: View, Title: "Which host?", Role: "Firewall", Tabs: []Tab{allowed, secrets}}
+	return Question{Key: "view", Kind: View, Title: "Which host?", Role: "Firewall", Tabs: []Tab{allowed, secrets, blockedTab(h)}}
 }
 
 // firewallDialog asks what allowing, changing, removing or pruning hosts needs, starting at the firewall's view.
@@ -56,11 +57,13 @@ func firewallDialog(h Home, a Answers) (Question, bool) {
 	if !a.has("view") {
 		return firewallView(h), false
 	}
-	_, picked := view(a)
+	tab, picked := view(a)
 	// Follow what the user picked
 	switch {
 	case len(picked) == 0:
 		return Question{}, true
+	case tab == blockedName:
+		return allowDialog(h, a, picked)
 	case picked[0] == add:
 		// Ask for the hosts first
 		if !a.has("hosts") {
@@ -235,7 +238,7 @@ func secretQuestion(withNone bool, host *config.Host) func(Home, Answers) (Quest
 
 // firewallPlan builds the commands the firewall's dialogs lead to.
 func firewallPlan(h Home, a Answers) []Command {
-	_, picked := view(a)
+	tab, picked := view(a)
 	// Go back to the view where the pick is empty or the user stepped back
 	if len(picked) == 0 || a.get("action") == back {
 		return nil
@@ -260,6 +263,8 @@ func firewallPlan(h Home, a Answers) []Command {
 	}
 	// Build the command of what the user picked
 	switch {
+	case tab == blockedName:
+		return append(cmds, Command{Args: allowArgs(a, picked)})
 	case picked[0] == add:
 		return append(cmds, Command{Args: allowArgs(a, strings.Fields(a.get("hosts")))})
 	case picked[0] == prune:
@@ -335,7 +340,11 @@ func allowReview(h Home, a Answers, hosts []string) Question {
 	if len(hosts) > 1 {
 		label, about, note = "Hosts", "The cage reaches the hosts on their next request.", "adds the hosts to the firewall"
 	}
-	rows := []Row{{Label: label, Value: strings.Join(hosts, ", "), Edit: "hosts"}}
+	rows := []Row{{Label: label, Value: strings.Join(hosts, ", ")}}
+	// Let the user edit hosts typed in, the names picked from the Blocked tab standing as picked
+	if a.has("hosts") {
+		rows[0].Edit = "hosts"
+	}
 	rows = append(rows, portsRow(a), forRow(a), secretRow(h, a))
 	return review("Allow "+words.JoinAnd(hosts)+"?", about, rows, Action{Verb: "Allow", Note: note})
 }
@@ -701,4 +710,58 @@ func injectQuestion(a Answers, current []string) (Question, bool) {
 		}, Default: sites}, true
 	}
 	return Question{}, false
+}
+
+// blockedName names the tab of the names the firewall refused.
+const blockedName = "Blocked"
+
+// blockedTab lists the names the cage asked for and the firewall refused, the most recent first, to allow several at
+// once, a name the allowlist holds by now left out.
+func blockedTab(h Home) Tab {
+	tab := Tab{Name: blockedName, About: "Names the cage asked for and the firewall refused, last 30 days.", Empty: "Nothing blocked yet.", Header: BlockedHeader, Multi: true}
+	// Offer every refused name the allowlist still lacks
+	for _, n := range Unlisted(h.Hosts, h.Blocked) {
+		tab.Options = append(tab.Options, Option{Value: n.Name, Columns: BlockedRow(n, h.Now)})
+	}
+	return tab
+}
+
+// BlockedHeader labels a refused name's row, piped and in the firewall's view.
+var BlockedHeader = []string{"NAME", "ATTEMPTS", "LAST SEEN"}
+
+// BlockedRow is how a refused name shows in a row, piped or in the firewall's view: how often and when it was last
+// refused.
+func BlockedRow(n blocked.Name, now time.Time) []Cell {
+	return []Cell{{Value: strconv.FormatInt(n.Attempts, 10)}, {Value: ago(n.LastSeen, now)}}
+}
+
+// ago names how long ago a moment was, in the largest unit that holds it, a part of a unit left out.
+func ago(t, now time.Time) string {
+	past := now.Sub(t)
+	// Name a moment within the last minute as just now
+	if past < time.Minute {
+		return "just now"
+	}
+	// Name the time in the largest unit that holds it
+	for _, u := range []struct {
+		size  time.Duration
+		limit int64
+		name  string
+	}{{time.Minute, 60, "m"}, {time.Hour, 24, "h"}} {
+		// Name a time that stays below the next unit
+		if n := int64(past / u.size); n < u.limit {
+			return strconv.FormatInt(n, 10) + u.name + " ago"
+		}
+	}
+	return strconv.FormatInt(int64(past/(24*time.Hour)), 10) + "d ago"
+}
+
+// Unlisted keeps the refused names the allowlist still lacks, in their order, a name an entry or a wildcard of the
+// cage's allowlist holds by now left out.
+func Unlisted(hosts []config.Host, names []blocked.Name) []blocked.Name {
+	allowlist := config.Config{Hosts: hosts}
+	return slices.DeleteFunc(slices.Clone(names), func(n blocked.Name) bool {
+		_, held := allowlist.NameRule(config.Run, n.Name)
+		return held
+	})
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
@@ -21,10 +22,10 @@ import (
 // newFirewall builds the commands that show, allow and remove hosts.
 func newFirewall() *cobra.Command {
 	var asJSON bool
-	fw := group("firewall", "Show, allow or remove the hosts the cage may reach", func(cmd *cobra.Command) error {
+	fw := group("firewall", "Show, allow or remove the hosts the cage may reach, and the names it was refused", func(cmd *cobra.Command) error {
 		return showFirewall(cmd, asJSON)
 	})
-	fw.Flags().BoolVar(&asJSON, "json", false, "write the allowed hosts as JSON")
+	fw.Flags().BoolVar(&asJSON, "json", false, "write the allowed hosts and the blocked names as JSON")
 	fw.AddCommand(edits(newFirewallAdd()), edits(newFirewallRm()), edits(newFirewallPrune()))
 	return fw
 }
@@ -245,7 +246,7 @@ func newFirewallRm() *cobra.Command {
 	return cmd
 }
 
-// showFirewall writes the allowed hosts, as a table or as JSON.
+// showFirewall writes the allowed hosts and the names the firewall refused, as tables or as JSON.
 func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	c, err := homeConfig()
 	// Hand back a home that fails to load
@@ -257,12 +258,13 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	// Hand the hosts to a script that asked for JSON
+	now := time.Now()
+	refused := menu.Unlisted(c.Hosts, homeBlocked(now))
+	// Hand the hosts and the refused names to a script that asked for JSON
 	if asJSON {
-		return writeFirewallJSON(cmd, c)
+		return writeFirewallJSON(cmd, c, refused)
 	}
 	out := cmd.OutOrStdout()
-	now := time.Now()
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(menu.HostHeader, "\t"))
 	waiting, expired := false, false
@@ -289,8 +291,12 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	if err := writeBindings(out, c, store, now); err != nil {
 		return err
 	}
-	// Leave a line between the table and the notes below it
-	if waiting || expired {
+	// Write a row per refused name below the tables, where the firewall refused any
+	if err := writeBlocked(out, refused, now); err != nil {
+		return err
+	}
+	// Leave a line between the tables and the notes below them
+	if waiting || expired || len(refused) > 0 {
 		fmt.Fprintln(out)
 	}
 	// Point the waiting secrets at the command that gives them their value
@@ -300,6 +306,10 @@ func showFirewall(cmd *cobra.Command, asJSON bool) error {
 	// Point the expired hosts at the command that removes them
 	if expired {
 		fmt.Fprintln(out, "expired: past its end time, remove these with o3s firewall prune")
+	}
+	// Point the refused names at the command that allows them
+	if len(refused) > 0 {
+		fmt.Fprintln(out, "blocked: refused in the last 30 days, allow these with o3s firewall add <name>")
 	}
 	return nil
 }
@@ -378,8 +388,8 @@ func newFirewallPrune() *cobra.Command {
 	return cmd
 }
 
-// writeFirewallJSON writes the allowed hosts as one JSON document.
-func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
+// writeFirewallJSON writes the allowed hosts and the names the firewall refused as one JSON document.
+func writeFirewallJSON(cmd *cobra.Command, c config.Config, refused []blocked.Name) error {
 	type allowedRow struct {
 		Host     string           `json:"host"`
 		Ports    []int            `json:"ports"`
@@ -388,8 +398,9 @@ func writeFirewallJSON(cmd *cobra.Command, c config.Config) error {
 		NeededBy config.NeededBy  `json:"neededBy"`
 	}
 	doc := struct {
-		Allowed []allowedRow `json:"allowed"`
-	}{Allowed: []allowedRow{}}
+		Allowed []allowedRow   `json:"allowed"`
+		Blocked []blocked.Name `json:"blocked"`
+	}{Allowed: []allowedRow{}, Blocked: append([]blocked.Name{}, refused...)}
 	// Take every allowed host
 	for _, h := range c.Hosts {
 		doc.Allowed = append(doc.Allowed, allowedRow{Host: h.Name, Ports: h.Ports, Expires: h.Expires, Secrets: h.Secrets, NeededBy: h.NeededBy})
@@ -473,4 +484,31 @@ func allowed(h config.Host, now time.Time) string {
 		line += ", until " + config.ClosesAt(h.Expires, now)
 	}
 	return line
+}
+
+// homeBlocked are the names the firewall of the home a command works on refused, none outside a home.
+func homeBlocked(now time.Time) []blocked.Name {
+	r, err := currentHome()
+	// Name nothing outside a home
+	if err != nil {
+		return nil
+	}
+	return blockedNames(r, leftToMachine(r.Engine) != nil, now)
+}
+
+// writeBlocked writes a row per name the firewall refused, with how often and when it was last refused, after a line
+// that sets the table apart, and nothing where it refused none.
+func writeBlocked(out io.Writer, names []blocked.Name, now time.Time) error {
+	// Write nothing where the firewall refused no name
+	if len(names) == 0 {
+		return nil
+	}
+	fmt.Fprintln(out)
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, strings.Join(menu.BlockedHeader, "\t"))
+	// Write every refused name, the most recent first
+	for _, n := range names {
+		fmt.Fprintln(w, strings.Join(append([]string{n.Name}, menu.Plain(menu.BlockedRow(n, now))...), "\t"))
+	}
+	return w.Flush()
 }

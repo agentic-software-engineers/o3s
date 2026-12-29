@@ -1,0 +1,24 @@
+
+~/o3s
+home / firewall / Blocked / 1 marked / NEW_TOKEN
+
+What is the secret's value?
+Enter alone leaves it waiting, echo "$TOKEN" | o3s secret add NEW_TOKEN sets it
+later.
+
+❯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter confirm · esc back

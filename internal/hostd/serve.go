@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/audit"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/homeview"
 	"github.com/agentic-software-engineers/o3s/internal/host"
@@ -98,13 +99,25 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	if err != nil {
 		return err
 	}
+	refused, err := blocked.Open(p.Blocked(), time.Now)
+	// Note a record of refused names that fails to read, which starts anew
+	if err != nil {
+		o.Log.Error("blocked names unreadable", "err", err)
+	}
+	// Write the refused names that wait for their write once the service ends
+	defer func() {
+		// Note a record that fails to write in the log
+		if err := refused.Close(); err != nil {
+			o.Log.Error("blocked names unwritable", "err", err)
+		}
+	}()
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile, Grants: p.Grants()}
 	live := service.NewLive(files, o.Log)
-	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version})
+	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version, Refused: func(name string) { refused.Note(name, time.Now()) }})
 	queue := approval.New(approval.Options{Answered: rec.Approval})
 	keys := Keys{Bound: live.Keys, Agents: sshagent.NewAgents(os.Getenv("SSH_AUTH_SOCK")), Windows: sshagent.NewWindows(nil)}
 	signer := sshagent.New(ctx, sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})

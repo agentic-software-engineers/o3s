@@ -1,0 +1,24 @@
+
+~/o3s
+home / firewall / Blocked / 1 marked
+
+Allow blocked.example?
+The cage reaches the host on its next request.
+
+  Host     blocked.example
+  Ports    443
+  Closes   in 1 day
+  Secret   none
+
+❯ Allow    adds the host to the firewall
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · a allow · esc back
