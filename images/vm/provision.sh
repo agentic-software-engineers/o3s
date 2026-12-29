@@ -8,9 +8,9 @@
 #        carries in beside this script, with no service started. Lays the image's own files
 #        over the system, creates the VM's user the way cloud-init creates it at a first boot,
 #        installs the pinned container engine and Sysbox, the clock daemon and the vsock
-#        tool, keeps the stack's images as one archive for a home's first boot, installs o3s
-#        for the VM's user from the release files, enables the image's units and masks the
-#        waits for a network. Then moves the engine's, the runtime's and the home's data onto
+#        tool, leaves snapd out, keeps the stack's images as one archive for a home's first
+#        boot, installs o3s for the VM's user from the release files, enables the image's
+#        units and masks the waits for a network. Then moves the engine's, the runtime's and the home's data onto
 #        the data disk a home's VM attaches, with the stores of this build emptied.
 #
 # SEE ALSO
@@ -59,6 +59,9 @@ apt-get install -y -q chrony nftables socat
 # Leave the clock to the hypervisor's, with the image's step rule in place of the stock one
 sed -i 's/^\(server \|pool \|peer \|makestep \)/# &/' /etc/chrony/chrony.conf
 rm -f /etc/chrony/sources.d/*.sources
+
+# Leave snapd out, as the image runs no snaps, so a home's first boot does not wait on its seeding
+apt-get purge -y -q snapd
 
 # Keep the stack's images, which build.sh saved, as one archive with the names the stack runs them by, for the engine
 # on a home's data disk to load
