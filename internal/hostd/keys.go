@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -64,6 +65,10 @@ func handleKeys(mux *http.ServeMux, version string, k Keys) {
 	}
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(versionHeader, version)
+		// Take the agent the request names where it is a socket of the user, so the answer shows the keys it holds
+		if agent := r.URL.Query().Get(agentParam); agent != "" {
+			_ = k.Agents.Report(agent)
+		}
 		writeJSON(w, k.states(r.Context()))
 	})
 	mux.HandleFunc("POST /v1/keys/open", func(w http.ResponseWriter, r *http.Request) {
@@ -159,11 +164,20 @@ func (k Keys) open(o opening) (sshagent.Open, int, error) {
 	return sshagent.Open{Window: win, Until: until}, http.StatusOK, nil
 }
 
+// agentParam names the query parameter that carries the socket of the asking shell's agent.
+const agentParam = "agent"
+
 // KeyStates asks the process on the control socket for the keys the home binds, with whether an agent holds each and
-// the windows open for it.
-func KeyStates(ctx context.Context, path string) ([]KeyState, error) {
+// the windows open for it. The agent names the socket of the asking shell's agent, which the process takes before it
+// answers, so the answer holds the keys of that agent too.
+func KeyStates(ctx context.Context, path, agent string) ([]KeyState, error) {
+	route := "/v1/keys"
+	// Carry the asking shell's agent where it names one
+	if agent != "" {
+		route += "?" + url.Values{agentParam: {agent}}.Encode()
+	}
 	var out []KeyState
-	err := keysCall(ctx, path, http.MethodGet, "/v1/keys", nil, &out)
+	err := keysCall(ctx, path, http.MethodGet, route, nil, &out)
 	return out, err
 }
 

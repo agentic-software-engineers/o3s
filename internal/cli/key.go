@@ -18,6 +18,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/sshagent"
@@ -318,7 +319,7 @@ func homeKeys(ctx context.Context, c config.Config) []menu.BoundKey {
 		return out
 	}
 	withRecipients(out, r.Name)
-	states, err := hostd.KeyStates(ctx, hostd.Locate(r.Name, r.Path).Control())
+	states, err := hostd.KeyStates(ctx, hostd.Locate(r.Name, r.Path).Control(), shellAgent(r))
 	// Leave the states unknown while the host process stays silent
 	if err != nil {
 		return out
@@ -403,17 +404,31 @@ func showKeys(cmd *cobra.Command, asJSON bool) error {
 // reportAgent tells the home's host process of the agent the shell names, so the cage's signatures reach the user's
 // newest agent. It stays quiet where the shell names none or the host process is out of reach.
 func reportAgent(ctx context.Context) {
-	sock := os.Getenv("SSH_AUTH_SOCK")
 	// Leave the host process alone where the shell names no agent
-	if sock == "" {
+	if os.Getenv("SSH_AUTH_SOCK") == "" {
 		return
 	}
 	r, err := currentHome()
-	// Leave a home in its VM to the host, whose shells hold the user's agents
-	if err != nil || r.Guest {
+	// Leave the host process alone outside a home
+	if err != nil {
+		return
+	}
+	sock := shellAgent(r)
+	// Leave a home in its VM to the host
+	if sock == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, reportWait)
 	defer cancel()
 	_ = hostd.ReportAgent(ctx, hostd.Locate(r.Name, r.Path).Control(), sock)
+}
+
+// shellAgent is the socket of the shell's agent the home's host process takes, and empty where the shell names none or
+// the home lives in its VM, whose host holds the user's agents in its own shells.
+func shellAgent(r homes.Record) string {
+	// Leave a home in its VM to the host
+	if r.Guest {
+		return ""
+	}
+	return os.Getenv("SSH_AUTH_SOCK")
 }
