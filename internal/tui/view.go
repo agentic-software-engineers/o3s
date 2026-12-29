@@ -73,9 +73,14 @@ func (v view) answer(values ...string) (field, result, tea.Cmd) {
 	return v, result{outcome: answered, values: append([]string{t.Name}, values...)}, nil
 }
 
-// Update follows a key: the arrows move and switch tabs, / searches, Space marks, m or ctrl+arrows pick a row up, a
-// tab's own keys act, Enter picks or applies, Esc stops a search or steps back.
+// Update follows a key or a click: a click takes the row it lands on, the arrows move and switch tabs, / searches,
+// Space marks, m or ctrl+arrows pick a row up, a tab's own keys act, Enter picks or applies, Esc stops a search or
+// steps back.
 func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
+	// Take the row a click lands on, as Space marks it on a tab that takes marks and Enter picks it on any other
+	if click, isClick := msg.(clickMsg); isClick {
+		return v.click(click)
+	}
 	k, isKey := msg.(tea.KeyPressMsg)
 	// Keep the field as it is on anything but a key
 	if !isKey {
@@ -145,6 +150,31 @@ func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
 		l.move(k.String(), "", false)
 	}
 	return v, result{}, nil
+}
+
+// click takes the row a click lands on: it marks the row on a tab that takes marks and picks it on any other, and
+// leaves the view as it is where the user holds a row, searches, or the click misses every row.
+func (v view) click(c clickMsg) (field, result, tea.Cmd) {
+	v.lists = slices.Clone(v.lists)
+	t, l := v.current()
+	lines := v.above(c.width)
+	above := 0
+	// Count the lines of the search box above the rows
+	if len(lines) > 0 {
+		above = lipgloss.Height(strings.Join(lines, "\n"))
+	}
+	room := c.height - lipgloss.Height(strings.Join(lines, "\n"))
+	// Leave a held row, an open search and a click beside the rows to the keys
+	if l.before != nil || v.searching || !l.clicked(c.line-above, room) {
+		return v, result{}, nil
+	}
+	// Mark the row on a tab that takes marks
+	if t.Multi {
+		l.toggle()
+		return v, result{}, nil
+	}
+	o, _ := l.highlighted()
+	return v.answer(o.Value)
 }
 
 // movable reports whether the user may pick the row under the cursor up: on a tab that lets rows move, with another
