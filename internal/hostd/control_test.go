@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
@@ -200,15 +201,45 @@ func busy(t *testing.T, p hostd.Place, info hostd.Info, hold func()) {
 }
 
 // A shutdown waits for the answer of a process busy for longer than any question to it takes, for as long as the
-// caller waits.
+// caller waits. The control socket runs in memory inside a synctest bubble, so an hour passes on the bubble's clock
+// while the process stays busy, and any budget of the client's own would fire within it.
 func TestShutdownWaitsForABusyProcessAsLongAsTheCallerDoes(t *testing.T) {
-	p := aPlace(t)
-	busy(t, p, hostd.Info{Version: fixture.Version}, func() { time.Sleep(4 * time.Second) })
+	synctest.Test(t, func(t *testing.T) {
+		l := inMemory(t)
+		release := make(chan struct{})
+		ctx, stop := context.WithCancel(t.Context())
+		c := hostd.Controls{Stop: func() {
+			<-release
+			stop()
+		}}
+		served := make(chan struct{})
+		go func() {
+			defer close(served)
+			_ = hostd.ServeControl(ctx, l, hostd.Info{Version: fixture.Version}, c, slog.New(slog.DiscardHandler))
+		}()
+		answered := make(chan error, 1)
+		go func() { answered <- hostd.Shutdown(t.Context(), "control") }()
 
-	err := hostd.Shutdown(t.Context(), p.Control())
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		var early error
+		waited := true
+		// Note a shutdown that gave up while the process stayed busy
+		select {
+		case early = <-answered:
+			waited = false
+		default:
+		}
+		close(release)
+		// Take the answer the process gives once it is done, where the shutdown still waits for it
+		if waited {
+			early = <-answered
+		}
+		<-served
 
-	// Require the answer the busy process gives
-	if err != nil {
-		t.Errorf("Shutdown = %v, want nil", err)
-	}
+		// Require the shutdown waiting out the busy hour and taking the answer
+		if !waited || early != nil {
+			t.Errorf("Shutdown = %v, waited out the busy process %t, want nil after the wait", early, waited)
+		}
+	})
 }
