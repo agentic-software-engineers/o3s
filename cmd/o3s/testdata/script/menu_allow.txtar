@@ -19,6 +19,10 @@ keys 1
 screen 'Allow '${NEW_HOST@R}'\?'
 keys a
 screen '✓ done'
-keys esc esc esc
+keys esc
+screen '❯ \+ Allow a host'
+keys esc
+screen 'esc quit'
+keys esc
 ptywait
 grep '"name": "'${NEW_HOST@R}'"' o3s.json
