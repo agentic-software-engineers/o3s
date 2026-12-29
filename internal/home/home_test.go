@@ -205,9 +205,9 @@ func TestInitPullsEachImageOnlyWhenMissing(t *testing.T) {
 			t.Errorf("compose pulls with %q, want missing", strings.TrimSpace(policy))
 		}
 	}
-	// Require a policy on each of the stack's images, the cage's and each tool's
-	if policies != 3 {
-		t.Errorf("compose names %d pull policies, want 3", policies)
+	// Require a policy on each tool's image, the cage's own image built on its pin
+	if policies != 2 {
+		t.Errorf("compose names %d pull policies, want 2", policies)
 	}
 }
 

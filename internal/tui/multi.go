@@ -27,8 +27,18 @@ func newMulti(q menu.Question) multi {
 	return m
 }
 
-// Update follows a key: typing filters, Space marks, Enter hands back the marks, Esc clears the filter or steps back.
+// Update follows a key or a click: a click marks the option it lands on, typing filters, Space marks, Enter hands back
+// the marks, Esc clears the filter or steps back.
 func (m multi) Update(msg tea.Msg) (field, result, tea.Cmd) {
+	// Mark or unmark the option a click lands on, as Space does the highlighted one
+	if click, isClick := msg.(clickMsg); isClick {
+		above := len(m.above(click.width))
+		// Keep the marks where the click misses every option
+		if !m.clicked(click.line-above, click.height-above) {
+			return m, result{}, nil
+		}
+		msg = tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	}
 	k, isKey := msg.(tea.KeyPressMsg)
 	// Keep the field as it is on anything but a key
 	if !isKey {

@@ -339,6 +339,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.ended(msg)
 	case tea.KeyPressMsg:
 		return m.key(msg)
+	case tea.MouseClickMsg:
+		return m.click(msg)
 	}
 	// Pass anything else to the field that asks, such as its cursor
 	if m.state == asking {
@@ -1002,6 +1004,14 @@ func (l layout) overflows() bool {
 // question is the page of the question laid out: its heading, then the preview in the room it has, the summary and
 // the answers, which stay in view.
 func (m model) question(l layout) page {
+	p := m.field.Head()
+	p.content = append(m.aboveField(l), l.field)
+	return p
+}
+
+// aboveField draws the lines of the question laid out above its field: the part of the preview in view, the gap below
+// it, and the summary.
+func (m model) aboveField(l layout) []string {
 	lines := l.preview
 	// Show the part of a long preview the user paged to
 	if l.overflows() {
@@ -1014,11 +1024,23 @@ func (m model) question(l layout) page {
 		out = append(out, lines...)
 		out = append(out, "")
 	}
-	out = append(out, l.summary...)
-	out = append(out, l.field)
-	p := m.field.Head()
-	p.content = out
-	return p
+	return append(out, l.summary...)
+}
+
+// click hands a click or a tap of the first button on the field to the field, as the line of its view it lands on, and
+// follows what it does there as it follows a key.
+func (m model) click(c tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+	// Leave a click of another button, or one while no question asks, to the terminal's screen as it is
+	if c.Button != tea.MouseLeft || m.state != asking {
+		return m, nil
+	}
+	l := m.laidOut()
+	top := len(m.frame().top(m.field.Head())) + len(m.aboveField(l))
+	var r result
+	var cmd tea.Cmd
+	m.field, r, cmd = m.field.Update(clickMsg{line: c.Y - top, width: m.width, height: m.fieldRoom()})
+	m.field = m.field.Fit(m.width, m.fieldRoom())
+	return m.follow(r, cmd)
 }
 
 // step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and whether the
@@ -1176,9 +1198,11 @@ func (m model) stepsPage() page {
 	return p
 }
 
-// View draws the whole screen through the frame.
+// View draws the whole screen through the frame, and asks the terminal to report clicks and taps in the SGR form, so a
+// click or a tap takes the row it lands on. Terminals keep selecting text with Shift held, or Option on macOS.
 func (m model) View() tea.View {
 	v := tea.NewView(m.frame().draw(m.page()))
 	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
 	return v
 }

@@ -10,7 +10,6 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
-	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/update"
 )
@@ -81,18 +80,13 @@ func newUpdate() *cobra.Command {
 					return err
 				}
 			}
-			cli, ok := rebuild.CLI()
-			// Leave the rebuild to the user where the host lacks the devcontainer CLI
-			if !ok {
-				fmt.Fprintln(out, "Updated")
-				fmt.Fprintln(out, "Rebuild the cage to apply it")
-				return nil
+			r, err := currentHome()
+			// Hand back a home that stays unknown
+			if err != nil {
+				return err
 			}
-			fmt.Fprintln(out, "Updated, rebuilding the cage")
-			// Hand back a rebuild that fails, the home already updated
-			if err := rebuild.Run(cmd.Context(), cli, dir, out); err != nil {
-				return fmt.Errorf("updated the home, rebuild the cage to apply it: %w", err)
-			}
+			fmt.Fprintln(out, "Updated")
+			fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))
 			return nil
 		},
 	}

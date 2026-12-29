@@ -19,7 +19,7 @@ cmp o3s.json before.json
 exec o3s feature add $REGISTRY/features/go
 stdout '^'${REGISTRY@R}'/features/go:1$'
 ! stdout 'Restarted|!'
-stdout '^Rebuild the cage to install it$'
+stdout '^Rebuild the cage to install it with o3s cage rebuild$'
 ! exists docker.log
 
 # A feature the menu previewed already prints what it did without the preview, its warnings kept
@@ -54,7 +54,7 @@ $REGISTRY/features/tool:2
   + EXAMPLE_HOME=/home/ubuntu/features/$REGISTRY/features/tool
 Added $REGISTRY/features/tool
 The host process picks the change up when it starts
-Rebuild the cage to install it
+Rebuild the cage to install it with o3s cage rebuild
 -- want.jsonc --
 {
     // Additional software layered onto the o3s image

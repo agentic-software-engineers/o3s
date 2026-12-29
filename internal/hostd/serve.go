@@ -61,7 +61,7 @@ var pushTiming = homeview.Timing{Settle: 200 * time.Millisecond, Retry: time.Sec
 // service's decisions, and serves the cage its SSH agent, which relays to the user's agents the service manager names
 // and the user's shells report. The standard log's lines reach its logger as debug lines.
 func Serve(ctx context.Context, p Place, o ServeOptions) error {
-	lock, err := TryLock(p.Lock())
+	lock, err := TryLock(p.Lock(), os.Getpid())
 	// Turn away a second process for the home
 	if err != nil {
 		return err
@@ -69,7 +69,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer func() { _ = lock.Release() }()
 	log.SetFlags(0)
 	log.SetOutput(debugLines(o.Log))
-	made, err := host.CA(paths.Proxy())
+	made, err := host.CA(paths.Proxy(), paths.ProxyCert())
 	// Hand back a CA that fails to appear, which the proxy and the cage need before the first connection
 	if err != nil {
 		return err

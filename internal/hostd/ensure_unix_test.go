@@ -3,12 +3,15 @@
 package hostd_test
 
 import (
+	"context"
+	"log/slog"
 	"os/exec"
 	"testing"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
 
 // stubborn stands in for a host process that takes every shutdown and stays all the same, until the process it names
@@ -73,4 +76,58 @@ func TestEnsureEndsAProcessThatStaysAfterItsShutdown(t *testing.T) {
 	if err != nil || info.Version != fixture.Version {
 		t.Errorf("Ensure = %+v, %v, want version %s", info, err, fixture.Version)
 	}
+}
+
+// A process of another version that never answers its shutdown is ended once the wait for it to go runs out.
+func TestEnsureEndsAProcessThatNeverAnswersItsShutdown(t *testing.T) {
+	p := aPlace(t)
+	pid, ended := sleeper(t)
+	busy(t, p, hostd.Info{Version: fixture.NewerVersion, PID: pid}, func() { <-ended })
+	s := &supervisor{t: t, p: p, version: fixture.Version, start: true}
+	o := ensuring(s)
+	o.Gone = 200 * time.Millisecond
+
+	info, err := hostd.Ensure(t.Context(), p, o)
+
+	// Require the process behind the old pid ended and this version answering
+	select {
+	case <-ended:
+	default:
+		t.Error("the process that never answered its shutdown keeps running")
+	}
+	// Require this version answering
+	if err != nil || info.Version != fixture.Version {
+		t.Errorf("Ensure = %+v, %v, want version %s", info, err, fixture.Version)
+	}
+}
+
+// busy stands in for a host process that takes its time over a shutdown: it holds the place's home, serves the control
+// socket with the info, and answers a shutdown once the hold returns, stopping right after.
+func busy(t *testing.T, p hostd.Place, info hostd.Info, hold func()) {
+	t.Helper()
+	lock, err := hostd.TryLock(p.Lock(), info.PID)
+	// Stop when the home stays held
+	if err != nil {
+		t.Fatalf("Setup: TryLock = %v", err)
+	}
+	l, err := relay.Listen(p.Control())
+	// Stop when the control socket fails to listen
+	if err != nil {
+		t.Fatalf("Setup: Listen = %v", err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	c := hostd.Controls{Stop: func() {
+		hold()
+		stop()
+	}}
+	done := make(chan struct{})
+	go func() {
+		defer func() { _ = lock.Release() }()
+		defer close(done)
+		_ = hostd.ServeControl(ctx, l, info, c, slog.New(slog.DiscardHandler))
+	}()
+	t.Cleanup(func() {
+		stop()
+		<-done
+	})
 }

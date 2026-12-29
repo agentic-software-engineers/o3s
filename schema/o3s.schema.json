@@ -278,7 +278,31 @@
       "description": "One secret a host carries, with where the proxy places it and the rules it travels under. A request that carries the secret's marker and breaks a rule gets a 403 that names the rule and never leaves the proxy. A rule left out lets every request through.",
       "type": "object",
       "$ref": "#/$defs/bindingFields",
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "properties": {
+        "neededBy": {
+          "description": "Who needs the secret in each phase, whose proxy holds it there: the user or a feature by its id. A binding left without it is the user's for the run alone, so a build never carries a secret the run needs, and a feature's removal takes it off every binding it asked for.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "build": {
+              "description": "Who needs the secret while features build the cage's image.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "run": {
+              "description": "Who needs the secret while the cage runs.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
     },
     "bindingFields": {
       "description": "The fields every secret binding carries, wherever it is named: the secret, where the proxy places it, and the rules it travels under.",

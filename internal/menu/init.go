@@ -130,7 +130,7 @@ func initPlan(h Home, a Answers) []Command {
 		return nil
 	}
 	name, where := newHomeName(h, a), a.get("where")
-	made := Command{Args: []string{"init", "--yes", "--name", name, StepsFlag}, Progress: making(name, where, atBoot(a))}
+	made := Command{Args: []string{"init", "--yes", "--name", name, StepsFlag}, Progress: making(name, where, atBoot(a), h.IDE)}
 	// Make the home on this machine's kernel on the real terminal
 	if where == InProcess {
 		made = Command{Args: []string{"init", "--dangerously-skip-vm", "--name", name}, Terminal: true}
@@ -143,8 +143,9 @@ func initPlan(h Home, a Answers) []Command {
 }
 
 // making is the progress of a new home: its files, then the steps of its VM where it runs one here, and its start at
-// boot where the user chose it. A home whose VM runs here offers its cage next.
-func making(name, where string, boot bool) *Progress {
+// boot where the user chose it. A home whose VM runs here offers its cage next, in VS Code where it reaches the VM and
+// in a shell otherwise.
+func making(name, where string, boot, vscode bool) *Progress {
 	p := &Progress{
 		Title: "Creating the o3s home " + name,
 		Done:  "Created the o3s home " + name,
@@ -157,7 +158,11 @@ func making(name, where string, boot bool) *Progress {
 			Step{Key: StepHost, Name: "Start the host process"},
 			Step{Key: StepStack, Name: "Ready the stack"},
 		)
-		p.Next = &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", ide}}}
+		p.Next = &NextStep{Label: "o3s cage shell", Note: "opens a shell in the cage", Command: Command{Args: []string{"cage", shell}, Terminal: true}}
+		// Offer VS Code where it reaches the VM's cage from here
+		if vscode {
+			p.Next = &NextStep{Label: "o3s cage ide", Note: "opens it in the cage", Command: Command{Args: []string{"cage", ide}}}
+		}
 	}
 	// Start the home at boot as the last step where the user chose it, offering the administrator's step where it waits
 	if boot {

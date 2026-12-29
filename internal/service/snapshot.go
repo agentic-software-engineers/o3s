@@ -129,15 +129,19 @@ func (s *Snapshot) NameRule(p config.Phase, name string) (string, bool) {
 	return s.open(p, time.Now()).NameRule(p, name)
 }
 
-// Secrets hands back the secrets the phase's open entry the rule names binds, the entry that lets a host through, each
+// Secrets hands back the secrets the phase's open entry the rule names binds for that phase, the entry that lets a host through, each
 // with the sites it names, or the header while it leaves them empty, and with its rules and its end. A binding whose
 // end has come is handed over too, so the proxy turns its marker away and names the end.
 func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 	now := time.Now()
 	h, _ := s.open(p, now).Find(rule)
 	var out []proxy.Secret
-	// Hand over every binding the entry holds
+	// Hand over every binding the entry holds for the phase
 	for _, b := range h.Secrets {
+		// Leave out a binding for another phase, so each phase's proxy holds its own secrets alone
+		if !b.Serves(p) {
+			continue
+		}
 		o, signIn := s.signIn(b.Name)
 		// Leave out the binding of a sign-in that is off, so the host's other secrets go as before
 		if signIn && !o.Active() {

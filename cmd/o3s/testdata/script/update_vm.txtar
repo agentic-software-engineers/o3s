@@ -1,0 +1,40 @@
+# A finished home whose VM this system's own engine runs, its host process run under the systemctl fake as the user's
+# manager runs it, on a machine whose container engine and devcontainer CLI live in the VM alone
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
+home --engine $ENGINE o3s
+env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
+exec o3s init
+rm $WORK/.bin/docker
+rm $WORK/.bin/devcontainer
+
+# update stack writes the home's files on this machine and names the rebuild, which stays the user's
+cp $WORK/edited.yaml $FILES/.devcontainer/compose.yaml
+rm $WORK/vm.log
+cd $FILES
+exec o3s update stack --yes
+stdout '^  ~ compose\.yaml$'
+stdout '^Updated$'
+stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
+! cmp .devcontainer/compose.yaml $WORK/edited.yaml
+! exists $WORK/devcontainer.log
+
+# cage rebuild hands the VM the home's files and has the o3s the VM runs rebuild the cage there
+rm $WORK/vm.log
+exec o3s cage rebuild
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage rebuild$' $WORK/vm.log
+! exists $WORK/devcontainer.log
+
+# A stopped VM takes the update into the home's files, and its rebuild points at what starts it
+cp $WORK/edited.yaml .devcontainer/compose.yaml
+exec o3s cage stop
+exec o3s update stack --yes
+stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
+! cmp .devcontainer/compose.yaml $WORK/edited.yaml
+! exec o3s cage rebuild
+stderr 'the VM o3s is stopped, start it with o3s cage start'
+
+-- edited.yaml --
+services: {}
+-- run-units --

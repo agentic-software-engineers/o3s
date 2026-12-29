@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/broker"
@@ -415,51 +416,42 @@ func TestTheHelpersAreTheOnesABindingNames(t *testing.T) {
 	}
 }
 
-// eventually waits until a file holds what a test wants, and hands back what it last held.
-func eventually(t *testing.T, path, want string) string {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	var got []byte
-	// Read the file until it holds what the test wants or the time runs out
-	for time.Now().Before(deadline) {
-		got, _ = os.ReadFile(path)
-		// Hand back the file once it holds what the test wants
-		if string(got) == want {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	return string(got)
-}
-
 // The credentials folder follows the allowlist: npm's and pip's files are written at once and again once a binding
-// changes, so no binding waits for the cage's restart.
+// changes, so no binding waits for the cage's restart. Keep ticks on the bubble's clock, so the test reads the files
+// once Keep has written them and waits for its next tick.
 func TestKeepRewritesTheFilesOnceABindingChanges(t *testing.T) {
-	dir := t.TempDir()
-	var mu sync.Mutex
-	c := home(bound(fixture.Host, broker.Npm))
-	load := func() (broker.Broker, error) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		var mu sync.Mutex
+		c := home(bound(fixture.Host, broker.Npm))
+		load := func() (broker.Broker, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return broker.New(c, markers, fixture.Now), nil
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { broker.Keep(ctx, dir, time.Millisecond, load, func(error) {}); close(done) }()
+		synctest.Wait()
+		first, _ := os.ReadFile(filepath.Join(dir, broker.NpmrcFile))
 		mu.Lock()
-		defer mu.Unlock()
-		return broker.New(c, markers, fixture.Now), nil
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() { broker.Keep(ctx, dir, time.Millisecond, load, func(error) {}); close(done) }()
-	first := eventually(t, filepath.Join(dir, broker.NpmrcFile), "//"+fixture.Host+"/:_authToken="+fixture.SecretMarker+"\n")
-	mu.Lock()
-	c = home(bound(fixture.Host, broker.Pip))
-	mu.Unlock()
+		c = home(bound(fixture.Host, broker.Pip))
+		mu.Unlock()
 
-	npmrc := eventually(t, filepath.Join(dir, broker.NpmrcFile), "")
-	netrc := eventually(t, filepath.Join(dir, broker.NetrcFile), "machine "+fixture.Host+" login "+config.DefaultUsername+" password "+fixture.SecretMarker+"\n")
-	cancel()
-	<-done
+		time.Sleep(time.Millisecond)
+		synctest.Wait()
+		npmrc, _ := os.ReadFile(filepath.Join(dir, broker.NpmrcFile))
+		netrc, _ := os.ReadFile(filepath.Join(dir, broker.NetrcFile))
+		cancel()
+		<-done
 
-	// Require the first binding's file, then the changed binding's files
-	if !strings.Contains(first, fixture.Host) || npmrc != "" || !strings.Contains(netrc, fixture.Host) {
-		t.Errorf("npmrc first %q, then %q, netrc %q, want the files to follow the binding", first, npmrc, netrc)
-	}
+		wantFirst := "//" + fixture.Host + "/:_authToken=" + fixture.SecretMarker + "\n"
+		wantNetrc := "machine " + fixture.Host + " login " + config.DefaultUsername + " password " + fixture.SecretMarker + "\n"
+		// Require the first binding's file, then the changed binding's files
+		if string(first) != wantFirst || len(npmrc) != 0 || string(netrc) != wantNetrc {
+			t.Errorf("npmrc first %q, then %q, netrc %q, want the files to follow the binding", first, npmrc, netrc)
+		}
+	})
 }
 
 // The credentials folder keeps the files it last wrote while the allowlist fails to read, and reports why.

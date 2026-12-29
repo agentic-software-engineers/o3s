@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
@@ -81,6 +82,31 @@ func TestFooterShowsEveryKeyAtEveryWidth(t *testing.T) {
 
 // widestHint is the widest hint of the keys the footer tests show.
 const widestHint = "enter select"
+
+// The rows of hints the room counts are the lines the footer draws, at every width down to one narrower than a hint,
+// so the room is known without drawing the hints.
+func TestTheRoomCountsTheLinesTheFooterDraws(t *testing.T) {
+	bindings := []key.Binding{keyMove, keySwitch, keyPick, keySearch, keySelect, keyBack}
+
+	// Check every width from a single column to the usual screen
+	for width := 1; width <= usualWidth; width++ {
+		var want []string
+		// Write every row as the footer draws it, cut at the edge
+		for _, row := range hintRows(width, bindings) {
+			var hints []string
+			// Write every key of the row with its action
+			for _, b := range row {
+				hints = append(hints, b.Help().Key+" "+b.Help().Desc)
+			}
+			want = append(want, ansi.Truncate(strings.Join(hints, hintSeparator), width, "…"))
+		}
+
+		// Require the footer's lines to be the rows
+		if diff := cmp.Diff(want, strings.Split(stripped(footer(width, true, bindings)), "\n")); diff != "" {
+			t.Errorf("footer(%d) (-rows +drawn):\n%s", width, diff)
+		}
+	}
+}
 
 // A footer narrower than a hint cuts that hint alone at the edge, on a line of its own, and keeps every other key
 // whole.

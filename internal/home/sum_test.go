@@ -151,7 +151,7 @@ func TestStampWritesTheSumsItHandsBack(t *testing.T) {
 		t.Errorf("Stamp() = %q, %v, want the sums the home holds %q", got, err, data)
 	}
 	// Require every line in sha256sum's form
-	if !regexp.MustCompile(`^([0-9a-f]{64}  [a-z/.-]+\n)+$`).Match(data) {
+	if !regexp.MustCompile(`^([0-9a-f]{64}  [A-Za-z0-9/.-]+\n)+$`).Match(data) {
 		t.Errorf("%s =\n%s\nwant sha256sum's lines", home.SumFile, data)
 	}
 }

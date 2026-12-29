@@ -30,11 +30,17 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 
 // fakeDocker stands in for the container engine, so a script sees which containers and stacks run, how the cage last
 // ended, the stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
-// runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands.
+// runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It
+// keeps one context, whose endpoint $WORK/docker-context holds, and the engine behind it runs the cage of a VM while
+// $WORK/vm-cage-up stands.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
 case "$*" in
+  context\ inspect*) cat "$WORK/docker-context" 2>/dev/null || exit 1 ;;
+  context\ create*) echo "${*##*host=}" > "$WORK/docker-context" ;;
+  context\ rm*) rm -f "$WORK/docker-context" ;;
+  --context*ps*service=cage*) [ -f "$WORK/vm-cage-up" ] && echo o3s-cage-1 ;;
   ps*service=cage*status=exited*) [ -f "$WORK/cage-oom" ] && echo cage-id ;;
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
   inspect*io.o3s.stack.digest*) echo "$([ -f "$WORK/cage-up" ] && echo true || echo false) $(cat "$WORK/cage-digest" 2>/dev/null)" ;;

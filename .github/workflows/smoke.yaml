@@ -189,6 +189,40 @@ jobs:
           & "$env:LOCALAPPDATA\o3s\bin\o3s-$env:VERSION.exe" init --yes --steps
           exit $LASTEXITCODE
 
+      # move a stack file off what the release ships, so the update writes it again and rebuilds the cage in the VM
+      - name: Update the stack
+        shell: bash
+        run: |
+          cli="${HOME}/.local/bin/o3s-${VERSION}"
+          # Name the binary install.ps1 places on Windows
+          if [ "${RUNNER_OS}" = Windows ]; then
+            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
+          fi
+          echo '# moved' >> "${HOME}/.local/state/o3s/homes/o3s/o3s/.devcontainer/compose.yaml"
+          "${cli}" --home o3s update stack --yes
+
+      # add a feature whose download the proxy opens for a secret, so the rebuild after it has to trust the proxy's CA
+      - name: Add a feature that downloads through the proxy
+        shell: bash
+        run: |
+          cli="${HOME}/.local/bin/o3s-${VERSION}"
+          # Name the binary install.ps1 places on Windows
+          if [ "${RUNNER_OS}" = Windows ]; then
+            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
+          fi
+          "${cli}" --home o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/gh
+
+      # rebuild the cage in the VM, as a user asks for it, the feature's download through the proxy included
+      - name: Rebuild the cage
+        shell: bash
+        run: |
+          cli="${HOME}/.local/bin/o3s-${VERSION}"
+          # Name the binary install.ps1 places on Windows
+          if [ "${RUNNER_OS}" = Windows ]; then
+            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
+          fi
+          "${cli}" --home o3s cage rebuild
+
       # keep the home's logs of a failing run, whatever state its VM stands in
       - name: Collect the home's logs
         if: failure()
