@@ -68,9 +68,12 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 }
 
 // retire asks the process to stop and waits until it lets go of the home, which a new process takes next, and ends it
-// where it keeps the home past the wait.
+// where it keeps the home past the wait. The ask itself lasts no longer than the wait, so a process that never answers
+// is ended all the same.
 func retire(ctx context.Context, p Place, info Info, gone time.Duration) {
-	_ = Shutdown(ctx, p.Control())
+	ask, cancel := context.WithTimeout(ctx, gone)
+	_ = Shutdown(ask, p.Control())
+	cancel()
 	// Leave the process be once it lets go of the home within the wait
 	if released(ctx, p, gone) {
 		return
