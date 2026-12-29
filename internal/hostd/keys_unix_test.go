@@ -3,22 +3,36 @@
 package hostd_test
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"net"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/sshagent"
 )
 
 // aKeySocket serves the control socket with the fixture's key bound to its host and commit signing, and no agent.
 func aKeySocket(t *testing.T) hostd.Place {
 	t.Helper()
+	return aKeySocketFor(t, fixture.Fingerprint)
+}
+
+// aKeySocketFor serves the control socket with the key of the fingerprint bound to the fixture's host and commit
+// signing, and no agent.
+func aKeySocketFor(t *testing.T, fingerprint string) hostd.Place {
+	t.Helper()
 	p := aPlace(t)
-	bound := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
+	bound := []config.Key{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fingerprint, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}}}
 	k := &hostd.Keys{
 		Bound: func() []config.Key { return bound }, Agents: sshagent.NewAgents(""), Windows: sshagent.NewWindows(nil),
 		Now: time.Now,
@@ -78,10 +92,73 @@ func TestControlClosesAKeysWindows(t *testing.T) {
 func TestControlTurnsAwayAReportOfNoSocket(t *testing.T) {
 	p := aKeySocket(t)
 
-	err := hostd.ReportAgent(t.Context(), p.Control(), filepath.Join(t.TempDir(), "missing.sock"))
+	_, err := hostd.ReportAgent(t.Context(), p.Control(), filepath.Join(t.TempDir(), "missing.sock"))
 
 	// Require the report turned away
 	if err == nil {
 		t.Errorf("ReportAgent(missing) = nil, want it turned away")
+	}
+}
+
+// aShellAgent serves an SSH agent that holds a fresh key on a socket of the user, the way a shell's agent holds one,
+// and hands back its socket and the key's fingerprint.
+func aShellAgent(t *testing.T) (string, string) {
+	t.Helper()
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	// Stop when the key fails to make
+	if err != nil {
+		t.Fatalf("Setup: GenerateKey = %v", err)
+	}
+	ring := agent.NewKeyring()
+	// Stop when the agent turns the key away
+	if err := ring.Add(agent.AddedKey{PrivateKey: priv}); err != nil {
+		t.Fatalf("Setup: Add = %v", err)
+	}
+	sock := filepath.Join(sockettest.Dir(t), "agent.sock")
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "unix", sock)
+	// Stop when the socket fails to listen
+	if err != nil {
+		t.Fatalf("Setup: Listen = %v", err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		// Serve each connection until the socket closes
+		for {
+			c, err := l.Accept()
+			// End once the socket closes
+			if err != nil {
+				return
+			}
+			go func() {
+				_ = agent.ServeAgent(ring, c)
+				_ = c.Close()
+			}()
+		}
+	}()
+	key, err := ssh.NewPublicKey(pub)
+	// Stop when the public half fails to read
+	if err != nil {
+		t.Fatalf("Setup: NewPublicKey = %v", err)
+	}
+	return sock, ssh.FingerprintSHA256(key)
+}
+
+// A report of the shell's agent answers with the keys the home binds, the keys the agent holds held in that same
+// answer, and the host process keeps the agent for the requests after it.
+func TestAReportAnswersWithTheKeysOfTheAgentItNames(t *testing.T) {
+	sock, fingerprint := aShellAgent(t)
+	p := aKeySocketFor(t, fingerprint)
+
+	named, err := hostd.ReportAgent(t.Context(), p.Control(), sock)
+	later, laterErr := hostd.KeyStates(t.Context(), p.Control())
+
+	// Stop when either answer fails
+	if err != nil || laterErr != nil {
+		t.Fatalf("ReportAgent() = %v, KeyStates() = %v", err, laterErr)
+	}
+	// Require the key held in both answers
+	if len(named) != 1 || !named[0].Held || len(later) != 1 || !later[0].Held {
+		t.Errorf("ReportAgent() = %+v, KeyStates() = %+v, want %s held in both", named, later, fingerprint)
 	}
 }

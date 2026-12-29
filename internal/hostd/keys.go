@@ -106,7 +106,7 @@ func handleKeys(mux *http.ServeMux, version string, k Keys) {
 			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		writeJSON(w, k.states(r.Context()))
 	})
 }
 
@@ -182,10 +182,13 @@ func CloseWindows(ctx context.Context, path, fingerprint string) error {
 	return keysCall(ctx, path, http.MethodPost, "/v1/keys/close", body, nil)
 }
 
-// ReportAgent tells the process on the control socket of an agent of the user, at the path a shell names.
-func ReportAgent(ctx context.Context, path, agent string) error {
+// ReportAgent tells the process on the control socket of an agent of the user, at the path a shell names, and hands
+// back the key states the process answers with once it took the agent, so the keys the agent holds show as held.
+func ReportAgent(ctx context.Context, path, agent string) ([]KeyState, error) {
 	body, _ := json.Marshal(reportBody{Path: agent})
-	return keysCall(ctx, path, http.MethodPost, "/v1/agents", body, nil)
+	var out []KeyState
+	err := keysCall(ctx, path, http.MethodPost, "/v1/agents", body, &out)
+	return out, err
 }
 
 // keysCall sends a request to the control socket and reads its JSON answer into out, where it asks for one, handing
