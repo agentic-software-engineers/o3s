@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.9.2-rc.1](https://github.com/agentic-software-engineers/o3s/compare/v0.9.1...v0.9.2-rc.1) (2026-12-29)
+
+
+### Features
+
+* **cli:** publish the page's build gzipped within a size budget ([#1026](https://github.com/agentic-software-engineers/o3s/issues/1026)) ([@hansehart](https://github.com/hansehart)) ([9a7d7b5](https://github.com/agentic-software-engineers/o3s/commit/9a7d7b5af079fcbaf34a4d196dbe3d7bf090d939))
+* **cli:** select and open menu rows with a click or a tap ([#1041](https://github.com/agentic-software-engineers/o3s/issues/1041)) ([@hansehart](https://github.com/hansehart)) ([7efe588](https://github.com/agentic-software-engineers/o3s/commit/7efe588341ac881fd841a51fe4f7daf73f6d60d3))
+
+
+### Bug Fixes
+
+* **cage:** build the cage on a base that trusts the proxy CA ([#1036](https://github.com/agentic-software-engineers/o3s/issues/1036)) ([@hansehart](https://github.com/hansehart)) ([34049a7](https://github.com/agentic-software-engineers/o3s/commit/34049a76901b01034def04bc89accf33a60f8e0d))
+* **cli:** count the hints by width and walk each screen once ([#1075](https://github.com/agentic-software-engineers/o3s/issues/1075)) ([@hansehart](https://github.com/hansehart)) ([79df6d1](https://github.com/agentic-software-engineers/o3s/commit/79df6d1efa9867107817b702e6207201bfbee593))
+* **cli:** keep the page's temp files in a folder on its own fs ([#1040](https://github.com/agentic-software-engineers/o3s/issues/1040)) ([@hansehart](https://github.com/hansehart)) ([3a9d12c](https://github.com/agentic-software-engineers/o3s/commit/3a9d12c8b4db41fa9116a378e74df0ca9e93816f))
+* **cli:** let the caller bound a host process's shutdown ([#1070](https://github.com/agentic-software-engineers/o3s/issues/1070)) ([@hansehart](https://github.com/hansehart)) ([19ebda2](https://github.com/agentic-software-engineers/o3s/commit/19ebda2fa97239b23993514980887c25183eff24))
+* **cli:** open a VM home's cage from a remote VS Code window ([#1034](https://github.com/agentic-software-engineers/o3s/issues/1034)) ([@hansehart](https://github.com/hansehart)) ([78fbf3d](https://github.com/agentic-software-engineers/o3s/commit/78fbf3d5fab1275c4c229c0aff9c07d95e1968a9))
+* **cli:** press an Esc only as the last key of a call ([#1067](https://github.com/agentic-software-engineers/o3s/issues/1067)) ([@hansehart](https://github.com/hansehart)) ([9868ecc](https://github.com/agentic-software-engineers/o3s/commit/9868eccd8411ecd969b9656473f815f9718b9f28))
+* **cli:** show the keys of the asking shell's agent in one call ([#1058](https://github.com/agentic-software-engineers/o3s/issues/1058)) ([@hansehart](https://github.com/hansehart)) ([2861e54](https://github.com/agentic-software-engineers/o3s/commit/2861e542b4cf4ea874320b2e67c8b843d6dd24e8))
+* **proxy:** hand each phase's proxy only its own secrets ([#1056](https://github.com/agentic-software-engineers/o3s/issues/1056)) ([@hansehart](https://github.com/hansehart)) ([c1528e8](https://github.com/agentic-software-engineers/o3s/commit/c1528e80d579fa2772e50733c9c58dcf42e77409))
+* **vm:** count a VZ process as gone only once it is gone ([#1077](https://github.com/agentic-software-engineers/o3s/issues/1077)) ([@hansehart](https://github.com/hansehart)) ([69a6f2a](https://github.com/agentic-software-engineers/o3s/commit/69a6f2a18c402ce2f2b73e490e4f69ad977f765a))
+* **vm:** rebuild a VM home's cage where its stack runs ([#1027](https://github.com/agentic-software-engineers/o3s/issues/1027)) ([@hansehart](https://github.com/hansehart)) ([d820187](https://github.com/agentic-software-engineers/o3s/commit/d8201877bcb850c52b002901ae895d0b788c85a3))
+
 ## [0.9.1](https://github.com/agentic-software-engineers/o3s/compare/v0.9.0...v0.9.1) (2026-12-28)
 
 
