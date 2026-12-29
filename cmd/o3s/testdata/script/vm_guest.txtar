@@ -26,6 +26,7 @@ env O3S_HOST=
 exec o3s init
 ! stdout 'CA|host process|Wrote'
 grep '^O3S_SOCKETS=/run/o3s-cage$' .devcontainer/.env
+grep '^O3S_PROXY_CERT_DIR='$WORK'/.local/state/o3s/proxy$' .devcontainer/.env
 grep '^O3S_STACK=o3s$' .devcontainer/.env
 ! grep 'MARKER' .devcontainer/.env
 env O3S_HOST=skip

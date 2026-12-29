@@ -21,7 +21,7 @@ func aCA(t *testing.T) string {
 	t.Cleanup(func() { keyBits = old })
 	dir := filepath.Join(t.TempDir(), "o3s")
 	// Stop when the CA stays unmade
-	if _, err := CA(dir); err != nil {
+	if _, err := CA(dir, dir+"-cert"); err != nil {
 		t.Fatalf("CA() = %v", err)
 	}
 	return dir
@@ -120,7 +120,7 @@ func TestCAKeepsWhatItMade(t *testing.T) {
 	dir := aCA(t)
 	before, _ := os.ReadFile(CAFile(dir))
 
-	made, err := CA(dir)
+	made, err := CA(dir, dir+"-cert")
 
 	after, _ := os.ReadFile(CAFile(dir))
 	// Require the CA kept and reported as such
@@ -139,5 +139,26 @@ func TestCAFileHoldsTheKeyPairTLSLoads(t *testing.T) {
 	// Require the key pair to load
 	if err != nil {
 		t.Errorf("X509KeyPair(CAFile) = %v, want the CA's key pair", err)
+	}
+}
+
+// Every start hands the CA's cert to a folder of its own, beside nothing of the CA's key, and brings a stale copy there
+// back in line with the CA.
+func TestCASharesItsCertAlone(t *testing.T) {
+	dir := aCA(t)
+	shared := filepath.Join(t.TempDir(), "cert")
+	// Stop when the stale copy stays unwritten
+	if err := os.MkdirAll(shared, 0o750); err != nil || os.WriteFile(CertFile(shared), []byte("stale"), 0o600) != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	_, err := CA(dir, shared)
+
+	entries, _ := os.ReadDir(shared)
+	want, _ := os.ReadFile(CertFile(dir))
+	got, _ := os.ReadFile(CertFile(shared))
+	// Require the cert as the CA holds it, and alone in its folder
+	if err != nil || len(entries) != 1 || !bytes.Equal(want, got) {
+		t.Errorf("CA() = %v, folder holds %d entries, cert matches %v, want the CA's cert alone", err, len(entries), bytes.Equal(want, got))
 	}
 }

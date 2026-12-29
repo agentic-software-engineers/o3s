@@ -42,7 +42,7 @@ func composeOf(t *testing.T, dir string) string {
 
 // cageLine is the line a compose file names the cage image on.
 func cageLine(tag string) string {
-	return "image: " + release.CageImage + ":" + tag + "\n"
+	return "CAGE_IMAGE: " + release.CageImage + ":" + tag + "\n"
 }
 
 // A release pins the cage image at the version and digest the binary carries, apart from its own release, and a
@@ -186,5 +186,57 @@ func TestImageRefNamesEachImageAsTheStackDoes(t *testing.T) {
 				t.Errorf("ImageRef(%s) = %q, want %q", tt.image, got, tt.want)
 			}
 		})
+	}
+}
+
+// The cage builds on the cage image at its pin, the ref the release gives it, and names that image nowhere else.
+func TestInitBuildsTheCageOnItsPin(t *testing.T) {
+	aRelease(t, fixture.Version, nil)
+	aCage(t, fixture.CageVersion, fixture.CageDigest)
+
+	compose := composeOf(t, anInitializedHome(t))
+
+	// Require the pinned ref as the base the cage builds on
+	if want := "CAGE_IMAGE: " + home.ImageRef(release.CageImage) + "\n"; !strings.Contains(compose, want) {
+		t.Errorf("compose lacks %q:\n%s", want, compose)
+	}
+	// Report the cage image named as a service's image
+	if strings.Contains(compose, "image: "+release.CageImage) {
+		t.Errorf("compose names the cage image as a service's image:\n%s", compose)
+	}
+}
+
+// The cage's image trusts the proxy's CA before any feature builds on it: its Dockerfile takes the cert from the
+// folder that holds it alone, and compose hands that folder to the build.
+func TestInitTrustsTheProxyCABeforeTheFeatures(t *testing.T) {
+	dir := anInitializedHome(t)
+
+	dockerfile, err := os.ReadFile(filepath.Join(dir, ".devcontainer", "Dockerfile"))
+
+	// Stop when the Dockerfile stays unwritten
+	if err != nil {
+		t.Fatalf("ReadFile(Dockerfile) = %v", err)
+	}
+	var steps []string
+	// Take every instruction, past comments and blank lines
+	for line := range strings.Lines(string(dockerfile)) {
+		// Take a line that holds an instruction
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			steps = append(steps, line)
+		}
+	}
+	want := []string{
+		"ARG CAGE_IMAGE",
+		"FROM ${CAGE_IMAGE}",
+		"COPY --from=proxy ca.crt /usr/local/share/ca-certificates/o3s-proxy-ca.crt",
+		"RUN update-ca-certificates",
+	}
+	// Require the base, then the CA in its trust store, as the steps the features follow
+	if diff := cmp.Diff(want, steps); diff != "" {
+		t.Errorf("Dockerfile steps (-want +got):\n%s", diff)
+	}
+	// Require the folder of the cert alone as the build's proxy context
+	if compose := composeOf(t, dir); !strings.Contains(compose, "proxy: ${O3S_PROXY_CERT_DIR}\n") {
+		t.Errorf("compose lacks the proxy context of the cert's folder:\n%s", compose)
 	}
 }

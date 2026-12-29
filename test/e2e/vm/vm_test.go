@@ -28,6 +28,10 @@ import (
 // probeSecret is the name of the secret the suite binds to the registry the probe reaches.
 const probeSecret = "PROBE_TOKEN"
 
+// buildFeature is a feature whose install downloads its tool from github.com over TLS during the build, a host its
+// tool binds secrets to once the cage runs.
+const buildFeature = "ghcr.io/agentic-software-engineers/devcontainer-features/gh"
+
 // vscodeCommit is the VS Code release whose server the editor copies in, 1.150.0.
 const vscodeCommit = "c1c08d4bc39acf595a956a93846b9cd257d466af"
 
@@ -161,6 +165,25 @@ func TestTheHomesVM(t *testing.T) {
 
 	t.Run("keeps the cage's way out as every home does", func(t *testing.T) {
 		stacktest.TheNetworkCases(t, vmHome{dir: dir})
+	})
+
+	t.Run("builds a feature whose download host carries its run secrets", func(t *testing.T) {
+		// Stop when the feature fails to join the home
+		if out, err := stacktest.O3sIn(t, dir, "feature", "add", buildFeature); err != nil {
+			t.Fatalf("Setup: o3s feature add %s = %v\n%s", buildFeature, err, out)
+		}
+
+		out, err := stacktest.O3sIn(t, dir, "cage", "rebuild")
+		// Require the feature's TLS download through the proxy to trust the proxy's CA during the rebuild a user asks for
+		if err != nil {
+			t.Errorf("o3s cage rebuild with a feature that downloads through the proxy = %v\n%s\nwant the build to trust the proxy", err, out)
+		}
+		out, err = stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "sh", "-c", `cd "$HOME/o3s" && `+
+			`"$HOME/.local/share/o3s/devcontainers/bin/devcontainer" read-configuration --workspace-folder . --include-merged-configuration`)
+		// Require the merged config read through the base the build arg names, with the user the cage runs as
+		if err != nil || !regexp.MustCompile(`"mergedConfiguration":\{.*"remoteUser":"ubuntu"`).MatchString(out) {
+			t.Errorf("devcontainer read-configuration --include-merged-configuration = %v\n%s\nwant the merged config with remoteUser ubuntu", err, out)
+		}
 	})
 
 	t.Run("opens in VS Code over an SSH entry that reaches the VM", func(t *testing.T) {

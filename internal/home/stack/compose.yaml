@@ -25,9 +25,15 @@ name: ${O3S_STACK:-o3s}
 services:
   # The dev container the work happens in, reaching the internet through the host's o3s process alone.
   cage:
-    image: ghcr.io/agentic-software-engineers/o3s-cage:latest
-    # Each release pins its own tag, so pull the cage image when absent
-    pull_policy: missing
+    # The cage image with the proxy's CA in its trust store, so every feature layered on it trusts the proxy as it builds
+    build:
+      context: .
+      args:
+        # Each release pins its own cage image
+        CAGE_IMAGE: ghcr.io/agentic-software-engineers/o3s-cage:latest
+      # The folder that holds the proxy's CA cert alone, apart from the CA's key
+      additional_contexts:
+        proxy: ${O3S_PROXY_CERT_DIR}
     # The values o3s init writes, the variables that point every tool at the proxy, the variables that hand every tool
     # o3s's credential helpers, and the variables that point every tool at the CA bundle, which holds the proxy's CA
     env_file:

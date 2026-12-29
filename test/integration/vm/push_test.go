@@ -32,7 +32,7 @@ func aHostHome(t *testing.T) (string, string) {
 	dir, proxy := t.TempDir(), t.TempDir()
 	_, initErr := home.Init(dir)
 	listErr := os.WriteFile(filepath.Join(dir, secrets.FilledFile), []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"), 0o600)
-	_, caErr := host.CA(proxy)
+	_, caErr := host.CA(proxy, proxy+"-cert")
 	// Stop when the home, its list or the CA fail to appear
 	if err := errors.Join(initErr, listErr, caErr); err != nil {
 		t.Fatalf("Setup: %v", err)
