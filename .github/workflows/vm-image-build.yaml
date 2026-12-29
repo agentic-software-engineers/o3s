@@ -193,3 +193,8 @@ jobs:
         env:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
+
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+
