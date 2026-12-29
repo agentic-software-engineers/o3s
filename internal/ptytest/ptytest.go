@@ -50,7 +50,9 @@ type Session struct {
 	term *cvt.Emulator
 	done chan struct{}
 	err  error
-	mu   sync.Mutex
+	// escaped marks an Esc pressed last, which the next key waits behind until a wait for the screen followed it.
+	escaped bool
+	mu      sync.Mutex
 }
 
 // Start runs the command in a pseudo-terminal of the size given, in the folder and with the environment given, with a
@@ -98,14 +100,24 @@ func (s *Session) Render() string {
 	return s.term.Render()
 }
 
-// Press presses keys one after another: a key by its name in Keys, any other word typed as it reads, with a moment
-// between them as a user's hands leave. An Esc comes last, since the program reads it as a key of its own only once
-// its escape wait runs out, and an Esc that meets the next key reads as one key with it, so the caller waits for the
-// screen the Esc leads to before it presses more.
+// Press presses keys one after another: a key by its name in Keys, any other word typed as it reads. An Esc comes
+// last, and the next key waits until a wait for the screen followed it, since the program reads a lone Esc as a key of
+// its own only once its escape wait runs out, and an Esc that meets the next key in one read reads as one key with it.
 func (s *Session) Press(keys ...string) error {
 	// Turn away an Esc that another key follows
 	if i := slices.Index(keys, "esc"); i >= 0 && i < len(keys)-1 {
 		return fmt.Errorf("keys %q press esc before %q, wait for the screen esc leads to first", keys, keys[i+1])
+	}
+	// Leave the terminal be where no key is pressed
+	if len(keys) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	escaped := s.escaped
+	s.mu.Unlock()
+	// Turn away keys that would meet the Esc an earlier call pressed last
+	if escaped {
+		return fmt.Errorf("keys %q follow an esc, wait for the screen esc leads to first", keys)
 	}
 	// Press every key in turn
 	for _, k := range keys {
@@ -118,8 +130,10 @@ func (s *Session) Press(keys ...string) error {
 		if _, err := io.WriteString(s.pty, seq); err != nil {
 			return err
 		}
-		time.Sleep(50 * time.Millisecond)
 	}
+	s.mu.Lock()
+	s.escaped = keys[len(keys)-1] == "esc"
+	s.mu.Unlock()
 	return nil
 }
 
@@ -131,9 +145,21 @@ func (s *Session) Resize(cols, rows int) error {
 	return pty.Setsize(s.pty, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)}) //nolint:gosec // the sizes come from the test
 }
 
-// Until checks a condition on the screen again and again until it holds, and reports whether it did within Wait.
+// Until checks a condition on the screen again and again until it holds, and reports whether it did within Wait. A
+// screen that holds takes keys again after an Esc.
 func (s *Session) Until(holds func(screen string) bool) bool {
-	return Within(func() bool { return holds(s.Screen()) })
+	return s.follow(Within(func() bool { return holds(s.Screen()) }))
+}
+
+// follow takes keys again after an Esc where a wait for the screen held, and hands back whether it held.
+func (s *Session) follow(held bool) bool {
+	// Take keys again once the screen followed an Esc
+	if held {
+		s.mu.Lock()
+		s.escaped = false
+		s.mu.Unlock()
+	}
+	return held
 }
 
 // Left reports whether the program left within Wait, and the error it left with.
@@ -223,10 +249,11 @@ func (s *Session) Lit() []string {
 // settled is how long the screen stays the same before a test reads it as drawn.
 const settled = 150 * time.Millisecond
 
-// Settle waits until the screen stays the same for a moment, and reports whether it did within Wait.
+// Settle waits until the screen stays the same for a moment, and reports whether it did within Wait. A screen that
+// settles takes keys again after an Esc.
 func (s *Session) Settle() bool {
 	last, since := s.Screen(), time.Now()
-	return Within(func() bool {
+	return s.follow(Within(func() bool {
 		now := s.Screen()
 		// Start the moment over where the screen changed
 		if now != last {
@@ -234,5 +261,5 @@ func (s *Session) Settle() bool {
 			return false
 		}
 		return time.Since(since) >= settled
-	})
+	}))
 }
