@@ -62,3 +62,46 @@ func TestPressTakesAnEscLast(t *testing.T) {
 		t.Errorf("Press(down, esc) = %v, want nil", err)
 	}
 }
+
+// Press turns away a key right after an Esc of an earlier call, since the two meet in the program's read.
+func TestPressTurnsAwayAKeyRightAfterAnEsc(t *testing.T) {
+	s, err := ptytest.Start(t.TempDir(), nil, 8, 2, "sh", "-c", "sleep 30")
+	// Stop where the program fails to start
+	if err != nil {
+		t.Fatalf("Start() = %v", err)
+	}
+	t.Cleanup(s.Stop)
+	// Stop where the Esc itself is turned away
+	if err := s.Press("esc"); err != nil {
+		t.Fatalf("Setup: Press(esc) = %v", err)
+	}
+
+	err = s.Press("down")
+
+	// Report a key pressed before the screen followed the Esc
+	if err == nil {
+		t.Errorf("Press(down) after Press(esc) = nil, want an error")
+	}
+}
+
+// Press takes the next key once a wait for the screen followed an Esc.
+func TestPressTakesAKeyOnceTheScreenFollowsAnEsc(t *testing.T) {
+	s, err := ptytest.Start(t.TempDir(), nil, 8, 2, "sh", "-c", "sleep 30")
+	// Stop where the program fails to start
+	if err != nil {
+		t.Fatalf("Start() = %v", err)
+	}
+	t.Cleanup(s.Stop)
+	// Stop where the Esc itself is turned away
+	if err := s.Press("esc"); err != nil {
+		t.Fatalf("Setup: Press(esc) = %v", err)
+	}
+	s.Until(func(string) bool { return true })
+
+	err = s.Press("down")
+
+	// Report a key turned away after the screen followed the Esc
+	if err != nil {
+		t.Errorf("Press(down) after the screen followed Press(esc) = %v, want nil", err)
+	}
+}
