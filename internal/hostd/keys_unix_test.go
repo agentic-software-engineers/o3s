@@ -48,7 +48,7 @@ func TestControlOpensAWindowAheadOfTime(t *testing.T) {
 	win := approval.Window{Key: fixture.Fingerprint, Namespace: fixture.Namespace}
 
 	open, err := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, time.Hour)
-	states, listErr := hostd.KeyStates(t.Context(), p.Control(), "")
+	states, listErr := hostd.KeyStates(t.Context(), p.Control())
 
 	// Stop when either answer fails
 	if err != nil || listErr != nil {
@@ -66,7 +66,7 @@ func TestControlTurnsAwayAWindowOutsideTheBinding(t *testing.T) {
 
 	_, unknown := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.OtherFingerprint, Namespace: fixture.Namespace}, time.Hour)
 	_, outside := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Key, Destination: fixture.OtherSSHHost}, time.Hour)
-	states, _ := hostd.KeyStates(t.Context(), p.Control(), "")
+	states, _ := hostd.KeyStates(t.Context(), p.Control())
 
 	// Require both turned away and no window open
 	if unknown == nil || outside == nil || len(states) != 1 || len(states[0].Windows) != 0 {
@@ -80,7 +80,7 @@ func TestControlClosesAKeysWindows(t *testing.T) {
 	_, openErr := hostd.OpenWindow(t.Context(), p.Control(), approval.Window{Key: fixture.Key, Namespace: fixture.Namespace}, time.Hour)
 
 	err := hostd.CloseWindows(t.Context(), p.Control(), fixture.Fingerprint)
-	states, _ := hostd.KeyStates(t.Context(), p.Control(), "")
+	states, _ := hostd.KeyStates(t.Context(), p.Control())
 
 	// Require the window gone
 	if openErr != nil || err != nil || len(states) != 1 || len(states[0].Windows) != 0 {
@@ -92,7 +92,7 @@ func TestControlClosesAKeysWindows(t *testing.T) {
 func TestControlTurnsAwayAReportOfNoSocket(t *testing.T) {
 	p := aKeySocket(t)
 
-	err := hostd.ReportAgent(t.Context(), p.Control(), filepath.Join(t.TempDir(), "missing.sock"))
+	_, err := hostd.ReportAgent(t.Context(), p.Control(), filepath.Join(t.TempDir(), "missing.sock"))
 
 	// Require the report turned away
 	if err == nil {
@@ -144,21 +144,21 @@ func aShellAgent(t *testing.T) (string, string) {
 	return sock, ssh.FingerprintSHA256(key)
 }
 
-// A key-state request that names the shell's agent shows the keys the agent holds as held in that same answer, and
-// the host process keeps the agent for the requests after it.
-func TestControlShowsTheKeysOfTheAgentTheRequestNames(t *testing.T) {
+// A report of the shell's agent answers with the keys the home binds, the keys the agent holds held in that same
+// answer, and the host process keeps the agent for the requests after it.
+func TestAReportAnswersWithTheKeysOfTheAgentItNames(t *testing.T) {
 	sock, fingerprint := aShellAgent(t)
 	p := aKeySocketFor(t, fingerprint)
 
-	named, err := hostd.KeyStates(t.Context(), p.Control(), sock)
-	later, laterErr := hostd.KeyStates(t.Context(), p.Control(), "")
+	named, err := hostd.ReportAgent(t.Context(), p.Control(), sock)
+	later, laterErr := hostd.KeyStates(t.Context(), p.Control())
 
 	// Stop when either answer fails
 	if err != nil || laterErr != nil {
-		t.Fatalf("KeyStates(agent) = %v, KeyStates() = %v", err, laterErr)
+		t.Fatalf("ReportAgent() = %v, KeyStates() = %v", err, laterErr)
 	}
 	// Require the key held in both answers
 	if len(named) != 1 || !named[0].Held || len(later) != 1 || !later[0].Held {
-		t.Errorf("KeyStates(agent) = %+v, KeyStates() = %+v, want %s held in both", named, later, fingerprint)
+		t.Errorf("ReportAgent() = %+v, KeyStates() = %+v, want %s held in both", named, later, fingerprint)
 	}
 }
