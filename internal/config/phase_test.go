@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -305,9 +306,10 @@ func TestReleaseNarrowsABindingAFeatureWidened(t *testing.T) {
 	c.Release(tool)
 
 	got := [2][]string{c.BoundSecrets(config.Build), c.BoundSecrets(config.Run)}
+	i := slices.IndexFunc(c.Hosts, func(h config.Host) bool { return h.Name == fixture.Host })
 	// Require the secret in the run alone, with the host still open for the build
-	if diff := cmp.Diff([2][]string{nil, {fixture.Secret}}, got); diff != "" || !c.Hosts[0].Needed(config.Build) {
-		t.Errorf("BoundSecrets(build, run) (-want +got):\n%s\nhost %+v", diff, c.Hosts[0])
+	if diff := cmp.Diff([2][]string{nil, {fixture.Secret}}, got); diff != "" || i < 0 || !c.Hosts[i].Needed(config.Build) {
+		t.Errorf("BoundSecrets(build, run) (-want +got):\n%s\nhosts %+v", diff, c.Hosts)
 	}
 }
 
@@ -322,8 +324,9 @@ func TestReleaseDropsABindingOnlyTheFeatureAskedFor(t *testing.T) {
 
 	dropped := c.Release(tool)
 
+	i := slices.IndexFunc(c.Hosts, func(h config.Host) bool { return h.Name == fixture.Host })
 	// Require the host kept without the feature's binding
-	if len(c.Hosts) != 1 || len(dropped) != 0 || len(c.Hosts[0].Secrets) != 0 {
-		t.Errorf("Release() dropped %v, hosts %+v, want the host kept without a binding", dropped, c.Hosts)
+	if i < 0 || len(dropped) != 0 || len(c.Hosts[i].Secrets) != 0 {
+		t.Errorf("Release() dropped %v, hosts %+v, want %s kept without a binding", dropped, c.Hosts, fixture.Host)
 	}
 }
