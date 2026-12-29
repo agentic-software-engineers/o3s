@@ -224,11 +224,42 @@ func (VZ) Status(_ context.Context, name string) (string, error) {
 	return StatusRunning, nil
 }
 
+// procArgs reads the command line a process runs.
+var procArgs = func(pid int) ([]byte, error) { return unix.SysctlRaw("kern.procargs2", pid) }
+
+// signal sends a signal to the VM's process.
+var signal = unix.Kill
+
 // running reports whether a process is the one that runs the VM in a folder, known by the command and folder its
-// command line names, so a process that took the number of one that is gone reads as gone.
+// command line names, so a process that took the number of one that is gone reads as gone. Where the look at the
+// command line fails, the process counts as the VM while this user may signal it and the VM's disks are held, as the
+// framework holds them while the VM runs: a VM keeps its record and its stop through a look the system turned away,
+// and a process of another user, which this user's VM never is, or one that took the number of a VM whose disks are
+// free reads as gone and is never signaled.
 func running(pid int, dir string) bool {
-	args, err := unix.SysctlRaw("kern.procargs2", pid)
-	return err == nil && bytes.Contains(args, []byte("\x00"+runCommand+"\x00"+dir+"\x00"))
+	// Read a number that names no single process as gone
+	if pid <= 0 {
+		return false
+	}
+	args, err := procArgs(pid)
+	// Know the process by its command line where the look reads it
+	if err == nil {
+		return bytes.Contains(args, []byte("\x00"+runCommand+"\x00"+dir+"\x00"))
+	}
+	return unix.Kill(pid, 0) == nil && disksHeld(dir)
+}
+
+// disksHeld reports whether a process holds the lock on any of the VM's writable disks, a disk that fails to open
+// counting as free, so a VM whose disks stay unknown is never taken for a process that runs.
+func disksHeld(dir string) bool {
+	// Look at every disk the VM writes to
+	for _, d := range newVZSpec(dir, Machine{}).Disks {
+		// Count a writable disk another process locks as held
+		if free, err := diskFree(d.Path); !d.ReadOnly && err == nil && !free {
+			return true
+		}
+	}
+	return false
 }
 
 // Stop asks the VM's process to power the guest off, which stops the VM through the framework at the grace's end, and
@@ -243,8 +274,8 @@ func (z VZ) Stop(ctx context.Context, name string) error {
 	}
 	// Hand back a process that outlasts every step
 	if err := end(ctx, pid, dir, []step{
-		{func() { _ = unix.Kill(pid, unix.SIGTERM) }, orDefault(z.grace, defaultGrace) + orDefault(z.settle, defaultSettle)},
-		{func() { _ = unix.Kill(pid, unix.SIGKILL) }, orDefault(z.settle, defaultSettle)},
+		{func() { _ = signal(pid, unix.SIGTERM) }, orDefault(z.grace, defaultGrace) + orDefault(z.settle, defaultSettle)},
+		{func() { _ = signal(pid, unix.SIGKILL) }, orDefault(z.settle, defaultSettle)},
 	}); err != nil {
 		return err
 	}
