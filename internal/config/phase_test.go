@@ -330,3 +330,38 @@ func TestReleaseDropsABindingOnlyTheFeatureAskedFor(t *testing.T) {
 		t.Errorf("Release() dropped %v, hosts %+v, want %s kept without a binding", dropped, c.Hosts, fixture.Host)
 	}
 }
+
+// Two hosts alike in value are the same, whatever order their reasons come in and whether a binding names the user's
+// run or leaves it to the default.
+func TestHostsAlikeInValueAreTheSame(t *testing.T) {
+	feature := fixture.Store + "/" + fixture.Feature
+	a := config.Host{
+		Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{feature, "user"}, Run: []string{"user"}},
+		Secrets: []config.Binding{{Name: fixture.Secret}, {Name: fixture.Secret + "_B", NeededBy: &config.NeededBy{Build: []string{feature, "user"}}}},
+	}
+	b := config.Host{
+		Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{"user", feature}, Run: []string{"user"}},
+		Secrets: []config.Binding{{Name: fixture.Secret, NeededBy: &config.NeededBy{Run: []string{"user"}}}, {Name: fixture.Secret + "_B", NeededBy: &config.NeededBy{Build: []string{"user", feature}}}},
+	}
+
+	same := a.Same(b)
+
+	// Require the two hosts the same
+	if !same {
+		t.Errorf("Same(%+v, %+v) = false, want true", a, b)
+	}
+}
+
+// Two hosts whose bindings differ in who needs them are not the same.
+func TestHostsWhoseBindingsServeOtherPhasesDiffer(t *testing.T) {
+	a := config.Host{Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}, Secrets: []config.Binding{{Name: fixture.Secret}}}
+	b := a
+	b.Secrets = []config.Binding{{Name: fixture.Secret, NeededBy: &config.NeededBy{Build: []string{"user"}}}}
+
+	same := a.Same(b)
+
+	// Require the two hosts told apart
+	if same {
+		t.Errorf("Same(%+v, %+v) = true, want false", a, b)
+	}
+}
