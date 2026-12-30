@@ -13,11 +13,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -475,7 +478,8 @@ func runOrder(u *user, f found, fl fault, order []int) {
 }
 
 // walkMenu walks every path of the home's menu in the user's terminal at the setup's size, up to the answer that
-// would change the home, and notes every rule a screen breaks, a row out of sight among them.
+// would change the home, and notes every rule a screen breaks, a row out of sight among them. The paths leave the home
+// as it is, so as many of them as the machine has processors run at once, each in a terminal of its own.
 func walkMenu(u *user, f found) {
 	t := u.t
 	// Raise the cage the orders may have left stopped
@@ -496,46 +500,75 @@ func walkMenu(u *user, f found) {
 			t.Errorf("walk.Save() = %v", err)
 		}
 	})
-	// Walk every path
-	for _, p := range paths {
+	name, args := u.command(true)
+	open := func() (*ptytest.Session, error) {
+		return ptytest.Start(u.home, u.env(), u.setup.Cols, u.setup.Rows, name, args...)
+	}
+	finds := make([]found, len(paths))
+	var g errgroup.Group
+	g.SetLimit(runtime.NumCPU())
+	// Walk every path, each named in the record in the menu's order
+	for i, p := range paths {
 		steps := make([]usagetest.Step, len(p.Answers))
 		// Name every answer by its question and as the trail shows it
 		for j, a := range p.Answers {
 			steps[j] = usagetest.Step{Question: p.Asked[j].Key, Answer: menutest.Label(p.Asked[j], a.Values)}
 		}
-		i := walk.Path(steps, menutest.End(p))
-		where := "menu " + strings.Split(menutest.Line(p), " → ")[0]
-		name, args := u.command(true)
-		s, err := ptytest.Start(u.home, u.env(), u.setup.Cols, u.setup.Rows, name, args...)
-		// Stop where o3s fails to start
-		if err != nil {
-			t.Fatalf("ptytest.Start() = %v", err)
-		}
-		// Stop where o3s fails to draw the path's first question in the user's terminal, whichever top the size draws
-		if !s.Until(func(screen string) bool { return strings.Contains(screen, p.Asked[0].Title) }) {
-			t.Fatalf("o3s drew no menu within %v, on:\n%s", ptytest.Wait(), s.Screen())
-		}
-		s.Settle()
-		keep := func(step int) {
-			// Stop where a screen stays unkept
-			if err := walk.Keep(i, step, s.Render()); err != nil {
-				t.Fatalf("walk.Keep() = %v", err)
-			}
-		}
-		step := 0
-		// Answer every question up to the last, checking and keeping every screen
-		for j, a := range p.Answers[:max(len(p.Answers)-1, 0)] {
-			f.note(t, where, s.Screen(), screentest.Breaks(strings.Split(s.Screen(), "\n"), u.setup.Cols, u.setup.Rows)...)
-			keep(step)
-			step++
-			// Note a path whose rows sit out of a user's reach
-			if err := usagetest.Answer(s, p.Asked[j], a.Values); err != nil {
-				f.note(t, where, s.Screen(), "row out of sight")
-				break
-			}
-		}
-		f.note(t, where, s.Screen(), screentest.Breaks(strings.Split(s.Screen(), "\n"), u.setup.Cols, u.setup.Rows)...)
-		keep(step)
-		s.Stop()
+		walk.Path(steps, menutest.End(p))
+		finds[i] = found{}
 	}
+	// Start the paths once the record names them all
+	for i, p := range paths {
+		keep := func(step int, screen string) error { return walk.Keep(i, step, screen) }
+		g.Go(func() error { return walkPath(t, u.setup, open, p, finds[i], keep) })
+	}
+	// Stop where a path fails to walk
+	if err := g.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	// Gather the breaks of every path
+	for _, found := range finds {
+		maps.Copy(f, found)
+	}
+}
+
+// walkPath walks one path of the menu in a terminal of its own, keeps the screen before each answer, and notes every
+// rule a screen breaks.
+func walkPath(t *testing.T, setup usagetest.Setup, open func() (*ptytest.Session, error), p menutest.Path, f found, keep func(step int, screen string) error) error {
+	t.Helper()
+	where := "menu " + strings.Split(menutest.Line(p), " → ")[0]
+	s, err := open()
+	// Stop where o3s fails to start
+	if err != nil {
+		return fmt.Errorf("ptytest.Start() = %w", err)
+	}
+	defer s.Stop()
+	// Stop where o3s fails to draw the path's first question in the user's terminal, whichever top the size draws
+	if !s.Until(func(screen string) bool { return strings.Contains(screen, p.Asked[0].Title) }) {
+		return fmt.Errorf("o3s drew no menu within %v, on:\n%s", ptytest.Wait(), s.Screen())
+	}
+	s.Settle()
+	look := func(step int) error {
+		f.note(t, where, s.Screen(), screentest.Breaks(strings.Split(s.Screen(), "\n"), setup.Cols, setup.Rows)...)
+		// Hand back a screen that stays unkept
+		if err := keep(step, s.Render()); err != nil {
+			return fmt.Errorf("walk.Keep() = %w", err)
+		}
+		return nil
+	}
+	step := 0
+	// Answer every question up to the last, checking and keeping every screen
+	for j, a := range p.Answers[:max(len(p.Answers)-1, 0)] {
+		// Stop where a screen stays unkept
+		if err := look(step); err != nil {
+			return err
+		}
+		step++
+		// Note a path whose rows sit out of a user's reach
+		if err := usagetest.Answer(s, p.Asked[j], a.Values); err != nil {
+			f.note(t, where, s.Screen(), "row out of sight")
+			break
+		}
+	}
+	return look(step)
 }
