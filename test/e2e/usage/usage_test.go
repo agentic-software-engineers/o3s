@@ -490,7 +490,7 @@ func walkMenu(u *user, f found) {
 	}
 	t.Chdir(u.home)
 	h := cli.MenuHome(t.Context())
-	paths, err := menutest.Walk(h)
+	paths, err := menutest.Walk(menutest.Unloaded(h))
 	// Stop where the menu fails to walk
 	if err != nil {
 		t.Fatalf("menutest.Walk() = %v", err)
@@ -512,6 +512,12 @@ func walkMenu(u *user, f found) {
 	g.SetLimit(runtime.NumCPU())
 	// Walk every path, each named in the record in the menu's order
 	for i, p := range paths {
+		p, err := p.Loaded(h)
+		// Stop where the menu asks something else once the stores answered
+		if err != nil {
+			t.Fatalf("Loaded() = %v", err)
+		}
+		paths[i] = p
 		steps := make([]usagetest.Step, len(p.Answers))
 		// Name every answer by its question and as the trail shows it
 		for j, a := range p.Answers {
@@ -524,7 +530,7 @@ func walkMenu(u *user, f found) {
 	// Start the paths once the record names them all
 	for i, p := range paths {
 		keep := func(step int, screen string) error { return walk.Keep(i, step, screen) }
-		g.Go(func() error { return walkPath(t, u.setup, open, p.Loaded(h), finds[i], keep) })
+		g.Go(func() error { return walkPath(t, u.setup, open, p, finds[i], keep) })
 	}
 	// Stop where a path fails to walk
 	if err := g.Wait(); err != nil {

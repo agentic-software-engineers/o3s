@@ -40,32 +40,10 @@ func TestEveryPathReadsAsOneLine(t *testing.T) {
 	goldentest.RequireEach(t, lines)
 }
 
-// slow is a lookup whose catalogs are on their way until something waits for one.
-type slow struct {
-	Lookup
-	read *bool
-}
-
-// Catalog lists the features the store offers and leaves its catalog read.
-func (s slow) Catalog(store string) ([]menu.Offer, error) {
-	*s.read = true
-	return s.Lookup.Catalog(store)
-}
-
-// Peek lists the features the store offers once its catalog is read.
-func (s slow) Peek(store string) ([]menu.Offer, bool, error) {
-	// Report a catalog still on its way
-	if !*s.read {
-		return nil, false, nil
-	}
-	return s.Lookup.Peek(store)
-}
-
-// A path walked while the stores still answer holds a view without their rows, which a test needs to turn its marks.
+// A home walked while its stores still answer gives views without their rows, which a test needs to turn their marks.
 func TestALoadedPathHoldsTheRowsOnTheirWay(t *testing.T) {
 	h := full()
-	h.Lookup = slow{read: new(false)}
-	paths, err := Walk(h)
+	paths, err := Walk(Unloaded(h))
 	// Stop where the menu fails to walk
 	if err != nil {
 		t.Fatalf("Setup: Walk() = %v", err)
@@ -76,12 +54,24 @@ func TestALoadedPathHoldsTheRowsOnTheirWay(t *testing.T) {
 		t.Fatal("Setup: Walk() holds no path with rows on their way")
 	}
 
-	got := paths[i].Loaded(h)
+	got, err := paths[i].Loaded(h)
 
 	// Require every question whole, and the rows of the store in the view
-	if slices.ContainsFunc(got.Asked, menu.Question.Pending) || !slices.ContainsFunc(got.Asked, func(q menu.Question) bool {
+	if err != nil || slices.ContainsFunc(got.Asked, menu.Question.Pending) || !slices.ContainsFunc(got.Asked, func(q menu.Question) bool {
 		return slices.ContainsFunc(q.Tabs, func(t menu.Tab) bool { return t.Multi && len(t.Options) == 2 })
 	}) {
-		t.Errorf("Loaded() asks %+v, want the view with the store's two features", got.Asked)
+		t.Errorf("Loaded() = %+v, %v, want the view with the store's two features", got.Asked, err)
+	}
+}
+
+// A path no longer fits a home that asks something else at its view.
+func TestLoadedTurnsAwayAHomeThatAsksSomethingElse(t *testing.T) {
+	q := menu.Question{Key: "gone", Tabs: []menu.Tab{{Loading: true}}}
+
+	_, err := Path{Asked: []menu.Question{q}}.Loaded(full())
+
+	// Require the failure
+	if err == nil {
+		t.Error("Loaded() = nil, want the question the home no longer asks")
 	}
 }

@@ -111,9 +111,26 @@ func (p Path) with(key string, values []string) Path {
 	return p
 }
 
-// Loaded is the path with every view that waited for rows asked again once the stores answered, as the menu itself asks
-// it again, so a test marks the rows a user sees.
-func (p Path) Loaded(h menu.Home) Path {
+// unloaded is a lookup whose catalogs stay on their way for every view, and come in where something waits for one.
+type unloaded struct {
+	menu.Lookup
+}
+
+// Peek reports every catalog as on its way.
+func (unloaded) Peek(string) ([]menu.Offer, bool, error) {
+	return nil, false, nil
+}
+
+// Unloaded is the home with the stores' rows on their way for as long as it is walked, so a walk finds the same paths
+// however fast the stores answer.
+func Unloaded(h menu.Home) menu.Home {
+	h.Lookup = unloaded{h.Lookup}
+	return h
+}
+
+// Loaded is the path with every view that waited for rows asked again on the home once its stores answered, as the menu
+// itself asks it again, so a test marks the rows a user sees. It fails where the home asks nothing at such a view.
+func (p Path) Loaded(h menu.Home) (Path, error) {
 	p.Asked = slices.Clone(p.Asked)
 	// Ask every view that lacks rows again
 	for i, q := range p.Asked {
@@ -125,9 +142,14 @@ func (p Path) Loaded(h menu.Home) Path {
 		for _, s := range h.Stores {
 			_, _ = h.Lookup.Catalog(s)
 		}
-		p.Asked[i], _ = menu.Next(h, p.Answers[:i])
+		again, done := menu.Next(h, p.Answers[:i])
+		// Turn away a home that asks something else by now
+		if done || again.Key != q.Key {
+			return p, fmt.Errorf("the menu asks %q in place of %q once the stores answered", again.Key, q.Key)
+		}
+		p.Asked[i] = again
 	}
-	return p
+	return p, nil
 }
 
 // edge names an answer within the dialog it is given in: the group, the tab and the row and the action picked before
