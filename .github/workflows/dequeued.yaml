@@ -1,0 +1,12 @@
+name: Cancel dequeued runs
+on:
+  # the merge queue deletes an entry's branch as the entry leaves the queue, the first event that names it
+  delete:
+
+permissions: {}
+
+jobs:
+  cancel:
+    permissions:
+      actions: write
+    uses: agentic-software-engineers/.github/.github/workflows/dequeued.yaml@110d1a88619f65c9fa03c5a7ef167a5801f35f01 # v0.1.18
