@@ -37,12 +37,12 @@ func newUpdate() *cobra.Command {
 			if !t.stack && len(t.features) == 0 && !t.all {
 				return nil
 			}
-			dir, err := workingHome()
+			r, err := currentHome()
 			// Hand back a working folder that stays unknown
 			if err != nil {
 				return err
 			}
-			plan, err := update.Check(cmd.Context(), dir)
+			plan, err := update.Check(cmd.Context(), r.Path, r.InVM())
 			// Hand back a home that fails to compare
 			if err != nil {
 				return err
@@ -68,7 +68,7 @@ func newUpdate() *cobra.Command {
 				fmt.Fprintln(out, "Left the home as it was")
 				return nil
 			}
-			hosts, err := plan.Apply(dir)
+			hosts, err := plan.Apply(r.Path)
 			// Hand back an update that fails to write
 			if err != nil {
 				return err
@@ -79,11 +79,6 @@ func newUpdate() *cobra.Command {
 				if err := restartStack(cmd); err != nil {
 					return err
 				}
-			}
-			r, err := currentHome()
-			// Hand back a home that stays unknown
-			if err != nil {
-				return err
 			}
 			fmt.Fprintln(out, "Updated")
 			fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))

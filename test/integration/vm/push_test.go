@@ -30,7 +30,7 @@ const guestO3s = "/tmp/o3s"
 func aHostHome(t *testing.T) (string, string) {
 	t.Helper()
 	dir, proxy := t.TempDir(), t.TempDir()
-	_, initErr := home.Init(dir)
+	_, initErr := home.Init(dir, true)
 	listErr := os.WriteFile(filepath.Join(dir, secrets.FilledFile), []byte(fixture.Secret+"="+fixture.SecretMarker+"\n"), 0o600)
 	_, caErr := host.CA(proxy, proxy+"-cert")
 	// Stop when the home, its list or the CA fail to appear

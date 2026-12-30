@@ -45,9 +45,10 @@ func (p Plan) Empty() bool {
 	return len(p.Files) == 0 && len(p.Features) == 0
 }
 
-// Check works out what an update changes in a home, asking each store once.
-func Check(ctx context.Context, dir string) (Plan, error) {
-	files, err := home.Refresh(dir)
+// Check works out what an update changes in a home, its stack in the home's VM where it runs in one, asking each store
+// once.
+func Check(ctx context.Context, dir string, inVM bool) (Plan, error) {
+	files, err := home.Refresh(dir, inVM)
 	// Hand back a stack that fails to compare
 	if err != nil {
 		return Plan{}, err

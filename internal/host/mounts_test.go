@@ -73,7 +73,7 @@ func TestTheStackMountsNoFolderThatHoldsTheHomesState(t *testing.T) {
 			err := os.MkdirAll(r.Path, 0o700)
 			// Write the home's stack once its folder stands
 			if err == nil {
-				_, err = stack.Init(r.Path)
+				_, err = stack.Init(r.Path, tt.vm)
 			}
 			// Write the values compose reads once the home stands
 			if err == nil {

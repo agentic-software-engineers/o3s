@@ -76,6 +76,11 @@ func (r Record) Driven() bool {
 	return slices.Contains(vmEngines, r.Engine)
 }
 
+// InVM reports whether the home's stack runs in a VM, on the host that runs the VM and inside the VM alike.
+func (r Record) InVM() bool {
+	return r.Driven() || r.Guest
+}
+
 // Stack is the name everything a home runs carries, its VM and its stack: o3s for the default home, and o3s followed
 // by the home's name for every other.
 func (r Record) Stack() string {

@@ -12,10 +12,12 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -87,6 +89,27 @@ func TestInitWritesTheFilesOfAHomeWhoseVMRunsOnAMachine(t *testing.T) {
 		if !strings.Contains(out.String(), onMachine+step) {
 			t.Errorf("output lacks %q:\n%s", onMachine+step, out.String())
 		}
+	}
+}
+
+// A release writes the config of a home in its VM with the plain start hook, which the VM's own o3s answers.
+func TestInitLeavesTheStartHookOfAVMHomeToTheVM(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
+	t.Chdir(t.TempDir())
+	before := release.Version
+	release.Version = fixture.Version
+	t.Cleanup(func() { release.Version = before })
+	filesAloneFor(t, vm.Native{}.Engine())
+	var out strings.Builder
+
+	_, err := cli.InProcess(t.Context()).Run([]string{"init", "--yes"}, strings.NewReader(""), &out, &out)
+
+	config, readErr := os.ReadFile(filepath.Join(paths.HomeFiles(homes.Default), ".devcontainer", "devcontainer.json"))
+	// Require the plain command as the start hook
+	if want := `"initializeCommand": "o3s init"`; err != nil || readErr != nil || !strings.Contains(string(config), want) {
+		t.Errorf("init = %v, config lacks %s (%v), output:\n%s", err, want, readErr, out.String())
 	}
 }
 

@@ -322,7 +322,7 @@ func writeHome(cmd *cobra.Command, r homes.Record) (bool, error) {
 	fresh := !home.Exists(r.Path)
 	// Write a new home into a folder that lacks one
 	if fresh {
-		written, err := home.Init(r.Path)
+		written, err := home.Init(r.Path, r.InVM())
 		// Hand back a folder that fails to become a home
 		if err != nil {
 			return false, err
@@ -349,7 +349,7 @@ func pointOn(out io.Writer, r homes.Record, fresh bool) {
 		nextSteps(out, r)
 		return
 	}
-	changes, err := home.Refresh(r.Path)
+	changes, err := home.Refresh(r.Path, r.InVM())
 	// Point a stack that differs from this binary at update
 	if err == nil && len(changes) > 0 {
 		fmt.Fprintln(out, "The stack differs from this o3s, run o3s update")

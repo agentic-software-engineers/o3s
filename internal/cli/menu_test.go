@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -201,7 +202,7 @@ func aHomeIn(t *testing.T) string {
 	t.Chdir(dir)
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
 	// Stop when the home stays unwritten
-	if _, err := home.Init(dir); err != nil {
+	if _, err := home.Init(dir, false); err != nil {
 		t.Fatalf("Setup: Init() = %v", err)
 	}
 	return dir
@@ -301,5 +302,27 @@ func recorded(t *testing.T, dir string) {
 	// Stop when the home stays unrecorded
 	if err := homes.Save(homes.Record{Name: homes.Default, Path: dir}); err != nil {
 		t.Fatalf("Setup: Save() = %v", err)
+	}
+}
+
+// The menu inside a home's VM finds the stack its host wrote up to date, the start hook of both sides the same.
+func TestMenuFindsTheStackAHostPushedUpToDate(t *testing.T) {
+	home.Version, home.Executable = fixture.Version, filepath.Join(fixture.HomeDir, "o3s")
+	t.Cleanup(func() { home.Version, home.Executable = "dev", "" })
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	_, initErr := home.Init(dir, homes.VMHome(homes.Default, homes.CloudHypervisor).InVM())
+	saveErr := homes.Save(homes.Record{Name: homes.Default, Path: dir, Guest: true})
+	// Stop when the pushed home stays unwritten
+	if err := errors.Join(initErr, saveErr); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Chdir(dir)
+
+	got, err := MenuHome(t.Context()).Lookup.Updates()
+
+	// Require no update
+	if err != nil || len(got) != 0 {
+		t.Errorf("Updates() = %+v, %v, want none", got, err)
 	}
 }

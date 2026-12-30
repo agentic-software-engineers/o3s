@@ -206,28 +206,29 @@ func TestVMHomeKeepsItsFilesInItsStateFolder(t *testing.T) {
 }
 
 // A record tells whether a VM driver runs its stack: a driver for a home whose engine is a VM's, and the home's folder
-// alone for one whose record names no VM engine.
+// alone for one whose record names no VM engine. It tells whether the stack runs in a VM on both sides of the VM.
 func TestRecordTellsWhereTheHomeRuns(t *testing.T) {
 	tests := []struct {
 		name   string
 		r      homes.Record
 		driven bool
+		inVM   bool
 	}{
-		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false},
-		{"a home the browser keeps the files of", homes.VMHome(fixture.HomeName, homes.Browser), true},
-		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false},
-		{"a home whose VM Cloud Hypervisor runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), true},
-		{"a home whose VM HCS runs", homes.VMHome(fixture.HomeName, homes.HCS), true},
-		{"a home whose VM Virtualization.framework runs", homes.VMHome(fixture.HomeName, homes.VZ), true},
-		{"a home its host pushed into this VM", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}, false},
+		{"a home in a folder of its own", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir}, false, false},
+		{"a home the browser keeps the files of", homes.VMHome(fixture.HomeName, homes.Browser), true, true},
+		{"a home whose stack runs on this machine", homes.Record{Name: fixture.HomeName, Engine: homes.Process, Path: fixture.HomeDir}, false, false},
+		{"a home whose VM Cloud Hypervisor runs", homes.VMHome(fixture.HomeName, homes.CloudHypervisor), true, true},
+		{"a home whose VM HCS runs", homes.VMHome(fixture.HomeName, homes.HCS), true, true},
+		{"a home whose VM Virtualization.framework runs", homes.VMHome(fixture.HomeName, homes.VZ), true, true},
+		{"a home its host pushed into this VM", homes.Record{Name: fixture.HomeName, Path: fixture.HomeDir, Guest: true}, false, true},
 	}
 	// Read every record
 	for _, tt := range tests {
-		driven := tt.r.Driven()
+		driven, inVM := tt.r.Driven(), tt.r.InVM()
 
 		// Report a reading that differs
-		if driven != tt.driven {
-			t.Errorf("%s: Driven() = %v, want %v", tt.name, driven, tt.driven)
+		if driven != tt.driven || inVM != tt.inVM {
+			t.Errorf("%s: Driven() = %v, InVM() = %v, want %v, %v", tt.name, driven, inVM, tt.driven, tt.inVM)
 		}
 	}
 }

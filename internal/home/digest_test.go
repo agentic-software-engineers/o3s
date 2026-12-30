@@ -146,7 +146,7 @@ func TestRefreshBringsTheDigestsToATaggedHome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Images() = %v", err)
 	}
-	changes, err := home.Refresh(dir)
+	changes, err := home.Refresh(dir, false)
 
 	// Stop when the refresh fails
 	if err != nil {

@@ -79,7 +79,7 @@ jobs:
       - name: Check the pinned images
         run: |
           "${HOME}/.local/bin/o3s-${VERSION}" init --dangerously-skip-vm >/dev/null
-          grep -Fq "image: ${CAGE_IMAGE}" "${HOME}/o3s/.devcontainer/compose.yaml"
+          grep -Fq "CAGE_IMAGE: ${CAGE_IMAGE}" "${HOME}/o3s/.devcontainer/compose.yaml"
           for image in o3s-bridge o3s-nri; do
             digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${image}:${VERSION}" --format '{{.Manifest.Digest}}')"
             grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${VERSION}@${digest}$" "${HOME}/o3s/.devcontainer/compose.yaml"

@@ -178,12 +178,12 @@ func (l menuLookup) Updates() ([]menu.Update, error) {
 	if target, current, ok := newerRelease(l.ctx); ok {
 		out = append(out, menu.Update{Target: menu.CLI, Name: menu.CLI, Change: current + " -> " + target})
 	}
-	dir, err := workingHome()
+	r, err := currentHome()
 	// Hand back a working folder that stays unknown
 	if err != nil {
 		return nil, err
 	}
-	plan, err := update.Check(l.ctx, dir)
+	plan, err := update.Check(l.ctx, r.Path, r.InVM())
 	// Hand back a home that fails to compare
 	if err != nil {
 		return nil, err

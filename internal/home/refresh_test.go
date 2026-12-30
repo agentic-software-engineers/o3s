@@ -32,7 +32,7 @@ func paths(changes []home.FileChange) []string {
 func TestRefreshFindsNothingInANewHome(t *testing.T) {
 	dir := anInitializedHome(t)
 
-	got, err := home.Refresh(dir)
+	got, err := home.Refresh(dir, false)
 
 	// Require a new home to match the binary
 	if err != nil || len(got) != 0 {
@@ -53,7 +53,7 @@ func TestRefreshBringsBackEditedAndLostFiles(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	got, err := home.Refresh(dir)
+	got, err := home.Refresh(dir, false)
 
 	// Stop when the refresh fails
 	if err != nil {
@@ -67,7 +67,7 @@ func TestRefreshBringsBackEditedAndLostFiles(t *testing.T) {
 	if err := home.Write(dir, got); err != nil {
 		t.Fatalf("Write() = %v", err)
 	}
-	again, err := home.Refresh(dir)
+	again, err := home.Refresh(dir, false)
 	// Require the home to match the binary once written
 	if err != nil || len(again) != 0 {
 		t.Errorf("Refresh() after Write = %v, %v, want no change", paths(again), err)
@@ -93,7 +93,7 @@ func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	got, err := home.Refresh(dir)
+	got, err := home.Refresh(dir, false)
 	// Stop when the refresh fails
 	if err != nil {
 		t.Fatalf("Refresh() = %v", err)
