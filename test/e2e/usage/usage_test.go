@@ -9,6 +9,7 @@ package usage_test
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -20,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
@@ -517,6 +519,7 @@ func walkMenu(u *user, f found) {
 		walk.Path(steps, menutest.End(p))
 		finds[i] = found{}
 	}
+	before := tree(t, u.home)
 	// Start the paths once the record names them all
 	for i, p := range paths {
 		keep := func(step int, screen string) error { return walk.Keep(i, step, screen) }
@@ -526,10 +529,38 @@ func walkMenu(u *user, f found) {
 	if err := g.Wait(); err != nil {
 		t.Fatal(err)
 	}
+	// Require the home the paths walked together the way they found it
+	if diff := cmp.Diff(before, tree(t, u.home)); diff != "" {
+		t.Errorf("the menu's paths changed the home (-before +after):\n%s", diff)
+	}
 	// Gather the breaks of every path
 	for _, found := range finds {
 		maps.Copy(f, found)
 	}
+}
+
+// tree names every file and folder below a folder with its size, mode and time of change.
+func tree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		// Hand back a folder that stays unread
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		// Hand back a file that stays unread
+		if err != nil {
+			return err
+		}
+		out[path] = fmt.Sprint(info.Size(), info.Mode(), info.ModTime())
+		return nil
+	})
+	// Stop where the folder stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", dir, err)
+	}
+	return out
 }
 
 // walkPath walks one path of the menu in a terminal of its own, keeps the screen before each answer, and notes every
@@ -564,11 +595,18 @@ func walkPath(t *testing.T, setup usagetest.Setup, open func() (*ptytest.Session
 			return err
 		}
 		step++
+		before := s.Screen()
 		// Note a path whose rows sit out of a user's reach
 		if err := usagetest.Answer(s, p.Asked[j], a.Values); err != nil {
 			f.note(t, where, s.Screen(), "row out of sight")
 			break
 		}
+		next := p.Asked[j+1].Title
+		// Stop where the answer leads to no next question
+		if !s.Until(func(screen string) bool { return screen != before && strings.Contains(screen, next) }) {
+			return fmt.Errorf("%s: the answer to %q led to no %q within %v, on:\n%s", where, p.Asked[j].Title, next, ptytest.Wait(), s.Screen())
+		}
+		s.Settle()
 	}
 	return look(step)
 }

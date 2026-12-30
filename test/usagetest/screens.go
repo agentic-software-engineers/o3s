@@ -49,6 +49,7 @@ func (w *Walk) Path(steps []Step, end string) int {
 }
 
 // Keep writes the screen a user saw before a path's step, named by the path and the step, and notes it on the step.
+// It is safe for concurrent use on distinct paths once every path is added.
 func (w *Walk) Keep(index, step int, screen string) error {
 	p := &w.record.Paths[index]
 	// Turn away a step the path has no answer for
