@@ -9,4 +9,4 @@ jobs:
   cancel:
     permissions:
       actions: write
-    uses: agentic-software-engineers/.github/.github/workflows/dequeued.yaml@667bd58ba9fea4933a77642a949a9f4b8614d79e # feat/cancel-dequeued-runs
+    uses: agentic-software-engineers/.github/.github/workflows/dequeued.yaml@110d1a88619f65c9fa03c5a7ef167a5801f35f01 # v0.1.18
