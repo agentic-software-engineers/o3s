@@ -2,6 +2,7 @@
 package usagetest
 
 import (
+	"iter"
 	"math/rand/v2"
 	"slices"
 )
@@ -27,7 +28,7 @@ func Orders(n int) [][]int {
 	cover(open, last)
 	rng := rand.New(rand.NewPCG(uint64(n), uint64(n))) //nolint:gosec // a fixed seed keeps the orders the same on every run
 	// Add the order that covers the most open triples until every triple is covered
-	for len(open) > 0 {
+	for open.left > 0 {
 		best, most := []int(nil), -1
 		// Weigh every candidate the seed draws
 		for range trials {
@@ -53,9 +54,22 @@ func Orders(n int) [][]int {
 // triple is three distinct events in the order they happen.
 type triple [3]int
 
-// triples are every three distinct events of n in every order.
-func triples(n int) map[triple]bool {
-	out := map[triple]bool{}
+// openTriples are the triples of n events no order covers yet, each marked at its place in a table of every three
+// events, and how many of them are left.
+type openTriples struct {
+	n    int
+	open []bool
+	left int
+}
+
+// at is a triple's place in the table.
+func (o *openTriples) at(t triple) int {
+	return (t[0]*o.n+t[1])*o.n + t[2]
+}
+
+// triples are every three distinct events of n in every order, each of them open.
+func triples(n int) *openTriples {
+	out := &openTriples{n: n, open: make([]bool, n*n*n)}
 	// Take every event first, second and third
 	for i := range n {
 		// Take every second event apart from the first
@@ -64,7 +78,8 @@ func triples(n int) map[triple]bool {
 			for k := range n {
 				// Keep three distinct events
 				if i != j && i != k && j != k {
-					out[triple{i, j, k}] = true
+					out.open[out.at(triple{i, j, k})] = true
+					out.left++
 				}
 			}
 		}
@@ -73,28 +88,31 @@ func triples(n int) map[triple]bool {
 }
 
 // covered are the triples an order holds, each three events in the order they happen in it.
-func covered(order []int) []triple {
-	var out []triple
-	// Take every three positions in the order
-	for i := 0; i < len(order)-2; i++ {
-		// Take every later second position
-		for j := i + 1; j < len(order)-1; j++ {
-			// Take every later third position
-			for k := j + 1; k < len(order); k++ {
-				out = append(out, triple{order[i], order[j], order[k]})
+func covered(order []int) iter.Seq[triple] {
+	return func(yield func(triple) bool) {
+		// Take every first position in the order
+		for i := range order {
+			// Take every later second position
+			for j := i + 1; j < len(order); j++ {
+				// Take every later third position
+				for k := j + 1; k < len(order); k++ {
+					// End where the caller has seen enough
+					if !yield(triple{order[i], order[j], order[k]}) {
+						return
+					}
+				}
 			}
 		}
 	}
-	return out
 }
 
 // covers counts the open triples an order holds.
-func covers(open map[triple]bool, order []int) int {
+func covers(o *openTriples, order []int) int {
 	n := 0
 	// Count every triple of the order still open
-	for _, t := range covered(order) {
+	for t := range covered(order) {
 		// Count a triple still open
-		if open[t] {
+		if o.open[o.at(t)] {
 			n++
 		}
 	}
@@ -102,9 +120,13 @@ func covers(open map[triple]bool, order []int) int {
 }
 
 // cover closes the triples an order holds.
-func cover(open map[triple]bool, order []int) {
+func cover(o *openTriples, order []int) {
 	// Close every triple of the order
-	for _, t := range covered(order) {
-		delete(open, t)
+	for t := range covered(order) {
+		// Count a triple closed for the first time
+		if o.open[o.at(t)] {
+			o.open[o.at(t)] = false
+			o.left--
+		}
 	}
 }

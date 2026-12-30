@@ -599,6 +599,10 @@ jobs:
   go-test:
     # run on GitHub's runners, which offer Docker and the vsock modules on 4 threads and 16 GB
     runs-on: ubuntu-24.04
+    env:
+      # keep the long tests free of the race detector where a pull request or the merge queue waits for them, and under
+      # it in every other run, whose nightly holds the release
+      SHORT: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
     steps:
       # check out the code the tests cover
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -624,9 +628,22 @@ jobs:
           sudo modprobe vsock_loopback
           sudo chmod 666 /dev/vsock
 
-      # run the unit tests and scenarios that need Go alone, with the race detector on
+      # run the unit tests and scenarios that need Go alone, with the race detector on, and in the short mode leave the
+      # tests that compute far more than they share between goroutines to the step below
       - name: Run the tests
-        run: go test -race -count=1 ./...
+        run: go test -race -short="${SHORT}" -count=1 ./...
+
+      # run every package this system builds whose tests read the short mode in full, free of the race detector
+      - name: Run the long tests
+        if: ${{ env.SHORT == 'true' }}
+        run: |
+          mapfile -t packages < <(
+            go list -f '{{range .TestGoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}{{range .XTestGoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}' ./... |
+              xargs grep -l 'testing\.Short()' | xargs -r -n1 dirname | sort -u
+          )
+          if [ "${#packages[@]}" -gt 0 ]; then
+            go test -count=1 "${packages[@]}"
+          fi
 
   cage-image:
     # take the stack's images for this commit once per architecture into one archive, which every long check then
