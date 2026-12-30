@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.2-rc.2](https://github.com/agentic-software-engineers/o3s/compare/v0.9.2-rc.1...v0.9.2-rc.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **cli:** open the new home's menu once init made it ([#1094](https://github.com/agentic-software-engineers/o3s/issues/1094)) ([@hansehart](https://github.com/hansehart)) ([7f55ad9](https://github.com/agentic-software-engineers/o3s/commit/7f55ad9f3169019eac260c75a1dee20913f7618f))
+* **cli:** show the names the firewall refused again ([#1083](https://github.com/agentic-software-engineers/o3s/issues/1083)) ([@hansehart](https://github.com/hansehart)) ([0695057](https://github.com/agentic-software-engineers/o3s/commit/06950570407a86b2bee3b649851e8afd9e596c52))
+* **deps:** update go modules (patch) ([#979](https://github.com/agentic-software-engineers/o3s/issues/979)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([e8de8ec](https://github.com/agentic-software-engineers/o3s/commit/e8de8eccaf0e586152ddc8f2be45a8dcf384e579))
+* **deps:** update module mergo to v1.1.0 ([#1081](https://github.com/agentic-software-engineers/o3s/issues/1081)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([fd88fa6](https://github.com/agentic-software-engineers/o3s/commit/fd88fa6c94d2d1976633532f666ddb5665d10bac))
+* **vm:** keep the container stack out of needrestart's restarts ([#1095](https://github.com/agentic-software-engineers/o3s/issues/1095)) ([@hansehart](https://github.com/hansehart)) ([4719a91](https://github.com/agentic-software-engineers/o3s/commit/4719a9164a3f6320e3519947724d1c1110c849bf))
+* **vm:** start a VM home's cage through the VM's own o3s ([#1093](https://github.com/agentic-software-engineers/o3s/issues/1093)) ([@hansehart](https://github.com/hansehart)) ([e722ac9](https://github.com/agentic-software-engineers/o3s/commit/e722ac99f057bb1d33959c7d80183b6589ee2395))
+
 ## [0.9.2-rc.1](https://github.com/agentic-software-engineers/o3s/compare/v0.9.1...v0.9.2-rc.1) (2026-12-29)
 
 
