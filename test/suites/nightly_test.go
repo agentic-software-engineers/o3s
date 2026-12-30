@@ -79,6 +79,19 @@ func TestTheQueueRunsTheFewSetups(t *testing.T) {
 	}
 }
 
+// A merge group leaves macOS out, whose jobs hold no entry and run again on main, so its runners serve the runs that wait
+// for them.
+func TestTheQueueLeavesMacOSOut(t *testing.T) {
+	s, env := aMergeGroup(t, contributed)
+
+	printed, output, passed := s.start(t, env)
+
+	// Require no macOS job
+	if !passed || !strings.Contains(output, "mac=false\n") {
+		t.Errorf("state = %t\n%s%s, want mac=false", passed, output, printed)
+	}
+}
+
 // The release's entry in the merge queue runs every CLI setup, so each release ships what every setup passed.
 func TestTheReleasesQueueEntryRunsEverySetup(t *testing.T) {
 	s, env := aMergeGroup(t, released)
