@@ -36,6 +36,7 @@ jobs:
     # review by now, and from a merge group's changed paths, and name the suites the run holds
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pull-requests: read
     outputs:
       aside: ${{ steps.state.outputs.aside }}
@@ -51,8 +52,9 @@ jobs:
       # suite, where they inform without holding the pull request, since GitHub's few concurrent macOS runners serve
       # the whole organization
       # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
-      # run every suite nightly and by hand, every CLI setup in the merge queue, and on a ready pull request the CLI
-      # setups that hold every value of the model once plus the suites its labels name
+      # run every suite nightly and by hand, in the merge queue and on a ready pull request the CLI setups that hold
+      # every value of the model once, plus the suites a pull request's labels name, and every CLI setup in the
+      # release's queue entry, once per release, since its pull request is built again on every landing
       # leave the suites out of a pull request and a merge group whose every changed path is one ASIDE names, the docs,
       # and out of a pull request whose every changed path ASIDE or ASIDE_PULL_REQUEST names, the TUI added, which its
       # own tests cover and the merge queue runs the CLI suite on
@@ -69,6 +71,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+          GROUP_REF: ${{ github.event.merge_group.head_ref }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           RELEASE_APP: ase-release[bot]
           RELEASE_BRANCH: release-please--branches--
@@ -76,6 +79,7 @@ jobs:
           long=true
           mac=true
           release=false
+          releasing=false
           aside=false
           cli=setups.golden
           process=true
@@ -83,10 +87,29 @@ jobs:
           # hold every run's changed paths to the docs' patterns, and leave a run that reads no paths to its suites
           files=()
           mapfile -t patterns <<< "${ASIDE}"
-          # hold the merge queue to every CLI setup and leave main's pushes to the quick checks
+          # name the branch and the author of the run's pull request, which a merge group's branch names by number
+          opened="${GITHUB_HEAD_REF} ${AUTHOR}"
+          # read them from the API for the merge queue's entry
+          if [ "${GITHUB_EVENT_NAME}" = merge_group ]; then
+            entry="${GROUP_REF##*/pr-}"
+            opened="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${entry%%-*}" --jq '"\(.head.ref) \(.user.login)"')"
+          fi
+          # recognise the release pull request by the branch release-please opens it from and the release app that
+          # authors it, which a contributor's pull request cannot both carry
+          shipping=false
+          if [[ "${opened}" == "${RELEASE_BRANCH}"*" ${RELEASE_APP}" ]]; then
+            shipping=true
+          fi
+          # hold the merge queue to the few CLI setups and leave main's pushes to the quick checks
           case "${GITHUB_EVENT_NAME}" in
-            # run the CLI suite alone in the merge queue
+            # run the CLI suite alone in the merge queue, on every setup for the release
             merge_group)
+              cli=setups-pr.tsv
+              # give the release every CLI setup
+              if [ "${shipping}" = true ]; then
+                cli=setups.golden
+                releasing=true
+              fi
               process=false
               vm=false
               ;;
@@ -111,9 +134,8 @@ jobs:
             if [ "${long}" != true ] || [ "${labels}" = ,, ]; then
               mac=false
             fi
-            # recognise the release pull request by the branch release-please opens it from and the release app that
-            # authors it, which a contributor's pull request cannot both carry
-            if [[ "${GITHUB_HEAD_REF}" == "${RELEASE_BRANCH}"* ]] && [ "${AUTHOR}" = "${RELEASE_APP}" ]; then
+            # hold the release pull request to the macOS release jobs
+            if [ "${shipping}" = true ]; then
               mac=false
               release=true
             fi
@@ -161,7 +183,7 @@ jobs:
           fi
           # set a run aside where it changes paths and every one of them is one the patterns name, the release pull
           # request kept to its suites, and a list as long as the API's limit read as one that runs them
-          if [ "${release}" != true ] && [ "${#files[@]}" -gt 0 ] && [ "${#files[@]}" -lt 3000 ]; then
+          if [ "${shipping}" != true ] && [ "${#files[@]}" -gt 0 ] && [ "${#files[@]}" -lt 3000 ]; then
             aside=true
           fi
           # hold each changed path to the patterns, and keep the suites for a path none of them names
@@ -192,8 +214,32 @@ jobs:
             echo "mac=${mac}"
             echo "process=${process}"
             echo "release=${release}"
+            echo "releasing=${releasing}"
             echo "vm=${vm}"
           } >> "${GITHUB_OUTPUT}"
+
+      # hold the release's queue entry while the latest full run on main is red, nightly or by hand, a run whose failed
+      # jobs run again counting as red until they pass, so a newer green run is the way past
+      - name: Require a green nightly run
+        if: ${{ steps.state.outputs.releasing == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # hand back the number, the conclusion and the address of each run on main that the event started
+          runs() {
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/test.yaml/runs?branch=main&event=$1&per_page=10" \
+              --jq '.workflow_runs[] | select(.status == "completed" or .run_attempt > 1) | "\(.run_number) \(.conclusion) \(.html_url)"'
+          }
+          nightly="$(runs schedule)"
+          started="$(runs workflow_dispatch)"
+          latest="$(printf '%s\n' "${nightly}" "${started}" | sort -rn | head -n 1)"
+          read -r _ conclusion url <<< "${latest}"
+          # keep the release out of main until the latest full run is green
+          if [ "${conclusion}" != success ]; then
+            echo "::error::The latest full run on main is not green: ${url:-none found}. Fix main, start this workflow on main by hand, and queue the release again once that run is green"
+            exit 1
+          fi
 
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
@@ -1036,3 +1082,38 @@ jobs:
             needs.ready.outputs.process != 'true' && 'process,' || '',
             needs.ready.outputs.vm != 'true' && 'hcs, unix,' || '') || '' }}
           jobs: ${{ toJSON(needs) }}
+
+  nightly:
+    # report a red nightly run as an issue and close it after a green one, a full run on main started by hand counting
+    # the same, once every other job is done
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    needs:
+      - ready
+      - architecture
+      - ase-grid
+      - docs
+      - golangci-lint
+      - golangci-lint-macos
+      - golangci-lint-macos-release
+      - wasm-build
+      - goreleaser-check
+      - install-windows
+      - goreleaser-sign
+      - goreleaser-sign-release
+      - go-test
+      - cage-image
+      - process
+      - cli-setups
+      - cli
+      - vm-image
+      - unix
+      - hcs
+      - flaky
+      - merge-checks
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    uses: $/.github/workflows/nightly.yaml
+    with:
+      red: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
