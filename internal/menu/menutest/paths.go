@@ -111,6 +111,25 @@ func (p Path) with(key string, values []string) Path {
 	return p
 }
 
+// Loaded is the path with every view that waited for rows asked again once the stores answered, as the menu itself asks
+// it again, so a test marks the rows a user sees.
+func (p Path) Loaded(h menu.Home) Path {
+	p.Asked = slices.Clone(p.Asked)
+	// Ask every view that lacks rows again
+	for i, q := range p.Asked {
+		// Keep a question that holds all of its rows
+		if !q.Pending() {
+			continue
+		}
+		// Wait for every store, a store out of reach offering no rows
+		for _, s := range h.Stores {
+			_, _ = h.Lookup.Catalog(s)
+		}
+		p.Asked[i], _ = menu.Next(h, p.Answers[:i])
+	}
+	return p
+}
+
 // edge names an answer within the dialog it is given in: the group, the tab and the row and the action picked before
 // it, the question, and the answer, so a row that offers other answers is walked on its own.
 func edge(a menu.Answers, key string, values []string) string {

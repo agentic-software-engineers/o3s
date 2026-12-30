@@ -489,7 +489,8 @@ func walkMenu(u *user, f found) {
 		t.Fatalf("Setup: o3s cage start failed")
 	}
 	t.Chdir(u.home)
-	paths, err := menutest.Walk(cli.MenuHome(t.Context()))
+	h := cli.MenuHome(t.Context())
+	paths, err := menutest.Walk(h)
 	// Stop where the menu fails to walk
 	if err != nil {
 		t.Fatalf("menutest.Walk() = %v", err)
@@ -523,7 +524,7 @@ func walkMenu(u *user, f found) {
 	// Start the paths once the record names them all
 	for i, p := range paths {
 		keep := func(step int, screen string) error { return walk.Keep(i, step, screen) }
-		g.Go(func() error { return walkPath(t, u.setup, open, p, finds[i], keep) })
+		g.Go(func() error { return walkPath(t, u.setup, open, p.Loaded(h), finds[i], keep) })
 	}
 	// Stop where a path fails to walk
 	if err := g.Wait(); err != nil {
