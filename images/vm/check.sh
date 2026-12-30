@@ -247,5 +247,20 @@ GUEST
 }
 check "sysbox comes up after a timed-out start of sysbox-fs" sysbox_outlasts_a_failed_start
 
+# Succeed where needrestart, which restarts the services an update of their libraries leaves outdated, keeps the
+# container engine and Sysbox out of its restarts, so an update never takes them from under the running cage
+updates_leave_the_stack_running() {
+	guest sudo perl <<'GUEST'
+our %nrconf;
+do "/etc/needrestart/needrestart.conf";
+die "needrestart.conf: $@" if $@;
+for my $unit (qw(containerd.service docker.service sysbox.service sysbox-fs.service sysbox-mgr.service)) {
+	my @rules = grep { $unit =~ $_ } keys %{ $nrconf{override_rc} };
+	die "needrestart restarts $unit\n" unless @rules && !grep { $nrconf{override_rc}{$_} } @rules;
+}
+GUEST
+}
+check "an update leaves the container engine and Sysbox running" updates_leave_the_stack_running
+
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]
