@@ -17,7 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
-	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vm/vmtest"
 )
@@ -66,25 +65,11 @@ func inTheGuest(t *testing.T, p string) string {
 	return path.Join(vm.GuestHome, filepath.ToSlash(rel))
 }
 
-// A home's files reach its VM through the driver's shell, which holds the contract its fake keeps: the home's folder,
-// the proxy's certificate and the list of filled secrets land where the VM's stack reads them, the VM records the home as one its host
-// owns, and a change on the host reaches the VM on the next push.
-func TestAHomesFilesReachItsVM(t *testing.T) {
-	// Skip a run that leaves the base image unnamed
-	if os.Getenv("O3S_VM_IMAGE") == "" {
-		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
-	}
-	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	t.Setenv("XDG_STATE_HOME", "")
-	o3s := anO3s(t)
-	name := fixture.VMName
-	d := aVM(t, vm.CloudHypervisor{Proxy: o3s}, name)
-	// Stop when the VM fails to be created
-	if err := d.Create(t.Context(), vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}); err != nil {
-		t.Fatalf("Create() = %v", err)
-	}
-	started(t, d)
-	withThisO3s(t, d, name, o3s)
+// homesFilesReachTheVM checks that a home's files reach its VM through the driver's shell, which holds the contract its
+// fake keeps: the home's folder, the proxy's certificate and the list of filled secrets land where the VM's stack reads
+// them, the VM records the home as one its host owns, and a change on the host reaches the VM on the next push.
+func homesFilesReachTheVM(t *testing.T, d vm.Driver, name string) {
+	t.Helper()
 	dir, cert := aHostHome(t)
 	receive := []string{guestO3s, "home", "receive", fixture.HomeName}
 	guestCert, guestRecord := inTheGuest(t, host.CertFile(paths.Proxy())), inTheGuest(t, filepath.Join(paths.Home(fixture.HomeName), "home.json"))

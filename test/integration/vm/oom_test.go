@@ -7,15 +7,12 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/oom"
-	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -73,22 +70,11 @@ func (l *lockedLog) String() string {
 	return l.buf.String()
 }
 
-// The host learns of an out-of-memory kill in the VM within seconds: a memory hog under a memory limit ends in the
-// kernel's killer, and the host, following the guest's watch through the VM's shell, logs it as a warning.
-func TestTheHostLearnsOfAGuestOOMKill(t *testing.T) {
-	// Skip a run that leaves the base image unnamed
-	if os.Getenv("O3S_VM_IMAGE") == "" {
-		t.Skip("set O3S_VM_IMAGE to a packed base image to run the VM")
-	}
-	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
-	name := fixture.VMName
-	d := aVM(t, aDriver(t), name)
-	m := vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
-	// Stop when the VM fails to be created
-	if err := d.Create(t.Context(), m); err != nil {
-		t.Fatalf("Create() = %v", err)
-	}
-	started(t, d)
+// hostLearnsOfAGuestOOMKill checks that the host learns of an out-of-memory kill in the VM within seconds: a memory hog
+// under a memory limit ends in the kernel's killer, and the host, following the guest's watch through the VM's shell,
+// logs it as a warning.
+func hostLearnsOfAGuestOOMKill(t *testing.T, d vm.Driver, name string) {
+	t.Helper()
 	var log lockedLog
 	logged := oom.Log(slog.New(slog.NewJSONHandler(&log, nil)))
 	kills := make(chan oom.Kill, 4)
