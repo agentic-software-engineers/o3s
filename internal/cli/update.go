@@ -42,7 +42,7 @@ func newUpdate() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			plan, err := update.Check(cmd.Context(), r.Path, r.Driven())
+			plan, err := update.Check(cmd.Context(), r.Path, r.InVM())
 			// Hand back a home that fails to compare
 			if err != nil {
 				return err

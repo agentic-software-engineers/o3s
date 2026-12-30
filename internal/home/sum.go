@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/agentic-software-engineers/o3s/schema"
 )
 
 // StackLabel is the label that stamps the cage with the digest of the stack it is made from, the way Compose stamps a
@@ -24,26 +22,29 @@ const SumFile = "stack.sum"
 // configFile is the stack's devcontainer config, part of which the home owns.
 const configFile = "devcontainer.json"
 
-// editorOnly are the files of the stack that serve the editor alone, which leave the digest as it is.
-var editorOnly = []string{schema.Settings}
+// shipped lists the files of the stack the binary carries, all of which shape the cage, sorted by path. The settings
+// schema a home holds beside them serves the editor alone.
+func shipped() ([]string, error) {
+	var paths []string
+	err := fs.WalkDir(files, source, func(path string, d fs.DirEntry, err error) error {
+		// Hand back a walk that fails, and take folders as they come with their files
+		if err != nil || d.IsDir() {
+			return err
+		}
+		paths = append(paths, strings.TrimPrefix(path, source+"/"))
+		return nil
+	})
+	slices.Sort(paths)
+	return paths, err
+}
 
 // sums lists the sum of every file of the home's stack that shapes the cage, in sha256sum's form and sorted by path.
 func sums(dir string) ([]byte, error) {
-	files, err := stack(false)
+	paths, err := shipped()
 	// Hand back a stack the binary fails to hand over
 	if err != nil {
 		return nil, err
 	}
-	paths := make([]string, 0, len(files))
-	// Take every file that shapes the cage
-	for _, f := range files {
-		// Leave out a file that serves the editor alone
-		if slices.Contains(editorOnly, f.path) {
-			continue
-		}
-		paths = append(paths, f.path)
-	}
-	slices.Sort(paths)
 	var out strings.Builder
 	// Sum every file as the home holds it
 	for _, p := range paths {

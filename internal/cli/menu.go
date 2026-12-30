@@ -183,7 +183,7 @@ func (l menuLookup) Updates() ([]menu.Update, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan, err := update.Check(l.ctx, r.Path, r.Driven())
+	plan, err := update.Check(l.ctx, r.Path, r.InVM())
 	// Hand back a home that fails to compare
 	if err != nil {
 		return nil, err
