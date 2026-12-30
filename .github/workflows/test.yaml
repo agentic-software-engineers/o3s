@@ -48,9 +48,8 @@ jobs:
       vm: ${{ steps.state.outputs.vm }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
-      # run the macOS jobs on main, in the merge queue, nightly, by hand and on a ready pull request that asks for a
-      # suite, where they inform without holding the pull request, since GitHub's few concurrent macOS runners serve
-      # the whole organization
+      # run the macOS jobs on main, nightly, by hand and on a ready pull request that asks for a suite, where they
+      # inform without holding the pull request, since GitHub's few concurrent macOS runners serve the whole organization
       # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
       # run every suite nightly and by hand, in the merge queue and on a ready pull request the CLI setups that hold
       # every value of the model once, plus the suites a pull request's labels name, and every CLI setup in the
@@ -102,8 +101,9 @@ jobs:
           fi
           # hold the merge queue to the few CLI setups and leave main's pushes to the quick checks
           case "${GITHUB_EVENT_NAME}" in
-            # run the CLI suite alone in the merge queue, on every setup for the release
+            # run the CLI suite alone in the merge queue, on every setup for the release, and leave macOS to main's run
             merge_group)
+              mac=false
               cli=setups-pr.tsv
               # give the release every CLI setup
               if [ "${shipping}" = true ]; then
