@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
       pull-requests: read
     outputs:
       aside: ${{ steps.state.outputs.aside }}
@@ -45,6 +46,7 @@ jobs:
       mac: ${{ steps.state.outputs.mac }}
       process: ${{ steps.state.outputs.process }}
       release: ${{ steps.state.outputs.release }}
+      setups: ${{ steps.setups.outputs.setups }}
       vm: ${{ steps.state.outputs.vm }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
@@ -240,6 +242,20 @@ jobs:
             echo "::error::The latest full run on main is not green: ${url:-none found}. Fix main, start this workflow on main by hand, and queue the release again once that run is green"
             exit 1
           fi
+
+      # check out the tables of the CLI setups
+      - if: ${{ steps.state.outputs.cli != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: test/usagetest/testdata
+
+      # name every setup of the run's table the way the suite names it, one job each
+      - id: setups
+        if: ${{ steps.state.outputs.cli != '' }}
+        env:
+          TABLE: test/usagetest/testdata/${{ steps.state.outputs.cli }}
+        run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' "${TABLE}" | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "${GITHUB_OUTPUT}"
 
   architecture:
     # redraw the architecture pictures and LikeC4 exports from model.yaml and views, and fail where the committed files
@@ -629,12 +645,11 @@ jobs:
         run: go test -race -count=1 ./...
 
   cage-image:
-    # take the stack's images for this commit once per architecture into one archive, which every long check then
-    # loads, each from GHCR by its content hash or built where its inputs are new
-    # build it for every run that holds a suite
+    # take the stack's images for this commit once per architecture into one archive for the process and the VM suites,
+    # each from GHCR by its content hash or built where its inputs are new
+    # run it on each push to main as well, which publishes the images a merge changed for the CLI jobs of later runs
     needs: [ready]
-    if: >-
-      needs.ready.outputs.cli != '' || needs.ready.outputs.process == 'true' || needs.ready.outputs.vm == 'true'
+    if: ${{ github.event_name == 'push' || needs.ready.outputs.process == 'true' || needs.ready.outputs.vm == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -652,40 +667,20 @@ jobs:
         with:
           persist-credentials: false
 
-      # name the commit the image carries, which the suites hold the loaded image to
-      - id: revision
-        run: echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
       # install the Go toolchain the module names, which hashes each image's inputs
       - uses: $/.github/actions/go
 
-      # sign in to GHCR, which holds every image an earlier run built by its content hash
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # take the bridge, the cage and the plugin the cage mounts from GHCR, or build them where their inputs are new,
-      # pushing only from main, under the names the stack runs them by and labelled with this commit
-      - uses: $/.github/actions/stack-images
+      # take the stack's images into one archive, pushing the ones it builds from main alone
+      - id: cage
+        uses: $/.github/actions/cage-archive
         with:
           push: ${{ github.ref == 'refs/heads/main' }}
-          revision: ${{ steps.revision.outputs.revision }}
-
-      # save the three images as one archive docker load reads
-      - name: Save the images
-        run: |
-          docker save -o "${RUNNER_TEMP}/cage.tar" \
-            ghcr.io/agentic-software-engineers/o3s-bridge:latest \
-            ghcr.io/agentic-software-engineers/o3s-cage:latest \
-            ghcr.io/agentic-software-engineers/o3s-nri:latest
 
       # hand the archive to the jobs on this architecture for the rest of the run
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cage-${{ runner.arch }}
-          path: ${{ runner.temp }}/cage.tar
+          path: ${{ steps.cage.outputs.path }}
           retention-days: 1
           if-no-files-found: error
 
@@ -803,33 +798,18 @@ jobs:
           git status --porcelain
           test -z "$(git status --porcelain)"
 
-  cli-setups:
-    # name every setup of the table the run holds, one job each, every setup or the few a pull request runs
-    needs: [ready]
-    if: ${{ needs.ready.outputs.cli != '' }}
-    # run on GitHub's runners, which offer the awk and jq that read the table
-    runs-on: ubuntu-24.04
-    outputs:
-      setups: ${{ steps.setups.outputs.setups }}
-    steps:
-      # check out the tables
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # name every setup of the run's table the way the suite names it
-      - id: setups
-        env:
-          TABLE: test/usagetest/testdata/${{ needs.ready.outputs.cli }}
-        run: echo "setups=$(awk 'NR > 1 && NF { gsub("~", "", $4); print $1 "-" $2 "-" $3 "-" $4 }' "${TABLE}" | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
-
   cli:
     # use o3s the way a user does on the real stack, one setup per job
-    needs: [cage-image, cli-setups]
+    # take the images in the job itself, so it waits for one runner in place of three
+    needs: [ready]
+    if: ${{ needs.ready.outputs.cli != '' }}
+    permissions:
+      contents: read # read the code and the images' definitions
+      packages: read # pull the images earlier runs built
     strategy:
       fail-fast: false
       matrix:
-        setup: ${{ fromJSON(needs.cli-setups.outputs.setups) }}
+        setup: ${{ fromJSON(needs.ready.outputs.setups) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 150
     steps:
@@ -842,14 +822,14 @@ jobs:
       - name: Require AppArmor
         run: aa-enabled
 
-      # fetch the cage image this run built for this architecture
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cage-${{ runner.arch }}
-          path: ${{ runner.temp }}/cage
-
       # install the Go toolchain the module names, with the caches main's runs write
       - uses: $/.github/actions/go
+
+      # take the stack's images into the archive the suite loads, building one here only where its inputs are new
+      - id: cage
+        uses: $/.github/actions/cage-archive
+        with:
+          push: false
 
       # install the CLI the stack comes up with, at the version the lockfile pins
       - name: Install the dev container CLI
@@ -873,7 +853,7 @@ jobs:
           # let bake read the Dockerfile the CLI writes outside the build context, which the runners' Compose
           # withholds by default
           BUILDX_BAKE_ENTITLEMENTS_FS: 0
-          O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
+          O3S_CAGE_ARCHIVE: ${{ steps.cage.outputs.path }}
           O3S_SCREENS: ${{ runner.temp }}/screens
           O3S_SETUP: ${{ matrix.setup }}
         run: go run ./test/retry -tags=e2e -count=1 -timeout=140m -v -run=TestUsingO3sOnEverySetupKeepsTheRules ./test/e2e/usage/...
@@ -1053,7 +1033,6 @@ jobs:
     needs:
       - cage-image
       - cli
-      - cli-setups
       - golangci-lint-macos-release
       - goreleaser-sign-release
       - hcs
@@ -1077,8 +1056,8 @@ jobs:
           allowed-skips: >-
             ${{ needs.ready.outputs.release != 'true' && 'golangci-lint-macos-release, goreleaser-sign-release,' || '' }}
             ${{ (needs.ready.outputs.aside == 'true' || github.event_name != 'schedule' && github.ref_type != 'tag' && !contains(github.event.pull_request.labels.*.name, 'verify:all') && (needs.ready.outputs.release != 'true' || contains(github.event.pull_request.title, '-rc.'))) && format('{0}{1}{2}{3}',
-            needs.ready.outputs.cli == '' && needs.ready.outputs.process != 'true' && needs.ready.outputs.vm != 'true' && 'cage-image,' || '',
-            needs.ready.outputs.cli == '' && 'cli, cli-setups,' || '',
+            needs.ready.outputs.process != 'true' && needs.ready.outputs.vm != 'true' && 'cage-image,' || '',
+            needs.ready.outputs.cli == '' && 'cli,' || '',
             needs.ready.outputs.process != 'true' && 'process,' || '',
             needs.ready.outputs.vm != 'true' && 'hcs, unix,' || '') || '' }}
           jobs: ${{ toJSON(needs) }}
@@ -1103,7 +1082,6 @@ jobs:
       - go-test
       - cage-image
       - process
-      - cli-setups
       - cli
       - vm-image
       - unix
