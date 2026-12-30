@@ -49,7 +49,7 @@ func aHomeWithTheTool(t *testing.T, tag string, userHosts ...string) (string, st
 	pkg := r.Host + "/features/" + fixture.Feature
 	dir := t.TempDir()
 	// Stop when the home stays unwritten
-	if _, err := home.Init(dir); err != nil {
+	if _, err := home.Init(dir, false); err != nil {
 		t.Fatalf("Setup: Init() = %v", err)
 	}
 	c, err := config.Load(dir)
@@ -95,7 +95,7 @@ func aHomeWithTheTool(t *testing.T, tag string, userHosts ...string) (string, st
 func TestCheckFollowsTheStoresMajorVersion(t *testing.T) {
 	dir, pkg := aHomeWithTheTool(t, fixture.Major)
 
-	got, err := update.Check(t.Context(), dir)
+	got, err := update.Check(t.Context(), dir, false)
 
 	// Stop when the check fails
 	if err != nil {
@@ -123,7 +123,7 @@ func TestCheckFollowsTheStoresMajorVersion(t *testing.T) {
 func TestCheckKeepsAHostTheUserNeeds(t *testing.T) {
 	dir, _ := aHomeWithTheTool(t, fixture.Major, fixture.OtherHost)
 
-	got, err := update.Check(t.Context(), dir)
+	got, err := update.Check(t.Context(), dir, false)
 
 	// Require the feature to keep every host
 	if err != nil || len(got.Features) != 1 || len(got.Features[0].HostsDropped) != 0 {
@@ -137,7 +137,7 @@ func TestCheckKeepsAPinnedTag(t *testing.T) {
 	for _, tag := range []string{fixture.MinorTag, fixture.FloatingTag, ""} {
 		dir, _ := aHomeWithTheTool(t, tag)
 
-		got, err := update.Check(t.Context(), dir)
+		got, err := update.Check(t.Context(), dir, false)
 
 		// Require the tag to stay
 		if err != nil || len(got.Features) != 1 || got.Features[0].NewTag != tag {
@@ -150,7 +150,7 @@ func TestCheckKeepsAPinnedTag(t *testing.T) {
 func TestCheckNamesAStoreOutOfReach(t *testing.T) {
 	dir := t.TempDir()
 	// Stop when the home stays unwritten
-	if _, err := home.Init(dir); err != nil {
+	if _, err := home.Init(dir, false); err != nil {
 		t.Fatalf("Setup: Init() = %v", err)
 	}
 	dc, err := devcontainer.Load(dir)
@@ -164,7 +164,7 @@ func TestCheckNamesAStoreOutOfReach(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	got, err := update.Check(t.Context(), dir)
+	got, err := update.Check(t.Context(), dir, false)
 
 	// Require an empty change and the store to be named
 	if err != nil || !got.Empty() || len(got.Warnings) != 1 {
@@ -175,7 +175,7 @@ func TestCheckNamesAStoreOutOfReach(t *testing.T) {
 // Applying an update brings the home to what the binary and the stores ship, so a second check comes back empty.
 func TestApplyLeavesNothingToUpdate(t *testing.T) {
 	dir, pkg := aHomeWithTheTool(t, fixture.Major)
-	plan, err := update.Check(t.Context(), dir)
+	plan, err := update.Check(t.Context(), dir, false)
 	// Stop when the check fails
 	if err != nil {
 		t.Fatalf("Check() = %v", err)
@@ -187,7 +187,7 @@ func TestApplyLeavesNothingToUpdate(t *testing.T) {
 	if err != nil || !hosts {
 		t.Fatalf("Apply() = %v, %v, want the hosts changed", hosts, err)
 	}
-	again, err := update.Check(t.Context(), dir)
+	again, err := update.Check(t.Context(), dir, false)
 	// Require an empty update the second time
 	if err != nil || !again.Empty() {
 		t.Errorf("Check() after Apply = %+v, %v, want nothing", again, err)
@@ -206,7 +206,7 @@ func TestApplyLeavesNothingToUpdate(t *testing.T) {
 // An update opens the hosts a feature now needs while it builds for the build alone.
 func TestApplyOpensTheBuildHostsForTheBuild(t *testing.T) {
 	dir, pkg := aHomeWithTheTool(t, fixture.Major)
-	plan, err := update.Check(t.Context(), dir)
+	plan, err := update.Check(t.Context(), dir, false)
 	// Stop when the check fails
 	if err != nil {
 		t.Fatalf("Check() = %v", err)
@@ -238,18 +238,18 @@ func TestCheckNamesTheCageAPinMoves(t *testing.T) {
 	t.Cleanup(func() { home.Version, home.Cage = "dev", before })
 	dir := t.TempDir()
 	// Stop when the home stays unwritten
-	if _, err := home.Init(dir); err != nil {
+	if _, err := home.Init(dir, false); err != nil {
 		t.Fatalf("Setup: Init() = %v", err)
 	}
 	home.Version = fixture.NewerVersion
-	same, err := update.Check(t.Context(), dir)
+	same, err := update.Check(t.Context(), dir, false)
 	// Stop when the check fails
 	if err != nil {
 		t.Fatalf("Check() = %v", err)
 	}
 	home.Cage = release.Pin{Version: fixture.NewerCageVersion, Digest: fixture.NewerCageDigest}
 
-	got, err := update.Check(t.Context(), dir)
+	got, err := update.Check(t.Context(), dir, false)
 
 	// Stop when the check fails
 	if err != nil {

@@ -26,9 +26,10 @@ type FileChange struct {
 // homeKeys are the keys of the config that belong to the home, which a refresh keeps.
 var homeKeys = []string{"features", "containerEnv", "overrideFeatureInstallOrder"}
 
-// Refresh compares the home's stack with the one the binary ships and hands back each file that differs.
-func Refresh(dir string) ([]FileChange, error) {
-	files, err := stack()
+// Refresh compares the home's stack with the one the binary ships, for the home's VM where it runs in one, and hands
+// back each file that differs.
+func Refresh(dir string, inVM bool) ([]FileChange, error) {
+	files, err := stack(inVM)
 	// Hand back a stack the binary fails to hand over
 	if err != nil {
 		return nil, err

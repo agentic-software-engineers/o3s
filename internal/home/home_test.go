@@ -25,7 +25,7 @@ func anInitializedHome(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	// Stop when the home stays unwritten
-	if _, err := home.Init(dir); err != nil {
+	if _, err := home.Init(dir, false); err != nil {
 		t.Fatalf("Setup: Init(%q) = %v", dir, err)
 	}
 	return dir
@@ -51,7 +51,7 @@ func readConfig(t *testing.T, data []byte) map[string]any {
 func TestInitWritesTheSettingsOfANewHome(t *testing.T) {
 	dir := t.TempDir()
 
-	_, err := home.Init(dir)
+	_, err := home.Init(dir, false)
 
 	// Stop when the home stays unwritten
 	if err != nil {
@@ -135,7 +135,7 @@ func TestInitTurnsAwayAnExistingHome(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	_, err := home.Init(dir)
+	_, err := home.Init(dir, false)
 
 	// Require the refusal to name the existing home
 	if !errors.Is(err, home.ErrExists) {

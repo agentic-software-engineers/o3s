@@ -29,7 +29,7 @@ var editorOnly = []string{schema.Settings}
 
 // sums lists the sum of every file of the home's stack that shapes the cage, in sha256sum's form and sorted by path.
 func sums(dir string) ([]byte, error) {
-	files, err := stack()
+	files, err := stack(false)
 	// Hand back a stack the binary fails to hand over
 	if err != nil {
 		return nil, err

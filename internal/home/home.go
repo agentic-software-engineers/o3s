@@ -52,8 +52,9 @@ func embeddedCage() release.Pin {
 // tools are the images the stack's services hand the cage its own tools from, which take each release's tag.
 var tools = []string{release.BridgeImage, release.NRIImage}
 
-// Init writes a new home into a folder and hands back the paths it wrote.
-func Init(dir string) ([]string, error) {
+// Init writes a new home into a folder, its stack for the home's VM where it runs in one, and hands back the paths it
+// wrote.
+func Init(dir string, inVM bool) ([]string, error) {
 	// Turn away a folder that already holds a home, before anything is written
 	for _, name := range []string{config.File, stackDir} {
 		// Name the first part of a home the folder holds
@@ -67,7 +68,7 @@ func Init(dir string) ([]string, error) {
 		return nil, err
 	}
 	written := []string{filepath.Join(dir, config.File)}
-	files, err := stack()
+	files, err := stack(inVM)
 	// Hand back a stack the binary fails to hand over
 	if err != nil {
 		return written, err
@@ -91,8 +92,8 @@ type file struct {
 }
 
 // stack hands back every file of the stack a home holds, its config free of features and the settings schema the
-// schema package publishes beside it, sorted by path.
-func stack() ([]file, error) {
+// schema package publishes beside it, sorted by path, its start hook the one where the stack runs.
+func stack(inVM bool) ([]file, error) {
 	var stack []file
 	err := fs.WalkDir(files, source, func(path string, d fs.DirEntry, err error) error {
 		// Hand back a walk that fails, and take folders as they come with their files
@@ -111,7 +112,7 @@ func stack() ([]file, error) {
 			if err != nil {
 				return err
 			}
-			data = hooked(data)
+			data = hooked(data, inVM)
 		}
 		// Run the images of the release the binary belongs to
 		if d.Name() == "compose.yaml" {
@@ -129,10 +130,11 @@ func stack() ([]file, error) {
 	return stack, nil
 }
 
-// hooked names the release binary's own path as the start hook, so the editor finds it whatever its PATH holds.
-func hooked(config []byte) []byte {
-	// Keep the plain command for a build that lacks a release
-	if !release.IsRelease(Version) || Executable == "" {
+// hooked names the release binary's own path as the start hook, so the editor finds it whatever its PATH holds. A stack
+// in the home's VM keeps the plain command, since its hook runs in the VM, which holds an o3s of its own on every PATH.
+func hooked(config []byte, inVM bool) []byte {
+	// Keep the plain command in the home's VM, and for a build that lacks a release
+	if inVM || !release.IsRelease(Version) || Executable == "" {
 		return config
 	}
 	path, _ := json.Marshal(Executable)

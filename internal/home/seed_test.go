@@ -1,6 +1,7 @@
 package home_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,5 +77,25 @@ func TestInitWritesTheBinaryAsTheStartHook(t *testing.T) {
 		if err != nil || !strings.Contains(string(data), tt.want) {
 			t.Errorf("version %s: config lacks %s (%v)", tt.version, tt.want, err)
 		}
+	}
+}
+
+// A release binary leaves the start hook of a home in its VM to the o3s the VM holds, and brings that hook to a home
+// whose config names the binary of this machine.
+func TestAHomeInItsVMStartsThroughTheVMsO3s(t *testing.T) {
+	home.Version, home.Executable = fixture.Version, "/home/ubuntu/.local/bin/o3s"
+	t.Cleanup(func() { home.Version, home.Executable = "dev", "" })
+	dir := anInitializedHome(t)
+
+	changes, err := home.Refresh(dir, true)
+
+	// Stop when the config fails to refresh
+	if err := errors.Join(err, home.Write(dir, changes)); err != nil {
+		t.Fatalf("Refresh() = %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ".devcontainer", "devcontainer.json"))
+	// Require the config alone to change, to the plain command the VM's PATH answers
+	if want := `"initializeCommand": "o3s init"`; err != nil || len(changes) != 1 || !strings.Contains(string(data), want) {
+		t.Errorf("Refresh() = %v, config lacks %s (%v)", paths(changes), want, err)
 	}
 }

@@ -201,7 +201,7 @@ func aHomeIn(t *testing.T) string {
 	t.Chdir(dir)
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
 	// Stop when the home stays unwritten
-	if _, err := home.Init(dir); err != nil {
+	if _, err := home.Init(dir, false); err != nil {
 		t.Fatalf("Setup: Init() = %v", err)
 	}
 	return dir
