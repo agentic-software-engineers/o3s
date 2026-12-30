@@ -836,7 +836,6 @@ jobs:
     with:
       arch: amd64
       kvm: true
-      qemu: qemu-system-x86
       runner: ubuntu-26.04
       timeout: 60
 

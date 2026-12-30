@@ -12,7 +12,7 @@
 #        failure, a timeout, a refused connection or an HTTP 408, 429, 500, 502, 503, 504, 522
 #        or 524, five times with curl's growing wait between tries and the server's
 #        Retry-After, and starts each try on an empty file. Sourced by build.sh and check.sh on the host and by
-#        provision.sh in the build VM.
+#        provision.sh in the chroot.
 #
 # SEE ALSO
 #        build.sh, check.sh, provision.sh

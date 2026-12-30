@@ -202,15 +202,13 @@ jobs:
           # build and boot on the amd64 runner with KVM
           - arch: amd64
             kvm: true
-            qemu: qemu-system-x86
             runner: ubuntu-26.04
             timeout: 60
-          # build under QEMU's emulation on the arm64 runner, and boot on arm64 hosts with KVM
+          # build on the arm64 runner, and boot on arm64 hosts with KVM
           - arch: arm64
             kvm: false
-            qemu: qemu-system-arm qemu-efi-aarch64
             runner: ubuntu-26.04-arm
-            timeout: 180
+            timeout: 60
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
     permissions:
@@ -232,12 +230,9 @@ jobs:
 
       # install the tools the build and the boot use
       - name: Set up the image tools
-        env:
-          QEMU: ${{ matrix.qemu }}
         run: |
-          read -ra qemu <<< "${QEMU}"
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
+          sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
       - if: matrix.kvm
@@ -260,7 +255,7 @@ jobs:
             "${CAGE_IMAGE}"
             "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
           )
-          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
+          sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
           # Boot the image where the runner offers KVM
           if [ "${KVM}" = true ]; then
             images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" "${images[@]}"

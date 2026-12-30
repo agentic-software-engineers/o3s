@@ -39,7 +39,6 @@ var vm = machine{
 	files: []string{
 		"images/vm/build.sh",
 		"images/vm/fetch.sh",
-		"images/vm/o3s-seal.service",
 		"images/vm/provision.sh",
 		"images/vm/release.sh",
 		"images/vm/rootfs",
