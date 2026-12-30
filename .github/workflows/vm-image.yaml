@@ -337,3 +337,22 @@ jobs:
       contents: read
       issues: write
     uses: $/.github/workflows/flaky.yaml
+
+  nightly:
+    # report a red nightly run as an issue and close it after a green one, a full run on main started by hand counting
+    # the same, once every other job is done
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    needs:
+      - ready
+      - image-amd64
+      - image-arm64
+      - vz
+      - hcs
+      - flaky
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    uses: $/.github/workflows/nightly.yaml
+    with:
+      red: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

@@ -1,0 +1,79 @@
+name: Nightly report
+on:
+  workflow_call:
+    inputs:
+      red:
+        description: whether a job of the run failed or was cancelled
+        type: boolean
+        required: true
+
+permissions: {}
+
+jobs:
+  report:
+    # comment on the open issue of the workflow's red nightly runs, or open one, and close it once a full run on main is
+    # green, one run at a time per workflow, so two runs share one issue
+    concurrency:
+      group: nightly-report-${{ github.workflow }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      # check out the issue routine and the release's version, which names the milestone
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            .github/release-please/manifest.json
+          sparse-checkout-cone-mode: false
+
+      # name the jobs that failed and the commits since the last green full run on main, nightly or by hand
+      - id: report
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RED: ${{ inputs.red }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}"
+          # hand back the number and the commit of each green run on main before this one that the event started
+          green() {
+            gh api "${api}/actions/workflows/${workflow}/runs?branch=main&event=$1&status=success&per_page=30" \
+              --jq ".workflow_runs[] | select(.run_number < ${GITHUB_RUN_NUMBER}) | \"\\(.run_number) \\(.head_sha)\""
+          }
+          body="Every job passed in ${RUN}."
+          # Word a red run's report
+          if [ "${RED}" = true ]; then
+            jobs="$(gh api --paginate "${api}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out")) | "- [\(.name)](\(.html_url))"')"
+            workflow="$(gh api "${api}/actions/runs/${GITHUB_RUN_ID}" --jq .workflow_id)"
+            nightly="$(green schedule)"
+            started="$(green workflow_dispatch)"
+            last="$(printf '%s\n' "${nightly}" "${started}" | sort -rn | head -n 1)"
+            commits="No earlier run on main is green."
+            # List what landed since the last green run, each title as code so it mentions nobody
+            if [ -n "${last}" ]; then
+              landed="$(gh api "${api}/compare/${last#* }...${GITHUB_SHA}" \
+                --jq '.commits[] | "- \(.sha) \u0060\(.commit.message | split("\n")[0] | gsub("\u0060"; ""))\u0060"')"
+              commits="Landed since the last green run, on ${last#* }:"$'\n\n'"${landed:-- nothing, so the cause lies outside the repository}"
+            fi
+            body="${RUN} failed in:"$'\n\n'"${jobs}"$'\n\n'"${commits}"$'\n\n'"Revert the commit that caused it first where the fix is not quick, then fix it and land it again."
+          fi
+          {
+            echo "title=The nightly run of ${GITHUB_WORKFLOW} is red"
+            echo "body<<END_OF_REPORT"
+            echo "${body}"
+            echo "END_OF_REPORT"
+          } >> "${GITHUB_OUTPUT}"
+
+      # comment on the workflow's open issue or open one, and close it after a green run
+      - uses: $/.github/actions/report-issue
+        with:
+          title: ${{ steps.report.outputs.title }}
+          body: ${{ steps.report.outputs.body }}
+          label: bug
+          resolved: ${{ !inputs.red }}
