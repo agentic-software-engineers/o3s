@@ -1,10 +1,12 @@
 package menutest
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/goldentest"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // Every path of the menu on every home reads as one line from the main menu to the commands it ends in, each in a
@@ -36,4 +38,40 @@ func TestEveryPathReadsAsOneLine(t *testing.T) {
 	}
 
 	goldentest.RequireEach(t, lines)
+}
+
+// A home walked while its stores still answer gives views without their rows, which a test needs to turn their marks.
+func TestALoadedPathHoldsTheRowsOnTheirWay(t *testing.T) {
+	h := full()
+	paths, err := Walk(Unloaded(h))
+	// Stop where the menu fails to walk
+	if err != nil {
+		t.Fatalf("Setup: Walk() = %v", err)
+	}
+	i := slices.IndexFunc(paths, func(p Path) bool { return slices.ContainsFunc(p.Asked, menu.Question.Pending) })
+	// Stop where every path came in whole
+	if i < 0 {
+		t.Fatal("Setup: Walk() holds no path with rows on their way")
+	}
+
+	got, err := paths[i].Loaded(h)
+
+	// Require every question whole, and the rows of the store in the view
+	if err != nil || slices.ContainsFunc(got.Asked, menu.Question.Pending) || !slices.ContainsFunc(got.Asked, func(q menu.Question) bool {
+		return slices.ContainsFunc(q.Tabs, func(t menu.Tab) bool { return t.Multi && len(t.Options) == 2 })
+	}) {
+		t.Errorf("Loaded() = %+v, %v, want the view with the store's two features", got.Asked, err)
+	}
+}
+
+// A path no longer fits a home that asks something else at its view.
+func TestLoadedTurnsAwayAHomeThatAsksSomethingElse(t *testing.T) {
+	q := menu.Question{Key: "gone", Tabs: []menu.Tab{{Loading: true}}}
+
+	_, err := Path{Asked: []menu.Question{q}}.Loaded(full())
+
+	// Require the failure
+	if err == nil {
+		t.Error("Loaded() = nil, want the question the home no longer asks")
+	}
 }
