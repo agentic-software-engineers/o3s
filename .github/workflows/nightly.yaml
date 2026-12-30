@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read # read why a job was cancelled
       contents: read
       issues: write
     steps:
@@ -31,7 +32,8 @@ jobs:
             .github/release-please/manifest.json
           sparse-checkout-cone-mode: false
 
-      # name the jobs that failed and the commits since the last green full run on main, nightly or by hand
+      # name the jobs that failed, those that got no runner among them, and the commits since the last green full run on
+      # main, nightly or by hand, or the way past alone where a missing runner is all that failed
       - id: report
         shell: bash
         env:
@@ -48,8 +50,33 @@ jobs:
           body="Every job passed in ${RUN}."
           # Word a red run's report
           if [ "${RED}" = true ]; then
-            jobs="$(gh api --paginate "${api}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100" \
-              --jq '.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out")) | "- [\(.name)](\(.html_url))"')"
+            red="$(gh api --paginate "${api}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out")) | "\(.id)\t\(.conclusion)\t- [\(.name)](\(.html_url))"')"
+            jobs=
+            ran=false
+            # Tell each job that got no runner from one that failed or that someone cancelled, by GitHub's own note on it
+            while IFS=$'\t' read -r id conclusion job; do
+              notes=
+              # Read the notes of a cancelled job
+              if [ "${conclusion}" = cancelled ]; then
+                notes="$(gh api "${api}/check-runs/${id}/annotations" --jq '.[].message')"
+              fi
+              # Name the missing runner on its job
+              if [[ "${notes}" == *"not acquired by Runner"* ]]; then
+                job+=" got no runner"
+              else
+                ran=true
+              fi
+              jobs+="${job}"$'\n'
+            done <<< "${red}"
+            body="${RUN} failed in:"$'\n\n'"${jobs}"$'\n'
+          fi
+          # Ask for another attempt where a missing runner is all that failed
+          if [ "${RED}" = true ] && [ "${ran}" = false ]; then
+            body+="GitHub had no runner for these jobs, so they never ran. Run the failed jobs again."
+          fi
+          # Name the commits a failure can come from
+          if [ "${RED}" = true ] && [ "${ran}" = true ]; then
             workflow="$(gh api "${api}/actions/runs/${GITHUB_RUN_ID}" --jq .workflow_id)"
             nightly="$(green schedule)"
             started="$(green workflow_dispatch)"
@@ -61,7 +88,7 @@ jobs:
                 --jq '.commits[] | "- \(.sha) \u0060\(.commit.message | split("\n")[0] | gsub("\u0060"; ""))\u0060"')"
               commits="Landed since the last green run, on ${last#* }:"$'\n\n'"${landed:-- nothing, so the cause lies outside the repository}"
             fi
-            body="${RUN} failed in:"$'\n\n'"${jobs}"$'\n\n'"${commits}"$'\n\n'"Revert the commit that caused it first where the fix is not quick, then fix it and land it again."
+            body+="${commits}"$'\n\n'"Revert the commit that caused it first where the fix is not quick, then fix it and land it again."
           fi
           {
             echo "title=The nightly run of ${GITHUB_WORKFLOW} is red"

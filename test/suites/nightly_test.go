@@ -172,11 +172,22 @@ func TestTheNightlyReportCoversEveryJob(t *testing.T) {
 	}
 }
 
-// theReport hands back the script that words a nightly run's report, with the variables its workflow sets.
-func theReport(t *testing.T, red string) (script, map[string]string) {
+// failed is a job of a nightly run that failed, and unserved and stopped are jobs that never finished, the first for
+// want of a runner and the second stopped by a person, as the script reads them from the API.
+const (
+	failed   = `printf '1\tfailure\t- [cli (example)](https://example.com/job/1)\n'`
+	unserved = `printf '2\tcancelled\t- [sign (example)](https://example.com/job/2)\n'` //nolint:misspell // the API spells it so
+	stopped  = `printf '3\tcancelled\t- [lint (example)](https://example.com/job/3)\n'` //nolint:misspell // the API spells it so
+)
+
+// theReport hands back the script that words a nightly run's report, where the API lists the jobs the shell commands
+// print as those that did not pass, with the variables its workflow sets.
+func theReport(t *testing.T, red string, jobs ...string) (script, map[string]string) {
 	t.Helper()
 	s := aScript(t, ".github/workflows/nightly.yaml", map[string]string{"gh": `case "$*" in
-*/attempts/*) echo "- [cli (example)](https://example.com/job/1)" ;;
+*/attempts/*) ` + strings.Join(append(jobs, ":"), "; ") + ` ;;
+*/check-runs/2/annotations*) echo "The job was not acquired by Runner of type hosted even after multiple attempts" ;;
+*/check-runs/3/annotations*) echo "The run was canceled by @example." ;;
 */actions/runs/12*) echo 34 ;;
 *event=schedule*) echo "8 aaaa" ;;
 *event=workflow_dispatch*) echo "9 bbbb" ;;
@@ -197,7 +208,7 @@ esac
 
 // A red nightly run's report names the jobs that failed and the commits since the last green full run.
 func TestARedNightlyNamesItsJobsAndCommits(t *testing.T) {
-	s, env := theReport(t, "true")
+	s, env := theReport(t, "true", failed, unserved)
 
 	printed, output, passed := s.start(t, env)
 
@@ -207,6 +218,30 @@ func TestARedNightlyNamesItsJobsAndCommits(t *testing.T) {
 		if !passed || !strings.Contains(output, want) {
 			t.Errorf("report = %t\n%s%s, want %q", passed, output, printed, want)
 		}
+	}
+}
+
+// A nightly run's report tells a job that got no runner from one that a person stopped.
+func TestARedNightlyNamesAJobWithoutARunner(t *testing.T) {
+	s, env := theReport(t, "true", unserved, stopped)
+
+	printed, output, passed := s.start(t, env)
+
+	// Require the missing runner named on its own job alone
+	if !passed || !strings.Contains(output, "job/2) got no runner\n") || !strings.Contains(output, "job/3)\n") {
+		t.Errorf("report = %t\n%s%s, want job 2 alone without a runner", passed, output, printed)
+	}
+}
+
+// A nightly run whose every red job got no runner asks for the jobs to run again and blames no commit.
+func TestANightlyWithoutRunnersBlamesNoCommit(t *testing.T) {
+	s, env := theReport(t, "true", unserved)
+
+	printed, output, passed := s.start(t, env)
+
+	// Require the way past named and no commit blamed
+	if !passed || !strings.Contains(output, "Run the failed jobs again") || strings.Contains(output, "Revert") {
+		t.Errorf("report = %t\n%s%s, want the jobs run again and no revert", passed, output, printed)
 	}
 }
 
