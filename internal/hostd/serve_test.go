@@ -104,7 +104,7 @@ func TestServeStopsOnAShutdown(t *testing.T) {
 		t.Fatal("Serve keeps running after its shutdown")
 	}
 	_, statErr := os.Stat(p.Control())
-	lock, lockErr := hostd.TryLock(p.Lock())
+	lock, lockErr := hostd.TryLock(p.Lock(), os.Getpid())
 	// Require the socket gone and the home free
 	if !errors.Is(statErr, os.ErrNotExist) || lockErr != nil || info.PID != os.Getpid() {
 		t.Errorf("after shutdown: socket %v, lock %v, served pid %d, want gone, free and %d", statErr, lockErr, info.PID, os.Getpid())

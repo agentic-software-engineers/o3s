@@ -152,6 +152,10 @@ func validateBinding(host string, b Binding) error {
 	if b.Expires != "" && !validEndTime(b.Expires) {
 		return fmt.Errorf("%w expires %q on %s, want UTC with whole seconds like %s", ErrInvalid, b.Expires, b.Name, EndTimeLayout)
 	}
+	// Require the binding to name who needs it in each phase it names, each once
+	if err := validateNeeds(b); err != nil {
+		return err
+	}
 	return validateExchange(b)
 }
 

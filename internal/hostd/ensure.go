@@ -48,7 +48,7 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 		}
 		// Stop a process of another version before a new one takes its place
 		if err == nil {
-			retire(ctx, p, info, o.Gone)
+			_ = stop(ctx, p, o.Gone)
 		}
 		// Hand back a start that fails
 		if err := o.Supervisor.Start(ctx); err != nil {
@@ -65,24 +65,6 @@ func Ensure(ctx context.Context, p Place, o EnsureOptions) (Info, error) {
 		}
 	}
 	return Info{}, fmt.Errorf("%w after %d starts, see %s", ErrUnready, o.Attempts, p.Crash())
-}
-
-// retire asks the process to stop and waits until it lets go of the home, which a new process takes next, and ends it
-// where it keeps the home past the wait.
-func retire(ctx context.Context, p Place, info Info, gone time.Duration) {
-	_ = Shutdown(ctx, p.Control())
-	// Leave the process be once it lets go of the home within the wait
-	if released(ctx, p, gone) {
-		return
-	}
-	// End a process that stays past the wait, keeping the one asking alive
-	if info.PID > 0 && info.PID != os.Getpid() {
-		// End the process where the system still knows it
-		if proc, err := os.FindProcess(info.PID); err == nil {
-			_ = proc.Kill()
-		}
-	}
-	released(ctx, p, gone)
 }
 
 // await asks the control socket until it answers or the wait runs out.
@@ -108,12 +90,12 @@ func released(ctx context.Context, p Place, wait time.Duration) bool {
 	// Try the hold again while another process keeps it and the wait lasts
 	for {
 		// Report the home free once the hold is taken, letting go of it at once
-		if lock, err := TryLock(p.Lock()); err == nil {
+		if lock, err := TryLock(p.Lock(), os.Getpid()); err == nil {
 			_ = lock.Release()
 			return true
 		}
 		// Report the home still held once the wait runs out, or the context ends
-		if time.Now().After(deadline) || !pause(ctx, pollEvery) {
+		if !time.Now().Before(deadline) || !pause(ctx, pollEvery) {
 			return false
 		}
 	}

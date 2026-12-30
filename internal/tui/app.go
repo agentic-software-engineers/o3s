@@ -90,6 +90,8 @@ type model struct {
 	// stale marks a home that changed beside the menu while a dialog, a reading or a run was under way, which the app
 	// reads anew once it stands at a view or the main menu again.
 	stale bool
+	// switched marks a dialog whose commands switched the menu to another home, which it goes on in from the main menu.
+	switched bool
 	// resume are the answers the next reading of the home opens at, such as the view a change came from.
 	resume menu.Answers
 	// revisit is the review the user edits a row of, which the dialog returns to once the row is answered again.
@@ -291,7 +293,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.resume != nil {
 			start, m.resume = m.resume, nil
 		}
-		m.home, m.answers, m.steps, m.stale, m.revisit = menu.Home(msg), nil, nil, false, nil
+		m.home, m.answers, m.steps, m.stale, m.switched, m.revisit = menu.Home(msg), nil, nil, false, false, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
 			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, trails: true, opened: true}
@@ -339,6 +341,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.ended(msg)
 	case tea.KeyPressMsg:
 		return m.key(msg)
+	case tea.MouseClickMsg:
+		return m.click(msg)
 	}
 	// Pass anything else to the field that asks, such as its cursor
 	if m.state == asking {
@@ -605,9 +609,13 @@ func (m model) revisited(q menu.Question) (model, bool) {
 func (m model) runNext() (tea.Model, tea.Cmd) {
 	// Show every note and switch to every home picked before the next command
 	for len(m.queue) > 0 && len(m.queue[0].Args) == 0 && (m.queue[0].Note != "" || m.queue[0].Home != "") {
-		// Switch to the home picked where the caller switches homes
-		if c := m.queue[0]; c.Home != "" && m.cfg.Pick != nil {
-			m.cfg.Pick(c.Home)
+		// Go on in the home picked, from its main menu
+		if c := m.queue[0]; c.Home != "" {
+			m.switched, m.cfg.Start = true, nil
+			// Switch to it where the caller switches homes
+			if m.cfg.Pick != nil {
+				m.cfg.Pick(c.Home)
+			}
 		}
 		// Show the note in the output
 		if m.queue[0].Note != "" {
@@ -719,10 +727,11 @@ func (m model) path() []string {
 }
 
 // group is the answers that open the view a change came from: the last view the dialog answered, else the group's
-// own view, which the answers the menu started with open where they name the same group, and empty at the main menu.
+// own view, which the answers the menu started with open where they name the same group, and empty at the main menu and
+// for a change that switched to another home.
 func (m model) group() menu.Answers {
-	// Open the main menu where the dialog lacks a group
-	if len(m.answers) == 0 || m.answers[0].Key != "do" {
+	// Open the main menu where the dialog lacks a group or switched to another home
+	if m.switched || len(m.answers) == 0 || m.answers[0].Key != "do" {
 		return nil
 	}
 	// Open the last view the dialog answered, past the group's own
@@ -1002,6 +1011,14 @@ func (l layout) overflows() bool {
 // question is the page of the question laid out: its heading, then the preview in the room it has, the summary and
 // the answers, which stay in view.
 func (m model) question(l layout) page {
+	p := m.field.Head()
+	p.content = append(m.aboveField(l), l.field)
+	return p
+}
+
+// aboveField draws the lines of the question laid out above its field: the part of the preview in view, the gap below
+// it, and the summary.
+func (m model) aboveField(l layout) []string {
 	lines := l.preview
 	// Show the part of a long preview the user paged to
 	if l.overflows() {
@@ -1014,11 +1031,23 @@ func (m model) question(l layout) page {
 		out = append(out, lines...)
 		out = append(out, "")
 	}
-	out = append(out, l.summary...)
-	out = append(out, l.field)
-	p := m.field.Head()
-	p.content = out
-	return p
+	return append(out, l.summary...)
+}
+
+// click hands a click or a tap of the first button on the field to the field, as the line of its view it lands on, and
+// follows what it does there as it follows a key.
+func (m model) click(c tea.MouseClickMsg) (tea.Model, tea.Cmd) {
+	// Leave a click of another button, or one while no question asks, to the terminal's screen as it is
+	if c.Button != tea.MouseLeft || m.state != asking {
+		return m, nil
+	}
+	l := m.laidOut()
+	top := len(m.frame().top(m.field.Head())) + len(m.aboveField(l))
+	var r result
+	var cmd tea.Cmd
+	m.field, r, cmd = m.field.Update(clickMsg{line: c.Y - top, width: m.width, height: m.fieldRoom()})
+	m.field = m.field.Fit(m.width, m.fieldRoom())
+	return m.follow(r, cmd)
 }
 
 // step is how the dialog took one answer: its crumb in the trail, the kind of question it answered, and whether the
@@ -1176,9 +1205,11 @@ func (m model) stepsPage() page {
 	return p
 }
 
-// View draws the whole screen through the frame.
+// View draws the whole screen through the frame, and asks the terminal to report clicks and taps in the SGR form, so a
+// click or a tap takes the row it lands on. Terminals keep selecting text with Shift held, or Option on macOS.
 func (m model) View() tea.View {
 	v := tea.NewView(m.frame().draw(m.page()))
 	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
 	return v
 }

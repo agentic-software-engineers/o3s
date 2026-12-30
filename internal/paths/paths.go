@@ -27,6 +27,12 @@ func Proxy() string {
 	return filepath.Join(State(), "proxy")
 }
 
+// ProxyCert is the folder that holds the proxy's CA cert alone, apart from the CA's key, which the build of the cage's
+// image takes the cert from.
+func ProxyCert() string {
+	return filepath.Join(State(), "proxy-cert")
+}
+
 // Devcontainers is where o3s keeps its own devcontainer CLI.
 func Devcontainers() string {
 	return filepath.Join(Data(), "devcontainers")

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -30,6 +31,8 @@ type Home struct {
 	// Now is the moment the menu reads the home at, which end times count from.
 	Now   time.Time
 	Hosts []config.Host
+	// Blocked are the names the cage asked for and the firewall refused, the most recent first.
+	Blocked []blocked.Name
 	// Keys are the keys the home binds, with what the host process knows of them.
 	Keys    []BoundKey
 	Secrets []Secret
@@ -53,6 +56,8 @@ type Home struct {
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
 	Boots bool
+	// IDE marks a machine where VS Code opens the cage of a home in its VM from the terminal o3s runs in.
+	IDE bool
 	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
 	AtBoot bool
 	// Approvals are what waits in the home's approval queue for the user's answer, and the latest answers.

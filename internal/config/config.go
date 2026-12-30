@@ -168,6 +168,9 @@ type Binding struct {
 	Username string `json:"username,omitempty"`
 	// Expires is when the binding ends, in UTC with whole seconds, and empty for a binding that ends with its host.
 	Expires string `json:"expires,omitempty"`
+	// NeededBy lists who needs the secret in each phase, whose proxy holds it there. A binding that names no one is
+	// the user's for the run alone.
+	NeededBy *NeededBy `json:"neededBy,omitempty"`
 }
 
 // Cert is the inject site that shows a host's secret, a client certificate with its key in PEM form, to the host.
@@ -300,6 +303,13 @@ func parse(data []byte) (Config, error) {
 // leaveDefaultsOut clears every setting that holds its default, so a setting named at its default reads and writes as
 // one left out.
 func (c *Config) leaveDefaultsOut() {
+	// Leave out who needs every binding the user needs in the run alone
+	for i := range c.Hosts {
+		// Write who needs each binding in its short form
+		for j := range c.Hosts[i].Secrets {
+			c.Hosts[i].Secrets[j] = withNeedsWritten(c.Hosts[i].Secrets[j])
+		}
+	}
 	// Read the cage's own profile as the profile left out
 	if c.AppArmorProfile == CageProfile {
 		c.AppArmorProfile = ""

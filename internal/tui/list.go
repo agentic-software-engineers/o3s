@@ -214,6 +214,35 @@ func (l list) window(height int) window {
 	return w
 }
 
+// rowAt is the row of the shown options that a line of the list's view draws, within the height given, and whether the
+// line draws one. The detail below the highlighted row belongs to that row.
+func (l list) rowAt(line, height int) (int, bool) {
+	shown := l.shown()
+	w := l.window(height)
+	line -= lineOf(w.header)
+	// Walk the rows in the window down to the line
+	for i := w.start; i < min(w.start+w.fit, len(shown)) && line >= 0; i++ {
+		taken := 1 + lineOf(i == l.cursor && w.detail && shown[i].Detail != "")
+		// Take the row the line falls on
+		if line < taken {
+			return i, true
+		}
+		line -= taken
+	}
+	return 0, false
+}
+
+// clicked moves the cursor to the row a line of the list's view draws, within the height given, and reports whether
+// the line draws one.
+func (l *list) clicked(line, height int) bool {
+	i, ok := l.rowAt(line, height)
+	// Leave the cursor where the click missed every row
+	if ok {
+		l.cursor = i
+	}
+	return ok
+}
+
 // settle keeps the window where view draws it, so the next key moves the cursor within it.
 func (l *list) settle(height int) {
 	l.top = l.window(height).start

@@ -66,10 +66,16 @@ func choose(s *ptytest.Session, options []menu.Option, value string) error {
 }
 
 // row matches the line of the highlighted row that shows the option: the pointer, a number or a mark where the list
-// shows them, the label, and the columns after it.
-func row(o menu.Option) *regexp.Regexp {
+// shows them, and the label, followed by the columns where another row's label matches or begins with it. A label of
+// its own finds its row as the live columns beside it move, and the columns tell apart the rows a label alone leaves
+// alike.
+func row(options []menu.Option, o menu.Option) *regexp.Regexp {
 	var pattern strings.Builder
 	pattern.WriteString(`(?m)^[❯↕] (\d+\. )?(\[.\] )?` + regexp.QuoteMeta(o.Shown()))
+	// Leave the columns off a label no other row shares
+	if !alike(options, o) {
+		return regexp.MustCompile(pattern.String() + `(\s|$)`)
+	}
 	// Follow the label with every column
 	for _, c := range o.Columns {
 		pattern.WriteString(`\s+` + regexp.QuoteMeta(c.Value))
@@ -79,6 +85,13 @@ func row(o menu.Option) *regexp.Regexp {
 		}
 	}
 	return regexp.MustCompile(pattern.String() + `(\s|$)`)
+}
+
+// alike reports whether another option's label matches the option's label or begins with it as a word.
+func alike(options []menu.Option, o menu.Option) bool {
+	return slices.ContainsFunc(options, func(other menu.Option) bool {
+		return other.Value != o.Value && (other.Shown() == o.Shown() || strings.HasPrefix(other.Shown(), o.Shown()+" "))
+	})
 }
 
 // rows counts the rows a list may show: every option, and every need a checklist unfolds below one.
@@ -98,7 +111,7 @@ func moveTo(s *ptytest.Session, options []menu.Option, value string) error {
 	if i < 0 {
 		return fmt.Errorf("no option %q", value)
 	}
-	re := row(options[i])
+	re := row(options, options[i])
 	// Look down the list, then up it
 	for _, key := range []string{"down", "up"} {
 		// Press until the row is highlighted or the list is passed, the needs a checklist unfolds among its rows

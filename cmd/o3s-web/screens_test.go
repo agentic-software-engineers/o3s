@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -453,5 +454,47 @@ func TestTheBrowserBuildOpensItsScreens(t *testing.T) {
 			t.Errorf("%s: want the screen under the trail %q, got:\n%s", id, trails[id], card)
 		}
 		fresh = n.Opens == menu.Runs
+	}
+}
+
+// A tap on a row of the page's menu opens it: the terminal reports the tap as a press and a release in the SGR form,
+// as a phone's terminal does, and the menu opens the row the tap lands on.
+func TestATapOnThePagesMenuOpensTheRowItLandsOn(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "trails.json"))
+	// Stop on trails that fail to read
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	var trails map[string]string
+	// Stop on trails that fail to decode
+	if err := json.Unmarshal(data, &trails); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	served(t)
+	seeded(t)
+	term := &terminal{}
+	write := js.FuncOf(term.write)
+	defer write.Release()
+	session := api().Call("start", js.ValueOf(map[string]any{"cols": fixture.TerminalColumns, "rows": fixture.TerminalRows, "write": write}))
+	ended := watched(session.Get("done"))
+	card, ok := term.reached("", trails[menu.MainScreen])
+	lines := strings.Split(ansi.Strip(card), "\n")
+	row := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(strings.TrimLeft(l, " ❯"), "credential") })
+	// Stop at a menu that never showed the row
+	if !ok || row < 0 {
+		t.Fatalf("Setup: main menu lacks the credential row:\n%s", card)
+	}
+
+	typedIn(t, session, fmt.Sprintf("\x1b[<0;5;%dM\x1b[<0;5;%dm", row+1, row+1))
+	card, ok = term.reached(card, trails["credential"])
+	session.Call("input", "\x03")
+
+	// Require the screen of the row tapped
+	if !ok {
+		t.Errorf("want the screen under the trail %q after the tap, got:\n%s", trails["credential"], card)
+	}
+	// Report a menu that fails to leave
+	if err := <-ended; err != nil {
+		t.Errorf("done = %v", err)
 	}
 }

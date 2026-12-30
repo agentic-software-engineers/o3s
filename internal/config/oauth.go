@@ -172,7 +172,7 @@ func (c Config) checkOAuth() error {
 // secret or sign-in by its name.
 func (c Config) bindsWhileRunning(host, name string) bool {
 	return slices.ContainsFunc(c.Hosts, func(h Host) bool {
-		return h.Needed(Run) && spelling(h.Name) == spelling(host) && slices.Contains(h.Ports, TokenPort) && slices.Contains(h.SecretNames(), name)
+		return h.Needed(Run) && spelling(h.Name) == spelling(host) && slices.Contains(h.Ports, TokenPort) && slices.Contains(h.SecretNamesIn(Run), name)
 	})
 }
 

@@ -1,11 +1,15 @@
 package tui
 
 import (
+	"context"
+	"io"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // renaming are the keys that edit the review's name to the fixture's home, from the action up to the name's row.
@@ -94,4 +98,44 @@ func TestFlowInitKeepsItsTrailAtInit(t *testing.T) {
 
 	// Require the done screen on init's trail, naming the same home
 	requireLines(t, m, "home / init", "Created the o3s home "+fixture.HomeName)
+}
+
+// Once init made a home the menu works on it: leaving the done screen, or coming back from the real terminal, lands on
+// the new home's main menu, whether the menu opened there or at init.
+func TestFlowInitGoesOnInTheNewHome(t *testing.T) {
+	tests := []struct {
+		name  string
+		start menu.Answers
+		keys  []tea.Msg
+	}{
+		{"in its VM, from the main menu", nil, keys("init", enter, enter, "c", esc)},
+		{"in its VM, from o3s init", menu.Open("init"), keys(enter, "c", esc)},
+		{"on this machine's kernel, from the main menu", nil, keys("init", enter, down, enter, "c")},
+		{"on this machine's kernel, from o3s init", menu.Open("init"), keys(down, enter, "c")},
+	}
+	// Make a home in every place, from every way into init
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			at, made := homeNamed(t, "outside"), homeNamed(t, "running")
+			m := appOn(t, Config{
+				Home:  func(context.Context) menu.Home { return at },
+				Pick:  func(string) { at = made },
+				Start: tt.start,
+				Runner: InProcess{
+					Run:  func([]string, io.Reader, io.Writer, io.Writer) (string, error) { return "", nil },
+					Exec: func(_ tea.ExecCommand, fn tea.ExecCallback) tea.Cmd { return func() tea.Msg { return fn(nil) } },
+				},
+			})
+			m.width, m.height = usualWidth, usualHeight
+			m, _ = settle(m, m.Init())
+
+			m, _ = drive(m, tt.keys...)
+
+			// Require the new home's main menu, which offers its cage
+			requireLines(t, m, "What do you want to do?")
+			if _, offered := moveTo(m, "cage"); !offered {
+				t.Errorf("the menu lacks the new home's cage:\n%s", strings.Join(screen(m), "\n"))
+			}
+		})
+	}
 }

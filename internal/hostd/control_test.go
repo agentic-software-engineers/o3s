@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
@@ -62,7 +63,7 @@ func controlled(t *testing.T, p hostd.Place, info hostd.Info) <-chan struct{} {
 // that closes once it stops. It lets go of the home right after, the way a process that ends does.
 func serveControl(t *testing.T, p hostd.Place, info hostd.Info, obey bool, ends <-chan struct{}, c hostd.Controls) <-chan struct{} {
 	t.Helper()
-	lock, err := hostd.TryLock(p.Lock())
+	lock, err := hostd.TryLock(p.Lock(), info.PID)
 	// Stop when the home stays held
 	if err != nil {
 		t.Fatalf("Setup: TryLock = %v", err)
@@ -166,4 +167,48 @@ func TestGetInfoReportsAMissingProcess(t *testing.T) {
 	if err == nil {
 		t.Error("GetInfo with no process = nil, want an error")
 	}
+}
+
+// A shutdown waits for the answer of a process busy for longer than any question to it takes, for as long as the
+// caller waits. The control socket runs in memory inside a synctest bubble, so an hour passes on the bubble's clock
+// while the process stays busy, and any budget of the client's own would fire within it.
+func TestShutdownWaitsForABusyProcessAsLongAsTheCallerDoes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := inMemory(t)
+		release := make(chan struct{})
+		ctx, stop := context.WithCancel(t.Context())
+		c := hostd.Controls{Stop: func() {
+			<-release
+			stop()
+		}}
+		served := make(chan struct{})
+		go func() {
+			defer close(served)
+			_ = hostd.ServeControl(ctx, l, hostd.Info{Version: fixture.Version}, c, slog.New(slog.DiscardHandler))
+		}()
+		answered := make(chan error, 1)
+		go func() { answered <- hostd.Shutdown(t.Context(), "control") }()
+
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		var early error
+		waited := true
+		// Note a shutdown that gave up while the process stayed busy
+		select {
+		case early = <-answered:
+			waited = false
+		default:
+		}
+		close(release)
+		// Take the answer the process gives once it is done, where the shutdown still waits for it
+		if waited {
+			early = <-answered
+		}
+		<-served
+
+		// Require the shutdown waiting out the busy hour and taking the answer
+		if !waited || early != nil {
+			t.Errorf("Shutdown = %v, waited out the busy process %t, want nil after the wait", early, waited)
+		}
+	})
 }

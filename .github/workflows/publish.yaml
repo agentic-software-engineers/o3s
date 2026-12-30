@@ -202,15 +202,13 @@ jobs:
           # build and boot on the amd64 runner with KVM
           - arch: amd64
             kvm: true
-            qemu: qemu-system-x86
             runner: ubuntu-26.04
             timeout: 60
-          # build under QEMU's emulation on the arm64 runner, and boot on arm64 hosts with KVM
+          # build on the arm64 runner, and boot on arm64 hosts with KVM
           - arch: arm64
             kvm: false
-            qemu: qemu-system-arm qemu-efi-aarch64
             runner: ubuntu-26.04-arm
-            timeout: 180
+            timeout: 60
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
     permissions:
@@ -232,12 +230,9 @@ jobs:
 
       # install the tools the build and the boot use
       - name: Set up the image tools
-        env:
-          QEMU: ${{ matrix.qemu }}
         run: |
-          read -ra qemu <<< "${QEMU}"
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
+          sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
       - if: matrix.kvm
@@ -260,7 +255,7 @@ jobs:
             "${CAGE_IMAGE}"
             "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
           )
-          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
+          sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
           # Boot the image where the runner offers KVM
           if [ "${KVM}" = true ]; then
             images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" "${images[@]}"
@@ -329,16 +324,24 @@ jobs:
     needs: [smoke, promote]
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      SMOKE: ${{ needs.smoke.result }}
-      TAG: ${{ github.ref_name }}
     steps:
-      # comment on the release's open issue, and open one where none stands, in the milestone of the next patch, of its
-      # minor line, or the unplanned work, whichever stands first
-      - name: Report the failure
+      # check out the issue routine and the release's version, which names the milestone
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            .github/release-please/manifest.json
+          sparse-checkout-cone-mode: false
+
+      # name the step that fails, and that a failed smoke test keeps the release a pre-release
+      - id: failure
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SMOKE: ${{ needs.smoke.result }}
+          TAG: ${{ github.ref_name }}
         run: |
           step="its promotion to the latest release"
           body="${TAG} fails ${step} in ${RUN}."
@@ -347,29 +350,12 @@ jobs:
             step="its smoke test"
             body="${TAG} fails ${step} in ${RUN}, so the release stays a pre-release that the installers and o3s update leave aside."
           fi
-          number="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"Release ${TAG} fails\" in:title" \
-            --json number,title --jq "map(select(.title | startswith(\"Release ${TAG} fails \")))[0].number // empty")"
-          # Add the run to the issue that stands for the release
-          if [ -n "${number}" ]; then
-            gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
-            exit 0
-          fi
-          version="${TAG#v}"
-          core="${version%%-*}"
-          next="${core%.*}.$((${core##*.} + 1))"
-          # Plan a release candidate's fix for its own release
-          if [ "${version}" != "${core}" ]; then
-            next="${core}"
-          fi
-          milestones="$(gh api "repos/${GITHUB_REPOSITORY}/milestones" --jq '.[].title')"
-          milestone=()
-          # Take the first milestone that stands among the patch's, its minor line's and the unplanned work's
-          for name in "${next}" "${core%.*}.X" Unplanned; do
-            # Plan the fix in the milestone where it stands
-            if printf '%s\n' "${milestones}" | grep -Fqx "${name}"; then
-              milestone=(--milestone "${name}")
-              break
-            fi
-          done
-          gh issue create --repo "${GITHUB_REPOSITORY}" --title "Release ${TAG} fails ${step}" --body "${body}" --label bug \
-            --assignee hansehart "${milestone[@]}"
+          echo "title=Release ${TAG} fails ${step}" >> "${GITHUB_OUTPUT}"
+          echo "body=${body}" >> "${GITHUB_OUTPUT}"
+
+      # comment on the release's open issue, or open one
+      - uses: $/.github/actions/report-issue
+        with:
+          title: ${{ steps.failure.outputs.title }}
+          body: ${{ steps.failure.outputs.body }}
+          label: bug

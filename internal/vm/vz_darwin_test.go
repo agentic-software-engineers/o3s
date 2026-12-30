@@ -549,3 +549,130 @@ func TestVZStopWaitsForTheFrameworkToLetGoOfTheDisks(t *testing.T) {
 		t.Errorf("Stop() = %v, disk free = %v, %v, want nil, true", err, free, freeErr)
 	}
 }
+
+// failedLooks fails the next looks at a process's command line, every look where looks is below zero, and the real
+// read takes over after them.
+func failedLooks(t *testing.T, looks int) {
+	t.Helper()
+	read := procArgs
+	t.Cleanup(func() { procArgs = read })
+	procArgs = func(pid int) ([]byte, error) {
+		// Fail the look while failed looks remain
+		if looks != 0 {
+			looks--
+			return nil, unix.EINVAL
+		}
+		return read(pid)
+	}
+}
+
+// A look at the VM's process that fails leaves a process that runs and holds the VM's disk as running, its record kept.
+func TestVZAFailedLookLeavesTheVMRunning(t *testing.T) {
+	dir := aVM(t)
+	aVMProcess(t, dir, true)
+	held(t, filepath.Join(dir, diskFile))
+	failedLooks(t, -1)
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as running
+	if err != nil || got != "Running" {
+		t.Errorf("Status() = %q, %v, want Running", got, err)
+	}
+	// Require the record kept
+	if _, err := os.Stat(filepath.Join(dir, pidFile)); err != nil {
+		t.Errorf("the VM's record after a failed look = %v, want it kept", err)
+	}
+}
+
+// A look that fails at a process that is gone reads it as gone, the same as a look that reads it.
+func TestVZAFailedLookAtAProcessThatIsGoneReadsAsStopped(t *testing.T) {
+	dir := aVM(t)
+	cmd, ended := aVMProcess(t, dir, true)
+	_ = cmd.Process.Kill()
+	<-ended
+	failedLooks(t, -1)
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as stopped
+	if err != nil || got != "Stopped" {
+		t.Errorf("Status() = %q, %v, want Stopped", got, err)
+	}
+}
+
+// Stop asks the VM's process to end past a look at it that fails, and ends it there.
+func TestVZStopEndsTheVMPastAFailedLook(t *testing.T) {
+	dir := aVM(t)
+	_, ended := aVMProcess(t, dir, true)
+	letGo := held(t, filepath.Join(dir, diskFile))
+	// Let go of the disk once the process ends, as the framework does
+	go func() {
+		<-ended
+		letGo()
+	}()
+	failedLooks(t, 1)
+
+	err := VZ{grace: time.Minute, settle: time.Minute}.Stop(t.Context(), fixture.VMName)
+
+	_, left := os.Stat(filepath.Join(dir, pidFile))
+	// Require the process ended
+	select {
+	case <-ended:
+	case <-time.After(time.Minute):
+		t.Errorf("Stop() left the VM's process running")
+	}
+	// Require the record removed
+	if err != nil || !errors.Is(left, fs.ErrNotExist) {
+		t.Errorf("Stop() = %v, record %v, want a clean stop and the record removed", err, left)
+	}
+}
+
+// A look that fails at a process of another user reads it as gone, since a process this user may not signal is never
+// the VM this user started.
+func TestVZAFailedLookAtAnotherUsersProcessReadsAsStopped(t *testing.T) {
+	// Skip where the tests run as root, which may signal every process
+	if os.Geteuid() == 0 {
+		t.Skip("root may signal every process")
+	}
+	dir := aVM(t)
+	launchd := 1
+	_ = os.WriteFile(filepath.Join(dir, pidFile), []byte(strconv.Itoa(launchd)), 0o600)
+	failedLooks(t, -1)
+
+	got, err := VZ{}.Status(t.Context(), fixture.VMName)
+
+	// Require the VM read as stopped
+	if err != nil || got != "Stopped" {
+		t.Errorf("Status() = %q, %v, want Stopped", got, err)
+	}
+}
+
+// signals records every signal Stop sends, and sends none of them.
+func signals(t *testing.T) *[]unix.Signal {
+	t.Helper()
+	send := signal
+	t.Cleanup(func() { signal = send })
+	var sent []unix.Signal
+	signal = func(_ int, sig unix.Signal) error {
+		sent = append(sent, sig)
+		return nil
+	}
+	return &sent
+}
+
+// A look that fails at a process of this user while the VM's disks stay free reads it as a process that took the
+// number of a VM that is gone, so Stop leaves it alone.
+func TestVZStopLeavesAProcessThatTookTheNumberOfAVMThatIsGone(t *testing.T) {
+	dir := aVM(t)
+	aVMProcess(t, dir, true)
+	failedLooks(t, -1)
+	sent := signals(t)
+
+	err := VZ{grace: time.Minute, settle: time.Minute}.Stop(t.Context(), fixture.VMName)
+
+	// Require a clean stop that signals no process
+	if err != nil || len(*sent) > 0 {
+		t.Errorf("Stop() = %v, sent %v, want a clean stop that sends no signal", err, *sent)
+	}
+}

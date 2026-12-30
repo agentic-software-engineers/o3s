@@ -49,8 +49,9 @@ func LoadCA(file string) (*tls.Certificate, error) {
 	return &ca, nil
 }
 
-// CA makes the proxy's CA in a folder once, keeps what the folder holds, and reports whether it made a new one.
-func CA(dir string) (bool, error) {
+// CA makes the proxy's CA in a folder once, keeps what the folder holds, hands its public cert to a folder of its own
+// that holds that cert alone, and reports whether it made a new one.
+func CA(dir, shared string) (bool, error) {
 	// Keep the folder for its owner alone, as an earlier run may have left it otherwise
 	if err := paths.Private(dir); err != nil {
 		return false, err
@@ -90,7 +91,22 @@ func CA(dir string) (bool, error) {
 	if err := os.Chmod(crtPath, 0o644); err != nil { //nolint:gosec // the cage trusts this public cert, so every reader may read it
 		return made, err
 	}
-	return made, nil
+	return made, shareCert(crtPath, shared)
+}
+
+// shareCert hands the CA's public cert to a folder that holds that cert alone, so a reader of that folder meets the
+// cert apart from the CA's key.
+func shareCert(crtPath, shared string) error {
+	cert, err := os.ReadFile(crtPath)
+	// Hand back a cert that fails to read
+	if err != nil {
+		return err
+	}
+	// Hand back a folder that fails to appear
+	if err := os.MkdirAll(shared, 0o755); err != nil { //nolint:gosec // the folder holds the public cert alone, which every reader may read
+		return err
+	}
+	return atomicfile.Write(CertFile(shared), cert, 0o644)
 }
 
 // newCA makes a self-signed root that signs leaf certs alone, as PEM blocks of its key and cert.

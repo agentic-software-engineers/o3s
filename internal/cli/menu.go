@@ -17,12 +17,14 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
+	"github.com/agentic-software-engineers/o3s/internal/ide"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/release"
@@ -327,7 +329,19 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	}
 	h.Secrets = menuSecrets(h.Hosts, c)
 	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
+	h.Blocked = blockedNames(r, h.OnMachine, now)
 	return h
+}
+
+// blockedNames are the names a home's firewall refused, the most recent first, and none where its host process runs on
+// the machine or its record stays unread.
+func blockedNames(r homes.Record, onMachine bool, now time.Time) []blocked.Name {
+	// Leave the record to the machine whose host process keeps it
+	if onMachine {
+		return nil
+	}
+	names, _ := blocked.Read(hostd.Locate(r.Name, r.Path).Blocked(), now)
+	return names
 }
 
 // approvalQueue is the approval queue of a home's host process, and empty where the process runs elsewhere or stays silent.
@@ -342,14 +356,14 @@ func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approv
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
 // is, else as the default, beside the folder it runs in, with what this machine has to run it in its VM or on its
-// own kernel, and to start it at boot.
+// own kernel, to start it at boot, and to open its VM's cage in VS Code.
 func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home {
 	dir, _ := os.Getwd()
 	native := vm.Native{}
 	h := menu.Home{
 		Name: cmp.Or(homeName, homes.NameFrom(filepath.Base(dir)), homes.Default), Dir: dir, Lookup: lookup, Now: now,
 		OnMachine: leftToMachine(native.Engine()) != nil, ProcessNeeds: host.AwayNeeds(),
-		VMNeeds: host.VMNeeds(ctx, native.Needs()),
+		VMNeeds: host.VMNeeds(ctx, native.Needs()), IDE: ide.OpensVM(ide.Detect()),
 	}
 	// Read what this machine's Docker has where the stack may run on it
 	if !h.OnMachine {

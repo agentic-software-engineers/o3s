@@ -28,15 +28,15 @@ type manifest struct {
 	// Homes are the kinds of home the menu starts in.
 	Homes []string `json:"homes"`
 	// Load names the files of the release the page loads, in the order it loads them: the loader of the toolchain,
-	// the module that mounts the page's files and starts the build, and the build.
+	// the module that mounts the page's files and starts the build, and the build, gzipped.
 	Load []string `json:"load"`
 }
 
 // published is what this build offers a page, which the manifest names.
 var published = manifest{
-	APIVersion: 2,
+	APIVersion: 3,
 	Homes:      []string{homes.Browser},
-	Load:       []string{"wasm_exec.js", "o3s-web.js", "o3s-web.wasm"},
+	Load:       []string{"wasm_exec.js", "o3s-web.js", "o3s-web.wasm.gz"},
 }
 
 // errNoTerminal names a start without the terminal the menu draws on.

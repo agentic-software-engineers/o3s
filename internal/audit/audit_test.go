@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/exp/golden"
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/audit"
@@ -287,5 +288,33 @@ func TestTheSettingHoldsAtTheNextEvent(t *testing.T) {
 	// Require the event after the change alone
 	if lines := strings.Count(file.String(), "\n"); lines != 1 || !strings.Contains(file.String(), fixture.OtherHost) {
 		t.Errorf("file = %q, want the second event alone", file.String())
+	}
+}
+
+// The cage's asks the allowlist turns away hand their name to the record of refused names, and no other decision
+// does, a job's own asks included, since a name allowed from that record opens to the cage alone.
+func TestTheCagesUnlistedAsksNameTheirHost(t *testing.T) {
+	got := map[string][]string{}
+	// Record every decision with a recorder of its own
+	for name, decide := range decisions {
+		r := audit.New(audit.Options{Now: func() time.Time { return fixture.Now }, Refused: func(host string, at time.Time) {
+			// Require the event's own time
+			if !at.Equal(fixture.Now) {
+				t.Errorf("%s: refused at %v, want %v", name, at, fixture.Now)
+			}
+			got[name] = append(got[name], host)
+		}})
+
+		decide(r)
+	}
+
+	// Require the refused connect, query and request of the cage to name their host
+	want := map[string][]string{
+		"connect refused": {fixture.RefusedName},
+		"query refused":   {fixture.RefusedName},
+		"request refused": {fixture.RefusedName},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("refused names (-want +got):\n%s", diff)
 	}
 }

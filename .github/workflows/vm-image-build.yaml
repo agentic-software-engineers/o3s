@@ -12,10 +12,6 @@ on:
         description: whether the runner offers KVM, which boots and checks the image
         type: boolean
         required: true
-      qemu:
-        description: the QEMU packages the build runs
-        type: string
-        required: true
       runner:
         description: the runner of the architecture
         type: string
@@ -80,16 +76,9 @@ jobs:
       # install the tools the build uses
       - if: steps.pull.outputs.hit != 'true'
         name: Set up the image tools
-        env:
-          QEMU: ${{ inputs.qemu }}
         run: |
-          read -ra qemu <<< "${QEMU}"
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd
-
-      # hand the runner user the hardware virtualization
-      - if: steps.pull.outputs.hit != 'true' && inputs.kvm
-        uses: $/.github/actions/kvm
+          sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils zstd
 
       # write the release files a bare machine installs o3s from, with this commit's build
       - if: steps.pull.outputs.hit != 'true'
@@ -103,17 +92,15 @@ jobs:
         with:
           push: ${{ env.PUSH }}
 
-      # build the base image from the cloud image, with o3s and the stack's images inside, each image as an archive
-      # docker load reads
+      # build the base image from the cloud image in a chroot, as root, which mounts it, with o3s and the stack's images
+      # inside, saved from the runner's engine
       - if: steps.pull.outputs.hit != 'true'
         name: Build the image
         run: |
-          # save each image the stack runs as an archive of its own
-          for name in bridge cage nri; do
-            docker save -o "${RUNNER_TEMP}/${name}.tar" "ghcr.io/agentic-software-engineers/o3s-${name}:latest"
-          done
-          images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" \
-            "${RUNNER_TEMP}/bridge.tar" "${RUNNER_TEMP}/cage.tar" "${RUNNER_TEMP}/nri.tar"
+          sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" \
+            ghcr.io/agentic-software-engineers/o3s-bridge:latest \
+            ghcr.io/agentic-software-engineers/o3s-cage:latest \
+            ghcr.io/agentic-software-engineers/o3s-nri:latest
 
       # keep the image for every later run with the same inputs, where this run may write
       - if: steps.pull.outputs.hit != 'true' && env.PUSH == 'true'
@@ -157,12 +144,9 @@ jobs:
 
       # install the tools the boot uses
       - name: Set up the image tools
-        env:
-          QEMU: ${{ inputs.qemu }}
         run: |
-          read -ra qemu <<< "${QEMU}"
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends "${qemu[@]}" qemu-utils cloud-image-utils zstd socat
+          sudo apt-get install -y --no-install-recommends cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
       - uses: $/.github/actions/kvm
@@ -193,3 +177,8 @@ jobs:
         env:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
+
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
+

@@ -577,3 +577,74 @@ func TestTheSchemaAndTheParserAgreeOnProjects(t *testing.T) {
 		})
 	}
 }
+
+// The schema and o3s each take a binding that names who needs it in each phase, and turn away one that names no
+// phase, lists a phase empty, lists a reason twice or names an unknown phase.
+func TestTheSchemaAgreesOnBindingNeeds(t *testing.T) {
+	needs := map[string]any{
+		"left out":      nil,
+		"build":         map[string]any{"build": []string{"user"}},
+		"run":           map[string]any{"run": []string{tool}},
+		"both":          map[string]any{"build": []string{tool}, "run": []string{"user"}},
+		"no phase":      map[string]any{},
+		"listed empty":  map[string]any{"build": []string{}},
+		"listed twice":  map[string]any{"build": []string{"user", "user"}},
+		"empty reason":  map[string]any{"run": []string{""}},
+		"unknown phase": map[string]any{"deploy": []string{"user"}},
+	}
+	// Hand every binding to o3s and to the schema
+	for name, need := range needs {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			binding := map[string]any{"name": fixture.Secret}
+			// Carry who the binding names
+			if need != nil {
+				binding["neededBy"] = need
+			}
+			host := map[string]any{"name": fixture.Host, "ports": []int{fixture.Port}, "secrets": []any{binding}, "neededBy": map[string]any{"build": []string{"user"}, "run": []string{"user"}}}
+			data, _ := json.Marshal(map[string]any{"stores": []any{}, "hosts": []any{host}})
+			_ = os.WriteFile(filepath.Join(home, config.File), data, 0o600)
+			_, o3sErr := config.Load(home)
+
+			schemaErr := check(t, data)
+
+			// Require both to agree on the binding
+			if (o3sErr == nil) != (schemaErr == nil) {
+				t.Errorf("o3s says %v, schema says %v", o3sErr, schemaErr)
+			}
+		})
+	}
+}
+
+// Saving writes who needs a binding in the build, and leaves out the user's run, which a binding serves by default.
+func TestSaveLeavesTheUsersRunOut(t *testing.T) {
+	home := t.TempDir()
+	c := config.New()
+	_, _ = c.Allow(config.Change{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}}})
+	_, _ = c.Allow(config.Change{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.Secret}}, Phase: config.Build})
+	c.Hosts[slices.IndexFunc(c.Hosts, func(h config.Host) bool { return h.Name == fixture.Host })].Secrets[0].NeededBy = &config.NeededBy{Run: []string{"user"}}
+	// Stop when the file stays unwritten
+	if err := c.Save(home); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got, err := config.Load(home)
+
+	// Stop when the file fails to read
+	if err != nil {
+		t.Fatalf("Load = %v", err)
+	}
+	want := map[string]*config.NeededBy{fixture.Host: nil, fixture.OtherHost: {Build: []string{"user"}}}
+	have := map[string]*config.NeededBy{}
+	// Read who needs each host's binding
+	for _, h := range got.Hosts {
+		// Read a host that binds a secret
+		if len(h.Secrets) > 0 {
+			have[h.Name] = h.Secrets[0].NeededBy
+		}
+	}
+	// Require the build named and the user's run left out
+	if diff := cmp.Diff(want, have); diff != "" {
+		t.Errorf("neededBy (-want +got):\n%s", diff)
+	}
+}

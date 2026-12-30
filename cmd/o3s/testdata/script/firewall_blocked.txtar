@@ -1,0 +1,31 @@
+# Piped, the firewall lists the names the cage asked for and the host process refused, below its other tables, and
+# points at the command that allows them, a name the allowlist holds by now left out
+mkdir $WORK/.local/state/o3s/homes/o3s
+cp blocked.json $WORK/.local/state/o3s/homes/o3s/blocked.json
+exec o3s firewall
+stdout '^NAME +ATTEMPTS +LAST SEEN$'
+stdout '^blocked\.example +3 +just now$'
+! stdout '^example\.com +7'
+stdout '^blocked: refused in the last 30 days, allow these with o3s firewall add <name>$'
+! stderr .
+
+# --json hands the refused names to a script
+exec o3s firewall --json
+stdout '"blocked": \['
+stdout '"name": "blocked.example"'
+stdout '"attempts": 3'
+! stdout '"name": "example.com"'
+
+-- o3s.json --
+{
+  "$schema": "./.devcontainer/o3s.schema.json",
+  "stores": [],
+  "hosts": [
+    {"name": "example.com", "ports": [443], "neededBy": {"run": ["user"]}}
+  ]
+}
+-- blocked.json --
+[
+  {"name": "blocked.example", "attempts": 3, "lastSeen": "2999-01-01T00:00:00Z"},
+  {"name": "example.com", "attempts": 7, "lastSeen": "2999-01-01T00:00:00Z"}
+]

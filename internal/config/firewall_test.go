@@ -485,3 +485,37 @@ func TestRemoveDropsAClosedEntryFeaturesBrought(t *testing.T) {
 		t.Errorf("Remove(%s) = %v, %v with hosts %v, want nil, nil with %v", fixture.LoopbackAddress, kept, err, c.Hosts, want)
 	}
 }
+
+// Removing a host the user bound a secret on for the build, while a feature still needs the host in the build, keeps
+// the host for the feature and takes the user's secret out of the build.
+func TestRemoveTakesTheUsersBuildSecretOffAHostAFeatureKeeps(t *testing.T) {
+	feature := fixture.Store + "/" + fixture.Feature
+	c := aConfigThatAllows(config.Host{
+		Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Build: []string{feature, "user"}},
+		Secrets: []config.Binding{{Name: fixture.Secret, NeededBy: &config.NeededBy{Build: []string{"user"}}}},
+	})
+
+	_, err := c.Remove(fixture.Subdomain)
+
+	// Require the host kept for the feature, with no secret left for the build
+	if err != nil || len(c.Hosts) != 1 || len(c.BoundSecrets(config.Build)) != 0 {
+		t.Errorf("Remove(%s) = %v, hosts %+v, build secrets %v, want the host kept and no build secret", fixture.Subdomain, err, c.Hosts, c.BoundSecrets(config.Build))
+	}
+}
+
+// Removing a host whose secret the user binds for the run by default, while a feature still needs the host, keeps the
+// host for the feature and takes the user's secret out of the run.
+func TestRemoveTakesTheUsersRunSecretOffAHostAFeatureKeeps(t *testing.T) {
+	feature := fixture.Store + "/" + fixture.Feature
+	c := aConfigThatAllows(config.Host{
+		Name: fixture.Subdomain, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{feature, "user"}},
+		Secrets: []config.Binding{{Name: fixture.Secret}},
+	})
+
+	_, err := c.Remove(fixture.Subdomain)
+
+	// Require the host kept for the feature, with no secret left for the run
+	if err != nil || len(c.Hosts) != 1 || len(c.BoundSecrets(config.Run)) != 0 {
+		t.Errorf("Remove(%s) = %v, hosts %+v, run secrets %v, want the host kept and no run secret", fixture.Subdomain, err, c.Hosts, c.BoundSecrets(config.Run))
+	}
+}

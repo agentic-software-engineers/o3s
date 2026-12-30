@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -41,7 +42,7 @@ func Homes() []Home {
 	stopped := full()
 	stopped.Stack, stopped.AtBoot = stack(status.Stopped), true
 	onMachine := full()
-	onMachine.Stack, onMachine.OnMachine = nil, true
+	onMachine.Stack, onMachine.Blocked, onMachine.OnMachine = nil, nil, true
 	return []Home{
 		{Name: "outside", Home: menu.Home{Name: homes.Default, Dir: Dir, Now: fixture.Now, Secrets: secrets(), VMNeeds: vmNeeds, ProcessNeeds: processNeeds, Boots: true}},
 		{Name: "running", Home: full()},
@@ -100,6 +101,7 @@ func full() menu.Home {
 			{Name: fixture.ThirdHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.VerifiedSignIn, Inject: []string{"header"}}}, Expires: fixture.LongAgoText, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.SignIn, Inject: []string{"header"}}}, NeededBy: config.NeededBy{Run: []string{Tool}}},
 		},
+		Blocked:   []blocked.Name{{Name: fixture.RefusedName, Attempts: 3, LastSeen: fixture.Now.Add(-2 * time.Hour)}},
 		Secrets:   secrets(),
 		Keys:      keys(),
 		SignIns:   signIns(),

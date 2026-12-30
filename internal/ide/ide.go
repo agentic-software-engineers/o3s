@@ -53,11 +53,83 @@ func Detect() Env {
 	return linux{}
 }
 
-// OnThisMachine reports whether VS Code runs on the machine o3s runs on, rather than across SSH or on the Windows side
-// of WSL.
-func OnThisMachine(e Env) bool {
-	_, ok := e.(linux)
-	return ok
+// Route is how a VS Code reaches the cage of a home in its VM from the environment o3s runs in.
+type Route int
+
+const (
+	// NoRoute leaves the VM's cage to a terminal, as no VS Code there reaches the VM.
+	NoRoute Route = iota
+	// Direct reaches the VM over the SSH entry o3s writes for it, from a VS Code on this machine.
+	Direct
+	// ThroughHost reaches the VM's engine through this machine, from a VS Code Remote-SSH window on it, by attaching
+	// to the running cage over a Docker context that reaches the VM over its SSH entry.
+	ThroughHost
+)
+
+// VMRoute picks the route a VS Code takes to the cage of a home in its VM: over the VM's SSH entry from this machine,
+// through this machine from a Remote-SSH window that names the host it connected with, and none otherwise.
+func VMRoute(e Env) Route {
+	switch e := e.(type) {
+	// Reach the VM over its own SSH entry from a VS Code on this machine
+	case linux:
+		return Direct
+	// Reach the VM through this machine from a Remote-SSH window that names its host
+	case remote:
+		// Leave a terminal outside a named Remote-SSH window to the shell
+		if !e.window || e.host == "" {
+			return NoRoute
+		}
+		return ThroughHost
+	}
+	return NoRoute
+}
+
+// VMCheck names why no VS Code reaches the cage of a home in its VM from the environment: what a Remote-SSH session
+// lacks, and the shell elsewhere. It passes where a route stands.
+func VMCheck(ctx context.Context, e Env) error {
+	// Pass where a route stands
+	if VMRoute(e) != NoRoute {
+		return nil
+	}
+	// Name what a Remote-SSH session lacks
+	if r, ok := e.(remote); ok {
+		return r.Check(ctx)
+	}
+	return errors.New("a home's cage in its VM opens in a VS Code on this machine or in a VS Code Remote-SSH window on it, " +
+		"open it in a terminal with o3s cage shell")
+}
+
+// Programs names what the route runs on this machine: the VS Code CLI, and Docker's CLI through this machine.
+func (r Route) Programs() []string {
+	switch r {
+	// Run the VS Code CLI alone over the VM's SSH entry
+	case Direct:
+		return []string{"code"}
+	// Run the VS Code CLI and Docker's CLI through this machine
+	case ThroughHost:
+		return []string{"code", "docker"}
+	// Run nothing where no route stands
+	case NoRoute:
+	}
+	return nil
+}
+
+// OpensVM reports whether VS Code opens the cage of a home in its VM from the environment, on a route that stands with
+// every program it runs on PATH, which decides both what cage ide does and what o3s offers next.
+func OpensVM(e Env) bool {
+	r := VMRoute(e)
+	// Leave the cage to a terminal where no route stands
+	if r == NoRoute {
+		return false
+	}
+	// Require every program the route runs
+	for _, p := range r.Programs() {
+		// Leave the cage to a terminal where a program is missing
+		if _, err := exec.LookPath(p); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // linux is a Linux host, where VS Code sees the folder as it is.

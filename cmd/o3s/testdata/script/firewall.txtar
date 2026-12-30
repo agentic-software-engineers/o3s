@@ -12,6 +12,7 @@ stdout '"neededBy": {'
 stdout '"secrets": \['
 stdout '"methods": \['
 stdout '"helper": \['
+stdout '"blocked": \[\]'
 
 # A word the firewall takes no action by is a usage error
 ! exec o3s firewall nosuch

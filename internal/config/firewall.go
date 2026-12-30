@@ -98,6 +98,10 @@ func (c *Config) Remove(name string) ([]string, error) {
 			h = withoutReason(h, p, r)
 		}
 	}
+	// Take the user and o3s off every binding, so a secret they bound leaves with them
+	for _, r := range removable {
+		h = withoutBindingsOf(h, r)
+	}
 	// Drop the host once it is left unneeded
 	if !needed(h) {
 		c.Hosts = slices.Delete(c.Hosts, i, i+1)
@@ -201,13 +205,21 @@ func bindAll(h Host, ch Change) (Host, []Diff) {
 		// Add a binding the host lacks, with its defaults
 		if !ok {
 			old := strings.Join(secretNames(h.Secrets), ",")
-			h.Secrets = append(h.Secrets, newBinding(b))
+			h.Secrets = append(h.Secrets, boundIn(newBinding(b), phaseOf(ch), user))
 			diffs = append(diffs, Diff{Field: "secrets", Old: old, New: strings.Join(secretNames(h.Secrets), ",")})
 			continue
 		}
 		var changed []Diff
 		h.Secrets[i], changed = rebind(h.Secrets[i], normalBinding(b), ch)
 		diffs = append(diffs, changed...)
+		p := phaseOf(ch)
+		before := reasonsIn(needsOf(h.Secrets[i]), p)
+		h.Secrets[i] = neededIn(h.Secrets[i], p, user)
+		after := reasonsIn(needsOf(h.Secrets[i]), p)
+		// Report the user listed among who needs the binding in the change's phase
+		if !slices.Equal(before, after) {
+			diffs = append(diffs, Diff{Field: "secrets." + b.Name + ".neededBy." + string(p), Old: strings.Join(before, ","), New: strings.Join(after, ",")})
+		}
 	}
 	return h, diffs
 }
