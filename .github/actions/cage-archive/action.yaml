@@ -1,0 +1,47 @@
+name: cage-archive
+description: >-
+  Take the stack's images for this commit and the runner's architecture into one archive the suites load, each from GHCR
+  by its content hash or built where its inputs are new. It needs the repository checked out and its Go toolchain.
+inputs:
+  push:
+    description: whether to push an image this job builds, under its content hash, for every later run to pull
+    required: true
+  token:
+    description: the token that signs in to GHCR
+    default: ${{ github.token }}
+outputs:
+  path:
+    description: the archive docker load reads
+    value: ${{ steps.save.outputs.path }}
+runs:
+  using: composite
+  steps:
+    # name the commit the images carry, which the suites hold each loaded image to
+    - id: revision
+      shell: bash
+      run: echo "revision=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+
+    # sign in to GHCR, which holds every image an earlier run built by its content hash
+    - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.token }}
+
+    # take the bridge, the cage and the plugin the cage mounts from GHCR, or build them where their inputs are new,
+    # under the names the stack runs them by and labelled with this commit
+    - uses: $/.github/actions/stack-images
+      with:
+        push: ${{ inputs.push }}
+        revision: ${{ steps.revision.outputs.revision }}
+
+    # save the three images as one archive docker load reads
+    - id: save
+      shell: bash
+      run: |
+        mkdir -p "${RUNNER_TEMP}/cage"
+        docker save -o "${RUNNER_TEMP}/cage/cage.tar" \
+          ghcr.io/agentic-software-engineers/o3s-bridge:latest \
+          ghcr.io/agentic-software-engineers/o3s-cage:latest \
+          ghcr.io/agentic-software-engineers/o3s-nri:latest
+        echo "path=${RUNNER_TEMP}/cage/cage.tar" >> "${GITHUB_OUTPUT}"
