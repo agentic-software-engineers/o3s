@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # NAME
-#        check.sh â boot the base image the way a home runs it and check what it holds
+#        check.sh — boot the base image the way a home runs it and check what it holds
 #
 # SYNOPSIS
 #        check.sh <image.raw.zst> <image-reference>...

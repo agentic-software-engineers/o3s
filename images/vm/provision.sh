@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # NAME
-#        provision.sh â install a home's software into the base image, in the chroot that builds it
+#        provision.sh — install a home's software into the base image, in the chroot that builds it
 #
 # DESCRIPTION
 #        Runs once as root in the chroot build.sh mounts the image in, from the payload it

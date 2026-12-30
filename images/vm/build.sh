@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # NAME
-#        build.sh â build the base image a home's VM boots from
+#        build.sh — build the base image a home's VM boots from
 #
 # SYNOPSIS
 #        build.sh <release-dir> <out-dir> <image>...

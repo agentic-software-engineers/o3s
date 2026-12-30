@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # NAME
-#        seal.sh â leave the base image as a fresh machine
+#        seal.sh — leave the base image as a fresh machine
 #
 # DESCRIPTION
 #        Runs in the chroot once provision.sh finishes. Resets cloud-init, so every home's
