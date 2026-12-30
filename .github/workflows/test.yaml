@@ -624,9 +624,16 @@ jobs:
           sudo modprobe vsock_loopback
           sudo chmod 666 /dev/vsock
 
-      # run the unit tests and scenarios that need Go alone, with the race detector on
+      # run the unit tests and scenarios that need Go alone, with the race detector on, and leave the tests that compute
+      # far more than they share between goroutines to the step below, by the short mode they skip in
       - name: Run the tests
-        run: go test -race -count=1 ./...
+        run: go test -race -short -count=1 ./...
+
+      # run every package whose tests skip in the short mode in full, free of the race detector
+      - name: Run the long tests
+        run: |
+          mapfile -t packages < <(git grep -l 'testing\.Short()' -- '*_test.go' | xargs -n1 dirname | sort -u)
+          go test -count=1 "${packages[@]/#/./}"
 
   cage-image:
     # take the stack's images for this commit once per architecture into one archive, which every long check then
