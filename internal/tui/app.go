@@ -90,6 +90,8 @@ type model struct {
 	// stale marks a home that changed beside the menu while a dialog, a reading or a run was under way, which the app
 	// reads anew once it stands at a view or the main menu again.
 	stale bool
+	// switched marks a dialog whose commands switched the menu to another home, which it goes on in from the main menu.
+	switched bool
 	// resume are the answers the next reading of the home opens at, such as the view a change came from.
 	resume menu.Answers
 	// revisit is the review the user edits a row of, which the dialog returns to once the row is answered again.
@@ -291,7 +293,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.resume != nil {
 			start, m.resume = m.resume, nil
 		}
-		m.home, m.answers, m.steps, m.stale, m.revisit = menu.Home(msg), nil, nil, false, nil
+		m.home, m.answers, m.steps, m.stale, m.switched, m.revisit = menu.Home(msg), nil, nil, false, false, nil
 		// Open at the answers the menu starts with, each kept as the dialog gave it where it gave it before
 		for i, a := range start {
 			s := step{crumb: strings.Join(a.Values, ", "), kind: menu.Select, trails: true, opened: true}
@@ -607,9 +609,13 @@ func (m model) revisited(q menu.Question) (model, bool) {
 func (m model) runNext() (tea.Model, tea.Cmd) {
 	// Show every note and switch to every home picked before the next command
 	for len(m.queue) > 0 && len(m.queue[0].Args) == 0 && (m.queue[0].Note != "" || m.queue[0].Home != "") {
-		// Switch to the home picked where the caller switches homes
-		if c := m.queue[0]; c.Home != "" && m.cfg.Pick != nil {
-			m.cfg.Pick(c.Home)
+		// Go on in the home picked, from its main menu
+		if c := m.queue[0]; c.Home != "" {
+			m.switched, m.cfg.Start = true, nil
+			// Switch to it where the caller switches homes
+			if m.cfg.Pick != nil {
+				m.cfg.Pick(c.Home)
+			}
 		}
 		// Show the note in the output
 		if m.queue[0].Note != "" {
@@ -721,10 +727,11 @@ func (m model) path() []string {
 }
 
 // group is the answers that open the view a change came from: the last view the dialog answered, else the group's
-// own view, which the answers the menu started with open where they name the same group, and empty at the main menu.
+// own view, which the answers the menu started with open where they name the same group, and empty at the main menu and
+// for a change that switched to another home.
 func (m model) group() menu.Answers {
-	// Open the main menu where the dialog lacks a group
-	if len(m.answers) == 0 || m.answers[0].Key != "do" {
+	// Open the main menu where the dialog lacks a group or switched to another home
+	if m.switched || len(m.answers) == 0 || m.answers[0].Key != "do" {
 		return nil
 	}
 	// Open the last view the dialog answered, past the group's own
