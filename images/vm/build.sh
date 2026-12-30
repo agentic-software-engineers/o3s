@@ -87,8 +87,9 @@ cp -R "${here}/../../internal/vm/rootfs/." "${payload}/rootfs/"
 cp "${here}/../../internal/home/stack/trust.env" "${payload}/"
 cp "${release}/o3s-linux-${arch}" "${release}/checksums.txt" "${release}/install.sh" "${payload}/release/"
 
-# Keep the stack's images as one archive for the image's architecture, saved by the host's engine, each listed by the
-# name the stack runs it by
+# Keep the stack's images as one archive, saved by the host's engine, each listed by the name the stack runs it by. The
+# archive keeps the index of an image pulled by digest, with the image's architecture alone inside, so the digest
+# still names it once loaded
 : > "${payload}/images.ref"
 for ref in "$@"; do
 	# Pull an image the host's engine lacks
@@ -98,7 +99,7 @@ for ref in "$@"; do
 	echo "${ref}" >> "${payload}/images.ref"
 done
 test -s "${payload}/images.ref"
-sed 's/@.*//' "${payload}/images.ref" | xargs docker save --platform "linux/${arch}" -o "${payload}/images.tar"
+sed 's/@.*//' "${payload}/images.ref" | xargs docker save -o "${payload}/images.tar"
 
 # Attach the disk with its partitions, and grow the root partition and its filesystem to the disk's size, as a home's
 # first boot does
