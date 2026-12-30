@@ -1112,6 +1112,7 @@ jobs:
       - merge-checks
     permissions:
       actions: read
+      checks: read
       contents: read
       issues: write
     uses: $/.github/workflows/nightly.yaml
