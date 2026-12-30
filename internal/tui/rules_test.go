@@ -768,6 +768,10 @@ func planBreaks(p menutest.Path) []string {
 // rules of the anatomy switched on, except the known breaks a fix still has to remove. Seeded random keys from a
 // screen of every path keep the menu to the same rules after every key, the same keys on every run.
 func TestTheMenuKeepsItsRulesOnEveryScreen(t *testing.T) {
+	// Leave drawing every screen to a full run, which the race detector slows many times over
+	if testing.Short() {
+		t.Skip("draws every screen of the menu, run it without -short")
+	}
 	found := breaks(t)
 
 	// Require exactly the known breaks

@@ -23,8 +23,8 @@ func TestOrdersCoverEveryTriple(t *testing.T) {
 		}
 
 		// Report a triple that every order leaves open
-		if len(open) > 0 {
-			t.Errorf("Orders(%d) leaves %d triples open", n, len(open))
+		if open.left > 0 {
+			t.Errorf("Orders(%d) leaves %d triples open", n, open.left)
 		}
 	}
 }
@@ -41,7 +41,7 @@ func TestTheSameCountGivesTheSameOrders(t *testing.T) {
 
 // An order holds every three of its events in the order they happen in it.
 func TestAnOrderHoldsEveryThreeOfItsEvents(t *testing.T) {
-	got := covered([]int{2, 0, 1, 3})
+	got := slices.Collect(covered([]int{2, 0, 1, 3}))
 
 	// Report other triples than the order's
 	if diff := cmp.Diff([]triple{{2, 0, 1}, {2, 0, 3}, {2, 1, 3}, {0, 1, 3}}, got); diff != "" {
