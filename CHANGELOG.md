@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.2](https://github.com/agentic-software-engineers/o3s/compare/v0.9.2-rc.2...v0.9.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** update module terminfo to v1.4.0 ([#1106](https://github.com/agentic-software-engineers/o3s/issues/1106)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([eb66e49](https://github.com/agentic-software-engineers/o3s/commit/eb66e4961913ad688df4fa175f7c696f6db93ab4))
+
+
+### Miscellaneous Chores
+
+* **repo:** release 0.9.2 as a stable version ([@hansehart](https://github.com/hansehart)) ([af76717](https://github.com/agentic-software-engineers/o3s/commit/af76717b202b8a02463233aedeebfda6d64a7416))
+
 ## [0.9.2-rc.2](https://github.com/agentic-software-engineers/o3s/compare/v0.9.2-rc.1...v0.9.2-rc.2) (2026-12-30)
 
 
