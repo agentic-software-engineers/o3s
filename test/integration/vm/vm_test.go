@@ -67,12 +67,30 @@ func bootTimes(t *testing.T, d vm.Driver, name string) string {
 	if err != nil && state != "degraded" {
 		return fmt.Sprintf("%v: %s", err, state)
 	}
+	// Name the units behind a degraded boot and the slowest ones
+	if state == "degraded" {
+		units(t, d, name)
+	}
 	out, err := guest(t, d, name, "systemd-analyze", "time")
 	// Name a sum the guest fails to give
 	if err != nil {
 		return fmt.Sprintf("%v: %s", err, out)
 	}
 	return state + ": " + strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
+}
+
+// slowest is how many of the units that took longest to start the log names.
+const slowest = 10
+
+// units logs the units that failed in the guest's boot and the ones that took longest to start, so a degraded boot
+// names its cause.
+func units(t *testing.T, d vm.Driver, name string) {
+	t.Helper()
+	failed, err := guest(t, d, name, "systemctl", "--failed", "--no-legend", "--plain", "--no-pager")
+	t.Logf("failed units: %v\n%s", err, strings.TrimSpace(failed))
+	blame, err := guest(t, d, name, "systemd-analyze", "blame", "--no-pager")
+	lines := strings.Split(strings.TrimSpace(blame), "\n")
+	t.Logf("slowest units: %v\n%s", err, strings.Join(lines[:min(slowest, len(lines))], "\n"))
 }
 
 // A VM boots with vsock as its one link and a balloon that hands its free memory back, tells the host it is up, runs
