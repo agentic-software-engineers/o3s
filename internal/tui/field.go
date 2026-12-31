@@ -1,8 +1,11 @@
 package tui
 
 import (
+	"strings"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
@@ -74,6 +77,16 @@ func newField(q menu.Question, dark bool) field {
 // heading is a question's title and the line that says what it is about, for the frame's slots above its content.
 func heading(q menu.Question) page {
 	return page{title: q.Title, description: q.About}
+}
+
+// tall counts the screen lines the lines above a list's rows take, a line that breaks counting each of its lines, so
+// every list draws, fits and takes clicks below the same count.
+func tall(lines []string) int {
+	// Count nothing above a list without lines above its rows
+	if len(lines) == 0 {
+		return 0
+	}
+	return lipgloss.Height(strings.Join(lines, "\n"))
 }
 
 // facts draws labeled facts with their values lined up.

@@ -157,13 +157,8 @@ func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
 func (v view) click(c clickMsg) (field, result, tea.Cmd) {
 	v.lists = slices.Clone(v.lists)
 	t, l := v.current()
-	lines := v.above(c.width)
-	above := 0
-	// Count the lines of the search box above the rows
-	if len(lines) > 0 {
-		above = lipgloss.Height(strings.Join(lines, "\n"))
-	}
-	room := c.height - lipgloss.Height(strings.Join(lines, "\n"))
+	above := tall(v.above(c.width))
+	room := c.height - above
 	// Leave a held row, an open search and a click beside the rows to the keys
 	if l.before != nil || v.searching || !l.clicked(c.line-above, room) {
 		return v, result{}, nil
@@ -240,7 +235,7 @@ func (v view) View(width, height int) string {
 		return t.Empty
 	}
 	lines := v.above(width)
-	lines = append(lines, l.view(width, height-lipgloss.Height(strings.Join(lines, "\n")))...)
+	lines = append(lines, l.view(width, height-tall(lines))...)
 	return strings.Join(lines, "\n")
 }
 
@@ -248,7 +243,7 @@ func (v view) View(width, height int) string {
 func (v view) Fit(width, height int) field {
 	v.lists = slices.Clone(v.lists)
 	_, l := v.current()
-	l.settle(height - lipgloss.Height(strings.Join(v.above(width), "\n")))
+	l.settle(height - tall(v.above(width)))
 	return v
 }
 
