@@ -460,7 +460,12 @@ func stage(cmd *cobra.Command, r homes.Record) error {
 			fmt.Fprintln(out, note)
 		}
 	}
-	limits, err := cageLimits(cmd, dir)
+	machine := size.Host()
+	// Size the cage against the home's VM where the stack runs in one
+	if r.Guest {
+		machine = size.Guest()
+	}
+	limits, err := cageLimits(cmd, dir, machine)
 	// Hand back limits the machine fails to grant
 	if err != nil {
 		return err
@@ -583,7 +588,7 @@ func cageRuntime(cmd *cobra.Command, dir string) (host.Cage, error) {
 // cageLimits settles the cage's limits on the machine its stack runs on from the home's settings, and leaves out each
 // one Docker leaves unenforced, naming it. A cage that shares the host's own kernel and its processors and memory has
 // the way to limits of its own named.
-func cageLimits(cmd *cobra.Command, dir string) (size.Limits, error) {
+func cageLimits(cmd *cobra.Command, dir string, machine size.Machine) (size.Limits, error) {
 	c, err := config.Load(dir)
 	// Hand back a home whose settings fail to load
 	if err != nil {
@@ -594,7 +599,7 @@ func cageLimits(cmd *cobra.Command, dir string) (size.Limits, error) {
 	if err != nil {
 		return size.Limits{}, err
 	}
-	limits, err := size.Cage(size.Host(), set)
+	limits, err := size.Cage(machine, set)
 	// Hand back limits beyond the machine, in the settings' words
 	if err != nil {
 		return size.Limits{}, fmt.Errorf("size the cage: %w", err)

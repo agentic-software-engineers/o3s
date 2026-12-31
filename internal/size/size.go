@@ -37,10 +37,21 @@ var (
 	ErrMemoryShape = errors.New("memory takes a whole number of MiB or GiB, like 8GiB")
 )
 
-// Machine is what a machine offers: its processors, and its memory in bytes, zero where it stays unknown.
+// Machine is what a machine offers: its processors, and its memory in bytes, zero where it stays unknown. Its name is
+// how a setting beyond it names the machine, this machine where it stays empty.
 type Machine struct {
+	Name   string
 	CPUs   int
 	Memory int64
+}
+
+// named is how a setting beyond the machine names it.
+func (m Machine) named() string {
+	// Name an unnamed machine as the one o3s runs on
+	if m.Name == "" {
+		return "this machine"
+	}
+	return m.Name
 }
 
 // Settings are the limits a home sets, each zero where the home leaves it to the defaults.
@@ -100,11 +111,11 @@ func VM(host Machine, set Settings) (Machine, error) {
 func within(machine Machine, set Settings) error {
 	// Turn away more processors than the machine offers
 	if set.CPUs > machine.CPUs {
-		return fmt.Errorf("resources.cpus asks for %d processors, where this machine offers %d: %w", set.CPUs, machine.CPUs, ErrTooLarge)
+		return fmt.Errorf("resources.cpus asks for %d processors, where %s offers %d: %w", set.CPUs, machine.named(), machine.CPUs, ErrTooLarge)
 	}
 	// Turn away more memory than the machine offers, where its memory is known
 	if machine.Memory > 0 && set.Memory > machine.Memory {
-		return fmt.Errorf("resources.memory asks for %s, where this machine offers %s: %w", FormatMemory(set.Memory), FormatMemory(machine.Memory), ErrTooLarge)
+		return fmt.Errorf("resources.memory asks for %s, where %s offers %s: %w", FormatMemory(set.Memory), machine.named(), FormatMemory(machine.Memory), ErrTooLarge)
 	}
 	return nil
 }
