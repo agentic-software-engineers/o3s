@@ -2,5 +2,5 @@
 /cmd/o3s-web/testdata/node_modules/
 /dist/
 /docs/architecture/node_modules/
-/docs/content/commands.mdx
-/docs/content/configuration.mdx
+/docs/content/(guide)/commands.mdx
+/docs/content/(guide)/configuration.mdx
