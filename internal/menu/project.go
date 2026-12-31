@@ -80,7 +80,30 @@ func addReview(h Home, a Answers) Question {
 	for _, o := range opening(h, a, add) {
 		rows = append(rows, Row{Label: "Opens", Value: o.host + ":" + o.ports})
 	}
+	// Name every host a clone over SSH goes to that no key the home binds logs in to
+	for _, host := range unkeyed(h, repos) {
+		rows = append(rows, Row{Label: "Key", Value: "no key bound for " + host + ", bind one in Keys"})
+	}
 	return review("Add "+words.JoinAnd(repos)+"?", about, rows, Action{Verb: "Add", Note: "clones into the workspace"})
+}
+
+// unkeyed lists the hosts that clones over SSH go to and no key the home binds logs in to, in the order the user named
+// them.
+func unkeyed(h Home, repos []string) []string {
+	var out []string
+	// Look at every repository cloned over SSH
+	for _, arg := range repos {
+		r, err := project.Parse(arg)
+		// Pass over a repository cloned another way, one o3s fails to read, or a host named already
+		if err != nil || !r.SSH || slices.Contains(out, r.Host) {
+			continue
+		}
+		// Name a host no bound key logs in to
+		if !slices.ContainsFunc(h.Keys, func(k BoundKey) bool { return k.Reaches(r.User, r.Host, r.Port) }) {
+			out = append(out, r.Host)
+		}
+	}
+	return out
 }
 
 // open is a host the firewall opens for a clone, with the ports it keeps open and whether the allowlist holds it.

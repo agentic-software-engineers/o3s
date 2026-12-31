@@ -25,6 +25,8 @@ type Repository struct {
 	// Host is the host the clone connects to, and Port the port it opens there.
 	Host string
 	Port int
+	// User is the user a clone over SSH logs in as, empty where the repository names none.
+	User string
 	// Owner is the path before the repository's name, its owner or group.
 	Owner string
 	// Name is the repository's name, which names its folder.
@@ -84,7 +86,9 @@ func Parse(arg string) (Repository, error) {
 func parse(arg string) (Repository, error) {
 	// Read git's short SSH form
 	if m := scpLike.FindStringSubmatch(arg); m != nil && !strings.Contains(arg, "://") {
-		return fromPath(m[2], 22, m[3], arg, true)
+		r, err := fromPath(m[2], 22, m[3], arg, true)
+		r.User = m[1]
+		return r, err
 	}
 	// Read a URL by its scheme
 	if strings.Contains(arg, "://") {
@@ -106,7 +110,12 @@ func parse(arg string) (Repository, error) {
 				return Repository{}, err
 			}
 		}
-		return fromPath(u.Hostname(), port, u.Path, arg, u.Scheme == "ssh")
+		r, err := fromPath(u.Hostname(), port, u.Path, arg, u.Scheme == "ssh")
+		// Take the user a clone over SSH logs in as
+		if u.Scheme == "ssh" {
+			r.User = u.User.Username()
+		}
+		return r, err
 	}
 	parts := strings.Split(arg, "/")
 	// Read owner/repo on the default host
@@ -123,7 +132,9 @@ func parse(arg string) (Repository, error) {
 // short builds the SSH clone of a repository named in short form.
 func short(host, p string) (Repository, error) {
 	p = strings.TrimSuffix(p, ".git")
-	return fromPath(host, 22, p, "git@"+host+":"+p+".git", true)
+	r, err := fromPath(host, 22, p, "git@"+host+":"+p+".git", true)
+	r.User = "git"
+	return r, err
 }
 
 // fromPath builds a repository from its host and the path that names its owner and name.

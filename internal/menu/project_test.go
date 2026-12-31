@@ -36,7 +36,7 @@ func TestAddingAProjectNamesTheKeyItLacks(t *testing.T) {
 // The review of a clone over SSH a bound key logs in to names no missing key.
 func TestAddingAProjectABoundKeyClonesNamesNoKey(t *testing.T) {
 	h := aHome
-	h.Keys = []BoundKey{{Key: config.Key{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{"github.com"}}}}
+	h.Keys = []BoundKey{{Name: fixture.Key, Kind: config.KeySSH, Fingerprint: fixture.Fingerprint, Destinations: []string{"github.com"}}}
 
 	got := reviewOfAdding(t, h, fixture.Repo)
 

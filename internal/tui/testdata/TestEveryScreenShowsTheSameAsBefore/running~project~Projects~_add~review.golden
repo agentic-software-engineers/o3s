@@ -7,9 +7,9 @@ o3s clones the repository into the workspace.
 
   Repository   git.example/example/app
   Opens        git.example:22
+  Key          no key bound for git.example, bind one in Keys
 
 ❯ Add          clones into the workspace
-
 
 
 

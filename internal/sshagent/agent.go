@@ -204,36 +204,13 @@ func (ss *session) window(binding config.Key, key ssh.PublicKey, data []byte, re
 	if !ok {
 		return approval.Window{}, audit.UnboundSession
 	}
-	d, ok := destination(binding.Destinations, l.user, func(d string) bool { return matches(ss.s.o.KnownHosts, d, host) })
+	d, ok := binding.Destination(l.user, func(d string) bool { return matches(ss.s.o.KnownHosts, d, host) })
 	// Refuse a login to a host or as a user outside the key's binding
 	if !ok {
 		return approval.Window{}, audit.Elsewhere
 	}
 	rec.Destination = d
 	return approval.Window{Key: binding.Fingerprint, Destination: d}, ""
-}
-
-// destination finds the destination a login as the user to the host goes to: one that names the user first, and a
-// bare host, which allows any user, after it.
-func destination(destinations []string, user string, host func(string) bool) (string, bool) {
-	bare := ""
-	// Look at each destination of the binding
-	for _, d := range destinations {
-		named, _ := config.SplitDestination(d)
-		// Pass over a destination of another user or another host
-		if named != "" && named != user || !host(d) {
-			continue
-		}
-		// Take a destination that names the user at once
-		if named != "" {
-			return d, true
-		}
-		// Keep the first bare host for a login no named user claims
-		if bare == "" {
-			bare = d
-		}
-	}
-	return bare, bare != ""
 }
 
 // boundTo finds the host key a login goes to: the one the client bound the connection to for this session, the way
