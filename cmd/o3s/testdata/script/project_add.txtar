@@ -16,17 +16,25 @@ cmp o3s.code-workspace $WORK/want.code-workspace
 ! exec o3s project add git@github.com:torvalds/linux.git
 stderr '/home/ubuntu/projects/github.com/torvalds/linux is already in the workspace'
 
-# Without a key in the cage's SSH agent the folder joins the workspace, and the user is told how to bind one and clone it
+# Without a key in the cage's SSH agent the workspace stays as it was, and the user is told how to bind one and add the
+# project again
 exec o3s firewall add gitlab.com --port 22
+cp o3s.code-workspace $WORK/before
 cp $WORK/empty $WORK/no-agent
 rm $WORK/devcontainer.log
+! exec o3s project add gitlab.com/group/sub/app
+! stdout 'Added'
+stderr 'no key in the cage''s SSH agent to clone group/sub/app, bind one and add the project again:$'
+stderr '^  o3s key add <name> --host gitlab\.com$'
+stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! grep 'git clone' $WORK/devcontainer.log
+cmp o3s.code-workspace $WORK/before
+rm $WORK/no-agent
+
+# With a key bound, the same project adds and clones
 exec o3s project add gitlab.com/group/sub/app
 stdout '^Added group/sub/app$'
-stderr '^warning: no key in the cage''s SSH agent, bind one with o3s key add <name> --host gitlab.com, then clone group/sub/app:$'
-stderr '^  git clone git@gitlab.com:group/sub/app.git /home/ubuntu/projects/gitlab.com/group/sub/app$'
-! grep 'git clone' $WORK/devcontainer.log
-grep '"path": "/home/ubuntu/projects/gitlab.com/group/sub/app"' o3s.code-workspace
-rm $WORK/no-agent
+grep 'git clone git@gitlab.com:group/sub/app.git /home/ubuntu/projects/gitlab.com/group/sub/app$' $WORK/devcontainer.log
 
 # An HTTPS URL clones as given, over the port the allowlist opens for it
 exec o3s project add https://github.com/agentic-software-engineers/devcontainer-features
