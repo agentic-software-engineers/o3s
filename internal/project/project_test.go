@@ -26,13 +26,13 @@ func TestParseReadsEveryForm(t *testing.T) {
 		arg  string
 		want Repository
 	}{
-		{fixture.Repo, Repository{Host: "github.com", Port: 22, Owner: owner, Name: name, URL: "git@github.com:" + fixture.Repo + ".git", SSH: true}},
-		{fixture.Repo + ".git", Repository{Host: "github.com", Port: 22, Owner: owner, Name: name, URL: "git@github.com:" + fixture.Repo + ".git", SSH: true}},
-		{onHost, Repository{Host: fixture.Host, Port: 22, Owner: owner, Name: name, URL: "git@" + fixture.Host + ":" + fixture.Repo + ".git", SSH: true}},
-		{fixture.NestedRepo, Repository{Host: nestedHost, Port: 22, Owner: nestedOwner, Name: nestedName, URL: "git@" + nestedHost + ":" + nestedPath + ".git", SSH: true}},
-		{"git@github.com:" + fixture.Repo + ".git", Repository{Host: "github.com", Port: 22, Owner: owner, Name: name, URL: "git@github.com:" + fixture.Repo + ".git", SSH: true}},
-		{"git@" + nestedHost + ":" + nestedPath + ".git", Repository{Host: nestedHost, Port: 22, Owner: nestedOwner, Name: nestedName, URL: "git@" + nestedHost + ":" + nestedPath + ".git", SSH: true}},
-		{"ssh://git@" + fixture.Host + ":2222/" + fixture.Repo + ".git", Repository{Host: fixture.Host, Port: 2222, Owner: owner, Name: name, URL: "ssh://git@" + fixture.Host + ":2222/" + fixture.Repo + ".git", SSH: true}},
+		{fixture.Repo, Repository{Host: "github.com", Port: 22, User: fixture.SSHUser, Owner: owner, Name: name, URL: "git@github.com:" + fixture.Repo + ".git", SSH: true}},
+		{fixture.Repo + ".git", Repository{Host: "github.com", Port: 22, User: fixture.SSHUser, Owner: owner, Name: name, URL: "git@github.com:" + fixture.Repo + ".git", SSH: true}},
+		{onHost, Repository{Host: fixture.Host, Port: 22, User: fixture.SSHUser, Owner: owner, Name: name, URL: "git@" + fixture.Host + ":" + fixture.Repo + ".git", SSH: true}},
+		{fixture.NestedRepo, Repository{Host: nestedHost, Port: 22, User: fixture.SSHUser, Owner: nestedOwner, Name: nestedName, URL: "git@" + nestedHost + ":" + nestedPath + ".git", SSH: true}},
+		{"git@github.com:" + fixture.Repo + ".git", Repository{Host: "github.com", Port: 22, User: fixture.SSHUser, Owner: owner, Name: name, URL: "git@github.com:" + fixture.Repo + ".git", SSH: true}},
+		{"git@" + nestedHost + ":" + nestedPath + ".git", Repository{Host: nestedHost, Port: 22, User: fixture.SSHUser, Owner: nestedOwner, Name: nestedName, URL: "git@" + nestedHost + ":" + nestedPath + ".git", SSH: true}},
+		{"ssh://git@" + fixture.Host + ":2222/" + fixture.Repo + ".git", Repository{Host: fixture.Host, Port: 2222, User: fixture.SSHUser, Owner: owner, Name: name, URL: "ssh://git@" + fixture.Host + ":2222/" + fixture.Repo + ".git", SSH: true}},
 		{"https://" + onHost, Repository{Host: fixture.Host, Port: 443, Owner: owner, Name: name, URL: "https://" + onHost}},
 	}
 	// Read every form
