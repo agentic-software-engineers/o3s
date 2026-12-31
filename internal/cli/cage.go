@@ -232,8 +232,13 @@ func startCage(cmd *cobra.Command, r homes.Record, existing bool) error {
 		}
 		args = []string{"--expect-existing-container"}
 	}
-	// Name why the cage ended where the engine tells
-	if reason := s.ended(); reason != "" {
+	// Stop a cage Sysbox restarted under, so the start raises it with Sysbox's state anew
+	if reason := s.ended(); reason == sysboxRestarted {
+		// Hand back a cage that keeps running
+		if err := stopRestartedCage(cmd, r); err != nil {
+			return err
+		}
+	} else if reason != "" {
 		fmt.Fprintf(cmd.OutOrStdout(), "The cage ended %s, starting it again\n", reason)
 	}
 	// Hand back a cage that fails to come up
@@ -241,6 +246,28 @@ func startCage(cmd *cobra.Command, r homes.Record, existing bool) error {
 		return err
 	}
 	fmt.Fprintln(cmd.OutOrStdout(), "The cage runs")
+	return nil
+}
+
+// stopRestartedCage stops the cage containers of a home Sysbox restarted under, and names the drop-in that keeps
+// Sysbox running through the host's updates.
+func stopRestartedCage(cmd *cobra.Command, r homes.Record) error {
+	out := cmd.OutOrStdout()
+	fmt.Fprintln(out, "Sysbox restarted under the running cage, starting it again")
+	fmt.Fprintf(out, "To keep Sysbox running through the host's updates, add /%s with:\n%s",
+		host.NeedrestartDropInPath, host.NeedrestartDropIn)
+	ids, err := restart.Containers(cmd.Context(), r.Path, "cage")
+	// Hand back cage containers that stay unlisted
+	if err != nil {
+		return err
+	}
+	// Stop every running cage container
+	for _, id := range ids {
+		// Hand back a container that keeps running
+		if err := restart.StopContainer(cmd.Context(), id); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

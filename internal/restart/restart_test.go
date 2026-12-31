@@ -2,7 +2,10 @@ package restart_test
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/restart"
 )
@@ -32,5 +35,23 @@ func TestReasonNamesAnOutOfMemoryEnd(t *testing.T) {
 				t.Errorf("Reason() of %s = %q, want %q", tc.state, got, tc.want)
 			}
 		})
+	}
+}
+
+// A container's start reads as the time it started and the runtime it runs under, as the engine names them.
+func TestStartedReadsTheStartAndTheRuntime(t *testing.T) {
+	bin := t.TempDir()
+	// Stop when the fake stays unwritten
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho '2026-12-31T10:00:00.5Z sysbox-runc'\n"), 0o755); err != nil { //nolint:gosec // the test runs its fake
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("PATH", bin)
+
+	got, err := restart.Started(t.Context(), "cage-id")
+
+	want := restart.Start{At: time.Date(2026, 12, 31, 10, 0, 0, 500_000_000, time.UTC), Runtime: "sysbox-runc"}
+	// Require the start and the runtime
+	if err != nil || !got.At.Equal(want.At) || got.Runtime != want.Runtime {
+		t.Errorf("Started() = %+v, %v, want %+v", got, err, want)
 	}
 }

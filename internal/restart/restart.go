@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Containers lists the running containers of one service of the home's stack.
@@ -129,6 +130,34 @@ func Inspect(ctx context.Context, id string) (State, error) {
 		return State{}, fmt.Errorf("docker inspect %s: %w", id, err)
 	}
 	return s, nil
+}
+
+// Start is when a running container started and the runtime it runs under, as the container engine names them.
+type Start struct {
+	At      time.Time
+	Runtime string
+}
+
+// Started reads when a container started and the runtime it runs under.
+func Started(ctx context.Context, id string) (Start, error) {
+	out, err := docker(ctx, "inspect", "--format", "{{.State.StartedAt}} {{.HostConfig.Runtime}}", id)
+	// Hand back a start that stays unread
+	if err != nil {
+		return Start{}, err
+	}
+	at, runtime, _ := strings.Cut(strings.TrimSpace(out), " ")
+	started, err := time.Parse(time.RFC3339Nano, at)
+	// Hand back a start in another form
+	if err != nil {
+		return Start{}, fmt.Errorf("docker inspect %s: %w", id, err)
+	}
+	return Start{At: started, Runtime: runtime}, nil
+}
+
+// StopContainer stops one container of the home's stack.
+func StopContainer(ctx context.Context, id string) error {
+	_, err := docker(ctx, "stop", id)
+	return err
 }
 
 // Stack is the engine's filter for the containers of the home's stack, by the folder Compose read the stack from.

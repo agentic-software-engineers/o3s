@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
@@ -17,7 +18,11 @@ const (
 	running = status.Running
 	stopped = status.Stopped
 	unknown = status.Unknown
+	failed  = status.Failed
 )
+
+// sysboxRestarted names a running cage that Sysbox restarted under, which leaves sysbox-fs without the cage's state.
+const sysboxRestarted = "Sysbox restarted"
 
 // part is one part of the home's stack on this machine, by its compose service, where it stands, and why it ended where
 // the engine tells, such as OOMKilled.
@@ -69,7 +74,30 @@ func homeStack(ctx context.Context, r homes.Record) stack {
 	if cage == stopped {
 		reason, _ = restart.Ended(ctx, r.Path, "cage")
 	}
+	// Name a running cage that Sysbox restarted under
+	if cage == running && restartedUnder(ctx, ids) {
+		cage, reason = failed, sysboxRestarted
+	}
 	return stack{{name: "cage", state: cage, reason: reason}, {name: "host", state: hostState(ctx, r)}}
+}
+
+// restartedUnder reports a cage container under Sysbox that started before Sysbox's latest start, as a restart of
+// Sysbox leaves sysbox-fs without the state of the containers it ran.
+func restartedUnder(ctx context.Context, ids []string) bool {
+	// Look at every running cage container
+	for _, id := range ids {
+		start, err := restart.Started(ctx, id)
+		// Pass over a container that runs under another runtime or whose start stays unread
+		if err != nil || start.Runtime != host.SysboxRuntime {
+			continue
+		}
+		sysbox, err := host.SysboxStarted(ctx)
+		// Name a container that started before Sysbox did
+		if err == nil && sysbox.After(start.At) {
+			return true
+		}
+	}
+	return false
 }
 
 // hostState reads whether the host process of a home answers.
@@ -86,9 +114,9 @@ func (s stack) caged() bool {
 	return slices.Contains(s, part{name: "cage", state: running})
 }
 
-// up reports whether any part of the stack runs.
+// up reports whether any part of the stack runs, a cage Sysbox restarted under included.
 func (s stack) up() bool {
-	return slices.ContainsFunc(s, func(p part) bool { return p.state == running })
+	return slices.ContainsFunc(s, func(p part) bool { return p.state == running || p.state == failed })
 }
 
 // facts are the stack's parts as the menu shows them, each by its name with its state, and why a part ended where
