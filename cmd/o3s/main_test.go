@@ -29,7 +29,8 @@ import (
 var update = flag.Bool("update", false, "rewrite the expected files inside the scripts")
 
 // fakeDocker stands in for the container engine, so a script sees which containers and stacks run, how the cage last
-// ended, the stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
+// ended, when the cage started and under which runtime as $WORK/cage-started and $WORK/cage-runtime hold them, the
+// stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
 // runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It
 // keeps one context, whose endpoint $WORK/docker-context holds, and the engine behind it runs the cage of a VM while
 // $WORK/vm-cage-up stands.
@@ -44,6 +45,7 @@ case "$*" in
   ps*service=cage*status=exited*) [ -f "$WORK/cage-oom" ] && echo cage-id ;;
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
   inspect*io.o3s.stack.digest*) echo "$([ -f "$WORK/cage-up" ] && echo true || echo false) $(cat "$WORK/cage-digest" 2>/dev/null)" ;;
+  inspect*StartedAt*) echo "$(cat "$WORK/cage-started" 2>/dev/null || echo 1970-01-01T00:00:00Z) $(cat "$WORK/cage-runtime" 2>/dev/null || echo runc)" ;;
   inspect*State}}*) [ -f "$WORK/cage-oom" ] && echo '{"Status":"exited","OOMKilled":true,"ExitCode":137}' || echo '{"Status":"exited","OOMKilled":false,"ExitCode":0}' ;;
   inspect*) [ -f "$WORK/cage-up" ] && echo true || echo false ;;
   compose\ ls*) cat "$WORK/stacks" 2>/dev/null || echo '[]' ;;
@@ -100,12 +102,14 @@ func placeFakeSOPS(work string) error {
 	return os.WriteFile(filepath.Join(dir, asset), fmt.Appendf(nil, fakeSOPS, filepath.Join(work, "sops.log")), 0o700) //nolint:gosec // the scripts run the stand-in
 }
 
-// fakeSystemctl stands in for the user's systemd manager, so a script sees each command o3s gives it. Where a script
-// lets o3s run the host process, a start runs the unit's command with the unit's variables, its pid in
-// $WORK/<unit>.pid, a start of a unit that runs keeps it as the manager does, and a stop ends it and returns once it
-// has ended.
+// fakeSystemctl stands in for the systemd managers, so a script sees each command o3s gives them and when Sysbox's
+// units last started as $WORK/sysbox-started holds it. Where a script lets o3s run the host process, a start runs
+// the unit's command with the unit's variables, its pid in $WORK/<unit>.pid, a start of a unit that runs keeps it as
+// the manager does, and a stop ends it and returns once it has ended.
 const fakeSystemctl = `#!/bin/sh
 echo "$*" >> "$WORK/systemctl.log"
+# Name when Sysbox's units last started, as $WORK/sysbox-started holds it
+case "$*" in show*sysbox*) cat "$WORK/sysbox-started" 2>/dev/null; exit 0 ;; esac
 [ -f "$WORK/run-units" ] || exit 0
 for unit; do :; done
 units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"

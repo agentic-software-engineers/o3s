@@ -57,6 +57,25 @@ stdout '^The cage ended OOMKilled, starting it again$'
 stdout '^The cage runs$'
 exec sh -c 'rm $WORK/cage-oom'
 
+# A cage that started before Sysbox last restarted has lost Sysbox's state and stands failed, and start stops it,
+# raises it again and names the drop-in that keeps Sysbox through the host's updates
+exec sh -c 'touch $WORK/cage-up; echo sysbox-runc > $WORK/cage-runtime; echo 2026-12-31T10:00:00Z > $WORK/cage-started'
+exec sh -c 'printf "ActiveEnterTimestamp=@1798714800\n\nActiveEnterTimestamp=@1798711200\n" > $WORK/sysbox-started'
+exec o3s cage
+stdout '^cage +failed \(Sysbox restarted\)$'
+exec o3s cage start
+stdout '^Sysbox restarted under the running cage, starting it again$'
+stdout '/etc/needrestart/conf\.d/o3s\.conf'
+stdout '^\$nrconf\{override_rc\}\{qr\(\^sysbox\)\} = 0;$'
+stdout '^The cage runs$'
+grep '^stop cage-id$' $WORK/docker.log
+
+# A cage that started after Sysbox last restarted runs as it is
+exec sh -c 'printf "ActiveEnterTimestamp=@1798707600\n\nActiveEnterTimestamp=@1798707600\n" > $WORK/sysbox-started'
+exec o3s cage start
+stdout '^The cage runs already$'
+exec sh -c 'rm $WORK/cage-up $WORK/cage-runtime $WORK/cage-started $WORK/sysbox-started'
+
 # Without a terminal or --yes, rm names what goes and asks for --yes
 ! exec o3s cage rm
 stdout '^  - the stack''s containers$'
