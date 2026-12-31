@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -585,6 +586,48 @@ func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 	// Require the feature on the Discover tab the user stayed on
 	if view := stripped(m.View().Content); !strings.Contains(view, fixture.Feature) || !strings.Contains(view, "Every feature the stores offer") {
 		t.Errorf("view after the store answered:\n%s", view)
+	}
+}
+
+// twoStores is a store that answers at once with enough features to search, beside one whose catalog comes in once it
+// is told to.
+type twoStores struct {
+	slowStore
+}
+
+// Peek lists the features of the store that answers at once, and the slow store's once its catalog came in.
+func (s twoStores) Peek(store string) ([]menu.Offer, bool, error) {
+	// Hand the slow store's catalog over once it came in
+	if store == fixture.NestedStore {
+		return []menu.Offer{{ID: "late"}}, *s.ready, nil
+	}
+	var offers []menu.Offer
+	// Offer enough features to need search
+	for i := range searchRows {
+		offers = append(offers, menu.Offer{ID: fmt.Sprintf("feature-%02d", i)})
+	}
+	return offers, true, nil
+}
+
+// The marks and the search the user leaves on the Discover tab stay once a slow store's rows come in.
+func TestAViewKeepsMarksAndSearchAsItsRowsComeIn(t *testing.T) {
+	ready := false
+	m, _ := anApp(t, nil)
+	m.read = func() menu.Home {
+		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store, fixture.NestedStore}, Lookup: twoStores{slowStore{ready: &ready}}}
+	}
+	m, _ = settle(m, m.Init())
+	m, _ = drive(chosen(t, m, "feature"), right, space)
+	m, _ = drive(m, keys("/", "feature-0")...)
+	marked, filter := slices.Clone(listOf(m.field).marked()), listOf(m.field).filter
+
+	ready = true
+	next, cmd := m.Update(refreshMsg{})
+	m, _ = settle(next.(model), cmd)
+
+	// Require the mark and the search as the user left them
+	if got := listOf(m.field); len(marked) == 0 || !slices.Equal(got.marked(), marked) || got.filter != filter || filter == "" {
+		t.Errorf("after the rows came in: marks %q, search %q, want %q and %q", got.marked(), got.filter, marked, filter)
 	}
 }
 

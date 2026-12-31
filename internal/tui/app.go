@@ -68,6 +68,8 @@ type (
 		q     menu.Question
 		done  bool
 		steps []step
+		// refresh marks the view asked again for the rows still on their way, which keeps where the user left it.
+		refresh bool
 	}
 	plannedMsg []menu.Command
 )
@@ -388,7 +390,13 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 	if m.carry != nil {
 		q.Default, m.carry = m.carry, nil
 	}
-	m.q, m.field, m.state, m.previewTop = q, newField(q, m.dark), asking, 0
+	f := newField(q, m.dark)
+	earlier, wasView := m.field.(view)
+	// Keep the marks, the search and the row of the view a refresh asks again
+	if v, isView := f.(view); msg.refresh && wasView && isView && v.q.Key == earlier.q.Key {
+		f = v.keep(earlier)
+	}
+	m.q, m.field, m.state, m.previewTop = q, f, asking, 0
 	m.field = m.field.Fit(m.width, m.fieldRoom())
 	// Ask again for the rows still on their way
 	if q.Pending() {
@@ -425,11 +433,10 @@ func (m model) refreshed() (tea.Model, tea.Cmd) {
 	if v.holding() {
 		return m, m.refresh()
 	}
-	m.carry = v.place()
 	h, a := m.home, m.answers
 	return m, func() tea.Msg {
 		q, done := menu.Next(h, a)
-		return askedMsg{q: q, done: done}
+		return askedMsg{q: q, done: done, refresh: true}
 	}
 }
 
