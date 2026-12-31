@@ -80,10 +80,9 @@ func newProjectAdd() *cobra.Command {
 	}
 }
 
-// cloneInto clones a repository in the cage where it can sign, leaves the clone to the user otherwise, and lists it
-// in the workspace where the cage reads it.
+// cloneInto clones a repository in the cage and lists it in the workspace where the cage reads it, and turns away a
+// clone over SSH the cage's agent holds no key for, naming the way to bind one and add the project again.
 func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository) error {
-	cloned := true
 	// Look for a key in the cage's SSH agent, which a clone over SSH signs with
 	if repo.SSH {
 		_, code, err := cg.run(cmd, "ssh-add", "-l")
@@ -91,21 +90,20 @@ func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspac
 		if err != nil {
 			return err
 		}
-		cloned = code == 0
-	}
-	// Clone where the cage can sign, and leave the clone to the user otherwise
-	if cloned {
-		_, code, err := cg.run(cmd, "git", "clone", repo.URL, repo.Path())
-		// Hand back a clone that fails to run
-		if err != nil {
-			return err
-		}
-		// Hand back a clone git turned down, its reason on stderr already
+		// Name the binding a clone over SSH waits for
 		if code != 0 {
-			return fmt.Errorf("git clone %s exited with %d", repo.URL, code)
+			return fmt.Errorf("no key in the cage's SSH agent to clone %s, bind one and add the project again:\n"+
+				"  o3s key add <name> --host %s\n  o3s project add %s", repo.FullName(), repo.Host, repo.Short())
 		}
-	} else {
-		warn(cmd.ErrOrStderr(), "no key in the cage's SSH agent, bind one with o3s key add <name> --host %s, then clone %s:\n  o3s cage shell\n  git clone %s %s", repo.Host, repo.FullName(), repo.URL, repo.Path())
+	}
+	_, code, err := cg.run(cmd, "git", "clone", repo.URL, repo.Path())
+	// Hand back a clone that fails to run
+	if err != nil {
+		return err
+	}
+	// Hand back a clone git turned down, its reason on stderr already
+	if code != 0 {
+		return fmt.Errorf("git clone %s exited with %d", repo.URL, code)
 	}
 	// Hand back a workspace that stays unwritten
 	if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {
