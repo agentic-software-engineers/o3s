@@ -70,12 +70,14 @@ func TestCageBeyondTheVMNamesTheVM(t *testing.T) {
 	}
 }
 
-// A system without memory blocks offers the memory its kernel counts.
+// A system without memory blocks offers the memory its kernel counts, under the VM's name.
 func TestGuestWithoutBlocksOffersTheCountedMemory(t *testing.T) {
 	got := size.GuestIn(t.TempDir())
 
-	// Require memory of zero or more
-	if got.Memory < 0 {
-		t.Errorf("GuestIn().Memory = %d, want zero or more", got.Memory)
+	want := size.Host()
+	want.Name = "the home's VM"
+	// Require the memory the kernel counts, named as the VM
+	if got != want {
+		t.Errorf("GuestIn() = %+v, want %+v", got, want)
 	}
 }
