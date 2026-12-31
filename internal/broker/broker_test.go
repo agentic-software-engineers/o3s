@@ -567,12 +567,16 @@ func TestHelpersAnswerWithTheFirstBindingWhoseMarkerTheCageHolds(t *testing.T) {
 	dockerErr := errors.Join(b.Docker("get", strings.NewReader(fixture.Host), &docker), b.Docker("list", strings.NewReader(""), &list))
 	npmrc, netrc := string(b.Npmrc()), string(b.Netrc())
 
+	// Stop when docker's helper fails
+	if dockerErr != nil {
+		t.Fatalf("docker = %v, want an answer and a list", dockerErr)
+	}
 	answers := map[string]string{"git": gitAnswer, "docker": docker.String(), "npm": npmrc, "pip": netrc}
 	// Require the marker of the first secret the cage holds in every answer, and no other secret's
 	for helper, got := range answers {
 		// Report an answer without that marker or with a later one
-		if dockerErr != nil || !strings.Contains(got, fixture.OtherSecretMarker) || strings.Contains(got, fixture.SecretMarker) {
-			t.Errorf("%s answered %q, %v, want the marker of %s alone", helper, got, dockerErr, fixture.OtherSecret)
+		if !strings.Contains(got, fixture.OtherSecretMarker) || strings.Contains(got, fixture.SecretMarker) {
+			t.Errorf("%s answered %q, want the marker of %s alone", helper, got, fixture.OtherSecret)
 		}
 	}
 	// Require docker's list to name the registry
