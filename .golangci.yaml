@@ -25,6 +25,7 @@ linters:
     - bodyclose
     - errorlint
     - exhaustive
+    - forbidigo
     - gocritic
     - gosec
     - misspell
@@ -45,6 +46,14 @@ linters:
     gosec:
       config:
         G302: "0o4000600"
+    # Leave every download of the suites to their jobs' steps, which retry a passing failure of the host, so a test
+    # reaches its own servers alone
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
+          pkg: ^net/http$
+          msg: download in a step of the job and name the file to the suite
     # Add the vet analyzers that find real bugs at little noise
     govet:
       enable:
@@ -65,6 +74,10 @@ linters:
       - std-error-handling
       - common-false-positives
     rules:
+      # Hold the suites alone to downloads in their jobs' steps
+      - path-except: ^test/
+        linters:
+          - forbidigo
       # Let the test harness run docker with its arguments and write files the stack reads
       - path: ^test/
         linters:

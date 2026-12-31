@@ -1,7 +1,6 @@
 package suites_test
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,31 +12,6 @@ import (
 
 // vscodeServerAction is the action that downloads VS Code's server for the VM suite.
 const vscodeServerAction = ".github/actions/vscode-server"
-
-// The suites leave every download to their jobs' steps, so a test reaches its own servers alone and a failing download
-// host fails no test.
-func TestTheSuitesLeaveDownloadsToTheirJobs(t *testing.T) {
-	var direct []string
-	tests := os.DirFS(filepath.Join(root, "test"))
-
-	err := fs.WalkDir(tests, ".", func(path string, d fs.DirEntry, err error) error {
-		// Pass over folders, files other than tests, and this one, which names the client
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, "_test.go") || d.Name() == "downloads_test.go" {
-			return err
-		}
-		data, err := fs.ReadFile(tests, path)
-		// Note a test that reaches out through the client every host answers
-		if strings.Contains(string(data), "http.DefaultClient") || strings.Contains(string(data), "http.Get(") {
-			direct = append(direct, path)
-		}
-		return err
-	})
-
-	// Require every test read, and none that downloads
-	if err != nil || len(direct) > 0 {
-		t.Errorf("tests that download = %v, %v, want each download in a step of the job", direct, err)
-	}
-}
 
 // Every job that runs the VM suite downloads VS Code's server first and names it to the suite, so the suite's checks of
 // the server run there.
