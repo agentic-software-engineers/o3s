@@ -234,3 +234,62 @@ func TestParseTurnsAwayABrokenKey(t *testing.T) {
 		}
 	}
 }
+
+// A login takes the destination that names its user first, and a bare host, which allows any user, after it.
+func TestDestinationTakesTheOneNamingTheUserFirst(t *testing.T) {
+	anyHost := func(string) bool { return true }
+	both := config.Key{Destinations: []string{fixture.SSHHost, fixture.UserDestination}}
+	named := config.Key{Destinations: []string{fixture.UserDestination}}
+
+	asUser, userOK := both.Destination(fixture.SSHUser, anyHost)
+	asOther, otherOK := both.Destination(fixture.OtherSSHUser, anyHost)
+	_, namedOK := named.Destination(fixture.OtherSSHUser, anyHost)
+
+	// Require the named destination for its user, the bare host for another, and nothing where only the named one stands
+	if asUser != fixture.UserDestination || !userOK || asOther != fixture.SSHHost || !otherOK || namedOK {
+		t.Errorf("Destination() = %q %v, %q %v, %v, want %q, %q and nothing", asUser, userOK, asOther, otherOK, namedOK, fixture.UserDestination, fixture.SSHHost)
+	}
+}
+
+// A destination is looked up by its host with SSH's own port where it names none, and without its user.
+func TestAddressTakesSSHsPortAndDropsTheUser(t *testing.T) {
+	tests := map[string]string{
+		fixture.SSHHost:                   fixture.SSHHost + ":22",
+		fixture.SSHHost + ":2222":         fixture.SSHHost + ":2222",
+		fixture.UserDestination:           fixture.SSHHost + ":22",
+		fixture.UserDestination + ":2222": fixture.SSHHost + ":2222",
+	}
+	// Read every destination's address
+	for d, want := range tests {
+		// Report an address that differs
+		if got := config.Address(d); got != want {
+			t.Errorf("Address(%q) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+// An SSH key reaches a host and port as a user where one of its destinations names them, and an age key reaches none.
+func TestReachesNamesTheLoginsAKeyMakes(t *testing.T) {
+	key := config.Key{Kind: config.KeySSH, Destinations: []string{fixture.UserDestination, fixture.OtherSSHHost + ":2222"}}
+	tests := []struct {
+		key  config.Key
+		user string
+		host string
+		port int
+		want bool
+	}{
+		{key, fixture.SSHUser, fixture.SSHHost, 22, true},
+		{key, fixture.OtherSSHUser, fixture.SSHHost, 22, false},
+		{key, fixture.SSHUser, fixture.SSHHost, 2222, false},
+		{key, fixture.OtherSSHUser, fixture.OtherSSHHost, 2222, true},
+		{key, fixture.SSHUser, fixture.OtherSSHHost, 22, false},
+		{config.Key{Kind: config.KeyAge, Destinations: []string{fixture.SSHHost}}, fixture.SSHUser, fixture.SSHHost, 22, false},
+	}
+	// Check every login
+	for _, tt := range tests {
+		// Report a login read the other way
+		if got := tt.key.Reaches(tt.user, tt.host, tt.port); got != tt.want {
+			t.Errorf("%v.Reaches(%q, %q, %d) = %v, want %v", tt.key.Destinations, tt.user, tt.host, tt.port, got, tt.want)
+		}
+	}
+}

@@ -39,17 +39,6 @@ func hostKeys(files []string) (ssh.HostKeyCallback, error) {
 	return knownhosts.New(present...)
 }
 
-// address is the form the host key files look a destination up by, its host with SSH's own port where it names none,
-// and without the user it names.
-func address(destination string) string {
-	_, destination = config.SplitDestination(destination)
-	// Keep a destination that names its port
-	if _, _, err := net.SplitHostPort(destination); err == nil {
-		return destination
-	}
-	return net.JoinHostPort(destination, "22")
-}
-
 // matches reports whether the files list the host key for the destination.
 func matches(files []string, destination string, key ssh.PublicKey) bool {
 	check, err := hostKeys(files)
@@ -57,7 +46,7 @@ func matches(files []string, destination string, key ssh.PublicKey) bool {
 	if err != nil {
 		return false
 	}
-	return check(address(destination), anyAddress, key) == nil
+	return check(config.Address(destination), anyAddress, key) == nil
 }
 
 // Listed reports whether the files list any host key for the destination.
@@ -68,7 +57,7 @@ func Listed(files []string, destination string) bool {
 		return false
 	}
 	var keyErr *knownhosts.KeyError
-	err = check(address(destination), anyAddress, probe{})
+	err = check(config.Address(destination), anyAddress, probe{})
 	return err == nil || errors.As(err, &keyErr) && len(keyErr.Want) > 0
 }
 

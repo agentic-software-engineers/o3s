@@ -53,6 +53,47 @@ type KeyBinding struct {
 // padding, whose last character carries two clear low bits.
 var fingerprintForm = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$`)
 
+// Address is the form a destination is looked up by, its host with SSH's own port where it names none, and without
+// the user it names.
+func Address(destination string) string {
+	_, destination = SplitDestination(destination)
+	// Keep a destination that names its port
+	if _, _, err := net.SplitHostPort(destination); err == nil {
+		return destination
+	}
+	return net.JoinHostPort(destination, "22")
+}
+
+// Destination finds the destination of the key a login as the user goes to, among the ones whose host the check
+// takes: one that names the user first, and a bare host, which allows any user, after it.
+func (k Key) Destination(user string, host func(destination string) bool) (string, bool) {
+	bare := ""
+	// Look at each destination of the key
+	for _, d := range k.Destinations {
+		named, _ := SplitDestination(d)
+		// Pass over a destination of another user or another host
+		if named != "" && named != user || !host(d) {
+			continue
+		}
+		// Take a destination that names the user at once
+		if named != "" {
+			return d, true
+		}
+		// Keep the first bare host for a login no named user claims
+		if bare == "" {
+			bare = d
+		}
+	}
+	return bare, bare != ""
+}
+
+// Reaches reports whether an SSH key logs in as the user to the host on the port, by the names its destinations give.
+func (k Key) Reaches(user, host string, port int) bool {
+	want := net.JoinHostPort(host, strconv.Itoa(port))
+	_, ok := k.Destination(user, func(d string) bool { return Address(d) == want })
+	return k.Kind == KeySSH && ok
+}
+
 // SplitDestination parts a destination into the user it names, empty where it allows any user, and its host.
 func SplitDestination(d string) (user, host string) {
 	// Read a user apart where the destination names one
