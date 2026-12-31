@@ -128,8 +128,8 @@ func (r *Runner) prepare(ctx context.Context, j config.Job, src Source, log io.W
 	if err != nil {
 		return prepared{}, err
 	}
-	img, err := ImageOf(r.o.CageImage, r.o.BridgeImage, features)
-	// Hand back an image reference without its digest
+	img, err := ImageOf(r.o.CageImage, r.o.BridgeImage, r.caPEM(), features)
+	// Hand back an image reference without its digest, or an image without the proxy's CA
 	if err != nil {
 		return prepared{}, err
 	}
