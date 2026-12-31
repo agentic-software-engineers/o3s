@@ -960,6 +960,9 @@ jobs:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
 
+      # fetch VS Code's server, which the suite's editor copies into the VM and the cage
+      - uses: $/.github/actions/vscode-server
+
       # run the suite that boots the home's VM through the o3s CLI, the tests of the job's shard where it names one, and
       # each failed test again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the VM tests
@@ -967,6 +970,7 @@ jobs:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
+          O3S_VSCODE_SERVER: ${{ runner.temp }}/vscode/vscode-server.tar.gz
           TESTS: ${{ matrix.tests }}
         run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v -run="${TESTS}" ./test/e2e/vm/...
 
@@ -1017,6 +1021,9 @@ jobs:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
 
+      # fetch VS Code's server, which the suite's editor copies into the VM and the cage
+      - uses: $/.github/actions/vscode-server
+
       # run the suite that boots the home's VM through the o3s CLI, and each failed test again on its own, so a test
       # that passes on a later attempt shows as flaky
       - name: Run the VM tests
@@ -1024,6 +1031,7 @@ jobs:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
+          O3S_VSCODE_SERVER: ${{ runner.temp }}/vscode/vscode-server.tar.gz
         run: go run ./test/retry -tags=e2e -count=1 -timeout=60m -v ./test/e2e/vm/...
 
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues

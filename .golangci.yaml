@@ -25,6 +25,7 @@ linters:
     - bodyclose
     - errorlint
     - exhaustive
+    - forbidigo
     - gocritic
     - gosec
     - misspell
@@ -40,6 +41,14 @@ linters:
     - usetesting
     - whitespace
   settings:
+    # Leave every download of the suites to their jobs' steps, which retry a passing failure of the host, so a test
+    # reaches its own servers alone
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
+          pkg: ^net/http$
+          msg: download in a step of the job and name the file to the suite
     # Let a file's mode carry the sticky bit beside 0600, Go's os.ModeSticky, which grants no access and keeps a
     # socket through the runtime folder's clean-ups the XDG Base Directory Specification allows
     gosec:
@@ -65,6 +74,10 @@ linters:
       - std-error-handling
       - common-false-positives
     rules:
+      # Hold the suites alone to downloads in their jobs' steps
+      - path-except: ^test/
+        linters:
+          - forbidigo
       # Let the test harness run docker with its arguments and write files the stack reads
       - path: ^test/
         linters:

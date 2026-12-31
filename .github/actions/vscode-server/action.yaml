@@ -1,0 +1,16 @@
+name: vscode-server
+description: >-
+  Download VS Code's server for the VM suite, at the commit its server.env pins and for the runner's architecture, which
+  the VM shares, to vscode/vscode-server.tar.gz in the runner's temporary folder. It needs the repository checked out.
+runs:
+  using: composite
+  steps:
+    # download the server the way the editor's extensions do, and retry a transient failure
+    - name: Download VS Code's server
+      shell: bash
+      run: |
+        source test/e2e/vm/testdata/vscode/server.env
+        arch="$(tr '[:upper:]' '[:lower:]' <<< "${RUNNER_ARCH}")"
+        mkdir -p "${RUNNER_TEMP}/vscode"
+        curl -fsSL --retry 5 --retry-connrefused -o "${RUNNER_TEMP}/vscode/vscode-server.tar.gz" \
+          "https://update.code.visualstudio.com/commit:${VSCODE_COMMIT}/server-linux-${arch}/stable"
