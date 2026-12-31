@@ -553,3 +553,34 @@ func TestHandsNothingForASecretTheListLeavesOut(t *testing.T) {
 		t.Errorf("Hands() = true, want false for %s", fixture.NewSecret)
 	}
 }
+
+// Each helper passes over a binding whose secret the cage's list leaves out, and answers with the next one that names
+// it.
+func TestHelpersAnswerWithTheFirstBindingWhoseMarkerTheCageHolds(t *testing.T) {
+	helpers := []string{broker.Git, broker.Docker, broker.Npm, broker.Pip}
+	h := bound(fixture.Host)
+	h.Secrets = []config.Binding{{Name: fixture.NewSecret, Helper: helpers}, {Name: fixture.OtherSecret, Helper: helpers}, {Name: fixture.Secret, Helper: helpers}}
+	b := broker.New(home(h), markers, fixture.Now)
+	var docker, list bytes.Buffer
+
+	gitAnswer := git(t, b, "get", "protocol=https\nhost="+fixture.Host+"\n")
+	dockerErr := errors.Join(b.Docker("get", strings.NewReader(fixture.Host), &docker), b.Docker("list", strings.NewReader(""), &list))
+	npmrc, netrc := string(b.Npmrc()), string(b.Netrc())
+
+	// Stop when docker's helper fails
+	if dockerErr != nil {
+		t.Fatalf("docker = %v, want an answer and a list", dockerErr)
+	}
+	answers := map[string]string{"git": gitAnswer, "docker": docker.String(), "npm": npmrc, "pip": netrc}
+	// Require the marker of the first secret the cage holds in every answer, and no other secret's
+	for helper, got := range answers {
+		// Report an answer without that marker or with a later one
+		if !strings.Contains(got, fixture.OtherSecretMarker) || strings.Contains(got, fixture.SecretMarker) {
+			t.Errorf("%s answered %q, want the marker of %s alone", helper, got, fixture.OtherSecret)
+		}
+	}
+	// Require docker's list to name the registry
+	if !strings.Contains(list.String(), fixture.Host) {
+		t.Errorf("docker listed %q, want %s", list.String(), fixture.Host)
+	}
+}
