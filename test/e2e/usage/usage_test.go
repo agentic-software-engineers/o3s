@@ -38,7 +38,6 @@ import (
 var knownBreaks = map[string]string{
 	"add a feature: no next step":                                 "a feature add with the registry out of reach names no command to run next",
 	"add a project over SSH: devcontainer log":                    "a project add shows the devcontainer CLI's own log",
-	"add a project over SSH: no next step":                        "a project add over SSH that fails names no command that works",
 	"add a project over SSH: the cage misses the session's agent": "the cage misses the SSH agent the user's session holds",
 	"add a store: no next step":                                   "a store add with the registry out of reach names no command to run next",
 	"close a host: no next step":                                  "closing a host the firewall lacks names no command to run next",
