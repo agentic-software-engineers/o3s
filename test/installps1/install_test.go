@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -53,6 +54,38 @@ func onWindows(t *testing.T) {
 // aRelease serves a release's files with checksums that match them until tampered with.
 func aRelease(t *testing.T, files map[string][]byte, tampered bool) string {
 	t.Helper()
+	s := httptest.NewServer(http.FileServer(http.Dir(releaseFiles(t, files, tampered))))
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+// aFlakyRelease serves a release's files as aRelease does, each answered first with the server's passing failure,
+// as a busy host answers a download now and then.
+func aFlakyRelease(t *testing.T, files map[string][]byte, tampered bool) string {
+	t.Helper()
+	served := http.FileServer(http.Dir(releaseFiles(t, files, tampered)))
+	var mu sync.Mutex
+	failed := map[string]bool{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		first := !failed[r.URL.Path]
+		failed[r.URL.Path] = true
+		mu.Unlock()
+		// Answer the first request for a file with a failure that passes
+		if first {
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
+		served.ServeHTTP(w, r)
+	}))
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+// releaseFiles writes a release's files with checksums that match them until tampered with, and hands back their
+// folder.
+func releaseFiles(t *testing.T, files map[string][]byte, tampered bool) string {
+	t.Helper()
 	dir := t.TempDir()
 	sums := ""
 	// Write every file with its line in the checksums
@@ -74,9 +107,7 @@ func aRelease(t *testing.T, files map[string][]byte, tampered bool) string {
 	if err := os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(sums), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	s := httptest.NewServer(http.FileServer(http.Dir(dir)))
-	t.Cleanup(s.Close)
-	return s.URL
+	return dir
 }
 
 // stubs are the release's Windows files for both architectures, each standing in for its program.
@@ -411,6 +442,19 @@ func TestInstallStopsOnATamperedDownload(t *testing.T) {
 	// Require the reason
 	if !strings.Contains(out, "checksums.txt") {
 		t.Errorf("install.ps1 output lacks the checksum reason:\n%s", out)
+	}
+}
+
+// A download that fails once and then passes carries the install on to its checks.
+func TestInstallRidesOutAPassingDownloadFailure(t *testing.T) {
+	ps := powerShell(t)
+	dir := filepath.Join(t.TempDir(), "bin")
+
+	out, err := install(t, ps, aFlakyRelease(t, stubs(), true), dir, "AMD64")
+
+	// Require every file downloaded, the install stopping at the checksums alone
+	if err == nil || strings.Contains(out, "failed to download") || !strings.Contains(out, "checksums.txt") {
+		t.Errorf("install.ps1 on a flaky release = %v, want every download through to the checksums\n%s", err, out)
 	}
 }
 
