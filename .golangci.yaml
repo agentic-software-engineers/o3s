@@ -41,11 +41,6 @@ linters:
     - usetesting
     - whitespace
   settings:
-    # Let a file's mode carry the sticky bit beside 0600, Go's os.ModeSticky, which grants no access and keeps a
-    # socket through the runtime folder's clean-ups the XDG Base Directory Specification allows
-    gosec:
-      config:
-        G302: "0o4000600"
     # Leave every download of the suites to their jobs' steps, which retry a passing failure of the host, so a test
     # reaches its own servers alone
     forbidigo:
@@ -54,6 +49,11 @@ linters:
         - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
           pkg: ^net/http$
           msg: download in a step of the job and name the file to the suite
+    # Let a file's mode carry the sticky bit beside 0600, Go's os.ModeSticky, which grants no access and keeps a
+    # socket through the runtime folder's clean-ups the XDG Base Directory Specification allows
+    gosec:
+      config:
+        G302: "0o4000600"
     # Add the vet analyzers that find real bugs at little noise
     govet:
       enable:
