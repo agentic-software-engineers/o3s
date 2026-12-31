@@ -6,10 +6,8 @@ package vm_test
 import (
 	"bytes"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,14 +30,12 @@ const probeSecret = "PROBE_TOKEN"
 // tool binds secrets to once the cage runs.
 const buildFeature = "ghcr.io/agentic-software-engineers/devcontainer-features/gh"
 
-// vscodeCommit is the VS Code release whose server the editor copies in, 1.150.0.
-const vscodeCommit = "c1c08d4bc39acf595a956a93846b9cd257d466af"
+// vscodeServerSetting names the archive of VS Code's server for the VM's architecture, at the commit server.env pins, which
+// the vscode-server action downloads on a runner.
+const vscodeServerSetting = "O3S_VSCODE_SERVER"
 
 // vscodeHost is the host the editor's extensions download the server from.
 const vscodeHost = "https://update.code.visualstudio.com/"
-
-// vscodeServerURL is where the editor's extensions download the server, by commit and architecture.
-const vscodeServerURL = vscodeHost + "commit:%s/server-linux-%s/stable"
 
 // remoteUser is the user VS Code connects to the cage as, as the stack's devcontainer.json names it.
 const remoteUser = "ubuntu"
@@ -53,7 +49,6 @@ const remoteUser = "ubuntu"
 func TestTheHomesVM(t *testing.T) {
 	dir := aHomesVM(t)
 	editor := anEditor(t)
-	server := aVSCodeServer(t)
 
 	t.Run("leaves the folder it ran in as it was", func(t *testing.T) {
 		entries, err := os.ReadDir(dir)
@@ -206,13 +201,13 @@ func TestTheHomesVM(t *testing.T) {
 
 	t.Run("runs VS Code's server copied in over SSH with no network of its own", func(t *testing.T) {
 		editor.use(t)
-		archive := server.archive(t, dir)
+		archive, commit := vscodeServer(t)
 		out, err := editor.run(t, "", nil, "ssh", "o3s", "sudo -n unshare --net -- curl -sS --max-time 20 "+vscodeHost)
 		// Stop when the network the server runs in reaches the download host, so Remote - SSH falls back to the copy
 		if err == nil || !strings.Contains(out, "curl: (") {
 			t.Fatalf("Setup: curl %s in the server's network = %v\n%s\nwant it out of reach", vscodeHost, err, out)
 		}
-		folder := ".vscode-server/bin/" + vscodeCommit
+		folder := ".vscode-server/bin/" + commit
 		// Stop when the server's folder fails to appear in the VM
 		if out, err := editor.run(t, "", nil, "ssh", "o3s", "mkdir -p "+folder); err != nil {
 			t.Fatalf("Setup: mkdir -p %s in the VM = %v\n%s", folder, err, out)
@@ -228,13 +223,13 @@ func TestTheHomesVM(t *testing.T) {
 		}
 		// Stop when the server fails to unpack the way Remote - SSH unpacks it, once it takes the flag
 		if out, err := editor.run(t, "", nil, "ssh", "o3s", "cd "+folder+" && rm "+flag+
-			" && tar -xf vscode-server.tar.gz --no-same-owner && mv vscode-server*/* ."); err != nil {
+			" && tar -xf "+filepath.Base(archive)+" --no-same-owner && mv vscode-server*/* ."); err != nil {
 			t.Fatalf("Setup: unpack the server in the VM = %v\n%s", err, out)
 		}
 
 		// Start the server on a socket, Remote - SSH's mode for remote.SSH.remoteServerListenOnSocket, which reaches
 		// across its network namespace, where a port on the namespace's own loopback stays out of the SSH server's reach
-		out, err = editor.run(t, "", serveScript(t), "ssh", "o3s", "sh -s -- none "+vscodeCommit+" "+fixture.TokenValue+" o3s/o3s.json")
+		out, err = editor.run(t, "", serveScript(t), "ssh", "o3s", "sh -s -- none "+commit+" "+fixture.TokenValue+" o3s/o3s.json")
 
 		// Require the server, in a network namespace that holds the loopback alone, to serve the home to its token
 		if err != nil || !strings.Contains(out, `"hosts"`) {
@@ -244,7 +239,7 @@ func TestTheHomesVM(t *testing.T) {
 
 	t.Run("runs VS Code's server streamed into the cage, which reaches no download host", func(t *testing.T) {
 		editor.use(t)
-		archive := server.archive(t, dir)
+		archive, commit := vscodeServer(t)
 		id, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "docker", "ps", "-q", "--filter", "label=com.docker.compose.service=cage")
 		id = strings.TrimSpace(id)
 		// Stop when the VM runs no cage
@@ -262,7 +257,7 @@ func TestTheHomesVM(t *testing.T) {
 			t.Fatalf("Setup: %v", err)
 		}
 		defer archived.Close()
-		folder := ".vscode-server/bin/" + vscodeCommit
+		folder := ".vscode-server/bin/" + commit
 		// Stop when the archive fails to reach the cage the way Dev Containers streams it, into tar through docker exec
 		if out, err := editor.run(t, "", archived, "ssh", "o3s", "docker exec -i -u "+remoteUser+" "+id+
 			" sh -c 'cd && mkdir -p "+folder+" && tar --no-same-owner -xz -C "+folder+" --strip-components=1'"); err != nil {
@@ -270,7 +265,7 @@ func TestTheHomesVM(t *testing.T) {
 		}
 
 		out, err = editor.run(t, "", serveScript(t), "ssh", "o3s", "docker exec -i -u "+remoteUser+" "+id+
-			" sh -s -- shared "+vscodeCommit+" "+fixture.TokenValue+" o3s/o3s.json")
+			" sh -s -- shared "+commit+" "+fixture.TokenValue+" o3s/o3s.json")
 
 		// Require the server to serve the workspace to its token from inside the cage
 		if err != nil || !strings.Contains(out, `"hosts"`) {
@@ -558,64 +553,25 @@ func (e editor) run(t *testing.T, dir string, in io.Reader, client string, args 
 	return string(out), err
 }
 
-// vscodeServer is a folder on the user's machine that holds VS Code's server once the editor downloads it.
-type vscodeServer struct {
-	dir string
-}
-
-// aVSCodeServer lays out the folder, which outlives every subtest that uses it.
-func aVSCodeServer(t *testing.T) vscodeServer {
+// vscodeServer hands back the archive of VS Code's server on the user's machine and the commit it was built from.
+func vscodeServer(t *testing.T) (archive, commit string) {
 	t.Helper()
-	return vscodeServer{dir: t.TempDir()}
-}
-
-// archive downloads the server for the VM's architecture the way the editor's extensions download it, once for every
-// subtest, and hands back where it lies.
-func (s vscodeServer) archive(t *testing.T, dir string) string {
-	t.Helper()
-	path := filepath.Join(s.dir, "vscode-server.tar.gz")
-	// Take the archive an earlier subtest downloaded
-	if _, err := os.Stat(path); err == nil {
-		return path
+	archive = os.Getenv(vscodeServerSetting)
+	// Leave the server to a run that brings its archive
+	if archive == "" {
+		t.Skip("set " + vscodeServerSetting + " to the archive of VS Code's server to run it")
 	}
-	out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "uname", "-m")
-	arch, known := map[string]string{"x86_64": "x64", "aarch64": "arm64"}[strings.TrimSpace(out)]
-	// Stop when the VM's architecture stays unknown
-	if err != nil || !known {
-		t.Fatalf("Setup: uname -m in the VM = %v, %q, want x86_64 or aarch64", err, out)
-	}
-	url := fmt.Sprintf(vscodeServerURL, vscodeCommit, arch)
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
-	// Stop when the request fails to form
+	pin, err := os.ReadFile("testdata/vscode/server.env")
+	// Stop when the pin fails to read
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	resp, err := http.DefaultClient.Do(req)
-	// Stop when the server fails to download
-	if err != nil {
-		t.Fatalf("Setup: GET %s = %v", url, err)
+	m := regexp.MustCompile(`(?m)^VSCODE_COMMIT=([0-9a-f]{40})$`).FindSubmatch(pin)
+	// Stop when the pin names no commit
+	if m == nil {
+		t.Fatalf("Setup: server.env = %q, want VSCODE_COMMIT with a commit", pin)
 	}
-	defer resp.Body.Close()
-	// Stop when the download host turns the request away
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("Setup: GET %s = %s, want 200 OK", url, resp.Status)
-	}
-	partial := path + ".part"
-	file, err := os.Create(partial)
-	// Stop when the archive fails to open for writing
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	_, err = io.Copy(file, resp.Body)
-	// Stop when the archive arrives in part
-	if err = errors.Join(err, file.Close()); err != nil {
-		t.Fatalf("Setup: download %s = %v", url, err)
-	}
-	// Stop when the whole archive fails to take its name
-	if err := os.Rename(partial, path); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	return path
+	return archive, string(m[1])
 }
 
 // serveScript opens the script that starts VS Code's server the way the editor's extensions start it.
