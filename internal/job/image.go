@@ -101,9 +101,13 @@ func packageOf(id string) string {
 // ErrUnpinned marks an image reference that names no digest, which pins what a job runs on.
 var ErrUnpinned = errors.New("image reference without its digest")
 
+// ErrNoCA marks a job's image without the public cert of the proxy its features build through.
+var ErrNoCA = errors.New("job image without the proxy's CA")
+
 // ImageOf is the image a job runs in: the cage image with the bridge to the host's sockets, both pinned by their
-// digests, the job's command and the job's features alone, tagged by a hash of everything it is made from.
-func ImageOf(cage, bridge string, features []Feature) (Image, error) {
+// digests, the proxy's CA in its trust store before the job's features, which build through that proxy, the job's
+// command and the job's features alone, tagged by a hash of everything it is made from.
+func ImageOf(cage, bridge string, ca []byte, features []Feature) (Image, error) {
 	// Require a digest on each image the job builds on
 	for _, ref := range []string{cage, bridge} {
 		// Turn away a reference without its digest
@@ -111,8 +115,14 @@ func ImageOf(cage, bridge string, features []Feature) (Image, error) {
 			return Image{}, fmt.Errorf("%w: %s", ErrUnpinned, ref)
 		}
 	}
+	// Require the CA the features trust the proxy by
+	if len(ca) == 0 {
+		return Image{}, ErrNoCA
+	}
 	dockerfile := "FROM " + bridge + " AS bridge\n" +
 		"FROM " + cage + "\n" +
+		"COPY ca.crt /usr/local/share/ca-certificates/o3s-proxy-ca.crt\n" +
+		"RUN update-ca-certificates\n" +
 		"COPY --from=bridge /o3s-bridge " + bridgePath + "\n" +
 		"COPY job.sh " + entryPath + "\n"
 	set := map[string]any{}
@@ -129,6 +139,7 @@ func ImageOf(cage, bridge string, features []Feature) (Image, error) {
 	files := map[string][]byte{
 		".devcontainer/devcontainer.json": config,
 		".devcontainer/Dockerfile":        []byte(dockerfile),
+		".devcontainer/ca.crt":            ca,
 		".devcontainer/job.sh":            entry,
 	}
 	return Image{Tag: ImageName + ":" + hashOf(files), Files: files}, nil
