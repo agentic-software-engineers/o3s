@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -43,6 +44,35 @@ func newView(q menu.Question) view {
 	// Start on the row the default names
 	if len(q.Default) > 1 && len(q.Tabs) > 0 {
 		v.lists[v.tab].cursor = max(slices.IndexFunc(q.Tabs[v.tab].Options, func(o menu.Option) bool { return o.Value == q.Default[1] }), 0)
+	}
+	return v
+}
+
+// keep takes over where the user left an earlier view of the same question, by each tab's name: the marks of the
+// tabs that take them, the search and the box taking keys, and the row under the cursor, the rows that came in since
+// joining them.
+func (v view) keep(earlier view) view {
+	v.lists = slices.Clone(v.lists)
+	// Carry every tab's marks and search over to the tab of the same name
+	for i, t := range v.q.Tabs {
+		j := slices.IndexFunc(earlier.q.Tabs, func(e menu.Tab) bool { return e.Name == t.Name })
+		// Leave a tab the earlier view lacked as the question starts it
+		if j < 0 {
+			continue
+		}
+		before := earlier.lists[j]
+		v.lists[i].filter = before.filter
+		// Carry the marks of a tab that takes them
+		if t.Multi && before.marks != nil {
+			v.lists[i].marks = maps.Clone(before.marks)
+		}
+	}
+	v.searching = earlier.searching
+	_, l := v.current()
+	_, e := earlier.current()
+	// Keep the cursor on the row the user was on, among the rows the search keeps
+	if o, ok := e.highlighted(); ok {
+		l.cursor = max(slices.IndexFunc(l.shown(), func(p menu.Option) bool { return p.Value == o.Value }), 0)
 	}
 	return v
 }
