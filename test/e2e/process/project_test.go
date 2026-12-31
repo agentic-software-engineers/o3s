@@ -69,8 +69,9 @@ func TestAProjectIsClonedListedAndRemovedInTheCage(t *testing.T) {
 	}
 }
 
-// A clone over SSH in a cage that lacks an SSH agent adds the folder and names the clone to run.
-func TestAProjectOverSSHWithoutAnAgentNamesTheClone(t *testing.T) {
+// A clone over SSH in a cage whose agent holds no key is turned away with the way to bind one, and leaves the workspace
+// as it was.
+func TestAProjectOverSSHWithoutAKeyNamesTheBinding(t *testing.T) {
 	// Leave a host with an agent to the developer, whose devcontainer CLI may forward it into the cage
 	if os.Getenv("SSH_AUTH_SOCK") != "" {
 		t.Skip("SSH_AUTH_SOCK is set, so the cage may reach an agent")
@@ -85,14 +86,28 @@ func TestAProjectOverSSHWithoutAnAgentNamesTheClone(t *testing.T) {
 		t.Fatalf("DevcontainerUp() = %v, want the stack raised", err)
 	}
 
+	before, err := os.ReadFile(home.Workspace(stacktest.Home(t)))
+	// Stop when the workspace stays unread
+	if err != nil {
+		t.Fatalf("Setup: read the workspace: %v", err)
+	}
+
 	out, err := stacktest.O3s(t, "project", "add", "octocat/Hello-World")
 
-	// Stop when the add fails
-	if err != nil {
-		t.Fatalf("o3s project add = %v", err)
+	// Report an add that passes without a key
+	if err == nil {
+		t.Errorf("o3s project add = nil, want it turned away for want of a key")
 	}
-	// Report a missing note on the clone to run
-	if !strings.Contains(out, "git clone git@github.com:octocat/Hello-World.git "+helloPath) {
-		t.Errorf("o3s project add printed %q, want the clone to run by hand", out)
+	// Require the command that binds a key and the one that adds the project again
+	for _, want := range []string{"o3s key add <name> --host github.com", "o3s project add github.com/octocat/Hello-World"} {
+		// Report a command the message lacks
+		if !strings.Contains(out, want) {
+			t.Errorf("o3s project add printed %q, want it to name %q", out, want)
+		}
+	}
+	after, err := os.ReadFile(home.Workspace(stacktest.Home(t)))
+	// Report a workspace that changed
+	if err != nil || string(after) != string(before) {
+		t.Errorf("workspace after the add = %q, %v, want it as it was: %q", after, err, before)
 	}
 }
