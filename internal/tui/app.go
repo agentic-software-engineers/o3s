@@ -433,7 +433,6 @@ func (m model) refreshed() (tea.Model, tea.Cmd) {
 	if v.holding() {
 		return m, m.refresh()
 	}
-	m.carry = v.place()
 	h, a := m.home, m.answers
 	return m, func() tea.Msg {
 		q, done := menu.Next(h, a)
