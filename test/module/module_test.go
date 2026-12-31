@@ -2,6 +2,7 @@
 package module_test
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,6 +35,10 @@ func TestTheCommitPacksAsAModule(t *testing.T) {
 
 	err = zip.CreateFromVCS(io.Discard, version, top, "HEAD", "")
 
+	// Leave out a copy of the source that git keeps no commit of, such as one in the module cache
+	if _, ok := errors.AsType[*zip.UnrecognizedVCSError](err); ok {
+		t.Skipf("the source has no commit to pack: %v", err)
+	}
 	// Report each file the module zip turns away
 	if err != nil {
 		t.Errorf("CreateFromVCS(%s) = %v, want the commit packed", version, err)
