@@ -89,7 +89,7 @@ var decisions = map[string]func(r *audit.Recorder){
 		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPlan, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit, PlanHash: fixture.PlanHash}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.OtherApprovalID, Asked: fixture.Now, Answered: fixture.InAnHour, State: status.Denied, By: approval.ByTimeout})
 	},
-	"approval of a job's policy allowed": func(r *audit.Recorder) {
+	"approval of a job policy allowed": func(r *audit.Recorder) {
 		j := approval.Request{Job: &approval.Job{Name: fixture.Job, Step: approval.StepPolicy, Project: fixture.GitHost + "/" + fixture.Repo, Commit: fixture.Commit}, For: time.Hour}
 		r.Approval(approval.Entry{Request: j, ID: fixture.ApprovalID, Asked: fixture.Now, Answered: fixture.Now, State: status.Allowed, By: approval.ByUser})
 	},
