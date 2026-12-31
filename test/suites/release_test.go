@@ -47,7 +47,7 @@ func TestAPullRequestHoldsEverySuite(t *testing.T) {
 			printed, output, passed := s.start(t, env)
 
 			// Require each output wanted
-			for _, want := range strings.FieldsSeq(tt.want) {
+			for want := range strings.FieldsSeq(tt.want) {
 				// Name an output that differs
 				if !passed || !strings.Contains("\n"+output, "\n"+want+"\n") {
 					t.Errorf("state = %t\n%s%s, want %s", passed, output, printed, want)
