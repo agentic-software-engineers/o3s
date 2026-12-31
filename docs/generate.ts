@@ -1,7 +1,7 @@
-// Writes docs/content/configuration.mdx from the schemas of a home's settings and of a feature's o3s metadata, one
-// section per property at every depth with its rules in a small table, and docs/content/commands.mdx from the
-// command tree in docs/commands.json, one section per command with its usage and flags. The docs site runs it before
-// copying docs/content.
+// Writes docs/content/(guide)/configuration.mdx from the schemas of a home's settings and of a feature's o3s metadata,
+// one section per property at every depth with its rules in a small table, and docs/content/(guide)/commands.mdx from
+// the command tree in docs/commands.json, one section per command with its usage and flags. The docs site runs it
+// before copying docs/content.
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 
@@ -34,9 +34,9 @@ type Schema = {
 const home = "schema/o3s.schema.json"
 const feature = "schema/feature.schema.json"
 const example = "internal/config/testdata/example/o3s.json"
-const out = "docs/content/configuration.mdx"
+export const out = "docs/content/(guide)/configuration.mdx"
 const commands = "docs/commands.json"
-const commandsOut = "docs/content/commands.mdx"
+export const commandsOut = "docs/content/(guide)/commands.mdx"
 
 // text in a table cell: MDX reads braces and angle brackets, tables split on pipes
 const text = (s = "") => s.replace(/[{}|]/g, "\\$&").replace(/</g, "&lt;")

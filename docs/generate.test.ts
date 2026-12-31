@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
+import { existsSync, readFileSync } from "node:fs"
+import { basename, dirname, join } from "node:path"
 import { test } from "node:test"
-import { dangling, merge, section } from "./generate.ts"
+import { commandsOut, dangling, merge, out, section } from "./generate.ts"
 
 // A definition linked from a schema beside the page's own gets a section with its description.
 test("a definition linked from a sibling schema gets its own section", () => {
@@ -107,4 +109,34 @@ test("a link to a missing definition stops the generator", () => {
   const run = () => section(file, "Missing")
 
   assert.throws(run, /defines no #\/\$defs\/absent/)
+})
+
+// The docs open on the introduction, then the Guide folder, a folder group that leaves every page's URL as it was.
+test("the docs list the introduction, then the Guide folder", () => {
+  const meta = JSON.parse(readFileSync("docs/content/meta.json", "utf8"))
+
+  assert.deepEqual(meta.pages, ["index", "(guide)"])
+})
+
+// The generator writes its pages into the Guide folder, which lists them beside the pages it keeps.
+test("the generated pages sit in the Guide folder that lists them", () => {
+  const generated = [out, commandsOut]
+
+  // Require every generated page in the Guide folder's list
+  for (const page of generated) {
+    const meta = JSON.parse(readFileSync(join(dirname(page), "meta.json"), "utf8"))
+    assert.equal(meta.title, "Guide", page)
+    assert.ok(meta.pages.includes(basename(page, ".mdx")), `${page} is missing from ${JSON.stringify(meta.pages)}`)
+  }
+  const folder = dirname(out)
+  const meta = JSON.parse(readFileSync(join(folder, "meta.json"), "utf8"))
+  // Require every page the folder lists and keeps itself to stand in it
+  for (const page of meta.pages) {
+    const file = join(folder, `${page}.mdx`)
+    // Leave out the pages the generator writes
+    if (generated.includes(file)) {
+      continue
+    }
+    assert.ok(existsSync(file), `${file} is missing`)
+  }
 })
