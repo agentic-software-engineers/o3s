@@ -66,6 +66,38 @@ function Get-Sha256 {
 	}
 }
 
+# Invoke-Download runs a download five times at most, as install.sh's curl --retry does, waiting one, two, four and
+# eight seconds between the tries, and hands back what the download gives. A failure that passes, a connection that
+# fails or a server that is busy or times out, tries again, and any other failure stops at once. The download reads
+# the caller's variables, so the function's own names stay apart from them.
+function Invoke-Download {
+	param([scriptblock]$Download)
+	# Try the download until it passes, the failure stays, or the tries run out
+	for ($try = 1; ; $try++) {
+		# Hand back what the download gives once it passes
+		try {
+			return & $Download
+		} catch {
+			$failure = $_.Exception
+			# Find the web failure within the error PowerShell wraps around it
+			while ($failure -and -not ($failure -is [Net.WebException])) {
+				$failure = $failure.InnerException
+			}
+			$passing = $false
+			# Read whether the failure passes: no answer at all, or an answer that names a busy server
+			if ($failure) {
+				$busy = @(408, 429, 500, 502, 503, 504)
+				$passing = $null -eq $failure.Response -or $busy -contains [int]$failure.Response.StatusCode
+			}
+			# Stop on a failure that stays, or on the last try
+			if (-not $passing -or $try -ge 5) {
+				throw
+			}
+			Start-Sleep -Seconds ([Math]::Pow(2, $try - 1))
+		}
+	}
+}
+
 # Install-Program puts a program in place over the one installed before, which Windows lets a running program's file be
 # renamed for but not replaced. The program before moves aside to a hidden .<name>.old beside it, which goes once
 # nothing runs it. Hands back the program's path where the one before was running.
@@ -231,7 +263,7 @@ function Install-Release {
 		}
 		# Name the feed that failed to load
 		try {
-			$atom = (New-Object Net.WebClient).DownloadString($feed)
+			$atom = Invoke-Download { (New-Object Net.WebClient).DownloadString($feed) }
 		} catch {
 			throw "install.ps1: failed to read the releases feed $feed"
 		}
@@ -260,7 +292,7 @@ function Install-Release {
 		foreach ($name in @('checksums.txt') + $assets) {
 			# Name the file that failed to download
 			try {
-				$web.DownloadFile("$base/$name", (Join-Path $tmp $name))
+				Invoke-Download { $web.DownloadFile("$base/$name", (Join-Path $tmp $name)) }
 			} catch {
 				throw "install.ps1: failed to download $name from $base"
 			}
