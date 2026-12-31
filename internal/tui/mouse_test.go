@@ -9,6 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
 // lineOn is the line of a field's view that holds the text given, drawn within the width and height given.
@@ -54,6 +55,19 @@ func TestAClickOnARowsDetailTakesTheRow(t *testing.T) {
 	// Require the row the detail belongs to
 	if !slices.Equal(r.values, []string{"firewall"}) {
 		t.Errorf("values = %q, want the row of the detail", r.values)
+	}
+}
+
+// A click on an option below a detail whose fact spans two lines takes that option, every list counting the lines
+// above its rows as the screen shows them.
+func TestAClickBelowAFactOfTwoLinesTakesItsOption(t *testing.T) {
+	q := menu.Question{Key: "action", Kind: menu.Select, Title: "What now?", Facts: []menu.Fact{{Label: "Path", Value: "first\nsecond"}}, Options: []menu.Option{{Value: "keep"}, {Value: "remove"}}}
+
+	_, r := clickOn(t, newChoice(q), "remove")
+
+	// Require the option clicked
+	if !slices.Equal(r.values, []string{"remove"}) {
+		t.Errorf("values = %q, want remove", r.values)
 	}
 }
 
