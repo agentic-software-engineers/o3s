@@ -59,27 +59,40 @@ func aRelease(t *testing.T, files map[string][]byte, tampered bool) string {
 	return s.URL
 }
 
-// aFlakyRelease serves a release's files as aRelease does, each answered first with the server's passing failure,
-// as a busy host answers a download now and then.
-func aFlakyRelease(t *testing.T, files map[string][]byte, tampered bool) string {
+// requests counts the requests a release's server took, by the path asked for.
+type requests struct {
+	mu    sync.Mutex
+	paths map[string]int
+}
+
+// of is how many requests asked for the path.
+func (r *requests) of(path string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.paths[path]
+}
+
+// aCountedRelease serves a release's files as aRelease does and counts the requests for each, answering the first
+// request for every file with the server's passing failure where the release is flaky, as a busy host answers a
+// download now and then.
+func aCountedRelease(t *testing.T, files map[string][]byte, tampered, flaky bool) (string, *requests) {
 	t.Helper()
 	served := http.FileServer(http.Dir(releaseFiles(t, files, tampered)))
-	var mu sync.Mutex
-	failed := map[string]bool{}
+	counted := &requests{paths: map[string]int{}}
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		first := !failed[r.URL.Path]
-		failed[r.URL.Path] = true
-		mu.Unlock()
-		// Answer the first request for a file with a failure that passes
-		if first {
+		counted.mu.Lock()
+		counted.paths[r.URL.Path]++
+		first := counted.paths[r.URL.Path] == 1
+		counted.mu.Unlock()
+		// Answer the first request for a file with a failure that passes, where the release is flaky
+		if flaky && first {
 			http.Error(w, "busy", http.StatusServiceUnavailable)
 			return
 		}
 		served.ServeHTTP(w, r)
 	}))
 	t.Cleanup(s.Close)
-	return s.URL
+	return s.URL, counted
 }
 
 // releaseFiles writes a release's files with checksums that match them until tampered with, and hands back their
@@ -445,16 +458,40 @@ func TestInstallStopsOnATamperedDownload(t *testing.T) {
 	}
 }
 
-// A download that fails once and then passes carries the install on to its checks.
+// A download that fails once and then passes carries the install on to its checks, each file asked for twice.
 func TestInstallRidesOutAPassingDownloadFailure(t *testing.T) {
 	ps := powerShell(t)
 	dir := filepath.Join(t.TempDir(), "bin")
+	url, counted := aCountedRelease(t, stubs(), true, true)
 
-	out, err := install(t, ps, aFlakyRelease(t, stubs(), true), dir, "AMD64")
+	out, err := install(t, ps, url, dir, "AMD64")
 
 	// Require every file downloaded, the install stopping at the checksums alone
 	if err == nil || strings.Contains(out, "failed to download") || !strings.Contains(out, "checksums.txt") {
 		t.Errorf("install.ps1 on a flaky release = %v, want every download through to the checksums\n%s", err, out)
+	}
+	// Require each file asked for once more after its failure, and no more
+	for _, name := range []string{"checksums.txt", "o3s-windows-amd64.exe", "o3sw-windows-amd64.exe"} {
+		// Report a file asked for another number of times
+		if got := counted.of("/" + name); got != 2 {
+			t.Errorf("requests for %s = %d, want 2", name, got)
+		}
+	}
+}
+
+// A file the release lacks stops the install on its first answer, which stays.
+func TestInstallStopsAtOnceOnAMissingFile(t *testing.T) {
+	ps := powerShell(t)
+	dir := filepath.Join(t.TempDir(), "bin")
+	files := stubs()
+	delete(files, "o3sw-windows-amd64.exe")
+	url, counted := aCountedRelease(t, files, false, false)
+
+	out, err := install(t, ps, url, dir, "AMD64")
+
+	// Require the install to stop naming the file, asked for once
+	if err == nil || !strings.Contains(out, "failed to download o3sw-windows-amd64.exe") || counted.of("/o3sw-windows-amd64.exe") != 1 {
+		t.Errorf("install.ps1 on a release without o3sw = %v, %d requests, want a stop on one request\n%s", err, counted.of("/o3sw-windows-amd64.exe"), out)
 	}
 }
 
