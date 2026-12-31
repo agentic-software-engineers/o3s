@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/certtest"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/job"
@@ -107,14 +108,46 @@ func devcontainerOf(t *testing.T, img job.Image) map[string]any {
 }
 
 // pinned makes the image of pinned references, stopping the test where they read as unpinned.
-func pinned(t *testing.T, cage, bridge string, features []job.Feature) job.Image {
+func pinned(t *testing.T, cage, bridge string, ca []byte, features []job.Feature) job.Image {
 	t.Helper()
-	img, err := job.ImageOf(cage, bridge, features)
+	img, err := job.ImageOf(cage, bridge, ca, features)
 	// Stop when the references read as unpinned
 	if err != nil {
 		t.Fatalf("Setup: ImageOf = %v", err)
 	}
 	return img
+}
+
+// proxyCA is the public cert of a CA in the form the home's proxy keeps it.
+func proxyCA(t *testing.T) []byte {
+	t.Helper()
+	ca, _ := certtest.CA(t)
+	return certtest.PEM(t, ca)
+}
+
+// A job's image folds the proxy's CA into the cage's trust store before its features, so every feature it builds
+// through the proxy trusts the proxy, as the cage's own image does.
+func TestImageTrustsTheProxysCABeforeItsFeatures(t *testing.T) {
+	ca := proxyCA(t)
+
+	img := pinned(t, cageRef, bridgeRef, ca, nil)
+
+	dockerfile := string(img.Files[".devcontainer/Dockerfile"])
+	trust := "COPY ca.crt /usr/local/share/ca-certificates/o3s-proxy-ca.crt\nRUN update-ca-certificates\n"
+	// Require the CA among the image's files, folded in right on the cage image
+	if !cmp.Equal(img.Files[".devcontainer/ca.crt"], ca) || !strings.Contains(dockerfile, "FROM "+cageRef+"\n"+trust) {
+		t.Errorf("ImageOf = Dockerfile %q, want the CA folded in on FROM %s:\n%s", dockerfile, cageRef, trust)
+	}
+}
+
+// A job's image without the proxy's CA stays unmade, as its features would fail to trust the proxy they build through.
+func TestImageTurnsAwayAMissingCA(t *testing.T) {
+	_, err := job.ImageOf(cageRef, bridgeRef, nil, nil)
+
+	// Require the missing CA named
+	if !errors.Is(err, job.ErrNoCA) {
+		t.Errorf("ImageOf = %v, want %v", err, job.ErrNoCA)
+	}
 }
 
 // A cage or bridge image named without its digest makes no job image, as only a digest pins what the job runs on.
@@ -126,7 +159,7 @@ func TestImageTurnsAwayAnUnpinnedReference(t *testing.T) {
 	// Try each unpinned reference
 	for name, r := range refs {
 		t.Run(name, func(t *testing.T) {
-			_, err := job.ImageOf(r[0], r[1], nil)
+			_, err := job.ImageOf(r[0], r[1], proxyCA(t), nil)
 
 			// Require the reference turned away
 			if !errors.Is(err, job.ErrUnpinned) {
@@ -140,7 +173,7 @@ func TestImageTurnsAwayAnUnpinnedReference(t *testing.T) {
 func TestImageBuildsOnTheCageWithTheBridgeAndTheFeatures(t *testing.T) {
 	features := []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{"version": fixture.Version}}}
 
-	img := pinned(t, cageRef, bridgeRef, features)
+	img := pinned(t, cageRef, bridgeRef, proxyCA(t), features)
 
 	dockerfile := string(img.Files[".devcontainer/Dockerfile"])
 	got := devcontainerOf(t, img)["features"]
@@ -154,14 +187,16 @@ func TestImageBuildsOnTheCageWithTheBridgeAndTheFeatures(t *testing.T) {
 // The same inputs make the same tag, and any other input another.
 func TestImageTagFollowsEveryInput(t *testing.T) {
 	features := []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{}}}
-	base := pinned(t, cageRef, bridgeRef, features)
+	ca := proxyCA(t)
+	base := pinned(t, cageRef, bridgeRef, ca, features)
 
-	again := pinned(t, cageRef, bridgeRef, features)
+	again := pinned(t, cageRef, bridgeRef, ca, features)
 	others := []job.Image{
-		pinned(t, release.CageImage+":"+fixture.NewerCageVersion+"@"+fixture.NewerCageDigest, bridgeRef, features),
-		pinned(t, cageRef, release.BridgeImage+":"+fixture.NewerVersion+"@"+fixture.NewerBridgeDigest, features),
-		pinned(t, cageRef, bridgeRef, []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{"version": fixture.Version}}}),
-		pinned(t, cageRef, bridgeRef, nil),
+		pinned(t, release.CageImage+":"+fixture.NewerCageVersion+"@"+fixture.NewerCageDigest, bridgeRef, ca, features),
+		pinned(t, cageRef, release.BridgeImage+":"+fixture.NewerVersion+"@"+fixture.NewerBridgeDigest, ca, features),
+		pinned(t, cageRef, bridgeRef, proxyCA(t), features),
+		pinned(t, cageRef, bridgeRef, ca, []job.Feature{{ID: featureID(fixture.Feature), Options: map[string]any{"version": fixture.Version}}}),
+		pinned(t, cageRef, bridgeRef, ca, nil),
 	}
 
 	// Require the same tag for the same inputs
