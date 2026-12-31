@@ -33,7 +33,7 @@ func newChoice(q menu.Question) choice {
 func (c choice) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	// Take the option a click lands on, as Enter takes the highlighted one
 	if click, isClick := msg.(clickMsg); isClick {
-		above := len(c.above(click.width))
+		above := tall(c.above(click.width))
 		// Keep the choice where the click misses every option
 		if !c.clicked(click.line-above, click.height-above) {
 			return c, result{}, nil
@@ -82,13 +82,13 @@ func (c choice) Head() page {
 // View draws the facts of a detail, the filter once typed, and the options.
 func (c choice) View(width, height int) string {
 	lines := c.above(width)
-	lines = append(lines, c.view(width, height-len(lines))...)
+	lines = append(lines, c.view(width, height-tall(lines))...)
 	return strings.Join(lines, "\n")
 }
 
 // Fit keeps the options' window where the user scrolled it, within the room below the lines above them.
 func (c choice) Fit(width, height int) field {
-	c.settle(height - len(c.above(width)))
+	c.settle(height - tall(c.above(width)))
 	return c
 }
 

@@ -32,7 +32,7 @@ func newMulti(q menu.Question) multi {
 func (m multi) Update(msg tea.Msg) (field, result, tea.Cmd) {
 	// Mark or unmark the option a click lands on, as Space does the highlighted one
 	if click, isClick := msg.(clickMsg); isClick {
-		above := len(m.above(click.width))
+		above := tall(m.above(click.width))
 		// Keep the marks where the click misses every option
 		if !m.clicked(click.line-above, click.height-above) {
 			return m, result{}, nil
@@ -78,13 +78,13 @@ func (m multi) Head() page {
 // View draws the filter once typed, and the options with their marks.
 func (m multi) View(width, height int) string {
 	lines := m.above(width)
-	lines = append(lines, m.view(width, height-len(lines))...)
+	lines = append(lines, m.view(width, height-tall(lines))...)
 	return strings.Join(lines, "\n")
 }
 
 // Fit keeps the options' window where the user scrolled it, within the room below the lines above them.
 func (m multi) Fit(width, height int) field {
-	m.settle(height - len(m.above(width)))
+	m.settle(height - tall(m.above(width)))
 	return m
 }
 
