@@ -114,8 +114,8 @@ type credential struct {
 	username, marker string
 }
 
-// answer hands back what a helper answers with for a host on a port, by the first binding that names the helper on the
-// host's entry, and reports whether the helper hands out a marker there.
+// answer hands back what a helper answers with for a host on a port, by the first binding on the host's entry that
+// names the helper and whose secret's marker the cage holds, and reports whether the helper hands out a marker there.
 func (b Broker) answer(helper, host string, port int) (credential, bool) {
 	rule, ok := b.open.Rule(config.Run, "tcp", host, port)
 	// Hand out nothing for a host the cage cannot reach
@@ -138,17 +138,17 @@ func namesOn(helper string, port int) func(config.Binding) bool {
 	}
 }
 
-// answerOf hands back what a helper answers with by a host's first binding that matches: its username, o3s's own where
-// it names none, and the marker of its secret. It reports whether a binding matches whose secret's marker the cage
-// holds.
+// answerOf hands back what a helper answers with by a host's first binding that matches and whose secret's marker the
+// cage holds: its username, o3s's own where it names none, and that marker. It reports whether the host has such a
+// binding.
 func (b Broker) answerOf(h config.Host, match func(config.Binding) bool) (credential, bool) {
-	i := slices.IndexFunc(h.Secrets, match)
-	// Report a host without a matching binding
+	i := slices.IndexFunc(h.Secrets, func(s config.Binding) bool { return match(s) && b.markers[s.Name] != "" })
+	// Report a host without such a binding
 	if i < 0 {
 		return credential{}, false
 	}
-	marker := b.markers[h.Secrets[i].Name]
-	return credential{username: cmp.Or(h.Secrets[i].Username, config.DefaultUsername), marker: marker}, marker != ""
+	s := h.Secrets[i]
+	return credential{username: cmp.Or(s.Username, config.DefaultUsername), marker: b.markers[s.Name]}, true
 }
 
 // registries lists the hosts by their own names whose binding names a helper, each with its ports, leaving out the
