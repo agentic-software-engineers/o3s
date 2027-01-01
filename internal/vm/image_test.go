@@ -180,6 +180,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 		{
 			name: "a swap cut off once the fallback appeared",
 			cut: func(t *testing.T, dir string, r roots) {
+				t.Helper()
 				stageReply(t, dir, r)
 				_ = os.Link(r.boot, r.fallback)
 			},
@@ -188,6 +189,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 		{
 			name: "a swap cut off once the staged disk moved",
 			cut: func(t *testing.T, dir string, r roots) {
+				t.Helper()
 				stageReply(t, dir, r)
 				_ = os.Link(r.boot, r.fallback)
 				_ = os.Rename(r.staged, r.boot)
@@ -197,6 +199,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 		{
 			name: "a keep cut off once recorded",
 			cut: func(t *testing.T, dir string, r roots) {
+				t.Helper()
 				_ = os.Link(r.boot, r.fallback)
 				_ = os.Remove(r.boot)
 				_ = os.WriteFile(r.boot, []byte(fixture.Reply), 0o600)
@@ -206,14 +209,15 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 		},
 		{
 			name: "a revert cut off once the fallback moved back",
-			cut: func(t *testing.T, dir string, r roots) {
+			cut: func(t *testing.T, dir string, _ roots) {
+				t.Helper()
 				record(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum, Fallback: fixture.ImageSum})
 			},
 			disk: fixture.Message, image: fixture.ImageSum, rejected: fixture.NewerImageSum,
 		},
 		{
 			name: "a stage cut off before it recorded the disk's image",
-			cut: func(t *testing.T, dir string, r roots) {
+			cut: func(_ *testing.T, _ string, r roots) {
 				_ = os.WriteFile(r.staged, []byte(fixture.Reply), 0o600)
 			},
 			disk: fixture.Message, image: fixture.ImageSum,
