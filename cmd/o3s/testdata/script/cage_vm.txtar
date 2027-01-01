@@ -124,7 +124,9 @@ stdout 'the VM o3s and its disks, with the projects inside'
 stdout 'the home''s files in '$FILES
 stderr 'pass --yes'
 
-# rm deletes the VM and forgets the home, its files and its SSH entry, its host service stopped and removed first
+# rm deletes the VM and forgets the home, its files, its SSH entry and the Docker context releases up to 0.9.3 made for
+# it, its host service stopped and removed first
+exec sh -c 'echo ssh://o3s > $WORK/docker-context'
 [linux] mkdir $WORK/.config/systemd/user
 [linux] cp $WORK/host.service $WORK/.config/systemd/user/o3s-host-o3s.service
 exec o3s cage rm --yes
@@ -133,6 +135,8 @@ grep '^delete o3s$' $WORK/vm.log
 [linux] grep '^--user disable --now o3s-host-o3s.service$' $WORK/systemctl.log
 [linux] ! exists $WORK/.config/systemd/user/o3s-host-o3s.service
 ! exists $WORK/.local/state/o3s/ssh/o3s.config
+grep '^context rm --force o3s$' $WORK/docker.log
+! exists $WORK/docker-context
 ! exists $WORK/.local/state/o3s/homes/o3s
 ! exec o3s cage shell --vm -- true
 stderr 'no o3s home yet, make one with o3s init'

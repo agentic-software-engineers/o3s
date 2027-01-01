@@ -32,12 +32,15 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 // ended, when the cage started and under which runtime as $WORK/cage-started and $WORK/cage-runtime hold them, the
 // stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
 // runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It
+// keeps one context, whose endpoint $WORK/docker-context holds, as releases up to 0.9.3 made it, and removes it. It
 // takes the cage's login key into $WORK/paired and a key the user adds into $WORK/authorized, answering both with the
 // cage's host key, and a key the user takes out again into $WORK/unauthorized.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
 case "$*" in
+  context\ inspect*) cat "$WORK/docker-context" 2>/dev/null || exit 1 ;;
+  context\ rm*) rm -f "$WORK/docker-context" ;;
   exec*sshd-authorize.sh\ --remove) cat > "$WORK/unauthorized" ;;
   exec*sshd-authorize.sh) cat > "$WORK/authorized"; echo '` + fixture.PublicKey + `' ;;
   exec*sshd-pair.sh) cat > "$WORK/paired"; echo '` + fixture.PublicKey + `' ;;
