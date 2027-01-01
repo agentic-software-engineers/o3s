@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.3](https://github.com/agentic-software-engineers/o3s/compare/v0.9.2...v0.9.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cage:** let helpers pass over a binding without a marker ([#1128](https://github.com/agentic-software-engineers/o3s/issues/1128)) ([@hansehart](https://github.com/hansehart)) ([c4f9c20](https://github.com/agentic-software-engineers/o3s/commit/c4f9c20dad22afc0a89c42cd670112da4d8991b2))
+* **cage:** name a cage that lost Sysbox and start it again ([#1136](https://github.com/agentic-software-engineers/o3s/issues/1136)) ([@hansehart](https://github.com/hansehart)) ([4c959f9](https://github.com/agentic-software-engineers/o3s/commit/4c959f9790370c3257d6e1860c956d30bc049c9a))
+* **cage:** size a cage against the whole of its home's VM ([#1138](https://github.com/agentic-software-engineers/o3s/issues/1138)) ([@hansehart](https://github.com/hansehart)) ([bbbe35f](https://github.com/agentic-software-engineers/o3s/commit/bbbe35fa6991d245de7582af6f2605be9ba1ef90))
+* **cli:** add a project only once its clone is in place ([#1140](https://github.com/agentic-software-engineers/o3s/issues/1140)) ([@hansehart](https://github.com/hansehart)) ([d147a97](https://github.com/agentic-software-engineers/o3s/commit/d147a972ece494ac8477382b1d5aed44610f6c79))
+* **cli:** count the lines above a list's rows one way for clicks ([#1143](https://github.com/agentic-software-engineers/o3s/issues/1143)) ([@hansehart](https://github.com/hansehart)) ([7590d9f](https://github.com/agentic-software-engineers/o3s/commit/7590d9f324c4b7351ab42c8e0a56279063bbc428))
+* **cli:** keep a view's marks and search as its rows come in ([#1144](https://github.com/agentic-software-engineers/o3s/issues/1144)) ([@hansehart](https://github.com/hansehart)) ([9d2dcfa](https://github.com/agentic-software-engineers/o3s/commit/9d2dcfa7765a0cdd652ab7185a6f1d47ae040a3f))
+* **cli:** name the key a project's clone over SSH lacks ([#1141](https://github.com/agentic-software-engineers/o3s/issues/1141)) ([@hansehart](https://github.com/hansehart)) ([52c62d0](https://github.com/agentic-software-engineers/o3s/commit/52c62d096d4cfbab983764bffdd882ef9fb96f59))
+* **deps:** update module ansi to v0.12.3 ([#1151](https://github.com/agentic-software-engineers/o3s/issues/1151)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([1d80891](https://github.com/agentic-software-engineers/o3s/commit/1d80891f262b2c164ff0e7fe1cb7940f46a5dc7e))
+* **repo:** keep every file name within what a Go module takes ([#1153](https://github.com/agentic-software-engineers/o3s/issues/1153)) ([@hansehart](https://github.com/hansehart)) ([0b78fa1](https://github.com/agentic-software-engineers/o3s/commit/0b78fa14f88d04367c05286c02d12ac19b44c0a6))
+* **repo:** ride out a download that fails once in install.ps1 ([#1142](https://github.com/agentic-software-engineers/o3s/issues/1142)) ([@hansehart](https://github.com/hansehart)) ([cc491d3](https://github.com/agentic-software-engineers/o3s/commit/cc491d35d54f67bb0bbac20ba08369af1c746dca))
+* **vm:** fold the proxy's CA into a job's image ([#1135](https://github.com/agentic-software-engineers/o3s/issues/1135)) ([@hansehart](https://github.com/hansehart)) ([89974fa](https://github.com/agentic-software-engineers/o3s/commit/89974fa33a0d4c89630d4c4baa72e1a78767443d))
+
 ## [0.9.2](https://github.com/agentic-software-engineers/o3s/compare/v0.9.2-rc.2...v0.9.2) (2026-12-30)
 
 

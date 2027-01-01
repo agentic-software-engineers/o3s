@@ -652,9 +652,15 @@ jobs:
           sudo modprobe vsock_loopback
           sudo chmod 666 /dev/vsock
 
+      # hand the runner user the hardware virtualization, which the test of a release's binary makes its home's VM on
+      - uses: $/.github/actions/kvm
+
       # run the unit tests and scenarios that need Go alone, with the race detector on, and in the short mode leave the
       # tests that compute far more than they share between goroutines to the step below
       - name: Run the tests
+        env:
+          # hold the test of a release's binary to this runner's hypervisor
+          O3S_REQUIRE_VM: 'true'
         run: go test -race -short="${SHORT}" -count=1 ./...
 
       # run every package this system builds whose tests read the short mode in full, free of the race detector
@@ -808,8 +814,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the logs of every failing test's home, which the suite gathers before it removes the stack
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the stack
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-process-${{ matrix.runner }}
@@ -978,8 +985,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-${{ matrix.runner }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
@@ -1038,8 +1046,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-hcs

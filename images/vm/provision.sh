@@ -7,12 +7,12 @@
 #        Runs once as root in the chroot build.sh mounts the image in, from the payload it
 #        carries in beside this script, with no service started. Lays the image's own files
 #        over the system, creates the VM's user the way cloud-init creates it at a first boot,
-#        installs the pinned container engine and Sysbox, the clock daemon and the vsock
-#        tool, leaves snapd out, keeps the stack's images as one archive for a home's first
-#        boot, installs o3s for the VM's user from the release files, enables the image's
-#        units and masks the waits for a network. Then moves the engine's, the runtime's
-#        and the home's data onto the data disk a home's VM attaches, with the stores of
-#        this build emptied.
+#        installs the pinned container engine and Sysbox, held at their pins, the clock
+#        daemon and the vsock tool, leaves snapd out, keeps the stack's images as one archive
+#        for a home's first boot, installs o3s for the VM's user from the release files,
+#        enables the image's units and masks the waits for a network. Then moves the
+#        engine's, the runtime's and the home's data onto the data disk a home's VM attaches,
+#        with the stores of this build emptied.
 #
 # SEE ALSO
 #        build.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
@@ -54,6 +54,9 @@ deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
 	printf '%s  %s\n' "${SYSBOX_AMD64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_amd64.deb" \
 		"${SYSBOX_ARM64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_arm64.deb" | sha256sum -c --ignore-missing)
 apt-get install -y -q "/tmp/${deb}"
+# Hold the container engine and Sysbox at the image's pins, which unattended-upgrades and apt's upgrades pass over, so
+# the stack moves with a new image alone and never under a running cage
+apt-mark hold containerd.io docker-ce docker-ce-cli sysbox-ce
 
 # Install the clock daemon, the tool that tells the host the system is up, and the one that loads the capture's rules
 apt-get install -y -q chrony nftables socat
