@@ -10,10 +10,11 @@
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
 #        Cloud Hypervisor and firmware for the host's architecture, with an empty data disk, a
 #        seed that names an SSH key and the hostname, and vsock as its one link to the host.
-#        Waits for the ready line on the host's socket for the ready port, then checks sshd over
-#        vsock with the socket systemd binds it to, the links the guest lists, the data disk with
-#        the stores and the home on it, the container engine with Sysbox, the clock against the
-#        hypervisor's, the stack's images, o3s and Sysbox coming up after a start of its
+#        Waits for the ready line on the host's socket for the ready port, then checks that the
+#        boot ends with every unit up, sshd over vsock with the socket systemd binds it to, the
+#        links the guest lists, the data disk with the stores and the home on it, the container
+#        engine with Sysbox, the clock against the hypervisor's, the stack's images, o3s and
+#        Sysbox coming up after a start of its
 #        filesystem service times out. Prints each check's outcome and fails on any failed check.
 #
 # SEE ALSO
@@ -125,6 +126,14 @@ ready() {
 }
 check "the ready line reaches the host over vsock" ready
 echo "boot to ready: $((SECONDS - start))s"
+
+# Succeed where the boot ends with every unit up, and name the failed ones otherwise
+every_unit_up() {
+	guest systemctl is-system-running --wait && return
+	guest systemctl --failed --no-legend --plain --no-pager
+	return 1
+}
+check "every unit of the boot comes up" every_unit_up
 
 # Succeed where the kernel's messages reach the virtio console's log
 virtio_console_logs() {
