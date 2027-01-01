@@ -8,7 +8,10 @@
 #        git.terminalAuthentication to false in the Machine settings the VS Code server in the cage
 #        reads for every window that connects to it, so git in the cage asks o3s's credential helper
 #        and never the editor's GitHub sign-in through VS Code's askpass. Keeps every other key the
-#        settings hold. Fails, and keeps the settings as they are, where they fail to read as JSON.
+#        settings hold. Fails, and keeps the settings as they are, where they fail to read as JSON,
+#        such as JSON with comments or trailing commas, which VS Code allows: these settings only spare
+#        the user a sign-in prompt, while o3s's own VS Code instance, which holds no sign-in, keeps the
+#        editor's sign-ins out of the cage.
 #
 # SEE ALSO
 #        start.sh, helpers.sh
