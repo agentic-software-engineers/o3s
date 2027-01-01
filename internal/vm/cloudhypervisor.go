@@ -119,6 +119,11 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	})
 }
 
+// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged.
+func (CloudHypervisor) NewImage(ctx context.Context, name string) (bool, error) {
+	return newImage(ctx, name, diskFile)
+}
+
 // Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
 // next start, and reports whether a new image waits.
 func (CloudHypervisor) Stage(ctx context.Context, name string) (bool, error) {

@@ -6,10 +6,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
-// The parts of an update beside the features: o3s's own binary and the home's stack.
+// The parts of an update beside the features: o3s's own binary and the home's image.
 const (
 	CLI   = "cli"
-	Stack = "stack"
+	Image = "image"
 )
 
 // updateDialog shows every part with a newer version, all of them marked, then the review of the marked ones.
@@ -46,13 +46,13 @@ func updateDialog(h Home, a Answers) (Question, bool) {
 }
 
 // runsOf are the updates of the parts the home runs: every part on a machine, and the features alone in a home whose
-// VM a machine home runs, which runs neither a cli to replace nor a stack.
+// VM a machine home runs, which runs neither a cli to replace nor an image.
 func runsOf(h Home, updates []Update) []Update {
 	// Offer every part a home on a machine runs
 	if !h.OnMachine {
 		return updates
 	}
-	return slices.DeleteFunc(slices.Clone(updates), func(u Update) bool { return u.Target == CLI || u.Target == Stack })
+	return slices.DeleteFunc(slices.Clone(updates), func(u Update) bool { return u.Target == CLI || u.Target == Image })
 }
 
 // updatePlan brings the marked parts up to date, and opens the menu again on the new binary where the cli is among

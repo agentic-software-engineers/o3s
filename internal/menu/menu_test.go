@@ -607,15 +607,15 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"the marked parts of an update, the cli among them, opening the menu again on the new binary",
-			[][]string{{"update"}, {"Update", CLI, "stack"}, {yes}},
+			[][]string{{"update"}, {"Update", CLI, Image}, {yes}},
 			[]string{"do", "view", ReviewKey},
-			[]Command{{Args: []string{"update", CLI, "stack", "--yes"}, Restart: true}},
+			[]Command{{Args: []string{"update", CLI, Image, "--yes"}, Restart: true}},
 		},
 		{
 			"the marked parts of an update without the cli",
-			[][]string{{"update"}, {"Update", "stack"}, {yes}},
+			[][]string{{"update"}, {"Update", Image}, {yes}},
 			[]string{"do", "view", ReviewKey},
-			[]Command{{Args: []string{"update", "stack", "--yes"}}},
+			[]Command{{Args: []string{"update", Image, "--yes"}}},
 		},
 		{
 			"an update with nothing marked, which goes back to the view and runs nothing",
@@ -733,7 +733,7 @@ func TestTheUpdateViewMarksEveryNewerPart(t *testing.T) {
 
 	tab := q.Tabs[0]
 	// Require every part marked with what changes
-	if !tab.Multi || !cmp.Equal([]string{CLI, Stack, toolPkg}, tab.Marked) || tab.Options[0].Columns[0].Value != fixture.Version+" -> "+fixture.NewerVersion {
+	if !tab.Multi || !cmp.Equal([]string{CLI, Image, toolPkg}, tab.Marked) || tab.Options[0].Columns[0].Value != fixture.Version+" -> "+fixture.NewerVersion {
 		t.Errorf("update tab = %+v", tab)
 	}
 }

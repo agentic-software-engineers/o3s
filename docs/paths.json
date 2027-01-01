@@ -198,11 +198,11 @@
   "update/Update/\u003cfeature\u003e/done": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","\u003cfeature\u003e"]}],"opens":"runs"}],
   "update/Update/\u003cfeature\u003e/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","\u003cfeature\u003e"]}]}],
   "update/Update/cli,\u003cfeature\u003e/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","cli","\u003cfeature\u003e"]}],"opens":"machine"}],
-  "update/Update/cli,stack,\u003cfeature\u003e/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","cli","stack","\u003cfeature\u003e"]}],"opens":"machine"}],
-  "update/Update/cli,stack/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","cli","stack"]}],"opens":"machine"}],
+  "update/Update/cli,image,\u003cfeature\u003e/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","cli","image","\u003cfeature\u003e"]}],"opens":"machine"}],
+  "update/Update/cli,image/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","cli","image"]}],"opens":"machine"}],
   "update/Update/cli/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","cli"]}],"opens":"machine"}],
-  "update/Update/stack,\u003cfeature\u003e/done": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","stack","\u003cfeature\u003e"]}],"opens":"machine"}],
-  "update/Update/stack,\u003cfeature\u003e/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","stack","\u003cfeature\u003e"]}],"opens":"machine"}],
-  "update/Update/stack/done": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","stack"]}],"opens":"machine"}],
-  "update/Update/stack/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","stack"]}],"opens":"machine"}]
+  "update/Update/image,\u003cfeature\u003e/done": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","image","\u003cfeature\u003e"]}],"opens":"machine"}],
+  "update/Update/image,\u003cfeature\u003e/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","image","\u003cfeature\u003e"]}],"opens":"machine"}],
+  "update/Update/image/done": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","image"]}],"opens":"machine"}],
+  "update/Update/image/review": [{"path":[{"key":"do","values":["Home","update"]},{"key":"view","values":["Update","image"]}],"opens":"machine"}]
 }
