@@ -1,3 +1,5 @@
+//go:build unix
+
 package cli_test
 
 import (
@@ -197,10 +199,6 @@ func aSecret(t *testing.T) {
 // save saves the home in a folder at a terminal and hands back what the command printed there.
 func save(t *testing.T, args ...string) string {
 	t.Helper()
-	// Leave a system without a pseudo-terminal to the others
-	if runtime.GOOS == "windows" {
-		t.Skip("the test's terminal is Unix's")
-	}
 	screen, terminal, err := pty.Open()
 	// Stop when the terminal fails to open
 	if err != nil {
