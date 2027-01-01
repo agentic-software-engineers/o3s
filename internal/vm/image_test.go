@@ -290,19 +290,21 @@ func TestAVMWithAnUnrecordedImageFallsBackToIt(t *testing.T) {
 }
 
 // TestNewImageNamesAnImageTheVMTakes checks that the release's image counts as new for a VM that neither boots it nor
-// has it staged, and that a VM yet to be made, or one the image failed to come up on, takes none.
+// has its disk staged, and that a VM yet to be made, or one the image failed to come up on, takes none.
 func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 	cases := []struct {
 		name    string
 		machine *Machine
+		disk    bool
 		want    bool
 		err     error
 	}{
-		{"absent", nil, false, ErrAbsent},
-		{"rejected", &Machine{Image: fixture.ImageSum, Rejected: fixture.NewerImageSum}, false, ErrRejected},
-		{"booted", &Machine{Image: fixture.NewerImageSum}, false, nil},
-		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, false, nil},
-		{"new", &Machine{Image: fixture.ImageSum}, true, nil},
+		{"absent", nil, false, false, ErrAbsent},
+		{"rejected", &Machine{Image: fixture.ImageSum, Rejected: fixture.NewerImageSum}, false, false, ErrRejected},
+		{"booted", &Machine{Image: fixture.NewerImageSum}, false, false, nil},
+		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, true, false, nil},
+		{"staged, disk gone", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, false, true, nil},
+		{"new", &Machine{Image: fixture.ImageSum}, false, true, nil},
 	}
 	// Ask each VM about the release's image
 	for _, c := range cases {
@@ -324,7 +326,14 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 				c.machine.Name = fixture.VMName
 				record(t, dir, *c.machine)
 			}
-			got, err := newImage(context.Background(), fixture.VMName)
+			// Stage the disk where the case has one
+			if c.disk {
+				// Stop when the staged disk fails to write
+				if err := os.WriteFile(rootsIn(vmDir(fixture.VMName), testRoot).staged, nil, 0o600); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+			}
+			got, err := newImage(context.Background(), fixture.VMName, testRoot)
 			// Fail on an answer other than the case's
 			if got != c.want || !errors.Is(err, c.err) {
 				t.Errorf("newImage = %v, %v, want %v, %v", got, err, c.want, c.err)
