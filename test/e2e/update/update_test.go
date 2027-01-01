@@ -93,7 +93,7 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	before := read(t, from, fill+holds)
 	_, allowed := before.settings.Find(fixture.Host)
 	// Stop at a home that lacks a part the update has to keep
-	if !allowed || !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
+	if !allowed || len(before.needed) == 0 || !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
 		t.Fatalf("Setup: the filled home holds %+v, want each part in place", before)
 	}
 
@@ -122,6 +122,13 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	if diff := cmp.Diff(before.settings, after.settings); diff != "" {
 		t.Errorf("the settings changed (-before +after):\n%s", diff)
 	}
+	// Require each host the feature needs as open as it was
+	for _, host := range before.needed {
+		// Report a host the update dropped, narrowed or took the feature off
+		if !slices.Contains(after.needed, host) {
+			t.Errorf("the feature needs %q, want %q among them", after.needed, host)
+		}
+	}
 	// Require the same features
 	if !slices.Equal(after.features, before.features) {
 		t.Errorf("the features = %v, want %v", after.features, before.features)
@@ -132,7 +139,7 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	}
 	// Say what the run compared, for a reader of its log
 	if !t.Failed() {
-		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the workspace, and the secret with its marker", from.version, to.version)
+		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the hosts the feature needs, the workspace, and the secret with its marker", from.version, to.version)
 	}
 }
 
@@ -183,11 +190,12 @@ func (b binary) must(t *testing.T, in string, args ...string) string {
 	return out
 }
 
-// state is what a home holds: what its cage prints, the cage's container and the stack it comes from, and what the
-// user set, the features, the workspace and the secret on the host.
+// state is what a home holds: what its cage prints, the cage's container and the stack it comes from, what the user
+// set, the hosts the feature needs, the features, the workspace and the secret on the host.
 type state struct {
 	cage, container, stack string
 	settings               config.Config
+	needed                 []string
 	features               []string
 	workspace, secret      string
 }
@@ -210,7 +218,8 @@ func read(t *testing.T, o3s binary, script string) state {
 	if err != nil {
 		t.Fatalf("read the settings = %v", err)
 	}
-	// Keep what the user set, as an update brings what a feature needs to what its store ships
+	s.needed = needs(settings)
+	// Leave what the user set in the settings, apart from what the feature brought
 	settings.Release(feature)
 	s.settings = settings
 	dc, err := devcontainer.Load(r.Path)
@@ -263,6 +272,28 @@ func record(t *testing.T) homes.Record {
 		t.Fatalf("read the home's record = %v", err)
 	}
 	return r
+}
+
+// needs names each host the feature needs in each phase, with the ports and the secrets open to it there.
+func needs(c config.Config) []string {
+	var out []string
+	// Look at every host
+	for _, h := range c.Hosts {
+		var bound []string
+		// Name every secret the host carries
+		for _, b := range h.Secrets {
+			bound = append(bound, b.Name)
+		}
+		// Name the host in the build where the feature needs it there
+		if slices.Contains(h.NeededBy.Build, feature) {
+			out = append(out, fmt.Sprint("build ", h.Name, h.Ports, bound))
+		}
+		// Name the host in the run where the feature needs it there
+		if slices.Contains(h.NeededBy.Run, feature) {
+			out = append(out, fmt.Sprint("run ", h.Name, h.Ports, bound))
+		}
+	}
+	return out
 }
 
 // onEngine runs a command where the home's container engine runs, in the home's VM or on this machine.
