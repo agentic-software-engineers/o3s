@@ -19,8 +19,11 @@ on:
 
 permissions: {}
 
+# stop a pull request's run once a newer push supersedes it, and keep a re-run apart, so it never stops a newer run
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:

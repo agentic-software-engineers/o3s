@@ -112,13 +112,14 @@ permissions:
 
 # stop a pull request's run once a newer push, a label asking for the vm suite or its readiness for review supersedes
 # it, and a push's run on main once a newer push lands, keep a run that another label starts apart, and give each
-# schedule and dispatch a group of its own per commit
+# schedule and dispatch a group of its own per commit, and keep a re-run apart, so it never stops a newer run
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
     || (github.event_name == 'push' && github.ref) || github.sha }}${{
     github.event.action == 'labeled' && github.event.label.name != 'verify:all'
-    && github.event.label.name != 'verify:vm' && format('-{0}', github.run_id) || '' }}
+    && github.event.label.name != 'verify:vm' && format('-{0}', github.run_id) || '' }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
