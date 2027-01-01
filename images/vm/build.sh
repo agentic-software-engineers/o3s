@@ -80,7 +80,7 @@ qemu-img resize -q -f raw "${work}/${name}" "${DISK_SIZE}"
 # Gather what the chroot installs
 payload="${work}/payload"
 mkdir -p "${payload}/release"
-cp -R "${here}/rootfs" "${here}/fetch.sh" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${payload}/"
+cp -R "${here}/rootfs" "${here}/drivers.sh" "${here}/fetch.sh" "${here}/provision.sh" "${here}/seal.sh" "${versions}" "${payload}/"
 # Lay the guest files every VM carries over the image's own
 cp -R "${here}/../../internal/vm/rootfs/." "${payload}/rootfs/"
 # Carry the variables the cage's tools read the trust store by, for every command in the VM

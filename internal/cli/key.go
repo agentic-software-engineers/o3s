@@ -413,8 +413,14 @@ func reportAgent(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	reportAgentTo(ctx, r)
+}
+
+// reportAgentTo tells the host process of the home of the agent the shell names, and stays quiet where the shell names
+// none or the host process is out of reach.
+func reportAgentTo(ctx context.Context, r homes.Record) {
 	sock := shellAgent(r)
-	// Leave a home in its VM to the host
+	// Leave a home in its VM to the host, and a shell without an agent to itself
 	if sock == "" {
 		return
 	}

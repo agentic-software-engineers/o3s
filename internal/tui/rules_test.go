@@ -25,6 +25,7 @@ import (
 // the home as it is.
 var instant = map[string]string{
 	"cage ide":      "opens an editor, changing nothing",
+	"cage logs":     "collects the logs into a new folder, reading alone",
 	"cage shell":    "opens a shell, changing nothing",
 	"feature order": "moving the row back undoes it",
 	"init --yes":    "finishes the VM the user started",

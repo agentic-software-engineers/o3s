@@ -1,11 +1,10 @@
 # The menu draws itself again at the size a terminal takes while it runs
 [!unix] skip 'the pseudo-terminal runs on unix'
 pty -size=100x30 o3s
-screen 'What do you want to do\?'
+screen 'What now\?'
 ptysize 60x16
 screen '^o3s  dev  \S+ *$'
 screen '^home *$'
-screen '❯ init *$'
-screen '^ +make this folder a home *$'
+screen '❯ Make a home +this folder *$'
 keys esc
 ptywait

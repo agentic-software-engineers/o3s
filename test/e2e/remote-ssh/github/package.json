@@ -1,0 +1,26 @@
+{
+  "name": "github-signin",
+  "displayName": "Probe GitHub sign-in",
+  "description": "A GitHub sign-in that holds the probe's token",
+  "publisher": "o3s-probe",
+  "version": "0.0.1",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onAuthenticationRequest:github"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "authentication": [
+      {
+        "id": "github",
+        "label": "GitHub"
+      }
+    ]
+  }
+}
