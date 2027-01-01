@@ -62,10 +62,9 @@ show_logs() {
   docker logs "$name" >&2 2>&1 || true
 }
 
-# Build the cage image, and on it the cage with an sshd that takes the login key alone
+# Build the cage image, and on it the cage
 ssh-keygen -q -t ed25519 -N '' -C probe-login -f "$work/login"
 mkdir "$work/context"
-cp "$work/login.pub" "$work/context/authorized_keys"
 docker build -q -t o3s-cage-probe -f "$root/images/cage/Dockerfile" "$root" >/dev/null
 docker build -q -t "$name" --build-arg CAGE_IMAGE=o3s-cage-probe --build-arg AGENT_FORWARDING="$forwarding" \
   -f "$here/Dockerfile" "$work/context" >/dev/null
@@ -81,9 +80,10 @@ printf 'https://probe:%s@github.com\n' "$token" > "$work/git-credentials"
 export GIT_CONFIG_GLOBAL="$work/gitconfig"
 git config --global credential.helper "store --file $work/git-credentials"
 
-# Pin the cage's host key as the host reads it over the engine, once the cage has made it
+# Pair with the cage as o3s does, over the engine once the cage has made its host key: hand it the login key, and pin
+# the host key it hands back
 tries=0
-until pub="$(docker exec "$name" cat /etc/ssh/o3s/ssh_host_ed25519_key.pub 2>/dev/null)"; do
+until pub="$(docker exec -i "$name" /usr/local/libexec/o3s/sshd-pair.sh < "$work/login.pub" 2>/dev/null)"; do
   tries=$((tries + 1))
   # Stop at a cage that never makes its key
   if [ "$tries" -ge 30 ]; then

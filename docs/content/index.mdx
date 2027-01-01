@@ -164,13 +164,15 @@ A shell opens in the home's cage, where your agent works.
 o3s cage shell
 ```
 
-It also opens in [VS Code](https://code.visualstudio.com/download) with the [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) and [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extensions. VS Code fetches its server on your machine whenever the VM reaches no download host, and copies it in, so the VM and the cage need no way out to fetch it.
+It also opens in [VS Code](https://code.visualstudio.com/download) with the [Remote - SSH](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) extension. `o3s cage ide` writes an SSH entry for the home's cage, which reaches the cage's own SSH server through o3s with the cage's host key pinned, and the cage refuses your SSH agent and keeps your git credentials out. VS Code fetches its server on your machine whenever the cage reaches no download host, and copies it in, so the VM and the cage need no way out to fetch it.
+
+VS Code hands the cage the accounts you sign in to in it, GitHub among them, so the cage can use them too.
 
 ```sh
 o3s cage ide
 ```
 
-In a VS Code Remote-SSH window on the machine that runs the VM, `o3s cage ide` attaches to the running cage through that machine with Docker's CLI, and `O3S_SSH_HOST` names the host the window connected with.
+In WSL and in a VS Code Remote-SSH window on the machine that runs the home, `o3s cage ide` opens the cage with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension, and `O3S_SSH_HOST` names the host the window connected with.
 
 </div>
 </div>

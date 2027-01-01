@@ -33,7 +33,7 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 // stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
 // runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It
 // keeps one context, whose endpoint $WORK/docker-context holds, and the engine behind it runs the cage of a VM while
-// $WORK/vm-cage-up stands.
+// $WORK/vm-cage-up stands. It takes the cage's login key into $WORK/paired and answers with the cage's host key.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
@@ -41,6 +41,7 @@ case "$*" in
   context\ inspect*) cat "$WORK/docker-context" 2>/dev/null || exit 1 ;;
   context\ create*) echo "${*##*host=}" > "$WORK/docker-context" ;;
   context\ rm*) rm -f "$WORK/docker-context" ;;
+  exec*sshd-pair.sh) cat > "$WORK/paired"; echo '` + fixture.PublicKey + `' ;;
   --context*ps*service=cage*) [ -f "$WORK/vm-cage-up" ] && echo o3s-cage-1 ;;
   ps*service=cage*status=exited*) [ -f "$WORK/cage-oom" ] && echo cage-id ;;
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
