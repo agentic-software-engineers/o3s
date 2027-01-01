@@ -12,6 +12,12 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
+// The title lines of the home view, inside a home with every part and outside one.
+const (
+	homeTitle    = "What now?   Home    Hosts    Secrets    Tools    Projects    Activity"
+	outsideTitle = "What now?   Home    Secrets"
+)
+
 // renaming are the keys that edit the review's name to the fixture's home, from the action up to the name's row.
 var renaming = append(append([]tea.Msg{up, up, enter, clearAll}, typed(fixture.HomeName)...), enter)
 
@@ -32,15 +38,15 @@ func TestFlowInitGoesFromTheIsolationStraightToTheReview(t *testing.T) {
 
 	m, _ = drive(m, esc, esc)
 
-	// Require the menu again
-	requireLines(t, m, "What do you want to do?")
+	// Require the home view again
+	requireLines(t, m, outsideTitle)
 }
 
 // The review's name asks for the home's name from the one it holds, and returns to the review on that row with the
 // name given.
 func TestFlowInitEditsTheNameFromTheReview(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter, enter)...)
+	m, _ = drive(m, keys(enter, enter)...)
 
 	m, _ = drive(m, up, up, enter)
 
@@ -57,7 +63,7 @@ func TestFlowInitEditsTheNameFromTheReview(t *testing.T) {
 // review with the answer given.
 func TestFlowInitEditsTheStartAtBootFromTheReview(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter, enter)...)
+	m, _ = drive(m, keys(enter, enter)...)
 
 	m, _ = drive(m, up, enter)
 
@@ -74,7 +80,7 @@ func TestFlowInitEditsTheStartAtBootFromTheReview(t *testing.T) {
 // with the name and the start at boot as the user edited them.
 func TestFlowInitReturnsToTheReviewFromAChangedPlace(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter, enter)...)
+	m, _ = drive(m, keys(enter, enter)...)
 	m, _ = drive(m, renaming...)
 	m, _ = drive(m, down, enter, up, enter)
 
@@ -84,33 +90,33 @@ func TestFlowInitReturnsToTheReviewFromAChangedPlace(t *testing.T) {
 	requireLines(t, m, "Create the home?", "The home runs its cage on this machine's kernel.", "❯ Isolation       Process", "  Name            "+fixture.HomeName, "  Start at boot   Yes")
 }
 
-// init's trail stops at init on every screen, the review, the steps and the done screen included, and the home's name
+// init's trail stops at the row that makes the home on every screen, the review, the steps and the done screen included, and the home's name
 // reads the same from the review to the done screen.
 func TestFlowInitKeepsItsTrailAtInit(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "outside"), usualWidth, usualHeight)
-	m, _ = drive(m, keys("init", enter, enter)...)
+	m, _ = drive(m, keys(enter, enter)...)
 	m, _ = drive(m, renaming...)
 
 	// Require the review on init's trail, naming the home on its row
-	requireLines(t, m, "home / init", "Create the home?", "❯ Name            "+fixture.HomeName)
+	requireLines(t, m, "home / Home / Make a home", "Create the home?", "❯ Name            "+fixture.HomeName)
 
 	m, _ = drive(m, keys("c")...)
 
 	// Require the done screen on init's trail, naming the same home
-	requireLines(t, m, "home / init", "Created the o3s home "+fixture.HomeName)
+	requireLines(t, m, "home / Home / Make a home", "Created the o3s home "+fixture.HomeName)
 }
 
 // Once init made a home the menu works on it: leaving the done screen, or coming back from the real terminal, lands on
-// the new home's main menu, whether the menu opened there or at init.
+// the new home's view, whether the menu opened there or at init.
 func TestFlowInitGoesOnInTheNewHome(t *testing.T) {
 	tests := []struct {
 		name  string
 		start menu.Answers
 		keys  []tea.Msg
 	}{
-		{"in its VM, from the main menu", nil, keys("init", enter, enter, "c", esc)},
+		{"in its VM, from the main menu", nil, keys(enter, enter, "c", esc)},
 		{"in its VM, from o3s init", menu.Open("init"), keys(enter, "c", esc)},
-		{"on this machine's kernel, from the main menu", nil, keys("init", enter, down, enter, "c")},
+		{"on this machine's kernel, from the main menu", nil, keys(enter, down, enter, "c")},
 		{"on this machine's kernel, from o3s init", menu.Open("init"), keys(down, enter, "c")},
 	}
 	// Make a home in every place, from every way into init
@@ -131,8 +137,8 @@ func TestFlowInitGoesOnInTheNewHome(t *testing.T) {
 
 			m, _ = drive(m, tt.keys...)
 
-			// Require the new home's main menu, which offers its cage
-			requireLines(t, m, "What do you want to do?")
+			// Require the new home's view, which offers its cage
+			requireLines(t, m, homeTitle)
 			if _, offered := moveTo(m, "cage"); !offered {
 				t.Errorf("the menu lacks the new home's cage:\n%s", strings.Join(screen(m), "\n"))
 			}

@@ -12,7 +12,7 @@ import (
 )
 
 // Node is one screen of the menu's map: how it takes its answer, the role it plays, the commands a finished dialog
-// runs, the options that lead on, and the path of answers from the main menu that opens the menu there.
+// runs, the options that lead on, and the path of answers from the home view that opens the menu there.
 type Node struct {
 	Kind     string   `json:"kind"`
 	Title    string   `json:"title"`
@@ -77,7 +77,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	at := m.words.Screen(a, asked, q)
 	asked = append(slices.Clone(asked), q)
 	n := m.node(at, q, a, asked)
-	// Let Esc take a group's first screen back to the main menu
+	// Let Esc take a group's first screen back to the home view
 	if len(a) == 1 {
 		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: menu.MainScreen, Back: true})
 	}
@@ -113,19 +113,24 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	return nil
 }
 
-// node is the node drawn for a screen so far, or a fresh one for the question.
+// node is the node drawn for a screen so far, or a fresh one for the question, opened by the most direct way the walk
+// has taken to it.
 func (m mapper) node(at string, q menu.Question, a menu.Answers, asked []menu.Question) Node {
-	// Go on with a node drawn before
-	if n, ok := m.nodes[at]; ok {
+	path, opens := m.path(a, asked, len(a)), ""
+	// Open a screen past typing at the question that takes it
+	if len(path) < len(a) {
+		opens = menu.Typing
+	}
+	n, ok := m.nodes[at]
+	// Go on with a node drawn before, opened by this way where it opens there itself or takes fewer answers
+	if ok {
+		// Take a way that opens at the screen itself over one that opens before typing, then the way of fewer answers
+		if (opens == "" && n.Opens == menu.Typing) || (opens == n.Opens && len(path) < len(n.Path)) {
+			n.Path, n.Opens = path, opens
+		}
 		return n
 	}
-	n := Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}}
-	n.Path, n.Opens = m.path(a, asked, len(a)), ""
-	// Open a screen past typing at the question that takes it
-	if len(n.Path) < len(a) {
-		n.Opens = menu.Typing
-	}
-	return n
+	return Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}, Path: path, Opens: opens}
 }
 
 // path are the first answers up to the end given, cut before the first question that takes typing, with every row of
@@ -152,9 +157,9 @@ func (m mapper) path(a menu.Answers, asked []menu.Question, end int) menu.Answer
 }
 
 // end draws where a finished dialog goes: a run that leaves output to read shows the done screen, which Enter leaves
-// for the view the change came from and Esc for the main menu, and any other end goes straight back to that view.
+// for the view the change came from and Esc for the home view, and any other end goes straight back to that view.
 func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edge) Edge {
-	i := origin(asked)
+	i := origin(a, asked)
 	back := m.words.Screen(a[:i], asked[:i], asked[i])
 	plan := menu.Plan(h, a)
 	// Go straight back where the run leaves nothing to read
@@ -163,9 +168,14 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 	}
 	edge.Next = m.words.Dialog(a, asked) + "/done"
 	n, ok := m.nodes[edge.Next]
-	// Start the done screen, which opens at the dialog's last question
-	if !ok {
-		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: m.path(a, asked, len(a)-1), Opens: menu.Runs}
+	path := m.path(a, asked, len(a)-1)
+	// Start the done screen, which opens at the dialog's last question, or open it by this way where it takes fewer
+	// answers
+	switch {
+	case !ok:
+		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: path, Opens: menu.Runs}
+	case len(path) < len(n.Path):
+		n.Path = path
 	}
 	// Name every command the run takes, each once
 	for _, c := range plan {
@@ -182,16 +192,21 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 }
 
 // origin is where the view a change came from stands among the questions asked: the last view the dialog showed past
-// the group's own, and the group's own screen otherwise.
-func origin(asked []menu.Question) int {
+// the group's own, and otherwise the group's own screen, or the home view where the dialog began with a pick in it.
+func origin(a menu.Answers, asked []menu.Question) int {
+	first := 1
+	// Go back to the home view where the dialog began with a pick in its tabs
+	if len(a) > 0 && len(a[0].Values) > 1 {
+		first = 0
+	}
 	// Look back from the last question for a view
-	for i := len(asked) - 1; i > 1; i-- {
+	for i := len(asked) - 1; i > first; i-- {
 		// Take the view the change came from
 		if asked[i].Kind == menu.View {
 			return i
 		}
 	}
-	return 1
+	return first
 }
 
 // leavesOutput reports whether a run leaves something on the screen to read: a note, or a command that runs neither
@@ -401,7 +416,8 @@ type Entry struct {
 }
 
 // Index lists for every screen of the map each way that opens the menu there, those that pick more of the home's
-// rows first, so the home's own rows go before the dialogs that make new ones.
+// rows first, so the home's own rows go before the dialogs that make new ones, and of those the ways of fewer answers
+// first, so a screen opens through the view that shows it and not through another group's key.
 func Index(states map[string]map[string]Node) map[string][]Entry {
 	out := map[string][]Entry{}
 	// Take the screens of every home
@@ -418,7 +434,8 @@ func Index(states map[string]map[string]Node) map[string][]Entry {
 	// Order every screen's ways
 	for _, entries := range out {
 		slices.SortFunc(entries, func(a, b Entry) int {
-			return cmp.Or(cmp.Compare(rows(b.Path), rows(a.Path)), cmp.Compare(fmt.Sprint(a), fmt.Sprint(b)))
+			return cmp.Or(cmp.Compare(rows(b.Path), rows(a.Path)), cmp.Compare(len(a.Path), len(b.Path)),
+				cmp.Compare(fmt.Sprint(a), fmt.Sprint(b)))
 		})
 	}
 	return out

@@ -1,0 +1,1 @@
+Activity b blocked / Blocked [blocked.example] / 22, 443 / For good / None / Allow → o3s firewall add blocked.example --port 22,443 --yes
