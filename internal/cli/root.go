@@ -43,7 +43,7 @@ func newRoot(s Streams) *cobra.Command {
 		reportAgent(cmd.Context())
 		return nil
 	}
-	root.AddCommand(newInit(), newList(), newHome(), newApproval(), newFirewall(), newJob(), newKey(), newSecret(), newFeature(),
+	root.AddCommand(newInit(), newList(), newHome(), newAccess(), newApproval(), newFirewall(), newJob(), newKey(), newSecret(), newFeature(),
 		newProject(), newCage(), edits(newUpdate()), newAutostart(), newHost(), newSSHProxy(), newVZRun())
 	return root
 }
