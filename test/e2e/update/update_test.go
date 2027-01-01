@@ -1,13 +1,15 @@
 //go:build e2e
 
 // Package update_test covers a home's step from one release to the next, made and filled by the published binary of the
-// first and updated by the one of the second, the way a user updates.
+// first, which brings itself and its home to the second, the way a user updates.
 package update_test
 
 import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,11 +25,13 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
-// The settings that name the installed binary of the release a home starts from and of the one it updates to.
+// The settings that name the installed o3s of the release a home starts from, in the channel a user installs, and the
+// version of the release it updates to.
 const (
 	fromSetting = "O3S_UPDATE_FROM"
 	toSetting   = "O3S_UPDATE_TO"
@@ -74,16 +78,20 @@ func TestAnUpdateKeepsAProcessHome(t *testing.T) {
 	anUpdateKeeps(t, "init", "--yes", "--dangerously-skip-vm")
 }
 
-// anUpdateKeeps makes a home with the release it starts from, fills it, updates it with the steps the release notes
-// name, and requires the home to hold what it held.
+// anUpdateKeeps makes a home with the release it starts from, fills it, runs o3s update as that release's user does and
+// then the steps the release notes name, and requires o3s to be the next release and the home to hold what it held.
 func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	t.Helper()
-	from, to := aBinary(t, fromSetting), aBinary(t, toSetting)
+	from, next := aBinary(t, fromSetting), os.Getenv(toSetting)
+	// Stop a run that names no release to update to, or the one the home starts from
+	if !release.Newer(next, from.version) {
+		t.Fatalf("Setup: %s = %q, want a release after %s", toSetting, next, from.version)
+	}
 	// Stop on a machine that keeps a home already, which the test leaves to its user
 	if kept := homes.List(); len(kept) > 0 {
 		t.Fatalf("Setup: this machine keeps the home %s, run the test on one that keeps none", kept[0].Name)
 	}
-	removeAtEnd(t, to)
+	removeAtEnd(t, from)
 	from.must(t, "", initArgs...)
 	from.must(t, "", "feature", "add", feature)
 	from.must(t, fixture.TokenValue+"\n", "secret", "add", fixture.Secret)
@@ -97,7 +105,12 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 		t.Fatalf("Setup: the filled home holds %+v, want each part in place", before)
 	}
 
-	updated := to.must(t, "", "update", "--yes")
+	updated := from.offered(t, next).must(t, "", "update", "--yes")
+	to := aBinary(t, fromSetting)
+	// Stop where o3s stayed at its release or moved to another one
+	if to.version != next {
+		t.Fatalf("o3s update left o3s at %s, want %s\n%s", to.version, next, updated)
+	}
 	to.must(t, "", "cage", "start")
 	to.must(t, "", "cage", "rebuild")
 
@@ -143,9 +156,25 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	}
 }
 
-// binary is an installed o3s of one release.
+// binary is an installed o3s of one release, with what its environment holds beside the test's own.
 type binary struct {
 	path, version string
+	env           []string
+}
+
+// offered is the binary on a machine whose releases page names the version as the latest release, as GitHub's does once
+// the release is promoted, which it is only after this test passes. Every file still comes from the release itself.
+func (b binary) offered(t *testing.T, version string) binary {
+	t.Helper()
+	page := http.NewServeMux()
+	page.Handle("GET /latest", http.RedirectHandler("/tag/v"+version, http.StatusFound))
+	page.HandleFunc("GET /download/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://github.com/"+release.Repo+"/releases"+r.URL.Path, http.StatusFound) //nolint:gosec // the test serves the o3s it runs, whose downloads stay on the project's releases
+	})
+	s := httptest.NewServer(page)
+	t.Cleanup(s.Close)
+	b.env = append(slices.Clone(b.env), "O3S_RELEASES_URL="+s.URL)
+	return b
 }
 
 // aBinary finds the installed binary a setting names and reads the release it comes from.
@@ -168,6 +197,7 @@ func aBinary(t *testing.T, setting string) binary {
 // run runs o3s with the input on its stdin and hands back what it printed on stdout, with stderr in its failure.
 func (b binary) run(ctx context.Context, in string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, b.path, args...) //nolint:gosec // the run names the installed o3s the test drives
+	cmd.Env = append(os.Environ(), b.env...)
 	cmd.Stdin = strings.NewReader(in)
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
