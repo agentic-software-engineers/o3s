@@ -143,11 +143,11 @@ func TestASavedHomeComesBackOnAnotherMachine(t *testing.T) {
 		t.Fatalf("DevcontainerUp() = %v, want the stack raised", err)
 	}
 	// Stop when a clone an earlier run left in the projects volume stays
-	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "rm", "-rf", helloPath); err != nil {
-		t.Fatalf("Setup: clear %s: %v", helloPath, err)
+	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "rm", "-rf", stacktest.HelloWorldPath); err != nil {
+		t.Fatalf("Setup: clear %s: %v", stacktest.HelloWorldPath, err)
 	}
 	// Stop when the project fails to land
-	if _, err := stacktest.O3s(t, "project", "add", helloWorld); err != nil {
+	if _, err := stacktest.O3s(t, "project", "add", stacktest.HelloWorld); err != nil {
 		t.Fatalf("Setup: o3s project add = %v", err)
 	}
 	folder := filepath.Join(t.TempDir(), fixture.HomeName)
@@ -158,7 +158,7 @@ func TestASavedHomeComesBackOnAnotherMachine(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 	// Stop when the first home's project or cage stays
-	for _, args := range [][]string{{"project", "rm", "octocat/Hello-World", "--yes"}, {"cage", "rm", "--yes"}} {
+	for _, args := range [][]string{{"project", "rm", stacktest.HelloWorldName, "--yes"}, {"cage", "rm", "--yes"}} {
 		// Stop at the first step that fails
 		if _, err := stacktest.O3s(t, args...); err != nil {
 			t.Fatalf("Setup: o3s %v = %v", args, err)
@@ -193,13 +193,13 @@ func TestASavedHomeComesBackOnAnotherMachine(t *testing.T) {
 	}
 	cage := strings.TrimSpace(dockerOut(t, "ps", "-q", "--filter", "label=com.docker.compose.project="+r.Stack(), "--filter", "label=com.docker.compose.service=cage"))
 	// Require the project's files in the new cage
-	if _, err := stacktest.ContainerExec(t, cage, "test", "-f", helloPath+"/README"); err != nil {
+	if _, err := stacktest.ContainerExec(t, cage, "test", "-f", stacktest.HelloWorldPath+"/README"); err != nil {
 		t.Errorf("README in the new cage %q: %v", cage, err)
 	}
 	listed, err := stacktest.O3s(t, "--home", fixture.HomeName, "project")
 	// Require the project listed
-	if err != nil || !strings.Contains(listed, "octocat/Hello-World  "+helloPath) {
-		t.Errorf("o3s project = %q, %v, want octocat/Hello-World at %s", listed, err, helloPath)
+	if err != nil || !strings.Contains(listed, stacktest.HelloWorldName+"  "+stacktest.HelloWorldPath) {
+		t.Errorf("o3s project = %q, %v, want octocat/Hello-World at %s", listed, err, stacktest.HelloWorldPath)
 	}
 }
 
@@ -218,7 +218,7 @@ func dockerOut(t *testing.T, args ...string) string {
 func removeNamed(t *testing.T) {
 	t.Helper()
 	// Take every step, whichever of them the home still needs
-	for _, args := range [][]string{{"project", "rm", "octocat/Hello-World", "--yes"}, {"cage", "rm", "--yes"}, {"host", "stop"}, {"host", "uninstall"}} {
+	for _, args := range [][]string{{"project", "rm", stacktest.HelloWorldName, "--yes"}, {"cage", "rm", "--yes"}, {"host", "stop"}, {"host", "uninstall"}} {
 		cmd := exec.CommandContext(context.WithoutCancel(t.Context()), "o3s", append([]string{"--home", fixture.HomeName}, args...)...)
 		_ = cmd.Run()
 	}
