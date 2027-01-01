@@ -163,9 +163,11 @@ jobs:
               pinned=false
             fi
           fi
-          echo "long=${long}" >> "${GITHUB_OUTPUT}"
-          echo "mac=${mac}" >> "${GITHUB_OUTPUT}"
-          echo "pinned=${pinned}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "long=${long}"
+            echo "mac=${mac}"
+            echo "pinned=${pinned}"
+          } >> "${GITHUB_OUTPUT}"
 
   image-amd64:
     # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot
