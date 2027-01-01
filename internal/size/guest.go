@@ -21,7 +21,7 @@ func Guest() Machine {
 // blocks stay unread.
 func guestIn(dir string) Machine {
 	vm := Host()
-	vm.Name = "the home's VM"
+	vm.Name = guestName
 	// Take the memory of the online blocks where the kernel lists them
 	if memory := online(dir); memory > 0 {
 		vm.Memory = memory

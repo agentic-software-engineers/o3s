@@ -97,3 +97,32 @@ func TestAtReadsAFolderBack(t *testing.T) {
 		t.Errorf("At(/home/ubuntu/o3s) = true, want false")
 	}
 }
+
+// A clone's remote reads as an address another machine clones from, its credentials and its query left out, and an
+// address that reaches no host is turned away.
+func TestRemoteLeavesCredentialsOut(t *testing.T) {
+	https, ssh := "https://"+fixture.Host+"/"+fixture.Repo+".git", "ssh://git@"+fixture.Host+":2222/"+fixture.Repo+".git"
+	short := "git@" + fixture.Host + ":" + fixture.Repo + ".git"
+	// Read every address
+	for address, want := range map[string]string{
+		https: https,
+		"https://" + fixture.TokenValue + "@" + fixture.Host + "/" + fixture.Repo + ".git":                            https,
+		"https://" + fixture.HelperUser + ":" + fixture.TokenValue + "@" + fixture.Host + "/" + fixture.Repo + ".git": https,
+		https + "?token=" + fixture.TokenValue + "#" + fixture.TokenValue:                                             https,
+		ssh: ssh,
+		"ssh://git:" + fixture.TokenValue + "@" + fixture.Host + ":2222/" + fixture.Repo + ".git": ssh,
+		short:                             short,
+		fixture.Repo:                      "",
+		fixture.Host + "/" + fixture.Repo: "",
+		"/srv/" + fixture.Repo:            "",
+		"file:///srv/" + fixture.Repo:     "",
+		"":                                "",
+	} {
+		got, ok := Remote(address)
+
+		// Report an address read as another
+		if got != want || ok != (want != "") {
+			t.Errorf("Remote(%q) = %q, %t, want %q", address, got, ok, want)
+		}
+	}
+}

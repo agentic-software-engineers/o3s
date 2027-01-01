@@ -1,0 +1,61 @@
+name: Remote-SSH probe
+# attach the real VS Code over Remote-SSH to an sshd on the cage image, and show that the host's SSH agent and git
+# credentials stay out of the cage while the editor works, beside a control run that sees the agent where the sshd
+# grants it
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/remote-ssh.yaml'
+      - 'images/cage/**'
+      - 'test/e2e/remote-ssh/**'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/remote-ssh.yaml'
+      - 'images/cage/**'
+      - 'test/e2e/remote-ssh/**'
+  workflow_dispatch:
+
+permissions: {}
+
+# stop a pull request's run once a newer push supersedes it, and keep a re-run apart, so it never stops a newer run
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    # run the probe with the sshd refusing agent forwarding, and the control run with the sshd granting it, on each
+    # architecture the cage runs on
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read # read the cage image's definition and the probe
+    strategy:
+      fail-fast: false
+      matrix:
+        forwarding: ['no', 'yes']
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # check the probe with the shellcheck the runner image ships
+      - name: Check the probe
+        run: shellcheck test/e2e/remote-ssh/probe.sh test/e2e/remote-ssh/check.sh
+
+      # bring the display server and the libraries the editor needs, which the runner image may leave out
+      - name: Install the editor's libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libasound2t64 libgbm1 libgtk-3-0t64 libnss3 \
+            libsecret-1-0 libxkbfile1
+
+      - name: Probe Remote-SSH with agent forwarding ${{ matrix.forwarding == 'no' && 'refused' || 'granted' }}
+        env:
+          FORWARDING: ${{ matrix.forwarding }}
+        run: bash test/e2e/remote-ssh/probe.sh "${FORWARDING}"

@@ -60,8 +60,8 @@ func booted(t *testing.T, dir string, r roots) (string, string) {
 	return string(disk), m.Image
 }
 
-// record keeps a machine in a VM's folder.
-func record(t *testing.T, dir string, m Machine) {
+// keepMachine keeps a machine in a VM's folder.
+func keepMachine(t *testing.T, dir string, m Machine) {
 	t.Helper()
 	// Stop when the machine fails to keep
 	if err := writeMachine(dir, m); err != nil {
@@ -224,7 +224,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 				_ = os.Link(r.boot, r.fallback)
 				_ = os.Remove(r.boot)
 				_ = os.WriteFile(r.boot, []byte(fixture.Reply), 0o600)
-				record(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum})
+				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum})
 			},
 			disk: fixture.Reply, image: fixture.NewerImageSum,
 		},
@@ -232,7 +232,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 			name: "a revert cut off once the fallback moved back",
 			cut: func(t *testing.T, dir string, _ roots) {
 				t.Helper()
-				record(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum, Fallback: fixture.ImageSum})
+				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum, Fallback: fixture.ImageSum})
 			},
 			disk: fixture.Message, image: fixture.ImageSum, rejected: fixture.NewerImageSum,
 		},
@@ -345,7 +345,7 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 					t.Fatalf("Setup: %v", err)
 				}
 				c.machine.Name = fixture.VMName
-				record(t, dir, *c.machine)
+				keepMachine(t, dir, *c.machine)
 			}
 			// Stage the disk where the case has one
 			if c.disk {

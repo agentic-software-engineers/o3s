@@ -80,18 +80,24 @@ func newProjectAdd() *cobra.Command {
 	}
 }
 
+// agentUnreachable is how ssh-add exits where it reaches no agent, apart from an agent that holds no key.
+const agentUnreachable = 2
+
 // cloneInto clones a repository in the cage and lists it in the workspace where the cage reads it, and turns away a
-// clone over SSH the cage's agent holds no key for, naming the way to bind one and add the project again.
+// clone over SSH whose cage reaches no agent, naming the host process that relays it, or whose agent holds no key,
+// naming the way to bind one, each with the way to add the project again.
 func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository) error {
 	// Look for a key in the cage's SSH agent, which a clone over SSH signs with
 	if repo.SSH {
 		_, code, err := cg.run(cmd, "ssh-add", "-l")
-		// Hand back an agent check that fails to run
-		if err != nil {
+		// Hand back an agent check that fails to run, and name what a clone over SSH waits for
+		switch {
+		case err != nil:
 			return err
-		}
-		// Name the binding a clone over SSH waits for
-		if code != 0 {
+		case code == agentUnreachable:
+			return fmt.Errorf("the cage reaches no SSH agent to clone %s, as the host process that relays it is down, "+
+				"start it and add the project again:\n  o3s host start\n  o3s project add %s", repo.FullName(), repo.Short())
+		case code != 0:
 			return fmt.Errorf("no key in the cage's SSH agent to clone %s, bind one and add the project again:\n"+
 				"  o3s key add <name> --host %s\n  o3s project add %s", repo.FullName(), repo.Host, repo.Short())
 		}
