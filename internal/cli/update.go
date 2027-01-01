@@ -247,16 +247,16 @@ func show(out, errOut io.Writer, p update.Plan) {
 }
 
 // newVMImage finds the VM of a home whose image the update takes in, and reports whether the running release ships it
-// a new image. A home without a VM, or one whose VM is yet to be made, takes no new image, and one whose VM the image
-// failed to come up on before keeps its image, with a warning.
+// a new image. A home without a VM, one whose VM a machine home keeps, or one whose VM is yet to be made, takes no new
+// image, and one whose VM the image failed to come up on before keeps its image, with a warning.
 func newVMImage(ctx context.Context, errOut io.Writer, t targets) (machine, bool, error) {
 	// Leave the VM out where the update leaves the image
 	if !t.image {
 		return machine{}, false, nil
 	}
 	m, driven, err := homeMachine()
-	// Take no image for a home without a VM
-	if err != nil || !driven {
+	// Take no image for a home without a VM, or one whose VM a machine home keeps
+	if err != nil || !driven || leftToMachine(m.r.Engine) != nil {
 		return m, false, err
 	}
 	swap, err := m.d.NewImage(ctx, m.name)
