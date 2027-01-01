@@ -905,6 +905,7 @@ jobs:
     permissions:
       contents: read # read the image's definition
       packages: write # pull the image an earlier run built and push the one a run on main builds
+      attestations: read # verify the release's image the check rolls a home back to
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
