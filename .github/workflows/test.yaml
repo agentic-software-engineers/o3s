@@ -862,7 +862,8 @@ jobs:
           npm ci --prefix .github/tools --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/.github/tools/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # let the runner reach itself over SSH, for the setups whose terminal is on the machine over SSH
+      # let the runner reach itself over SSH, for the setups whose terminal is on the machine over SSH, and know the
+      # forge's host key as GitHub publishes it in its meta API, as a user who connected once does
       - name: Start SSH to this machine
         run: |
           sudo apt-get install -y --no-install-recommends openssh-server
@@ -870,6 +871,7 @@ jobs:
           ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
           cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
           chmod 600 ~/.ssh/authorized_keys
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
 
       # use o3s on the job's setup, and the setup again where it fails, so a setup that passes on a later attempt
       # shows as flaky
