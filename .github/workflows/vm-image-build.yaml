@@ -125,6 +125,7 @@ jobs:
           path: |
             ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
             ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst.sha256
+            ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
           retention-days: 1
           if-no-files-found: error
 
@@ -171,11 +172,24 @@ jobs:
             ghcr.io/agentic-software-engineers/o3s-cage:latest \
             ghcr.io/agentic-software-engineers/o3s-nri:latest
 
-      # run a home's VM from this image through the driver, from its creation to its deletion, and each failed test
-      # again on its own, so a test that passes on a later attempt shows as flaky
+      # fetch the last published release's image with its package list, which a home rolls back to, checked against its
+      # checksum
+      - name: Fetch the release's image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release-image" \
+            --pattern "o3s-vm-${ARCH}.raw.zst" --pattern "o3s-vm-${ARCH}.raw.zst.sha256" \
+            --pattern "o3s-vm-${ARCH}.packages.txt"
+          (cd "${RUNNER_TEMP}/release-image" && sha256sum -c "o3s-vm-${ARCH}.raw.zst.sha256")
+
+      # run a home's VM from this image through the driver, from its creation to its deletion, rolled back to the
+      # release's image as well, and each failed test again on its own, so a test that passes on a later attempt shows
+      # as flaky
       - name: Run the VM through its life
         env:
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
+          O3S_VM_RELEASE_IMAGE: ${{ runner.temp }}/release-image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
 
       # hand on the tests that passed only on a later attempt, for the run's report to file as issues
