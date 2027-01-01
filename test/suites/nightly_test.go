@@ -154,7 +154,7 @@ func TestAnUnreadNightlyHoldsTheRelease(t *testing.T) {
 // The nightly report waits for every other job of its workflow, so a red job never goes unreported.
 func TestTheNightlyReportCoversEveryJob(t *testing.T) {
 	// Look at each workflow that runs nightly
-	for _, name := range []string{"test.yaml", "vm-image.yaml"} {
+	for _, name := range []string{"test.yaml", "vm-image-nightly.yaml", "vm-image.yaml"} {
 		data, err := os.ReadFile(filepath.Join(root, ".github", "workflows", name))
 		// Stop when the workflow stays unread
 		if err != nil {

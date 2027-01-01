@@ -198,7 +198,7 @@ jobs:
   nightly:
     # report a red night as an issue and close it after a green one, once every other job is done
     if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    needs: [plan, image, smoke, current]
+    needs: [security, plan, image, smoke, current]
     permissions:
       actions: read
       checks: read
