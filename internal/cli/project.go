@@ -138,17 +138,18 @@ var (
 	outOfReach = []string{"Could not resolve host", "Connection timed out", "Connection refused", "Failed to connect to"}
 )
 
-// turnedDown names why a clone failed and the step that lets it through with the add to run again: the host to allow
-// where the firewall refused it during the clone, as refused tells, and else by git's own words the key to add at a forge
-// that turns it away, the name and the access to check for a repository the forge finds none of, or the host out of
-// reach.
+// turnedDown names why a clone failed and the step that lets it through with the add to run again: the hosts to allow
+// that the firewall refused during the clone, as refused tells, the way a forge's redirect reaches them past the host
+// the allowlist let through, and else by git's own words the key to add at a forge that turns it away, the name and the
+// access to check for a repository the forge finds none of, or the host out of reach.
 func turnedDown(repo project.Repository, told string, code int, refused func() []blocked.Name) error {
 	again := "  o3s project add " + repo.Short()
+	hosts := refused()
 	// Name the step by the firewall's record first, and by the reason git told after
 	switch {
-	case slices.ContainsFunc(refused(), named(repo.Host)):
-		return fmt.Errorf("the firewall turned %s away during the clone of %s, allow it and add the project again:\n"+
-			"  o3s firewall add %s --port %d\n%s", repo.Host, repo.FullName(), repo.Host, repo.Port, again)
+	case len(hosts) > 0:
+		return fmt.Errorf("the clone of %s reached hosts the firewall turned away, allow them and add the project again:\n"+
+			"%s%s", repo.FullName(), allowing(hosts, repo.Port), again)
 	case strings.Contains(told, keyTurnedAway):
 		return fmt.Errorf("%s turns the key away to clone %s, add its public key to your account there and add the project "+
 			"again:\n  ssh-add -L\n%s", repo.Host, repo.FullName(), again)
@@ -162,9 +163,21 @@ func turnedDown(repo project.Repository, told string, code int, refused func() [
 	return fmt.Errorf("git clone %s exited with %d", repo.URL, code)
 }
 
-// named reports whether a refused name is the host.
-func named(host string) func(blocked.Name) bool {
-	return func(n blocked.Name) bool { return strings.EqualFold(n.Name, host) }
+// allowing lists the rule that allows each refused host on the clone's port, a redirect keeping its scheme, in the
+// order of their names.
+func allowing(hosts []blocked.Name, port int) string {
+	names := make([]string, 0, len(hosts))
+	// Take each refused host by its name
+	for _, h := range hosts {
+		names = append(names, h.Name)
+	}
+	slices.Sort(names)
+	var rules strings.Builder
+	// Write the rule for each host, one line each
+	for _, name := range names {
+		fmt.Fprintf(&rules, "  o3s firewall add %s --port %d\n", name, port)
+	}
+	return rules.String()
 }
 
 // containsAny reports whether the text holds any of the lines.
