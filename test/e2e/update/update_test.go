@@ -35,15 +35,12 @@ const (
 // feature is the feature the home installs, which keeps its data in a folder of its own on the features volume.
 const feature = "ghcr.io/agentic-software-engineers/devcontainer-features/gh"
 
-// remoteUser is the user the cage's work happens as.
-const remoteUser = "ubuntu"
-
 // fill writes a project with a commit and a change yet to be committed, and a file of the feature's data, into the cage.
 const fill = `set -e
 cd "$HOME/projects/github.com/` + fixture.Repo + `"
 echo committed > committed
 git add committed
-git -c user.name=example -c user.email=user@example.com commit -q -m committed
+git -c user.name=` + fixture.CommitName + ` -c user.email=` + fixture.CommitEmail + ` commit -q -m committed
 echo changed > changed
 mkdir -p "$HOME/features/` + feature + `"
 echo kept > "$HOME/features/` + feature + `/kept"
@@ -90,7 +87,7 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	from.must(t, "", "feature", "add", feature)
 	from.must(t, fixture.TokenValue+"\n", "secret", "add", fixture.Secret)
 	from.must(t, "", "firewall", "add", fixture.Host, "--port", "443", "--secret", fixture.Secret)
-	from.must(t, "", "cage", "rebuild")
+	build(t, from)
 	from.must(t, "", "project", "create", fixture.Repo)
 	before := read(t, from, fill+holds)
 	// Stop at a home that lacks a part the update has to keep
@@ -192,25 +189,22 @@ type state struct {
 // read reads what the home holds, its cage with the script.
 func read(t *testing.T, o3s binary, script string) state {
 	t.Helper()
-	r, err := homes.Load(homes.Default)
-	// Stop when the machine keeps no record of the home
-	if err != nil {
-		t.Fatalf("read the home's record = %v", err)
-	}
+	r := record(t)
 	var s state
-	s.container = strings.TrimSpace(onEngine(t, o3s, r, "docker", "ps", "-q", "--filter", "label=com.docker.compose.service=cage"))
+	s.container = strings.TrimSpace(onEngine(t, o3s, r, cages...))
 	// Stop when other than one cage runs
 	if len(strings.Fields(s.container)) != 1 {
 		t.Fatalf("the running cages = %q, want one", s.container)
 	}
 	s.stack = strings.TrimSpace(onEngine(t, o3s, r, "docker", "inspect", "--format", `{{index .Config.Labels "`+home.StackLabel+`"}}`, s.container))
-	s.cage = onEngine(t, o3s, r, "docker", "exec", "-u", remoteUser, s.container, "sh", "-c",
+	s.cage = onEngine(t, o3s, r, "docker", "exec", "-u", fixture.CageUser, s.container, "sh", "-c",
 		"echo "+base64.StdEncoding.EncodeToString([]byte(script))+" | base64 -d | sh")
-	s.settings, err = config.Load(r.Path)
+	settings, err := config.Load(r.Path)
 	// Stop when the settings stay unread
 	if err != nil {
 		t.Fatalf("read the settings = %v", err)
 	}
+	s.settings = settings
 	dc, err := devcontainer.Load(r.Path)
 	// Stop when the features stay unread
 	if err != nil {
@@ -235,6 +229,32 @@ func read(t *testing.T, o3s binary, script string) state {
 	}
 	s.secret, _ = store.Value(fixture.Secret)
 	return s
+}
+
+// cages is the command that names the cage's running container.
+var cages = []string{"docker", "ps", "-q", "--filter", "label=com.docker.compose.service=cage"}
+
+// build makes the home's cage from its settings as they stand: it takes down the cage init starts and starts one anew,
+// the steps every release knows.
+func build(t *testing.T, o3s binary) {
+	t.Helper()
+	r := record(t)
+	// Take down each cage that runs
+	for id := range strings.FieldsSeq(onEngine(t, o3s, r, cages...)) {
+		onEngine(t, o3s, r, "docker", "rm", "--force", id)
+	}
+	o3s.must(t, "", "cage", "start")
+}
+
+// record reads what the machine keeps of the home.
+func record(t *testing.T) homes.Record {
+	t.Helper()
+	r, err := homes.Load(homes.Default)
+	// Stop when the machine keeps no record of the home
+	if err != nil {
+		t.Fatalf("read the home's record = %v", err)
+	}
+	return r
 }
 
 // onEngine runs a command where the home's container engine runs, in the home's VM or on this machine.
