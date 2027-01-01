@@ -81,12 +81,20 @@ on:
       - internal/words/**
       - internal/workspace/**
       - schema/**
-      - test/integration/vm/**
       - vz.entitlements
       - .github/actions/image-digests/**
       - .github/actions/stack-images/**
       - .github/workflows/vm-image-build.yaml
       - .github/workflows/vm-image.yaml
+      # leave out the unit tests, which go into no image, and keep the ones the jobs run on macOS and Windows and the
+      # suite that boots the image
+      - '!**/*_test.go'
+      - internal/atomicfile/*_test.go
+      - internal/fetch/*_test.go
+      - internal/relay/*_test.go
+      - internal/sshproxy/*_test.go
+      - internal/vm/**
+      - test/integration/vm/**
   # build and boot the image again on main after a change to it lands
   push:
     branches:
