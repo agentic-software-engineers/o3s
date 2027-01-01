@@ -66,7 +66,7 @@ func TestCageIDEOpensTheCageOverItsOwnSSHEntry(t *testing.T) {
 	bin := t.TempDir()
 	opened := filepath.Join(bin, "opened")
 	// Stop when the stand-in for the VS Code CLI stays unwritten
-	if err := os.WriteFile(filepath.Join(bin, "code"), []byte("#!/bin/sh\necho \"$@\" > "+opened+"\n"), 0o755); err != nil { //nolint:gosec // the test runs its stand-in
+	if err := os.WriteFile(filepath.Join(bin, "code"), []byte("#!/bin/sh\necho \"$@\" > "+opened+"\n"), 0o755); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
