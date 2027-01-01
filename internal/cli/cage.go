@@ -59,7 +59,8 @@ func showCage(cmd *cobra.Command) error {
 }
 
 // newCageIDE builds the command that opens the home's workspace in VS Code straight in the cage, over the SSH entry o3s
-// writes for the cage, and that prints that entry for the machine VS Code runs on in a session over SSH.
+// writes for the cage, in o3s's own VS Code instance, which holds none of the user's sign-ins, and that prints that
+// entry and that instance's commands for the machine VS Code runs on in a session over SSH.
 func newCageIDE() *cobra.Command {
 	return &cobra.Command{
 		Use:   "ide",
@@ -99,8 +100,13 @@ func newCageIDE() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Hand back a VS Code that fails to start
-			if err := exec.CommandContext(cmd.Context(), "code", "--file-uri", ide.SSHURI(alias, workspace)).Run(); err != nil { //nolint:gosec // o3s runs the VS Code CLI with the address it builds from the home's own names
+			instance, err := env.Instance(cmd.Context())
+			// Hand back a VS Code instance whose folder stays unknown
+			if err != nil {
+				return err
+			}
+			// Hand back a VS Code that fails to open the cage
+			if err := instance.Open(cmd.Context(), ide.SSHURI(alias, workspace)); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", shown)

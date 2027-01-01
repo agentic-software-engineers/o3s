@@ -34,7 +34,7 @@ grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage shell$' $WORK/vm.lo
 # entry for the VM with the VM's own key, which the user's config includes
 exec o3s cage ide
 stdout '^Opening the home o3s in the cage$'
-grep '^--file-uri vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^--user-data-dir \S+/\.local/share/o3s/vscode/data --extensions-dir \S+/\.local/share/o3s/vscode/extensions --shared-data-dir \S+/\.local/share/o3s/vscode/shared --file-uri vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage ssh-pair$' $WORK/vm.log
 grep '^ssh-ed25519 ' $WORK/vm-paired
 grep '^  ProxyCommand ".+" --home o3s cage ssh-proxy$' $WORK/.local/state/o3s/ssh/o3s.cage.config
