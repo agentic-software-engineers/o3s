@@ -83,6 +83,7 @@ on:
       - schema/**
       - test/integration/vm/**
       - vz.entitlements
+      - .github/actions/image-digests/**
       - .github/actions/stack-images/**
       - .github/workflows/vm-image-build.yaml
       - .github/workflows/vm-image.yaml
@@ -121,10 +122,13 @@ jobs:
     outputs:
       long: ${{ steps.state.outputs.long }}
       mac: ${{ steps.state.outputs.mac }}
+      pinned: ${{ steps.state.outputs.pinned }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
       # boot on macOS on main, nightly, by hand, and on a ready pull request that asks for the vm suite, since the
       # boot holds one of GitHub's few concurrent macOS Intel runners for up to an hour
+      # build from a release's images on main, nightly, by hand, and on a ready pull request that changes the image's
+      # definition
       # leave a pull request to the run already under way when a label other than the vm suite's starts a run
       - id: state
         env:
@@ -132,10 +136,13 @@ jobs:
           OTHER_LABEL: >-
             ${{ github.event.action == 'labeled' && github.event.label.name != 'verify:all'
             && github.event.label.name != 'verify:vm' }}
+          PINNED: >-
+            ^(images/vm/|internal/release/cage\.env$|internal/vm/(rootfs/|versions\.env$)|install\.sh$|\.github/(actions/image-digests/|workflows/vm-image\.yaml$))
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           long=true
           mac=true
+          pinned=true
           # read a pull request's draft state and vm suite labels from the API, which holds its state of this moment
           if [ -n "${PULL_REQUEST}" ]; then
             state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" \
@@ -149,9 +156,18 @@ jobs:
             if [ "${long}" != true ] || [ "${verify}" != true ]; then
               mac=false
             fi
+            # give the build from a release's images to a ready pull request that changes what it runs
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}/files?per_page=100" \
+              --jq '.[].filename' > "${RUNNER_TEMP}/files"
+            if [ "${long}" != true ] || ! grep -qE "${PINNED}" "${RUNNER_TEMP}/files"; then
+              pinned=false
+            fi
           fi
-          echo "long=${long}" >> "${GITHUB_OUTPUT}"
-          echo "mac=${mac}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "long=${long}"
+            echo "mac=${mac}"
+            echo "pinned=${pinned}"
+          } >> "${GITHUB_OUTPUT}"
 
   image-amd64:
     # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot
@@ -182,6 +198,63 @@ jobs:
       kvm: false
       runner: ubuntu-26.04-arm
       timeout: 60
+
+  image-pinned:
+    # build the image the way a release does, from the stack's images pinned by digest and pulled from the registry, and
+    # boot it, on a runner whose engine starts without them
+    # leave it to the runs the ready gate gives it
+    needs: [ready]
+    if: ${{ needs.ready.outputs.pinned == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      # check out the image's definition, the installer and the source of o3s
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the module names, free of any cache another workflow could have written
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # install the tools the build and the boot use
+      - name: Set up the image tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils cloud-image-utils zstd socat
+
+      # hand the runner user the hardware virtualization
+      - uses: $/.github/actions/kvm
+
+      # write the release files a bare machine installs o3s from, with this commit's build
+      - name: Build the release files
+        run: images/vm/release.sh "${RUNNER_TEMP}/release" amd64
+
+      # name the latest release, whose tool images stand in the registry
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)" >> "${GITHUB_OUTPUT}"
+
+      # name its tool images by the references that pin them
+      - id: digests
+        uses: $/.github/actions/image-digests
+        with:
+          tag: ${{ steps.latest.outputs.tag }}
+
+      # build the image with the stack's images pulled by the references a release pins, then boot it and check what it
+      # holds
+      - name: Build and check the image
+        env:
+          BRIDGE_IMAGE: ${{ steps.digests.outputs.bridge-ref }}
+          NRI_IMAGE: ${{ steps.digests.outputs.nri-ref }}
+        run: |
+          . internal/release/cage.env
+          images=("${BRIDGE_IMAGE}" "${CAGE_IMAGE}" "${NRI_IMAGE}")
+          sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
+          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${images[@]}"
 
   vz:
     # run a home's VM from the image in Apple's Virtualization framework, on the Intel runner that offers it, in the
@@ -347,6 +420,7 @@ jobs:
       - ready
       - image-amd64
       - image-arm64
+      - image-pinned
       - vz
       - hcs
       - flaky
