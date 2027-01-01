@@ -75,11 +75,23 @@ func Detect() Env {
 	if os.Getenv("SSH_CONNECTION") != "" {
 		return remote{host: os.Getenv("O3S_SSH_HOST"), window: os.Getenv("VSCODE_IPC_HOOK_CLI") != ""}
 	}
+	return machine()
+}
+
+// machine is the environment of this machine itself, however a shell reached it: WSL where it names its distribution,
+// and Linux otherwise.
+func machine() Env {
 	// Take WSL where it names its distribution
 	if distro := os.Getenv("WSL_DISTRO_NAME"); distro != "" {
 		return wsl{distro: distro}
 	}
 	return linux{}
+}
+
+// MachineSSHClient is the SSH client a VS Code beside this machine reaches a cage with, whose entries o3s keeps
+// however a shell reached the machine, so a session over SSH finds the entries a desktop or WSL wrote.
+func MachineSSHClient(ctx context.Context) (SSHClient, error) {
+	return machine().SSHClient(ctx)
 }
 
 // Route is how a VS Code reaches the cage of a home in its VM from the environment o3s runs in.

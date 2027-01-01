@@ -54,6 +54,14 @@ env PATH=$WORK/.bin${:}$O3S_DIR
 ! exec o3s cage ide
 stderr 'VS Code'
 
+# Over SSH, cage rm takes the cage's entry, login key and pin along from the client beside this machine
+exists $WORK/.local/state/o3s/ssh/o3s.cage.config
+env SSH_CONNECTION=$ADDRESS
+exec o3s cage rm --yes
+! exists $WORK/.local/state/o3s/ssh/o3s.cage.config
+! exists $WORK/.local/state/o3s/ssh/o3s.cage
+env SSH_CONNECTION=
+
 # A home this machine lacks points at the command that lists the homes it keeps
 ! exec o3s --home nowhere cage ide
 stderr 'no home named nowhere, list them with o3s list'

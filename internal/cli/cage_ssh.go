@@ -203,15 +203,10 @@ func loginKey(path string) (string, error) {
 	return public, atomicfile.Write(path, private, 0o600)
 }
 
-// removeCageSSH removes the SSH entry of the home's cage with its login key and pin from the SSH client VS Code runs,
-// and passes where they are gone or where VS Code reaches the cage through another machine.
+// removeCageSSH removes the SSH entry of the home's cage with its login key and pin from the SSH client beside this
+// machine, however a shell reached it, and passes where they are gone.
 func removeCageSSH(cmd *cobra.Command, r homes.Record) error {
-	env := ide.Detect()
-	// Pass where VS Code reaches the cage through another machine, which holds no entry of it
-	if !ide.OverSSH(env) {
-		return nil
-	}
-	client, err := env.SSHClient(cmd.Context())
+	client, err := ide.MachineSSHClient(cmd.Context())
 	// Hand back a client that stays unknown
 	if err != nil {
 		return err
