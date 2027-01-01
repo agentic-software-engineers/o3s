@@ -11,7 +11,7 @@ description: Save a home in a folder and make it again on another machine.
 o3s save my-home
 ```
 
-The first save shows a key. Keep it in your password manager, since it alone opens the saved secrets. o3s keeps no copy, and `o3s save my-home --new-key` makes another one.
+The first save shows a key, so run it in a terminal. Later saves run in a script too. Keep the key in your password manager, since it alone opens the saved secrets. o3s keeps no copy, and `o3s save my-home --new-key` makes another one.
 
 The command also names each project with work to push. Push it first, since the other machine clones every project again.
 
@@ -29,7 +29,7 @@ When a step fails, run the same command again and it goes on where it stopped.
 
 | | Moves | Stays on the machine |
 |---|---|---|
-| Settings | Firewall, jobs, sign-in and key bindings, limits | Whether the home runs in a VM |
+| Settings | Firewall, jobs, sign-in and key bindings, limits | Whether the home runs in a VM, and the cage's AppArmor profile |
 | Features | Each feature with its options and order | The data a feature keeps |
 | Secrets | The values of the secrets the home names, and its age keys, encrypted | Every other secret, sign-ins and SSH keys |
 | Projects | The list, with the address each clones from | Work yet to be pushed, and projects without a remote |
