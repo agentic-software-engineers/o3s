@@ -351,16 +351,19 @@ jobs:
           grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
           sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
 
-      # show the end of a failing test's output on the run's page, as one annotation
+      # show the end of a failing test's output and of each log its cage left on the run's page, as one annotation each,
+      # and leave a run that stopped before the test to its own step
       - name: Name the failure
         if: failure()
         shell: bash
         run: |
-          # Leave a run that stopped before the test to its own step
-          if [ -f "${RUNNER_TEMP}/update.log" ]; then
-            tail -c 3000 "${RUNNER_TEMP}/update.log" \
-              | awk '{ gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 } BEGIN { printf "::error title=Failed update::" } END { print "" }'
-          fi
+          cd "${RUNNER_TEMP}"
+          # Name each annotation after the file it ends
+          find . -type f -size +0 \( -path ./update.log -o -path './failure-logs/*/cage.log' -o -path './failure-logs/*-cage-*/logs.txt' \) \
+            | sort -r | while read -r file; do
+              tail -c 3000 "${file}" \
+                | awk -v title="${file#./}" '{ gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 } BEGIN { printf "::error title=%s::", title } END { print "" }'
+            done
 
       # hand on the logs of a failing run
       - if: failure()
