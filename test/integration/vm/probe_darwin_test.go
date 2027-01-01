@@ -215,6 +215,7 @@ func TestProbeClock(t *testing.T) {
 		}
 	}
 }
+
 var publishing sync.Mutex
 
 func report() {
@@ -232,13 +233,25 @@ func TestProbePairs(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	d := aDriver(t)
 	o3s := d.(vm.VZ).O3s
+	memory, _ := strconv.ParseInt(os.Getenv("PROBE_MEMORY"), 10, 64)
+	note("host: %s", sh("sysctl -n hw.memsize hw.ncpu machdep.cpu.brand_string kern.hv_vmm_present | xargs; sw_vers -buildVersion"))
+	watching, unwatch := context.WithCancel(context.Background())
+	defer unwatch()
+	go func() {
+		// Publish the host's state every few seconds, so the last one before a freeze stays readable
+		for watching.Err() == nil {
+			note("%s %s", time.Now().UTC().Format("15:04:05"), strings.Join(strings.Fields(sh(`vm_stat | awk '/Pages (free|active|inactive|wired down|occupied by compressor)/{gsub("[.]","",$NF); printf "%s=%dM ", $2, $NF*4096/1048576} /Swapouts/{printf "swapouts=%s ", $2}'; sysctl -n kern.memorystatus_vm_pressure_level vm.loadavg | xargs; sysctl -n vm.swapusage | awk '{print "swap=" $6}'; ps -A -o rss,comm | awk '/Virtualization.VirtualMachine$/{printf "vm=%dM ", $1/1024}'`)), " "))
+			report()
+			time.Sleep(4 * time.Second)
+		}
+	}()
 	var both sync.WaitGroup
-	for _, kind := range []string{"fresh", "same"} {
+	for _, kind := range strings.Fields(os.Getenv("PROBE_KINDS")) {
 		both.Add(1)
 		go func() {
 			defer both.Done()
 			name := fixture.VMName + "-" + kind
-			m := vm.Machine{Name: name, CPUs: 2, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
+			m := vm.Machine{Name: name, CPUs: 2, Memory: memory, Disk: fixture.VMDisk, Data: fixture.VMData}
 			dir := filepath.Join(paths.VMs(), name)
 			serial := filepath.Join(dir, "serial.log")
 			var times []string

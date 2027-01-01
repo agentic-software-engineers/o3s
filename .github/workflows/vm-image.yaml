@@ -9,14 +9,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [pair-a, pair-b, pair-c]
+        include:
+          - {leg: two-of-4g, kinds: fresh same, memory: 4294967296}
+          - {leg: two-of-2g, kinds: fresh same, memory: 2147483648}
+          - {leg: one-of-4g, kinds: fresh, memory: 4294967296}
     runs-on: macos-15-intel
-    timeout-minutes: 32
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       PROBE_CPUS: 2
       PROBE_LEG: ${{ matrix.leg }}
-      PROBE_MINUTES: 15
+      PROBE_MINUTES: 9
+      PROBE_KINDS: ${{ matrix.kinds }}
+      PROBE_MEMORY: ${{ matrix.memory }}
       PROBE_STARTS: 9
       PROBE_OUT: ${{ github.workspace }}/../probe.txt
     steps:
