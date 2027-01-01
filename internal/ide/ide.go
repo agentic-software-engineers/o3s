@@ -29,6 +29,19 @@ func URI(hostPath, sshHost, workspace string) string {
 	return "vscode-remote://" + authority + path.Join(workspaceFolder, workspace)
 }
 
+// SSHURI is the address VS Code opens a home's workspace at over the SSH entry o3s writes for the home's cage: the
+// entry's name, and the workspace inside the cage.
+func SSHURI(alias, workspace string) string {
+	return "vscode-remote://ssh-remote+" + alias + path.Join(workspaceFolder, workspace)
+}
+
+// Local reports whether VS Code runs on this machine itself, where it reaches a home's cage over the cage's own SSH
+// entry.
+func Local(e Env) bool {
+	_, ok := e.(linux)
+	return ok
+}
+
 // Env is the environment o3s runs in, as VS Code sees it.
 type Env interface {
 	// HostPath is the home's folder the way VS Code names it.
@@ -59,18 +72,18 @@ type Route int
 const (
 	// NoRoute leaves the VM's cage to a terminal, as no VS Code there reaches the VM.
 	NoRoute Route = iota
-	// Direct reaches the VM over the SSH entry o3s writes for it, from a VS Code on this machine.
+	// Direct reaches the VM's cage over the SSH entry o3s writes for the cage, from a VS Code on this machine.
 	Direct
 	// ThroughHost reaches the VM's engine through this machine, from a VS Code Remote-SSH window on it, by attaching
 	// to the running cage over a Docker context that reaches the VM over its SSH entry.
 	ThroughHost
 )
 
-// VMRoute picks the route a VS Code takes to the cage of a home in its VM: over the VM's SSH entry from this machine,
+// VMRoute picks the route a VS Code takes to the cage of a home in its VM: over the cage's SSH entry from this machine,
 // through this machine from a Remote-SSH window that names the host it connected with, and none otherwise.
 func VMRoute(e Env) Route {
 	switch e := e.(type) {
-	// Reach the VM over its own SSH entry from a VS Code on this machine
+	// Reach the VM's cage over its own SSH entry from a VS Code on this machine
 	case linux:
 		return Direct
 	// Reach the VM through this machine from a Remote-SSH window that names its host
@@ -102,7 +115,7 @@ func VMCheck(ctx context.Context, e Env) error {
 // Programs names what the route runs on this machine: the VS Code CLI, and Docker's CLI through this machine.
 func (r Route) Programs() []string {
 	switch r {
-	// Run the VS Code CLI alone over the VM's SSH entry
+	// Run the VS Code CLI alone over the cage's SSH entry
 	case Direct:
 		return []string{"code"}
 	// Run the VS Code CLI and Docker's CLI through this machine

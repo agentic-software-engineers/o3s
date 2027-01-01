@@ -1,0 +1,1 @@
+Activity b blocked / Allowed + Allow a host… / new.example.net *.example.org / 22, 443 / For good / None / Allow → o3s firewall add new.example.net *.example.org --port 22,443 --yes

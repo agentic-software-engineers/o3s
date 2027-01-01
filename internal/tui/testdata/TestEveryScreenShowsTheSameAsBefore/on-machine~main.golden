@@ -2,14 +2,10 @@
 ~/o3s
 home
 
-What do you want to do?
-❯ credential
-    secrets and keys the cage uses
-  feature
-  firewall
-  job
-  project
-  update
+What now?   Home    Hosts    Secrets    Tools    Projects
+The home at a glance, and what waits for you.
+
+❯ Update   the cli, the stack and the features
 
 
 
@@ -21,4 +17,8 @@ What do you want to do?
 
 
 
-↑/↓ move · enter select · esc quit
+
+
+
+
+↑/↓ move · ←/→ switch · enter select · esc quit

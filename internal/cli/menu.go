@@ -48,7 +48,7 @@ func runMenu(ctx context.Context, s Streams) int {
 }
 
 // openMenu shows the menu in its own screen, opened at the view of the group a command path names, or at the view a
-// binary that replaced itself was at with the main menu behind it, until the user leaves.
+// binary that replaced itself was at with the home view behind it, until the user leaves.
 func openMenu(ctx context.Context, resume, path []string) error {
 	self, err := executable()
 	// Hand back a binary that fails to find itself
@@ -81,7 +81,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 // Page is what a page that embeds the menu hands it: the screen to open at, what hears of every command the menu ran,
 // what tells it the home changed beside it, and the program it runs on.
 type Page struct {
-	// At names the screen of docs/menu.json the menu opens at, with the main menu behind it, and the main menu where
+	// At names the screen of docs/menu.json the menu opens at, with the home view behind it, and the home view where
 	// it is empty.
 	At string
 	// Ran hears of every command the menu ran, once it ends.
@@ -171,7 +171,7 @@ func (l menuLookup) Peek(store string) ([]menu.Offer, bool, error) {
 	return l.cats.peek(store)
 }
 
-// Updates lists every part with a newer version, as update would bring it: the cli, the stack and each feature.
+// Updates lists every part with a newer version, as update would bring it: the cli, the image and each feature.
 func (l menuLookup) Updates() ([]menu.Update, error) {
 	var out []menu.Update
 	// Name the newer release of the binary's channel
@@ -188,9 +188,19 @@ func (l menuLookup) Updates() ([]menu.Update, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Name the stack's files and images that change
-	if len(plan.Files) > 0 || len(plan.Images) > 0 {
-		out = append(out, menu.Update{Target: menu.Stack, Name: menu.Stack, Change: words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")})
+	_, swap, err := newVMImage(l.ctx, io.Discard, targets{image: true})
+	// Hand back a VM whose image stays unknown
+	if err != nil {
+		return nil, err
+	}
+	// Name the stack's files and images that change, and the VM's new image
+	if len(plan.Files) > 0 || len(plan.Images) > 0 || swap {
+		change := words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")
+		// Name the VM's new image beside them
+		if swap {
+			change += ", new VM image"
+		}
+		out = append(out, menu.Update{Target: menu.Image, Name: menu.Image, Change: change})
 	}
 	// Name every feature that moves
 	for _, fc := range plan.Features {

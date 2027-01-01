@@ -59,7 +59,7 @@ func (fakeLookup) Remove(string) (Preview, error) {
 
 // Updates lists newer versions of the cli, the stack and the tool.
 func (fakeLookup) Updates() ([]Update, error) {
-	return []Update{{Target: CLI, Name: CLI, Change: fixture.Version + " -> " + fixture.NewerVersion}, {Target: "stack", Name: "stack", Change: "1 file, 2 images"}, {Target: toolPkg, Name: fixture.Feature, Change: fixture.Major + " -> " + fixture.NewerMajor}}, nil
+	return []Update{{Target: CLI, Name: CLI, Change: fixture.Version + " -> " + fixture.NewerVersion}, {Target: Image, Name: Image, Change: "1 file, 2 images"}, {Target: toolPkg, Name: fixture.Feature, Change: fixture.Major + " -> " + fixture.NewerMajor}}, nil
 }
 
 // aHomeWithTheTool is aHome holding the tool with its mode set.

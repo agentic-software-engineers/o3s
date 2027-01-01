@@ -37,7 +37,7 @@ func aKeySocketFor(t *testing.T, fingerprint string) hostd.Place {
 		Bound: func() []config.Key { return bound }, Agents: sshagent.NewAgents(""), Windows: sshagent.NewWindows(nil),
 		Now: time.Now,
 	}
-	serveControl(t, p, hostd.Info{Version: fixture.Version}, true, nil, hostd.Controls{Keys: k})
+	obeying(t, p, hostd.Info{Version: fixture.Version}, hostd.Controls{Keys: k})
 	return p
 }
 

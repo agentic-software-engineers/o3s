@@ -30,6 +30,16 @@ func TestURIOpensTheWorkspaceInTheCage(t *testing.T) {
 	}
 }
 
+// The cage's SSH address opens the workspace inside the cage over the entry o3s writes for the cage.
+func TestSSHURIOpensTheWorkspaceOverTheCagesEntry(t *testing.T) {
+	want := "vscode-remote://ssh-remote+" + fixture.VMName + ".cage/home/ubuntu/o3s/o3s.code-workspace"
+
+	// Report a URI that differs
+	if got := ide.SSHURI(fixture.VMName+".cage", "o3s.code-workspace"); got != want {
+		t.Errorf("SSHURI() = %q, want %q", got, want)
+	}
+}
+
 // fakes puts commands on PATH, each a shell script the test gives.
 func fakes(t *testing.T, scripts map[string]string) {
 	t.Helper()

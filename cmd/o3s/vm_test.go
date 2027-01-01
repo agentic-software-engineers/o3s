@@ -22,8 +22,8 @@ import (
 // scriptVM is a driver that keeps each VM as a file in the script's work folder, so a script sees each VM o3s makes,
 // starts, runs commands in, stops and deletes. It lists the commands it runs in $WORK/vm.log, hands the commands for
 // the guest's o3s their answers, runs every other command on this machine, and fails as the files a script leaves in
-// $WORK ask: no-engine for the check, vm-fails for a start, guest-fails for the guest's init, with the message the
-// file holds.
+// $WORK ask: no-engine for the check, vm-fails for a start, vm-rolls-back for a new image's start, guest-fails for the
+// guest's init, with the message the file holds.
 type scriptVM struct {
 	vm.Native
 }
@@ -119,7 +119,27 @@ func (s scriptVM) Start(_ context.Context, name string) error {
 	if status == "Absent" {
 		return vm.ErrAbsent
 	}
+	// Run the earlier image where the script has the new one fail, with the message the file holds
+	if b, err := os.ReadFile(filepath.Join(s.work(), "vm-rolls-back")); err == nil {
+		return errors.Join(s.set(name, "Running"), fmt.Errorf("%w: %s", vm.ErrRolledBack, strings.TrimSpace(string(b))))
+	}
 	return s.set(name, "Running")
+}
+
+// NewImage finds a new image where the script leaves $WORK/new-image, and turns it away where the script leaves
+// $WORK/image-rejected.
+func (s scriptVM) NewImage(context.Context, string) (bool, error) {
+	// Turn away the image the script marks as failed
+	if _, err := os.Stat(filepath.Join(s.work(), "image-rejected")); err == nil {
+		return false, vm.ErrRejected
+	}
+	_, err := os.Stat(filepath.Join(s.work(), "new-image"))
+	return err == nil, nil
+}
+
+// Stage lists the stage and takes the new image in.
+func (s scriptVM) Stage(_ context.Context, name string) (bool, error) {
+	return true, errors.Join(s.log("stage", name), os.Remove(filepath.Join(s.work(), "new-image")))
 }
 
 // Stop records a stopped VM.
@@ -184,8 +204,26 @@ func (s scriptVM) Exec(ctx context.Context, name string, in io.Reader, out, errO
 		return s.guestInit(ctx, errOut)
 	case strings.HasPrefix(command, "cage exec -- "):
 		return s.guestCageFile(ctx, words[3:], in, out)
+	case command == "cage ssh-pair":
+		return guestPair(filepath.Join(s.work(), "vm-paired"), in, out)
 	}
 	return nil
+}
+
+// guestPair stands in for the guest's cage taking the login key: it keeps the key it reads in the given file and
+// answers with the cage's host key.
+func guestPair(file string, in io.Reader, out io.Writer) error {
+	key, err := io.ReadAll(in)
+	// Hand back a key that fails to arrive
+	if err != nil {
+		return err
+	}
+	// Hand back a key that stays unkept
+	if err := os.WriteFile(file, key, 0o600); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, fixture.PublicKey)
+	return err
 }
 
 // guestCageFile stands in for the files of the guest's cage below $WORK/vmcage: a look whether a file exists, a read

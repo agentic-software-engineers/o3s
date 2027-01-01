@@ -1,0 +1,45 @@
+# A finished home whose VM this system's own engine runs, its host process run under the systemctl fake as the user's
+# manager runs it
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+env O3S_HOST=
+home --engine $ENGINE o3s
+env FILES=$WORK/.local/state/o3s/homes/o3s/o3s
+exec o3s init
+cd $FILES
+
+# A VM that boots the release's image leaves the home up to date and stages nothing
+exec o3s update image --yes
+stdout '^Up to date$'
+! stdout '^vm '
+
+# update image shows a new image of the release, stages it beside the one the VM boots, and names the restart
+cp $WORK/empty $WORK/new-image
+exec o3s update image --yes
+stdout '^vm +new image, at the VM''s next start$'
+stdout '^The VM o3s boots its new image at its next start'
+stdout 'o3s cage stop and o3s cage start$'
+grep '^stage o3s$' $WORK/vm.log
+
+# An image that failed to come up on the VM before stays out, with a warning, and the VM keeps its image
+cp $WORK/empty $WORK/new-image
+cp $WORK/empty $WORK/image-rejected
+exec o3s update image --yes
+stderr 'failed to come up on the VM before'
+stderr 'until a later release ships another'
+stdout '^Up to date$'
+exists $WORK/new-image
+rm $WORK/image-rejected $WORK/new-image
+
+# A start whose new image fails to come up runs the earlier image, warns with the console's path, and carries on
+exec o3s cage stop
+cp $WORK/rolled-back $WORK/vm-rolls-back
+exec o3s cage start
+stderr 'the new image failed to come up'
+stderr 'its console in .+'
+stdout '^The cage runs in the VM o3s$'
+
+-- empty --
+-- rolled-back --
+the new image failed to come up
+-- run-units --
+-- vm-cage-up --
