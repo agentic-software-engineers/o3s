@@ -38,7 +38,6 @@ import (
 var knownBreaks = map[string]string{
 	"add a feature: no next step":                 "a feature add with the registry out of reach names no command to run next",
 	"add a project over SSH: devcontainer log":    "a project add shows the devcontainer CLI's own log",
-	"add a project over SSH: no next step":        "a clone the forge or the firewall turns down names no command to run next",
 	"add a store: no next step":                   "a store add with the registry out of reach names no command to run next",
 	"close a host: no next step":                  "closing a host the firewall lacks names no command to run next",
 	"menu feature / Discover [] / no: no footer":  "the Discover tab runs past a short terminal, its footer out of sight",

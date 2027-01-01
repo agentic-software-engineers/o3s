@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -29,7 +30,7 @@ func cmdPolicy(ts *testscript.TestScript, neg bool, args []string) {
 	work := ts.Getenv("WORK")
 	state := homeState(work, homes.Default)
 	ts.Check(os.MkdirAll(state, 0o700))
-	live := service.NewLive(service.Files{Config: filepath.Join(work, config.File), Secrets: filepath.Join(work, "secrets.env")}, slog.New(slog.DiscardHandler))
+	live := service.NewLive(service.Files{Config: filepath.Join(work, config.File), Secrets: filepath.Join(work, "secrets.env"), Grants: filepath.Join(state, grants.File)}, slog.New(slog.DiscardHandler))
 	l, err := relay.Listen(filepath.Join(state, "control.sock"))
 	ts.Check(err)
 	ctx, stop := context.WithCancel(context.Background())

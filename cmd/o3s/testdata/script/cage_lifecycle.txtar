@@ -78,7 +78,7 @@ exec sh -c 'rm $WORK/cage-up $WORK/cage-runtime $WORK/cage-started $WORK/sysbox-
 
 # Without a terminal or --yes, rm names what goes and asks for --yes
 ! exec o3s cage rm
-stdout '^  - the stack''s containers$'
+stdout '^  - the stack''s containers, with the cage''s SSH host key$'
 stdout '^  = the home''s files and the projects volume stay$'
 stderr 'pass --yes'
 

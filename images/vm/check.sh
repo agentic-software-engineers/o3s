@@ -12,13 +12,14 @@
 #        seed that names an SSH key and the hostname, and vsock as its one link to the host.
 #        Waits for the ready line on the host's socket for the ready port, then checks that the
 #        boot ends with every unit up, sshd over vsock with the socket systemd binds it to, the
-#        links the guest lists, the data disk with the stores and the home on it, the container
-#        engine with Sysbox, the clock against the hypervisor's, the stack's images, o3s and
-#        Sysbox coming up after a start of its
-#        filesystem service times out. Prints each check's outcome and fails on any failed check.
+#        links the guest lists, the data disk with the stores and the home on it, the drivers
+#        every kernel reaches its disk by on each hypervisor, the container engine with Sysbox,
+#        the clock against the hypervisor's, the stack's images, o3s and Sysbox coming up after a
+#        start of its filesystem service times out. Prints each check's outcome and fails on any
+#        failed check.
 #
 # SEE ALSO
-#        build.sh, fetch.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
+#        build.sh, drivers.sh, fetch.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
 
 set -euo pipefail
 
@@ -209,6 +210,8 @@ check "chrony is synced to the PHC" chrony_phc
 for ref in "$@"; do
 	check "${ref} is present" guest docker image inspect --format '{{.Id}}' "${ref}"
 done
+check "every kernel reaches its disk on Hyper-V, Apple's virtualization and Cloud Hypervisor" \
+	guest 'sudo sh -s' < "$(dirname "$0")/drivers.sh"
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "o3s is on every command's path" guest o3s --version
 check "every command reads the system's trust store" guest 'test "${NODE_EXTRA_CA_CERTS}" = /etc/ssl/certs/ca-certificates.crt'

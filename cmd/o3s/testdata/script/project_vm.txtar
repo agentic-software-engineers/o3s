@@ -13,7 +13,7 @@ rm $WORK/vm.log
 exec o3s project add torvalds/linux
 stdout '^Added torvalds/linux$'
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- ssh-add -l$' $WORK/vm.log
-grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- git clone git@github\.com:torvalds/linux\.git /home/ubuntu/projects/github\.com/torvalds/linux$' $WORK/vm.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage exec -- env LC_ALL=C git clone git@github\.com:torvalds/linux\.git /home/ubuntu/projects/github\.com/torvalds/linux$' $WORK/vm.log
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
 grep '"path": "/home/ubuntu/projects/github.com/torvalds/linux"' $FILES/o3s.code-workspace
 
