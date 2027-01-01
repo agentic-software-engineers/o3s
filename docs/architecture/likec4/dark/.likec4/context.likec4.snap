@@ -39,7 +39,7 @@
       }
     ]
   },
-  "hash": "CjG0ltmYxscRTuAmR5xHxqFKQhXe8wdhHzSgeoLDqc4",
+  "hash": "UVrWTO3U2HZIFNFf1_NRwB-85VjSp2ga-EDUAivXh8w",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -157,7 +157,7 @@
       "height": 224,
       "labelBBox": {
         "x": 326,
-        "y": -464,
+        "y": -447,
         "width": 208,
         "height": 47
       }
@@ -193,7 +193,7 @@
       "height": 112,
       "labelBBox": {
         "x": 870,
-        "y": -743,
+        "y": -726,
         "width": 207,
         "height": 47
       }
@@ -282,7 +282,7 @@
       "id": "meftyc",
       "source": "editor",
       "target": "o3s",
-      "label": "attaches to, reaches a VM\nhome through",
+      "label": "reaches the cage through",
       "points": [
         [
           224,
@@ -302,18 +302,18 @@
         ]
       ],
       "labelBBox": {
-        "x": 271,
-        "y": 264,
-        "width": 162,
-        "height": 48
+        "x": 272,
+        "y": 272,
+        "width": 160,
+        "height": 32
       },
       "parent": null,
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
+      "technology": "SSH ProxyCommand",
       "kind": "traffic",
-      "technology": "Dev Containers, SSH",
       "isCustomized": true,
       "controlPoints": null
     },

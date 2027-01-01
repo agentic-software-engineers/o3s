@@ -14,6 +14,7 @@ systems:
         components:
           menu: {kind: module, name: menu, technology: Go, description: walks every command as a screen}
           driver: {kind: module, name: home driver, technology: Go, description: builds and starts the cage and runs a VM home's VM}
+          cagessh: {kind: module, name: cage ssh-proxy, technology: Go, description: "carries the editor's SSH to the cage's sshd, the entry a Remote-SSH window's machine adds running it through the host"}
       host:
         kind: daemon
         name: host process
@@ -23,7 +24,7 @@ systems:
           relay: {kind: module, name: relay, technology: Go, description: takes the cage's connections over the home's transport}
           proxy: {kind: module, name: proxy, technology: Go, description: lets allowed hosts through and adds their secrets}
           dns: {kind: module, name: DNS, technology: Go, description: answers allowed names and refuses the rest}
-          sshproxy: {kind: module, name: ssh-proxy, technology: Go, description: carries the editor's SSH into a VM home}
+          sshproxy: {kind: module, name: ssh-proxy, technology: Go, description: carries SSH into a VM home's VM}
       forward:
         kind: daemon
         name: o3s-forward
@@ -44,6 +45,7 @@ systems:
           docker: {kind: engine, name: inner Docker, technology: Docker Engine, description: runs the containers and clusters agents start}
           features: {kind: package, name: features, technology: Dev Container Features, description: the agents and tools the home installs}
           nri: {kind: module, name: o3s-nri, technology: NRI, description: hands every container inside the cage's CA bundle}
+          cagesshd: {kind: daemon, name: sshd, technology: OpenSSH, description: "serves the editor over its standard streams, with the host key pinned and agent forwarding refused"}
   editor: {kind: app, name: VS Code, external: true, description: opens the home's projects inside the cage}
   internet: {kind: service, name: allowed hosts, external: true, description: "registries, model APIs and Git hosts the home allows"}
 
@@ -53,8 +55,9 @@ relationships:
   - {from: menu, to: driver, description: asks for a change, technology: Go, tags: [control]}
   - {from: driver, to: cage, description: builds and starts, technology: Docker Compose, tags: [control]}
   - {from: driver, to: relay, description: starts the host process of, technology: process, tags: [control]}
-  - {from: editor, to: cage, description: attaches to, technology: Dev Containers, tags: [traffic]}
-  - {from: editor, to: sshproxy, description: reaches a VM home through, technology: SSH, tags: [traffic]}
+  - {from: editor, to: cagessh, description: reaches the cage through, technology: SSH ProxyCommand, tags: [traffic]}
+  - {from: cagessh, to: cagesshd, description: hands the editor's SSH to, technology: docker exec, tags: [traffic]}
+  - {from: cagessh, to: sshproxy, description: runs the o3s in a VM home's VM through, technology: SSH, tags: [traffic]}
   - {from: features, to: bridge, description: sends web traffic and names through, technology: "HTTP proxy, DNS", tags: [traffic]}
   - {from: docker, to: bridge, description: redirects its containers' connections and names to, technology: iptables, tags: [traffic]}
   - {from: docker, to: nri, description: runs for every container, technology: NRI, tags: [control]}
@@ -103,7 +106,7 @@ deployments:
             description: an own kernel with no network card, reached over vsock alone
             instances: [capture, forward]
             infrastructure:
-              sshd: {kind: daemon, name: sshd, technology: OpenSSH, description: listens on vsock for the editor}
+              sshd: {kind: daemon, name: sshd, technology: OpenSSH, description: listens on vsock for the o3s on the host}
             nodes:
               engine:
                 kind: engine
@@ -115,5 +118,5 @@ deployments:
       net: {kind: network, name: internet, technology: TCP/IP, description: what lies past the host, instances: [internet]}
     relationships:
       - {from: cli, to: vm, description: runs, technology: hypervisor, tags: [control]}
-      - {from: host, to: sshd, description: carries the editor's SSH to, technology: vsock, tags: [traffic]}
+      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: vsock, tags: [traffic]}
       - {from: engine, to: capture, description: sends its builds' and containers' flows and names through, technology: "REDIRECT, TPROXY", tags: [traffic]}
