@@ -15,7 +15,8 @@ import (
 
 // The attestation in testdata is a release's own: the build provenance of a VM image that a release workflow signed at
 // the release's tag, as GitHub's attestation store handed it out, beside Sigstore's public-good trusted root of the
-// time, so the checks run without a network.
+// time, so the checks run without a network. Its signer is the one that release used, so these tests hold check to
+// whatever signer it is given; which signers a VM image needs, vm's tests hold.
 const (
 	// subject is the SHA-256 digest of the image the attestation names.
 	subject = "211209cb3a2301ec73026f90704b7ae0d33653d4ead073aae008261bfb56f492"
