@@ -77,7 +77,7 @@ type Machine struct {
 	// Staged is the checksum of the base image of a root disk staged to take the booted one's place at the next start.
 	Staged string
 	// StagedAt is when the staged root disk was made, the zero time where none waits.
-	StagedAt time.Time
+	StagedAt time.Time `json:",omitzero"`
 	// Fallback is the checksum of the base image of the root disk a trial of a new image keeps to fall back on.
 	Fallback string
 	// Rejected is the checksum of the last base image that failed to come up on the VM, which the VM takes no more.
