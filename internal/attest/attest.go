@@ -135,7 +135,7 @@ func attestations(ctx context.Context, repo, digest string) ([]*bundle.Bundle, e
 	switch {
 	case res.StatusCode == http.StatusNotFound:
 		return nil, nil
-	case res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusTooManyRequests:
+	case res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusForbidden && res.Header.Get("X-RateLimit-Remaining") == "0":
 		return nil, fmt.Errorf("GitHub's API limits requests without a login, try again within the hour (%s)", res.Status)
 	case res.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("GitHub's API answers %s", res.Status)
