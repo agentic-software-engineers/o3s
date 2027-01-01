@@ -353,6 +353,11 @@ jobs:
           oras pull --output "${RUNNER_TEMP}/night-image" "${IMAGE}"
           (cd "${RUNNER_TEMP}/night-image" && shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256)
           echo "O3S_UPDATE_IMAGE=${RUNNER_TEMP}/night-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
+          # Take the revision homes of the release boot now, which the swap from the release's own homes starts on
+          oras pull --output "${RUNNER_TEMP}/current-image" \
+            "ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TO}-amd64"
+          (cd "${RUNNER_TEMP}/current-image" && shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256)
+          echo "O3S_UPDATE_BASE=${RUNNER_TEMP}/current-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
 
       # update the filled home, require the test's own pass in its output, so a run that tests nothing fails, and show
       # what it compared on the run's page
@@ -367,7 +372,25 @@ jobs:
         run: |
           go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/update.log"
           grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
+          # Require the test to have booted the image the run staged, where it staged one
+          if [ -n "${O3S_UPDATE_IMAGE:-}" ]; then
+            grep -q ": booted image $(shasum -a 256 "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/update.log"
+          fi
           sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
+
+      # swap the caller's revision into a filled home of the release itself, which boots the revision homes take now,
+      # the step every home of the release takes, and require the test's pass and the image it booted
+      - if: inputs.image != '' && matrix.home == 'vm'
+        name: Swap the new image into a filled home of the release
+        shell: bash
+        env:
+          BUILDX_BAKE_ENTITLEMENTS_FS: 0
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
+          TEST: TestANewImageKeepsAVMHome
+        run: |
+          go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/swap.log"
+          grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/swap.log"
+          grep -q ": booted image $(shasum -a 256 "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/swap.log"
 
       # show the end of a failing test's output on the run's page, as one annotation
       - name: Name the failure

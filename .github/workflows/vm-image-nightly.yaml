@@ -5,14 +5,45 @@ on:
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:
+  # read the security pocket the way the night does, on a pull request that changes how it reads it
+  pull_request:
+    paths:
+      - .github/workflows/vm-image-nightly.yaml
+      - images/vm/security.sh
+      - internal/vm/versions.env
 
 permissions: {}
 
+# run one night at a time, so a night started by hand and a scheduled one never plan the same revision
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('vm-image-nightly-{0}', github.ref) || 'vm-image-nightly' }}
+  cancel-in-progress: false
+
 jobs:
+  security:
+    # read the security pocket for each architecture at the pinned snapshot, and require a list that holds a package
+    # every release's pocket carries, so the night's gate reads the archive the way it will
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # read the reader and its pins
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the security pocket
+        run: |
+          for arch in amd64 arm64; do
+            images/vm/security.sh "${arch}" > "${RUNNER_TEMP}/security-${arch}.txt"
+            grep -q $'^openssl\t' "${RUNNER_TEMP}/security-${arch}.txt"
+            echo "${arch}: $(wc -l < "${RUNNER_TEMP}/security-${arch}.txt") versions" >> "${GITHUB_STEP_SUMMARY}"
+          done
+
   plan:
     # name the latest stable release, the night's archive snapshot and the revision a published build takes, and end
     # the night cleanly where the release publishes no revisions yet
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read # read the latest release and its pins
@@ -166,7 +197,7 @@ jobs:
 
   nightly:
     # report a red night as an issue and close it after a green one, once every other job is done
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     needs: [plan, image, smoke, current]
     permissions:
       actions: read
