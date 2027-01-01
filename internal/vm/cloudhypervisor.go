@@ -127,7 +127,9 @@ func (CloudHypervisor) NewImage(ctx context.Context, name string) (bool, error) 
 // Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
 // next start, and reports whether a new image waits.
 func (CloudHypervisor) Stage(ctx context.Context, name string) (bool, error) {
-	return stage(ctx, name, diskFile, dataFile, baseImage, cloneDisk)
+	return stage(ctx, name, diskFile, dataFile, func(ctx context.Context) (string, Base, error) {
+		return baseImage(ctx, currentImage)
+	}, cloneDisk)
 }
 
 // boot starts a created VM's hypervisor and waits until the guest says it is up.

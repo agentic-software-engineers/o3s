@@ -10,8 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/agentic-software-engineers/o3s/internal/fetch"
 )
 
 // unrecorded names the image of a VM made before its folder recorded its image.
@@ -34,28 +32,29 @@ func rootsIn(dir, file string) roots {
 	}
 }
 
-// stage makes a VM's root disk from the running release's base image, which base hands back with its checksum, beside
+// stage makes a VM's root disk from the running release's current base image, which base hands back in place, beside
 // the disk the VM boots under the engine's file name, with the machine's disk size, so the VM takes the new image at its
 // next start. It reports whether a new image waits.
-func stage(ctx context.Context, name, file, data string, base func(context.Context) (string, string, error), write func(base, path string, size int64) error) (bool, error) {
+func stage(ctx context.Context, name, file, data string, base func(context.Context) (string, Base, error), write func(base, path string, size int64) error) (bool, error) {
 	dir := vmDir(name)
 	// Turn away a VM yet to be created
 	if _, err := os.Stat(filepath.Join(dir, machineFile)); errors.Is(err, fs.ErrNotExist) {
 		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
-	image, sum, err := base(ctx)
+	image, b, err := base(ctx)
 	// Hand back a base image out of reach
 	if err != nil {
 		return false, err
 	}
-	return stageRoot(dir, rootsIn(dir, file), filepath.Join(dir, data), sum, func(path string, size int64) error {
+	return stageRoot(dir, rootsIn(dir, file), filepath.Join(dir, data), b, func(path string, size int64) error {
 		return write(image, path, size)
 	})
 }
 
-// newImage reports whether the running release ships a VM, whose root disk is the file named, a base image other than the
-// one it boots or has staged, which a stage then readies for the VM's next start. An image that failed to come up on the
-// VM before hands back ErrRejected.
+// newImage reports whether the running release's current base image is, for a VM whose root disk is the file named, one
+// other than the image it boots or has staged, which a stage then readies for the VM's next start. An image that failed
+// to come up on the VM before hands back ErrRejected, and an earlier revision than the VM's hands back
+// ErrEarlierRevision.
 func newImage(ctx context.Context, name, file string) (bool, error) {
 	dir := vmDir(name)
 	m, err := machineOf(dir, rootsIn(dir, file))
@@ -67,17 +66,12 @@ func newImage(ctx context.Context, name, file string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	url, err := imageURL()
-	// Hand back an image that stays unnamed
+	s, err := currentImage(ctx)
+	// Hand back an image out of reach
 	if err != nil {
 		return false, err
 	}
-	sum, err := fetch.Checksum(ctx, url+".sha256")
-	// Hand back an image whose checksum is out of reach
-	if err != nil {
-		return false, err
-	}
-	return wants(m, sum)
+	return wants(m, s.base)
 }
 
 // machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.
@@ -85,35 +79,43 @@ func machineOf(dir string, r roots) (Machine, error) {
 	m, err := readMachine(dir)
 	// Read a staged image whose disk is gone as unstaged
 	if err == nil && !exists(r.staged) {
-		m.Staged = ""
+		m.Staged = Base{}
 	}
 	return m, err
 }
 
-// wants reports whether a VM takes a base image, known by its checksum, as a new image: one other than the image it
-// boots or has staged, and turned away with ErrRejected where it failed to come up on the VM before.
-func wants(m Machine, sum string) (bool, error) {
+// wants reports whether a VM takes a base image as a new image: one whose checksum differs from the image it boots or
+// has staged. It turns away an image that failed to come up on the VM before with ErrRejected, and an earlier revision
+// of the release than the one the VM boots or has staged with ErrEarlierRevision.
+func wants(m Machine, b Base) (bool, error) {
+	switch {
 	// Turn away an image that failed to come up on the VM
-	if sum == m.Rejected {
+	case b.Sum == m.Rejected.Sum:
 		return false, ErrRejected
+	// Leave a VM that boots the image or has it staged as it is
+	case b.Sum == m.Image.Sum || b.Sum == m.Staged.Sum:
+		return false, nil
+	// Turn away an earlier revision of the release
+	case b.before(m.Image) || b.before(m.Staged):
+		return false, ErrEarlierRevision
 	}
-	return sum != m.Image && sum != m.Staged, nil
+	return true, nil
 }
 
-// stageRoot makes a VM's root disk from a base image, known by the base's checksum, beside the disk the VM boots, so the
+// stageRoot makes a VM's root disk from a base image beside the disk the VM boots, so the
 // VM takes the new image at its next start. It reports whether a new image waits, and leaves a VM that boots the image
 // already, or has it staged, as it is. A VM without a data disk keeps its image, and one the image failed to come up on
 // turns it away.
-func stageRoot(dir string, r roots, data, sum string, write func(path string, size int64) error) (bool, error) {
+func stageRoot(dir string, r roots, data string, b Base, write func(path string, size int64) error) (bool, error) {
 	m, err := machineOf(dir, r)
 	// Hand back a machine that fails to read
 	if err != nil {
 		return false, err
 	}
-	want, err := wants(m, sum)
+	want, err := wants(m, b)
 	// Leave a VM that boots the image or has it staged as it is, and hand back an image it turns away
 	if err != nil || !want {
-		return err == nil && sum == m.Staged, err
+		return err == nil && b.Sum == m.Staged.Sum, err
 	}
 	// Refuse a VM whose root disk holds the home's data
 	if !exists(data) {
@@ -123,7 +125,7 @@ func stageRoot(dir string, r roots, data, sum string, write func(path string, si
 	if err := write(r.staged, m.Disk); err != nil {
 		return false, err
 	}
-	m.Staged = sum
+	m.Staged = b
 	return true, writeMachine(dir, m)
 }
 
@@ -172,7 +174,7 @@ func swap(dir string, r roots) error {
 	if err := os.Rename(r.staged, r.boot); err != nil {
 		return err
 	}
-	m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, ""
+	m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, Base{}
 	return writeMachine(dir, m)
 }
 
@@ -183,7 +185,7 @@ func keep(dir string, r roots) error {
 	if err != nil {
 		return err
 	}
-	m.Fallback = ""
+	m.Fallback = Base{}
 	// Hand back a machine that fails to keep
 	if err := writeMachine(dir, m); err != nil {
 		return err
@@ -208,7 +210,7 @@ func revert(ctx context.Context, dir string, r roots, failed error, start, stop 
 	if err != nil {
 		return errors.Join(failed, err)
 	}
-	m.Rejected, m.Image, m.Fallback = m.Image, unrecord(m.Fallback), ""
+	m.Rejected, m.Image, m.Fallback = m.Image, unrecord(m.Fallback), Base{}
 	// Hand back a machine that fails to keep
 	if err := writeMachine(dir, m); err != nil {
 		return errors.Join(failed, err)
@@ -231,16 +233,16 @@ func settle(dir string, r roots) error {
 	case fallback && sameFile(r.boot, r.fallback):
 		return os.Remove(r.fallback)
 	// Record a swap cut off once the staged disk moved
-	case fallback && !staged && m.Staged != "":
-		m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, ""
+	case fallback && !staged && m.Staged.Sum != "":
+		m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, Base{}
 	// Drop a fallback whose record is gone, a keep cut off once recorded
-	case fallback && m.Fallback == "":
+	case fallback && m.Fallback.Sum == "":
 		return os.Remove(r.fallback)
 	// Record a revert cut off once the fallback moved back
-	case !fallback && m.Fallback != "":
-		m.Rejected, m.Image, m.Fallback = m.Image, unrecord(m.Fallback), ""
+	case !fallback && m.Fallback.Sum != "":
+		m.Rejected, m.Image, m.Fallback = m.Image, unrecord(m.Fallback), Base{}
 	// Drop a staged disk without its record, a stage cut off before it recorded the disk's image
-	case staged && m.Staged == "":
+	case staged && m.Staged.Sum == "":
 		return os.Remove(r.staged)
 	default:
 		return nil
@@ -248,20 +250,20 @@ func settle(dir string, r roots) error {
 	return writeMachine(dir, m)
 }
 
-// recorded names an image for the record, a VM's unrecorded image by a name of its own.
-func recorded(image string) string {
+// recorded names an image for the record, a VM's unrecorded image by a checksum of its own.
+func recorded(image Base) Base {
 	// Name an image the VM's folder has yet to record
-	if image == "" {
-		return unrecorded
+	if image.Sum == "" {
+		return Base{Sum: unrecorded}
 	}
 	return image
 }
 
-// unrecord reads an image from the record, the name of an unrecorded image as empty.
-func unrecord(image string) string {
-	// Read the name of an unrecorded image as empty
-	if image == unrecorded {
-		return ""
+// unrecord reads an image from the record, an unrecorded image as empty.
+func unrecord(image Base) Base {
+	// Read an unrecorded image as empty
+	if image.Sum == unrecorded {
+		return Base{}
 	}
 	return image
 }

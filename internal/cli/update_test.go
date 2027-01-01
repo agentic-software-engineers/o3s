@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -11,6 +13,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/need"
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/update"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -101,5 +105,51 @@ func TestAHomeWhoseVMAMachineKeepsTakesNoImage(t *testing.T) {
 	// Require no image and no failure
 	if swap || err != nil {
 		t.Errorf("newVMImage() = %v, %v, want no image and no failure", swap, err)
+	}
+}
+
+// offering is a driver whose every home's VM runs here, and whose image for the VM is the answer it holds.
+type offering struct {
+	vm.Driver
+	err error
+}
+
+// Needs names nothing missing, so the VM runs here.
+func (offering) Needs() []need.Need { return nil }
+
+// NewImage hands back the answer the driver holds.
+func (o offering) NewImage(context.Context, string) (bool, error) { return false, o.err }
+
+// A VM that the image failed on, that boots a later revision, or whose release the registry holds no image of yet takes
+// no image and says why, while the rest of the update goes on.
+func TestAVMThatTakesNoImageSaysWhy(t *testing.T) {
+	tests := []error{vm.ErrRejected, vm.ErrEarlierRevision, fmt.Errorf("%s %w", release.VMImage, registry.ErrUnpublished)}
+	// Offer each answer in turn
+	for _, answer := range tests {
+		t.Run(answer.Error(), func(t *testing.T) {
+			t.Setenv("XDG_STATE_HOME", t.TempDir())
+			t.Chdir(t.TempDir())
+			before, kept := Drivers[homes.Browser]
+			Drivers[homes.Browser] = offering{err: answer}
+			t.Cleanup(func() {
+				delete(Drivers, homes.Browser)
+				// Give the driver that stood before back its place
+				if kept {
+					Drivers[homes.Browser] = before
+				}
+			})
+			// Stop when the home stays unrecorded
+			if err := homes.Save(homes.VMHome(homes.Default, homes.Browser)); err != nil {
+				t.Fatalf("Setup: Save() = %v", err)
+			}
+			var errOut strings.Builder
+
+			_, swap, err := newVMImage(t.Context(), &errOut, targets{image: true})
+
+			// Require no image, no failure, and the reason
+			if swap || err != nil || !strings.Contains(errOut.String(), answer.Error()) {
+				t.Errorf("newVMImage() = %v, %v, warns %q, want no image, no failure and %q", swap, err, errOut.String(), answer)
+			}
+		})
 	}
 }

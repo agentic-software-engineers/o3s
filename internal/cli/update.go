@@ -260,12 +260,19 @@ func newVMImage(ctx context.Context, errOut io.Writer, t targets) (machine, bool
 		return m, false, err
 	}
 	swap, err := m.d.NewImage(ctx, m.name)
-	// Take no image for a VM yet to be made, which its creation makes from the release's image, or one the image failed on
+	// Take no image for a VM yet to be made, which its creation makes from the release's image, one the image failed on, one
+	// that boots a later revision, or one whose release the registry holds no image of yet
 	switch {
 	case errors.Is(err, vm.ErrAbsent):
 		return m, false, nil
 	case errors.Is(err, vm.ErrRejected):
 		warn(errOut, "%v, until a later release ships another", err)
+		return m, false, nil
+	case errors.Is(err, vm.ErrEarlierRevision):
+		warn(errOut, "%v", err)
+		return m, false, nil
+	case errors.Is(err, registry.ErrUnpublished):
+		warn(errOut, "%v, so the VM keeps its image", err)
 		return m, false, nil
 	}
 	return m, swap, err
