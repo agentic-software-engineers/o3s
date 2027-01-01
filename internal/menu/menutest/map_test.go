@@ -130,3 +130,22 @@ func TestAPathTakesTheRowOfItsTab(t *testing.T) {
 		t.Errorf("Replay(a binding's row) = %v, %v, want the row of %s", a, err, fixture.Subdomain)
 	}
 }
+
+// The index leads with the most direct way to a screen: of two ways that pick the same rows, the one of fewer answers
+// goes first, so a screen the home view opens itself opens there and not through another group's key.
+func TestTheIndexLeadsWithTheMostDirectWay(t *testing.T) {
+	direct := menu.Answers{{Key: "do", Values: []string{"Secrets", "<held-secret>"}}}
+	detour := menu.Answers{{Key: "do", Values: []string{"Secrets", "+keys"}}, {Key: "view", Values: []string{"Secrets", "<held-secret>"}}}
+	screen := "credential/Secrets/<held-secret>"
+	states := map[string]map[string]Node{
+		"detour": {screen: {Path: detour}},
+		"direct": {screen: {Path: direct}},
+	}
+
+	got := Index(states)[screen]
+
+	// Require the way of fewer answers first
+	if len(got) != 2 || len(got[0].Path) != len(direct) {
+		t.Errorf("Index() = %v, want %v first", got, direct)
+	}
+}
