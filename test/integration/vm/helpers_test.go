@@ -38,6 +38,9 @@ func anO3s(t *testing.T) string {
 	return path
 }
 
+// systemMark is a file the test leaves on the VM's system disk, which a swap of the system image drops.
+const systemMark = "/etc/o3s-system-mark"
+
 // reportShare is the share of the time left to go test's deadline a VM test keeps, past its steps' deadline, to report
 // the step that stalled and run its cleanups, the VM's deletion among them.
 const reportShare = 10

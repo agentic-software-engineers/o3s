@@ -38,9 +38,6 @@ const (
 	homeFolder = "/home/ubuntu/o3s"
 )
 
-// systemMark is a file the test leaves on the VM's system disk, which a swap of the system image drops.
-const systemMark = "/etc/o3s-system-mark"
-
 // imagesTagged lists when each of the stack's images was loaded into the engine's store, which a load sets anew.
 const imagesTagged = "xargs docker image inspect --format '{{.Metadata.LastTagTime}}' < /usr/lib/o3s/images.ref"
 
