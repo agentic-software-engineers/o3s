@@ -27,10 +27,10 @@ func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 func TestFlowCageEndsTheStartAtBootOnItsSteps(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(inGroup(t, m, "cage"), keys(down, down, down, enter, "e")...)
+	m, _ = drive(inGroup(t, m, "cage"), keys(down, down, down, down, enter, "e")...)
 
 	// Require the trail at the action, the start done and Esc alone, the output left out
-	requireLines(t, m, "home / cage / Start at boot", "  Start at boot   ✓ done", "esc back")
+	requireLines(t, m, "home / cage / Cage / Start at boot", "  Start at boot   ✓ done", "esc back")
 	lacksLine(t, m, "ran autostart")
 	// Require the start at boot asked for its steps
 	if want := [][]string{{"autostart", "enable", menu.StepsFlag}}; !slices.EqualFunc(want, *ran, slices.Equal) {

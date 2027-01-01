@@ -281,7 +281,7 @@ func TestAppHandsTheTerminalToTheShell(t *testing.T) {
 	m = chosen(t, inGroup(t, m, "cage"), "shell")
 
 	// Require the shell handed the terminal, and the cage's view again once it ends
-	if len(*handed) != 1 || !strings.HasSuffix((*handed)[0], "cage shell") || m.state != asking || m.q.Key != "action" {
+	if len(*handed) != 1 || !strings.HasSuffix((*handed)[0], "cage shell") || m.state != asking || m.q.Key != "view" {
 		t.Errorf("handed %v, state %v on %q, want cage shell and the cage's view", *handed, m.state, m.q.Key)
 	}
 }
