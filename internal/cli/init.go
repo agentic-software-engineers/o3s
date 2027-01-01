@@ -28,7 +28,7 @@ import (
 // newInit builds the command that makes a home, and prepares the host for it on every start.
 func newInit() *cobra.Command {
 	var skipVM, skipAppArmor, guest, yes, atBoot, named bool
-	var name string
+	var name, folder string
 	c := &cobra.Command{
 		Use:   "init",
 		Short: "Make an o3s home, or prepare the host for one",
@@ -50,7 +50,7 @@ func newInit() *cobra.Command {
 				}
 			}
 			r, isNew, err := initTarget(name)
-			asks := isNew && !guest && !skipVM && !yes && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout())
+			asks := isNew && !guest && !skipVM && !yes && folder == "" && isInteractive(cmd.InOrStdin(), cmd.OutOrStdout())
 			// Hand back a home that stays unknown, and one among several that no terminal names
 			if err != nil && (!asks || !errors.Is(err, errSeveralHomes)) {
 				return err
@@ -83,9 +83,23 @@ func newInit() *cobra.Command {
 				return stage(cmd, r)
 			}
 			s := steps{out: cmd.OutOrStdout(), named: named}
-			// Hand back a home that fails to appear
-			if err := makeHome(cmd, r, isNew && skipVM, skipAppArmor, s); err != nil {
+			var from *restore
+			// Read the saved home the new one comes from, and have the user agree to it before anything is written
+			if folder != "" {
+				from, err = readRestore(cmd, r, isNew, folder, yes)
+				// Hand back a folder that fails to read, and leave a home the user declines unmade
+				if err != nil || from == nil {
+					return err
+				}
+			}
+			// Hand back a home that fails to appear, its saved projects named for later
+			if err := makeHome(cmd, r, isNew && skipVM, skipAppArmor, from, s); err != nil {
+				from.later(cmd, r)
 				return err
+			}
+			// Bring the saved projects back into the new home's cage
+			if from != nil {
+				from.projects(cmd, r)
 			}
 			// Leave the home's start to the user where the start at boot stays unasked
 			if !atBoot {
@@ -99,6 +113,7 @@ func newInit() *cobra.Command {
 	c.Flags().BoolVar(&skipAppArmor, "dangerously-skip-apparmor", false, "run the cage without AppArmor, for a home without its VM on a host that lacks it")
 	c.Flags().StringVar(&name, "name", "", "name a home of its own, apart from the default home o3s")
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "take the recommended answers, the home's VM among them, without asking")
+	c.Flags().StringVar(&folder, "from", "", "make the home o3s save kept in this folder, its projects cloned again")
 	c.Flags().BoolVar(&atBoot, "start-at-boot", false, "start the home at boot, before anyone logs in")
 	c.Flags().BoolVar(&guest, "guest", false, "make the home inside the VM it runs in")
 	c.Flags().BoolVar(&named, strings.TrimPrefix(menu.StepsFlag, "--"), false, "name each step on a line of its own as it starts")
@@ -109,12 +124,12 @@ func newInit() *cobra.Command {
 
 // makeHome makes a home whose VM a driver runs, its files kept on this machine, and a home whose files live on this
 // machine otherwise.
-func makeHome(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, s steps) error {
+func makeHome(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, from *restore, s steps) error {
 	// Make the home whose VM a driver runs, its files kept on this machine
 	if r.Driven() {
-		return initDriven(cmd, r, s)
+		return initDriven(cmd, r, from, s)
 	}
-	return initHere(cmd, r, process, skipAppArmor, s)
+	return initHere(cmd, r, process, skipAppArmor, from, s)
 }
 
 // steps names each step of init on a line of its own as it starts it, where the caller asks for them.
@@ -174,7 +189,7 @@ func initTarget(name string) (homes.Record, bool, error) {
 
 // initHere makes a home whose files live on this machine, where its folder lacks them, and prepares the host for it.
 // A new home outside its VM records that choice, which every later start reads.
-func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, s steps) error {
+func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, from *restore, s steps) error {
 	secretsFile, err := secrets.Path()
 	// Hand back a secrets file whose place stays unknown
 	if err != nil {
@@ -194,7 +209,7 @@ func initHere(cmd *cobra.Command, r homes.Record, process, skipAppArmor bool, s 
 	if err := os.MkdirAll(r.Path, 0o755); err != nil { //nolint:gosec // the cage's user reads the home through its mount
 		return err
 	}
-	fresh, err := writeHome(cmd, r)
+	fresh, err := writeHome(cmd, r, from)
 	// Hand back a folder that fails to become a home
 	if err != nil {
 		return err
@@ -230,7 +245,7 @@ var machineSteps = []string{"make the VM", "start the host process", "ready the 
 // this machine runs the VM, writes the home's files and what this machine owns for it, and runs the steps of the VM,
 // or names each of them where the driver leaves the VM to the home's own machine. A step that fails names its cause,
 // and running init again goes on where it stopped.
-func initDriven(cmd *cobra.Command, r homes.Record, s steps) error {
+func initDriven(cmd *cobra.Command, r homes.Record, from *restore, s steps) error {
 	m, err := managed(r)
 	// Hand back an engine whose driver this system lacks
 	if err != nil {
@@ -246,7 +261,7 @@ func initDriven(cmd *cobra.Command, r homes.Record, s steps) error {
 	if err := os.MkdirAll(r.Path, 0o700); err != nil {
 		return err
 	}
-	fresh, err := writeHome(cmd, r)
+	fresh, err := writeHome(cmd, r, from)
 	// Hand back a folder that fails to become a home
 	if err != nil {
 		return err
@@ -316,8 +331,8 @@ func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool, s steps) e
 }
 
 // writeHome writes a new home into a folder that lacks one, and the files a home needs where it lacks them, naming
-// each, and reports whether the home is new.
-func writeHome(cmd *cobra.Command, r homes.Record) (bool, error) {
+// each, puts what a saved home holds into a new one, and reports whether the home is new.
+func writeHome(cmd *cobra.Command, r homes.Record, from *restore) (bool, error) {
 	out := cmd.OutOrStdout()
 	fresh := !home.Exists(r.Path)
 	// Write a new home into a folder that lacks one
@@ -339,7 +354,11 @@ func writeHome(cmd *cobra.Command, r homes.Record) (bool, error) {
 	for _, path := range seeded {
 		fmt.Fprintf(out, "Wrote %s\n", path)
 	}
-	return fresh, nil
+	// Leave a home that comes from no saved one as it is
+	if from == nil {
+		return fresh, nil
+	}
+	return fresh, from.apply(cmd, r)
 }
 
 // pointOn points a new home at what comes next, and a home whose stack differs from this binary at update.

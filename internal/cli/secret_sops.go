@@ -78,27 +78,29 @@ func pickKey(c config.Config, dir, name string) (agekey.Key, error) {
 
 // readValue reads a secret's value: hidden at a terminal, and from stdin otherwise.
 func readValue(cmd *cobra.Command, name string) (string, error) {
+	value, err := readHidden(cmd, "Value for "+name)
+	// Turn away an empty value
+	if err == nil && value == "" {
+		return "", fmt.Errorf("%w: the value for %s is empty", ErrUsage, name)
+	}
+	return value, err
+}
+
+// readHidden reads a text that stays off the screen: it asks at a terminal with the input hidden, and reads stdin whole
+// otherwise.
+func readHidden(cmd *cobra.Command, ask string) (string, error) {
 	in := cmd.InOrStdin()
 	var raw []byte
 	var err error
 	// Ask at a terminal with the input hidden, and read a pipe whole
 	if f, ok := in.(*os.File); ok && isTerminal(in) {
-		fmt.Fprintf(cmd.ErrOrStderr(), "Value for %s: ", name)
+		fmt.Fprint(cmd.ErrOrStderr(), ask+": ")
 		raw, err = term.ReadPassword(f.Fd())
 		fmt.Fprintln(cmd.ErrOrStderr())
 	} else {
 		raw, err = io.ReadAll(in)
 	}
-	// Hand back input that fails to read
-	if err != nil {
-		return "", err
-	}
-	value := strings.TrimSpace(strings.ReplaceAll(string(raw), "\r\n", "\n"))
-	// Turn away an empty value
-	if value == "" {
-		return "", fmt.Errorf("%w: the value for %s is empty", ErrUsage, name)
-	}
-	return value, nil
+	return strings.TrimSpace(strings.ReplaceAll(string(raw), "\r\n", "\n")), err
 }
 
 // addSOPS encrypts a secret's value with the pinned SOPS on the host into a file of the cage's projects, writing back

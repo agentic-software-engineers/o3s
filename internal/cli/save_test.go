@@ -14,6 +14,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
 	"github.com/agentic-software-engineers/o3s/internal/project"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
@@ -157,8 +158,8 @@ func TestSaveTurnsAwayAFolderInTheHome(t *testing.T) {
 	}
 }
 
-// aSOPS puts a stand-in for the pinned SOPS release in o3s's data folder, which names the recipient it encrypts to
-// in place of the document.
+// aSOPS puts a stand-in for the pinned SOPS release in o3s's data folder, which names the recipient it encrypts to on
+// a line above the document, and hands the document back to the key file that holds its private half.
 func aSOPS(t *testing.T) {
 	t.Helper()
 	dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "o3s", "sops", sops.Version())
@@ -166,10 +167,26 @@ func aSOPS(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil { //nolint:gosec // the test makes the folder in its own data folder
 		t.Fatalf("Setup: %v", err)
 	}
-	script := "#!/bin/sh\ncat >/dev/null\nwhile [ \"$1\" != --age ]; do shift; done\necho \"sealed to $2\"\n"
+	script := "#!/bin/sh\nshift 2\nif [ \"$1\" = decrypt ]; then grep -q AGE-SECRET-KEY-PQ-1 \"$SOPS_AGE_KEY_FILE\" && tail -n +2; exit; fi\n" +
+		"while [ \"$1\" != --age ]; do shift; done\necho \"sealed to $2\"\ncat\n"
 	// Stop when the stand-in stays unwritten
 	if err := os.WriteFile(filepath.Join(dir, sops.Asset(sops.Version(), runtime.GOOS, runtime.GOARCH)), []byte(script), 0o755); err != nil { //nolint:gosec // the test runs the stand-in
 		t.Fatalf("Setup: %v", err)
+	}
+}
+
+// aSecret stores a secret on a machine of the test's own and binds it to a host of the home.
+func aSecret(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("O3S_SECRETS_DIR", dir)
+	// Stop when the secret stays unwritten
+	if err := os.WriteFile(filepath.Join(dir, secrets.File), []byte(fixture.Secret+"="+fixture.TokenValue+"\n"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the secret stays unbound
+	if status, errOut := run(t, "firewall", "add", fixture.Host, "--secret", fixture.Secret); status != 0 {
+		t.Fatalf("Setup: o3s firewall add = %d, %s", status, errOut)
 	}
 }
 
@@ -190,16 +207,7 @@ func save(t *testing.T, args ...string) string {
 func TestSaveShowsTheKeyOnce(t *testing.T) {
 	aHomeWithProjects(t)
 	aSOPS(t)
-	secretsFile := filepath.Join(t.TempDir(), "secrets.env")
-	t.Setenv("O3S_SECRETS_DIR", filepath.Dir(secretsFile))
-	// Stop when the secret stays unwritten
-	if err := os.WriteFile(secretsFile, []byte(fixture.Secret+"="+fixture.TokenValue+"\n"), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	// Stop when the secret stays unbound
-	if status, errOut := run(t, "firewall", "add", fixture.Host, "--secret", fixture.Secret); status != 0 {
-		t.Fatalf("Setup: o3s firewall add = %d, %s", status, errOut)
-	}
+	aSecret(t)
 	folder := filepath.Join(t.TempDir(), fixture.HomeName)
 	const private = "AGE-SECRET-KEY-PQ-1"
 
@@ -221,8 +229,8 @@ func TestSaveShowsTheKeyOnce(t *testing.T) {
 	if strings.Count(third, private) != 1 || err != nil || string(sealedThird) == string(sealedFirst) {
 		t.Errorf("the save with --new-key printed\n%s\n%v, want another key", third, err)
 	}
-	// Look for the secret's value and the private half in every file of the folder
-	for _, name := range []string{config.File, portable.File, portable.SecretsFile} {
+	// Look for the secret's value and the private half in each file SOPS leaves alone
+	for _, name := range []string{config.File, portable.File} {
 		data, err := os.ReadFile(filepath.Join(folder, name))
 		// Report a file that holds either
 		if err != nil || strings.Contains(string(data), fixture.TokenValue) || strings.Contains(string(data), private) {

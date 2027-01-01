@@ -40,10 +40,42 @@ func ReadOwn(dir string) (Own, error) {
 	return own, nil
 }
 
+// Put puts the part that belongs to the home into the dev container config of the home in a folder, each key in the
+// place of the one the config holds.
+func (o Own) Put(dir string) error {
+	path := filepath.Join(dir, stackDir, configFile)
+	have, err := os.ReadFile(path)
+	// Hand back a config that fails to read
+	if err != nil {
+		return err
+	}
+	own, err := json.MarshalIndent(o, "", "    ")
+	// Hand back a part that fails to encode
+	if err != nil {
+		return err
+	}
+	merged, err := withHomeKeys(have, own)
+	// Hand back a config that fails to merge
+	if err != nil {
+		return err
+	}
+	return writeFile(path, merged)
+}
+
 // EnvNames lists the variables the home sets in its config, sorted.
 func (o Own) EnvNames() []string {
-	var env map[string]json.RawMessage
-	// Read an env of another form, which the dev container CLI turns away, as one without variables
-	_ = json.Unmarshal(o.ContainerEnv, &env)
-	return slices.Sorted(maps.Keys(env))
+	return names(o.ContainerEnv)
+}
+
+// FeatureNames lists the features the home installs, sorted.
+func (o Own) FeatureNames() []string {
+	return names(o.Features)
+}
+
+// names lists the members of an object, sorted. It reads a value of another form, which the dev container CLI turns
+// away, as an object without members.
+func names(object json.RawMessage) []string {
+	var members map[string]json.RawMessage
+	_ = json.Unmarshal(object, &members)
+	return slices.Sorted(maps.Keys(members))
 }
