@@ -68,7 +68,7 @@ echo "$*" >> "$WORK/devcontainer.log"
 case "$*" in
   up*--log-format\ json*) [ -f "$WORK/up-fails" ] && { printf '{"type":"raw","level":3,"timestamp":0,"text":"%s"}\n' "$(cat "$WORK/up-fails")" >&2; echo '{"outcome":"error"}'; exit 1; }
     echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
-  exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2 ;;
+  exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2; [ -f "$WORK/no-key" ] && { echo "The agent has no identities."; exit 1; } ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
   exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
   exec*" test -e /"*) [ -e "$WORK/cage${*##* }" ] || exit 1 ;;
