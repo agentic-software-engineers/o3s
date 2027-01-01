@@ -53,6 +53,7 @@ on:
       - internal/need/**
       - internal/oom/**
       - internal/paths/**
+      - internal/portable/**
       - internal/project/**
       - internal/proxy/**
       - internal/proxyname/**
