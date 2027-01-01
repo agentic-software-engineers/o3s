@@ -5,7 +5,9 @@
 #
 # DESCRIPTION
 #        Runs once as root in the chroot build.sh mounts the image in, from the payload it
-#        carries in beside this script, with no service started. Lays the image's own files
+#        carries in beside this script, with no service started. Brings the cloud image's
+#        packages up to the pinned snapshot of Ubuntu's archive, which every install of the
+#        build reads and the VM's own updates leave for the live one. Lays the image's own files
 #        over the system, creates the VM's user the way cloud-init creates it at a first boot,
 #        installs the pinned container engine and Sysbox, the clock daemon and the vsock
 #        tool, leaves snapd out, keeps the stack's images as one archive for a home's first
@@ -26,6 +28,13 @@ export DEBIAN_FRONTEND=noninteractive
 . "${payload}/versions.env"
 # The one download function, which retries a transient failure
 . "${payload}/fetch.sh"
+
+# Read Ubuntu's archive as the pinned snapshot for every install of this build, once a read of the live archive names
+# the snapshot service its index points at, and bring the cloud image's packages up to it
+apt-get update -q
+printf 'APT::Snapshot "%s";\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/apt.conf.d/50o3s-snapshot
+apt-get update -q
+apt-get full-upgrade -y -q
 
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
@@ -75,6 +84,9 @@ sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}
 # Let the boot reach its targets at once in a VM whose links never reach a network
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service
 systemctl enable fstrim.timer o3s-capture.service o3s-clock.service o3s-forward.service o3s-images.service o3s-job-forward.service o3s-ready.service sshd-vsock.socket systemd-networkd.service
+
+# Hand the VM's own updates back to the live archive
+rm /etc/apt/apt.conf.d/50o3s-snapshot
 
 # Empty the stores of this build, whose folders the data disk takes over
 rm -rf /var/lib/containerd /var/lib/docker /var/lib/sysbox
