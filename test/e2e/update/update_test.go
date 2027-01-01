@@ -69,18 +69,19 @@ var wanted = regexp.MustCompile(`^commit [0-9a-f]{40}\nchanges \?\? changed\nfil
 // The home in a VM, the default, keeps its projects, its feature's data, its settings and its secrets through an update
 // to the next release.
 func TestAnUpdateKeepsAVMHome(t *testing.T) {
-	anUpdateKeeps(t, "init", "--yes")
+	anUpdateKeeps(t, true, "init", "--yes")
 }
 
 // The home on this machine's own kernel keeps its projects, its feature's data, its settings and its secrets through an
 // update to the next release.
 func TestAnUpdateKeepsAProcessHome(t *testing.T) {
-	anUpdateKeeps(t, "init", "--yes", "--dangerously-skip-vm")
+	anUpdateKeeps(t, false, "init", "--yes", "--dangerously-skip-vm")
 }
 
 // anUpdateKeeps makes a home with the release it starts from, fills it, runs o3s update as that release's user does and
-// then the steps the release notes name, and requires o3s to be the next release and the home to hold what it held.
-func anUpdateKeeps(t *testing.T, initArgs ...string) {
+// then the steps the release notes name, and requires o3s to be the next release and the home to hold what it held. A
+// home in a VM also has to stage the next release's image.
+func anUpdateKeeps(t *testing.T, vm bool, initArgs ...string) {
 	t.Helper()
 	from, next := aBinary(t, fromSetting), os.Getenv(toSetting)
 	// Stop a run that names no release to update to, or the one the home starts from
@@ -110,6 +111,11 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	// Stop where o3s stayed at its release or moved to another one
 	if to.version != next {
 		t.Fatalf("o3s update left o3s at %s, want %s\n%s", to.version, next, updated)
+	}
+	// Require a home in a VM to stage the image of the next release, which the release's publish pushes to the registry
+	// before its smoke test runs this
+	if vm && !strings.Contains(updated, "new image, at the VM's next start") {
+		t.Errorf("o3s update printed\n%s\nwant the VM's new image staged for its next start", updated)
 	}
 	to.must(t, "", "cage", "start")
 	to.must(t, "", "cage", "rebuild")
