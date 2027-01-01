@@ -231,40 +231,52 @@ func hostPin(r homes.Record, hostKey string) (string, error) {
 }
 
 // printCageSSH prints, for the machine a session over SSH comes from, the two steps that let its VS Code reach the
-// home's running cage through this host, in the order they run: the SSH entry its config takes, and the one run that
-// lets the cage accept its key and pins the cage's host key. o3s writes nothing on that machine.
+// home's running cage through this host, as cageSSHSteps words them. o3s writes nothing on that machine.
 func printCageSSH(cmd *cobra.Command, host string, r homes.Record, workspace string) error {
 	self, err := selfPath()
 	// Hand back an o3s that fails to find itself
 	if err != nil {
 		return err
 	}
+	fmt.Fprint(cmd.OutOrStdout(), cageSSHSteps(host, self, r, workspace))
+	return nil
+}
+
+// cageSSHSteps words the two steps on the machine a session over SSH comes from, in the order they run: the SSH entry
+// its config takes, whose proxy runs the given o3s on the host with every % doubled, as ssh reads the line, and the one
+// run that lets the cage accept that machine's key and pins the cage's host key, in a POSIX shell and in Windows
+// PowerShell. Where a word needs quotes, one sentence says they follow a POSIX shell.
+func cageSSHSteps(host, self string, r homes.Record, workspace string) string {
 	alias, o3s := cageAlias(r), []string{self, "--home", r.Name, "cage"}
-	fmt.Fprintf(cmd.OutOrStdout(), `VS Code reaches the cage from the machine it runs on, through %[1]s, after two steps on that machine.
+	proxy := remoteCommand(append(o3s, "ssh-proxy")...)
+	authorize := remoteCommand(append(o3s, "ssh-authorize")...)
+	steps := fmt.Sprintf(`VS Code reaches the cage from the machine it runs on, through %[1]s, after two steps on that machine.
 
 1. Add this entry to ~/.ssh/config. It carries the connection through %[1]s into the cage, and keeps the SSH agent on that machine:
 
 Host %[2]s
-  ProxyCommand ssh -a -T -o ClearAllForwardings=yes %[3]s %[4]s
-  User %[5]s
+  ProxyCommand %[3]s
+  User %[4]s
   ForwardAgent no
   HostKeyAlias %[2]s
   StrictHostKeyChecking yes
 
 2. Once, let the cage accept that machine's key and pin the cage's host key:
 
-ssh %[3]s %[6]s < ~/.ssh/id_ed25519.pub >> ~/.ssh/known_hosts
+ssh %[5]s %[6]s < ~/.ssh/id_ed25519.pub >> ~/.ssh/known_hosts
 
 On Windows, in PowerShell:
 
-Get-Content ~/.ssh/id_ed25519.pub | ssh %[3]s %[6]s | Add-Content ~/.ssh/known_hosts
+Get-Content ~/.ssh/id_ed25519.pub | ssh %[5]s %[6]s | Add-Content ~/.ssh/known_hosts
 
 The same run with ssh-authorize --remove takes the key out of the cage again.
-
-Then open %[7]s, or connect to %[2]s with Remote-SSH: Connect to Host.
-`, host, alias, shellWord(host), remoteCommand(append(o3s, "ssh-proxy")...), cageUser,
-		remoteCommand(append(o3s, "ssh-authorize")...), ide.SSHURI(alias, workspace))
-	return nil
+`, host, alias, strings.ReplaceAll("ssh -a -T -o ClearAllForwardings=yes "+shellWord(host)+" "+proxy, "%", "%%"), cageUser,
+		shellWord(host), authorize)
+	// Say whose quoting the words follow where a word needs quotes
+	if shellWord(host) != host || strings.ContainsRune(proxy, '\'') {
+		steps += "\nThe quotes above follow a POSIX shell, and a Windows shell needs those words quoted its own way.\n"
+	}
+	return steps + fmt.Sprintf("\nThen open %s, or connect to %s with Remote-SSH: Connect to Host.\n", ide.SSHURI(alias, workspace), alias)
 }
 
 // plainWord matches a word a shell keeps as it is.
