@@ -27,7 +27,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: agentic-software-engineers/.github/.github/workflows/project.yaml@cb475a4ec10ffc8d8be0db291995413203124060 # fix/board-sync-dispatch
+    uses: agentic-software-engineers/.github/.github/workflows/project.yaml@80e929926b43ae1e2334851afdc3ea3bcc45f008 # fix/board-sync-dispatch
     with:
       client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
     secrets:
