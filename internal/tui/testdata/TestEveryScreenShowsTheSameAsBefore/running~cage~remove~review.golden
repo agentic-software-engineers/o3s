@@ -5,7 +5,7 @@ home / cage / Remove
 Remove the cage?
 o3s removes what goes and keeps what stays.
 
-  Goes     the stack's containers
+  Goes     the stack's containers, with the cage's SSH host key
   Stays    the home's files and the projects volume
 
 ❯ Remove   removes the cage
