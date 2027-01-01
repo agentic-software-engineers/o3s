@@ -120,12 +120,25 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # push the revision under a tag of its own, which a cleanup of untagged versions leaves alone, with its number
-      # beside it, and leave the tag homes follow to the release once the revision passes its smoke test
+      # beside it, and leave the tag homes follow to the release once the revision passes its smoke test; the tag is
+      # written once, so a rerun of this job passes only where the revision already holds this very image, and a
+      # different image takes the next revision
       - id: push
         name: Push the revision
         working-directory: ${{ runner.temp }}/image
         run: |
           ref="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}-r${REVISION}"
+          # Keep a revision that already exists, where it holds this image, and refuse to write over it otherwise
+          if oras resolve "${ref}" > /dev/null 2>&1; then
+            held=$(oras manifest fetch "${ref}" |
+              jq -r --arg f "o3s-vm-${ARCH}.raw.zst" '.layers[] | select(.annotations["org.opencontainers.image.title"] == $f) | .digest')
+            if [ "${held}" != "sha256:$(sha256sum "o3s-vm-${ARCH}.raw.zst" | cut -d' ' -f1)" ]; then
+              echo "::error::${ref} holds another image; build this one as revision $((REVISION + 1))"
+              exit 1
+            fi
+            echo "digest=$(oras resolve "${ref}")" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
           oras push --annotation "org.opencontainers.image.version=${TAG#v}" \
             --annotation "io.o3s.vm.revision=${REVISION}" \
             "${ref}" "o3s-vm-${ARCH}.raw.zst" "o3s-vm-${ARCH}.raw.zst.sha256" "o3s-vm-${ARCH}.packages.txt"

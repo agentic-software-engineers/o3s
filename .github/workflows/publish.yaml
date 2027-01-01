@@ -273,12 +273,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # point each architecture's tag at its revision 1
+      # point each architecture's tag at its revision 1, for every architecture the image job pushed
       - name: Make revision 1 current
         run: |
-          for arch in amd64 arm64; do
-            oras tag "ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${arch}-r1" "${TAG#v}-${arch}"
-          done
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm"
+          oras repo tags "${repo}" |
+            awk -v v="${TAG#v}-" 'index($0, v) == 1 && substr($0, length(v) + 1) ~ /^[a-z0-9]+-r1$/' |
+            while read -r tag; do
+              oras tag "${repo}:${tag}" "${tag%-r1}"
+            done
 
   promote:
     # make a stable release the latest once its smoke test passes, so the installers and o3s update offer it
