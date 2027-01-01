@@ -273,8 +273,9 @@ func initDriven(cmd *cobra.Command, r homes.Record, s steps) error {
 	return runVM(cmd, m, r, fresh, s)
 }
 
-// runVM runs the steps of init that need the machine the home's VM runs on: it makes and starts the VM, brings up the
-// host process, hands the VM the home's files, has the o3s there ready the stack, and marks the VM finished.
+// runVM runs the steps of init that need the machine the home's VM runs on: it makes and starts the VM at the size the
+// home sets, brings up the host process, hands the VM the home's files, has the o3s there ready the stack, and marks
+// the VM finished.
 func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool, s steps) error {
 	s.start(menu.StepVM)
 	// Hand back a VM whose finish stays recorded, so a VM made again reads as unfinished until its guest init ends
@@ -283,11 +284,7 @@ func runVM(cmd *cobra.Command, m machine, r homes.Record, fresh bool, s steps) e
 	}
 	ctx, out := cmd.Context(), cmd.OutOrStdout()
 	fmt.Fprintf(out, "Making the VM %s, its first start downloads its image and takes a few minutes\n", m.name)
-	// Hand back a VM that fails to appear
-	if err := m.make(ctx); err != nil {
-		return err
-	}
-	// Hand back a VM that stays down
+	// Hand back a VM that fails to appear or stays down
 	if err := m.boot(cmd); err != nil {
 		return err
 	}
@@ -594,7 +591,7 @@ func cageLimits(cmd *cobra.Command, dir string, machine size.Machine) (size.Limi
 	if err != nil {
 		return size.Limits{}, err
 	}
-	set, err := c.Resources.Settings()
+	set, err := c.CageSettings()
 	// Hand back resources in another shape
 	if err != nil {
 		return size.Limits{}, err
