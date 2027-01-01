@@ -19,4 +19,5 @@ stderr 'unknown project example/absent'
 
 -- want.log --
 up --workspace-folder $WORK/o3s --log-format json
+read-configuration --workspace-folder $WORK/o3s --include-merged-configuration --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id rm -rf /home/ubuntu/projects/github.com/example/scratch
