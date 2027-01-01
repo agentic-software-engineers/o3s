@@ -13,9 +13,14 @@ set -eu
 
 KEY=/etc/ssh/o3s/ssh_host_ed25519_key
 
+umask 077
 install -d -m 0700 "$(dirname "$KEY")"
 # Make the key where the folder lacks it, and keep the one it holds
 if [ ! -e "$KEY" ]; then
-  umask 077
   ssh-keygen -q -t ed25519 -N '' -C o3s-cage -f "$KEY"
+fi
+# Derive the public half from the key where a start ended before writing it, as the host reads that half
+if [ ! -s "$KEY.pub" ]; then
+  ssh-keygen -y -f "$KEY" > "$KEY.pub.new"
+  mv "$KEY.pub.new" "$KEY.pub"
 fi
