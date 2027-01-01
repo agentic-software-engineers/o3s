@@ -14,7 +14,7 @@ import (
 )
 
 // hostKey is the public half of the cage's SSH host key, which the host pins.
-const hostKey = "/etc/ssh/o3s/ssh_host_ed25519_key"
+const hostKey = "/etc/ssh/o3s/host/ssh_host_ed25519_key"
 
 // A cage holds its SSH host key in a folder root alone reads, and a recreated cage shows the same key, so the host's
 // pin on it holds.
@@ -29,7 +29,7 @@ func TestARecreatedCageShowsTheSameSSHHostKey(t *testing.T) {
 	if err != nil || !strings.HasPrefix(before, "ssh-ed25519 ") {
 		t.Fatalf("Setup: the cage's host key = %q, %v, want an ed25519 key", before, err)
 	}
-	modes, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "stat", "-c", "%a %U", "/etc/ssh/o3s", hostKey)
+	modes, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "stat", "-c", "%a %U", "/etc/ssh/o3s/host", hostKey)
 	// Require the folder and the key root's alone
 	if err != nil || strings.Join(strings.Fields(modes), " ") != "700 root 600 root" {
 		t.Errorf("the host key's folder and key = %q, %v, want both root's alone", modes, err)
