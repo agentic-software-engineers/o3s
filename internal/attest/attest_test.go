@@ -104,7 +104,7 @@ func TestCheckHoldsTheIssuerAndTheStatementType(t *testing.T) {
 	}
 }
 
-// aStore serves GitHub's attestation store with the answer given, and the trusted root in testdata or the failure
+// aStore serves GitHub's attestation store with the answer given, a refusal as one of the rate limit, and the trusted root in testdata or the failure
 // given, for the test alone.
 func aStore(t *testing.T, status int, body string, rootErr error) {
 	t.Helper()
@@ -114,6 +114,10 @@ func aStore(t *testing.T, status int, body string, rootErr error) {
 		if r.URL.Path != "/repos/"+signer.Repo+"/attestations/sha256:"+subject {
 			http.NotFound(w, r)
 			return
+		}
+		// Name a refusal as the rate limit's
+		if status == http.StatusForbidden {
+			w.Header().Set("X-RateLimit-Remaining", "0")
 		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
