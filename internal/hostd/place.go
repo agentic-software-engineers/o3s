@@ -10,6 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
 // maxSocketPath is the longest socket path every system the host may run takes: 104 bytes on macOS and the BSDs,
@@ -97,6 +98,9 @@ func (p Place) Audit() string { return filepath.Join(p.State, "audit.jsonl") }
 // Blocked is the record of the names the cage asked for and the firewall refused, which the menu and o3s firewall
 // read.
 func (p Place) Blocked() string { return filepath.Join(p.State, blocked.File) }
+
+// Scopes is the record of the scopes the forge named for each of the home's secrets, in the home's state folder.
+func (p Place) Scopes() string { return filepath.Join(p.State, tokenscopes.File) }
 
 // Crash is where the process's own output lands, which holds what it says before its log opens.
 func (p Place) Crash() string { return filepath.Join(p.State, "host.out") }

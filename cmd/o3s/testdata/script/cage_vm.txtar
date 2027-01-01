@@ -30,11 +30,14 @@ stdout '^inside$'
 exec o3s cage shell
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage shell$' $WORK/vm.log
 
-# cage ide opens the cage through the SSH entry o3s writes for the VM, with the VM's own key, which the user's config
-# includes
+# cage ide opens the cage over the SSH entry o3s writes for the cage, paired through the o3s the VM runs, beside the
+# entry for the VM with the VM's own key, which the user's config includes
 exec o3s cage ide
 stdout '^Opening the home o3s in the cage$'
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+o3s/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^--file-uri vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage ssh-pair$' $WORK/vm.log
+grep '^ssh-ed25519 ' $WORK/vm-paired
+grep '^  ProxyCommand ".+" --home o3s cage ssh-proxy$' $WORK/.local/state/o3s/ssh/o3s.cage.config
 grep '^Host o3s$' $WORK/.local/state/o3s/ssh/o3s.config
 grep '^  ProxyCommand ".+" ssh-proxy o3s$' $WORK/.local/state/o3s/ssh/o3s.config
 grep '^  IdentityFile ".+/\.local/share/o3s/vm/o3s/ssh/key"$' $WORK/.local/state/o3s/ssh/o3s.config

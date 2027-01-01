@@ -228,8 +228,26 @@ func (s scriptVM) Exec(ctx context.Context, name string, in io.Reader, out, errO
 		return s.guestInit(ctx, errOut)
 	case strings.HasPrefix(command, "cage exec -- "):
 		return s.guestCageFile(ctx, words[3:], in, out)
+	case command == "cage ssh-pair":
+		return guestPair(filepath.Join(s.work(), "vm-paired"), in, out)
 	}
 	return nil
+}
+
+// guestPair stands in for the guest's cage taking the login key: it keeps the key it reads in the given file and
+// answers with the cage's host key.
+func guestPair(file string, in io.Reader, out io.Writer) error {
+	key, err := io.ReadAll(in)
+	// Hand back a key that fails to arrive
+	if err != nil {
+		return err
+	}
+	// Hand back a key that stays unkept
+	if err := os.WriteFile(file, key, 0o600); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, fixture.PublicKey)
+	return err
 }
 
 // guestCageFile stands in for the files of the guest's cage below $WORK/vmcage: a look whether a file exists, a read

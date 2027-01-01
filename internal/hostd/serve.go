@@ -116,13 +116,19 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer wg.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile, Grants: p.Grants()}
+	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile, Grants: p.Grants(), Scopes: p.Scopes()}
 	live := service.NewLive(files, o.Log)
 	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version, Refused: refused.Note})
 	queue := approval.New(approval.Options{Answered: rec.Approval})
 	keys := Keys{Bound: live.Keys, Agents: sshagent.NewAgents(os.Getenv("SSH_AUTH_SOCK")), Windows: sshagent.NewWindows(nil)}
 	signer := sshagent.New(ctx, sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})
-	controls := Controls{Stop: stop, Approvals: queue, Keys: &keys, Access: func() access.Access { return live.Access(time.Now()) }}
+	controls := Controls{
+		Stop:      stop,
+		Approvals: queue,
+		Keys:      &keys,
+		Access:    func() access.Access { return live.Access(time.Now()) },
+		Refused:   refused.Since,
+	}
 	// List the secrets that hold a value beside the allowlist before the cage's sockets listen, and keep it current
 	list := listFilled(p.Home, secretsFile, key, o.Log)
 	wg.Go(func() { list.run(ctx) })
