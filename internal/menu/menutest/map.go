@@ -113,19 +113,24 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	return nil
 }
 
-// node is the node drawn for a screen so far, or a fresh one for the question.
+// node is the node drawn for a screen so far, or a fresh one for the question, opened by the most direct way the walk
+// has taken to it.
 func (m mapper) node(at string, q menu.Question, a menu.Answers, asked []menu.Question) Node {
-	// Go on with a node drawn before
-	if n, ok := m.nodes[at]; ok {
+	path, opens := m.path(a, asked, len(a)), ""
+	// Open a screen past typing at the question that takes it
+	if len(path) < len(a) {
+		opens = menu.Typing
+	}
+	n, ok := m.nodes[at]
+	// Go on with a node drawn before, opened by this way where it opens there itself or takes fewer answers
+	if ok {
+		// Take a way that opens at the screen itself over one that opens before typing, then the way of fewer answers
+		if (opens == "" && n.Opens == menu.Typing) || (opens == n.Opens && len(path) < len(n.Path)) {
+			n.Path, n.Opens = path, opens
+		}
 		return n
 	}
-	n := Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}}
-	n.Path, n.Opens = m.path(a, asked, len(a)), ""
-	// Open a screen past typing at the question that takes it
-	if len(n.Path) < len(a) {
-		n.Opens = menu.Typing
-	}
-	return n
+	return Node{Kind: kinds[q.Kind], Title: q.Role, Options: []Edge{}, Path: path, Opens: opens}
 }
 
 // path are the first answers up to the end given, cut before the first question that takes typing, with every row of
@@ -163,9 +168,14 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 	}
 	edge.Next = m.words.Dialog(a, asked) + "/done"
 	n, ok := m.nodes[edge.Next]
-	// Start the done screen, which opens at the dialog's last question
-	if !ok {
-		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: m.path(a, asked, len(a)-1), Opens: menu.Runs}
+	path := m.path(a, asked, len(a)-1)
+	// Start the done screen, which opens at the dialog's last question, or open it by this way where it takes fewer
+	// answers
+	switch {
+	case !ok:
+		n = Node{Kind: "command", Title: "Done", Options: []Edge{}, Path: path, Opens: menu.Runs}
+	case len(path) < len(n.Path):
+		n.Path = path
 	}
 	// Name every command the run takes, each once
 	for _, c := range plan {
@@ -406,7 +416,8 @@ type Entry struct {
 }
 
 // Index lists for every screen of the map each way that opens the menu there, those that pick more of the home's
-// rows first, so the home's own rows go before the dialogs that make new ones.
+// rows first, so the home's own rows go before the dialogs that make new ones, and of those the ways of fewer answers
+// first, so a screen opens through the view that shows it and not through another group's key.
 func Index(states map[string]map[string]Node) map[string][]Entry {
 	out := map[string][]Entry{}
 	// Take the screens of every home
@@ -423,7 +434,8 @@ func Index(states map[string]map[string]Node) map[string][]Entry {
 	// Order every screen's ways
 	for _, entries := range out {
 		slices.SortFunc(entries, func(a, b Entry) int {
-			return cmp.Or(cmp.Compare(rows(b.Path), rows(a.Path)), cmp.Compare(fmt.Sprint(a), fmt.Sprint(b)))
+			return cmp.Or(cmp.Compare(rows(b.Path), rows(a.Path)), cmp.Compare(len(a.Path), len(b.Path)),
+				cmp.Compare(fmt.Sprint(a), fmt.Sprint(b)))
 		})
 	}
 	return out
