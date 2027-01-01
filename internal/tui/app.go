@@ -43,7 +43,7 @@ type Config struct {
 	Pick func(home string)
 	// Start are the answers the menu opens with, such as the group whose view a command named.
 	Start menu.Answers
-	// Resume are the answers of a view the menu opens at with the main menu behind it, as the view a binary that
+	// Resume are the answers of a view the menu opens at with the home view behind it, as the view a binary that
 	// replaced itself was at.
 	Resume menu.Answers
 	// Reread tells the app the home changed beside it, which it reads anew at the view the user is on.
@@ -90,9 +90,9 @@ type model struct {
 	previewTop int
 	queue      []menu.Command
 	// stale marks a home that changed beside the menu while a dialog, a reading or a run was under way, which the app
-	// reads anew once it stands at a view or the main menu again.
+	// reads anew once it stands at a view or the home view again.
 	stale bool
-	// switched marks a dialog whose commands switched the menu to another home, which it goes on in from the main menu.
+	// switched marks a dialog whose commands switched the menu to another home, which it goes on in from the home view.
 	switched bool
 	// resume are the answers the next reading of the home opens at, such as the view a change came from.
 	resume menu.Answers
@@ -189,7 +189,7 @@ func (m model) awaitReread() tea.Cmd {
 	}
 }
 
-// reread reads the home anew where the user looks at the main menu or a group's view, and leaves a dialog under way
+// reread reads the home anew where the user looks at the home view or a group's view, and leaves a dialog under way
 // and a run to the next reading of the home, so a change beside the menu never takes the user's answers away.
 func (m model) reread() (tea.Model, tea.Cmd) {
 	// Mark the home for a reading once a run, a reading or a dialog under way is back at a view
@@ -371,7 +371,7 @@ func (m model) asked(msg askedMsg) (tea.Model, tea.Cmd) {
 		m.revisit = nil
 		return m, m.plan()
 	}
-	// Read a home that changed beside the menu once the dialog is back at a view or the main menu
+	// Read a home that changed beside the menu once the dialog is back at a view or the home view
 	if m.stale && len(m.answers) <= len(m.group()) {
 		m.stale, m.resume, m.carry = false, m.group(), m.place()
 		return m, m.reload()
@@ -486,7 +486,7 @@ func (m model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// follow takes the outcome of a key on the field: the next question, a step back, or leaving from the main menu.
+// follow takes the outcome of a key on the field: the next question, a step back, or leaving from the home view.
 func (m model) follow(r result, cmd tea.Cmd) (tea.Model, tea.Cmd) {
 	// Follow what the key did to the field
 	switch r.outcome {
@@ -616,7 +616,7 @@ func (m model) revisited(q menu.Question) (model, bool) {
 func (m model) runNext() (tea.Model, tea.Cmd) {
 	// Show every note and switch to every home picked before the next command
 	for len(m.queue) > 0 && len(m.queue[0].Args) == 0 && (m.queue[0].Note != "" || m.queue[0].Home != "") {
-		// Go on in the home picked, from its main menu
+		// Go on in the home picked, from its home view
 		if c := m.queue[0]; c.Home != "" {
 			m.switched, m.cfg.Start = true, nil
 			// Switch to it where the caller switches homes
@@ -723,10 +723,10 @@ func (m model) runAfter(c menu.Command) (tea.Model, tea.Cmd) {
 	return m.update(plannedMsg{c})
 }
 
-// path is the group the dialog runs in, as the menu opens at it, and empty at the main menu.
+// path is the group the dialog runs in, as the menu opens at it, and empty at the home view.
 func (m model) path() []string {
 	g := m.group()
-	// Name an empty path at the main menu
+	// Name an empty path at the home view
 	if len(g) == 0 || len(g[0].Values) == 0 {
 		return []string{}
 	}
@@ -734,11 +734,11 @@ func (m model) path() []string {
 }
 
 // group is the answers that open the view a change came from: the last view the dialog answered, else the group's
-// own view, which the answers the menu started with open where they name the same group, and empty at the main menu and
+// own view, which the answers the menu started with open where they name the same group, and empty at the home view and
 // for a change that switched to another home.
 func (m model) group() menu.Answers {
-	// Open the main menu where the dialog lacks a group or switched to another home
-	if m.switched || len(m.answers) == 0 || m.answers[0].Key != "do" {
+	// Open the home view where the dialog lacks a group, switched to another home, or began with a pick in its tabs
+	if m.switched || len(m.answers) == 0 || m.answers[0].Key != "do" || len(m.answers[0].Values) > 1 {
 		return nil
 	}
 	// Open the last view the dialog answered, past the group's own

@@ -18,7 +18,7 @@ import (
 func TestFlowFeatureOptionEditLandsOnItsRow(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(chosen(t, m, "feature"), keys(enter, enter, down, enter, "1", "a")...)
+	m, _ = drive(inGroup(t, m, "feature"), keys(enter, enter, down, enter, "1", "a")...)
 
 	// Require the options view again, on the mode
 	requireLines(t, m, "Changes apply on the next rebuild.", "❯ "+fixture.Choice+"      "+fixture.OtherChoiceValue+"   "+fixture.ChoiceValue, "    "+fixture.ChoiceAbout)
@@ -31,7 +31,7 @@ func TestFlowFeatureOptionEditLandsOnItsRow(t *testing.T) {
 // Moving a feature and dropping it where it was stays idle, Esc puts a moved one back.
 func TestFlowFeatureRowMovesBack(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(chosen(t, m, "feature"), keys("m", down)...)
+	m, _ = drive(inGroup(t, m, "feature"), keys("m", down)...)
 
 	// Require the row carried below the other
 	requireLines(t, m, "  "+fixture.OtherFeature+"     "+fixture.Major+"     "+fixture.Store+"   none", "↕ "+fixture.Feature+"      "+fixture.Major+"     "+fixture.Store+"   "+fixture.OtherHost)
@@ -77,8 +77,7 @@ func TestFlowFeatureDiscoverScrollsOnAShortTerminal(t *testing.T) {
 	for _, height := range []int{12, 14, 16} {
 		t.Run(strconv.Itoa(height), func(t *testing.T) {
 			m, _ := onHome(t, h, usualWidth, height)
-			m = chosen(t, m, "feature")
-			m = toTab(t, m, m.field.(view), "Discover")
+			m = onDiscover(t, m)
 
 			// Move down through every feature
 			for i := range longStoreFeatures {
@@ -101,8 +100,7 @@ func TestScreenDiscoverScrolls(t *testing.T) {
 	h := homeNamed(t, "running")
 	h.Lookup = longStore{}
 	m, _ := onHome(t, h, usualWidth, 14)
-	m = chosen(t, m, "feature")
-	m = toTab(t, m, m.field.(view), "Discover")
+	m = onDiscover(t, m)
 	var b strings.Builder
 	// keep writes the frame and requires it within the rules
 	keep := func(name string) {
@@ -164,10 +162,9 @@ func TestScreenListsKeepStatesWholeOnTheSmallestScreen(t *testing.T) {
 		fmt.Fprintf(&b, "──── %s\n%s\n\n", name, strings.TrimRight(strings.Join(lines, "\n"), "\n"))
 	}
 	discover, _ := onHome(t, h, 60, 16)
-	discover = chosen(t, discover, "feature")
-	discover = toTab(t, discover, discover.field.(view), "Discover")
+	discover = onDiscover(t, discover)
 	secret, _ := onHome(t, homeNamed(t, "running"), 60, 16)
-	secret, _ = drive(chosen(t, secret, "firewall"), keys(enter, fixture.NewHost, enter, "1", "1")...)
+	secret, _ = drive(toTab(t, secret, secret.field.(view), "Hosts"), keys(enter, fixture.NewHost, enter, "1", "1")...)
 
 	keep("discover", discover)
 	keep("secret", secret)

@@ -1,0 +1,24 @@
+
+~/o3s
+home / Activity / blocked / Allowed / example.net
+
+What do you want to do?
+  Ports       443
+  Closes      ! expired
+  Secret      VERIFIED_SIGNIN, in the header ! passthrough
+  Needed by   user
+
+❯ Change ports
+  Set an end time
+  Change secret
+  Remove
+  Back
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back

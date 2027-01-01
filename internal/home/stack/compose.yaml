@@ -55,6 +55,8 @@ services:
       - features:/home/ubuntu/features
       # Volume mount for project to work with across sessions
       - projects:/home/ubuntu/projects
+      # The cage's SSH host key, which the host pins, kept for a recreated cage and gone with the stack's containers
+      - sshd:/etc/ssh/o3s
       # Public proxy CA, folded into the trust store
       - ${O3S_PROXY_DIR}/ca.crt:/usr/local/share/ca-certificates/o3s-proxy-ca.crt:ro
       # The host's sockets for the cage, its one way out
@@ -152,6 +154,10 @@ services:
 volumes:
   features:
   projects:
+  # The cage's SSH host key, which goes with the stack's containers
+  sshd:
+    labels:
+      io.o3s.host-key: "true"
   # The tools each service hands over, which go with the stack's containers
   bridge:
     labels:

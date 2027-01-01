@@ -21,6 +21,9 @@ type inCage interface {
 	// pipe runs a command in the cage with its stdin from a reader, its stderr on stderr, and hands back its stdout and
 	// exit code.
 	pipe(cmd *cobra.Command, stdin io.Reader, args ...string) (string, int, error)
+	// told runs a command in the cage, its stderr on stderr, and hands back its stdout, what it told on stderr and its
+	// exit code, so the caller reads why it failed.
+	told(cmd *cobra.Command, args ...string) (string, string, int, error)
 	// land hands the home's files to where the cage runs.
 	land(ctx context.Context) error
 }
@@ -68,9 +71,23 @@ func (g guestCage) run(cmd *cobra.Command, args ...string) (string, int, error) 
 // pipe runs a command in the cage through the o3s the VM runs, with its stdin from a reader, its stderr on stderr, and
 // hands back its stdout and exit code.
 func (g guestCage) pipe(cmd *cobra.Command, stdin io.Reader, args ...string) (string, int, error) {
+	return g.exec(cmd, stdin, cmd.ErrOrStderr(), args...)
+}
+
+// told runs a command in the cage through the o3s the VM runs, its stderr on stderr, and hands back its stdout, what it
+// told on stderr and its exit code.
+func (g guestCage) told(cmd *cobra.Command, args ...string) (string, string, int, error) {
+	var errOut bytes.Buffer
+	out, code, err := g.exec(cmd, nil, io.MultiWriter(cmd.ErrOrStderr(), &errOut), args...)
+	return out, errOut.String(), code, err
+}
+
+// exec runs a command in the cage through the o3s the VM runs, with its stdin from a reader and its stderr on the
+// writer, and hands back its stdout and exit code.
+func (g guestCage) exec(cmd *cobra.Command, stdin io.Reader, errOut io.Writer, args ...string) (string, int, error) {
 	var out bytes.Buffer
 	line := g.m.guest(append([]string{"cage", "exec", "--"}, args...)...)
-	err := g.m.d.Exec(cmd.Context(), g.m.name, stdin, &out, cmd.ErrOrStderr(), line...)
+	err := g.m.d.Exec(cmd.Context(), g.m.name, stdin, &out, errOut, line...)
 	// Hand back the exit code of a command that ran and failed
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return out.String(), exit.ExitCode(), nil

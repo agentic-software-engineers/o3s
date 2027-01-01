@@ -1,16 +1,12 @@
 
 ~/o3s
-home / firewall
+home / Activity / blocked
 
 Which host?   Allowed    Secrets    Blocked
-The cage reaches only these hosts.
+Names the cage asked for and the firewall refused, last 30 days.
 
-  HOST              PORTS    CLOSES      SECRET                    NEEDED BY
-❯ + Allow a host…
-  example.com       22,443   for good    none                      user
-  api.example.com   443      in 1h       EXAMPLE_TOKEN ! waiting   user
-  example.net       443      ! expired   VERIFIED_SIGNIN           user
-  example.org       443      for good    EXAMPLE_SIGNIN            registry.exa…
+      NAME              ATTEMPTS   LAST SEEN
+❯ [ ] blocked.example   3          2h ago
 
 
 
@@ -21,4 +17,8 @@ The cage reaches only these hosts.
 
 
 
-↑/↓ move · ←/→ switch · p prune expired · enter select · esc back
+
+
+
+
+↑/↓ move · ←/→ switch · space toggle · enter select · esc back

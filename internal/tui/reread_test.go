@@ -19,24 +19,24 @@ func changing(t *testing.T) (model, *menu.Home) {
 	return m, &h
 }
 
-// A change beside the menu shows on the main menu once the caller tells the app, without a key pressed.
+// A change beside the menu shows on the home view once the caller tells the app, without a key pressed.
 func TestTheMainMenuShowsAChangeBesideIt(t *testing.T) {
 	m, h := changing(t)
 	h.OnMachine = true
 
 	m, _ = drive(m, rereadMsg{})
 
-	// Require the groups the changed home offers, its cage left to a machine home
-	if slices.Contains(screen(m), "  cage") || !slices.Contains(screen(m), "  firewall") {
-		t.Errorf("screen after the change:\n%s\nwant the groups without the cage", strings.Join(screen(m), "\n"))
+	shown := screen(m)
+	// Require the parts the changed home offers, its cage left to a machine home
+	if slices.ContainsFunc(shown, func(l string) bool { return strings.HasPrefix(l, "  The cage") }) || !slices.ContainsFunc(shown, func(l string) bool { return strings.Contains(l, "Hosts") }) {
+		t.Errorf("screen after the change:\n%s\nwant the parts without the cage", strings.Join(shown, "\n"))
 	}
 }
 
 // A change beside the menu leaves a dialog under way as it stands, so the user keeps every answer given.
 func TestADialogUnderWayKeepsItsAnswers(t *testing.T) {
 	m, h := changing(t)
-	m = answer(t, m, []string{"firewall"})
-	m = answer(t, m, []string{"Allowed", "+add"})
+	m, _ = drive(toTab(t, m, m.field.(view), "Hosts"), enter)
 	before := m.answers
 	h.Hosts = h.Hosts[:1]
 
@@ -51,8 +51,7 @@ func TestADialogUnderWayKeepsItsAnswers(t *testing.T) {
 // A change beside the menu during a dialog shows once the user steps back to the view.
 func TestAChangeDuringADialogShowsBackAtTheView(t *testing.T) {
 	m, h := changing(t)
-	m = answer(t, m, []string{"firewall"})
-	m = answer(t, m, []string{"Allowed", "+add"})
+	m, _ = drive(toTab(t, m, m.field.(view), "Hosts"), enter)
 	h.Hosts = h.Hosts[:1]
 	m, _ = drive(m, rereadMsg{})
 

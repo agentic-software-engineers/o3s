@@ -20,13 +20,27 @@ stderr '/home/ubuntu/projects/github.com/torvalds/linux is already in the worksp
 # project again
 exec o3s firewall add gitlab.com --port 22
 cp o3s.code-workspace $WORK/before
-cp $WORK/empty $WORK/no-agent
+cp $WORK/empty $WORK/no-key
 rm $WORK/devcontainer.log
 ! exec o3s project add gitlab.com/group/sub/app
 ! stdout 'Added'
 stderr 'no key in the cage''s SSH agent to clone group/sub/app, bind one and add the project again:$'
 stderr '^  o3s key add <name> --host gitlab\.com$'
 stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! grep 'git clone' $WORK/devcontainer.log
+cmp o3s.code-workspace $WORK/before
+rm $WORK/no-key
+
+# With the cage's SSH agent out of reach the workspace stays as it was, and the user is told to start the host process
+# that relays the agent and add the project again, the key left bound
+cp $WORK/empty $WORK/no-agent
+rm $WORK/devcontainer.log
+! exec o3s project add gitlab.com/group/sub/app
+! stdout 'Added'
+stderr 'the cage reaches no SSH agent to clone group/sub/app, as the host process that relays it is down, start it and add the project again:$'
+stderr '^  o3s host start$'
+stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! stderr 'o3s key add'
 ! grep 'git clone' $WORK/devcontainer.log
 cmp o3s.code-workspace $WORK/before
 rm $WORK/no-agent
@@ -38,16 +52,56 @@ grep 'git clone git@gitlab.com:group/sub/app.git /home/ubuntu/projects/gitlab.co
 
 # An HTTPS URL clones as given, over the port the allowlist opens for it
 exec o3s project add https://github.com/agentic-software-engineers/devcontainer-features
-grep 'exec --workspace-folder '$WORK'/o3s --container-id cage-id git clone https://github.com/agentic-software-engineers/devcontainer-features /home/ubuntu/projects/github.com/agentic-software-engineers/devcontainer-features$' $WORK/devcontainer.log
+grep 'exec --workspace-folder '$WORK'/o3s --container-id cage-id env LC_ALL=C git clone https://github.com/agentic-software-engineers/devcontainer-features /home/ubuntu/projects/github.com/agentic-software-engineers/devcontainer-features$' $WORK/devcontainer.log
 
-# A clone git turns down leaves the workspace as it was
+# A clone the forge turns the key away for leaves the workspace as it was, and names the key to add to the account
+# there, git's own reason shown
 exec o3s firewall add example.com --port 22
 cp o3s.code-workspace $WORK/before
-cp $WORK/empty $WORK/clone-fails
+cp $WORK/publickey $WORK/clone-fails
 ! exec o3s project add example.com/team/gone
-stderr 'fatal: repository not found'
+stderr '^git@example\.com: Permission denied \(publickey\)\.$'
+stderr '^error: example\.com turns the key away to clone team/gone, add its public key to your account there and add the project again:$'
+stderr '^  ssh-add -L$'
+stderr '^  o3s project add example\.com/team/gone$'
+cmp o3s.code-workspace $WORK/before
+
+# A clone of a repository the forge finds none of names the name and the access to check
+cp $WORK/not-found $WORK/clone-fails
+! exec o3s project add example.com/team/gone
+stderr '^ERROR: Repository not found\.$'
+stderr '^error: example\.com has no repository team/gone the key reads, check its name and your access there and add the project again:$'
+stderr '^  o3s project add example\.com/team/gone$'
+cmp o3s.code-workspace $WORK/before
+
+# A clone whose host stays out of reach, with the firewall letting it through, names the add to run again alone
+cp $WORK/unreachable $WORK/clone-fails
+! exec o3s project add example.com/team/gone
+stderr '^ssh: connect to host example\.com port 22: Connection timed out$'
+stderr '^error: example\.com stayed out of reach for the clone of team/gone, add the project again once it answers:$'
+stderr '^  o3s project add example\.com/team/gone$'
+! stderr 'o3s firewall add'
+cmp o3s.code-workspace $WORK/before
+
+# A clone git turns down for another reason names git's exit
+cp $WORK/other $WORK/clone-fails
+! exec o3s project add example.com/team/gone
+stderr '^fatal: early EOF$'
 stderr 'git clone git@example.com:team/gone.git exited with 128'
 cmp o3s.code-workspace $WORK/before
+
+# A clone the firewall turned other hosts away for while it ran, the way a forge's redirect reaches them, names each
+# host to allow, whatever the proxy told git
+exec o3s firewall add example.com --port 443
+refusing objects.example.com codeload.example.com
+cp $WORK/proxy-refused $WORK/clone-fails
+! exec o3s project add https://example.com/team/gone
+stderr '^fatal: unable to access ''https://example\.com/team/gone/'': CONNECT tunnel failed, response 403$'
+stderr '^error: the clone of team/gone reached hosts the firewall turned away, allow them and add the project again:$'
+stderr '^  o3s firewall add codeload\.example\.com --port 443\n  o3s firewall add objects\.example\.com --port 443$'
+stderr '^  o3s project add example\.com/team/gone$'
+cmp o3s.code-workspace $WORK/before
+rm $WORK/clone-fails
 
 # Something that names no repository is a usage error
 ! exec o3s project add linux
@@ -57,7 +111,7 @@ stderr 'Run ''o3s project add --help'' for usage.'
 -- want-clone.log --
 up --workspace-folder $WORK/o3s --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id ssh-add -l
-exec --workspace-folder $WORK/o3s --container-id cage-id git clone git@github.com:torvalds/linux.git /home/ubuntu/projects/github.com/torvalds/linux
+exec --workspace-folder $WORK/o3s --container-id cage-id env LC_ALL=C git clone git@github.com:torvalds/linux.git /home/ubuntu/projects/github.com/torvalds/linux
 -- want.code-workspace --
 {
 	"folders": [
@@ -72,3 +126,16 @@ exec --workspace-folder $WORK/o3s --container-id cage-id git clone git@github.co
 	]
 }
 -- empty --
+-- publickey --
+git@example.com: Permission denied (publickey).
+fatal: Could not read from remote repository.
+-- not-found --
+ERROR: Repository not found.
+fatal: Could not read from remote repository.
+-- unreachable --
+ssh: connect to host example.com port 22: Connection timed out
+fatal: Could not read from remote repository.
+-- other --
+fatal: early EOF
+-- proxy-refused --
+fatal: unable to access 'https://example.com/team/gone/': CONNECT tunnel failed, response 403

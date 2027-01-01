@@ -22,11 +22,13 @@ permissions:
 
 # stop a pull request's run once a newer push, label or its readiness for review supersedes it, since the newest run
 # reads the pull request's labels as they stand, and a push's run on main once a newer push lands, and give each merge
-# group, schedule and dispatch a group of its own per commit
+# group, schedule and dispatch a group of its own per commit, and keep a re-run apart, so a re-run of an older run never
+# stops the newest one, whose checks the pull request's required checks read
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
-    || (github.event_name == 'push' && github.ref) || github.sha }}
+    || (github.event_name == 'push' && github.ref) || github.sha }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -652,9 +654,15 @@ jobs:
           sudo modprobe vsock_loopback
           sudo chmod 666 /dev/vsock
 
+      # hand the runner user the hardware virtualization, which the test of a release's binary makes its home's VM on
+      - uses: $/.github/actions/kvm
+
       # run the unit tests and scenarios that need Go alone, with the race detector on, and in the short mode leave the
       # tests that compute far more than they share between goroutines to the step below
       - name: Run the tests
+        env:
+          # hold the test of a release's binary to this runner's hypervisor
+          O3S_REQUIRE_VM: 'true'
         run: go test -race -short="${SHORT}" -count=1 ./...
 
       # run every package this system builds whose tests read the short mode in full, free of the race detector
@@ -808,8 +816,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the logs of every failing test's home, which the suite gathers before it removes the stack
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the stack
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-process-${{ matrix.runner }}
@@ -862,7 +871,8 @@ jobs:
           npm ci --prefix .github/tools --ignore-scripts --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/.github/tools/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # let the runner reach itself over SSH, for the setups whose terminal is on the machine over SSH
+      # let the runner reach itself over SSH, for the setups whose terminal is on the machine over SSH, and know the
+      # forge's host key as GitHub publishes it in its meta API, as a user who connected once does
       - name: Start SSH to this machine
         run: |
           sudo apt-get install -y --no-install-recommends openssh-server
@@ -870,6 +880,7 @@ jobs:
           ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
           cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
           chmod 600 ~/.ssh/authorized_keys
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
 
       # use o3s on the job's setup, and the setup again where it fails, so a setup that passes on a later attempt
       # shows as flaky
@@ -979,8 +990,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-${{ matrix.runner }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
@@ -1039,8 +1051,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-hcs

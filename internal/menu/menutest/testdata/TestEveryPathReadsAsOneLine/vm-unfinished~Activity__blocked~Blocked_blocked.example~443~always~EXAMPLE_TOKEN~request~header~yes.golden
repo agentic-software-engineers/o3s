@@ -1,0 +1,1 @@
+Activity b blocked / Blocked [blocked.example] / 443 / For good / EXAMPLE_TOKEN / In the request / header / Allow → o3s firewall add blocked.example --port 443 --secret EXAMPLE_TOKEN --inject header --yes

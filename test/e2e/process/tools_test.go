@@ -30,7 +30,13 @@ func projectOf(t *testing.T, id string) string {
 // toolVolumes lists the tool volumes of a stack.
 func toolVolumes(t *testing.T, project string) []string {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "docker", "volume", "ls", "-q", "--filter", "label="+restart.ToolLabel, "--filter", "label=com.docker.compose.project="+project).Output()
+	return labelledVolumes(t, restart.ToolLabel, project)
+}
+
+// labelledVolumes lists the volumes of a stack that carry a label.
+func labelledVolumes(t *testing.T, label, project string) []string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "docker", "volume", "ls", "-q", "--filter", "label="+label, "--filter", "label=com.docker.compose.project="+project).Output()
 	// Stop when the engine fails to list the volumes
 	if err != nil {
 		t.Fatalf("list the tool volumes = %v", err)
@@ -93,7 +99,8 @@ func TestAStartHandsTheCageEachToolAsItsImageShipsIt(t *testing.T) {
 	}
 }
 
-// o3s cage rm takes the tool volumes along with the stack's containers, and keeps the projects.
+// o3s cage rm takes the tool volumes and the cage's SSH host key along with the stack's containers, and keeps the
+// projects.
 func TestCageRmTakesTheToolVolumesAlong(t *testing.T) {
 	raised, err := stacktest.DevcontainerUp(t)
 	// Stop when the stack fails to come up
@@ -105,12 +112,20 @@ func TestCageRmTakesTheToolVolumesAlong(t *testing.T) {
 	if got := toolVolumes(t, project); len(got) != len(toolFolders) {
 		t.Fatalf("Setup: tool volumes = %v, want one per tool", got)
 	}
+	// Stop when the stack lacks the volume of its host key
+	if got := labelledVolumes(t, restart.HostKeyLabel, project); len(got) != 1 {
+		t.Fatalf("Setup: host key volumes = %v, want one", got)
+	}
 
 	_, rmErr := stacktest.O3s(t, "cage", "rm", "--yes")
 
 	// Require the tool volumes gone
 	if got := toolVolumes(t, project); rmErr != nil || len(got) != 0 {
 		t.Errorf("o3s cage rm = %v, tool volumes after = %v, want none", rmErr, got)
+	}
+	// Require the host key gone
+	if got := labelledVolumes(t, restart.HostKeyLabel, project); len(got) != 0 {
+		t.Errorf("host key volumes after o3s cage rm = %v, want none", got)
 	}
 	// Require the projects kept
 	if err := exec.CommandContext(t.Context(), "docker", "volume", "inspect", project+"_projects").Run(); err != nil {

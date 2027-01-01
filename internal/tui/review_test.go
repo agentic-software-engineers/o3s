@@ -199,10 +199,10 @@ func TestReviewNamesItsKeys(t *testing.T) {
 	}
 }
 
-// reviewing allows the new host on the HTTPS port for good with no secret, from the main menu up to the review.
+// reviewing allows the new host on the HTTPS port for good with no secret, from the home view up to the review.
 func reviewing(t *testing.T, m model) model {
 	t.Helper()
-	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.NewHost, enter, "1", "1", "1")...)
+	m, _ = drive(inGroup(t, m, "firewall"), keys(enter, fixture.NewHost, enter, "1", "1", "1")...)
 	return m
 }
 
@@ -260,10 +260,10 @@ func TestFlowReviewTrailStopsAtTheActionAndTheName(t *testing.T) {
 	}
 }
 
-// changingPorts changes the first host's ports to the HTTPS port, from the main menu up to the review.
+// changingPorts changes the first host's ports to the HTTPS port, from the home view up to the review.
 func changingPorts(t *testing.T, m model) model {
 	t.Helper()
-	m, _ = drive(chosen(t, m, "firewall"), keys(down, enter, enter, "1")...)
+	m, _ = drive(inGroup(t, m, "firewall"), keys(down, enter, enter, "1")...)
 	return m
 }
 

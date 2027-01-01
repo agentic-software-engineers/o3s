@@ -6,9 +6,11 @@ on:
   # lint the commits the merge queue lands on main
   merge_group:
 
-# stop a pull request's run once a newer push supersedes it
+# stop a pull request's run once a newer push supersedes it, and keep a re-run apart, so it never stops a newer run
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -38,9 +40,11 @@ jobs:
           TO: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: .github/tools/node_modules/.bin/commitlint --config .github/tools/commitlint.json --verbose --from "${FROM}" --to "${TO}"
 
-      # lint the pull request's title, which a squash merge lands on main and release-please reads
+      # lint the pull request's title as a squash merge lands it on main, with the pull request's number after it, which
+      # release-please reads, so the title fails here where the merge queue would turn it out
       - name: Lint the title
         if: github.event_name == 'pull_request'
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "${TITLE}" | .github/tools/node_modules/.bin/commitlint --config .github/tools/commitlint.json --verbose
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: printf '%s (#%s)\n' "${TITLE}" "${NUMBER}" | .github/tools/node_modules/.bin/commitlint --config .github/tools/commitlint.json --verbose
