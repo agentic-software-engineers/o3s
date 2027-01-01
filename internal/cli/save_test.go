@@ -1,11 +1,16 @@
 package cli_test
 
 import (
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/creack/pty"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -190,16 +195,56 @@ func aSecret(t *testing.T) {
 	}
 }
 
-// save saves the home in a folder and hands back what the command printed.
+// save saves the home in a folder at a terminal and hands back what the command printed there.
 func save(t *testing.T, args ...string) string {
 	t.Helper()
-	var out, errOut strings.Builder
-	status := cli.Run(t.Context(), append([]string{"save"}, args...), cli.Streams{In: strings.NewReader(""), Out: &out, Err: &errOut})
+	// Leave a system without a pseudo-terminal to the others
+	if runtime.GOOS == "windows" {
+		t.Skip("the test's terminal is Unix's")
+	}
+	screen, terminal, err := pty.Open()
+	// Stop when the terminal fails to open
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	defer screen.Close()
+	printed := make(chan string)
+	go func() {
+		// Read until the terminal closes, which ends the read with an error on Linux
+		text, _ := io.ReadAll(screen)
+		printed <- string(text)
+	}()
+	var errOut strings.Builder
+	status := cli.Run(t.Context(), append([]string{"save"}, args...), cli.Streams{In: strings.NewReader(""), Out: terminal, Err: &errOut})
+	_ = terminal.Close()
+	out := <-printed
 	// Stop when the save fails
 	if status != 0 {
 		t.Fatalf("o3s save %v = %d, stderr:\n%s", args, status, errOut.String())
 	}
-	return out.String()
+	return out
+}
+
+// A save that would make a key away from a terminal is turned away before anything is written, and one that keeps its
+// key runs there.
+func TestSaveMakesAKeyAtATerminalAlone(t *testing.T) {
+	aHomeWithProjects(t)
+	aSOPS(t)
+	aSecret(t)
+	folder := filepath.Join(t.TempDir(), fixture.HomeName)
+
+	status, errOut := run(t, "save", folder)
+
+	_, err := os.Stat(folder)
+	// Require a usage error and no folder
+	if status != 2 || !strings.Contains(errOut, "at a terminal") || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("o3s save = %d, %q, with the folder %v, want it turned away", status, errOut, err)
+	}
+	save(t, folder)
+	// Require the next save to run without one
+	if status, errOut := run(t, "save", folder); status != 0 {
+		t.Errorf("o3s save with its key kept = %d, %q, want it saved", status, errOut)
+	}
 }
 
 // A home with a secret makes a key on its first save and shows it once; a later save encrypts to the same key, and

@@ -59,14 +59,15 @@ func TestReadSecretsTakesWhatTheSettingsName(t *testing.T) {
 	}
 	c := config.Config{
 		Hosts: []config.Host{
-			{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}, {Name: "VALUELESS"}}, NeededBy: config.NeededBy{Run: []string{"user"}}},
+			{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}, {Name: "VALUELESS"}, {Name: "SIGN_IN"}}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.OtherSecret, NeededBy: &config.NeededBy{Build: []string{"user"}}}}, NeededBy: config.NeededBy{Build: []string{"user"}}},
 		},
-		Jobs: []config.Job{{Plain: []string{fixture.PlainName}, Secrets: []config.JobSecret{{Name: fixture.NewSecret}}}},
-		Keys: []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}, {Name: "elsewhere", Kind: config.KeyAge}, {Name: fixture.Key, Kind: config.KeySSH}},
+		OAuth: []config.OAuth{{Name: "SIGN_IN"}},
+		Jobs:  []config.Job{{Plain: []string{fixture.PlainName}, Secrets: []config.JobSecret{{Name: fixture.NewSecret}}}},
+		Keys:  []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}, {Name: "elsewhere", Kind: config.KeyAge}, {Name: fixture.Key, Kind: config.KeySSH}},
 	}
 
-	got, err := portable.ReadSecrets(c, store, keys)
+	got, missing, err := portable.ReadSecrets(c, store, keys)
 
 	want := portable.Secrets{
 		Keys:    map[string]string{fixture.AgeKey: identity},
@@ -75,6 +76,10 @@ func TestReadSecretsTakesWhatTheSettingsName(t *testing.T) {
 	// Require what the settings name alone
 	if diff := cmp.Diff(want, got); err != nil || diff != "" {
 		t.Errorf("ReadSecrets() = %v (-want +got):\n%s", err, diff)
+	}
+	// Require the secret without a value and the key elsewhere named, and the sign-in left aside
+	if diff := cmp.Diff(portable.Missing{Secrets: []string{"VALUELESS"}, Keys: []string{"elsewhere"}}, missing); diff != "" {
+		t.Errorf("ReadSecrets() names as missing (-want +got):\n%s", diff)
 	}
 }
 

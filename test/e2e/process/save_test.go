@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
+	"github.com/agentic-software-engineers/o3s/internal/ptytest"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
@@ -74,15 +75,23 @@ func TestASavedHomesSecretsOpenWithTheKeyItShows(t *testing.T) {
 	}
 	folder := filepath.Join(t.TempDir(), fixture.HomeName)
 
-	out, err := stacktest.O3s(t, "save", folder, "--new-key")
-
-	// Stop when the save fails
+	// Stop when SOPS stays out of reach, which the save then finds in place
+	if _, err := sops.Ensure(t.Context()); err != nil {
+		t.Fatalf("Setup: Ensure() = %v", err)
+	}
+	shown, err := ptytest.Start(stacktest.Home(t), os.Environ(), 200, fixture.TerminalRows, "o3s", "save", folder, "--new-key")
+	// Stop when the save stays unstarted
 	if err != nil {
 		t.Fatalf("o3s save = %v", err)
 	}
+	t.Cleanup(shown.Stop)
+	// Stop when the save fails or hangs
+	if left, err := shown.Left(); !left || err != nil {
+		t.Fatalf("o3s save left %t, %v, with\n%s", left, err, shown.Screen())
+	}
 	key := filepath.Join(t.TempDir(), "key.txt")
 	// Stop when the output holds no key
-	if err := os.WriteFile(key, []byte(regexp.MustCompile(`AGE-SECRET-KEY-PQ-1\S+`).FindString(out)), 0o600); err != nil {
+	if err := os.WriteFile(key, []byte(regexp.MustCompile(`AGE-SECRET-KEY-PQ-1\S+`).FindString(shown.Screen())), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	doc, err := os.ReadFile(filepath.Join(folder, portable.SecretsFile))

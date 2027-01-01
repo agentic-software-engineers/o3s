@@ -44,18 +44,18 @@ func newSave() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			left, err := addProjects(cmd, r, &h)
-			// Hand back projects that stay unread
-			if err != nil {
-				return err
-			}
-			sec, err := homeSecrets(r)
+			sec, missing, err := homeSecrets(r)
 			// Hand back secrets that fail to read
 			if err != nil {
 				return err
 			}
-			key, err := saveKey(r.Name, sec, renew)
-			// Hand back a key that fails to read or come about
+			key, err := saveKey(cmd, r, sec, renew)
+			// Hand back a key that fails to read or come about, or one no terminal would show
+			if err != nil {
+				return err
+			}
+			left, err := addProjects(cmd, r, &h)
+			// Hand back projects that stay unread
 			if err != nil {
 				return err
 			}
@@ -74,6 +74,14 @@ func newSave() *cobra.Command {
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Saved the home %s in %s\n", r.Name, dir)
 			fmt.Fprintln(out, "Left on this machine: the sign-ins and the features' data")
+			// Name the secrets another machine has to be given
+			if len(missing.Secrets) > 0 {
+				fmt.Fprintf(out, "Left out, without a value on this machine: %s\n", strings.Join(missing.Secrets, ", "))
+			}
+			// Name the age keys another machine has to be given
+			if len(missing.Keys) > 0 {
+				fmt.Fprintf(out, "Left out, age keys this machine lacks: %s\n", strings.Join(missing.Keys, ", "))
+			}
 			// Name the variables the folder shows, before the user hands it on
 			if names := h.EnvNames(); len(names) > 0 {
 				fmt.Fprintf(out, "Saved in plain text: %s. Store a value that is a secret with o3s secret add\n", strings.Join(names, ", "))
@@ -86,47 +94,52 @@ func newSave() *cobra.Command {
 			if key.Identity == "" {
 				return nil
 			}
-			// Hand back a key whose public half stays unkept, so the next save makes another
-			if err := key.Keep(r.Name); err != nil {
+			// Show the private half before the public one is kept, so a save that fails here leaves the next one to make a
+			// key the user sees
+			if _, err := fmt.Fprintf(out, "The key that opens the secrets, shown this once. Keep it in your password manager:\n%s\n", key.Identity); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "The key that opens the secrets, shown this once. Keep it in your password manager:\n%s\n", key.Identity)
-			return nil
+			return key.Keep(r.Name)
 		},
 	}
 	c.Flags().BoolVar(&renew, "new-key", false, "encrypt the secrets to a new key, in place of one you lost")
 	return c
 }
 
-// homeSecrets reads the secrets and the age keys the home's settings name.
-func homeSecrets(r homes.Record) (portable.Secrets, error) {
+// homeSecrets reads the secrets and the age keys the home's settings name, and names those this machine lacks.
+func homeSecrets(r homes.Record) (portable.Secrets, portable.Missing, error) {
 	c, err := config.Load(r.Path)
 	// Hand back settings that fail to load
 	if err != nil {
-		return portable.Secrets{}, err
+		return portable.Secrets{}, portable.Missing{}, err
 	}
 	_, store, err := loadSecrets()
 	// Hand back a secrets file that fails to load
 	if err != nil {
-		return portable.Secrets{}, err
+		return portable.Secrets{}, portable.Missing{}, err
 	}
 	return portable.ReadSecrets(c, store, agekey.Dir(r.Name))
 }
 
 // saveKey hands back the key to save the secrets to: the one an earlier save made, a new one where there is none or the
-// user asks for it, and none for a home that keeps nothing secret.
-func saveKey(name string, sec portable.Secrets, renew bool) (portable.Key, error) {
+// user asks for it, and none for a home that keeps nothing secret. A new key shows at a terminal alone, which keeps it
+// out of a script's log.
+func saveKey(cmd *cobra.Command, r homes.Record, sec portable.Secrets, renew bool) (portable.Key, error) {
 	// Leave a home without secrets without a key
 	if sec.Empty() {
 		return portable.Key{}, nil
 	}
 	// Take the key an earlier save made
 	if !renew {
-		k, ok, err := portable.LoadKey(name)
+		k, ok, err := portable.LoadKey(r.Name)
 		// Hand back that key, or a file that fails to read
 		if ok || err != nil {
 			return k, err
 		}
+	}
+	// Turn away a save whose output no terminal shows
+	if !isTerminal(cmd.OutOrStdout()) {
+		return portable.Key{}, fmt.Errorf("%w: this save makes the key that opens the secrets and shows it once, so run it at a terminal: %s", ErrUsage, homeCommand(r, "save <folder>"))
 	}
 	return portable.NewKey()
 }
