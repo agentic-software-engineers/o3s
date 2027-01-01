@@ -49,7 +49,7 @@ const (
 // host it is up, runs commands over SSH on those sockets against the host key the host pinned before its first boot,
 // keeps the home's data on its data disk, follows the hypervisor's clock, reaches the listed host through the host's
 // proxy, which serves the VM while it runs since Hyper-V sockets bind to a running VM, stops, boots again at a new size
-// and goes with every file it had.
+// and a fresh system image, and goes with every file it had.
 func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
 	if os.Getenv("O3S_VM_IMAGE") == "" {
@@ -81,6 +81,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	mount, mountErr := guest(t, d, name, "sh", "-c", "findmnt -rn -o SOURCE,FSTYPE --target "+dataMount+" && readlink -f "+dataDevice)
 	_, writeErr := guest(t, d, name, "sh", "-c", "printf %s '"+fixture.Message+"' > "+dataMount+"/home/kept && sync")
 	clocks, tracking, clockErr := followedClock(t, d, name)
+	_, markErr := guest(t, d, name, "sudo", "sh", "-c", "printf %s '"+fixture.Message+"' > "+systemMark+" && sync")
 	// Let the host's service go before its VM, as a home's host process does
 	stopServing()
 	stopped := time.Now()
@@ -90,8 +91,12 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	grown := m
 	grown.CPUs++
 	resizeErr := d.Create(t.Context(), grown)
+	// Keep the machine without its image, as a VM made before images were recorded, so the run's one image counts as new
 	withData(t, grown, 2*fixture.VMData)
+	staged, stageErr := d.Stage(t.Context(), name)
 	t.Logf("start again to ready: %s", started(t, d).Round(time.Second))
+	marked, markedErr := guest(t, d, name, "sh", "-c", "test -e "+systemMark+" && echo present || echo absent")
+	swapped := recorded(t, name)
 	stopServingAgain := servingTheCage(t, d.Vsock(name))
 	again, _ := d.Status(t.Context(), name)
 	cpus, cpusErr := guest(t, d, name, "nproc")
@@ -132,6 +137,10 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	// Require the hypervisor's clock among the guest's clocks, followed by chrony as its reference
 	if clockErr != nil || !slices.Contains(strings.Fields(clocks), hypervisorClock) || !phcReference.MatchString(tracking) {
 		t.Errorf("clocks = %q, tracking = %v\n%s\nwant %s among the clocks and PHC0 as the reference", clocks, clockErr, tracking, hypervisorClock)
+	}
+	// Require the restart to boot a fresh system image, recorded with no fallback left, the data disk's file kept
+	if markErr != nil || stageErr != nil || !staged || markedErr != nil || strings.TrimSpace(marked) != "absent" || swapped.Image == "" || swapped.Fallback != "" {
+		t.Errorf("after a swap: mark %v, Stage() = %v, %v, mark %q, %v, image %q, fallback %q, want a staged image booted without the mark and recorded without a fallback", markErr, staged, stageErr, strings.TrimSpace(marked), markedErr, swapped.Image, swapped.Fallback)
 	}
 	// Require the processors and the data disk the VM was resized to after its restart
 	if diff := cmp.Diff([]string{strconv.Itoa(grown.CPUs), strconv.Itoa(2 * fixture.VMData)}, []string{strings.TrimSpace(cpus), strings.TrimSpace(size)}); resizeErr != nil || cpusErr != nil || sizeErr != nil || diff != "" {
