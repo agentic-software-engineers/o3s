@@ -1,0 +1,1 @@
+update / Update [image, tool] / Update → o3s update image registry.example.com/features/tool --yes

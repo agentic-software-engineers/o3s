@@ -12,7 +12,7 @@ func TestFlowUpdateWithoutTheCli(t *testing.T) {
 	m, _ = drive(chosen(t, m, "update"), space, enter)
 
 	// Require the cli left out of the review
-	requireLines(t, m, "Update 2 parts?", "  stack    1 file, 2 images")
+	requireLines(t, m, "Update 2 parts?", "  image    1 file, 2 images")
 	lacksLine(t, m, "  "+menu.CLI+" ")
 
 	m, quit := drive(m, typed("u")...)

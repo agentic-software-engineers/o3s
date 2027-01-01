@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/fetch"
 )
 
 // ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
@@ -58,6 +60,35 @@ func stage(ctx context.Context, name, file, data string, base func(context.Conte
 	return stageRoot(dir, rootsIn(dir, file), filepath.Join(dir, data), sum, func(path string, size int64) error {
 		return write(image, path, size)
 	})
+}
+
+// NewImage reports whether the running release ships a base image other than the one a VM boots or has staged, which
+// Stage then readies for the VM's next start. An image that failed to come up on the VM before hands back ErrRejected.
+func NewImage(ctx context.Context, name string) (bool, error) {
+	m, err := readMachine(vmDir(name))
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read
+	if err != nil {
+		return false, err
+	}
+	url, err := imageURL()
+	// Hand back an image that stays unnamed
+	if err != nil {
+		return false, err
+	}
+	sum, err := fetch.Checksum(ctx, url+".sha256")
+	// Hand back an image whose checksum is out of reach
+	if err != nil {
+		return false, err
+	}
+	// Turn away an image that failed to come up on the VM
+	if sum == m.Rejected {
+		return false, ErrRejected
+	}
+	return sum != m.Image && sum != m.Staged, nil
 }
 
 // stageRoot makes a VM's root disk from a base image, known by the base's checksum, beside the disk the VM boots, so the
