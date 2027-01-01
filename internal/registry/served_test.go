@@ -29,7 +29,7 @@ func TestServedNamesWhyARegistryTurnsAStoreAway(t *testing.T) {
 	}
 	// Check every answer a registry gives
 	for _, tt := range tests {
-		err := served(fixture.Host, tt.err)
+		err := served(fixture.Host, tt.err, ErrNoCollection)
 
 		// Report a cause that reads otherwise or names an address the registry was asked at
 		if err == nil || err.Error() != tt.want || strings.Contains(err.Error(), "/token") {
