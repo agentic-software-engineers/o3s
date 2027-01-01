@@ -38,7 +38,8 @@ import (
 var knownBreaks = map[string]string{
 	"add a feature: no next step":                                 "a feature add with the registry out of reach names no command to run next",
 	"add a project over SSH: devcontainer log":                    "a project add shows the devcontainer CLI's own log",
-	"add a project over SSH: the cage misses the session's agent": "the cage misses the SSH agent the user's session holds",
+	"add a project over SSH: no next step":                        "a clone the forge or the firewall turns down names no command to run next",
+	"add a project over SSH: the cage misses the session's agent": "a project add asks for a key to bind where the host process that relays the agent is down",
 	"add a store: no next step":                                   "a store add with the registry out of reach names no command to run next",
 	"close a host: no next step":                                  "closing a host the firewall lacks names no command to run next",
 	"menu feature / Discover [] / no: no footer":                  "the Discover tab runs past a short terminal, its footer out of sight",
@@ -195,27 +196,52 @@ func (u *user) lists(name string, group ...string) bool {
 	return slices.ContainsFunc(strings.Split(out, "\n"), func(line string) bool { return strings.HasPrefix(line, name+" ") })
 }
 
-// agent is an SSH agent a session holds, with a key of its own.
+// noKey is how a project add names a cage whose SSH agent holds no key to clone with.
+const noKey = "no key in the cage's SSH agent"
+
+// bind binds the key of the agent the session holds to the forge through the user's session, by the name the key
+// carries, the step a project add over SSH names, and stops the test where the binding fails.
+func (u *user) bind() {
+	// Leave a session without an agent unbound
+	if u.agent.pid == "" {
+		return
+	}
+	out, failed, _ := u.o3s("", "key", "add", fixture.Key, "--host", forge)
+	// Stop when the binding fails
+	if failed {
+		u.t.Fatalf("Setup: o3s key add %s --host %s failed:\n%s", fixture.Key, forge, out)
+	}
+}
+
+// agent is an SSH agent a session holds, with the key it holds.
 type agent struct {
 	sock string
 	pid  string
+	key  string
 }
 
-// anAgent starts an SSH agent holding a fresh key, the way a developer's session holds one.
+// anAgent starts an SSH agent holding a fresh key named as a developer names one, the way a developer's session holds
+// one.
 func anAgent(t *testing.T) agent {
 	t.Helper()
-	dir := t.TempDir()
-	key, sock := filepath.Join(dir, "id_ed25519"), filepath.Join(dir, "agent.sock")
+	key := filepath.Join(t.TempDir(), "id_ed25519")
 	// Stop when the key stays unmade
-	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", fixture.Key, "-f", key).CombinedOutput(); err != nil {
 		t.Fatalf("Setup: ssh-keygen: %v\n%s", err, out)
 	}
+	return holding(t, key)
+}
+
+// holding starts an SSH agent holding the key, as a session's agent holds the user's key again once it starts anew.
+func holding(t *testing.T, key string) agent {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "agent.sock")
 	out, err := exec.CommandContext(t.Context(), "ssh-agent", "-s", "-a", sock).Output()
 	// Stop when the agent stays down
 	if err != nil {
 		t.Fatalf("Setup: ssh-agent: %v", err)
 	}
-	a := agent{sock: sock}
+	a := agent{sock: sock, key: key}
 	// Read the agent's process from what it prints for a shell
 	for _, field := range strings.FieldsFunc(string(out), func(r rune) bool { return r == ';' || r == '\n' }) {
 		// Take the agent's process
@@ -233,8 +259,8 @@ func anAgent(t *testing.T) agent {
 	return a
 }
 
-// stop ends the agent.
-func (a agent) stop() {
+// stop ends the agent, which the session then holds no more.
+func (a *agent) stop() {
 	// Leave an agent whose start failed
 	if a.pid == "" {
 		return
@@ -250,6 +276,7 @@ func (a agent) stop() {
 		return
 	}
 	_ = p.Kill()
+	a.pid = ""
 }
 
 // event is a command that changes the home, and the check that the home is the way the command says.
@@ -346,7 +373,7 @@ var faults = map[string]fault{
 	},
 	"agent-gone": {
 		start: func(u *user) { u.agent.stop() },
-		end:   func(u *user) { u.agent = anAgent(u.t) },
+		end:   func(u *user) { u.agent = holding(u.t, u.agent.key) },
 	},
 }
 
@@ -424,6 +451,7 @@ func use(t *testing.T, s usagetest.Setup) found {
 	if _, err := stacktest.DevcontainerUp(t); err != nil {
 		t.Fatalf("Setup: DevcontainerUp() = %v", err)
 	}
+	u.bind()
 	f := found{}
 	runOrders(u, f)
 	walkMenu(u, f)
@@ -467,12 +495,9 @@ func runOrder(u *user, f found, fl fault, order []int) {
 				f.note(u.t, ev.name, out, d)
 			}
 		}
-		// Check the cage reaches the agent the session holds, where the project needs it
-		if ev.name == "add a project over SSH" && u.agent.pid != "" {
-			// Note a cage that lacks the session's agent
-			if !u.inCage("ssh-add", "-l") {
-				f.note(u.t, ev.name, out, "the cage misses the session's agent")
-			}
+		// Check the cage reaches the agent the session holds while the session runs, where the project needs it
+		if ev.name == "add a project over SSH" && u.agent.pid != "" && strings.Contains(out, noKey) {
+			f.note(u.t, ev.name, out, "the cage misses the session's agent")
 		}
 	}
 }

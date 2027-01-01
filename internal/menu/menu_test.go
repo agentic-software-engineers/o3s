@@ -1,10 +1,12 @@
 package menu
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -100,23 +102,143 @@ func (ds dialogs) check(t *testing.T, h Home) {
 	}
 }
 
-// The main menu of a home offers every group by its name, each describing what it is in words free of counts and states.
-func TestTheMainMenuDescribesEachGroup(t *testing.T) {
+// A home shows its parts in tabs: the home at a glance, the hosts, the secrets, the tools, the projects and the
+// activity.
+func TestTheHomeShowsItsPartsInTabs(t *testing.T) {
 	q, _ := Next(aHome, nil)
 
-	want := []Option{
-		{Value: "approval", Detail: "what waits for your answer"},
-		{Value: "cage", Detail: "VM, stack and cage"},
-		{Value: "credential", Detail: "secrets and keys the cage uses"},
-		{Value: "feature", Detail: "tools in the cage"},
-		{Value: "firewall", Detail: "hosts the cage reaches"},
-		{Value: "job", Detail: "work the host runs for the cage"},
-		{Value: "project", Detail: "repositories in the workspace"},
-		{Value: "update", Detail: "the cli, the stack and the features"},
+	want := []string{homeTab, hostsTab, secretsTab, toolsTab, projectsTab, activityTab}
+	// Require the home's view with every part on its tab
+	if got := tabNames(q); q.Kind != View || q.Key != "do" || !cmp.Equal(want, got) {
+		t.Errorf("home = %v with tabs %v, want a view with %v", q.Kind, got, want)
 	}
-	// Report entries that differ
-	if diff := cmp.Diff(want, q.Options); diff != "" {
-		t.Errorf("main menu (-want +got):\n%s", diff)
+}
+
+// The home tab shows where the stack stands above the cage and the update, each leading into its own dialog.
+func TestTheHomeTabShowsTheStackAboveTheCageAndTheUpdate(t *testing.T) {
+	q, _ := Next(aHome, nil)
+
+	glanced := q.Tabs[0]
+	// Require the stack's facts and the rows in their order
+	if !cmp.Equal(aHome.Stack, glanced.Facts) || !cmp.Equal([]string{"cage", "update"}, optionValues(glanced.Options)) {
+		t.Errorf("Home = facts %v, rows %v, want %v, cage and update", glanced.Facts, optionValues(glanced.Options), aHome.Stack)
+	}
+}
+
+// Outside a home the home offers what works there: making the home, and the secrets kept on the host.
+func TestOutsideAHomeTheHomeOffersInitAndTheSecrets(t *testing.T) {
+	q, _ := Next(Home{Dir: aHome.Dir}, nil)
+
+	// Require the two tabs, the home tab making the home
+	if got := tabNames(q); !cmp.Equal([]string{homeTab, secretsTab}, got) || !cmp.Equal([]string{"init"}, optionValues(q.Tabs[0].Options)) {
+		t.Errorf("home outside = tabs %v, first rows %v, want Home with init and Secrets", got, optionValues(q.Tabs[0].Options))
+	}
+}
+
+// The home view's rows and keys answer with the values their groups' own views answer with, free of control characters.
+func TestTheHomeAnswersWithTheGroupsOwnValues(t *testing.T) {
+	q, _ := Next(aHome, nil)
+
+	// Check every tab
+	for _, tab := range q.Tabs {
+		// Require every row's value in plain characters
+		for _, o := range append(slices.Clone(tab.Options), keyRows(tab.Keys)...) {
+			// Report a value holding a control character
+			if strings.ContainsFunc(o.Value, unicode.IsControl) {
+				t.Errorf("%s: value %q holds a control character", tab.Name, o.Value)
+			}
+		}
+	}
+}
+
+// Every home tab that stands for a group's tab, and every home key that leads to one, names a tab the group's own view
+// holds.
+func TestTheHomeRoutesLeadToTheGroupsTabs(t *testing.T) {
+	routes := maps.Clone(homeRoutes)
+	// Take the route of every key leading to a tab
+	for _, keys := range homeKeys {
+		// Take a key's route where it names a tab
+		for _, k := range keys {
+			// Leave out a key leading to the group's own question
+			if k.Route.Tab != "" {
+				routes[k.Help] = k.Route
+			}
+		}
+	}
+	// Check every route
+	for name, to := range routes {
+		q, _ := Next(aHome, Answers{}.With("do", []string{to.Group}))
+
+		// Require the group's view to hold the tab
+		if !slices.Contains(tabNames(q), to.Tab) {
+			t.Errorf("%s: %s holds tabs %v, want %s", name, to.Group, tabNames(q), to.Tab)
+		}
+	}
+}
+
+// pickIn picks the row of a home tab whose label or value the group's own tab names.
+func pickIn(t *testing.T, tab string, value string) []string {
+	t.Helper()
+	q, _ := Next(aHome, nil)
+	i := slices.IndexFunc(q.Tabs, func(x Tab) bool { return x.Name == tab })
+	// Stop where the home lacks the tab
+	if i < 0 {
+		t.Fatalf("home lacks the tab %s", tab)
+	}
+	rows := append(slices.Clone(q.Tabs[i].Options), keyRows(q.Tabs[i].Keys)...)
+	j := slices.IndexFunc(rows, func(o Option) bool { return o.Value == value })
+	// Stop where the tab lacks the row
+	if j < 0 {
+		t.Fatalf("%s lacks a row for %q", tab, value)
+	}
+	return []string{tab, rows[j].Value}
+}
+
+// keyRows reads a tab's keys as rows by the values they answer with.
+func keyRows(keys []Key) []Option {
+	out := make([]Option, len(keys))
+	// Take every key's value
+	for i, k := range keys {
+		out[i] = Option{Value: k.Value}
+	}
+	return out
+}
+
+// A pick in a home tab leads into the dialog of its group as a pick in the group's own view does, asking the same
+// questions and ending in the same commands.
+func TestAPickInTheHomeLeadsIntoItsGroup(t *testing.T) {
+	cases := map[string]struct {
+		home, group Answers
+	}{
+		"a host's removal": {
+			Answers{}.With("do", pickIn(t, hostsTab, fixture.Host)).With("action", []string{remove}).With(ReviewKey, []string{yes}),
+			Answers{}.With("do", []string{"firewall"}).With("view", []string{"Allowed", fixture.Host}).With("action", []string{remove}).With(ReviewKey, []string{yes}),
+		},
+		"a new order of the tools": {
+			Answers{}.With("do", []string{toolsTab, Order, toolPkg, toolPkg}),
+			Answers{}.With("do", []string{"feature"}).With("view", []string{installedTab, Order, toolPkg, toolPkg}),
+		},
+		"the keys one key away": {
+			Answers{}.With("do", pickIn(t, secretsTab, "+keys")),
+			Answers{}.With("do", []string{credential}).With("tab", []string{keysTab}),
+		},
+		"the cage from the home tab": {
+			Answers{}.With("do", pickIn(t, homeTab, "cage")),
+			Answers{}.With("do", []string{"cage"}),
+		},
+	}
+	// Follow every pick both ways
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			fromHome, homeDone := Next(aHome, c.home)
+			fromGroup, groupDone := Next(aHome, c.group)
+			planned, grouped := Plan(aHome, c.home), Plan(aHome, c.group)
+
+			// Require the same next question and the same commands
+			if homeDone != groupDone || !cmp.Equal(fromGroup, fromHome, cmpopts.IgnoreFields(Question{}, "Check")) || !cmp.Equal(grouped, planned) {
+				t.Errorf("from the home = %+v, %v, %v, want %+v, %v, %v", fromHome, homeDone, planned, fromGroup, groupDone, grouped)
+			}
+		})
 	}
 }
 
@@ -177,16 +299,6 @@ func tabNames(q Question) []string {
 		out[i] = t.Name
 	}
 	return out
-}
-
-// Outside a home the main menu offers what works there: making the home, and the credentials kept on the host.
-func TestOutsideAHomeTheMainMenuOffersInit(t *testing.T) {
-	q, _ := Next(Home{Dir: aHome.Dir}, nil)
-
-	// Report entries that differ
-	if got := []string{q.Options[0].Value, q.Options[1].Value}; len(q.Options) != 2 || !cmp.Equal([]string{"init", "credential"}, got) {
-		t.Errorf("main menu = %v, want init and credential", q.Options)
-	}
 }
 
 // The menu opens at the view of the group a command names, the stores at the feature view's Stores tab, and the
@@ -1021,22 +1133,17 @@ func TestAWaitLineReadsBack(t *testing.T) {
 	}
 }
 
-// Beside a home in its VM, the main menu offers the cage with the VM's state and every group that works on the home,
-// the projects among them. The removal names the VM's disks and the home's files.
+// Beside a home in its VM, the home shows the cage with the VM's state and every part that works on the home, the
+// projects among them. The removal names the VM's disks and the home's files.
 func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	h := aVMHome(vmstate.Running)
 
 	q, _ := Next(h, nil)
 	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{yes, fixture.HomeName})
 
-	var got []string
-	// Take every group offered
-	for _, o := range q.Options {
-		got = append(got, o.Value)
-	}
-	// Require every group but init
-	if want := []string{"approval", "cage", "credential", "feature", "firewall", "job", "project", "update"}; !cmp.Equal(want, got) {
-		t.Errorf("main menu = %v, want %v", got, want)
+	// Require every part's tab and the cage on the home tab
+	if want := []string{homeTab, hostsTab, secretsTab, toolsTab, projectsTab, activityTab}; !cmp.Equal(want, tabNames(q)) || !slices.Contains(optionValues(q.Tabs[0].Options), "cage") {
+		t.Errorf("home = tabs %v, first rows %v, want %v with the cage", tabNames(q), optionValues(q.Tabs[0].Options), want)
 	}
 	want := []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
 	// Require the removal to name the VM's disks and the home's files
@@ -1231,12 +1338,9 @@ func TestAHomeOnAMachineOffersNoCage(t *testing.T) {
 
 	q, _ := Next(h, nil)
 
-	// Report a cage among the groups
-	for _, o := range q.Options {
-		// Name the cage where it shows
-		if o.Value == "cage" {
-			t.Errorf("main menu = %v, want no cage", q.Options)
-		}
+	// Report a cage on the home tab
+	if rows := optionValues(q.Tabs[0].Options); slices.Contains(rows, "cage") {
+		t.Errorf("home tab = %v, want no cage", rows)
 	}
 }
 

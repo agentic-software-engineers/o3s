@@ -1,6 +1,6 @@
 
 ~/o3s
-… / Allowed / Allow a host / new.example.net *.example.org
+…me / Hosts / Allow a host / new.example.net *.example.org
 
 Where in the request?
 ❯ [x] header

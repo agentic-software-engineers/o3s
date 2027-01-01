@@ -2,10 +2,10 @@
 ~/o3s
 home
 
-What do you want to do?
-❯ init
-    make this folder a home
-  credential
+What now?   Home    Secrets
+No home here yet.
+
+❯ Make a home   this folder
 
 
 
@@ -21,4 +21,4 @@ What do you want to do?
 
 
 
-↑/↓ move · enter select · esc quit
+↑/↓ move · ←/→ switch · enter select · esc quit

@@ -1,0 +1,1 @@
+Hosts example.com / Set an end time / 8 hours / Apply → o3s firewall add example.com --for 8h --yes
