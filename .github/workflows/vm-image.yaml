@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [1, 2]
+        leg: [3]
     runs-on: macos-15-intel
     timeout-minutes: 35
     env:

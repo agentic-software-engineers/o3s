@@ -40,7 +40,9 @@ func publish() {
 func sh(script string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "bash", "-c", script).CombinedOutput()
+	cmd := exec.CommandContext(ctx, "bash", "-c", script)
+	cmd.WaitDelay = 5 * time.Second
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out) + " (" + err.Error() + ")"
 	}
@@ -68,6 +70,7 @@ func TestProbeStall(t *testing.T) {
 		cmd := exec.Command(o3s, "vz-run", dir)
 		var errs bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &errs, &errs
+		cmd.WaitDelay = 5 * time.Second
 		began := time.Now()
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -96,20 +99,25 @@ func TestProbeStall(t *testing.T) {
 			trail, _ := os.ReadFile(filepath.Join(dir, "vz.trail.log"))
 			lines := strings.Split(string(trail), "\n")
 			note("STALL at start %d after %s; stderr %q\ntrail:\n%s", starts, time.Since(began), errs.String(), strings.Join(lines[max(0, len(lines)-6):], "\n"))
+			publish()
 			note("cpu:\n%s", sh(`for i in 1 2 3; do ps -A -o pid,time,%cpu,comm | grep "Virtualization.VirtualMachine$"; sleep 8; done; uptime`))
+			publish()
 			note("sample:\n%s", sh(`p=$(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}' | head -1); sudo sample $p 4 -mayDie 2>&1 | grep -vE "^ *$" | head -120 | cut -c1-170`))
+			publish()
 			for size() == 0 && time.Since(began) < 4*time.Minute {
 				time.Sleep(time.Second)
 			}
 			note("after %s the console holds %d bytes", time.Since(began), size())
 		}
+		note("start %d: first byte after %s, ending the VM", starts, time.Since(began).Round(time.Second))
+		publish()
 		_ = cmd.Process.Signal(syscall.SIGKILL)
 		<-done
 		left := sh(`for i in $(seq 50); do ps -A -o comm | grep -q "Virtualization.VirtualMachine$" || break; sleep 0.2; done; ps -A -o comm | grep -c "Virtualization.VirtualMachine$"; vm_stat | awk '/Pages free/{print "free pages",$3}'`)
-		if starts%5 == 0 || stalls > 0 {
+		{
 			note("start %d, stalls %d, VMs left and free memory: %s, seconds: %s", starts, stalls, strings.Join(strings.Fields(left), " "), strings.Join(times, " "))
 		}
-		if starts%2 == 0 || stalls > 0 {
+		{
 			publish()
 		}
 	}
