@@ -1,6 +1,6 @@
 
 ~/o3s
-… / Allowed / Allow a host / new.example.net *.example.org
+…me / Hosts / Allow a host / new.example.net *.example.org
 
 How does the proxy inject the secret?
 ❯ 1. In the request

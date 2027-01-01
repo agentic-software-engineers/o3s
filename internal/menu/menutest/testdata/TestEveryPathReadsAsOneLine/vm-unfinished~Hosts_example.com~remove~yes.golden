@@ -1,0 +1,1 @@
+Hosts example.com / Remove / Remove → o3s firewall rm example.com --yes

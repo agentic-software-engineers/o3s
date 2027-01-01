@@ -1,0 +1,24 @@
+
+~/o3s
+…e / Tools / stores / Installed / tool / Configure options
+
+Which option?
+Changes apply on the next rebuild.
+
+  OPTION    VALUE   DEFAULT
+❯ debug     none    false
+    Log every step
+  mode      loose   strict
+  version   none    latest
+
+
+
+
+
+
+
+
+
+
+
+↑/↓ move · enter select · esc back

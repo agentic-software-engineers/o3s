@@ -1,0 +1,1 @@
+Activity b blocked / Allowed example.com / Set an end time / 1 day / Apply → o3s firewall add example.com --for 24h --yes

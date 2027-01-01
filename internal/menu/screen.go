@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// MainScreen names the main menu among the screens.
+// MainScreen names the home view among the screens.
 const MainScreen = "main"
 
 // Word is a value from the home or the user's typing and the word that stands for it in a screen's name.
@@ -98,12 +98,12 @@ func (w Words) Abstract(q Question, values []string) []string {
 	return out
 }
 
-// Screen names the screen a question shows after the answers given to the questions asked: the main menu for the
+// Screen names the screen a question shows after the answers given to the questions asked: the home view for the
 // first, and otherwise the answers that picked its dialog joined by slashes, followed by the question's key where the
 // question is the dialog's own step. A value from the home or the user's typing stands as its placeholder, so the same
 // screen keeps its name in every home.
 func (w Words) Screen(a Answers, asked []Question, q Question) string {
-	// Name the main menu
+	// Name the home view
 	if len(a) == 0 {
 		return MainScreen
 	}
@@ -133,7 +133,7 @@ func (w Words) Dialog(a Answers, asked []Question) string {
 	return strings.Join(parts, "/")
 }
 
-// Picks reports whether a question picks the dialog that follows: the main menu, a view and a detail's actions.
+// Picks reports whether a question picks the dialog that follows: the home view, a view and a detail's actions.
 func Picks(q Question) bool {
 	return q.Key == "do" || q.Key == "action" || q.Kind == View
 }
@@ -147,6 +147,10 @@ func Trails(q Question) bool {
 // segment names a picking answer in a screen's name: a view's pick by its tab and row, its marks and a new order by
 // the tab alone, and a choice by its value.
 func (w Words) segment(q Question, values []string) string {
+	// Name a pick in the home view as the group's own view names it, by the group it leads into, the tab and the row
+	if q.Key == "do" && q.Kind == View {
+		return w.routedSegment(values)
+	}
 	abstract := w.Abstract(q, values)
 	// Name a view's pick
 	if q.Kind == View {
@@ -243,4 +247,21 @@ func rowFor(q Question, tab string, w Words, placeholder string) (string, bool) 
 		}
 	}
 	return "", false
+}
+
+// routedSegment names a pick in the home view by the group it leads into, then the tab and the row of the group's view
+// where the pick names one, so the screens past it keep the names they have from the group's own view.
+func (w Words) routedSegment(values []string) string {
+	a := route(Answers{{Key: "do", Values: values}})
+	group := a[0].Values[0]
+	// Name a pick that opens the group's own view or question by the group alone
+	if len(a) < 2 || a[1].Key != "view" {
+		return group
+	}
+	picked := a[1].Values
+	// Name a new order by the tab alone
+	if len(picked) > 1 && picked[1] == Order {
+		return group + "/" + picked[0] + "/" + Order
+	}
+	return group + "/" + picked[0] + "/" + strings.Join(w.Abstract(Question{}, picked[1:]), ",")
 }
