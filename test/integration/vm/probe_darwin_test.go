@@ -226,6 +226,11 @@ func report() {
 
 // TestProbePairs starts two VMs side by side again and again, one on a new disk each time and one on the same disk,
 // and looks at the VM's process from the host where a start stays silent.
+// look names each VM's process with its processor time, twice a second apart, and the stacks it runs.
+func look() string {
+	return sh(`v() { ps -A -o pid,rss,time,%cpu,comm | grep "Virtualization.VirtualMachine$" | cut -c1-60; }; v; sleep 1; v; for p in $(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"; sudo sample $p 1 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Binary Images/p' | grep -vE "^ *$" | head -45 | cut -c1-130; done`)
+}
+
 func TestProbePairs(t *testing.T) {
 	limit, _ := strconv.Atoi(os.Getenv("PROBE_STARTS"))
 	minutes, _ := strconv.Atoi(os.Getenv("PROBE_MINUTES"))
@@ -240,7 +245,7 @@ func TestProbePairs(t *testing.T) {
 	go func() {
 		// Publish the host's state every few seconds, so the last one before a freeze stays readable
 		for watching.Err() == nil {
-			note("%s %s", time.Now().UTC().Format("15:04:05"), strings.Join(strings.Fields(sh(`vm_stat | awk '/Pages (free|active|inactive|wired down|occupied by compressor)/{gsub("[.]","",$NF); printf "%s=%dM ", $2, $NF*4096/1048576} /Swapouts/{printf "swapouts=%s ", $2}'; sysctl -n kern.memorystatus_vm_pressure_level vm.loadavg | xargs; sysctl -n vm.swapusage | awk '{print "swap=" $6}'; ps -A -o rss,comm | awk '/Virtualization.VirtualMachine$/{printf "vm=%dM ", $1/1024}'`)), " "))
+			note("%s %s", time.Now().UTC().Format("15:04:05"), strings.Join(strings.Fields(sh(`vm_stat | awk '/Pages (free|active|inactive|wired down|occupied by compressor)/{gsub("[.]","",$NF); printf "%s=%dM ", $2, $NF*4096/1048576} /Swapouts/{printf "swapouts=%s ", $2}'; sysctl -n kern.memorystatus_vm_pressure_level vm.loadavg | xargs; sysctl -n vm.swapusage | awk '{print "swap=" $6}'; ps -A -o pid,rss,time,comm | awk '/Virtualization.VirtualMachine$/{printf "vm%s=%dM,%s ", $1, $2/1024, $3}'`)), " "))
 			report()
 			time.Sleep(4 * time.Second)
 		}
@@ -255,7 +260,7 @@ func TestProbePairs(t *testing.T) {
 			dir := filepath.Join(paths.VMs(), name)
 			serial := filepath.Join(dir, "serial.log")
 			var times []string
-			clean := 0
+			clean, compared := 0, false
 			for n := 1; n <= limit && time.Now().Before(end); n++ {
 				if kind == "fresh" && n > 1 {
 					_ = os.RemoveAll(dir)
@@ -283,17 +288,24 @@ func TestProbePairs(t *testing.T) {
 					}
 					return i.Size()
 				}
-				for size() == 0 && time.Since(began) < 150*time.Second {
+				for size() == 0 && time.Since(began) < 60*time.Second {
 					time.Sleep(100 * time.Millisecond)
+					// Sample one healthy start at the same point of its boot, to compare a silent one with
+					if kind == "same" && n == 2 && !compared && time.Since(began) > 6*time.Second {
+						compared = true
+						note("HEALTHY pid %d\n%s", cmd.Process.Pid, look())
+						report()
+					}
 				}
 				if size() == 0 {
 					trail, _ := os.ReadFile(filepath.Join(dir, "vz.trail.log"))
 					lines := strings.Split(string(trail), "\n")
 					note("STALL %s start %d after %s\n%s", kind, n, time.Since(began), strings.Join(lines[max(0, len(lines)-6):], "\n"))
 					report()
-					note("cpu:\n%s", sh(`for i in 1 2 3; do ps -A -o pid,lstart,time,%cpu,comm | grep "Virtualization.VirtualMachine$"; sleep 6; done; uptime`))
+					note("look 1:\n%s", look())
 					report()
-					note("samples:\n%s", sh(`for p in $(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"; sudo sample $p 3 -mayDie 2>&1 | grep -vE "^ *$" | head -110 | cut -c1-150; done`))
+					time.Sleep(5 * time.Second)
+					note("look 2:\n%s", look())
 					report()
 					for size() == 0 && time.Since(began) < 5*time.Minute {
 						time.Sleep(time.Second)
