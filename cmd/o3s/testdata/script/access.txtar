@@ -3,7 +3,8 @@
 stderr 'host process out of reach'
 
 # Piped, the access lists every host the cage reaches in each phase as the host process holds it, the host whose end
-# has come left out, then every sign-in with its state and what its grant may do
+# has come left out, then every sign-in with its state and what its grant may do, then every secret with what the
+# forge says it may do
 policy
 exec o3s access
 cmp stdout want.txt
@@ -49,3 +50,6 @@ registry.example.com  443    build  none           for good  o3s
 
 SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
+
+SECRET         HOST  SCOPES                   SINCE
+EXAMPLE_TOKEN  none  unknown until first use  not yet
