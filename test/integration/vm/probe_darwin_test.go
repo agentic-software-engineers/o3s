@@ -166,6 +166,7 @@ func TestProbeClock(t *testing.T) {
 	run := func(label, c string) {
 		out, err := guest(t, d, name, "sh", "-c", c)
 		note("-- %s: %v\n%s", label, err, out)
+		publish()
 	}
 	measure := `cat /sys/devices/system/clocksource/clocksource0/current_clocksource; perl -MTime::HiRes=time -e '$n=200000; $a=time; time for 1..$n; printf "clock read %.2f us\n", (time-$a)/$n*1e6'; docker rmi -f $(docker images -q) >/dev/null 2>&1; docker builder prune -af >/dev/null 2>&1; sync; S=$(cat /proc/uptime | cut -d. -f1); sudo docker load -q -i /usr/lib/o3s/images.tar >/dev/null; E=$(cat /proc/uptime | cut -d. -f1); echo "docker load $((E-S)) s"; S=$(cat /proc/uptime | cut -d. -f1); head -c 300000000 /dev/zero | gzip -1 | gzip -dc | sha256sum >/dev/null; E=$(cat /proc/uptime | cut -d. -f1); echo "gzip and sha $((E-S)) s"`
 	for _, boot := range []string{"plain", "tsc_early_khz"} {
@@ -176,8 +177,9 @@ func TestProbeClock(t *testing.T) {
 		}
 		note("== %s boot ready after %s", boot, time.Since(began).Round(time.Second))
 		run("clock", "cat /proc/cmdline; systemd-analyze time | head -1; cat /sys/devices/system/clocksource/clocksource0/available_clocksource; sudo dmesg | grep -iE 'tsc|clocksource|hpet|calibrat|Hypervisor' | tail -n +5 | head -40; grep -m1 'model name' /proc/cpuinfo; grep -m1 flags /proc/cpuinfo | tr ' ' '\n' | grep -iE 'tsc|hypervisor' | xargs")
-		run("as booted", measure)
-		run("again", measure)
+		for range 4 {
+			run("measure", measure)
+		}
 		run("late messages", "sudo dmesg | tail -8")
 		if boot == "plain" {
 			run("change", `KHZ=`+strings.TrimSpace(sh("echo $(($(sysctl -n machdep.tsc.frequency)/1000))"))+`; echo "khz $KHZ"; printf 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX tsc_early_khz='"$KHZ"' tsc=reliable"\n' | sudo tee /etc/default/grub.d/95-probe.cfg; sudo update-grub 2>&1 | tail -3; sync`)
