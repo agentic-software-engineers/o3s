@@ -68,7 +68,7 @@ echo "$*" >> "$WORK/devcontainer.log"
 case "$*" in
   up*--log-format\ json*) [ -f "$WORK/up-fails" ] && { printf '{"type":"raw","level":3,"timestamp":0,"text":"%s"}\n' "$(cat "$WORK/up-fails")" >&2; echo '{"outcome":"error"}'; exit 1; }
     echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
-  exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2 ;;
+  exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2; [ -f "$WORK/no-key" ] && { echo "The agent has no identities."; exit 1; } ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
   exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
   exec*" test -e /"*) [ -e "$WORK/cage${*##* }" ] || exit 1 ;;
@@ -78,11 +78,11 @@ esac
 exit 0
 `
 
-// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with in
+// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key it opens a file with in
 // the log the script names. It encrypts a document into base64, so a script sees the file holds no value in plain, and
 // opens one again.
 const fakeSOPS = `#!/bin/sh
-echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> %q
+echo "$* ${SOPS_AGE_KEY:+key=$SOPS_AGE_KEY}" >> %q
 # Encrypt a document into its base64 form, and open one again
 case "$3" in
   encrypt) printf 'ENC[%%s]\n' "$(base64 | tr -d '\n')" ;;
@@ -104,8 +104,8 @@ func placeFakeSOPS(work string) error {
 
 // fakeSystemctl stands in for the systemd managers, so a script sees each command o3s gives them and when Sysbox's
 // units last started as $WORK/sysbox-started holds it. Where a script lets o3s run the host process, a start runs
-// the unit's command with the unit's variables, its pid in $WORK/<unit>.pid, a start of a unit that runs keeps it as
-// the manager does, and a stop ends it and returns once it has ended.
+// the unit's command with the unit's variables and without the shell's agent, its pid in $WORK/<unit>.pid, a start of
+// a unit that runs keeps it as the manager does, and a stop ends it and returns once it has ended.
 const fakeSystemctl = `#!/bin/sh
 echo "$*" >> "$WORK/systemctl.log"
 # Name when Sysbox's units last started, as $WORK/sysbox-started holds it
@@ -119,6 +119,8 @@ case "$*" in
     # Keep a unit that runs, as the manager's start does
     [ -f "$WORK/$unit.pid" ] && kill -0 "$(cat "$WORK/$unit.pid")" 2> /dev/null && exit 0
     (
+      # Leave the shell's agent out, as the manager starts a unit without it
+      unset SSH_AUTH_SOCK
       while IFS= read -r line; do
         case "$line" in Environment=*) eval "export ${line#Environment=}" ;; esac
       done < "$units/$unit"
