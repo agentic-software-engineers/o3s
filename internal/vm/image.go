@@ -15,15 +15,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 )
 
-// ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
-var ErrRolledBack = errors.New("the VM's new image failed to come up, so the VM runs its earlier image again")
-
-// ErrRejected marks an image that failed to come up on a VM before, which the VM takes no more.
-var ErrRejected = errors.New("the release's image failed to come up on the VM before, so the VM keeps its image")
-
-// ErrNoDataDisk marks a VM that keeps the home's data on its root disk, which a new image would take with it.
-var ErrNoDataDisk = errors.New("the VM keeps the home's data on its root disk, so its image stays as it is")
-
 // unrecorded names the image of a VM made before its folder recorded its image.
 const unrecorded = "unrecorded"
 
