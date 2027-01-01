@@ -79,3 +79,26 @@ func TestLiveListsAHostRightAfterItsWrite(t *testing.T) {
 		t.Errorf("Access = %v, want %s alone", got, fixture.Host)
 	}
 }
+
+// A sign-in that is off stays out of what the proxy injects and of the access alike, beside a secret that goes.
+func TestSnapshotLeavesASignInThatIsOffOutOfTheAccessAsOutOfTheProxy(t *testing.T) {
+	host := config.Change{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{
+		{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}},
+		{Name: fixture.VerifiedSignIn, Inject: []string{fixture.HeaderSite}},
+	}}
+	h := homeWith(t, []config.Change{host}, fixture.Secret+"="+fixture.TokenValue)
+	h.signIns(t, signIn(fixture.VerifiedSignIn, false, false))
+	s := service.Load(h.files, h.logger())
+
+	var proxied []string
+	// Name every secret the proxy takes
+	for _, secret := range s.Secrets(config.Run, fixture.Host) {
+		proxied = append(proxied, secret.Name)
+	}
+	listed := s.Access(fixture.Now).Reach[0].Secrets
+
+	// Require the secret alone both ways
+	if want := []string{fixture.Secret}; !cmp.Equal(want, proxied) || !cmp.Equal(want, listed) {
+		t.Errorf("proxy takes %v, access lists %v, want %v both ways", proxied, listed, want)
+	}
+}
