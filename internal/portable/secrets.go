@@ -34,31 +34,44 @@ type Secrets struct {
 	Secrets map[string]string `json:"secrets"`
 }
 
+// Missing names what the home's settings name and this machine lacks: secrets without a value, and age keys.
+type Missing struct {
+	Secrets, Keys []string
+}
+
 // ReadSecrets takes the value of every secret the home's settings name, leaving the user's other ones aside, and every
-// age key the settings name.
-func ReadSecrets(c config.Config, store secrets.Store, keys string) (Secrets, error) {
+// age key the settings name, and names each one this machine lacks. A sign-in holds no value, so it is none of them.
+func ReadSecrets(c config.Config, store secrets.Store, keys string) (Secrets, Missing, error) {
 	s := Secrets{Keys: map[string]string{}, Secrets: map[string]string{}}
-	// Take the value of every secret that holds one
+	var m Missing
+	// Take the value of every secret
 	for _, name := range named(c) {
-		// Keep a secret with a value
-		if v, ok := store.Value(name); ok {
-			s.Secrets[name] = v
+		v, ok := store.Value(name)
+		// Name a secret without a value
+		if !ok {
+			// Pass over a sign-in
+			if _, signIn := c.FindSignIn(name); !signIn {
+				m.Secrets = append(m.Secrets, name)
+			}
+			continue
 		}
+		s.Secrets[name] = v
 	}
 	// Take every age key
 	for _, k := range config.KeysOfKind(c.Keys, config.KeyAge) {
 		identity, err := agekey.Identity(keys, k.Name)
-		// Leave out a key this machine lacks
+		// Name a key this machine lacks
 		if errors.Is(err, agekey.ErrUnknown) {
+			m.Keys = append(m.Keys, k.Name)
 			continue
 		}
 		// Hand back a key that fails to read
 		if err != nil {
-			return Secrets{}, err
+			return Secrets{}, Missing{}, err
 		}
 		s.Keys[k.Name] = identity
 	}
-	return s, nil
+	return s, m, nil
 }
 
 // named lists the secrets the settings name, for the hosts in either phase and for the jobs, each once and sorted.
