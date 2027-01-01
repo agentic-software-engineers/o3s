@@ -172,7 +172,7 @@ VS Code hands the cage the accounts you sign in to in it, GitHub among them, so 
 o3s cage ide
 ```
 
-In a VS Code Remote-SSH window on the machine that runs the home, `o3s cage ide` opens the cage with the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension, and `O3S_SSH_HOST` names the host the window connected with.
+Over SSH on the machine that runs the home, `o3s cage ide` prints the entry for the machine VS Code runs on, which reaches the cage through that host with your SSH agent refused on both hops, and the one run that lets the cage accept that machine's key and pins the cage's host key. `O3S_SSH_HOST` names the host as that machine reaches it, and `o3s cage ssh-authorize --remove` takes the key out again.
 
 </div>
 </div>

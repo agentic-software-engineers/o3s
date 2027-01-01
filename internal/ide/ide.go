@@ -3,7 +3,6 @@ package ide
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -18,32 +17,10 @@ import (
 // workspaceFolder is where the cage mounts the home, as the stack's devcontainer.json names it.
 const workspaceFolder = "/home/ubuntu/o3s"
 
-// URI is the address a VS Code Remote-SSH window opens a home's workspace at in the Dev Containers extension: the
-// home's folder in hex, the SSH host the window reaches it through, and the workspace inside the cage.
-func URI(hostPath, sshHost, workspace string) string {
-	authority := "dev-container+" + hex.EncodeToString([]byte(hostPath))
-	// Open the cage on the machine VS Code reaches over SSH
-	if sshHost != "" {
-		authority += "@ssh-remote+" + sshHost
-	}
-	return "vscode-remote://" + authority + path.Join(workspaceFolder, workspace)
-}
-
 // SSHURI is the address VS Code opens a home's workspace at over the SSH entry o3s writes for the home's cage: the
 // entry's name, and the workspace inside the cage.
 func SSHURI(alias, workspace string) string {
 	return "vscode-remote://ssh-remote+" + alias + path.Join(workspaceFolder, workspace)
-}
-
-// OverSSH reports whether VS Code reaches a home's cage over the cage's own SSH entry from the environment: from this
-// machine, and from Windows beside WSL.
-func OverSSH(e Env) bool {
-	switch e.(type) {
-	// Reach the cage over its entry from a VS Code on this machine or beside WSL
-	case linux, wsl:
-		return true
-	}
-	return false
 }
 
 // SSHClient is the SSH client VS Code reaches a cage with, as o3s writes its entries for it.
@@ -71,9 +48,9 @@ type Env interface {
 // Detect finds the environment o3s runs in: a session over SSH, WSL where it names its distribution, and Linux
 // otherwise.
 func Detect() Env {
-	// Take a session over SSH, which VS Code reaches through the host it connected to
+	// Take a session over SSH, whose VS Code runs on the machine the session comes from
 	if os.Getenv("SSH_CONNECTION") != "" {
-		return remote{host: os.Getenv("O3S_SSH_HOST"), window: os.Getenv("VSCODE_IPC_HOOK_CLI") != ""}
+		return remote{host: os.Getenv("O3S_SSH_HOST")}
 	}
 	return machine()
 }
@@ -94,32 +71,30 @@ func MachineSSHClient(ctx context.Context) (SSHClient, error) {
 	return machine().SSHClient(ctx)
 }
 
-// Route is how a VS Code reaches the cage of a home in its VM from the environment o3s runs in.
+// Route is how a VS Code reaches the cage of a home from the environment o3s runs in.
 type Route int
 
 const (
-	// NoRoute leaves the VM's cage to a terminal, as no VS Code there reaches the VM.
+	// NoRoute leaves the cage to a terminal, as the environment lacks what names the way to it.
 	NoRoute Route = iota
-	// Direct reaches the VM's cage over the SSH entry o3s writes for the cage, from a VS Code on this machine or beside
-	// WSL.
+	// Direct reaches the cage over the SSH entry o3s writes for the cage, from a VS Code on this machine or beside WSL.
 	Direct
-	// ThroughHost reaches the VM's engine through this machine, from a VS Code Remote-SSH window on it, by attaching
-	// to the running cage over a Docker context that reaches the VM over its SSH entry.
+	// ThroughHost reaches the cage from the machine a session over SSH comes from, over the one SSH entry o3s prints
+	// for that machine, which runs through this host into the cage.
 	ThroughHost
 )
 
-// VMRoute picks the route a VS Code takes to the cage of a home in its VM: over the cage's SSH entry from this machine
-// or beside WSL,
-// through this machine from a Remote-SSH window that names the host it connected with, and none otherwise.
-func VMRoute(e Env) Route {
+// RouteOf picks the route a VS Code takes to the cage of a home: over the cage's SSH entry from this machine or beside
+// WSL, through this host from a session over SSH that names it, and none otherwise.
+func RouteOf(e Env) Route {
 	switch e := e.(type) {
-	// Reach the VM's cage over its own SSH entry from a VS Code on this machine or beside WSL
+	// Reach the cage over its own SSH entry from a VS Code on this machine or beside WSL
 	case linux, wsl:
 		return Direct
-	// Reach the VM through this machine from a Remote-SSH window that names its host
+	// Reach the cage through this host from a session over SSH that names it
 	case remote:
-		// Leave a terminal outside a named Remote-SSH window to the shell
-		if !e.window || e.host == "" {
+		// Leave the cage to a terminal where the session names no host
+		if e.host == "" {
 			return NoRoute
 		}
 		return ThroughHost
@@ -127,40 +102,20 @@ func VMRoute(e Env) Route {
 	return NoRoute
 }
 
-// VMCheck names why no VS Code reaches the cage of a home in its VM from the environment: what a Remote-SSH session
-// lacks, and the shell elsewhere. It passes where a route stands.
-func VMCheck(ctx context.Context, e Env) error {
-	// Pass where a route stands
-	if VMRoute(e) != NoRoute {
-		return nil
-	}
-	// Name what a Remote-SSH session lacks
-	if r, ok := e.(remote); ok {
-		return r.Check(ctx)
-	}
-	return errors.New("a home's cage in its VM opens in a VS Code on this machine or in a VS Code Remote-SSH window on it, " +
-		"open it in a terminal with o3s cage shell")
-}
-
-// Programs names what the route runs on this machine: the VS Code CLI, and Docker's CLI through this machine.
+// Programs names what the route runs on this machine: the VS Code CLI over the cage's own SSH entry, and nothing where
+// o3s prints the entry for the machine VS Code runs on.
 func (r Route) Programs() []string {
-	switch r {
-	// Run the VS Code CLI alone over the cage's SSH entry
-	case Direct:
+	// Run the VS Code CLI over the cage's SSH entry
+	if r == Direct {
 		return []string{"code"}
-	// Run the VS Code CLI and Docker's CLI through this machine
-	case ThroughHost:
-		return []string{"code", "docker"}
-	// Run nothing where no route stands
-	case NoRoute:
 	}
 	return nil
 }
 
-// OpensVM reports whether VS Code opens the cage of a home in its VM from the environment, on a route that stands with
-// every program it runs on PATH, which decides both what cage ide does and what o3s offers next.
-func OpensVM(e Env) bool {
-	r := VMRoute(e)
+// Opens reports whether VS Code reaches the cage of a home from the environment, on a route that stands with every
+// program it runs on PATH, which decides both what cage ide does and what o3s offers next.
+func Opens(e Env) bool {
+	r := RouteOf(e)
 	// Leave the cage to a terminal where no route stands
 	if r == NoRoute {
 		return false
@@ -198,39 +153,33 @@ func (linux) SSHClient(context.Context) (SSHClient, error) {
 	return SSHClient{Dir: paths.SSH(), ClientDir: filepath.ToSlash(paths.SSH()), Config: filepath.Join(home, ".ssh", "config")}, nil
 }
 
-// remote is a machine reached over SSH, where a VS Code Remote-SSH window opens the cage through the host it
-// connected to.
+// remote is a machine reached over SSH, whose VS Code runs on the machine the session comes from and reaches the cage
+// through this host.
 type remote struct {
-	// host is the name the window connected with.
+	// host is the name the machine the session comes from reaches this host by.
 	host string
-	// window reports whether the terminal belongs to a VS Code window, which its code command reaches.
-	window bool
 }
 
-// Check passes in a VS Code Remote-SSH terminal that names the host the window connected with, and names what to
-// set otherwise.
+// Check passes in a session over SSH that names the host the machine it comes from reaches this one by, and names
+// what to set otherwise.
 func (r remote) Check(context.Context) error {
-	// Point at the terminal whose code command reaches a VS Code window
-	if !r.window {
-		return errors.New("o3s cage ide over SSH runs in the terminal of a VS Code Remote-SSH window")
-	}
-	// Point at the variable that names the host the window connected with
+	// Point at the variable that names this host for the machine the session comes from
 	if r.host == "" {
-		return errors.New("o3s cage ide over SSH reads the host VS Code connected with from O3S_SSH_HOST, " +
-			"the name after SSH: in its status bar, e.g. export O3S_SSH_HOST=myvm")
+		return errors.New("o3s cage ide over SSH reads the name the machine VS Code runs on reaches this host by " +
+			"from O3S_SSH_HOST, e.g. export O3S_SSH_HOST=myvm")
 	}
 	return nil
 }
 
-// SSHHost is the name the window connected with.
+// SSHHost is the name the machine the session comes from reaches this host by.
 func (r remote) SSHHost() string {
 	return r.host
 }
 
-// SSHClient names the window's own route, since a VS Code Remote-SSH window reaches the cage through the host it
-// connected to.
+// SSHClient names the entry o3s prints instead, since the SSH client VS Code runs sits on the machine the session
+// comes from, which o3s writes nothing on.
 func (remote) SSHClient(context.Context) (SSHClient, error) {
-	return SSHClient{}, errors.New("a VS Code Remote-SSH window reaches the cage through the host it connected to")
+	return SSHClient{}, errors.New("VS Code over SSH reaches the cage over the entry o3s cage ide prints for the machine it runs on")
 }
 
 // wsl is a WSL distribution, where VS Code runs on the Windows side.

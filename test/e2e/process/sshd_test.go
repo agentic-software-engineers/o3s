@@ -3,6 +3,7 @@
 package process_test
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,5 +91,126 @@ func TestCageIDEOpensTheCageOverItsOwnSSHEntry(t *testing.T) {
 	// Require a session over the pinned entry with the cage's proxy and its own SSH agent
 	if err != nil || string(session) != "http://proxy.o3s.internal:3128 /run/o3s/agent.sock" {
 		t.Errorf("ssh %s = %q, %v, want the cage's proxy and SSH agent", alias, session, err)
+	}
+}
+
+// The files in the cage that hold the keys sshd lets in: the host's own login key, and the keys the user adds.
+const (
+	loginKeys = "/etc/ssh/o3s/authorized_keys"
+	addedKeys = "/etc/ssh/o3s/authorized_keys.added"
+)
+
+// o3s cage ssh-authorize lets the cage accept a key the user adds, beside the host's own login key, once however often
+// it comes, and prints the pin a session over the cage's proxy checks the host key against. It refuses a private key
+// and a second line, and --remove takes the key out again, while the host's own key stays as it was.
+func TestSSHAuthorizeAddsAKeyBesideTheHostsOwnAndTakesItOutAgain(t *testing.T) {
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+	bin := t.TempDir()
+	// Stop when the stand-in for the VS Code CLI stays unwritten
+	if err := os.WriteFile(filepath.Join(bin, "code"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Stop when o3s fails to pair with the cage
+	if out, err := stacktest.O3s(t, "cage", "ide"); err != nil {
+		t.Fatalf("Setup: o3s cage ide = %v\n%s", err, out)
+	}
+	own, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "cat", loginKeys)
+	// Stop when the cage lacks the host's own login key
+	if err != nil || own == "" {
+		t.Fatalf("Setup: the host's login key = %q, %v", own, err)
+	}
+	keys := t.TempDir()
+	user := filepath.Join(keys, "user")
+	// Make the user's key and another
+	for _, name := range []string{"user", "other"} {
+		// Stop when a key stays unmade
+		if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name+"@example.com", "-f", filepath.Join(keys, name)).CombinedOutput(); err != nil {
+			t.Fatalf("Setup: ssh-keygen = %v\n%s", err, out)
+		}
+	}
+	read := func(name string) string {
+		data, err := os.ReadFile(filepath.Join(keys, name))
+		// Stop when a key stays unread
+		if err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		return string(data)
+	}
+	home := stacktest.Home(t)
+
+	pin, err := stacktest.O3sInReading(t, home, read("user.pub"), "cage", "ssh-authorize")
+	again, errAgain := stacktest.O3sInReading(t, home, read("user.pub"), "cage", "ssh-authorize")
+
+	// Stop when the cage refuses the key
+	if err != nil || errAgain != nil || pin != again || !strings.Contains(pin, ".cage ssh-ed25519 ") {
+		t.Fatalf("o3s cage ssh-authorize = %q, %v, then %q, %v, want the same pin twice", pin, err, again, errAgain)
+	}
+	fields := strings.Fields(read("user.pub"))
+	added, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "cat", addedKeys)
+	// Require the key once, without its comment
+	if err != nil || added != fields[0]+" "+fields[1]+"\n" {
+		t.Errorf("the keys the user added = %q, %v, want the key once without its comment", added, err)
+	}
+	// Require a private key and a second line refused
+	for name, in := range map[string]string{"a private key": read("user"), "two lines": read("user.pub") + read("other.pub")} {
+		// Report an input the cage took
+		if out, err := stacktest.O3sInReading(t, home, in, "cage", "ssh-authorize"); err == nil {
+			t.Errorf("o3s cage ssh-authorize with %s = %q, want it refused", name, out)
+		}
+	}
+	alias := strings.Fields(pin)[0]
+	session := func() (string, error) {
+		entry, err := os.ReadFile(filepath.Join(paths.SSH(), alias+".config"))
+		// Stop when the cage's entry stays unread
+		if err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		var proxy string
+		// Take the proxy the cage's entry runs
+		for line := range strings.Lines(string(entry)) {
+			// Keep the entry's proxy line
+			if strings.HasPrefix(strings.TrimSpace(line), "ProxyCommand ") {
+				proxy = strings.TrimSpace(line)
+			}
+		}
+		config, knownHosts := filepath.Join(keys, "config"), filepath.Join(keys, "known_hosts")
+		// Stop when the user's config and pin stay unwritten
+		if err := errors.Join(
+			os.WriteFile(knownHosts, []byte(pin), 0o600),
+			os.WriteFile(config, []byte("Host "+alias+"\n  "+proxy+"\n  User ubuntu\n  IdentityFile "+user+"\n  IdentitiesOnly yes\n"+
+				"  HostKeyAlias "+alias+"\n  UserKnownHostsFile "+knownHosts+"\n  StrictHostKeyChecking yes\n  ForwardAgent no\n"), 0o600),
+		); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		out, err := exec.CommandContext(t.Context(), "ssh", "-F", config, "-o", "BatchMode=yes", alias, "id -un").CombinedOutput()
+		return string(out), err
+	}
+	// Require a session with the user's key over the pinned host key
+	if out, err := session(); err != nil || strings.TrimSpace(out) != "ubuntu" {
+		t.Errorf("ssh with the user's key = %q, %v, want a session as ubuntu", out, err)
+	}
+
+	out, err := stacktest.O3sInReading(t, home, read("user.pub"), "cage", "ssh-authorize", "--remove")
+
+	// Stop when the key stays in
+	if err != nil {
+		t.Fatalf("o3s cage ssh-authorize --remove = %q, %v", out, err)
+	}
+	// Require the key gone and the session refused
+	if added, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "cat", addedKeys); err != nil || added != "" {
+		t.Errorf("the keys the user added = %q, %v, want none", added, err)
+	}
+	// Require the session with the removed key refused
+	if out, err := session(); err == nil {
+		t.Errorf("ssh with the removed key = %q, want it refused", out)
+	}
+	// Require the host's own login key as it was
+	if after, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "cat", loginKeys); err != nil || after != own {
+		t.Errorf("the host's login key = %q, %v, want %q", after, err, own)
 	}
 }

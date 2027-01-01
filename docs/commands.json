@@ -13,6 +13,7 @@
     "o3s cage rebuild": {"usage":"o3s cage rebuild","short":"Rebuild the home's cage from its files, in the home's VM where it lives in one"},
     "o3s cage rm": {"usage":"o3s cage rm [flags]","short":"Remove the home's VM with its disk, or its stack's containers on this machine","flags":[{"name":"yes","shorthand":"y","type":"bool","usage":"remove without asking"}]},
     "o3s cage shell": {"usage":"o3s cage shell [--vm [command] [args...]] [flags]","short":"Open a shell inside the home's cage, or with --vm a shell or a command in the home's VM itself","flags":[{"name":"vm","type":"bool","usage":"open the shell in the home's VM, or run the command that follows there"}]},
+    "o3s cage ssh-authorize": {"usage":"o3s cage ssh-authorize [flags]","short":"Let the home's cage accept a public key, and print the line that pins its host key","flags":[{"name":"remove","type":"bool","usage":"take the key out of the cage again"}]},
     "o3s cage start": {"usage":"o3s cage start","short":"Start the home's VM, or its stack and cage on this machine"},
     "o3s cage stop": {"usage":"o3s cage stop","short":"Stop the home's VM, or its stack and cage on this machine"},
     "o3s completion": {"usage":"o3s completion","short":"Generate the autocompletion script for the specified shell"},

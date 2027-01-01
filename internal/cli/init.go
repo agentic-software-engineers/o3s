@@ -557,7 +557,7 @@ func nextSteps(out io.Writer, r homes.Record) {
 	fmt.Fprintf(w, "  echo \"$TOKEN\" | %s\tstore a secret\n", homeCommand(r, "secret add <name>"))
 	open, note := "cage ide", "open it in the cage"
 	// Point a home in its VM that VS Code leaves out at the shell in its cage
-	if r.Driven() && !ide.OpensVM(ide.Detect()) {
+	if r.Driven() && !ide.Opens(ide.Detect()) {
 		open, note = "cage shell", "open a shell in the cage"
 	}
 	fmt.Fprintf(w, "  %s\t%s\n", homeCommand(r, open), note)

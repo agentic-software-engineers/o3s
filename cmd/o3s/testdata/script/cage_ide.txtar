@@ -29,24 +29,45 @@ grep '^Include "C:/Users/ubuntu/AppData/Local/o3s/ssh/\*\.config"$' $WORK/window
 exec sh -c 'rm $WORK/cage-up'
 env WSL_DISTRO_NAME=
 
-# Over SSH outside a VS Code window, o3s names the Remote-SSH terminal and opens nothing
+# Over SSH without the name of this host, o3s names the variable that holds it and opens nothing
 rm $WORK/code.log
 env SSH_CONNECTION=$ADDRESS
-! exec o3s cage ide
-stderr 'Remote-SSH'
-! exists $WORK/code.log
-
-# In a Remote-SSH terminal, o3s names the variable that holds the host VS Code connected with
-env VSCODE_IPC_HOOK_CLI=$WORK/vscode-ipc.sock
 ! exec o3s cage ide
 stderr 'O3S_SSH_HOST'
 ! exists $WORK/code.log
 
-# In a Remote-SSH terminal that names the host, VS Code opens the cage through it
+# Over SSH, cage ide raises the cage and prints, in order, the entry for the machine VS Code runs on, which reaches the
+# cage through this host with the agent refused and the host key pinned, and the one run that authorizes its key, and
+# launches nothing
 env O3S_SSH_HOST=$SSH_HOST
+exec sh -c 'touch $WORK/cage-up'
 exec o3s cage ide
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+'${SSH_HOST@R}'/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
-env SSH_CONNECTION= VSCODE_IPC_HOOK_CLI= O3S_SSH_HOST=
+stdout '(?s)^1\. Add this entry to ~/\.ssh/config\..*^2\. Once, '
+stdout '^Host o3s\.cage$'
+stdout '^  ProxyCommand ssh -a -T -o ClearAllForwardings=yes '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-proxy$'
+stdout '^  ForwardAgent no$'
+stdout '^  HostKeyAlias o3s\.cage$'
+stdout '^  StrictHostKeyChecking yes$'
+stdout '^ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize < ~/\.ssh/id_ed25519\.pub >> ~/\.ssh/known_hosts$'
+stdout 'ssh-authorize --remove'
+stdout 'vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace'
+grep '^up ' $WORK/devcontainer.log
+! exists $WORK/code.log
+env SSH_CONNECTION= O3S_SSH_HOST=
+
+# ssh-authorize hands the cage the key on standard input and prints the line that pins the cage's host key, and
+# --remove takes the key out again
+stdin $WORK/user.pub
+exec o3s cage ssh-authorize
+stdout '^o3s\.cage ssh-ed25519 AAAA\S+$'
+grep '^exec -i -u root cage-id /usr/local/libexec/o3s/sshd-authorize\.sh$' $WORK/docker.log
+cmp $WORK/authorized $WORK/user.pub
+stdin $WORK/user.pub
+exec o3s cage ssh-authorize --remove
+! stdout .
+grep '^exec -i -u root cage-id /usr/local/libexec/o3s/sshd-authorize\.sh --remove$' $WORK/docker.log
+cmp $WORK/unauthorized $WORK/user.pub
+exec sh -c 'rm $WORK/cage-up'
 
 # Without the VS Code CLI on PATH, o3s names it
 rm $WORK/.bin/code
@@ -65,3 +86,6 @@ env SSH_CONNECTION=
 # A home this machine lacks points at the command that lists the homes it keeps
 ! exec o3s --home nowhere cage ide
 stderr 'no home named nowhere, list them with o3s list'
+
+-- user.pub --
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com
