@@ -82,7 +82,7 @@ func TestAFailedImageTagOpensAnIssue(t *testing.T) {
 
 // A night's revision of the VM image turns current only once the smoke test of it succeeds: the job that moves the tag
 // needs the smoke, which needs the revision's build, and the move keeps GitHub's own rule that its needs succeed, so a
-// failed, skipped or cancelled test leaves homes on the image they take.
+// failed, skipped or canceled test leaves homes on the image they take.
 func TestANightlyRevisionTurnsCurrentOnceItsSmokePasses(t *testing.T) {
 	jobs := theGating(t, "vm-image-nightly.yaml")
 	current, smoke := jobs["current"], jobs["smoke"]

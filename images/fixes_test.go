@@ -39,7 +39,7 @@ func TestFixesCountsAVersionThatReachesTheSecurityPocket(t *testing.T) {
 		"security": {"libssl3t64\t3.0.13-0ubuntu3.1", "curl\t8.5.0-2ubuntu10.2", "bash\t5.2.21-2ubuntu4", "tzdata\t2025b-0ubuntu0.24.04", "linux-image-virtual\t7.0.0-40.40", "linux-image-7.0.0-40-generic\t7.0.0-40.40"},
 	})
 
-	out, err := exec.CommandContext(t.Context(), "bash", filepath.Join(root, "images/vm/fixes.sh"), files["new"], files["current"], files["security"]).Output()
+	out, err := exec.CommandContext(t.Context(), "bash", filepath.Join(root, "images/vm/fixes.sh"), files["new"], files["current"], files["security"]).Output() //nolint:gosec // the repository's own script reads the lists the test wrote to its temp folder
 
 	// Require each package whose new version reaches a fix the current one lacks, one from -updates among them, and a
 	// new kernel by its meta package, whose name stays while the kernel's own package takes a new one
