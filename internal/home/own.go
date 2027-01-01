@@ -40,6 +40,30 @@ func ReadOwn(dir string) (Own, error) {
 	return own, nil
 }
 
+// Check turns away a part whose features, variables or install order take another form than the dev container CLI reads,
+// so everything the part holds has a name to show.
+func (o Own) Check() error {
+	var features map[string]json.RawMessage
+	var env map[string]string
+	var order []string
+	// Read every key the part holds in its form
+	for _, k := range []struct {
+		name  string
+		value json.RawMessage
+		into  any
+	}{{"features", o.Features, &features}, {"containerEnv", o.ContainerEnv, &env}, {"overrideFeatureInstallOrder", o.InstallOrder, &order}} {
+		// Leave a key the part lacks aside
+		if len(k.value) == 0 {
+			continue
+		}
+		// Turn away a value of another form
+		if err := json.Unmarshal(k.value, k.into); err != nil {
+			return fmt.Errorf("%s: %w", k.name, err)
+		}
+	}
+	return nil
+}
+
 // Put puts the part that belongs to the home into the dev container config of the home in a folder, each key in the
 // place of the one the config holds.
 func (o Own) Put(dir string) error {

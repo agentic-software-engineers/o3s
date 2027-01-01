@@ -108,9 +108,9 @@ func brings(out io.Writer, h portable.Home, c config.Config) {
 	for _, k := range c.Keys {
 		lines = append(lines, strings.TrimRight("  Key "+k.Name+" ("+string(k.Kind)+") "+strings.Join(k.Destinations, ", "), " "))
 	}
-	// Show every job with the project it runs in
+	// Show every job with what it reaches and receives
 	for _, j := range c.Jobs {
-		lines = append(lines, "  Job "+j.Name+" for "+j.Project)
+		lines = append(lines, "  "+jobReading(j))
 	}
 	// Show every project with where it clones from
 	for _, p := range h.Projects {
@@ -120,6 +120,28 @@ func brings(out io.Writer, h portable.Home, c config.Config) {
 	for _, line := range lines {
 		say(out, strings.Map(printed, line))
 	}
+}
+
+// jobReading names a job with the project it runs in, the hosts it reaches, and the secrets and keys it works with.
+func jobReading(j config.Job) string {
+	parts := []string{"Job " + j.Name + " for " + j.Project}
+	// Add every host the job reaches
+	for _, h := range j.Hosts {
+		parts = append(parts, "reaches "+h.Name+":"+config.JoinPorts(h.Ports))
+	}
+	// Add every secret with the host it travels to
+	for _, b := range j.Secrets {
+		parts = append(parts, "sends "+b.Name+" to "+b.Host)
+	}
+	// Add every value the job receives in plain form
+	for _, name := range j.Plain {
+		parts = append(parts, "reads "+name)
+	}
+	// Add every key that decrypts for the job
+	for _, k := range j.Keys {
+		parts = append(parts, "decrypts with "+k.Name)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // printed keeps a sign a terminal prints, and puts a mark in the place of any other.

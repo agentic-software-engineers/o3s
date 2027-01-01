@@ -51,6 +51,10 @@ func Load(dir string) (Home, error) {
 	if err := d.Decode(&h); err != nil {
 		return Home{}, fmt.Errorf("%w in %s: %s: %w", ErrInvalid, dir, File, err)
 	}
+	// Turn away features or variables of another form
+	if err := h.Check(); err != nil {
+		return Home{}, fmt.Errorf("%w in %s: %s: %w", ErrInvalid, dir, File, err)
+	}
 	// Check every project
 	for _, p := range h.Projects {
 		// Turn away a project that names another folder or address than a save writes

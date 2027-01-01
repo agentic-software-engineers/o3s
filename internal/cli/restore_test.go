@@ -37,13 +37,15 @@ func aSavedHome(t *testing.T) (string, string, config.Config) {
 }
 
 // anotherMachine moves the test to a machine that holds no home and no secret, whose driver keeps a home's files and
-// leaves its VM alone.
-func anotherMachine(t *testing.T) {
+// leaves its VM alone, and hands back the folder of its secrets.
+func anotherMachine(t *testing.T) string {
 	t.Helper()
+	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
+	t.Setenv("O3S_SECRETS_DIR", dir)
 	t.Chdir(t.TempDir())
 	filesAloneFor(t, vm.Native{}.Engine())
+	return dir
 }
 
 // initFrom runs init from a folder with the input on its stdin, and hands back its status and everything it printed.
@@ -121,9 +123,9 @@ func TestInitMakesTheHomeAFolderKeeps(t *testing.T) {
 // A machine that holds another value for a secret keeps it, and init names it.
 func TestInitKeepsASecretThisMachineHolds(t *testing.T) {
 	folder, key, _ := aSavedHome(t)
-	anotherMachine(t)
+	machine := anotherMachine(t)
 	// Stop when the machine's own value stays unwritten
-	if err := os.WriteFile(filepath.Join(os.Getenv("O3S_SECRETS_DIR"), secrets.File), []byte(fixture.Secret+"="+fixture.SecretValue+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(machine, secrets.File), []byte(fixture.Secret+"="+fixture.SecretValue+"\n"), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 
@@ -159,6 +161,8 @@ func TestInitMakesNoHomeFromAFolderItTurnsAway(t *testing.T) {
 		"wrong key":                    {in: fixture.Message, args: []string{"--yes"}},
 		"no confirmation":              {in: key},
 		"a field of another release":   {in: key, args: []string{"--yes"}, rest: `{"projects": [], "later": true}`},
+		"a variable of another form":   {in: key, args: []string{"--yes"}, rest: `{"containerEnv": {"` + fixture.PlainName + `": ["` + fixture.Message + `"]}, "projects": []}`},
+		"features of another form":     {in: key, args: []string{"--yes"}, rest: `{"features": ["` + fixture.Message + `"], "projects": []}`},
 		"a project outside its folder": {in: key, args: []string{"--yes"}, rest: `{"projects": [{"name": "github.com/../..", "remote": "https://` + fixture.Host + `/` + fixture.Repo + `"}]}`},
 		"a remote with credentials":    {in: key, args: []string{"--yes"}, rest: `{"projects": [{"name": "github.com/` + fixture.Repo + `", "remote": "https://user:secret@` + fixture.Host + `/` + fixture.Repo + `"}]}`},
 		"a remote that runs a program": {in: key, args: []string{"--yes"}, rest: `{"projects": [{"name": "github.com/` + fixture.Repo + `", "remote": "ext::sh -c id"}]}`},
