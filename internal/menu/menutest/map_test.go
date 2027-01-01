@@ -149,3 +149,17 @@ func TestTheIndexLeadsWithTheMostDirectWay(t *testing.T) {
 		t.Errorf("Index() = %v, want %v first", got, direct)
 	}
 }
+
+// A screen the walk reaches by several ways opens by its most direct one: a row the home view's tab shows opens from
+// that tab, not through another group's key and its tab.
+func TestAScreenOpensByItsMostDirectWay(t *testing.T) {
+	nodes, err := Map(full(), nil)
+
+	// Require every screen a home view's tab shows to open from that tab in one answer
+	for _, screen := range []string{"credential/Secrets/<held-secret>", "feature/Installed/<feature>"} {
+		// Require the one answer of the home view
+		if n, ok := nodes[screen]; err != nil || !ok || len(n.Path) != 1 {
+			t.Errorf("Map() = %v, %s opens by %v, want one answer of the home view", err, screen, n.Path)
+		}
+	}
+}
