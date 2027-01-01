@@ -21,8 +21,8 @@ func answeringScopes(scopes string) http.HandlerFunc {
 	}
 }
 
-// The proxy notes the scopes the host names in its answer to a request that carried one secret, by the secret's name,
-// and notes nothing for a request that carried none or an answer that names none.
+// The proxy notes the scopes the host names in its answer to a request that carried one secret, by the secret's name
+// and the host, and notes nothing for a request that carried none or an answer that names none.
 func TestProxyNotesTheScopesTheHostNamesForTheSecret(t *testing.T) {
 	carried := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answeringScopes("repo, user"))
 	bare := intercepting(t, fixture.TokenValue, []string{proxy.Header}, answeringScopes("repo, user"))
@@ -33,8 +33,8 @@ func TestProxyNotesTheScopesTheHostNamesForTheSecret(t *testing.T) {
 	_, _, _ = send(t, bare.client, http.MethodGet, hostURL("/user"), nil, "")
 	_, _, _ = send(t, unnamed.client, http.MethodGet, hostURL("/user"), marked, "")
 
-	got := [][][2]string{carried.scopes.taken(), bare.scopes.taken(), unnamed.scopes.taken()}
-	want := [][][2]string{{{fixture.Secret, "repo, user"}}, nil, nil}
+	got := [][][3]string{carried.scopes.taken(), bare.scopes.taken(), unnamed.scopes.taken()}
+	want := [][][3]string{{{fixture.Secret, fixture.Host, "repo, user"}}, nil, nil}
 	// Require the scopes of the answer to the secret's request alone
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("notes of the carried, the bare and the unnamed (-want +got):\n%s", diff)

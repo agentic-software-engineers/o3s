@@ -51,5 +51,5 @@ registry.example.com  443    build  none           for good  o3s
 SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
 
-SECRET         SCOPES                   SINCE
-EXAMPLE_TOKEN  unknown until first use  not yet
+SECRET         HOST  SCOPES                   SINCE
+EXAMPLE_TOKEN  none  unknown until first use  not yet

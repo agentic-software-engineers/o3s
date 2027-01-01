@@ -150,17 +150,21 @@ func TestLiveListsTheScopesOfAGrantRightAfterItLands(t *testing.T) {
 	}
 }
 
-// The access lists every secret the proxy injects with the scopes the forge named for it and since when, where it named
+// The access lists every secret the proxy injects with the scopes each host named for it and since when, where one named
 // any, a sign-in's binding left to the sign-ins.
 func TestSnapshotListsTheScopesTheForgeNamedForEachSecret(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite), carrying(fixture.NewHost, fixture.OtherSecret, fixture.HeaderSite), carrying(fixture.NextHost, fixture.SignIn, fixture.HeaderSite)})
 	h.signIns(t, signIn(fixture.SignIn, true, false))
-	seen := map[string]tokenscopes.Seen{fixture.Secret: {Header: "repo, user", Since: fixture.Now}}
+	seen := []tokenscopes.Seen{{Secret: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: fixture.Now}, {Secret: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: fixture.Now}}
 
 	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen).Secrets
 
-	want := []access.Secret{{Name: fixture.Secret, Scopes: []string{"repo", "user"}, Since: fixture.Now}, {Name: fixture.OtherSecret}}
-	// Require every secret, the one the forge named scopes for with them
+	want := []access.Secret{
+		{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo", "user"}, Since: fixture.Now},
+		{Name: fixture.Secret, Host: fixture.OtherHost, Scopes: []string{"read"}, Since: fixture.Now},
+		{Name: fixture.OtherSecret},
+	}
+	// Require every secret, the one hosts named scopes for with each host's
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Secrets (-want +got):\n%s", diff)
 	}
@@ -172,14 +176,14 @@ func TestLiveListsTheScopesRightAfterTheirNote(t *testing.T) {
 	live := service.NewLive(h.files, h.logger())
 	r, _ := tokenscopes.Open(h.files.Scopes, func() time.Time { return fixture.Now })
 	// Stop when the note fails to write
-	if err := r.Note(fixture.Secret, "repo"); err != nil {
+	if err := r.Note(fixture.Secret, fixture.Host, "repo"); err != nil {
 		t.Fatalf("Setup: Note = %v", err)
 	}
 
 	got := live.Access(fixture.Now).Secrets
 
 	// Require the scopes just noted
-	if want := []access.Secret{{Name: fixture.Secret, Scopes: []string{"repo"}, Since: fixture.Now}}; !cmp.Equal(want, got) {
+	if want := []access.Secret{{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo"}, Since: fixture.Now}}; !cmp.Equal(want, got) {
 		t.Errorf("Secrets = %v, want %v", got, want)
 	}
 }

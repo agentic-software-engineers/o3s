@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
@@ -241,7 +242,7 @@ func TestServeNotesTheScopesTheHostNamesForTheSecret(t *testing.T) {
 	_ = resp.Body.Close()
 	seen, err := tokenscopes.Read(h.files.Scopes)
 	// Require the secret's scopes in the record
-	if err != nil || seen[fixture.Secret].Header != "repo, user" {
+	if want := []tokenscopes.Seen{{Secret: fixture.Secret, Host: fixture.Host, Header: "repo, user"}}; err != nil || !cmp.Equal(want, seen, cmpopts.IgnoreFields(tokenscopes.Seen{}, "Since")) {
 		t.Errorf("record = %v, %v, want %s with repo, user", seen, err, fixture.Secret)
 	}
 }

@@ -75,21 +75,21 @@ type intercept struct {
 	scopes    *scopeNotes
 }
 
-// scopeNotes are the scopes the proxy noted, each as the secret's name and the header's value.
+// scopeNotes are the scopes the proxy noted, each as the secret's name, the host and the header's value.
 type scopeNotes struct {
 	mu    sync.Mutex
-	notes [][2]string
+	notes [][3]string
 }
 
-// note takes a secret's scopes.
-func (n *scopeNotes) note(secret, header string) {
+// note takes a secret's scopes as the host named them.
+func (n *scopeNotes) note(secret, host, header string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.notes = append(n.notes, [2]string{secret, header})
+	n.notes = append(n.notes, [3]string{secret, host, header})
 }
 
 // taken hands back every note so far.
-func (n *scopeNotes) taken() [][2]string {
+func (n *scopeNotes) taken() [][3]string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return slices.Clone(n.notes)
