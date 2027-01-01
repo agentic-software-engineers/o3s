@@ -4,48 +4,20 @@ on:
 permissions:
   contents: read
 jobs:
-  symbols:
+  source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 8
     steps:
       - run: |
           cd "${RUNNER_TEMP}"
-          gh release download v0.9.2 -R "${GITHUB_REPOSITORY}" -p 'o3s-vm-amd64.raw.zst'
-          zstd -q -d --rm o3s-vm-amd64.raw.zst
-          loop="$(sudo losetup --find --show --partscan o3s-vm-amd64.raw)"
-          sudo mkdir -p /mnt/root /mnt/boot
-          lsblk -o NAME,SIZE,LABEL,FSTYPE "${loop}"
-          sudo mount -o ro "${loop}p1" /mnt/root
-          sudo mount -o ro "${loop}p13" /mnt/boot || true
-          ls -l /mnt/root/boot /mnt/boot
-          map="$(sudo find /mnt -name 'System.map-*' | head -1)"
-          kernel="$(sudo find /mnt -name 'vmlinuz-*' -type f | head -1)"
-          sudo cat "${map}" > map; sudo cat "${kernel}" > vmlinuz
-          curl -sSfL -o extract "https://raw.githubusercontent.com/torvalds/linux/v7.0/scripts/extract-vmlinux"
-          bash extract vmlinuz > vmlinux; ls -l vmlinux map
-          cat > at.py <<'P'
-          import bisect, subprocess
-          syms = sorted((int(a, 16), t, n) for a, t, n in (l.split() for l in open("map")) if t in "tTwW")
-          keys = [s[0] for s in syms]
-          def name(a):
-              i = bisect.bisect_right(keys, a) - 1
-              return "%s+%#x" % (syms[i][2], a - syms[i][0]), syms[i][0]
-          text = next(a for a, t, n in syms if n == "_text")
-          end = next(int(l.split()[0], 16) for l in open("map") if l.split()[2] == "_einittext")
-          print("text", hex(text), hex(end))
-          hung = 0xffffffffb051b140
-          others = [0xffffffffb051b26b]
-          base = text
-          while base + 0 < end:
-              a = base + (hung & 0x1fffff)
-              if a < end:
-                  print("CAND", hex(a), name(a)[0], "|", name(a + others[0] - hung)[0])
-                  d = subprocess.run(["objdump", "-d", "--no-show-raw-insn", "--start-address=%d" % (a - 0x40), "--stop-address=%d" % (a + 0x24), "vmlinux"], capture_output=True, text=True).stdout
-                  print("\n".join(d.splitlines()[6:]))
-              base += 0x200000
-          P
-          python3 at.py
-      - run: |
-          cd "${RUNNER_TEMP}"; echo done
+          pool=https://snapshot.ubuntu.com/ubuntu/20261231T000000Z/pool/main/l/linux
+          curl -sSfL "${pool}/" | grep -oE 'linux-source-7[^"<>]*_all\.deb' | sort -u | tail -20
+          for v in 7.0.0-38.38 7.0.0-56.56; do
+            mkdir -p "${v}"
+            curl -sSfL -o "${v}.deb" "${pool}/linux-source-7.0.0_${v}_all.deb" || { echo "MISSING ${v}"; continue; }
+            dpkg-deb -x "${v}.deb" "${v}"
+            tarball="$(find "${v}" -name 'linux-source-*.tar.*' -type f | head -1)"
+            tar -C "${v}" -xf "${tarball}" --wildcards '*/arch/x86/kernel/kvm.c' '*/arch/x86/kernel/cpu/mshyperv.c' '*/arch/x86/kernel/cpu/vmware.c' '*/arch/x86/kernel/apic/io_apic.c' '*/kernel/panic.c' '*/Documentation/admin-guide/kernel-parameters.txt' '*/Makefile' || true
+            echo "== ${v}"
+            (cd "${v}"/linux-source-*/ && head -5 Makefile && grep -n "no_timer_check" arch/x86/kernel/kvm.c arch/x86/kernel/cpu/mshyperv.c arch/x86/kernel/cpu/vmware.c arch/x86/kernel/apic/io_apic.c Documentation/admin-guide/kernel-parameters.txt; grep -n "timer doesn't work" arch/x86/kernel/apic/io_apic.c; grep -n "40000000000ULL" arch/x86/kernel/apic/io_apic.c; grep -n "mdelay(PANIC_TIMER_STEP)" kernel/panic.c; sed -n '/^static int __init timer_irq_works(void)$/,/^}/p' arch/x86/kernel/apic/io_apic.c | sha256sum)
+          done
