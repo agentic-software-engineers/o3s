@@ -17,7 +17,7 @@ var cages = []string{"docker", "ps", "-q", "--filter", "label=com.docker.compose
 
 // waitingImage reads what the home's VM holds staged for its next start, where the update takes the image. A read out of
 // reach counts on what the VM records alone, with a warning that the urgency stays unchecked, and an urgent fix whose
-// image failed to come up on the VM before counts as none, with a warning that the fix stays unapplied.
+// image failed to come up on the VM before, or whose mark fails to verify, counts as none, with a warning.
 func waitingImage(ctx context.Context, errOut io.Writer, m machine, t targets) vm.Waiting {
 	// Leave the VM out where the update leaves the image, or a machine home keeps it
 	if !t.image || m.d == nil || leftToMachine(m.r.Engine) != nil {
@@ -29,6 +29,9 @@ func waitingImage(ctx context.Context, errOut io.Writer, m machine, t targets) v
 	case errors.Is(err, vm.ErrRejected):
 		warn(errOut, "the VM stays without the urgent fix of %s, as the image that carries it failed to come up on the VM", w.Urgent)
 		w.Urgent = ""
+	// Carry on without a mark its signer never attested, saying so
+	case errors.Is(err, vm.ErrUnattested):
+		warn(errOut, "the VM's new image counts as not urgent: %v", err)
 	// Carry on without the urgency where it stays unchecked, saying so
 	case err != nil && !errors.Is(err, vm.ErrAbsent):
 		warn(errOut, "the urgency of the VM's new image stays unchecked: %v", err)
