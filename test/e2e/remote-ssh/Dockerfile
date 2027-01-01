@@ -27,4 +27,5 @@ USER ubuntu
 RUN git init -q /home/ubuntu/projects/probe
 USER root
 
-CMD ["sleep", "infinity"]
+# Make the host key as the cage's start does, then hold the cage open
+CMD ["sh", "-c", "/usr/local/libexec/o3s/sshd-keys.sh && exec sleep infinity"]

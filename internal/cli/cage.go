@@ -362,7 +362,7 @@ func newCageRm() *cobra.Command {
 				if _, err := cageHome(); err != nil {
 					return err
 				}
-				say(out, "  - the stack's containers")
+				say(out, "  - the stack's containers, with the cage's SSH host key")
 				say(out, "  = the home's files and the projects volume stay")
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "remove")

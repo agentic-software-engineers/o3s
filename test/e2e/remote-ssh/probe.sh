@@ -79,8 +79,21 @@ printf 'https://probe:%s@github.com\n' "$token" > "$work/git-credentials"
 export GIT_CONFIG_GLOBAL="$work/gitconfig"
 git config --global credential.helper "store --file $work/git-credentials"
 
+# Pin the cage's host key as the host reads it over the engine, once the cage has made it
+tries=0
+until pub="$(docker exec "$name" cat /etc/ssh/o3s/ssh_host_ed25519_key.pub 2>/dev/null)"; do
+  tries=$((tries + 1))
+  # Stop at a cage that never makes its key
+  if [ "$tries" -ge 30 ]; then
+    docker logs "$name" >&2 || true
+    exit 1
+  fi
+  sleep 1
+done
+printf 'o3s-cage-probe %s\n' "$pub" > "$work/known_hosts"
+
 # Reach the cage as a user's SSH config does, asking for agent forwarding, through the cage's
-# per-connection sshd
+# per-connection sshd, with its host key pinned
 cat > "$work/ssh_config" <<CONFIG
 Host cage-probe
   User ubuntu
@@ -88,8 +101,9 @@ Host cage-probe
   IdentityFile $work/login
   IdentitiesOnly yes
   ForwardAgent yes
-  StrictHostKeyChecking no
-  UserKnownHostsFile /dev/null
+  HostKeyAlias o3s-cage-probe
+  UserKnownHostsFile $work/known_hosts
+  StrictHostKeyChecking yes
   LogLevel ERROR
 CONFIG
 tries=0
