@@ -63,6 +63,23 @@ func TestProbeStall(t *testing.T) {
 	}
 	dir := filepath.Join(paths.VMs(), name)
 	serial := filepath.Join(dir, "serial.log")
+	if os.Getenv("PROBE_LOAD") == "1" {
+		n, _ := strconv.Atoi(strings.TrimSpace(sh("sysctl -n hw.ncpu")))
+		for range n {
+			load := exec.Command("yes")
+			if err := load.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = load.Process.Kill(); _ = load.Wait() }()
+		}
+		disk := exec.Command("bash", "-c", `while :; do dd if=/dev/zero of="$0" bs=1m count=2048 2>/dev/null; done`, filepath.Join(t.TempDir(), "load"))
+		disk.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if err := disk.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = syscall.Kill(-disk.Process.Pid, syscall.SIGKILL); _ = disk.Wait() }()
+		note("load: %d busy processes and a writer", n)
+	}
 	var times []string
 	starts, stalls := 0, 0
 	for time.Now().Before(end) && stalls < 1 && starts < limit {
@@ -85,7 +102,7 @@ func TestProbeStall(t *testing.T) {
 			}
 			return i.Size()
 		}
-		for size() == 0 && time.Since(began) < 120*time.Second {
+		for size() == 0 && time.Since(began) < 180*time.Second {
 			time.Sleep(100 * time.Millisecond)
 		}
 		if size() > 0 {
