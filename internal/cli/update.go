@@ -87,17 +87,18 @@ func newUpdate() *cobra.Command {
 				fmt.Fprintln(out, "Left the home as it was")
 				return nil
 			}
-			hosts, err := plan.Apply(r.Path)
-			// Hand back an update that fails to write
-			if err != nil {
-				return err
-			}
-			// Stage the VM's new image beside the one it boots
+			// Stage the VM's new image beside the one it boots, ahead of the home's files, so a failed stage leaves the home
+			// as it was
 			if swap {
 				// Hand back an image that fails to stage, in the driver's words
 				if _, err := m.d.Stage(cmd.Context(), m.name); err != nil {
 					return m.failure("stage the new image of the VM", err)
 				}
+			}
+			hosts, err := plan.Apply(r.Path)
+			// Hand back an update that fails to write
+			if err != nil {
+				return err
 			}
 			// Restart the stack where the allowlist changed
 			if hosts {
@@ -258,7 +259,7 @@ func newVMImage(ctx context.Context, errOut io.Writer, t targets) (machine, bool
 	if err != nil || !driven {
 		return m, false, err
 	}
-	swap, err := vm.NewImage(ctx, m.name)
+	swap, err := m.d.NewImage(ctx, m.name)
 	// Take no image for a VM yet to be made, which its creation makes from the release's image, or one the image failed on
 	switch {
 	case errors.Is(err, vm.ErrAbsent):

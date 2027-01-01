@@ -13,7 +13,7 @@ stderr 'o3s cage rebuild runs the devcontainer CLI, which install.sh installs un
 
 # An update writes the home and names the command that rebuilds the cage, which stays the user's
 cp $WORK/edited.yaml .devcontainer/compose.yaml
-exec o3s update stack --yes
+exec o3s update image --yes
 stdout '^Updated$'
 stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
 

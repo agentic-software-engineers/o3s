@@ -62,9 +62,9 @@ func stage(ctx context.Context, name, file, data string, base func(context.Conte
 	})
 }
 
-// NewImage reports whether the running release ships a base image other than the one a VM boots or has staged, which
-// Stage then readies for the VM's next start. An image that failed to come up on the VM before hands back ErrRejected.
-func NewImage(ctx context.Context, name string) (bool, error) {
+// newImage reports whether the running release ships a VM a base image other than the one it boots or has staged, which
+// a stage then readies for the VM's next start. An image that failed to come up on the VM before hands back ErrRejected.
+func newImage(ctx context.Context, name string) (bool, error) {
 	m, err := readMachine(vmDir(name))
 	// Turn away a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
@@ -84,6 +84,12 @@ func NewImage(ctx context.Context, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	return wants(m, sum)
+}
+
+// wants reports whether a VM takes a base image, known by its checksum, as a new image: one other than the image it
+// boots or has staged, and turned away with ErrRejected where it failed to come up on the VM before.
+func wants(m Machine, sum string) (bool, error) {
 	// Turn away an image that failed to come up on the VM
 	if sum == m.Rejected {
 		return false, ErrRejected
@@ -101,17 +107,14 @@ func stageRoot(dir string, r roots, data, sum string, write func(path string, si
 	if err != nil {
 		return false, err
 	}
-	// Turn away an image that failed to come up on the VM
-	if sum == m.Rejected {
-		return false, ErrRejected
+	// Read a staged image whose disk is gone as unstaged
+	if !exists(r.staged) {
+		m.Staged = ""
 	}
-	// Leave a VM that boots the image as it is
-	if sum == m.Image {
-		return false, nil
-	}
-	// Leave a VM that has the image staged as it is
-	if sum == m.Staged && exists(r.staged) {
-		return true, nil
+	want, err := wants(m, sum)
+	// Leave a VM that boots the image or has it staged as it is, and hand back an image it turns away
+	if err != nil || !want {
+		return err == nil && sum == m.Staged, err
 	}
 	// Refuse a VM whose root disk holds the home's data
 	if !exists(data) {

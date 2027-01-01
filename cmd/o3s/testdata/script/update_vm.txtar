@@ -8,11 +8,11 @@ exec o3s init
 rm $WORK/.bin/docker
 rm $WORK/.bin/devcontainer
 
-# update stack writes the home's files on this machine and names the rebuild, which stays the user's
+# update image writes the home's files on this machine and names the rebuild, which stays the user's
 cp $WORK/edited.yaml $FILES/.devcontainer/compose.yaml
 rm $WORK/vm.log
 cd $FILES
-exec o3s update stack --yes
+exec o3s update image --yes
 stdout '^  ~ compose\.yaml$'
 stdout '^Updated$'
 stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
@@ -29,7 +29,7 @@ grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage rebuild$' $WORK/vm.
 # A stopped VM takes the update into the home's files, and its rebuild points at what starts it
 cp $WORK/edited.yaml .devcontainer/compose.yaml
 exec o3s cage stop
-exec o3s update stack --yes
+exec o3s update image --yes
 stdout '^Rebuild the cage to apply it with o3s cage rebuild$'
 ! cmp .devcontainer/compose.yaml $WORK/edited.yaml
 ! exec o3s cage rebuild
