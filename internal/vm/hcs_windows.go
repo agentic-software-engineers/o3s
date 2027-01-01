@@ -169,24 +169,7 @@ func (h HCS) Start(ctx context.Context, name string) error {
 // Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
 // which the VM takes at its next start, and reports whether a new image waits.
 func (h HCS) Stage(ctx context.Context, name string) (bool, error) {
-	dir := vmDir(name)
-	m, err := readMachine(dir)
-	// Turn away a VM yet to be created
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
-	}
-	// Hand back a machine that fails to read
-	if err != nil {
-		return false, err
-	}
-	packed, sum, err := h.base(ctx)
-	// Hand back a base image out of reach
-	if err != nil {
-		return false, err
-	}
-	return stageRoot(dir, rootsIn(dir, rootDisk), filepath.Join(dir, dataDisk), sum, func(path string) error {
-		return unpackVHDX(packed, path, m.Disk)
-	})
+	return stage(ctx, name, rootDisk, dataDisk, h.base, unpackVHDX)
 }
 
 // boot makes a created VM's compute system, boots it and waits until the guest says it is up.
