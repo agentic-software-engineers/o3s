@@ -165,8 +165,8 @@ func TestSaveTurnsAwayAFolderInTheHome(t *testing.T) {
 	}
 }
 
-// aSOPS puts a stand-in for the pinned SOPS release in o3s's data folder, which names the recipient it encrypts to
-// in place of the document.
+// aSOPS puts a stand-in for the pinned SOPS release in o3s's data folder, which names the recipient it encrypts to on
+// a line above the document, and hands the document back to the key's private half.
 func aSOPS(t *testing.T) {
 	t.Helper()
 	dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "o3s", "sops", sops.Version())
@@ -174,7 +174,8 @@ func aSOPS(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil { //nolint:gosec // the test makes the folder in its own data folder
 		t.Fatalf("Setup: %v", err)
 	}
-	script := "#!/bin/sh\ncat >/dev/null\nwhile [ \"$1\" != --age ]; do shift; done\necho \"sealed to $2\"\n"
+	script := "#!/bin/sh\nshift 2\nif [ \"$1\" = decrypt ]; then case \"$SOPS_AGE_KEY\" in AGE-SECRET-KEY-PQ-1*) exec tail -n +2 ;; esac; exit 1; fi\n" +
+		"while [ \"$1\" != --age ]; do shift; done\necho \"sealed to $2\"\ncat\n"
 	// Stop when the stand-in stays unwritten
 	if err := os.WriteFile(filepath.Join(dir, sops.Asset(sops.Version(), runtime.GOOS, runtime.GOARCH)), []byte(script), 0o755); err != nil { //nolint:gosec // the test runs the stand-in
 		t.Fatalf("Setup: %v", err)
@@ -271,8 +272,8 @@ func TestSaveShowsTheKeyOnce(t *testing.T) {
 	if strings.Count(third, private) != 1 || err != nil || string(sealedThird) == string(sealedFirst) {
 		t.Errorf("the save with --new-key printed\n%s\n%v, want another key", third, err)
 	}
-	// Look for the secret's value and the private half in every file of the folder
-	for _, name := range []string{config.File, portable.File, portable.SecretsFile} {
+	// Look for the secret's value and the private half in each file SOPS leaves alone
+	for _, name := range []string{config.File, portable.File} {
 		data, err := os.ReadFile(filepath.Join(folder, name))
 		// Report a file that holds either
 		if err != nil || strings.Contains(string(data), fixture.TokenValue) || strings.Contains(string(data), private) {

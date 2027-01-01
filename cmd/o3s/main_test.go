@@ -70,7 +70,7 @@ case "$*" in
     echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
   exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2; [ -f "$WORK/no-key" ] && { echo "The agent has no identities."; exit 1; } ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
-  exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
+  exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { cat "$WORK/clone-fails" >&2; exit 128; } ;;
   exec*" test -e /"*) [ -e "$WORK/cage${*##* }" ] || exit 1 ;;
   exec*" cat /"*) cat "$WORK/cage${*##* }" ;;
   exec*" install -D -m 0644 /dev/stdin /"*) file="$WORK/cage${*##* }"; mkdir -p "${file%/*}"; cat > "$file" ;;
@@ -78,11 +78,11 @@ esac
 exit 0
 `
 
-// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with in
+// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key it opens a file with in
 // the log the script names. It encrypts a document into base64, so a script sees the file holds no value in plain, and
 // opens one again.
 const fakeSOPS = `#!/bin/sh
-echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> %q
+echo "$* ${SOPS_AGE_KEY:+key=$SOPS_AGE_KEY}" >> %q
 # Encrypt a document into its base64 form, and open one again
 case "$3" in
   encrypt) printf 'ENC[%%s]\n' "$(base64 | tr -d '\n')" ;;
@@ -248,6 +248,7 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	maps.Copy(cmds, ptyCmds)
 	maps.Copy(cmds, keyCmds)
 	cmds["approvals"] = cmdApprovals
+	cmds["refusing"] = cmdRefusing
 	cmds["home"] = homeCmd
 	cmds["policy"] = cmdPolicy
 	cmds["viewof"] = viewOfCmd

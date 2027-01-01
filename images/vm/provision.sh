@@ -6,18 +6,18 @@
 # DESCRIPTION
 #        Runs once as root in the chroot build.sh mounts the image in, from the payload it
 #        carries in beside this script, with no service started. Brings the cloud image's
-#        packages up to the pinned snapshot of Ubuntu's archive, which every install of the
-#        build reads and the VM's own updates leave for the live one. Lays the image's own files
-#        over the system, creates the VM's user the way cloud-init creates it at a first boot,
-#        installs the pinned container engine and Sysbox, held at their pins, the clock
-#        daemon and the vsock tool, leaves snapd out, keeps the stack's images as one archive
-#        for a home's first boot, installs o3s for the VM's user from the release files,
-#        enables the image's units and masks the waits for a network. Then moves the
-#        engine's, the runtime's and the home's data onto the data disk a home's VM attaches,
-#        with the stores of this build emptied.
+#        packages up to the pinned snapshot of Ubuntu's archive, which every install of the build
+#        reads and the VM's own updates leave for the live one. Lays the image's own files over
+#        the system, makes every kernel's initrd for any machine, creates the VM's user the way
+#        cloud-init creates it at a first boot, installs the pinned container engine and Sysbox,
+#        held at their pins, the clock daemon and the vsock tool, leaves snapd out, keeps the
+#        stack's images as one archive for a home's first boot, installs o3s for the VM's user
+#        from the release files, enables the image's units and masks the waits for a network.
+#        Then moves the engine's, the runtime's and the home's data onto the data disk a home's
+#        VM attaches, with the stores of this build emptied.
 #
 # SEE ALSO
-#        build.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
+#        build.sh, drivers.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
 
 set -eu
 
@@ -40,6 +40,10 @@ apt-get full-upgrade -y -q
 cp -R "${payload}/rootfs/." /
 # Boot with the kernel's command line the image's files add to
 update-grub
+# Make every kernel's initrd again under the image's dracut config, for any machine rather than the build's, and check
+# that each kernel reaches its disk on every hypervisor
+dracut --regenerate-all --force
+sh "${payload}/drivers.sh"
 
 # Create the VM's user from the image's cloud-init config, as its module does at a first boot, so the user's files
 # install into the user's home
