@@ -55,6 +55,18 @@ func TestThePromotionNeedsTheSmoke(t *testing.T) {
 	}
 }
 
+// A release's VM image turns current, the image o3s update offers homes, once the whole smoke test succeeds: the job
+// that moves its tag needs the smoke and runs without a condition of its own.
+func TestTheImageTurnsCurrentOnceTheSmokePasses(t *testing.T) {
+	jobs := theGating(t, "publish.yaml")
+	current := jobs["current"]
+
+	// Require the move of the image's tag to need the smoke test alone, with GitHub's own rule that it succeeds
+	if current.Needs != "smoke" || current.If != "" {
+		t.Errorf("current needs %v and runs if %q, want the smoke test and no condition", current.Needs, current.If)
+	}
+}
+
 // Every job of the smoke test counts: each runs without a condition, so none is skipped while the others succeed, and
 // each of its failures fails the whole.
 func TestEveryJobOfTheSmokeCounts(t *testing.T) {
