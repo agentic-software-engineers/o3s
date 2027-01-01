@@ -223,8 +223,8 @@ func TestUrgentCountsAnImageBelowTheMarkedRevision(t *testing.T) {
 
 // A VM that boots an earlier revision than the marked one hears what the fix mends while the current image waits staged,
 // asked again at every update until it boots it, and hears the fix unapplied where the image failed to come up on it
-// before. A VM with the image still to stage, and one on the current image, hear of no fix, and a staged image waits
-// whether it brings one or not.
+// before. A VM with the image still to stage, one on the current image, and one whose mark fails to verify hear of no
+// fix, the last with the failure, and a staged image waits whether it brings one or not.
 func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 	r := aRelease(t)
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
@@ -244,14 +244,17 @@ func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 	cases := []struct {
 		name    string
 		machine Machine
+		verify  error
 		want    Waiting
 		wantErr error
 	}{
-		{"below the mark, the current image staged", Machine{Image: below, Staged: current}, Waiting{Staged: true, Urgent: fixture.Reason}, nil},
-		{"below the mark, the current image rejected", Machine{Image: below, Rejected: current}, Waiting{Urgent: fixture.Reason}, ErrRejected},
-		{"below the mark, the current image still to stage", Machine{Image: below}, Waiting{}, nil},
-		{"on the current image, an earlier one staged", Machine{Image: current, Staged: below}, Waiting{Staged: true}, nil},
-		{"on the current image", Machine{Image: current}, Waiting{}, nil},
+		{"below the mark, the current image staged", Machine{Image: below, Staged: current}, nil, Waiting{Staged: true, Urgent: fixture.Reason}, nil},
+		{"below the mark, the current image rejected", Machine{Image: below, Rejected: current}, nil, Waiting{Urgent: fixture.Reason}, ErrRejected},
+		{"below the mark, the current image still to stage", Machine{Image: below}, nil, Waiting{}, nil},
+		{"below the mark, the mark unsigned or signed by another", Machine{Image: below, Staged: current}, attest.ErrUnverified, Waiting{Staged: true}, ErrUnattested},
+		{"below the mark, the mark's attestation unchecked", Machine{Image: below, Staged: current}, attest.ErrUnchecked, Waiting{Staged: true}, attest.ErrUnchecked},
+		{"on the current image, an earlier one staged", Machine{Image: current, Staged: below}, nil, Waiting{Staged: true}, nil},
+		{"on the current image", Machine{Image: current}, nil, Waiting{}, nil},
 	}
 	// Ask about each VM
 	for _, c := range cases {
@@ -271,11 +274,21 @@ func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 				}
 			}
 
+			var asked attest.Signer
+			verifyImage = func(_ context.Context, _ string, s attest.Signer) error {
+				asked = s
+				return c.verify
+			}
+
 			got, err := waiting(t.Context(), fixture.VMName, testRoot)
 
 			// Require the fix named where the VM boots below it, unapplied where it turned the image away
 			if !errors.Is(err, c.wantErr) || got != c.want {
 				t.Errorf("waiting() = %+v, %v, want %+v, %v", got, err, c.want, c.wantErr)
+			}
+			// Require the mark held to the workflow that marks by hand on main
+			if asked != (attest.Signer{}) && asked != urgencySigner {
+				t.Errorf("waiting() asked %s, want %s", asked, urgencySigner)
 			}
 		})
 	}

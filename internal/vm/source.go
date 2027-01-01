@@ -34,6 +34,9 @@ func imageSigner(version string, revision int) attest.Signer {
 	return s
 }
 
+// urgencySigner is the workflow run that signs a release's urgent mark, one run by hand on main.
+var urgencySigner = attest.Signer{Repo: release.Repo, Workflow: "vm-image-urgent.yaml", Ref: "refs/heads/main"}
+
 // source is a base image a VM's disk can start from, and how to save it, packed and checked, to a file.
 type source struct {
 	base Base
@@ -95,9 +98,10 @@ func currentImage(ctx context.Context) (source, error) {
 
 // waiting reads what a VM, whose root disk is the file named, holds staged for its next start: whether a new image
 // waits, and what urgent fix of the running release's current image it brings, where the VM boots an image below the
-// first revision that carries the fix and has the current image staged. It names the fix with ErrRejected where the
-// current image failed to come up on the VM before, and names none for an image still to stage, one the environment
-// names or a build outside every release.
+// first revision that carries the fix and has the current image staged, and the mark's attestation verifies. It names
+// the fix with ErrRejected where the current image failed to come up on the VM before, and names none for an image
+// still to stage, one the environment names, a build outside every release, or a mark that fails to verify, the last
+// with the failure.
 func waiting(ctx context.Context, name, file string) (Waiting, error) {
 	dir := vmDir(name)
 	m, err := machineOf(dir, rootsIn(dir, file))
@@ -120,12 +124,20 @@ func waiting(ctx context.Context, name, file string) (Waiting, error) {
 	if err != nil {
 		return w, err
 	}
-	switch {
 	// Name no fix for a VM that boots an image with it, or one that lacks it and has the current image still to stage
-	case !urgent(m.Image, s.base, u) || m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum:
+	if !urgent(m.Image, s.base, u) || m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum {
 		return w, nil
+	}
+	err = verifyImage(ctx, u.Digest, urgencySigner)
+	// Name no fix for a mark its signer never attested, or one whose attestation stays unchecked
+	switch {
+	case errors.Is(err, attest.ErrUnverified):
+		return w, fmt.Errorf("%w: %w", ErrUnattested, err)
+	case err != nil:
+		return w, fmt.Errorf("the urgent mark %s: %w", imageRepo, err)
+	}
 	// Name the fix the VM stays without, where the current image failed to come up on it before
-	case m.Staged.Sum != s.base.Sum:
+	if m.Staged.Sum != s.base.Sum {
 		return Waiting{Staged: w.Staged, Urgent: u.Reason}, ErrRejected
 	}
 	return Waiting{Staged: true, Urgent: u.Reason}, nil

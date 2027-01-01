@@ -16,6 +16,9 @@ var ErrOnMachine = errors.New("its VM runs with the o3s CLI on a machine")
 // ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
 var ErrRolledBack = errors.New("the VM's new image failed to come up, so the VM runs its earlier image again")
 
+// ErrUnattested marks an urgent mark its signer never attested, which marks nothing urgent.
+var ErrUnattested = errors.New("its urgent mark fails to verify")
+
 // ErrRejected marks an image that failed to come up on a VM before, which the VM takes no more.
 var ErrRejected = errors.New("the release's image failed to come up on the VM before, so the VM keeps its image")
 

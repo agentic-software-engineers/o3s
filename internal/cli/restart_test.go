@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -144,5 +145,29 @@ func TestAStagedImageWithoutAFixWaitsForTheNextStart(t *testing.T) {
 	// Require no step and the next start named
 	if err != nil || len(steps) > 0 || !strings.Contains(out, "boots its new image at its next start") {
 		t.Errorf("leadOnto() took %v, printed %q, = %v, want no step and the next start named", steps, out, err)
+	}
+}
+
+// waitsWith is a driver whose VM holds what it gives staged, read with the failure it gives.
+type waitsWith struct {
+	vm.Driver
+	w   vm.Waiting
+	err error
+}
+
+// Waiting hands back what the VM holds staged, and the failure.
+func (d waitsWith) Waiting(context.Context, string) (vm.Waiting, error) { return d.w, d.err }
+
+// An urgent mark that fails to verify counts as none, with a warning, so nobody is asked to stop the cage's work for it.
+func TestAMarkThatFailsToVerifyAsksForNoRestart(t *testing.T) {
+	var errOut strings.Builder
+	d := waitsWith{w: vm.Waiting{Staged: true}, err: fmt.Errorf("%w: %s", vm.ErrUnattested, fixture.Reason)}
+	m := machine{d: d, r: homes.VMHome(homes.Default, "test"), name: fixture.VMName}
+
+	got := waitingImage(t.Context(), &errOut, m, targets{image: true})
+
+	// Require the staged image without a fix, and the warning
+	if got != (vm.Waiting{Staged: true}) || !strings.Contains(errOut.String(), "not urgent") {
+		t.Errorf("waitingImage() = %+v, warned %q, want the staged image alone and a warning", got, errOut.String())
 	}
 }

@@ -89,11 +89,13 @@ const urgentFile = "urgent.json"
 // reasonForm is the form of an urgent mark's reason: one line of printable characters, as a terminal shows it.
 var reasonForm = regexp.MustCompile(`^[[:print:]]{1,200}$`)
 
-// VMUrgency is a release's urgent mark for its VM image: the first revision that carries an urgent fix, and what the
-// fix mends. A zero Since marks nothing urgent.
+// VMUrgency is a release's urgent mark for its VM image: the first revision that carries an urgent fix, what the fix
+// mends, and the SHA-256 digest of the manifest that holds the mark, which its attestation names. A zero Since marks
+// nothing urgent.
 type VMUrgency struct {
 	Since  int
 	Reason string
+	Digest string
 }
 
 // VMUrgencyOf reads the urgent mark of a release's VM image for an architecture that the tag
@@ -120,6 +122,11 @@ func VMUrgencyOf(ctx context.Context, repo, version, arch string) (VMUrgency, er
 	if err != nil {
 		return VMUrgency{}, err
 	}
+	digest, err := img.Digest()
+	// Hand back a manifest whose digest fails to compute
+	if err != nil {
+		return VMUrgency{}, err
+	}
 	// Take the layer that holds the mark
 	for _, l := range m.Layers {
 		// Look further while the layer holds another file
@@ -131,7 +138,9 @@ func VMUrgencyOf(ctx context.Context, repo, version, arch string) (VMUrgency, er
 		if err != nil {
 			return VMUrgency{}, err
 		}
-		return readUrgency(ref.String(), layer, version, arch)
+		u, err := readUrgency(ref.String(), layer, version, arch)
+		u.Digest = digest.Hex
+		return u, err
 	}
 	return VMUrgency{}, fmt.Errorf("%s holds no %s", ref, urgentFile)
 }

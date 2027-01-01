@@ -8,6 +8,9 @@ import (
 	"io"
 	"testing"
 
+	"github.com/google/go-containerregistry/pkg/name"
+	"github.com/google/go-containerregistry/pkg/v1/remote"
+
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 )
@@ -103,11 +106,22 @@ func TestVMUrgencyOfReadsTheMark(t *testing.T) {
 		t.Fatalf("Setup: PushVMUrgency() = %v", err)
 	}
 
+	ref, err := name.ParseReference(r.Host + "/" + vmRepo + ":" + fixture.Version + "-" + vmArch + "-urgent")
+	// Stop when the mark's tag fails to parse
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	held, err := remote.Head(ref)
+	// Stop when the mark's manifest stays unknown
+	if err != nil {
+		t.Fatalf("Setup: remote.Head() = %v", err)
+	}
+
 	marked, err := registry.VMUrgencyOf(t.Context(), r.Host+"/"+vmRepo, fixture.Version, vmArch)
 	unmarked, unmarkedErr := registry.VMUrgencyOf(t.Context(), r.Host+"/"+vmRepo, fixture.NewerVersion, vmArch)
 
-	// Require the mark as written
-	if want := (registry.VMUrgency{Since: 2, Reason: fixture.Reason}); err != nil || marked != want {
+	// Require the mark as written, with the digest of the manifest that holds it
+	if want := (registry.VMUrgency{Since: 2, Reason: fixture.Reason, Digest: held.Digest.Hex}); err != nil || marked != want {
 		t.Errorf("VMUrgencyOf(marked) = %+v, %v, want %+v", marked, err, want)
 	}
 	// Require nothing urgent for a release without a mark
