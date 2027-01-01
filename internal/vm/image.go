@@ -84,22 +84,12 @@ func newImage(ctx context.Context, name, file string) (bool, error) {
 // staged reads when the root disk a VM takes at its next start was staged, the zero time where none waits.
 func staged(name, file string) (time.Time, error) {
 	dir := vmDir(name)
-	r := rootsIn(dir, file)
-	m, err := machineOf(dir, r)
+	m, err := machineOf(dir, rootsIn(dir, file))
 	// Turn away a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
 		return time.Time{}, fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
-	// Hand back a machine that fails to read, and the zero time for a VM without a staged image
-	if err != nil || m.Staged == "" {
-		return time.Time{}, err
-	}
-	info, err := os.Stat(r.staged)
-	// Hand back a staged disk that fails to read
-	if err != nil {
-		return time.Time{}, err
-	}
-	return info.ModTime(), nil
+	return m.StagedAt, err
 }
 
 // machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.
@@ -107,7 +97,7 @@ func machineOf(dir string, r roots) (Machine, error) {
 	m, err := readMachine(dir)
 	// Read a staged image whose disk is gone as unstaged
 	if err == nil && !exists(r.staged) {
-		m.Staged = ""
+		m.Staged, m.StagedAt = "", time.Time{}
 	}
 	return m, err
 }
@@ -145,7 +135,7 @@ func stageRoot(dir string, r roots, data, sum string, write func(path string, si
 	if err := write(r.staged, m.Disk); err != nil {
 		return false, err
 	}
-	m.Staged = sum
+	m.Staged, m.StagedAt = sum, time.Now().UTC()
 	return true, writeMachine(dir, m)
 }
 
@@ -194,7 +184,7 @@ func swap(dir string, r roots) error {
 	if err := os.Rename(r.staged, r.boot); err != nil {
 		return err
 	}
-	m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, ""
+	m.Fallback, m.Image, m.Staged, m.StagedAt = recorded(m.Image), m.Staged, "", time.Time{}
 	return writeMachine(dir, m)
 }
 
@@ -254,7 +244,7 @@ func settle(dir string, r roots) error {
 		return os.Remove(r.fallback)
 	// Record a swap cut off once the staged disk moved
 	case fallback && !staged && m.Staged != "":
-		m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, ""
+		m.Fallback, m.Image, m.Staged, m.StagedAt = recorded(m.Image), m.Staged, "", time.Time{}
 	// Drop a fallback whose record is gone, a keep cut off once recorded
 	case fallback && m.Fallback == "":
 		return os.Remove(r.fallback)
