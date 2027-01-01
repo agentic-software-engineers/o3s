@@ -101,7 +101,7 @@ func cageSSH(cmd *cobra.Command, verb string, in io.Reader, out io.Writer) error
 	if len(cages) == 0 {
 		return fmt.Errorf("the cage of the home %s is stopped, start it with o3s cage start", r.Name)
 	}
-	run := exec.CommandContext(cmd.Context(), "docker", "exec", "-i", "-u", "root", cages[0], cageSSHPrograms[verb])
+	run := exec.CommandContext(cmd.Context(), "docker", "exec", "-i", "-u", "root", cages[0], cageSSHPrograms[verb]) //nolint:gosec // o3s runs the engine on the cage it found, with a program the cage image ships
 	run.Stdin, run.Stdout, run.Stderr = in, out, cmd.ErrOrStderr()
 	return exitCode(run.Run())
 }
