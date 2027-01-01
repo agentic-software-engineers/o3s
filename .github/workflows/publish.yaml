@@ -290,10 +290,17 @@ jobs:
           fi
           for tag in ${tags}; do
             held=$(oras repo tags "${repo}" | grep -Fx "${tag%-r1}" || true)
-            # Leave a tag that holds a later revision
-            if [ -n "${held}" ] && [ "$(oras manifest fetch "${repo}:${held}" |
-              jq -r '.annotations["io.o3s.vm.revision"]')" -gt 1 ]; then
-              continue
+            # Read the revision a tag already holds, and stop on one that names none
+            if [ -n "${held}" ]; then
+              revision=$(oras manifest fetch "${repo}:${held}" | jq -r '.annotations["io.o3s.vm.revision"] // ""')
+              if ! [[ "${revision}" =~ ^[0-9]+$ ]]; then
+                echo "::error::${repo}:${held} names no revision"
+                exit 1
+              fi
+              # Leave a tag that holds a later revision
+              if [ "${revision}" -gt 1 ]; then
+                continue
+              fi
             fi
             oras tag "${repo}:${tag}" "${tag%-r1}"
           done
@@ -345,14 +352,17 @@ jobs:
       # name the step that fails, and that a failed smoke test keeps the release a pre-release
       - id: failure
         env:
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CURRENT: ${{ needs.current.result }}
+          PROMOTE: ${{ needs.promote.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SMOKE: ${{ needs.smoke.result }}
           TAG: ${{ github.ref_name }}
         run: |
           step="its promotion to the latest release"
-          # Name the image's tag where it is the step that fails, which leaves homes on the image they boot
-          if [ "${CURRENT}" = failure ]; then
+          # Name the image's tag where it fails too, which leaves homes on the image they boot
+          if [ "${CURRENT}" = failure ] && [ "${PROMOTE}" = failure ]; then
+            step="its promotion to the latest release and the move of its VM image's tag"
+          elif [ "${CURRENT}" = failure ]; then
             step="the move of its VM image's tag"
           fi
           body="${TAG} fails ${step} in ${RUN}."
