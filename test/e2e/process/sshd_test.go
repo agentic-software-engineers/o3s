@@ -101,8 +101,9 @@ const (
 )
 
 // o3s cage ssh-authorize lets the cage accept a key the user adds, beside the host's own login key, once however often
-// it comes, and prints the pin a session over the cage's proxy checks the host key against. It refuses a private key
-// and a second line, and --remove takes the key out again, while the host's own key stays as it was.
+// it comes and with the carriage return Windows PowerShell ends its line with, and prints the pin a session over the
+// cage's proxy checks the host key against. It refuses a private key and a second line, and --remove takes the key
+// out again, while the host's own key stays as it was.
 func TestSSHAuthorizeAddsAKeyBesideTheHostsOwnAndTakesItOutAgain(t *testing.T) {
 	raised, err := stacktest.DevcontainerUp(t)
 	// Stop when the stack fails to come up
@@ -155,6 +156,19 @@ func TestSSHAuthorizeAddsAKeyBesideTheHostsOwnAndTakesItOutAgain(t *testing.T) {
 	// Require the key once, without its comment
 	if err != nil || added != fields[0]+" "+fields[1]+"\n" {
 		t.Errorf("the keys the user added = %q, %v, want the key once without its comment", added, err)
+	}
+	other := strings.Fields(read("other.pub"))
+	// Require a key Windows PowerShell sends, its line ending in a carriage return, taken without it
+	if out, err := stacktest.O3sInReading(t, home, strings.ReplaceAll(read("other.pub"), "\n", "\r\n"), "cage", "ssh-authorize"); err != nil {
+		t.Errorf("o3s cage ssh-authorize with a carriage return = %q, %v, want the key taken", out, err)
+	}
+	// Require the key kept without the carriage return
+	if added, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "cat", addedKeys); err != nil || !strings.HasSuffix(added, "\n"+other[0]+" "+other[1]+"\n") {
+		t.Errorf("the keys the user added = %q, %v, want the key without its carriage return", added, err)
+	}
+	// Stop when the key with the carriage return stays in
+	if out, err := stacktest.O3sInReading(t, home, read("other.pub"), "cage", "ssh-authorize", "--remove"); err != nil {
+		t.Fatalf("Setup: o3s cage ssh-authorize --remove = %q, %v", out, err)
 	}
 	// Require a private key and a second line refused
 	for name, in := range map[string]string{"a private key": read("user"), "two lines": read("user.pub") + read("other.pub")} {

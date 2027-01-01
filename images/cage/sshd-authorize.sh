@@ -7,14 +7,16 @@
 #        sshd-authorize.sh --remove < user.pub
 #
 # DESCRIPTION
-#        Runs as root, over the engine, when the user hands the cage the key of the machine their VS Code
-#        runs on. Takes exactly one line from standard input that holds one public key of an allowed type
-#        alone, with neither options nor a private key, keeps its type and key, without the comment, once
-#        in the file beside the host's own login key, which sshd.conf reads too and root alone writes, and
-#        prints the public half of the host key sshd-keys.sh made, which the user pins. With --remove it
-#        takes the key out again. Both pass where the key stands as asked already, and both keep the host's
-#        own login key as sshd-pair.sh wrote it. Fails, and keeps the keys sshd accepts as they were, on any
-#        other input or where the cage lacks its host key.
+#        Runs as root, over the engine, when the user hands the cage the key of the machine their VS
+#        Code runs on. Takes exactly one line from standard input, its carriage returns dropped, as
+#        Windows PowerShell ends its lines with them, that holds one public key of an allowed type
+#        alone, with neither options nor a private key, keeps its type and key, without the comment,
+#        once, through a file of the run's own, in the file beside the host's own login key, which
+#        sshd.conf reads too and root alone writes, and prints the public half of the host key
+#        sshd-keys.sh made, which the user pins. With --remove it takes the key out again. Both pass
+#        where the key stands as asked already, and both keep the host's own login key as sshd-pair.sh
+#        wrote it. Fails, and keeps the keys sshd accepts as they were, on any other input or where the
+#        cage lacks its host key.
 #
 # SEE ALSO
 #        sshd.conf, sshd-keys.sh, sshd-pair.sh, sshd-stdio.sh
@@ -36,7 +38,8 @@ case "${1-}" in
   *) fail "usage: sshd-authorize.sh [--remove] < key.pub" ;;
 esac
 
-input="$(cat)"
+# Take the line as Windows PowerShell sends it too, whose lines end in a carriage return
+input="$(cat | tr -d '\r')"
 newline='
 '
 # Refuse a private key, and take one line alone otherwise
@@ -75,15 +78,19 @@ if [ -z "$remove" ] && [ ! -s "$DIR/host/ssh_host_ed25519_key.pub" ]; then
 fi
 umask 022
 touch "$ADDED"
-# Take the key out again where the user asks for it
+# Take the key out again where the user asks for it, through a file of this run's own
 if [ -n "$remove" ]; then
-  grep -vxF -- "$key" "$ADDED" > "$ADDED.new" || true
-  mv "$ADDED.new" "$ADDED"
+  new="$(mktemp "$ADDED.XXXXXX")"
+  grep -vxF -- "$key" "$ADDED" > "$new" || true
+  chmod 0644 "$new"
+  mv "$new" "$ADDED"
   exit 0
 fi
-# Add the key once
+# Add the key once, through a file of this run's own
 if ! grep -qxF -- "$key" "$ADDED"; then
-  { cat "$ADDED"; printf '%s\n' "$key"; } > "$ADDED.new"
-  mv "$ADDED.new" "$ADDED"
+  new="$(mktemp "$ADDED.XXXXXX")"
+  { cat "$ADDED"; printf '%s\n' "$key"; } > "$new"
+  chmod 0644 "$new"
+  mv "$new" "$ADDED"
 fi
 cat "$DIR/host/ssh_host_ed25519_key.pub"
