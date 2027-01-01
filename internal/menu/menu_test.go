@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -133,6 +134,22 @@ func TestOutsideAHomeTheHomeOffersInitAndTheSecrets(t *testing.T) {
 	}
 }
 
+// The home view's rows and keys answer with the values their groups' own views answer with, free of control characters.
+func TestTheHomeAnswersWithTheGroupsOwnValues(t *testing.T) {
+	q, _ := Next(aHome, nil)
+
+	// Check every tab
+	for _, tab := range q.Tabs {
+		// Require every row's value in plain characters
+		for _, o := range append(slices.Clone(tab.Options), keyRows(tab.Keys)...) {
+			// Report a value holding a control character
+			if strings.ContainsFunc(o.Value, unicode.IsControl) {
+				t.Errorf("%s: value %q holds a control character", tab.Name, o.Value)
+			}
+		}
+	}
+}
+
 // pickIn picks the row of a home tab whose label or value the group's own tab names.
 func pickIn(t *testing.T, tab string, value string) []string {
 	t.Helper()
@@ -143,7 +160,7 @@ func pickIn(t *testing.T, tab string, value string) []string {
 		t.Fatalf("home lacks the tab %s", tab)
 	}
 	rows := append(slices.Clone(q.Tabs[i].Options), keyRows(q.Tabs[i].Keys)...)
-	j := slices.IndexFunc(rows, func(o Option) bool { return strings.HasSuffix(o.Value, routeMark+value) || o.Value == value })
+	j := slices.IndexFunc(rows, func(o Option) bool { return o.Value == value })
 	// Stop where the tab lacks the row
 	if j < 0 {
 		t.Fatalf("%s lacks a row for %q", tab, value)
@@ -172,11 +189,11 @@ func TestAPickInTheHomeLeadsIntoItsGroup(t *testing.T) {
 			Answers{}.With("do", []string{"firewall"}).With("view", []string{"Allowed", fixture.Host}).With("action", []string{remove}).With(ReviewKey, []string{yes}),
 		},
 		"a new order of the tools": {
-			Answers{}.With("do", []string{toolsTab, Order, via("feature", installedTab, toolPkg), via("feature", installedTab, toolPkg)}),
+			Answers{}.With("do", []string{toolsTab, Order, toolPkg, toolPkg}),
 			Answers{}.With("do", []string{"feature"}).With("view", []string{installedTab, Order, toolPkg, toolPkg}),
 		},
 		"the keys one key away": {
-			Answers{}.With("do", pickIn(t, secretsTab, "")),
+			Answers{}.With("do", pickIn(t, secretsTab, "+keys")),
 			Answers{}.With("do", []string{credential}).With("tab", []string{keysTab}),
 		},
 		"the cage from the home tab": {
