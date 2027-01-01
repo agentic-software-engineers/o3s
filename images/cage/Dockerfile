@@ -11,7 +11,7 @@
 #        docker build -f images/cage/Dockerfile .
 #
 # SEE ALSO
-#        dedupe-path.sh, sshd.conf, sshd-keys.sh, sshd-stdio.sh, compose.yaml, images/bridge, images/nri, .github/workflows/publish.yaml
+#        dedupe-path.sh, sshd.conf, sshd-keys.sh, sshd-pair.sh, sshd-stdio.sh, compose.yaml, images/bridge, images/nri, .github/workflows/publish.yaml
 
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
@@ -32,12 +32,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 # OpenSSH's server for the editor's Remote-SSH route, started per connection, with the one host key each cage makes for
-# itself in a folder root alone reads, and the cage user's keys in a file only root writes
+# itself and the cage user's one login key, both in a folder root alone reads
 COPY images/cage/sshd.conf /etc/ssh/sshd_config.d/10-o3s.conf
-COPY images/cage/sshd-keys.sh images/cage/sshd-stdio.sh /usr/local/libexec/o3s/
+COPY images/cage/sshd-keys.sh images/cage/sshd-pair.sh images/cage/sshd-stdio.sh /usr/local/libexec/o3s/
 RUN rm -f /etc/ssh/ssh_host_* \
- && install -d -m 0700 /etc/ssh/o3s \
- && install -d -m 0755 /etc/ssh/authorized_keys.d
+ && install -d -m 0700 /etc/ssh/o3s
 
 # JSON parser for the policy
 COPY --from=mikefarah/yq:4.55.1@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b /usr/bin/yq /usr/local/bin/yq

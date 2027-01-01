@@ -3,10 +3,13 @@
 package process_test
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
@@ -50,5 +53,42 @@ func TestARecreatedCageShowsTheSameSSHHostKey(t *testing.T) {
 	// Require the key the cage showed before
 	if err != nil || after != before {
 		t.Errorf("the recreated cage's host key = %q, %v, want %q", after, err, before)
+	}
+}
+
+// o3s cage ide opens the workspace over the SSH entry it writes for the cage, which reaches the cage's sshd through o3s
+// with the host key pinned, and hands every session the variables the cage runs with.
+func TestCageIDEOpensTheCageOverItsOwnSSHEntry(t *testing.T) {
+	// Stop when the stack fails to come up
+	if _, err := stacktest.DevcontainerUp(t); err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+	bin := t.TempDir()
+	opened := filepath.Join(bin, "opened")
+	// Stop when the stand-in for the VS Code CLI stays unwritten
+	if err := os.WriteFile(filepath.Join(bin, "code"), []byte("#!/bin/sh\necho \"$@\" > "+opened+"\n"), 0o755); err != nil { //nolint:gosec // the test runs its stand-in
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	out, err := stacktest.O3s(t, "cage", "ide")
+
+	// Stop when o3s fails to open the cage
+	if err != nil {
+		t.Fatalf("o3s cage ide = %v\n%s", err, out)
+	}
+	args, _ := os.ReadFile(opened)
+	_, rest, ok := strings.Cut(string(args), "vscode-remote://ssh-remote+")
+	alias, _, _ := strings.Cut(rest, "/")
+	// Stop when VS Code opens another address than the cage's SSH entry
+	if !ok || !strings.HasSuffix(alias, ".cage") {
+		t.Fatalf("code %s, want the workspace over the cage's SSH entry", args)
+	}
+	session, err := exec.CommandContext(t.Context(), "ssh", "-F", filepath.Join(paths.SSH(), alias+".config"), "-o", "BatchMode=yes",
+		alias, `printf '%s %s' "$HTTPS_PROXY" "$SSH_AUTH_SOCK"`).CombinedOutput()
+
+	// Require a session over the pinned entry with the cage's proxy and its own SSH agent
+	if err != nil || string(session) != "http://proxy.o3s.internal:3128 /run/o3s/agent.sock" {
+		t.Errorf("ssh %s = %q, %v, want the cage's proxy and SSH agent", alias, session, err)
 	}
 }

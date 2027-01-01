@@ -2,9 +2,8 @@
 #        Dockerfile — the cage image as the Remote-SSH probe reaches it
 #
 # DESCRIPTION
-#        Builds on the cage image, with its sshd as the image ships it, and adds the login key the
-#        probe connects with. The control run also grants agent forwarding, in a file sshd reads
-#        before the cage's own. A git repository in the projects folder gives the editor's git
+#        Builds on the cage image, with its sshd as the image ships it. The control run also grants
+#        agent forwarding, in a file sshd reads before the cage's own. A git repository in the projects folder gives the editor's git
 #        extension a workspace to start on.
 #
 # SEE ALSO
@@ -16,7 +15,6 @@ FROM ${CAGE_IMAGE}
 # Whether the probe grants an agent request: no keeps the cage's refusal, yes is the control run
 ARG AGENT_FORWARDING
 
-COPY authorized_keys /etc/ssh/authorized_keys.d/ubuntu
 RUN case "${AGENT_FORWARDING:?name yes or no}" in \
       yes) echo 'AllowAgentForwarding yes' > /etc/ssh/sshd_config.d/05-probe.conf ;; \
       no) ;; \

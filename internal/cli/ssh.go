@@ -24,7 +24,7 @@ func newSSHProxy() *cobra.Command {
 	}
 }
 
-// sshEntry is where o3s writes the SSH entry of a VM.
+// sshEntry is where o3s writes the SSH entry of a VM or a cage, by the name an SSH client reaches it by.
 func sshEntry(name string) string {
 	return filepath.Join(paths.SSH(), name+".config")
 }
@@ -32,20 +32,34 @@ func sshEntry(name string) string {
 // writeSSH writes the SSH entry of the machine's VM, which reaches it through this o3s, and makes the user's SSH config
 // include every entry o3s writes.
 func (m machine) writeSSH() error {
-	self, err := os.Executable()
+	self, err := selfPath()
 	// Hand back an o3s that fails to find itself
 	if err != nil {
 		return err
+	}
+	// Hand back an entry that stays unwritten
+	if err := sshconfig.WriteHost(sshEntry(m.name), vm.SSHHost(m.name, self)); err != nil {
+		return err
+	}
+	return includeSSHEntries()
+}
+
+// selfPath is the file of the running o3s, named by the file a link leads to, which an SSH entry runs as its proxy.
+func selfPath() (string, error) {
+	self, err := os.Executable()
+	// Hand back an o3s that fails to find itself
+	if err != nil {
+		return "", err
 	}
 	// Name the o3s behind a link by the file it links to
 	if target, err := filepath.EvalSymlinks(self); err == nil {
 		self = target
 	}
-	err = sshconfig.WriteHost(sshEntry(m.name), vm.SSHHost(m.name, self))
-	// Hand back an entry that stays unwritten
-	if err != nil {
-		return err
-	}
+	return self, nil
+}
+
+// includeSSHEntries makes the user's SSH config include every entry o3s writes.
+func includeSSHEntries() error {
 	home, err := os.UserHomeDir()
 	// Hand back a user whose folder stays unknown
 	if err != nil {
