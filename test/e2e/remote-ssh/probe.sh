@@ -182,17 +182,19 @@ if [ "$forwarding" = no ]; then
   home="$work/home"
   instance="$home/.local/share/o3s/vscode"
   profile="$instance/data"
-  mkdir -p "$home/.ssh" "$profile/User" "$home/.local/state/o3s/homes/o3s" "$work/o3s-home" "$work/bin"
+  mkdir -p "$home/.ssh" "$profile/User" "$home/.local/state/o3s/homes/o3s" "$work/o3s" "$work/bin"
   # A home of the probe's own, which its folder and its record describe, and its workspace in the cage, which opens the
   # projects folder
-  echo '{}' > "$work/o3s-home/o3s.json"
-  printf '{"name":"o3s","engine":"process","path":"%s"}\n' "$work/o3s-home" > "$home/.local/state/o3s/homes/o3s/home.json"
+  echo '{}' > "$work/o3s/o3s.json"
+  printf '{"name":"o3s","engine":"process","path":"%s"}\n' "$work/o3s" > "$home/.local/state/o3s/homes/o3s/home.json"
   docker exec -u ubuntu "$name" sh -c 'mkdir -p /home/ubuntu/o3s \
     && echo "{\"folders\":[{\"path\":\"/home/ubuntu/projects/probe\"}]}" > /home/ubuntu/o3s/o3s.code-workspace'
 
   # Set the instance up once, as a user does: Remote-SSH at the release above, and the platform and the quiet start the
-  # user's own profile holds
-  jq -n '{
+  # user's own profile holds. ssh reads ~/.ssh/config from the account's home folder rather than HOME, so the instance
+  # names the probe's own config, which o3s makes include the cage's entry
+  jq -n --arg config "$home/.ssh/config" '{
+    "remote.SSH.configFile": $config,
     "remote.SSH.remotePlatform": { "o3s.cage": "linux" },
     "security.workspace.trust.enabled": false,
     "telemetry.telemetryLevel": "off",
@@ -232,7 +234,7 @@ echo \$! > $work/code.pid
 STANDIN
   chmod 0755 "$work/bin/docker" "$work/bin/devcontainer" "$work/bin/code"
 
-  (cd "$work/o3s-home" && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
+  (cd "$work/o3s" && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
     HOME="$home" PATH="$work/bin:$PATH" "$o3s" --home o3s cage ide)
   code_pid="$(cat "$work/code.pid")"
   cat "$work/code-runs"
