@@ -228,7 +228,12 @@ func report() {
 // and looks at the VM's process from the host where a start stays silent.
 // look names each VM's process with its processor time, twice a second apart, and the stacks it runs.
 func look() string {
-	return sh(`v() { ps -A -o pid,rss,time,%cpu,comm | grep "Virtualization.VirtualMachine$" | cut -c1-60; }; v; sleep 1; v; for p in $(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"; sudo sample $p 1 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Binary Images/p' | grep -vE "^ *$" | head -45 | cut -c1-130; done`)
+	return sh(`v() { ps -A -o pid,rss,time,%cpu,comm | grep "Virtualization.VirtualMachine$" | cut -c1-60; }; v
+for p in $(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"
+ps -M -p $p | awk 'NR==1 || $4+0 > 5' | cut -c1-90
+sudo sample $p 1 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Total number/p' | awk '/Thread_/{on = tolower($0) ~ /vcpu/} on' | head -60 | cut -c1-150
+sudo HV_REGS="$HV_REGS" lldb -p $p --batch -o "command script import $PWD/rip.py" 2>&1 | grep -vE "^ *$|Executable module|Architecture set" | head -60 | cut -c1-260
+done`)
 }
 
 func TestProbePairs(t *testing.T) {
@@ -239,6 +244,8 @@ func TestProbePairs(t *testing.T) {
 	d := aDriver(t)
 	o3s := d.(vm.VZ).O3s
 	memory, _ := strconv.ParseInt(os.Getenv("PROBE_MEMORY"), 10, 64)
+	t.Setenv("HV_REGS", strings.TrimSpace(sh(`d=$(mktemp -d); printf '#include <Hypervisor/hv.h>\n#include <stdio.h>\n#define P(r) printf("%%s=%%d ", #r, (int)HV_X86_##r)\nint main(void){P(RIP);P(RFLAGS);P(RSP);P(RAX);P(RDX);P(CS);P(CR3);P(IDT_BASE);return 0;}\n' > $d/r.c; cc -o $d/r $d/r.c >&2 && $d/r`)))
+	note("registers: %s; %s", os.Getenv("HV_REGS"), sh("csrutil status"))
 	note("host: %s", sh("sysctl -n hw.memsize hw.ncpu machdep.cpu.brand_string kern.hv_vmm_present | xargs; sw_vers -buildVersion"))
 	watching, unwatch := context.WithCancel(context.Background())
 	defer unwatch()

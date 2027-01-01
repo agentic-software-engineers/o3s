@@ -10,9 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {leg: look-a, kinds: fresh same, memory: 2147483648}
-          - {leg: look-b, kinds: fresh same, memory: 2147483648}
-          - {leg: look-c, kinds: fresh same, memory: 2147483648}
+          - {leg: rip-a, kinds: fresh same, memory: 2147483648}
+          - {leg: rip-b, kinds: fresh same, memory: 2147483648}
+          - {leg: rip-c, kinds: fresh same, memory: 2147483648}
     runs-on: macos-15-intel
     timeout-minutes: 15
     env:
