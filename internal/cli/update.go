@@ -67,21 +67,16 @@ func newUpdate() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			reason := urgentReason(cmd.Context(), cmd.ErrOrStderr(), m, t)
 			show(out, cmd.ErrOrStderr(), plan)
 			// Show the VM's image where the release ships a new one
 			if swap {
 				fmt.Fprintf(out, "%-14s %s\n", "vm", "new image, at the VM's next start")
 			}
-			// Leave a home that already holds what the binary and its stores ship, offering the restart onto an urgent
-			// image it has staged
+			// Leave a home that already holds what the binary and its stores ship, leading the VM onto an image it holds
+			// staged
 			if plan.Empty() && !swap {
-				// Offer the restart onto an urgent image the VM waits with
-				if reason != "" {
-					return offerRestart(cmd, m, reason, restart)
-				}
 				fmt.Fprintln(out, "Up to date")
-				return nil
+				return leadOnto(cmd, m, waitingImage(cmd.Context(), cmd.ErrOrStderr(), m, t), false, restart)
 			}
 			ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "update")
 			// Hand back an answer that fails to arrive
@@ -118,19 +113,11 @@ func newUpdate() *cobra.Command {
 			if !plan.Empty() {
 				fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))
 			}
-			// Offer the restart onto an urgent image
-			if reason != "" {
-				return offerRestart(cmd, m, reason, restart)
-			}
-			// Name the restart that boots the VM's new image
-			if swap {
-				fmt.Fprintf(out, "The VM %s boots its new image at its next start, keeping the home's disk and projects and dropping changes made to its system outside them. Restart it with o3s cage stop and o3s cage start\n", m.name)
-			}
-			return nil
+			return leadOnto(cmd, m, waitingImage(cmd.Context(), cmd.ErrOrStderr(), m, t), swap, restart)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "apply without asking")
-	cmd.Flags().BoolVar(&restart, "restart", false, "restart a running VM onto a new image that carries an urgent fix, stopping the cage's work")
+	cmd.Flags().BoolVar(&restart, "restart", false, "restart a running VM onto the new image it holds staged, stopping the cage's work")
 	return cmd
 }
 

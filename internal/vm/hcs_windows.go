@@ -170,9 +170,9 @@ func (HCS) NewImage(ctx context.Context, name string) (bool, error) {
 	return newImage(ctx, name, rootDisk)
 }
 
-// Urgency names what an urgent fix of the running release's current image mends, where the VM boots an image below it.
-func (HCS) Urgency(ctx context.Context, name string) (string, error) {
-	return urgency(ctx, name, rootDisk)
+// Waiting reads what the VM holds staged for its next start, and the urgent fix it brings.
+func (HCS) Waiting(ctx context.Context, name string) (Waiting, error) {
+	return waiting(ctx, name, rootDisk)
 }
 
 // Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,

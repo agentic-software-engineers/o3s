@@ -73,35 +73,42 @@ func currentImage(ctx context.Context) (source, error) {
 	}}, nil
 }
 
-// urgency names what an urgent fix of the running release's current image mends, where the VM, whose root disk is the
-// file named, boots an image below the first revision that carries the fix, whether the new image waits staged or not,
-// and is empty otherwise, as for an image the environment names or a build outside every release.
-func urgency(ctx context.Context, name, file string) (string, error) {
+// waiting reads what a VM, whose root disk is the file named, holds staged for its next start: whether a new image
+// waits, and what urgent fix of the running release's current image it brings, where the VM boots an image below the
+// first revision that carries the fix and has the current image staged. It names the fix with ErrRejected where the
+// current image failed to come up on the VM before, and names none for an image still to stage, one the environment
+// names or a build outside every release.
+func waiting(ctx context.Context, name, file string) (Waiting, error) {
 	dir := vmDir(name)
 	m, err := machineOf(dir, rootsIn(dir, file))
 	// Turn away a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w: %s", ErrAbsent, name)
+		return Waiting{}, fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
 	// Hand back a machine that fails to read
 	if err != nil {
-		return "", err
+		return Waiting{}, err
 	}
+	w := Waiting{Staged: m.Staged.Sum != ""}
 	s, err := currentImage(ctx)
 	// Hand back an image out of reach, and leave an image outside the registry's revisions unmarked
 	if err != nil || s.base.Version == "" || s.base.Revision == 0 {
-		return "", err
+		return w, err
 	}
 	u, err := registry.VMUrgencyOf(ctx, imageRepo, s.base.Version, runtime.GOARCH)
 	// Hand back a mark out of reach
 	if err != nil {
-		return "", err
+		return w, err
 	}
-	// Name the fix where the VM boots an image below it
-	if urgent(m.Image, s.base, u) {
-		return u.Reason, nil
+	switch {
+	// Name no fix for a VM that boots an image with it, or one that lacks it and has the current image still to stage
+	case !urgent(m.Image, s.base, u) || m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum:
+		return w, nil
+	// Name the fix the VM stays without, where the current image failed to come up on it before
+	case m.Staged.Sum != s.base.Sum:
+		return Waiting{Staged: w.Staged, Urgent: u.Reason}, ErrRejected
 	}
-	return "", nil
+	return Waiting{Staged: true, Urgent: u.Reason}, nil
 }
 
 // urgent reports whether a VM that boots an image lacks an urgent fix the current image carries: the release marks a
