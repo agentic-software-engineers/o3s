@@ -507,6 +507,12 @@ const (
 	PublicAddress = "1.1.1.1"
 )
 
+// The author a commit names.
+const (
+	CommitName  = "Example"
+	CommitEmail = "user@example.com"
+)
+
 // Repositories a project clones.
 const (
 	// Repo is a repository named by its owner, on the default host.
@@ -896,6 +902,8 @@ func Env() map[string]string {
 		"LONG_AGO":                   LongAgoText,
 		"FAR_AHEAD":                  FarAheadText,
 		"CAGE_USER":                  CageUser,
+		"COMMIT_EMAIL":               CommitEmail,
+		"COMMIT_NAME":                CommitName,
 		"OTHER_PRIVATE_ADDRESS":      OtherPrivateAddress,
 		"THIRD_PRIVATE_ADDRESS":      ThirdPrivateAddress,
 		"SHARED_ADDRESS":             SharedAddress,
