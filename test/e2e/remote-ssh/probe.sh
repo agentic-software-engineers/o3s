@@ -8,16 +8,16 @@
 # DESCRIPTION
 #        Builds the cage image, whose sshd serves each connection over docker exec, with agent
 #        forwarding as the image refuses it, or granted for the control run. Holds a key in an SSH
-#        agent and a token in a git credential store on the host, and opens the cage's projects
-#        folder in VS Code over Remote-SSH, whose client asks for agent forwarding. Once the
-#        editor's remote extension host runs and its git extension serves its socket, check.sh names
-#        every host credential the cage reaches.
+#        agent, a token in a git credential store and the same token in the editor's GitHub sign-in
+#        on the host, and opens the cage's projects folder in VS Code over Remote-SSH, whose client
+#        asks for agent forwarding. Once the editor's remote extension host runs and its git
+#        extension serves its socket, check.sh names every host credential the cage reaches.
 #
 #        With no, the probe passes when the editor works and the cage reaches none of them. With yes,
-#        the control run, it passes when the cage reaches the agent, which shows the check sees a
-#        forwarded agent where one arrives.
+#        the control run, it passes when the cage reaches the agent and the sign-in's token through the
+#        editor's git socket, which shows the check sees each where it arrives.
 #
-#        Runs on Linux with Docker, Xvfb, OpenSSH, git, curl and jq.
+#        Runs on Linux with Docker, Xvfb, OpenSSH, git, curl, jq and Python.
 set -euo pipefail
 
 forwarding="${1:?usage: probe.sh no|yes}"
@@ -129,8 +129,28 @@ jq -n --arg config "$work/ssh_config" '{
 "$work/vscode/bin/code" --extensions-dir "$work/extensions" --user-data-dir "$work/user-data" \
   --list-extensions --show-versions
 
+# Sign the editor in to GitHub with the host's token: the probe's own sign-in in place of the built-in one, with the
+# grant a user gives the editor's GitHub extension at their first push
+python3 - "$here/github" "$work/github-signin.vsix" "$work/user-data/User/globalStorage/state.vscdb" <<'SEED'
+import json, os, sqlite3, sys, zipfile
+source, vsix, state = sys.argv[1:]
+with zipfile.ZipFile(vsix, "w") as archive:
+    # Pack each file of the sign-in where an extension's package holds it
+    for name in ("package.json", "extension.js"):
+        archive.write(os.path.join(source, name), "extension/" + name)
+os.makedirs(os.path.dirname(state), exist_ok=True)
+db = sqlite3.connect(state)
+db.execute("CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
+db.execute("INSERT INTO ItemTable VALUES (?, ?)",
+           ("github-probe", json.dumps([{"id": "vscode.github", "name": "GitHub", "allowed": True}])))
+db.commit()
+SEED
+"$work/vscode/bin/code" --extensions-dir "$work/extensions" --user-data-dir "$work/user-data" \
+  --install-extension "$work/github-signin.vsix" --force
+
 # Open the cage's projects folder over Remote-SSH, as a user does
-xvfb-run -a "${code[@]}" --folder-uri "vscode-remote://ssh-remote+cage-probe/home/ubuntu/projects/probe" \
+PROBE_GITHUB_TOKEN="$token" xvfb-run -a "${code[@]}" --disable-extension vscode.github-authentication \
+  --folder-uri "vscode-remote://ssh-remote+cage-probe/home/ubuntu/projects/probe" \
   > "$work/code.log" 2>&1 &
 code_pid=$!
 
@@ -161,4 +181,5 @@ if [ "$forwarding" = no ]; then
   [ -z "$findings" ] || { show_logs; exit 1; }
 else
   grep -q '^agent: ' <<<"$findings" || { echo "the control run saw no forwarded agent" >&2; show_logs; exit 1; }
+  grep -q '^git: .* answers ' <<<"$findings" || { echo "the control run saw no sign-in token" >&2; show_logs; exit 1; }
 fi
