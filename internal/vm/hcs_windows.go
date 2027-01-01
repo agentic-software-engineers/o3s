@@ -124,11 +124,12 @@ func (h HCS) Create(ctx context.Context, m Machine) error {
 		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
-	packed, err := h.base(ctx)
+	packed, sum, err := h.base(ctx)
 	// Hand back a base image out of reach
 	if err != nil {
 		return err
 	}
+	m.Image = sum
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedISO); err != nil {
 		return err
@@ -142,7 +143,8 @@ func (h HCS) Create(ctx context.Context, m Machine) error {
 
 // Start grows the VM's data disk to the machine's size, makes the VM's compute system and boots it, its console in the
 // VM's folder while it starts, and waits until the guest says it is up. The VM keeps running after the caller ends. A
-// VM that runs already stays as it is.
+// VM with a staged image boots it, and boots its earlier image again where the new one fails to come up. A VM that runs
+// already stays as it is.
 func (h HCS) Start(ctx context.Context, name string) error {
 	status, err := h.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
@@ -156,6 +158,39 @@ func (h HCS) Start(ctx context.Context, name string) error {
 	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
+	dir := vmDir(name)
+	return bootRoot(ctx, dir, rootsIn(dir, rootDisk), func(ctx context.Context) error {
+		return h.boot(ctx, name)
+	}, func(ctx context.Context) error {
+		return h.Stop(ctx, name)
+	})
+}
+
+// Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
+// which the VM takes at its next start, and reports whether a new image waits.
+func (h HCS) Stage(ctx context.Context, name string) (bool, error) {
+	dir := vmDir(name)
+	m, err := readMachine(dir)
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read
+	if err != nil {
+		return false, err
+	}
+	packed, sum, err := h.base(ctx)
+	// Hand back a base image out of reach
+	if err != nil {
+		return false, err
+	}
+	return stageRoot(dir, rootsIn(dir, rootDisk), filepath.Join(dir, dataDisk), sum, func(path string) error {
+		return unpackVHDX(packed, path, m.Disk)
+	})
+}
+
+// boot makes a created VM's compute system, boots it and waits until the guest says it is up.
+func (h HCS) boot(ctx context.Context, name string) error {
 	dir := vmDir(name)
 	m, err := readMachine(dir)
 	// Hand back a machine out of reach
@@ -427,26 +462,26 @@ func (h HCS) Delete(ctx context.Context, name string) error {
 
 // base hands back the packed base image a VM's disk starts from, downloaded once per image into the data folder: the
 // image the environment names, else the one of the running release.
-func (h HCS) base(ctx context.Context) (string, error) {
+func (h HCS) base(ctx context.Context) (string, string, error) {
 	url, err := imageURL()
 	// Hand back an image that stays unnamed
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	sum, err := fetch.Checksum(ctx, url+".sha256")
 	// Hand back an image whose checksum is out of reach
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	dir := filepath.Join(paths.Data(), "images", sum)
 	packed := filepath.Join(dir, "base.raw.zst")
 	// Take the image downloaded before
 	if _, err := os.Stat(packed); err == nil {
-		return packed, nil
+		return packed, sum, nil
 	}
 	// Hand back a folder that fails to appear
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return packed, fetch.File(ctx, url, sum, packed)
+	return packed, sum, fetch.File(ctx, url, sum, packed)
 }
