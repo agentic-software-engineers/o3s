@@ -358,11 +358,13 @@ jobs:
         shell: bash
         run: |
           cd "${RUNNER_TEMP}"
-          # Name each annotation after the file it ends
+          # Name each annotation after the file it ends, escaped as a workflow command takes its title
           find . -type f -size +0 \( -path ./update.log -o -path './failure-logs/*/cage.log' -o -path './failure-logs/*-cage-*/logs.txt' \) \
             | sort -r | while read -r file; do
-              tail -c 3000 "${file}" \
-                | awk -v title="${file#./}" '{ gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 } BEGIN { printf "::error title=%s::", title } END { print "" }'
+              tail -c 3000 "${file}" | awk -v title="${file#./}" '
+                BEGIN { gsub(/%/, "%25", title); gsub(/:/, "%3A", title); gsub(/,/, "%2C", title); printf "::error title=%s::", title }
+                { gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 }
+                END { print "" }'
             done
 
       # hand on the logs of a failing run
