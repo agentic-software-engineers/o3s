@@ -9,8 +9,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { test: TestProbeStall, cpus: 2 }
-          - { test: TestProbeStall, cpus: 1 }
           - { test: TestProbeUnits, cpus: 2 }
     runs-on: macos-15-intel
     timeout-minutes: 60

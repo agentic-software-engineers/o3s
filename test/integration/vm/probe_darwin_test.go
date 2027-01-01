@@ -125,11 +125,7 @@ func TestProbeUnits(t *testing.T) {
 			"ls -l /dev/ptp* /sys/class/ptp; cat /sys/class/ptp/*/clock_name; lsmod | grep -i ptp; systemd-detect-virt; nproc; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; du -h /usr/lib/o3s/*",
 			"sudo dmesg | grep -iE 'tsc|clocksource|apic|hypervisor|smp' | head -40",
 		} {
-			out, err := guest(t, d, name, "sh", "-c", "'"+strings.ReplaceAll(c, "'", `'\''`)+"'")
-			if strings.Contains(out, "Syntax") || out == "" {
-				out2, err2 := guest(t, d, name, "sh", "-c", c)
-				out, err = out2, err2
-			}
+			out, err := guest(t, d, name, "sh", "-c", c)
 			note("-- %s: %v\n%s", c[:min(len(c), 50)], err, out)
 		}
 		if err := d.Stop(t.Context(), name); err != nil {
