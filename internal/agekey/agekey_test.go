@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"filippo.io/age"
+
 	"github.com/agentic-software-engineers/o3s/internal/agekey"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
@@ -102,5 +104,27 @@ func TestNamesReadsTheKeysInOrder(t *testing.T) {
 	// Require no names and no error for a missing folder
 	if noneErr != nil || len(none) != 0 {
 		t.Errorf("Names() of a missing folder = %v, %v, want none", none, noneErr)
+	}
+}
+
+// The private half of a key reads as the line of its file that opens what its recipient encrypts.
+func TestIdentityReadsThePrivateHalf(t *testing.T) {
+	dir := t.TempDir()
+	made, err := agekey.Create(dir, fixture.AgeKey)
+	// Stop when the key stays unmade
+	if err != nil {
+		t.Fatalf("Setup: Create() = %v", err)
+	}
+
+	got, err := agekey.Identity(dir, fixture.AgeKey)
+
+	id, parseErr := age.ParseHybridIdentity(got)
+	// Require the identity of the key's recipient
+	if err != nil || parseErr != nil || id.Recipient().String() != made.Recipient {
+		t.Errorf("Identity() = %v, %v, want the private half of %.20s…", err, parseErr, made.Recipient)
+	}
+	// Require a key the folder lacks named as unknown
+	if _, err := agekey.Identity(dir, fixture.AbsentName); !errors.Is(err, agekey.ErrUnknown) {
+		t.Errorf("Identity(%s) = %v, want ErrUnknown", fixture.AbsentName, err)
 	}
 }

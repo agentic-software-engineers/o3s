@@ -3,14 +3,18 @@
 package process_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
+	"github.com/agentic-software-engineers/o3s/internal/ptytest"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
@@ -55,5 +59,54 @@ func TestAHomeIsSavedWithTheProjectsOfItsCage(t *testing.T) {
 	// Require the settings beside it
 	if _, err := config.Load(folder); err != nil {
 		t.Errorf("the saved settings = %v, want them to load", err)
+	}
+}
+
+// The secrets of a saved home open with the key its first save shows, and hold the value of the secret a host carries.
+func TestASavedHomesSecretsOpenWithTheKeyItShows(t *testing.T) {
+	// Stop when the secret stays unstored or unbound
+	if _, err := stacktest.O3sReading(t, fixture.TokenValue, "secret", "add", fixture.Secret); err != nil {
+		t.Fatalf("Setup: o3s secret add = %v", err)
+	}
+	t.Cleanup(func() { _, _ = stacktest.O3s(t, "secret", "rm", fixture.Secret, "--yes") })
+	// Stop when the host stays closed
+	if _, err := stacktest.O3s(t, "firewall", "add", fixture.Host, "--port", "443", "--secret", fixture.Secret); err != nil {
+		t.Fatalf("Setup: o3s firewall add = %v", err)
+	}
+	folder := filepath.Join(t.TempDir(), fixture.HomeName)
+
+	// Stop when SOPS stays out of reach, which the save then finds in place
+	if _, err := sops.Ensure(t.Context()); err != nil {
+		t.Fatalf("Setup: Ensure() = %v", err)
+	}
+	shown, err := ptytest.Start(stacktest.Home(t), os.Environ(), 200, fixture.TerminalRows, "o3s", "save", folder, "--new-key")
+	// Stop when the save stays unstarted
+	if err != nil {
+		t.Fatalf("o3s save = %v", err)
+	}
+	t.Cleanup(shown.Stop)
+	// Stop when the save fails or hangs
+	if left, err := shown.Left(); !left || err != nil {
+		t.Fatalf("o3s save left %t, %v, with\n%s", left, err, shown.Screen())
+	}
+	key := regexp.MustCompile(`AGE-SECRET-KEY-PQ-1\S+`).FindString(shown.Screen())
+	doc, err := os.ReadFile(filepath.Join(folder, portable.SecretsFile))
+	// Stop when the secrets are missing
+	if err != nil {
+		t.Fatalf("read the saved secrets = %v", err)
+	}
+	// Report a value in the clear
+	if strings.Contains(string(doc), fixture.TokenValue) {
+		t.Errorf("%s holds the value in the clear", portable.SecretsFile)
+	}
+	plain, err := sops.Ensured{}.Decrypt(t.Context(), portable.SecretsFile, doc, key)
+	// Stop when the key opens nothing
+	if err != nil {
+		t.Fatalf("Decrypt() = %v, want the key shown to open the secrets", err)
+	}
+	var got portable.Secrets
+	// Require the secret's value
+	if err := json.Unmarshal(plain, &got); err != nil || got.Secrets[fixture.Secret] != fixture.TokenValue {
+		t.Errorf("the saved secrets hold %d secrets, %v, want the value of %s", len(got.Secrets), err, fixture.Secret)
 	}
 }

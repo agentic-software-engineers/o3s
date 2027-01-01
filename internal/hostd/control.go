@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
 )
@@ -45,6 +46,8 @@ type Controls struct {
 	Approvals *approval.Queue
 	// Keys tell about the keys the cage signs with, where the process serves the cage its agent.
 	Keys *Keys
+	// Access reads what the live policy lets the cage do, where the process holds the policy.
+	Access func() access.Access
 	// Refused hands back the names the firewall refused since a time, where the process keeps a record of them.
 	Refused func(since time.Time) []blocked.Name
 }
@@ -52,8 +55,9 @@ type Controls struct {
 // ServeControl answers on the listener until the context ends: the info on GET /v1/info, a stop of the process on
 // POST /v1/shutdown, a push of the home's files on POST /v1/push, the approval queue on GET /v1/approvals, and the
 // user's answer to an entry on POST /v1/approvals/{id}/allow and /deny, the keys with their windows on GET /v1/keys, a
-// window opened ahead of time on POST /v1/keys/open, a report of one of the user's agents on POST /v1/agents, and the
-// names the firewall refused since a time on GET /v1/refused?since=.
+// window opened ahead of time on POST /v1/keys/open, a report of one of the user's agents on POST /v1/agents, what
+// the live policy lets the cage do on GET /v1/access, and the names the firewall refused since a time on
+// GET /v1/refused?since=.
 func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, _ *http.Request) {
@@ -88,6 +92,13 @@ func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, lo
 	// Serve the keys where the process serves the cage its agent
 	if c.Keys != nil {
 		handleKeys(mux, info.Version, *c.Keys)
+	}
+	// Serve the access where the process holds the policy
+	if c.Access != nil {
+		mux.HandleFunc("GET /v1/access", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(versionHeader, info.Version)
+			writeJSON(w, c.Access())
+		})
 	}
 	// Serve the names the firewall refused where the process keeps a record of them
 	if c.Refused != nil {

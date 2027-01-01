@@ -93,7 +93,8 @@ func (z VZ) Create(ctx context.Context, m Machine) error {
 }
 
 // Start grows the VM's data disk to the machine's size, boots the VM in an o3s process of its own, which keeps running
-// after the caller ends, and waits until the guest says it is up. A VM that runs already stays as it is.
+// after the caller ends, and waits until the guest says it is up. A VM with a staged image boots it, and boots its
+// earlier image again where the new one fails to come up. A VM that runs already stays as it is.
 func (z VZ) Start(ctx context.Context, name string) error {
 	status, err := z.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
@@ -107,6 +108,22 @@ func (z VZ) Start(ctx context.Context, name string) error {
 	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
+	dir := vmDir(name)
+	return bootRoot(ctx, dir, rootsIn(dir, diskFile), func(ctx context.Context) error {
+		return z.boot(ctx, name)
+	}, func(ctx context.Context) error {
+		return z.Stop(ctx, name)
+	})
+}
+
+// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
+// next start, and reports whether a new image waits.
+func (VZ) Stage(ctx context.Context, name string) (bool, error) {
+	return stage(ctx, name, diskFile, dataFile, baseImage, cloneDisk)
+}
+
+// boot starts a created VM's process and waits until the guest says it is up.
+func (z VZ) boot(ctx context.Context, name string) error {
 	o3s, err := self(z.O3s)
 	// Hand back an o3s that fails to find itself
 	if err != nil {

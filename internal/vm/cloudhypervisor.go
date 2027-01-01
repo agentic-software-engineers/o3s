@@ -96,7 +96,8 @@ func (c CloudHypervisor) Create(ctx context.Context, m Machine) error {
 }
 
 // Start grows the VM's data disk to the machine's size, boots the VM in a hypervisor of its own, which keeps running
-// after the caller ends, and waits until the guest says it is up. A VM that runs already stays as it is.
+// after the caller ends, and waits until the guest says it is up. A VM with a staged image boots it, and boots its
+// earlier image again where the new one fails to come up. A VM that runs already stays as it is.
 func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	status, err := c.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
@@ -110,6 +111,22 @@ func (c CloudHypervisor) Start(ctx context.Context, name string) error {
 	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
+	dir := vmDir(name)
+	return bootRoot(ctx, dir, rootsIn(dir, diskFile), func(ctx context.Context) error {
+		return c.boot(ctx, name)
+	}, func(ctx context.Context) error {
+		return c.Stop(ctx, name)
+	})
+}
+
+// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
+// next start, and reports whether a new image waits.
+func (CloudHypervisor) Stage(ctx context.Context, name string) (bool, error) {
+	return stage(ctx, name, diskFile, dataFile, baseImage, cloneDisk)
+}
+
+// boot starts a created VM's hypervisor and waits until the guest says it is up.
+func (c CloudHypervisor) boot(ctx context.Context, name string) error {
 	binary, firmware, err := hypervisor(ctx)
 	// Hand back a hypervisor out of reach
 	if err != nil {

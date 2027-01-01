@@ -601,8 +601,8 @@ func TestEveryOtherDialogEndsInItsCommand(t *testing.T) {
 		},
 		{
 			"the shell, on the real terminal",
-			[][]string{{"cage"}, {shell}},
-			[]string{"do", "action"},
+			[][]string{{"cage"}, {cageTab, shell}},
+			[]string{"do", "view"},
 			[]Command{{Args: []string{"cage", "shell"}, Terminal: true}},
 		},
 		{
@@ -896,24 +896,26 @@ func aVMHome(state vmstate.State) Home {
 // on the real terminal, and init for a VM it has yet to finish.
 func TestEveryCageDialogEndsInItsCommand(t *testing.T) {
 	dialogs{
-		{"starting", [][]string{{"cage"}, {start}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "start"}}}},
-		{"removing", [][]string{{"cage"}, {remove}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
+		{"starting", [][]string{{"cage"}, {cageTab, start}, {yes}}, []string{"do", "view", ReviewKey}, []Command{{Args: []string{"cage", "start"}}}},
+		{"removing", [][]string{{"cage"}, {cageTab, remove}, {yes}}, []string{"do", "view", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
+		{"collecting the logs", [][]string{{"cage"}, {logsTab, logs}}, []string{"do", "view"}, []Command{{Args: []string{"cage", "logs"}}}},
 	}.check(t, aHome)
 
 	// Check the dialogs of a home whose VM runs
 	dialogs{
-		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {shell}}, []string{"do", "action"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
-		{"stopping the VM", [][]string{{"cage"}, {stop}, {yes}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "stop"}}}},
+		{"a shell in the cage of a home in its VM, on the real terminal", [][]string{{"cage"}, {cageTab, shell}}, []string{"do", "view"}, []Command{{Args: []string{"cage", "shell"}, Terminal: true}}},
+		{"stopping the VM", [][]string{{"cage"}, {cageTab, stop}, {yes}}, []string{"do", "view", ReviewKey}, []Command{{Args: []string{"cage", "stop"}}}},
+		{"rebuilding the cage", [][]string{{"cage"}, {cageTab, rebuild}, {yes}}, []string{"do", "view", ReviewKey}, []Command{{Args: []string{"cage", "rebuild"}}}},
 	}.check(t, aVMHome(vmstate.Running))
 
 	// Check the removal of a home whose VM holds the projects, which takes the home's name typed back
 	dialogs{
-		{"removing the VM", [][]string{{"cage"}, {remove}, {yes, fixture.HomeName}}, []string{"do", "action", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
+		{"removing the VM", [][]string{{"cage"}, {cageTab, remove}, {yes, fixture.HomeName}}, []string{"do", "view", ReviewKey}, []Command{{Args: []string{"cage", "rm", "--yes"}}}},
 	}.check(t, aVMHome(vmstate.Stopped))
 
 	// Check the dialogs of a home whose VM is yet to finish
 	dialogs{
-		{"finishing the VM", [][]string{{"cage"}, {finish}}, []string{"do", "action"}, []Command{{Args: []string{"init", "--yes"}}}},
+		{"finishing the VM", [][]string{{"cage"}, {cageTab, finish}}, []string{"do", "view"}, []Command{{Args: []string{"init", "--yes"}}}},
 	}.check(t, aVMHome(vmstate.Unfinished))
 }
 
@@ -927,10 +929,10 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 		want []string
 	}{
 		{"a stopped stack", Home{Dir: aHome.Dir, Exists: true, Stack: []Fact{{Label: "Cage", State: status.Stopped}}}, []string{ide, shell, start, remove}},
-		{"a running stack", running, []string{ide, shell, stop, remove}},
+		{"a running stack", running, []string{ide, shell, stop, rebuild, remove}},
 		{"an unfinished VM", aVMHome(vmstate.Unfinished), []string{finish, remove}},
 		{"a stopped VM", aVMHome(vmstate.Stopped), []string{start, remove}},
-		{"a running VM", aVMHome(vmstate.Running), []string{shell, stop, remove}},
+		{"a running VM", aVMHome(vmstate.Running), []string{shell, stop, rebuild, remove}},
 	}
 	// Check every state
 	for _, tt := range tests {
@@ -938,7 +940,7 @@ func TestTheCageOffersWhatApplies(t *testing.T) {
 
 		var got []string
 		// Take every action offered
-		for _, o := range q.Options {
+		for _, o := range q.Tabs[0].Options {
 			got = append(got, o.Value)
 		}
 		// Report actions that differ
@@ -961,7 +963,7 @@ func TestARemovalThatLosesDataAsksForTheNameTypedBack(t *testing.T) {
 	}
 	// Check every home
 	for _, tt := range tests {
-		asked, _ := walk(t, tt.h, []string{"cage"}, []string{remove}, []string{yes, tt.want})
+		asked, _ := walk(t, tt.h, []string{"cage"}, []string{cageTab, remove}, []string{yes, tt.want})
 
 		// Require the name typed back where the removal loses data, and none where it loses nothing
 		if got := asked[2].Action.Typed; got != tt.want {
@@ -1004,7 +1006,7 @@ func TestARemovalThatLosesDataHoldsUntilTheNameMatches(t *testing.T) {
 	h := aVMHome(vmstate.Stopped)
 	// Check the action alone and a name that differs
 	for _, typed := range [][]string{{yes}, {yes, fixture.OtherHomeName}} {
-		a := Answers{}.With("do", []string{"cage"}).With("action", []string{remove}).With(ReviewKey, typed)
+		a := Answers{}.With("do", []string{"cage"}).With("view", []string{cageTab, remove}).With(ReviewKey, typed)
 
 		// Require no command
 		if got := Plan(h, a); got != nil {
@@ -1035,8 +1037,8 @@ func TestTheCageNamesHowTheHomeStarts(t *testing.T) {
 		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
 
 		// Require the start among the facts
-		if !slices.Contains(q.Facts, Fact{Label: "Starts", Value: tt.want}) {
-			t.Errorf("%s: facts = %v, want Starts %s", tt.name, q.Facts, tt.want)
+		if !slices.Contains(q.Tabs[0].Facts, Fact{Label: "Starts", Value: tt.want}) {
+			t.Errorf("%s: facts = %v, want Starts %s", tt.name, q.Tabs[0].Facts, tt.want)
 		}
 	}
 }
@@ -1056,8 +1058,8 @@ func TestTheCageOffersToSwitchTheStartAtBoot(t *testing.T) {
 		q, _ := Next(tt.h, Answers{}.With("do", []string{"cage"}))
 
 		// Require the switch among the actions
-		if !slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == tt.want.Value && o.Label == tt.want.Label }) {
-			t.Errorf("%s: actions = %v, want %v", tt.name, q.Options, tt.want)
+		if !slices.ContainsFunc(q.Tabs[0].Options, func(o Option) bool { return o.Value == tt.want.Value && o.Label == tt.want.Label }) {
+			t.Errorf("%s: actions = %v, want %v", tt.name, q.Tabs[0].Options, tt.want)
 		}
 	}
 }
@@ -1067,19 +1069,19 @@ func TestTheCageLeavesOutTheStartAtBootWhereTheMachineStartsNoHomeAtBoot(t *test
 	q, _ := Next(aHome, Answers{}.With("do", []string{"cage"}))
 
 	// Require no fact of the start
-	if slices.ContainsFunc(q.Facts, func(f Fact) bool { return f.Label == "Starts" }) {
-		t.Errorf("facts = %v, want no start", q.Facts)
+	if slices.ContainsFunc(q.Tabs[0].Facts, func(f Fact) bool { return f.Label == "Starts" }) {
+		t.Errorf("facts = %v, want no start", q.Tabs[0].Facts)
 	}
 	// Require no switch of the start
-	if slices.ContainsFunc(q.Options, func(o Option) bool { return o.Value == autostart }) {
-		t.Errorf("actions = %v, want no switch", q.Options)
+	if slices.ContainsFunc(q.Tabs[0].Options, func(o Option) bool { return o.Value == autostart }) {
+		t.Errorf("actions = %v, want no switch", q.Tabs[0].Options)
 	}
 }
 
 // switched is the one command switching a home's start leads to once its review is taken.
 func switched(t *testing.T, h Home) Command {
 	t.Helper()
-	plan := Plan(h, Answers{}.With("do", []string{"cage"}).With("action", []string{autostart}).With(ReviewKey, []string{yes}))
+	plan := Plan(h, Answers{}.With("do", []string{"cage"}).With("view", []string{cageTab, autostart}).With(ReviewKey, []string{yes}))
 	// Stop at a plan other than one command in steps
 	if len(plan) != 1 || plan[0].Progress == nil || len(plan[0].Progress.Steps) != 1 {
 		t.Fatalf("plan = %+v, want one command in one step", plan)
@@ -1139,7 +1141,7 @@ func TestAHomeInItsVMOffersItsCageAndItsFiles(t *testing.T) {
 	h := aVMHome(vmstate.Running)
 
 	q, _ := Next(h, nil)
-	asked, _ := walk(t, h, []string{"cage"}, []string{remove}, []string{yes, fixture.HomeName})
+	asked, _ := walk(t, h, []string{"cage"}, []string{cageTab, remove}, []string{yes, fixture.HomeName})
 
 	// Require every part's tab and the cage on the home tab
 	if want := []string{homeTab, hostsTab, secretsTab, toolsTab, projectsTab, activityTab}; !cmp.Equal(want, tabNames(q)) || !slices.Contains(optionValues(q.Tabs[0].Options), "cage") {
