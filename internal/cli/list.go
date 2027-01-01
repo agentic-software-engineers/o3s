@@ -58,5 +58,5 @@ func (m machine) image(ctx context.Context) string {
 	if at.IsZero() {
 		return "current"
 	}
-	return "new since " + at.Format(time.DateOnly)
+	return "new since " + at.Local().Format(time.DateOnly)
 }
