@@ -18,7 +18,12 @@ set -eu
 missing=0
 for image in /boot/vmlinuz-*; do
 	kernel="${image#/boot/vmlinuz-}"
-	held="$(lsinitrd "/boot/initrd.img-${kernel}" && cat "/usr/lib/modules/${kernel}/modules.builtin")"
+	# Name a kernel whose initrd or list of built-in drivers fails to read, and check the next
+	if ! held="$(lsinitrd "/boot/initrd.img-${kernel}" && cat "/usr/lib/modules/${kernel}/modules.builtin")"; then
+		echo "the kernel ${kernel} has no initrd at /boot/initrd.img-${kernel} or no list of built-in drivers" >&2
+		missing=1
+		continue
+	fi
 	for driver in hv_vmbus hv_storvsc virtio_pci virtio_blk; do
 		case "${held}" in
 		*"/${driver}.ko"*) ;;
