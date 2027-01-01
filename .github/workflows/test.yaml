@@ -22,11 +22,13 @@ permissions:
 
 # stop a pull request's run once a newer push, label or its readiness for review supersedes it, since the newest run
 # reads the pull request's labels as they stand, and a push's run on main once a newer push lands, and give each merge
-# group, schedule and dispatch a group of its own per commit
+# group, schedule and dispatch a group of its own per commit, and keep a re-run apart, so a re-run of an older run never
+# stops the newest one, whose checks the pull request's required checks read
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
-    || (github.event_name == 'push' && github.ref) || github.sha }}
+    || (github.event_name == 'push' && github.ref) || github.sha }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
