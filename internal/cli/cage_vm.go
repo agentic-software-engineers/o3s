@@ -114,7 +114,7 @@ func (m machine) remove(cmd *cobra.Command) error {
 		return err
 	}
 	// Hand back a cage's SSH entry that outlives its VM
-	if err := removeCageSSH(m.r); err != nil {
+	if err := removeCageSSH(cmd, m.r); err != nil {
 		return err
 	}
 	// Hand back a Docker context that outlives its VM
