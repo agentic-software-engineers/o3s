@@ -188,7 +188,7 @@
           "minimum": 1
         },
         "memory": {
-          "description": "The memory the VM takes, in whole MiB or GiB, at most as much as the host offers. The cage's resources stay within it.",
+          "description": "The memory the VM takes, in whole MiB or GiB, at least what its Ubuntu cloud image boots with and at most as much as the host offers. The cage's resources stay within it.",
           "type": "string",
           "pattern": "^[1-9][0-9]*(MiB|GiB)$",
           "examples": ["8GiB"]

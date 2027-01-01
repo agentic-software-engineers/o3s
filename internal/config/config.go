@@ -400,12 +400,18 @@ func (c Config) check() error {
 	if !slices.Contains([]string{"", Process, VM}, c.Isolation) {
 		return fmt.Errorf("isolation %q, where the stack runs in %q or %q", c.Isolation, Process, VM)
 	}
+	cage, err := c.CageSettings()
 	// Name resources in another shape
-	if _, err := c.CageSettings(); err != nil {
+	if err != nil {
 		return err
 	}
+	vm, err := c.VMSettings()
 	// Name a VM size in another shape
-	if _, err := c.VMSettings(); err != nil {
+	if err != nil {
+		return err
+	}
+	// Name resources beyond the size of the home's VM
+	if err := size.Fits(vm, cage); err != nil {
 		return err
 	}
 	stores := map[string]bool{}

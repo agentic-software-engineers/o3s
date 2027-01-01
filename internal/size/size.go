@@ -2,6 +2,7 @@
 package size
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,6 +21,13 @@ const (
 	mostVMMemory = 4 * gib
 )
 
+// leastVMMemory is the least memory a home's VM takes, what its Ubuntu cloud image needs at the least in
+// canonical/ubuntu-server-documentation 511468a docs/reference/installation/system-requirements.md L43.
+const leastVMMemory = 1 * gib
+
+// guestName is how a setting beyond a home's VM names it.
+const guestName = "the home's VM"
+
 // VMDisk is the size of a home's VM disk, which holds the system and takes up only what the guest writes, the home's
 // data living on a disk of its own.
 const VMDisk = 32 * gib
@@ -31,6 +39,8 @@ const Pids = 2048
 var (
 	// ErrTooLarge marks a setting beyond what the machine offers.
 	ErrTooLarge = errors.New("beyond what the machine offers")
+	// ErrTooSmall marks a setting below the least the part it sizes takes.
+	ErrTooSmall = errors.New("below what it takes at the least")
 	// ErrUnknownMemory marks a host whose memory stays unknown, which asks for the memory in the settings.
 	ErrUnknownMemory = errors.New(`this machine's memory stays unknown, set "vm": {"memory": "8GiB"} in o3s.json`)
 	// ErrMemoryShape marks memory in a shape other than whole mebibytes or gibibytes.
@@ -95,6 +105,10 @@ func VM(host Machine, set Settings) (Machine, error) {
 	if set.CPUs > 0 {
 		vm.CPUs = set.CPUs
 	}
+	// Turn away memory below what the VM's image boots with
+	if set.Memory > 0 && set.Memory < leastVMMemory {
+		return Machine{}, fmt.Errorf("vm.memory asks for %s, where a VM takes at least %s: %w", FormatMemory(set.Memory), FormatMemory(leastVMMemory), ErrTooSmall)
+	}
 	// Take the memory the home sets
 	if set.Memory > 0 {
 		vm.Memory = set.Memory
@@ -104,6 +118,12 @@ func VM(host Machine, set Settings) (Machine, error) {
 		return Machine{}, ErrUnknownMemory
 	}
 	return vm, nil
+}
+
+// Fits holds the cage's resources to the size the home sets for its VM, each part where the home sets both, as the
+// guest holds them to the VM it boots.
+func Fits(vm, cage Settings) error {
+	return within("resources", Machine{Name: guestName, CPUs: cmp.Or(vm.CPUs, cage.CPUs), Memory: vm.Memory}, cage)
 }
 
 // within holds the settings o3s.json names under a setting to what a machine offers: its processors, the bound Docker
