@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -146,6 +147,31 @@ func TestTheHomeAnswersWithTheGroupsOwnValues(t *testing.T) {
 			if strings.ContainsFunc(o.Value, unicode.IsControl) {
 				t.Errorf("%s: value %q holds a control character", tab.Name, o.Value)
 			}
+		}
+	}
+}
+
+// Every home tab that stands for a group's tab, and every home key that leads to one, names a tab the group's own view
+// holds.
+func TestTheHomeRoutesLeadToTheGroupsTabs(t *testing.T) {
+	routes := maps.Clone(homeRoutes)
+	// Take the route of every key leading to a tab
+	for _, keys := range homeKeys {
+		// Take a key's route where it names a tab
+		for _, k := range keys {
+			// Leave out a key leading to the group's own question
+			if k.Route.Tab != "" {
+				routes[k.Help] = k.Route
+			}
+		}
+	}
+	// Check every route
+	for name, to := range routes {
+		q, _ := Next(aHome, Answers{}.With("do", []string{to.Group}))
+
+		// Require the group's view to hold the tab
+		if !slices.Contains(tabNames(q), to.Tab) {
+			t.Errorf("%s: %s holds tabs %v, want %s", name, to.Group, tabNames(q), to.Tab)
 		}
 	}
 }
