@@ -652,6 +652,9 @@ jobs:
           sudo modprobe vsock_loopback
           sudo chmod 666 /dev/vsock
 
+      # hand the runner user the hardware virtualization, which the test of a release's binary makes its home's VM on
+      - uses: $/.github/actions/kvm
+
       # run the unit tests and scenarios that need Go alone, with the race detector on, and in the short mode leave the
       # tests that compute far more than they share between goroutines to the step below
       - name: Run the tests
