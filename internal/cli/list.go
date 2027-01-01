@@ -58,5 +58,10 @@ func (m machine) image(ctx context.Context) string {
 	if at.IsZero() {
 		return "current"
 	}
+	return newSince(at)
+}
+
+// newSince names a new image staged for a VM's next start by the day on the user's calendar it was staged.
+func newSince(at time.Time) string {
 	return "new since " + at.Local().Format(time.DateOnly)
 }

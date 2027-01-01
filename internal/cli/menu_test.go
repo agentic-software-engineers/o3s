@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -20,6 +21,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/status"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // The menu knows every secret the home names or stores, whether it holds a value, and the home's stores, the clock,
@@ -324,5 +327,45 @@ func TestMenuFindsTheStackAHostPushedUpToDate(t *testing.T) {
 	// Require no update
 	if err != nil || len(got) != 0 {
 		t.Errorf("Updates() = %+v, %v, want none", got, err)
+	}
+}
+
+// waitingVM is a driver whose stopped VM has a new image staged at the time it holds, none where it holds the zero time.
+type waitingVM struct {
+	vm.Driver
+	at time.Time
+}
+
+// Status names the VM as stopped.
+func (waitingVM) Status(context.Context, string) (string, error) { return vm.StatusStopped, nil }
+
+// Staged names the day the new image was staged.
+func (w waitingVM) Staged(context.Context, string) (time.Time, error) { return w.at, nil }
+
+// A home whose VM has a new image waiting names the day it was staged beside the VM's state, and one without names
+// the state alone.
+func TestMenuHomeNamesTheImageWaitingForTheVM(t *testing.T) {
+	at := time.Date(2026, time.December, 31, 12, 0, 0, 0, time.Local)
+	for _, c := range []struct {
+		name string
+		at   time.Time
+		want []menu.Fact
+	}{
+		{"waiting", at, []menu.Fact{{Label: "VM", State: status.Unfinished}, {Label: "VM image", Value: "new since 2026-12-31", State: status.Waiting}}},
+		{"current", time.Time{}, []menu.Fact{{Label: "VM", State: status.Unfinished}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("XDG_STATE_HOME", t.TempDir())
+			before := Drivers[vm.Native{}.Engine()]
+			Drivers[vm.Native{}.Engine()] = waitingVM{at: c.at}
+			t.Cleanup(func() { Drivers[vm.Native{}.Engine()] = before })
+
+			_, got := vmFacts(t.Context(), homes.VMHome(fixture.HomeName, vm.Native{}.Engine()))
+
+			// Require the VM's fact, and the waiting image's where one waits
+			if diff := cmp.Diff(c.want, got); diff != "" {
+				t.Errorf("vmFacts() (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
