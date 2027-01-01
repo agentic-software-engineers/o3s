@@ -21,7 +21,7 @@ sockets="$({
   find /tmp /run /home -type s 2>/dev/null
   # Read the agent socket each process was handed
   for environ in /proc/[0-9]*/environ; do
-    tr '\0' '\n' < "$environ" 2>/dev/null | sed -n 's/^SSH_AUTH_SOCK=//p'
+    tr '\0' '\n' 2>/dev/null < "$environ" | sed -n 's/^SSH_AUTH_SOCK=//p'
   done
 } | sort -u)"
 

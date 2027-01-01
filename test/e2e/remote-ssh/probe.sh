@@ -39,10 +39,14 @@ work="$(mktemp -d)"
 code_pid=""
 # Stop the editor, the cage and the agent, and remove the scratch folder, when the probe ends
 cleanup() {
-  if [ -n "$code_pid" ]; then kill "$code_pid" 2>/dev/null || true; fi
+  # Stop the editor and wait for it to leave, so its files stay put while the folder goes
+  if [ -n "$code_pid" ]; then
+    kill "$code_pid" 2>/dev/null || true
+    wait "$code_pid" 2>/dev/null || true
+  fi
   docker rm -f "$name" >/dev/null 2>&1 || true
   if [ -n "${SSH_AGENT_PID:-}" ]; then ssh-agent -k >/dev/null 2>&1 || true; fi
-  rm -rf "$work"
+  rm -rf "$work" 2>/dev/null || true
 }
 trap cleanup EXIT
 
