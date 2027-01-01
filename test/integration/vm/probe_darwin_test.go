@@ -128,6 +128,10 @@ func TestProbeUnits(t *testing.T) {
 			out, err := guest(t, d, name, "sh", "-c", c)
 			note("-- %s: %v\n%s", c[:min(len(c), 50)], err, out)
 		}
+		if boot == "first" {
+			out, err := guest(t, d, name, "sh", "-c", `sudo rm -f /etc/modules-load.d/o3s.conf; sudo mkdir -p /etc/systemd/system/chrony.service.d; printf '[Unit]\nWants=modprobe@ptp_kvm.service\nAfter=modprobe@ptp_kvm.service\nConditionPathExists=/dev/ptp0\n' | sudo tee /etc/systemd/system/chrony.service.d/override.conf; systemctl cat chrony.service | head -60; sync`)
+			note("-- changed for the second boot: %v\n%s", err, out)
+		}
 		if err := d.Stop(t.Context(), name); err != nil {
 			note("stop: %v", err)
 			return

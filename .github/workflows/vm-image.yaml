@@ -10,12 +10,14 @@ jobs:
       matrix:
         include:
           - { test: TestProbeUnits, cpus: 2 }
+          - { test: TestProbeStall, cpus: 2 }
+          - { test: TestProbeStall, cpus: 1 }
     runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       PROBE_CPUS: ${{ matrix.cpus }}
-      PROBE_MINUTES: 35
+      PROBE_MINUTES: 30
       PROBE_OUT: ${{ github.workspace }}/../probe.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
