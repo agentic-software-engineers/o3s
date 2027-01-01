@@ -137,7 +137,7 @@ jobs:
             ${{ github.event.action == 'labeled' && github.event.label.name != 'verify:all'
             && github.event.label.name != 'verify:vm' }}
           PINNED: >-
-            ^(images/|internal/release/cage\.env$|internal/vm/(rootfs/|versions\.env$)|install\.sh$|\.github/(actions/image-digests/|workflows/vm-image\.yaml$))
+            ^(images/vm/|internal/release/cage\.env$|internal/vm/(rootfs/|versions\.env$)|install\.sh$|\.github/(actions/image-digests/|workflows/vm-image\.yaml$))
           PULL_REQUEST: ${{ github.event.pull_request.number }}
         run: |
           long=true
@@ -236,7 +236,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "tag=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)" >> "${GITHUB_OUTPUT}"
 
-      # read the digests of its tool images
+      # name its tool images by the references that pin them
       - id: digests
         uses: $/.github/actions/image-digests
         with:
@@ -246,16 +246,11 @@ jobs:
       # holds
       - name: Build and check the image
         env:
-          BRIDGE_DIGEST: ${{ steps.digests.outputs.bridge }}
-          NRI_DIGEST: ${{ steps.digests.outputs.nri }}
-          TAG: ${{ steps.latest.outputs.tag }}
+          BRIDGE_IMAGE: ${{ steps.digests.outputs.bridge-ref }}
+          NRI_IMAGE: ${{ steps.digests.outputs.nri-ref }}
         run: |
           . internal/release/cage.env
-          images=(
-            "ghcr.io/agentic-software-engineers/o3s-bridge:${TAG#v}@${BRIDGE_DIGEST}"
-            "${CAGE_IMAGE}"
-            "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
-          )
+          images=("${BRIDGE_IMAGE}" "${CAGE_IMAGE}" "${NRI_IMAGE}")
           sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
           images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" "${images[@]}"
 
