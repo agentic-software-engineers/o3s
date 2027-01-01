@@ -15,7 +15,8 @@ import (
 
 // The attestation in testdata is a release's own: the build provenance of a VM image that a release workflow signed at
 // the release's tag, as GitHub's attestation store handed it out, beside Sigstore's public-good trusted root of the
-// time, so the checks run without a network.
+// time, so the checks run without a network. Its signer is the one that release used, so these tests hold check to
+// whatever signer it is given; which signers a VM image needs, vm's tests hold.
 const (
 	// subject is the SHA-256 digest of the image the attestation names.
 	subject = "211209cb3a2301ec73026f90704b7ae0d33653d4ead073aae008261bfb56f492"
@@ -103,9 +104,9 @@ func TestCheckHoldsTheIssuerAndTheStatementType(t *testing.T) {
 	}
 }
 
-// aStore serves GitHub's attestation store with the answer given, and the trusted root in testdata or the failure
-// given, for the test alone.
-func aStore(t *testing.T, status int, body string, rootErr error) {
+// aStore serves GitHub's attestation store with the answer given and the requests it has left, where given, and the
+// trusted root in testdata or the failure given, for the test alone.
+func aStore(t *testing.T, status int, remaining, body string, rootErr error) {
 	t.Helper()
 	tm, _ := fixtures(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +114,10 @@ func aStore(t *testing.T, status int, body string, rootErr error) {
 		if r.URL.Path != "/repos/"+signer.Repo+"/attestations/sha256:"+subject {
 			http.NotFound(w, r)
 			return
+		}
+		// Name the requests left where the case gives them
+		if remaining != "" {
+			w.Header().Set("X-RateLimit-Remaining", remaining)
 		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
@@ -137,7 +142,7 @@ func storeAnswer(t *testing.T) string {
 
 // Verify takes the subject's attestations from GitHub's store and checks them against the trusted root.
 func TestVerifyTakesTheAttestationFromTheStore(t *testing.T) {
-	aStore(t, http.StatusOK, storeAnswer(t), nil)
+	aStore(t, http.StatusOK, "", storeAnswer(t), nil)
 
 	// Require the subject verified
 	if err := Verify(t.Context(), subject, signer); err != nil {
@@ -147,7 +152,7 @@ func TestVerifyTakesTheAttestationFromTheStore(t *testing.T) {
 
 // A subject the store knows nothing of carries no attestation.
 func TestVerifyTurnsAwayASubjectWithoutAttestations(t *testing.T) {
-	aStore(t, http.StatusOK, storeAnswer(t), nil)
+	aStore(t, http.StatusOK, "", storeAnswer(t), nil)
 
 	err := Verify(t.Context(), otherSubject, signer)
 
@@ -157,22 +162,25 @@ func TestVerifyTurnsAwayASubjectWithoutAttestations(t *testing.T) {
 	}
 }
 
-// A store that limits requests, and a trusted root out of reach, leave the subject unchecked, the root's failure
-// naming the host it comes from.
+// A store that limits requests, one that refuses otherwise, and a trusted root out of reach leave the subject
+// unchecked, each failure named by its cause: the rate limit only where the store says none are left, and the root's
+// host.
 func TestVerifyLeavesASubjectUncheckedWhereTheCheckFailsToRun(t *testing.T) {
 	cases := []struct {
-		name    string
-		status  int
-		rootErr error
-		names   string
+		name      string
+		status    int
+		remaining string
+		rootErr   error
+		names     string
 	}{
-		{"a store that limits requests", http.StatusForbidden, nil, "limits requests without a login"},
-		{"a trusted root out of reach", http.StatusOK, errors.New("refresh failed"), tufHost},
+		{"a store that limits requests", http.StatusForbidden, "0", nil, "limits requests without a login"},
+		{"a store that refuses otherwise", http.StatusForbidden, "", nil, "answers 403"},
+		{"a trusted root out of reach", http.StatusOK, "", errors.New("refresh failed"), tufHost},
 	}
 	// Run the check against each failure
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			aStore(t, c.status, storeAnswer(t), c.rootErr)
+			aStore(t, c.status, c.remaining, storeAnswer(t), c.rootErr)
 
 			err := Verify(t.Context(), subject, signer)
 
