@@ -23,3 +23,30 @@ func ReachRow(r access.Reach, now time.Time) []Cell {
 		{Value: strings.Join(r.NeededBy, ", ")},
 	}
 }
+
+// SignInAccessHeader labels a row of a sign-in and what its grant may do.
+var SignInAccessHeader = []string{"SIGN-IN", "STATE", "SCOPES"}
+
+// unknown stands for scopes the host has no word of.
+const unknown = "unknown"
+
+// SignInAccessRow is how a sign-in shows in a row of the access: its state and what its grant may do.
+func SignInAccessRow(s access.SignIn) []Cell {
+	state := SignIn{Name: s.Name, StandIns: s.StandIns, Passthrough: s.Passthrough, SignedIn: s.SignedIn}.State()
+	return []Cell{{State: state}, {Value: grantScopes(s)}}
+}
+
+// grantScopes names what a sign-in's grant may do: unknown where its tokens pass through unkept or its token endpoint
+// named no scopes, none where the host holds no grant, and the scopes its token endpoint named otherwise.
+func grantScopes(s access.SignIn) string {
+	// Name the scopes by what the host knows of the grant
+	switch {
+	case s.Passthrough:
+		return unknown
+	case !s.SignedIn:
+		return none
+	case !s.ScopesNamed:
+		return unknown
+	}
+	return words.Or(strings.Join(s.Scopes, ", "), none)
+}

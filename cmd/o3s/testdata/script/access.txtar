@@ -3,7 +3,7 @@
 stderr 'host process out of reach'
 
 # Piped, the access lists every host the cage reaches in each phase as the host process holds it, the host whose end
-# has come left out
+# has come left out, then every sign-in with its state and what its grant may do
 policy
 exec o3s access
 cmp stdout want.txt
@@ -20,6 +20,8 @@ stdout '"reach": \['
 stdout '"phase": "build"'
 stdout '"host": "api.example.com"'
 stdout '"secrets": \['
+stdout '"signIns": \['
+stdout '"name": "EXAMPLE_SIGNIN"'
 ! stdout '"host": "example.com"'
 
 # A word the access takes no action by is a usage error
@@ -34,9 +36,16 @@ stderr 'unknown command "nosuch" for "o3s access"'
     {"name": "example.com", "ports": [22, 443], "neededBy": {"run": ["user"]}, "expires": "2020-01-01T00:00:00Z"},
     {"name": "api.example.com", "ports": [443], "secrets": [{"name": "EXAMPLE_TOKEN", "inject": ["header:Authorization"]}], "neededBy": {"run": ["registry.example.com/features/tool"]}},
     {"name": "registry.example.com", "ports": [443], "neededBy": {"build": ["o3s"]}}
+  ],
+  "oauth": [
+    {"name": "EXAMPLE_SIGNIN", "token": "https://auth.example.com/oauth/token", "neededBy": ["user"]}
   ]
 }
 -- want.txt --
 HOST                  PORTS  PHASE  SECRETS        CLOSES    NEEDED BY
 api.example.com       443    run    EXAMPLE_TOKEN  for good  registry.example.com/features/tool
+auth.example.com      443    run    none           for good  user
 registry.example.com  443    build  none           for good  o3s
+
+SIGN-IN         STATE          SCOPES
+EXAMPLE_SIGNIN  not signed in  none

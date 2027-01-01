@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 )
 
@@ -38,9 +40,9 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 	h := homeWith(t, []config.Change{build, timed, closed, ended}, fixture.Secret+"="+fixture.TokenValue)
 	h.signIns(t, signIn(fixture.SignIn, true, false))
 
-	got := service.Load(h.files, h.logger()).Access(fixture.Now)
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil)
 
-	want := access.Access{Reach: []access.Reach{
+	want := access.Access{SignIns: []access.SignIn{{Name: fixture.SignIn, StandIns: true}}, Reach: []access.Reach{
 		{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}, Secrets: []string{fixture.Secret}, Until: fixture.FarAheadText, NeededBy: []string{"user"}},
 		{Phase: config.Run, Host: fixture.NextHost, Ports: []int{fixture.Port}, NeededBy: []string{"user"}},
 		{Phase: config.Run, Host: fixture.OtherHost, Ports: []int{config.TokenPort}, NeededBy: []string{"user"}},
@@ -58,7 +60,7 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 func TestSnapshotKeepsTheSecretsValuesOutOfTheAccess(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite)}, fixture.Secret+"="+fixture.TokenValue)
 
-	data, err := json.Marshal(service.Load(h.files, h.logger()).Access(fixture.Now))
+	data, err := json.Marshal(service.Load(h.files, h.logger()).Access(fixture.Now, nil))
 
 	// Require the name without the value
 	if err != nil || !strings.Contains(string(data), fixture.Secret) || strings.Contains(string(data), fixture.TokenValue) {
@@ -95,10 +97,54 @@ func TestSnapshotLeavesASignInThatIsOffOutOfTheAccessAsOutOfTheProxy(t *testing.
 	for _, secret := range s.Secrets(config.Run, fixture.Host) {
 		proxied = append(proxied, secret.Name)
 	}
-	listed := s.Access(fixture.Now).Reach[0].Secrets
+	listed := s.Access(fixture.Now, nil).Reach[0].Secrets
 
 	// Require the secret alone both ways
 	if want := []string{fixture.Secret}; !cmp.Equal(want, proxied) || !cmp.Equal(want, listed) {
 		t.Errorf("proxy takes %v, access lists %v, want %v both ways", proxied, listed, want)
+	}
+}
+
+// The access lists every sign-in with how it runs, whether the home holds its grant, and what that grant may do as its
+// token endpoint named it.
+func TestSnapshotListsEverySignInWithWhatItsGrantMayDo(t *testing.T) {
+	h := homeWith(t, nil)
+	h.signIns(t, signIn(fixture.SignIn, true, false), signIn(fixture.VerifiedSignIn, false, true), signIn(fixture.Secret, false, false))
+	held := map[string]grants.Held{fixture.SignIn: {Scopes: []string{"repo"}, Named: true}}
+
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, held).SignIns
+
+	want := []access.SignIn{
+		{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true},
+		{Name: fixture.Secret},
+		{Name: fixture.VerifiedSignIn, Passthrough: true},
+	}
+	// Require every sign-in in its mode, the one signed in with its scopes
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("SignIns (-want +got):\n%s", diff)
+	}
+}
+
+// The live view reads the grants the home holds at every question.
+func TestLiveListsTheScopesOfAGrantRightAfterItLands(t *testing.T) {
+	h := homeWith(t, nil)
+	h.signIns(t, signIn(fixture.SignIn, true, false))
+	live := service.NewLive(h.files, h.logger())
+	k, err := grants.Open(h.files.Grants, time.Now)
+	// Stop when the grants fail to open
+	if err != nil {
+		t.Fatalf("Setup: Open = %v", err)
+	}
+	// Stop when the grant stays unkept
+	if _, err := k.Grant(fixture.SignIn, grants.Exchange{}, grants.Answer{Media: "application/json", Body: []byte(`{"access_token": "` + fixture.ExchangedToken + `", "scope": "repo"}`)}); err != nil {
+		t.Fatalf("Setup: Grant = %v", err)
+	}
+
+	got := live.Access(fixture.Now).SignIns
+
+	want := []access.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true}}
+	// Require the grant just landed
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("SignIns (-want +got):\n%s", diff)
 	}
 }
