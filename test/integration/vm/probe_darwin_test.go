@@ -138,3 +138,40 @@ func TestProbeUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestProbeClock(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
+	d := aDriver(t)
+	name := fixture.VMName
+	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	if err := d.Create(t.Context(), vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}); err != nil {
+		t.Fatal(err)
+	}
+	run := func(label, c string) {
+		out, err := guest(t, d, name, "sh", "-c", c)
+		note("-- %s: %v\n%s", label, err, out)
+	}
+	measure := `cat /sys/devices/system/clocksource/clocksource0/current_clocksource; perl -MTime::HiRes=time -e '$n=200000; $a=time; time for 1..$n; printf "clock read %.2f us\n", (time-$a)/$n*1e6'; docker rmi -f $(docker images -q) >/dev/null 2>&1; docker builder prune -af >/dev/null 2>&1; sync; S=$(cat /proc/uptime | cut -d. -f1); docker load -q -i /usr/lib/o3s/images.tar >/dev/null; E=$(cat /proc/uptime | cut -d. -f1); echo "docker load $((E-S)) s"; S=$(cat /proc/uptime | cut -d. -f1); head -c 300000000 /dev/zero | gzip -1 | gzip -dc | sha256sum >/dev/null; E=$(cat /proc/uptime | cut -d. -f1); echo "gzip and sha $((E-S)) s"`
+	for _, boot := range []string{"plain", "tsc=reliable"} {
+		began := time.Now()
+		if err := d.Start(t.Context(), name); err != nil {
+			note("%s start: %v", boot, err)
+			return
+		}
+		note("== %s boot ready after %s", boot, time.Since(began).Round(time.Second))
+		run("clock", "cat /proc/cmdline; systemd-analyze time | head -1; cat /sys/devices/system/clocksource/clocksource0/available_clocksource; sudo dmesg | grep -iE 'tsc|clocksource|hpet|calibrat|Hypervisor' | tail -n +5 | head -40; grep -m1 'model name' /proc/cpuinfo; grep -m1 flags /proc/cpuinfo | tr ' ' '\n' | grep -iE 'tsc|hypervisor' | xargs")
+		run("as booted", measure)
+		run("again", measure)
+		run("switch to tsc", "echo tsc | sudo tee /sys/devices/system/clocksource/clocksource0/current_clocksource")
+		run("after the switch", measure)
+		run("after the switch, again", measure)
+		run("late messages", "sudo dmesg | tail -8")
+		if boot == "plain" {
+			run("change", `printf 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX tsc=reliable"\n' | sudo tee /etc/default/grub.d/95-probe.cfg; sudo update-grub 2>&1 | tail -3; sync`)
+		}
+		if err := d.Stop(t.Context(), name); err != nil {
+			note("stop: %v", err)
+			return
+		}
+	}
+}
