@@ -75,6 +75,7 @@ on:
       - internal/standin/**
       - internal/status/**
       - internal/supervise/**
+      - internal/tokenscopes/**
       - internal/tui/**
       - internal/update/**
       - internal/vm/**
