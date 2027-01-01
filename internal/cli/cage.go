@@ -100,7 +100,7 @@ func newCageIDE() *cobra.Command {
 				return err
 			}
 			// Hand back a VS Code that fails to start
-			if err := exec.CommandContext(cmd.Context(), "code", "--file-uri", ide.SSHURI(alias, workspace)).Run(); err != nil {
+			if err := exec.CommandContext(cmd.Context(), "code", "--file-uri", ide.SSHURI(alias, workspace)).Run(); err != nil { //nolint:gosec // o3s runs the VS Code CLI with the address it builds from the home's own names
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", shown)
