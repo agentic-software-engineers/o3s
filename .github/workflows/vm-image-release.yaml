@@ -161,6 +161,13 @@ jobs:
           gh attestation verify "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" --repo "${GITHUB_REPOSITORY}" \
             --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/vm-image-release.yaml" \
             --source-ref "refs/tags/${TAG}"
+          # Require the version and revision the signed digest also covers to name this revision
+          annotations=$(oras manifest fetch "${REF}" |
+            jq -r '.annotations["org.opencontainers.image.version"] + " " + .annotations["io.o3s.vm.revision"]')
+          if [ "${annotations}" != "${TAG#v} ${REVISION}" ]; then
+            echo "::error::${REF} names ${annotations}, want ${TAG#v} ${REVISION}"
+            exit 1
+          fi
 
       # name the revision by its digest, which the signature in GHCR covers
       - id: revision
