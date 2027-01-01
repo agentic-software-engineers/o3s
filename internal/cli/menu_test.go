@@ -135,33 +135,24 @@ func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 	}
 }
 
-// A new home on a machine reached from a VS Code Remote-SSH window that names its host offers VS Code for its VM,
-// where the VS Code CLI and Docker's CLI are on PATH, and leaves it out where the window's host stays unnamed.
-func TestMenuHomeOffersVSCodeFromARemoteSSHWindow(t *testing.T) {
+// A new home on a machine reached over SSH that names this host offers VS Code for its VM, whose entry o3s prints for
+// the machine VS Code runs on, and leaves it out where the host stays unnamed.
+func TestMenuHomeOffersVSCodeOverSSH(t *testing.T) {
 	tests := []struct {
 		name, host string
 		want       bool
 	}{
-		{"a window naming its host", fixture.SSHHost, true},
-		{"a window without its host", "", false},
+		{"a session naming its host", fixture.SSHHost, true},
+		{"a session without its host", "", false},
 	}
-	// Check every window
+	// Check every session
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			bin := t.TempDir()
-			// Put the VS Code CLI and Docker's CLI on PATH
-			for _, p := range []string{"code", "docker"} {
-				// Stop when a program stays unwritten
-				if err := os.WriteFile(filepath.Join(bin, p), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil { //nolint:gosec // the test runs its fakes
-					t.Fatalf("Setup: %v", err)
-				}
-			}
 			t.Chdir(t.TempDir())
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			t.Setenv("O3S_SECRETS_DIR", t.TempDir())
-			t.Setenv("PATH", bin)
+			t.Setenv("PATH", t.TempDir())
 			t.Setenv("SSH_CONNECTION", fmt.Sprintf("%s %d %s %d", fixture.Address, fixture.Port, fixture.Address, fixture.OtherPort))
-			t.Setenv("VSCODE_IPC_HOOK_CLI", filepath.Join(t.TempDir(), "vscode-ipc.sock"))
 			t.Setenv("O3S_SSH_HOST", tt.host)
 
 			got := menuHome(t.Context(), newCatalogs(t.Context()))

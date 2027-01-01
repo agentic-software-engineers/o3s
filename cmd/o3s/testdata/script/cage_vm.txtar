@@ -52,32 +52,28 @@ exec o3s cage ide
 grep '^  ProxyCommand "C:/Windows/System32/wsl\.exe" -d Ubuntu -- .+ --home o3s cage ssh-proxy$' $WORK/windows/Local/o3s/ssh/o3s.cage.config
 env WSL_DISTRO_NAME=
 
-# In a VS Code Remote-SSH window on this machine, cage ide attaches to the running cage through this machine, over a
-# Docker context that reaches the VM's engine over the VM's SSH entry
+# Over SSH, cage ide prints the entry for the machine VS Code runs on, which reaches the cage in the VM through this
+# host, beside the VM's own entry, and launches nothing
 rm $WORK/code.log
-env SSH_CONNECTION=$ADDRESS VSCODE_IPC_HOOK_CLI=$WORK/vscode-ipc.sock O3S_SSH_HOST=$SSH_HOST
+env SSH_CONNECTION=$ADDRESS O3S_SSH_HOST=$SSH_HOST
 exec o3s cage ide
-stdout '^Opening the home o3s in the cage$'
-grep '^context create o3s --description the engine of the o3s VM o3s --docker host=ssh://o3s$' $WORK/docker.log
-grep '^--context o3s ps --filter label=com\.docker\.compose\.project\.working_dir=/home/ubuntu/o3s/\.devcontainer --filter label=com\.docker\.compose\.service=cage --format \{\{\.Names\}\}$' $WORK/docker.log
-grep '^--file-uri vscode-remote://attached-container\+[0-9a-f]+@ssh-remote\+'${SSH_HOST@R}'/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+stdout '^  ProxyCommand ssh -a -T -o ClearAllForwardings=yes '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-proxy$'
+stdout '^ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize < ~/\.ssh/id_ed25519\.pub >> ~/\.ssh/known_hosts$'
+stdout '^Get-Content ~/\.ssh/id_ed25519\.pub \| ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize \| Add-Content ~/\.ssh/known_hosts$'
 grep '^Host o3s$' $WORK/.local/state/o3s/ssh/o3s.config
-
-# In that window a cage that runs nowhere in the VM points at its start, and VS Code opens nothing
-rm $WORK/code.log $WORK/vm-cage-up
-! exec o3s cage ide
-stderr 'the cage in the VM o3s is stopped, start it with o3s cage start'
 ! exists $WORK/code.log
+env SSH_CONNECTION= O3S_SSH_HOST=
 
-# In that window without Docker's CLI, cage ide names it and the shell
-env FULLPATH=$PATH
-mkdir $WORK/code-only
-cp $WORK/.bin/code $WORK/code-only/code
-env PATH=$WORK/code-only${:}$O3S_DIR
-! exec o3s cage ide
-stderr 'Docker''s CLI docker'
-stderr 'o3s cage shell'
-env SSH_CONNECTION= VSCODE_IPC_HOOK_CLI= O3S_SSH_HOST= PATH=$FULLPATH
+# ssh-authorize hands the key to the o3s the VM runs, which prints the pin, and --remove takes it out there again
+stdin $WORK/user.pub
+exec o3s cage ssh-authorize
+stdout '^o3s\.cage ssh-ed25519 '
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage ssh-authorize$' $WORK/vm.log
+cmp $WORK/vm-authorized $WORK/user.pub
+stdin $WORK/user.pub
+exec o3s cage ssh-authorize --remove
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage ssh-authorize --remove$' $WORK/vm.log
+! exists $WORK/vm-authorized
 
 # Bare cage and list show the VM's state
 exec o3s cage
@@ -135,8 +131,9 @@ stdout 'the VM o3s and its disks, with the projects inside'
 stdout 'the home''s files in '$FILES
 stderr 'pass --yes'
 
-# rm deletes the VM and forgets the home, its files, its SSH entry and its Docker context, its host service stopped and
-# removed first
+# rm deletes the VM and forgets the home, its files, its SSH entry and the Docker context releases up to 0.9.3 made for
+# it, its host service stopped and removed first
+exec sh -c 'echo ssh://o3s > $WORK/docker-context'
 [linux] mkdir $WORK/.config/systemd/user
 [linux] cp $WORK/host.service $WORK/.config/systemd/user/o3s-host-o3s.service
 exec o3s cage rm --yes
@@ -157,4 +154,5 @@ ExecStart=o3s --home o3s host serve
 -- run-units --
 -- sized.json --
 {"stores": [], "hosts": [], "vm": {"cpus": 2, "memory": "2GiB"}}
--- vm-cage-up --
+-- user.pub --
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com
