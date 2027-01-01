@@ -38,8 +38,11 @@ func publish() {
 	sh(`gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/` + checkID + `" -f "output[title]=probe" -f "output[summary]=$(tail -c 60000 "$PROBE_OUT")" --silent`)
 }
 
+// patience is how long a look at the host may take, a debugger's first start included.
+var patience = 90 * time.Second
+
 func sh(script string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", "-c", script)
 	cmd.WaitDelay = 5 * time.Second
@@ -228,11 +231,10 @@ func report() {
 // and looks at the VM's process from the host where a start stays silent.
 // look names each VM's process with its processor time, twice a second apart, and the stacks it runs.
 func look() string {
-	return sh(`v() { ps -A -o pid,rss,time,%cpu,comm | grep "Virtualization.VirtualMachine$" | cut -c1-60; }; v
-for p in $(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"
-ps -M -p $p | awk 'NR==1 || $4+0 > 5' | cut -c1-90
-sudo sample $p 1 -mayDie 2>/dev/null | sed -n '/^Call graph/,/^Total number/p' | awk '/Thread_/{on = tolower($0) ~ /vcpu/} on' | head -60 | cut -c1-150
-sudo HV_REGS="$HV_REGS" lldb -p $p --batch -o "command script import $PWD/rip.py" 2>&1 | grep -vE "^ *$|Executable module|Architecture set" | head -60 | cut -c1-260
+	return sh(`ps -A -o pid,rss,time,%cpu,comm | grep "Virtualization.VirtualMachine$" | cut -c1-60
+for p in $(ps -A -o pid,rss,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"
+ps -M -p $p | awk '$4+0 > 5 || $3+0 > 5' | cut -c1-90
+sudo HV_REGS="$HV_REGS" TERM=dumb lldb -p $p --batch -o "command script import $PWD/rip.py" 2>&1 | grep -vE "^ *$|Executable module|Architecture set|terminal" | head -70 | cut -c1-240
 done`)
 }
 
@@ -245,6 +247,11 @@ func TestProbePairs(t *testing.T) {
 	o3s := d.(vm.VZ).O3s
 	memory, _ := strconv.ParseInt(os.Getenv("PROBE_MEMORY"), 10, 64)
 	t.Setenv("HV_REGS", strings.TrimSpace(sh(`d=$(mktemp -d); printf '#include <Hypervisor/hv.h>\n#include <stdio.h>\n#define P(r) printf("%%s=%%d ", #r, (int)HV_X86_##r)\nint main(void){P(RIP);P(RFLAGS);P(RSP);P(RAX);P(RDX);P(CS);P(CR3);P(IDT_BASE);return 0;}\n' > $d/r.c; cc -o $d/r $d/r.c >&2 && $d/r`)))
+	patience = 240 * time.Second
+	warm := time.Now()
+	note("debugger: %s", sh(`sleep 300 & p=$!; sudo HV_REGS="$HV_REGS" TERM=dumb lldb -p $p --batch -o "command script import $PWD/rip.py" 2>&1 | tail -5 | cut -c1-200; kill $p`))
+	note("debugger started in %s", time.Since(warm).Round(time.Second))
+	report()
 	note("registers: %s; %s", os.Getenv("HV_REGS"), sh("csrutil status"))
 	note("host: %s", sh("sysctl -n hw.memsize hw.ncpu machdep.cpu.brand_string kern.hv_vmm_present | xargs; sw_vers -buildVersion"))
 	watching, unwatch := context.WithCancel(context.Background())
@@ -295,10 +302,10 @@ func TestProbePairs(t *testing.T) {
 					}
 					return i.Size()
 				}
-				for size() == 0 && time.Since(began) < 60*time.Second {
+				for size() == 0 && time.Since(began) < 75*time.Second {
 					time.Sleep(100 * time.Millisecond)
 					// Sample one healthy start at the same point of its boot, to compare a silent one with
-					if kind == "same" && n == 2 && !compared && time.Since(began) > 6*time.Second {
+					if false && !compared && time.Since(began) > 6*time.Second {
 						compared = true
 						note("HEALTHY pid %d\n%s", cmd.Process.Pid, look())
 						report()
