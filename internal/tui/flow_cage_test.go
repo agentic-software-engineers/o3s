@@ -10,7 +10,7 @@ import (
 // Enter and Esc after a command both go back to the cage's view on the action it ran.
 func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	m, _ = drive(chosen(t, m, "cage"), keys(down, down, enter, "s")...)
+	m, _ = drive(inGroup(t, m, "cage"), keys(down, down, enter, "s")...)
 
 	// Require the stop's output and the ways back
 	requireLines(t, m, "$ o3s cage stop", "ran cage stop", "✓ done")
@@ -27,7 +27,7 @@ func TestFlowCageGoesBackAfterACommand(t *testing.T) {
 func TestFlowCageEndsTheStartAtBootOnItsSteps(t *testing.T) {
 	m, ran := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(chosen(t, m, "cage"), keys(down, down, down, enter, "e")...)
+	m, _ = drive(inGroup(t, m, "cage"), keys(down, down, down, enter, "e")...)
 
 	// Require the trail at the action, the start done and Esc alone, the output left out
 	requireLines(t, m, "home / cage / Start at boot", "  Start at boot   ✓ done", "esc back")

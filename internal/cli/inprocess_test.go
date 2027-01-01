@@ -79,10 +79,10 @@ func TestMenuOpensWithoutMakingTheHomesFolders(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", sockettest.Dir(t))
 	before := folders(t, os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_RUNTIME_DIR"))
 	in, typed := io.Pipe()
-	out := &shows{text: "firewall", shown: make(chan struct{})}
+	out := &shows{text: "Hosts", shown: make(chan struct{})}
 	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithWindowSize(fixture.TerminalColumns, fixture.TerminalRows)}
 	go func() {
-		// Leave once the main menu shows, or once the menu had time enough to draw it
+		// Leave once the home view shows, or once the menu had time enough to draw it
 		select {
 		case <-out.shown:
 		case <-time.After(5 * time.Second):
@@ -93,7 +93,7 @@ func TestMenuOpensWithoutMakingTheHomesFolders(t *testing.T) {
 	err := cli.Menu(t.Context(), cli.Page{Options: options})
 
 	after := folders(t, os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_RUNTIME_DIR"))
-	// Require a clean leave from the main menu with every folder as it stood
+	// Require a clean leave from the home view with every folder as it stood
 	if diff := cmp.Diff(before, after); err != nil || !out.has() || diff != "" {
 		t.Errorf("Menu() = %v, main menu shown %v, folders (-before +after):\n%s\nwant a clean leave and the folders as they stood", err, out.has(), diff)
 	}
@@ -160,7 +160,7 @@ func TestMenuEndsItsCatalogReadsOnLeaving(t *testing.T) {
 // markRow matches a row of the wordmark, a run of braille cells.
 var markRow = regexp.MustCompile(`[\x{2801}-\x{28ff}]{16}`)
 
-// The menu opens at the screen the caller names by the map's name, with the main menu behind it.
+// The menu opens at the screen the caller names by the map's name, with the home view behind it.
 func TestMenuOpensAtTheScreenTheCallerNames(t *testing.T) {
 	aHome(t)
 	in, typed := io.Pipe()
