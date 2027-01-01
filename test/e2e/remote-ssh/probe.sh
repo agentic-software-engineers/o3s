@@ -3,28 +3,35 @@
 #        probe.sh — attach the real VS Code over Remote-SSH to a cage sshd and name what it forwards
 #
 # SYNOPSIS
-#        probe.sh no|yes
+#        probe.sh no|yes O3S
 #
 # DESCRIPTION
 #        Builds the cage image, whose sshd serves each connection over docker exec, with agent
 #        forwarding as the image refuses it, or granted for the control run. Holds a key in an SSH
 #        agent, a token in a git credential store and the same token in the editor's GitHub sign-in
-#        on the host, and opens the cage's projects folder in VS Code over Remote-SSH, whose client
-#        asks for agent forwarding. Once the editor's remote extension host runs and its git
-#        extension serves its socket, check.sh names every host credential the cage reaches.
+#        in the user's own VS Code profile on the host. Once the editor's remote extension host runs
+#        in the cage and its git extension serves its socket, check.sh names every host credential the
+#        cage reaches.
 #
-#        With no, the probe passes when the editor works and the cage reaches no host credential: not
-#        the agent, not the host's git credentials, and not the sign-in's token through the editor's git
-#        socket. With yes, the control run, it passes when the cage reaches the agent and the sign-in's
-#        token through the editor's git socket, which shows the check sees each where it arrives.
+#        With no, the given o3s opens the cage's workspace with o3s cage ide for a home of the probe's
+#        own, which pairs with the cage, writes its entry and opens it in o3s's own VS Code instance,
+#        set up once as a user does, beside the profile that holds the sign-in. The probe passes when
+#        the editor works and the cage reaches no host credential: not the agent, not the host's git
+#        credentials, and not the sign-in's token through the editor's git socket.
+#
+#        With yes, the control run, the probe opens the cage's projects folder in the user's own
+#        profile over an entry whose client asks for agent forwarding. It passes when the cage reaches
+#        the agent and the sign-in's token through the editor's git socket, which shows the check sees
+#        each where it arrives.
 #
 #        Runs on Linux with Docker, Xvfb, OpenSSH, git, curl, jq and Python.
 set -euo pipefail
 
-forwarding="${1:?usage: probe.sh no|yes}"
+forwarding="${1:?usage: probe.sh no|yes O3S}"
+o3s="$(realpath "${2:?usage: probe.sh no|yes O3S}")"
 case "$forwarding" in
   no|yes) ;;
-  *) echo "usage: probe.sh no|yes" >&2; exit 2 ;;
+  *) echo "usage: probe.sh no|yes O3S" >&2; exit 2 ;;
 esac
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 here="$root/test/e2e/remote-ssh"
@@ -38,11 +45,18 @@ attach_wait=300
 
 work="$(mktemp -d)"
 code_pid=""
+# The profile the editor's window runs in, whose logs show what Remote-SSH did
+profile="$work/user-data"
 # Stop the editor, the cage and the agent, and remove the scratch folder, when the probe ends
 cleanup() {
   # Stop the editor and wait for it to leave, so its files stay put while the folder goes
   if [ -n "$code_pid" ]; then
     kill "$code_pid" 2>/dev/null || true
+    # Wait a while for an editor the probe started through o3s, which is no child of this shell
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      kill -0 "$code_pid" 2>/dev/null || break
+      sleep 1
+    done
     wait "$code_pid" 2>/dev/null || true
   fi
   docker rm -f "$name" >/dev/null 2>&1 || true
@@ -56,7 +70,7 @@ show_logs() {
   echo "--- editor" >&2
   tail -n 100 "$work/code.log" >&2 || true
   echo "--- Remote-SSH" >&2
-  find "$work/user-data/logs" -name '*Remote - SSH*' -exec tail -n 200 {} + >&2 2>/dev/null || true
+  find "$profile/logs" -name '*Remote - SSH*' -exec tail -n 200 {} + >&2 2>/dev/null || true
   echo "--- sshd" >&2
   docker logs "$name" >&2 2>&1 || true
 }
@@ -163,11 +177,78 @@ SEED
 "$work/vscode/bin/code" --extensions-dir "$work/extensions" --user-data-dir "$work/user-data" \
   --install-extension "$work/github-signin.vsix" --force
 
-# Open the cage's projects folder over Remote-SSH, as a user does
-PROBE_GITHUB_TOKEN="$token" xvfb-run -a "${code[@]}" --disable-extension vscode.github-authentication \
-  --folder-uri "vscode-remote://ssh-remote+cage-probe/home/ubuntu/projects/probe" \
-  > "$work/code.log" 2>&1 &
-code_pid=$!
+# Open the cage's workspace with o3s cage ide, as a user does, in o3s's own VS Code instance
+if [ "$forwarding" = no ]; then
+  home="$work/home"
+  instance="$home/.local/share/o3s/vscode"
+  profile="$instance/data"
+  mkdir -p "$home/.ssh" "$profile/User" "$home/.local/state/o3s/homes/o3s" "$work/o3s-home" "$work/bin"
+  # A home of the probe's own, which its folder and its record describe, and its workspace in the cage, which opens the
+  # projects folder
+  echo '{}' > "$work/o3s-home/o3s.json"
+  printf '{"name":"o3s","engine":"process","path":"%s"}\n' "$work/o3s-home" > "$home/.local/state/o3s/homes/o3s/home.json"
+  docker exec -u ubuntu "$name" sh -c 'mkdir -p /home/ubuntu/o3s \
+    && echo "{\"folders\":[{\"path\":\"/home/ubuntu/projects/probe\"}]}" > /home/ubuntu/o3s/o3s.code-workspace'
+
+  # Set the instance up once, as a user does: Remote-SSH at the release above, and the platform and the quiet start the
+  # user's own profile holds
+  jq -n '{
+    "remote.SSH.remotePlatform": { "o3s.cage": "linux" },
+    "security.workspace.trust.enabled": false,
+    "telemetry.telemetryLevel": "off",
+    "update.mode": "none",
+    "extensions.autoUpdate": false,
+    "workbench.startupEditor": "none"
+  }' > "$profile/User/settings.json"
+  "$work/vscode/bin/code" --extensions-dir "$instance/extensions" --user-data-dir "$profile" \
+    --install-extension "ms-vscode-remote.remote-ssh@$remote_ssh" --force
+
+  # Stand-ins for the engine, which name the probe's cage as the home's and run each program in it, for the
+  # devcontainer CLI, which names that cage, and for the VS Code CLI, which notes each run and runs the editor on the
+  # probe's display
+  docker_bin="$(command -v docker)"
+  cat > "$work/bin/docker" <<STANDIN
+#!/bin/sh
+# Name the one cage, report it running, and run each program in it
+case "\$1" in
+  ps) echo $name ;;
+  inspect) echo true ;;
+  exec) exec $docker_bin "\$@" ;;
+esac
+STANDIN
+  cat > "$work/bin/devcontainer" <<STANDIN
+#!/bin/sh
+echo '{"outcome":"success","containerId":"$name"}'
+STANDIN
+  cat > "$work/bin/code" <<STANDIN
+#!/bin/sh
+echo "\$*" >> $work/code-runs
+# Run the CLI for the instance's extensions, and open a window on the probe's display otherwise
+case "\$*" in
+  *--list-extensions*|*--install-extension*) exec $work/vscode/bin/code "\$@" ;;
+esac
+xvfb-run -a $work/vscode/code --no-sandbox --disable-gpu "\$@" > $work/code.log 2>&1 &
+echo \$! > $work/code.pid
+STANDIN
+  chmod 0755 "$work/bin/docker" "$work/bin/devcontainer" "$work/bin/code"
+
+  (cd "$work/o3s-home" && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
+    HOME="$home" PATH="$work/bin:$PATH" "$o3s" --home o3s cage ide)
+  code_pid="$(cat "$work/code.pid")"
+  cat "$work/code-runs"
+  # Require the window in the instance the probe set up, with Remote-SSH found there, and the data VS Code shares
+  # between its instances kept there too
+  grep -qF -- "--user-data-dir $profile --extensions-dir $instance/extensions --shared-data-dir $instance/shared --file-uri vscode-remote://ssh-remote+o3s.cage/" "$work/code-runs" \
+    || { echo "o3s opened the cage outside its own VS Code instance" >&2; exit 1; }
+  ! grep -qF -- --install-extension "$work/code-runs" \
+    || { echo "o3s installed Remote-SSH in an instance that holds it" >&2; exit 1; }
+else
+  # Open the cage's projects folder in the user's own profile, with the sign-in
+  PROBE_GITHUB_TOKEN="$token" xvfb-run -a "${code[@]}" --disable-extension vscode.github-authentication \
+    --folder-uri "vscode-remote://ssh-remote+cage-probe/home/ubuntu/projects/probe" \
+    > "$work/code.log" 2>&1 &
+  code_pid=$!
+fi
 
 # Wait for the editor's remote extension host and the socket its git extension serves in the cage
 waited=0
