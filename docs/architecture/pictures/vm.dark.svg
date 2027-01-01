@@ -54,6 +54,8 @@
 <path d="M475.76 476.24 L480 472 L475.76 467.76" fill="none" stroke="#b4bec9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M2208 352 L2208 464 L1856 464" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1860.24 459.76 L1856 464 L1860.24 468.24" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1744 416 L1744 384 L704 384 L704 352" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M708.24 356.24 L704 352 L699.76 356.24" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M720 400 L720 608 L1632 608" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1627.76 612.24 L1632 608 L1627.76 603.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="1198.5" y="720" width="163" height="64" rx="4" fill="#0d0f0f"/>
@@ -89,6 +91,10 @@
 <text x="1965.25" y="448" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="133.5" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">carries the cage's SSH</text>
 <text x="2008.7" y="464" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="46.61" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">route to</text>
 <text x="2008.9" y="480" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="46.2" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[vsock]</text>
+<rect x="1149" y="360" width="150" height="48" rx="4" fill="#1e2122"/>
+<text x="1153.36" y="368" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="141.27" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">runs the o3s that hands</text>
+<text x="1168.45" y="384" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="111.1" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">the editor's SSH to</text>
+<text x="1181.1" y="400" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="85.8" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[docker exec]</text>
 <rect x="1133" y="576" width="134" height="64" rx="4" fill="#1e2122"/>
 <text x="1140.14" y="584" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="119.72" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">sends its builds' and</text>
 <text x="1137.15" y="600" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="125.71" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">containers' flows and</text>

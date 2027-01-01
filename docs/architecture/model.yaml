@@ -14,7 +14,7 @@ systems:
         components:
           menu: {kind: module, name: menu, technology: Go, description: walks every command as a screen}
           driver: {kind: module, name: home driver, technology: Go, description: builds and starts the cage and runs a VM home's VM}
-          cagessh: {kind: module, name: cage ssh-proxy, technology: Go, description: "carries the editor's SSH to the cage's sshd, the entry a Remote-SSH window's machine adds running it through the host"}
+          cagessh: {kind: module, name: cage ssh-proxy, technology: Go, description: "carries the editor's SSH to the cage's sshd, from this machine or through the host over the entry o3s cage ide prints"}
       host:
         kind: daemon
         name: host process
@@ -119,4 +119,5 @@ deployments:
     relationships:
       - {from: cli, to: vm, description: runs, technology: hypervisor, tags: [control]}
       - {from: host, to: sshd, description: carries the cage's SSH route to, technology: vsock, tags: [traffic]}
+      - {from: sshd, to: cage, description: runs the o3s that hands the editor's SSH to, technology: docker exec, tags: [traffic]}
       - {from: engine, to: capture, description: sends its builds' and containers' flows and names through, technology: "REDIRECT, TPROXY", tags: [traffic]}

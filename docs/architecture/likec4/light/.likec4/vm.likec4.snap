@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "3USyt-ecvQCPv-h1c7sme1bPpPbWgeqab3xnv1jh9gw",
+  "hash": "g3VWE-AshfsARXpBy539Yl8m7p4zhx4vZ-up39NxJTU",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -75,7 +75,7 @@
       "width": 2432,
       "height": 800,
       "labelBBox": {
-        "x": -2,
+        "x": -137,
         "y": -8,
         "width": 35,
         "height": 15
@@ -86,10 +86,10 @@
       "parent": "vm.machine",
       "level": 1,
       "children": [
-        "vm.machine.vm.engine",
         "vm.machine.vm.capture",
         "vm.machine.vm.forward",
-        "vm.machine.vm.sshd"
+        "vm.machine.vm.sshd",
+        "vm.machine.vm.engine"
       ],
       "inEdges": [
         "mvvdr5",
@@ -122,130 +122,10 @@
       "width": 1440,
       "height": 608,
       "labelBBox": {
-        "x": 428,
+        "x": 293,
         "y": -495,
         "width": 21,
         "height": 15
-      }
-    },
-    {
-      "id": "vm.machine.vm.engine",
-      "parent": "vm.machine.vm",
-      "level": 2,
-      "children": [
-        "vm.machine.vm.engine.sysbox"
-      ],
-      "inEdges": [],
-      "outEdges": [
-        "daw7ue",
-        "7a2wx1"
-      ],
-      "deploymentRef": "vm.machine.vm.engine",
-      "title": "Docker",
-      "kind": "node",
-      "technology": "Docker Engine",
-      "notation": "Deployment Node",
-      "color": "ase-boundary",
-      "shape": "rectangle",
-      "modelRef": "o3s.cage",
-      "description": {
-        "txt": "the VM's Docker runs the home"
-      },
-      "tags": [],
-      "style": {
-        "border": "solid",
-        "opacity": 14,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "depth": 2,
-      "x": 512,
-      "y": 144,
-      "width": 416,
-      "height": 256,
-      "labelBBox": {
-        "x": 289,
-        "y": -518,
-        "width": 52,
-        "height": 15
-      }
-    },
-    {
-      "id": "vm.machine.vm.engine.sysbox",
-      "parent": "vm.machine.vm.engine",
-      "level": 3,
-      "children": [
-        "vm.machine.vm.engine.sysbox.cage"
-      ],
-      "inEdges": [],
-      "outEdges": [
-        "7a2wx1"
-      ],
-      "deploymentRef": "vm.machine.vm.engine.sysbox",
-      "title": "Sysbox",
-      "kind": "node",
-      "technology": "sysbox-runc",
-      "notation": "Deployment Node",
-      "color": "ase-boundary",
-      "shape": "rectangle",
-      "modelRef": "o3s.cage",
-      "description": {
-        "txt": "gives the cage its own users and inner Docker"
-      },
-      "tags": [],
-      "style": {
-        "border": "solid",
-        "opacity": 18,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "depth": 1,
-      "x": 544,
-      "y": 192,
-      "width": 320,
-      "height": 176,
-      "labelBBox": {
-        "x": 289,
-        "y": -524,
-        "width": 50,
-        "height": 15
-      }
-    },
-    {
-      "id": "vm.machine.vm.engine.sysbox.cage",
-      "parent": "vm.machine.vm.engine.sysbox",
-      "level": 4,
-      "children": [],
-      "inEdges": [],
-      "outEdges": [
-        "7a2wx1"
-      ],
-      "kind": "instance",
-      "title": "cage",
-      "description": {
-        "txt": "holds the dev container where agents work, with the loopback as its only network"
-      },
-      "technology": "Sysbox or runc",
-      "tags": [],
-      "color": "ase-box",
-      "shape": "rectangle",
-      "style": {
-        "border": "solid",
-        "opacity": 15,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "deploymentRef": "vm.machine.vm.engine.sysbox.cage",
-      "modelRef": "o3s.cage",
-      "x": 576,
-      "y": 240,
-      "width": 256,
-      "height": 112,
-      "labelBBox": {
-        "x": 305,
-        "y": -484,
-        "width": 197,
-        "height": 47
       }
     },
     {
@@ -281,10 +161,10 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 1552,
-        "y": -508,
+        "x": 1315,
+        "y": -58,
         "width": 184,
-        "height": 47
+        "height": 46
       }
     },
     {
@@ -320,8 +200,8 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 1171,
-        "y": -828,
+        "x": 1274,
+        "y": -1731,
         "width": 206,
         "height": 47
       }
@@ -356,7 +236,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -771,
+        "x": -668,
         "y": 162,
         "width": 190,
         "height": 35
@@ -396,7 +276,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -777,
+        "x": -674,
         "y": 77,
         "width": 202,
         "height": 47
@@ -438,10 +318,10 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1344,
-        "y": -1148,
+        "x": 1447,
+        "y": -698,
         "width": 204,
-        "height": 47
+        "height": 46
       }
     },
     {
@@ -479,8 +359,8 @@
       "width": 320,
       "height": 208,
       "labelBBox": {
-        "x": 1471,
-        "y": -1525,
+        "x": 1574,
+        "y": -1074,
         "width": 59,
         "height": 15
       }
@@ -493,7 +373,9 @@
       "inEdges": [
         "1x9zon9"
       ],
-      "outEdges": [],
+      "outEdges": [
+        "1sjwomq"
+      ],
       "deploymentRef": "vm.machine.vm.sshd",
       "title": "sshd",
       "kind": "infrastructure",
@@ -516,10 +398,10 @@
       "width": 224,
       "height": 96,
       "labelBBox": {
-        "x": 1186,
-        "y": -1303,
+        "x": 1289,
+        "y": -853,
         "width": 177,
-        "height": 35
+        "height": 34
       }
     },
     {
@@ -552,9 +434,135 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1481,
-        "y": -1485,
+        "x": 1585,
+        "y": -1035,
         "width": 207,
+        "height": 46
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine",
+      "parent": "vm.machine.vm",
+      "level": 2,
+      "children": [
+        "vm.machine.vm.engine.sysbox"
+      ],
+      "inEdges": [
+        "1sjwomq"
+      ],
+      "outEdges": [
+        "daw7ue",
+        "7a2wx1"
+      ],
+      "deploymentRef": "vm.machine.vm.engine",
+      "title": "Docker",
+      "kind": "node",
+      "technology": "Docker Engine",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "o3s.cage",
+      "description": {
+        "txt": "the VM's Docker runs the home"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 14,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 2,
+      "x": 512,
+      "y": 144,
+      "width": 416,
+      "height": 256,
+      "labelBBox": {
+        "x": 274,
+        "y": -1438,
+        "width": 52,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine.sysbox",
+      "parent": "vm.machine.vm.engine",
+      "level": 3,
+      "children": [
+        "vm.machine.vm.engine.sysbox.cage"
+      ],
+      "inEdges": [
+        "1sjwomq"
+      ],
+      "outEdges": [
+        "7a2wx1"
+      ],
+      "deploymentRef": "vm.machine.vm.engine.sysbox",
+      "title": "Sysbox",
+      "kind": "node",
+      "technology": "sysbox-runc",
+      "notation": "Deployment Node",
+      "color": "ase-boundary",
+      "shape": "rectangle",
+      "modelRef": "o3s.cage",
+      "description": {
+        "txt": "gives the cage its own users and inner Docker"
+      },
+      "tags": [],
+      "style": {
+        "border": "solid",
+        "opacity": 18,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "depth": 1,
+      "x": 544,
+      "y": 192,
+      "width": 320,
+      "height": 176,
+      "labelBBox": {
+        "x": 274,
+        "y": -1444,
+        "width": 50,
+        "height": 15
+      }
+    },
+    {
+      "id": "vm.machine.vm.engine.sysbox.cage",
+      "parent": "vm.machine.vm.engine.sysbox",
+      "level": 4,
+      "children": [],
+      "inEdges": [
+        "1sjwomq"
+      ],
+      "outEdges": [
+        "7a2wx1"
+      ],
+      "kind": "instance",
+      "title": "cage",
+      "description": {
+        "txt": "holds the dev container where agents work, with the loopback as its only network"
+      },
+      "technology": "Sysbox or runc",
+      "tags": [],
+      "color": "ase-box",
+      "shape": "rectangle",
+      "style": {
+        "border": "solid",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "vm.machine.vm.engine.sysbox.cage",
+      "modelRef": "o3s.cage",
+      "x": 576,
+      "y": 240,
+      "width": 256,
+      "height": 112,
+      "labelBBox": {
+        "x": 290,
+        "y": -1404,
+        "width": 197,
         "height": 47
       }
     }
@@ -837,6 +845,69 @@
       "line": "solid",
       "head": "normal",
       "technology": "vsock",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
+    {
+      "id": "1sjwomq",
+      "source": "vm.machine.vm.sshd",
+      "target": "vm.machine.vm.engine.sysbox.cage",
+      "label": "runs the o3s that hands\nthe editor's SSH to",
+      "points": [
+        [
+          1744,
+          416
+        ],
+        [
+          1744,
+          405.3333333333333
+        ],
+        [
+          1744,
+          394.6666666666667
+        ],
+        [
+          1744,
+          384
+        ],
+        [
+          1397.3333333333333,
+          384
+        ],
+        [
+          1050.6666666666665,
+          384
+        ],
+        [
+          704,
+          384
+        ],
+        [
+          704,
+          373.3333333333333
+        ],
+        [
+          704,
+          362.6666666666667
+        ],
+        [
+          704,
+          352
+        ]
+      ],
+      "labelBBox": {
+        "x": 1149,
+        "y": 360,
+        "width": 150,
+        "height": 48
+      },
+      "parent": "vm.machine.vm",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "docker exec",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null

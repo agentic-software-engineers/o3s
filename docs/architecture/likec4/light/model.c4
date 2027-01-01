@@ -65,7 +65,7 @@ model {
         technology 'Go'
       }
       cagessh = component 'cage ssh-proxy' {
-        description 'carries the editor\'s SSH to the cage\'s sshd, the entry a Remote-SSH window\'s machine adds running it through the host'
+        description 'carries the editor\'s SSH to the cage\'s sshd, from this machine or through the host over the entry o3s cage ide prints'
         technology 'Go'
       }
     }
@@ -249,6 +249,9 @@ deployment {
   }
   vm.machine.host -[traffic]-> vm.machine.vm.sshd 'carries the cage\'s SSH route to' {
     technology 'vsock'
+  }
+  vm.machine.vm.sshd -[traffic]-> vm.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
+    technology 'docker exec'
   }
   vm.machine.vm.engine -[traffic]-> vm.machine.vm.capture 'sends its builds\' and containers\' flows and names through' {
     technology 'REDIRECT, TPROXY'
@@ -492,6 +495,13 @@ names of'
       title 'carries the cage\'s SSH
 route to'
       technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include vm.machine.vm.sshd -> vm.machine.vm.engine.sysbox.cage with {
+      title 'runs the o3s that hands
+the editor\'s SSH to'
+      technology 'docker exec'
       color ase-traffic
       line solid
     }
