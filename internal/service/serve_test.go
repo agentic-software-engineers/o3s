@@ -242,7 +242,7 @@ func TestServeNotesTheScopesTheHostNamesForTheSecret(t *testing.T) {
 	_ = resp.Body.Close()
 	seen, err := tokenscopes.Read(h.files.Scopes)
 	// Require the secret's scopes in the record
-	if want := []tokenscopes.Seen{{Secret: fixture.Secret, Host: fixture.Host, Header: "repo, user"}}; err != nil || !cmp.Equal(want, seen, cmpopts.IgnoreFields(tokenscopes.Seen{}, "Since")) {
+	if want := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: "repo, user"}}; err != nil || !cmp.Equal(want, seen, cmpopts.IgnoreFields(tokenscopes.Seen{}, "Since")) {
 		t.Errorf("record = %v, %v, want %s with repo, user", seen, err, fixture.Secret)
 	}
 }

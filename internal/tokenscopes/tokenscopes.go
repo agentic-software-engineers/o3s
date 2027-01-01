@@ -30,7 +30,8 @@ const Header = "X-OAuth-Scopes"
 // Seen is a secret's scopes as a host named them last in its answer to a request that carried the secret, and when
 // that header first came.
 type Seen struct {
-	Secret string    `json:"secret"`
+	// Name is the secret's name.
+	Name   string    `json:"name"`
 	Host   string    `json:"host"`
 	Header string    `json:"header"`
 	Since  time.Time `json:"since"`
@@ -83,7 +84,7 @@ func Open(path string, now func() time.Time) (*Record, error) {
 	r := &Record{path: path, now: now, seen: map[key]Seen{}}
 	// Go on from every entry the record holds
 	for _, s := range seen {
-		r.seen[key{s.Secret, s.Host}] = s
+		r.seen[key{s.Name, s.Host}] = s
 	}
 	return r, err
 }
@@ -99,9 +100,9 @@ func (r *Record) Note(secret, host, header string) error {
 		return nil
 	}
 	next := maps.Clone(r.seen)
-	next[k] = Seen{Secret: secret, Host: host, Header: header, Since: r.now()}
+	next[k] = Seen{Name: secret, Host: host, Header: header, Since: r.now()}
 	entries := slices.SortedFunc(maps.Values(next), func(a, b Seen) int {
-		return cmp.Or(strings.Compare(a.Secret, b.Secret), strings.Compare(a.Host, b.Host))
+		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Host, b.Host))
 	})
 	data, err := json.Marshal(entries)
 	// Hand back scopes that fail to encode

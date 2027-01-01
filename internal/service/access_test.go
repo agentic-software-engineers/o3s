@@ -155,7 +155,7 @@ func TestLiveListsTheScopesOfAGrantRightAfterItLands(t *testing.T) {
 func TestSnapshotListsTheScopesTheForgeNamedForEachSecret(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite), carrying(fixture.NewHost, fixture.OtherSecret, fixture.HeaderSite), carrying(fixture.NextHost, fixture.SignIn, fixture.HeaderSite)})
 	h.signIns(t, signIn(fixture.SignIn, true, false))
-	seen := []tokenscopes.Seen{{Secret: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: fixture.Now}, {Secret: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: fixture.Now}}
+	seen := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: fixture.Now}, {Name: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: fixture.Now}}
 
 	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen).Secrets
 

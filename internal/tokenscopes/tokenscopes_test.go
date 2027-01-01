@@ -43,9 +43,9 @@ func TestTheRecordKeepsEachSecretsScopesSinceTheyCame(t *testing.T) {
 	got, err := tokenscopes.Read(path)
 
 	want := []tokenscopes.Seen{
-		{Secret: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: first},
-		{Secret: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: first.Add(time.Hour)},
-		{Secret: fixture.OtherSecret, Host: fixture.Host, Header: "gist, repo", Since: first.Add(time.Hour)},
+		{Name: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: first},
+		{Name: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: first.Add(time.Hour)},
+		{Name: fixture.OtherSecret, Host: fixture.Host, Header: "gist, repo", Since: first.Add(time.Hour)},
 	}
 	// Require the first time of a header seen again and the new time of a changed one
 	if diff := cmp.Diff(want, got); again != nil || changed != nil || beside != nil || err != nil || diff != "" {

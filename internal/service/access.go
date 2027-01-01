@@ -80,7 +80,7 @@ func secretScopes(name string, seen []tokenscopes.Seen) []access.Secret {
 	// Take the scopes every host named for the secret
 	for _, s := range seen {
 		// Take an entry of the secret
-		if s.Secret == name {
+		if s.Name == name {
 			out = append(out, access.Secret{Name: name, Host: s.Host, Scopes: s.Scopes(), Since: s.Since})
 		}
 	}
