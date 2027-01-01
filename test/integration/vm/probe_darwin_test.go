@@ -229,14 +229,49 @@ func report() {
 
 // TestProbePairs starts two VMs side by side again and again, one on a new disk each time and one on the same disk,
 // and looks at the VM's process from the host where a start stays silent.
-// look names each VM's process with its processor time, twice a second apart, and the stacks it runs.
-func look() string {
-	return sh(`ps -A -o pid,rss,time,%cpu,comm | grep "Virtualization.VirtualMachine$" | cut -c1-60
-for p in $(ps -A -o pid,rss,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"
-ps -M -p $p | awk '$4+0 > 5 || $3+0 > 5' | cut -c1-90
-sudo HV_REGS="$HV_REGS" TERM=dumb lldb -p $p --batch -o "command script import $PWD/rip.py" 2>&1 | grep -vE "^ *$|Executable module|Architecture set|terminal" | head -70 | cut -c1-240
-done`)
+// look names the process of a VM through a debugger: where its processors execute and what its kernel logged.
+func look(pid int) string {
+	return sh(`v="$(ps -A -o ppid,pid,comm | awk '/Virtualization.VirtualMachine$/{print $2}')"
+for p in $v; do echo "== $p"; sudo HV_REGS="$HV_REGS" TERM=dumb lldb -p $p --batch -o "command script import $PWD/rip.py" 2>&1 | grep -E "^RIP|^MEMORY|^LOG|^error" | cut -c1-260; done`)
 }
+
+// parameter puts a kernel parameter in the place of the guest's two unused consoles, in every copy of the boot
+// loader's file on a VM's disk, so both kinds of VM differ in that one word alone.
+func parameter(dir, kind string) string {
+	old := []byte("console=tty1 console=ttyS0")
+	word := map[string]string{"nocheck": "no_timer_check", "plain": "probe=plain"}[kind]
+	if word == "" {
+		return "left as it is"
+	}
+	put := append([]byte(word), bytes.Repeat([]byte(" "), len(old)-len(word))...)
+	f, err := os.OpenFile(filepath.Join(dir, "disk.raw"), os.O_RDWR, 0)
+	if err != nil {
+		names, _ := filepath.Glob(filepath.Join(dir, "*"))
+		return fmt.Sprint(err, names)
+	}
+	defer f.Close()
+	const chunk = 16 << 20
+	b := make([]byte, chunk+len(old))
+	count := 0
+	for at := int64(0); ; at += chunk {
+		n, err := f.ReadAt(b, at)
+		for from := 0; ; {
+			i := bytes.Index(b[from:n], old)
+			if i < 0 || from+i >= chunk {
+				break
+			}
+			if _, err := f.WriteAt(put, at+int64(from+i)); err != nil {
+				return err.Error()
+			}
+			count++
+			from += i + len(old)
+		}
+		if err != nil {
+			return fmt.Sprintf("%s in %d places", word, count)
+		}
+	}
+}
+
 
 func TestProbePairs(t *testing.T) {
 	limit, _ := strconv.Atoi(os.Getenv("PROBE_STARTS"))
@@ -274,7 +309,7 @@ func TestProbePairs(t *testing.T) {
 			dir := filepath.Join(paths.VMs(), name)
 			serial := filepath.Join(dir, "serial.log")
 			var times []string
-			clean, compared := 0, false
+			clean := 0
 			for n := 1; n <= limit && time.Now().Before(end); n++ {
 				if kind == "fresh" && n > 1 {
 					_ = os.RemoveAll(dir)
@@ -284,6 +319,7 @@ func TestProbePairs(t *testing.T) {
 						note("%s %d: create: %v", kind, n, err)
 						return
 					}
+					note("%s: %s", kind, parameter(dir, kind))
 				}
 				_ = os.Remove(serial)
 				cmd := exec.Command(o3s, "vz-run", dir)
@@ -304,29 +340,25 @@ func TestProbePairs(t *testing.T) {
 				}
 				for size() == 0 && time.Since(began) < 75*time.Second {
 					time.Sleep(100 * time.Millisecond)
-					// Sample one healthy start at the same point of its boot, to compare a silent one with
-					if false && !compared && time.Since(began) > 6*time.Second {
-						compared = true
-						note("HEALTHY pid %d\n%s", cmd.Process.Pid, look())
-						report()
-					}
 				}
 				if size() == 0 {
 					trail, _ := os.ReadFile(filepath.Join(dir, "vz.trail.log"))
 					lines := strings.Split(string(trail), "\n")
 					note("STALL %s start %d after %s\n%s", kind, n, time.Since(began), strings.Join(lines[max(0, len(lines)-6):], "\n"))
 					report()
-					note("look 1:\n%s", look())
+					note("look at pid %d:\n%s", cmd.Process.Pid, look(cmd.Process.Pid))
 					report()
-					time.Sleep(5 * time.Second)
-					note("look 2:\n%s", look())
-					report()
-					for size() == 0 && time.Since(began) < 5*time.Minute {
-						time.Sleep(time.Second)
-					}
-					note("%s start %d after %s: the console holds %d bytes", kind, n, time.Since(began).Round(time.Second), size())
 				} else {
 					clean++
+					if n == 1 {
+						time.Sleep(4 * time.Second)
+						b, _ := os.ReadFile(serial)
+						for _, l := range strings.Split(string(b), "\n") {
+							if strings.Contains(l, "ommand line") || strings.Contains(l, "TIMER") || strings.Contains(l, "Hypervisor") {
+								note("%s console: %q", kind, l)
+							}
+						}
+					}
 					times = append(times, strconv.Itoa(int(time.Since(began).Seconds())))
 				}
 				_ = cmd.Process.Signal(syscall.SIGKILL)

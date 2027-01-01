@@ -10,19 +10,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {leg: rip2-a, kinds: fresh same, memory: 2147483648}
-          - {leg: rip2-b, kinds: fresh same, memory: 2147483648}
-          - {leg: rip2-c, kinds: fresh same, memory: 2147483648}
+          - {leg: timer-a, kinds: plain nocheck, memory: 2147483648}
+          - {leg: timer-b, kinds: plain nocheck, memory: 2147483648}
+          - {leg: timer-c, kinds: plain nocheck, memory: 2147483648}
     runs-on: macos-15-intel
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       PROBE_CPUS: 2
       PROBE_LEG: ${{ matrix.leg }}
-      PROBE_MINUTES: 9
+      PROBE_MINUTES: 10
       PROBE_KINDS: ${{ matrix.kinds }}
       PROBE_MEMORY: ${{ matrix.memory }}
-      PROBE_STARTS: 14
+      PROBE_STARTS: 16
       PROBE_OUT: ${{ github.workspace }}/../probe.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
