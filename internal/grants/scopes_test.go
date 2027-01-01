@@ -1,7 +1,10 @@
 package grants_test
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -48,5 +51,37 @@ func TestNewestOfAHomeWithoutGrantsIsNone(t *testing.T) {
 	// Require none
 	if err != nil || len(got) != 0 {
 		t.Errorf("Scopes = %v, %v, want none", got, err)
+	}
+}
+
+// A refresh whose answer leaves the scope out keeps the scopes of the grant it refreshes, as RFC 6749 section 6 treats
+// an omitted scope as the one granted at first, and a refresh that names scopes takes them.
+func TestNewestKeepsTheScopesThroughARefreshThatLeavesThemOut(t *testing.T) {
+	k, c, path := aKeep(t)
+	body, _ := json.Marshal(map[string]any{"access_token": fixture.SignedToken, "refresh_token": fixture.PrefixedToken, "expires_in": 3600, "scope": "repo gist"})
+	out, err := k.Grant(fixture.SignIn, grants.Exchange{}, grants.Answer{Media: "application/json", Body: body})
+	// Stop when the grant fails
+	if err != nil {
+		t.Fatalf("Setup: Grant() = %v", err)
+	}
+	access := fields(t, out)["access_token"].(string)
+	refresh := func(a grants.Answer) map[string]grants.Held {
+		t.Helper()
+		c.move(time.Hour)
+		// Stop when the refresh fails
+		if _, err := k.Resolve(t.Context(), fixture.SignIn, access, func(context.Context, grants.Exchange, string) (grants.Answer, error) { return a, nil }); err != nil {
+			t.Fatalf("Setup: Resolve() = %v", err)
+		}
+		held, _ := grants.Newest(path)
+		return held
+	}
+
+	kept := refresh(anAnswer(fixture.ExchangedToken, fixture.RefreshToken))
+	narrowed, _ := json.Marshal(map[string]any{"access_token": fixture.ExchangedToken, "expires_in": 3600, "scope": "repo"})
+	taken := refresh(grants.Answer{Media: "application/json", Body: narrowed})
+
+	// Require the first scopes kept, then the ones the second refresh names
+	if !kept[fixture.SignIn].Named || !cmp.Equal([]string{"repo", "gist"}, kept[fixture.SignIn].Scopes) || !cmp.Equal([]string{"repo"}, taken[fixture.SignIn].Scopes) {
+		t.Errorf("after a refresh without scopes %+v, after one with scopes %+v", kept, taken)
 	}
 }
