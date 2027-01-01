@@ -90,22 +90,15 @@ stderr '^fatal: early EOF$'
 stderr 'git clone git@example.com:team/gone.git exited with 128'
 cmp o3s.code-workspace $WORK/before
 
-# A clone whose host the firewall turned away while it ran names the host to allow
-refusing example.com
-cp $WORK/unreachable $WORK/clone-fails
-! exec o3s project add example.com/team/gone
-stderr '^error: the firewall turned example\.com away during the clone of team/gone, allow it and add the project again:$'
-stderr '^  o3s firewall add example\.com --port 22$'
-stderr '^  o3s project add example\.com/team/gone$'
-cmp o3s.code-workspace $WORK/before
-
-# A clone over HTTPS whose host the firewall turned away names the host to allow, whatever the proxy told git
+# A clone the firewall turned other hosts away for while it ran, the way a forge's redirect reaches them, names each
+# host to allow, whatever the proxy told git
 exec o3s firewall add example.com --port 443
+refusing objects.example.com codeload.example.com
 cp $WORK/proxy-refused $WORK/clone-fails
 ! exec o3s project add https://example.com/team/gone
 stderr '^fatal: unable to access ''https://example\.com/team/gone/'': CONNECT tunnel failed, response 403$'
-stderr '^error: the firewall turned example\.com away during the clone of team/gone, allow it and add the project again:$'
-stderr '^  o3s firewall add example\.com --port 443$'
+stderr '^error: the clone of team/gone reached hosts the firewall turned away, allow them and add the project again:$'
+stderr '^  o3s firewall add codeload\.example\.com --port 443\n  o3s firewall add objects\.example\.com --port 443$'
 stderr '^  o3s project add example\.com/team/gone$'
 cmp o3s.code-workspace $WORK/before
 rm $WORK/clone-fails
