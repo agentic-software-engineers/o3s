@@ -90,7 +90,7 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	from.must(t, "", "feature", "add", feature)
 	from.must(t, fixture.TokenValue+"\n", "secret", "add", fixture.Secret)
 	from.must(t, "", "firewall", "add", fixture.Host, "--port", "443", "--secret", fixture.Secret)
-	from.must(t, "", "cage", "start")
+	from.must(t, "", "cage", "rebuild")
 	from.must(t, "", "project", "create", fixture.Repo)
 	before := read(t, from, fill+holds)
 	// Stop at a home that lacks a part the update has to keep
