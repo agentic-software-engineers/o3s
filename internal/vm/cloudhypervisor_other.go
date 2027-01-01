@@ -39,6 +39,9 @@ func (CloudHypervisor) Create(context.Context, Machine) error { return errLinuxO
 // Start reports that the engine belongs to Linux.
 func (CloudHypervisor) Start(context.Context, string) error { return errLinuxOnly }
 
+// Stage reports that the engine belongs to Linux.
+func (CloudHypervisor) Stage(context.Context, string) (bool, error) { return false, errLinuxOnly }
+
 // Exec reports that the engine belongs to Linux.
 func (CloudHypervisor) Exec(context.Context, string, io.Reader, io.Writer, io.Writer, ...string) error {
 	return errLinuxOnly

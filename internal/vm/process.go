@@ -46,11 +46,12 @@ func create(ctx context.Context, m Machine) error {
 		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
-	base, err := baseImage(ctx)
+	base, sum, err := baseImage(ctx)
 	// Hand back a base image out of reach
 	if err != nil {
 		return err
 	}
+	m.Image = sum
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedFile); err != nil {
 		return err
@@ -60,6 +61,29 @@ func create(ctx context.Context, m Machine) error {
 		return err
 	}
 	return cloneDisk(base, disk, m.Disk)
+}
+
+// stage makes a root disk from the running release's base image beside the one the VM boots, grown to the machine's
+// size, and reports whether a new image waits.
+func stage(ctx context.Context, name string) (bool, error) {
+	dir := vmDir(name)
+	m, err := readMachine(dir)
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read
+	if err != nil {
+		return false, err
+	}
+	base, sum, err := baseImage(ctx)
+	// Hand back a base image out of reach
+	if err != nil {
+		return false, err
+	}
+	return stageRoot(dir, rootsIn(dir, diskFile), filepath.Join(dir, dataFile), sum, func(path string) error {
+		return cloneDisk(base, path, m.Disk)
+	})
 }
 
 // prepare readies a created VM to start through a given o3s: its data disk grown to the machine's size, its SSH entry
@@ -201,34 +225,34 @@ func gone(ctx context.Context, pid int, dir string, wait time.Duration) error {
 	return nil
 }
 
-// baseImage hands back the raw base image a VM's disk starts from, unpacked once per image into the data folder: the
-// image the environment names, else the one of the running release.
-func baseImage(ctx context.Context) (string, error) {
+// baseImage hands back the raw base image a VM's disk starts from, unpacked once per image into the data folder, and
+// its checksum: the image the environment names, else the one of the running release.
+func baseImage(ctx context.Context) (string, string, error) {
 	url, err := imageURL()
 	// Hand back an image that stays unnamed
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	sum, err := fetch.Checksum(ctx, url+".sha256")
 	// Hand back an image whose checksum is out of reach
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	dir := filepath.Join(paths.Data(), "images", sum)
 	raw := filepath.Join(dir, "base.raw")
 	// Take the image unpacked before
 	if _, err := os.Stat(raw); err == nil {
-		return raw, nil
+		return raw, sum, nil
 	}
 	// Hand back a folder that fails to appear
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+		return "", "", err
 	}
 	packed := raw + ".zst"
 	defer os.Remove(packed)
 	// Hand back an image that fails to download
 	if err := fetch.File(ctx, url, sum, packed); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return raw, unpack(packed, raw)
+	return raw, sum, unpack(packed, raw)
 }

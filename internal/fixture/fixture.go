@@ -551,6 +551,10 @@ const (
 	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
+	// ImageSum is the checksum of the VM's base image a home's VM boots.
+	ImageSum = "7777777777777777777777777777777777777777777777777777777777777777"
+	// NewerImageSum is the checksum of a later base image of the VM.
+	NewerImageSum = "8888888888888888888888888888888888888888888888888888888888888888"
 )
 
 // Tags a feature carries.
