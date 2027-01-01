@@ -1,6 +1,6 @@
 
 ~/o3s
-home / project / example/app / Remove
+home / Projects / example/app / Remove
 
 Remove example/app?
 o3s deletes the folder with every uncommitted change, and removes the project

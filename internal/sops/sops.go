@@ -111,8 +111,9 @@ func ensure(ctx context.Context, url, sum string) (Binary, error) {
 type Tool interface {
 	// Encrypt encrypts a new document to an age recipient.
 	Encrypt(ctx context.Context, name string, plain []byte, recipient string) ([]byte, error)
-	// Decrypt opens an encrypted document with an age key file, and hands back its content as a JSON document.
-	Decrypt(ctx context.Context, name string, doc []byte, keyFile string) ([]byte, error)
+	// Decrypt opens an encrypted document with an age key, given by its private half, and hands back its content as a
+	// JSON document.
+	Decrypt(ctx context.Context, name string, doc []byte, identity string) ([]byte, error)
 }
 
 // Ensured is the pinned SOPS release on the host, fetched and checked by Ensure on the first call that needs it.
@@ -128,14 +129,14 @@ func (Ensured) Encrypt(ctx context.Context, name string, plain []byte, recipient
 	return b.Encrypt(ctx, name, plain, recipient)
 }
 
-// Decrypt opens an encrypted document with an age key file with the pinned release.
-func (Ensured) Decrypt(ctx context.Context, name string, doc []byte, keyFile string) ([]byte, error) {
+// Decrypt opens an encrypted document with an age key with the pinned release.
+func (Ensured) Decrypt(ctx context.Context, name string, doc []byte, identity string) ([]byte, error) {
 	b, err := Ensure(ctx)
 	// Hand back a release out of reach
 	if err != nil {
 		return nil, err
 	}
-	return b.Decrypt(ctx, name, doc, keyFile)
+	return b.Decrypt(ctx, name, doc, identity)
 }
 
 // Binary is the SOPS binary at a path on the host.
@@ -148,16 +149,16 @@ func (b Binary) Encrypt(ctx context.Context, name string, plain []byte, recipien
 	return b.run(ctx, "", plain, "encrypt", "--age", recipient, "--filename-override", filepath.Base(name))
 }
 
-// Decrypt opens an encrypted document with an age key file, reading it on stdin under the file's name, and hands back
-// its content as a JSON document whatever the file's format.
-func (b Binary) Decrypt(ctx context.Context, name string, doc []byte, keyFile string) ([]byte, error) {
-	return b.run(ctx, keyFile, doc, "decrypt", "--filename-override", filepath.Base(name), "--output-type", "json")
+// Decrypt opens an encrypted document with an age key, reading it on stdin under the file's name, and hands back its
+// content as a JSON document whatever the file's format.
+func (b Binary) Decrypt(ctx context.Context, name string, doc []byte, identity string) ([]byte, error) {
+	return b.run(ctx, identity, doc, "decrypt", "--filename-override", filepath.Base(name), "--output-type", "json")
 }
 
 // run runs SOPS in a scratch folder of its own with an empty settings file, so no settings file around the folder
 // reaches it, and with an environment that points every folder SOPS looks for keys in at the scratch folder, so the age
-// key file is its sole key.
-func (b Binary) run(ctx context.Context, keyFile string, stdin []byte, args ...string) ([]byte, error) {
+// key is its sole key.
+func (b Binary) run(ctx context.Context, identity string, stdin []byte, args ...string) ([]byte, error) {
 	scratch, err := os.MkdirTemp("", "o3s-sops-")
 	// Hand back a scratch folder that fails to appear
 	if err != nil {
@@ -171,7 +172,7 @@ func (b Binary) run(ctx context.Context, keyFile string, stdin []byte, args ...s
 	}
 	run := exec.CommandContext(ctx, b.Path, append([]string{"--config", settings}, args...)...) //nolint:gosec // o3s runs the SOPS release it pinned, with the arguments it builds itself
 	run.Dir = scratch
-	run.Env = environment(scratch, keyFile)
+	run.Env = environment(scratch, identity)
 	run.Stdin = bytes.NewReader(stdin)
 	var out, stderr bytes.Buffer
 	run.Stdout, run.Stderr = &out, &stderr
@@ -183,16 +184,16 @@ func (b Binary) run(ctx context.Context, keyFile string, stdin []byte, args ...s
 }
 
 // environment is the environment SOPS runs in, built from nothing: the user's folders all at the scratch folder, and
-// the age key file where one opens the document.
-func environment(scratch, keyFile string) []string {
+// the age key where one opens the document, which reaches SOPS alone and no disk.
+func environment(scratch, identity string) []string {
 	env := []string{"HOME=" + scratch, "XDG_CONFIG_HOME=" + scratch}
 	// Point the folders Windows names for the user at the scratch folder as well
 	if runtime.GOOS == "windows" {
 		env = append(env, "APPDATA="+scratch, "USERPROFILE="+scratch)
 	}
-	// Name the key file that opens the document
-	if keyFile != "" {
-		env = append(env, "SOPS_AGE_KEY_FILE="+keyFile)
+	// Hand over the key that opens the document
+	if identity != "" {
+		env = append(env, "SOPS_AGE_KEY="+identity)
 	}
 	return env
 }

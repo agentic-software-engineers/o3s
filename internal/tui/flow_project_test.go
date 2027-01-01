@@ -6,10 +6,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// removingTheProject opens the review of the project's removal, from the main menu.
+// removingTheProject opens the review of the project's removal, from the home view.
 func removingTheProject(t *testing.T, m model) model {
 	t.Helper()
-	m, _ = drive(chosen(t, m, "project"), down, down, enter, enter)
+	m, _ = drive(inGroup(t, m, "project"), down, down, enter, enter)
 	return m
 }
 

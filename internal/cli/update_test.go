@@ -23,25 +23,15 @@ import (
 func TestAnUpdateOfTheImageTakesInTheImage(t *testing.T) {
 	got := readTargets([]string{menu.Image})
 
-	// Require the image named, and the retired word left unmarked
-	if !got.image || got.stack || got.binary || got.all {
+	// Require the image named alone
+	if !got.image || got.binary || got.all {
 		t.Errorf("readTargets(image) = %+v, want the image alone", got)
 	}
 }
 
-// The retired word stack takes the image's place until the release that drops it, marked for the warning.
-func TestTheWordStackTakesTheImagesPlace(t *testing.T) {
-	got := readTargets([]string{menu.Stack, fixture.Feature})
-
-	// Require the image named and marked as named by the retired word, the feature kept
-	if !got.image || !got.stack || !slices.Equal(got.features, []string{fixture.Feature}) {
-		t.Errorf("readTargets(stack) = %+v, want the image marked as stack and the feature", got)
-	}
-}
-
-// A new binary carries the image on under its own word, whichever word named it.
+// A new binary carries the image on under its own word.
 func TestANewBinaryCarriesTheImageOnUnderItsOwnWord(t *testing.T) {
-	got := readTargets([]string{menu.CLI, menu.Stack}).rest()
+	got := readTargets([]string{menu.CLI, menu.Image}).rest()
 
 	// Require the image under its own word
 	if !slices.Equal(got, []string{menu.Image}) {
