@@ -99,24 +99,44 @@ func Create(dir, name string) (Key, error) {
 
 // Load reads a key of a folder by its name.
 func Load(dir, name string) (Key, error) {
+	id, err := read(dir, name)
+	// Hand back a key that fails to read
+	if err != nil {
+		return Key{}, err
+	}
+	return Key{Name: name, Recipient: id.Recipient().String()}, nil
+}
+
+// Identity reads the private half of a key of a folder by its name, as one line.
+func Identity(dir, name string) (string, error) {
+	id, err := read(dir, name)
+	// Hand back a key that fails to read
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+// read reads the one key in the file a folder holds under a name.
+func read(dir, name string) (*age.HybridIdentity, error) {
 	data, err := os.ReadFile(Path(dir, name))
 	// Name a key the folder lacks
 	if errors.Is(err, fs.ErrNotExist) {
-		return Key{}, fmt.Errorf("%w %s", ErrUnknown, name)
+		return nil, fmt.Errorf("%w %s", ErrUnknown, name)
 	}
 	// Hand back a key file that fails to read
 	if err != nil {
-		return Key{}, err
+		return nil, err
 	}
 	ids, err := age.ParseIdentities(bytes.NewReader(data))
 	// Hand back a key file that holds no single key
 	if err != nil || len(ids) != 1 {
-		return Key{}, fmt.Errorf("%w key file %s", ErrInvalid, Path(dir, name))
+		return nil, fmt.Errorf("%w key file %s", ErrInvalid, Path(dir, name))
 	}
 	id, ok := ids[0].(*age.HybridIdentity)
 	// Turn away a key of a kind apart from the post-quantum keys o3s makes
 	if !ok {
-		return Key{}, fmt.Errorf("%w key file %s", ErrInvalid, Path(dir, name))
+		return nil, fmt.Errorf("%w key file %s", ErrInvalid, Path(dir, name))
 	}
-	return Key{Name: name, Recipient: id.Recipient().String()}, nil
+	return id, nil
 }
