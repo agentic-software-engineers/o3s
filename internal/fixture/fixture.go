@@ -114,6 +114,14 @@ const (
 	CageMemory = "2GiB"
 )
 
+// What a home sets for its VM.
+const (
+	// VMSetCPUs is how many processors a home sets for its VM.
+	VMSetCPUs = 4
+	// VMSetMemory is the memory a home sets for its VM, as the settings write it.
+	VMSetMemory = "8GiB"
+)
+
 // Addresses the allowlist names.
 const (
 	// Address is a single address.
@@ -507,6 +515,12 @@ const (
 	PublicAddress = "1.1.1.1"
 )
 
+// The author a commit names.
+const (
+	CommitName  = "Example"
+	CommitEmail = "user@example.com"
+)
+
 // Repositories a project clones.
 const (
 	// Repo is a repository named by its owner, on the default host.
@@ -700,6 +714,8 @@ func Env() map[string]string {
 		"WINDOWS_STATE_DIR":          WindowsStateDir,
 		"CAGE_CPUS":                  strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":                CageMemory,
+		"VM_SET_CPUS":                strconv.Itoa(VMSetCPUs),
+		"VM_SET_MEMORY":              VMSetMemory,
 		"PUBLIC_KEY":                 PublicKey,
 		"ADDRESS":                    Address,
 		"ADDRESS_V6":                 AddressV6,
@@ -902,6 +918,8 @@ func Env() map[string]string {
 		"LONG_AGO":                   LongAgoText,
 		"FAR_AHEAD":                  FarAheadText,
 		"CAGE_USER":                  CageUser,
+		"COMMIT_EMAIL":               CommitEmail,
+		"COMMIT_NAME":                CommitName,
 		"OTHER_PRIVATE_ADDRESS":      OtherPrivateAddress,
 		"THIRD_PRIVATE_ADDRESS":      ThirdPrivateAddress,
 		"SHARED_ADDRESS":             SharedAddress,

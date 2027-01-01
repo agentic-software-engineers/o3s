@@ -63,6 +63,31 @@ func At(folder string) (Repository, bool) {
 	return r, err == nil && r.Path() == folder
 }
 
+// Remote reads the address of a clone's remote as one another machine clones from, without the credentials and the
+// query it may carry, and reports whether it is one.
+func Remote(address string) (string, bool) {
+	r, err := parse(address)
+	// Turn away an address o3s fails to read, and a path that only reads as a short form
+	if err != nil || r.URL != address {
+		return "", false
+	}
+	// Take git's short SSH form as it is, which has no place for a password
+	if !strings.Contains(address, "://") {
+		return address, true
+	}
+	u, err := url.Parse(address)
+	// Turn away an address that fails to read
+	if err != nil {
+		return "", false
+	}
+	clean := url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}
+	// Keep the user a clone over SSH logs in as
+	if r.User != "" {
+		clean.User = url.User(r.User)
+	}
+	return clean.String(), true
+}
+
 // scpLike matches git's short SSH form, user@host:path.
 var scpLike = regexp.MustCompile(`^([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(.+)$`)
 
