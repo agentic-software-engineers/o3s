@@ -8,7 +8,7 @@
 #        Hyper-V bus and its SCSI disk, which HCS gives the disk through, and the virtio PCI
 #        transport and block device, which Apple's virtualization and Cloud Hypervisor give it
 #        through. Each driver is built into the kernel or sits in its initrd. Names where it
-#        finds each driver, so the build's log shows the initrd the image carries, names every
+#        finds each driver, so the build's log shows the initrd the image carries. Names every
 #        missing driver and fails on any.
 #
 # SEE ALSO
@@ -19,10 +19,15 @@ set -eu
 missing=0
 for image in /boot/vmlinuz-*; do
 	kernel="${image#/boot/vmlinuz-}"
-	# Name a kernel whose initrd or list of built-in drivers fails to read, and check the next
-	if ! initrd="$(lsinitrd "/boot/initrd.img-${kernel}")" ||
-		! built="$(cat "/usr/lib/modules/${kernel}/modules.builtin")"; then
-		echo "the kernel ${kernel} has no initrd at /boot/initrd.img-${kernel} or no list of built-in drivers" >&2
+	# Name a kernel whose initrd fails to list, and check the next
+	if ! initrd="$(lsinitrd "/boot/initrd.img-${kernel}")"; then
+		echo "the kernel ${kernel} has no initrd at /boot/initrd.img-${kernel}" >&2
+		missing=1
+		continue
+	fi
+	# Name a kernel whose list of built-in drivers fails to read, and check the next
+	if ! built="$(cat "/usr/lib/modules/${kernel}/modules.builtin")"; then
+		echo "the kernel ${kernel} has no list of built-in drivers at /usr/lib/modules/${kernel}/modules.builtin" >&2
 		missing=1
 		continue
 	fi
