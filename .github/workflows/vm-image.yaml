@@ -9,18 +9,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {leg: load-a, load: 1}
-          - {leg: load-b, load: 1}
+        leg: [pair-a, pair-b, pair-c]
     runs-on: macos-15-intel
     timeout-minutes: 32
     env:
       GH_TOKEN: ${{ github.token }}
       PROBE_CPUS: 2
       PROBE_LEG: ${{ matrix.leg }}
-      PROBE_LOAD: ${{ matrix.load }}
       PROBE_MINUTES: 15
-      PROBE_STARTS: 12
+      PROBE_STARTS: 9
       PROBE_OUT: ${{ github.workspace }}/../probe.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,4 +28,4 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: gh release download v0.9.2 -p 'o3s-vm-amd64.raw.zst*' -D "${RUNNER_TEMP}/image"
-      - run: O3S_VM_IMAGE="${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" go test -tags=integration -count=1 -timeout=30m -v -run "^TestProbeStall$" ./test/integration/vm/
+      - run: O3S_VM_IMAGE="${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" go test -tags=integration -count=1 -timeout=30m -v -run "^TestProbePairs$" ./test/integration/vm/

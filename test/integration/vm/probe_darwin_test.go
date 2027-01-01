@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -213,4 +214,91 @@ func TestProbeClock(t *testing.T) {
 			return
 		}
 	}
+}
+var publishing sync.Mutex
+
+func report() {
+	publishing.Lock()
+	defer publishing.Unlock()
+	publish()
+}
+
+// TestProbePairs starts two VMs side by side again and again, one on a new disk each time and one on the same disk,
+// and looks at the VM's process from the host where a start stays silent.
+func TestProbePairs(t *testing.T) {
+	limit, _ := strconv.Atoi(os.Getenv("PROBE_STARTS"))
+	minutes, _ := strconv.Atoi(os.Getenv("PROBE_MINUTES"))
+	end := time.Now().Add(time.Duration(minutes) * time.Minute)
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
+	d := aDriver(t)
+	o3s := d.(vm.VZ).O3s
+	var both sync.WaitGroup
+	for _, kind := range []string{"fresh", "same"} {
+		both.Add(1)
+		go func() {
+			defer both.Done()
+			name := fixture.VMName + "-" + kind
+			m := vm.Machine{Name: name, CPUs: 2, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}
+			dir := filepath.Join(paths.VMs(), name)
+			serial := filepath.Join(dir, "serial.log")
+			var times []string
+			clean := 0
+			for n := 1; n <= limit && time.Now().Before(end); n++ {
+				if kind == "fresh" && n > 1 {
+					_ = os.RemoveAll(dir)
+				}
+				if kind == "fresh" || n == 1 {
+					if err := d.Create(context.Background(), m); err != nil {
+						note("%s %d: create: %v", kind, n, err)
+						return
+					}
+				}
+				_ = os.Remove(serial)
+				cmd := exec.Command(o3s, "vz-run", dir)
+				cmd.WaitDelay = 5 * time.Second
+				began := time.Now()
+				if err := cmd.Start(); err != nil {
+					note("%s %d: start: %v", kind, n, err)
+					return
+				}
+				done := make(chan struct{})
+				go func() { _ = cmd.Wait(); close(done) }()
+				size := func() int64 {
+					i, err := os.Stat(serial)
+					if err != nil {
+						return 0
+					}
+					return i.Size()
+				}
+				for size() == 0 && time.Since(began) < 150*time.Second {
+					time.Sleep(100 * time.Millisecond)
+				}
+				if size() == 0 {
+					trail, _ := os.ReadFile(filepath.Join(dir, "vz.trail.log"))
+					lines := strings.Split(string(trail), "\n")
+					note("STALL %s start %d after %s\n%s", kind, n, time.Since(began), strings.Join(lines[max(0, len(lines)-6):], "\n"))
+					report()
+					note("cpu:\n%s", sh(`for i in 1 2 3; do ps -A -o pid,lstart,time,%cpu,comm | grep "Virtualization.VirtualMachine$"; sleep 6; done; uptime`))
+					report()
+					note("samples:\n%s", sh(`for p in $(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}'); do echo "== $p"; sudo sample $p 3 -mayDie 2>&1 | grep -vE "^ *$" | head -110 | cut -c1-150; done`))
+					report()
+					for size() == 0 && time.Since(began) < 5*time.Minute {
+						time.Sleep(time.Second)
+					}
+					note("%s start %d after %s: the console holds %d bytes", kind, n, time.Since(began).Round(time.Second), size())
+				} else {
+					clean++
+					times = append(times, strconv.Itoa(int(time.Since(began).Seconds())))
+				}
+				_ = cmd.Process.Signal(syscall.SIGKILL)
+				<-done
+				time.Sleep(2 * time.Second)
+				note("%s: %d starts, %d clean, seconds: %s", kind, n, clean, strings.Join(times, " "))
+				report()
+			}
+			note("TOTAL %s clean=%d", kind, clean)
+			report()
+		}()
+	}
+	both.Wait()
 }
