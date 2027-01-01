@@ -68,18 +68,20 @@ jobs:
             exit 1
           fi
           # Stop at a reason the prompt would show otherwise than written
-          if [ "${#REASON}" -gt 200 ] || ! LC_ALL=C grep -qx '[[:print:]]\+' <<< "${REASON}"; then
+          if ! LC_ALL=C bash -c '[[ "$1" =~ ^[[:print:]]{1,200}$ ]]' _ "${REASON}"; then
             echo "::error::the reason is one line of up to 200 printable characters"
             exit 1
           fi
 
-      # write the mark under the release's own tag for it, in place of an earlier one, so a mistaken mark takes a fix
+      # write the mark under the release's own tag for it, in place of an earlier one, so a mistaken mark takes a fix, with
+      # the release and architecture it covers inside it, so a mark moved to another tag names its own
       - id: mark
         name: Write the mark
         working-directory: ${{ runner.temp }}
         run: |
           ref="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}-urgent"
-          jq -n --argjson since "${REVISION}" --arg reason "${REASON}" '{since: $since, reason: $reason}' > urgent.json
+          jq -n --arg version "${TAG#v}" --arg arch "${ARCH}" --argjson since "${REVISION}" --arg reason "${REASON}" \
+            '{version: $version, arch: $arch, since: $since, reason: $reason}' > urgent.json
           oras push --artifact-type application/vnd.o3s.vm.urgent.v1+json \
             --annotation "org.opencontainers.image.version=${TAG#v}" "${ref}" urgent.json
           echo "digest=$(oras resolve "${ref}")" >> "${GITHUB_OUTPUT}"
