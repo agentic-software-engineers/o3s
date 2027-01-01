@@ -9,14 +9,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [3]
+        leg: [4]
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       PROBE_CPUS: 2
       PROBE_LEG: ${{ matrix.leg }}
-      PROBE_MINUTES: 20
+      PROBE_MINUTES: 12
+      PROBE_STARTS: 12
       PROBE_OUT: ${{ github.workspace }}/../probe.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

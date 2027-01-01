@@ -52,6 +52,7 @@ func sh(script string) string {
 func TestProbeStall(t *testing.T) {
 	cpus, _ := strconv.Atoi(os.Getenv("PROBE_CPUS"))
 	minutes, _ := strconv.Atoi(os.Getenv("PROBE_MINUTES"))
+	limit, _ := strconv.Atoi(os.Getenv("PROBE_STARTS"))
 	end := time.Now().Add(time.Duration(minutes) * time.Minute)
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	d := aDriver(t)
@@ -64,7 +65,7 @@ func TestProbeStall(t *testing.T) {
 	serial := filepath.Join(dir, "serial.log")
 	var times []string
 	starts, stalls := 0, 0
-	for time.Now().Before(end) && stalls < 3 {
+	for time.Now().Before(end) && stalls < 1 && starts < limit {
 		starts++
 		_ = os.Remove(serial)
 		cmd := exec.Command(o3s, "vz-run", dir)
