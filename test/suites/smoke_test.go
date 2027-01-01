@@ -80,6 +80,25 @@ func TestAFailedImageTagOpensAnIssue(t *testing.T) {
 	}
 }
 
+// A night's revision of the VM image turns current only once the smoke test of it succeeds: the job that moves the tag
+// needs the smoke, which needs the revision's build, and the move keeps GitHub's own rule that its needs succeed, so a
+// failed, skipped or cancelled test leaves homes on the image they take.
+func TestANightlyRevisionTurnsCurrentOnceItsSmokePasses(t *testing.T) {
+	jobs := theGating(t, "vm-image-nightly.yaml")
+	current, smoke := jobs["current"], jobs["smoke"]
+	currentNeeds, _ := current.Needs.([]any)
+	smokeNeeds, _ := smoke.Needs.([]any)
+
+	// Require the move to need the smoke and to keep GitHub's own rule that it succeeds
+	if !slices.Contains(currentNeeds, any("smoke")) || current.If != "" {
+		t.Errorf("current needs %v and runs if %q, want the smoke among its needs and no condition", current.Needs, current.If)
+	}
+	// Require the smoke to test the night's revision
+	if !slices.Contains(smokeNeeds, any("image")) || !strings.HasSuffix(smoke.Uses, "/smoke.yaml") {
+		t.Errorf("smoke needs %v and uses %q, want the image among its needs and the smoke test", smoke.Needs, smoke.Uses)
+	}
+}
+
 // Every job of the smoke test counts: each runs without a condition, so none is skipped while the others succeed, and
 // each of its failures fails the whole.
 func TestEveryJobOfTheSmokeCounts(t *testing.T) {

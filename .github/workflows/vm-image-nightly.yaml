@@ -1,0 +1,178 @@
+name: VM image nightly
+on:
+  # build the latest stable release's VM image every night from the archive as it stands, and publish it as the
+  # release's next revision only where it carries a security fix over the image homes take and every test of it passes
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  plan:
+    # name the latest stable release, the night's archive snapshot and the revision a published build takes, and end
+    # the night cleanly where the release publishes no revisions yet
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # read the latest release and its pins
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      tag: ${{ steps.plan.outputs.tag }}
+      revision: ${{ steps.plan.outputs.revision }}
+      snapshot: ${{ steps.plan.outputs.snapshot }}
+      cage-image: ${{ steps.pins.outputs.cage-image }}
+      bridge-digest: ${{ steps.pins.outputs.bridge-digest }}
+      nri-digest: ${{ steps.pins.outputs.nri-digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # install the client that reads the revisions in GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # take the latest stable release, whose homes follow its tag in GHCR, and the revision after the highest one it
+      # holds, a revision that failed its tests included, so every revision's number is new
+      - id: plan
+        name: Plan the night
+        run: |
+          set -o pipefail
+          tag=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)
+          version="${tag#v}"
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "snapshot=$(date -u +%Y%m%dT000000Z)" >> "${GITHUB_OUTPUT}"
+          # End the night where the release's image has no tag homes follow yet, as for a release before revisions
+          if ! out=$(oras resolve "${repo}:${version}-amd64" 2>&1); then
+            grep -qiE 'not found|manifest unknown|name unknown' <<< "${out}" || { echo "::error::${out}"; exit 1; }
+            echo "${tag} publishes no revisions of its VM image, so the night builds none." >> "${GITHUB_STEP_SUMMARY}"
+            echo "build=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          last=$(oras repo tags "${repo}" |
+            awk -v v="${version}-amd64-r" 'index($0, v) == 1 && substr($0, length(v) + 1) ~ /^[0-9]+$/ { print substr($0, length(v) + 1) }' |
+            sort -n | tail -n 1)
+          test -n "${last}"
+          echo "revision=$((last + 1))" >> "${GITHUB_OUTPUT}"
+          echo "build=true" >> "${GITHUB_OUTPUT}"
+
+      # check out the release's pin of the cage
+      - if: steps.plan.outputs.build == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.plan.outputs.tag }}
+          persist-credentials: false
+          sparse-checkout: internal/release/cage.env
+          sparse-checkout-cone-mode: false
+
+      # read the images the release pins the stack to, as the release's own build read them
+      - if: steps.plan.outputs.build == 'true'
+        id: pins
+        name: Read the release's pins
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          . internal/release/cage.env
+          echo "cage-image=${CAGE_IMAGE:?}" >> "${GITHUB_OUTPUT}"
+          for pair in bridge:o3s-bridge nri:o3s-nri; do
+            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+            echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
+            echo "${pair%%:*}-digest=${digest}" >> "${GITHUB_OUTPUT}"
+          done
+
+  image:
+    # build the revision for amd64 alone, whose runners boot and check it, and push it only where it carries a security
+    # fix; arm64 follows once its runners boot an image (#654)
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: write
+    uses: $/.github/workflows/vm-image-release.yaml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      revision: ${{ fromJSON(needs.plan.outputs.revision) }}
+      arch: amd64
+      kvm: true
+      runner: ubuntu-26.04
+      timeout: 60
+      cage-image: ${{ needs.plan.outputs.cage-image }}
+      bridge-digest: ${{ needs.plan.outputs.bridge-digest }}
+      nri-digest: ${{ needs.plan.outputs.nri-digest }}
+      attach: false
+      source-ref: ${{ github.ref }}
+      snapshot: ${{ needs.plan.outputs.snapshot }}
+      security-only: true
+
+  smoke:
+    # smoke-test the release with the revision swapped into a filled home on every system that runs a VM, by the
+    # revision's digest, before homes follow it
+    needs: [plan, image]
+    if: needs.image.outputs.digest != ''
+    permissions:
+      attestations: read
+      contents: read
+    uses: $/.github/workflows/smoke.yaml
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      image: ghcr.io/${{ github.repository_owner }}/o3s-vm@${{ needs.image.outputs.digest }}
+
+  current:
+    # point the tag homes follow at the revision once its smoke test passes, under the release's one concurrency group,
+    # and leave a tag that holds a later revision as it is
+    needs: [plan, smoke]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vm-image-${{ needs.plan.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      packages: write # move the release's tag in GHCR
+    env:
+      REVISION: ${{ needs.plan.outputs.revision }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      # install the client that tags the revision in GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # sign in to GHCR, which keeps every revision of the release's image
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # point the amd64 tag at the revision, where it holds an earlier one, then read it as a home does
+      - name: Make the revision current
+        run: |
+          set -o pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm"
+          tag="${TAG#v}-amd64"
+          held=$(oras manifest fetch "${repo}:${tag}" | jq -r '.annotations["io.o3s.vm.revision"] // ""')
+          # Stop at a tag that names no revision
+          if ! [[ "${held}" =~ ^[0-9]+$ ]]; then
+            echo "::error::${repo}:${tag} names no revision"
+            exit 1
+          fi
+          # Leave a tag that holds this revision or a later one
+          if [ "${held}" -ge "${REVISION}" ]; then
+            echo "${repo}:${tag} holds revision ${held} already" >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          oras tag "${repo}:${tag}-r${REVISION}" "${tag}"
+          oras logout ghcr.io
+          oras resolve "${repo}:${tag}"
+          echo "${repo}:${tag} holds revision ${REVISION}" >> "${GITHUB_STEP_SUMMARY}"
+
+  nightly:
+    # report a red night as an issue and close it after a green one, once every other job is done
+    if: ${{ !cancelled() }}
+    needs: [plan, image, smoke, current]
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: write
+    uses: $/.github/workflows/nightly.yaml
+    with:
+      red: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

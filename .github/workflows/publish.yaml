@@ -225,6 +225,7 @@ jobs:
       bridge-digest: ${{ needs.digests.outputs.bridge }}
       nri-digest: ${{ needs.digests.outputs.nri }}
       attach: true
+      source-ref: refs/tags/${{ github.ref_name }}
 
   release:
     # publish the draft once it holds the binaries and the image of every architecture, so a release carries them all

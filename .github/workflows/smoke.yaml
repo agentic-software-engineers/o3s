@@ -1,7 +1,7 @@
 name: Smoke release
 # install a published release the way a user does, with the installer and the version it names, make a home with its VM on
 # every system o3s runs on, with nothing set that a user's machine lacks, and update a filled home of the last stable
-# release to it
+# release to it, and swap a new revision of the release's VM image into a filled home where the caller names one
 on:
   workflow_call:
     inputs:
@@ -9,6 +9,10 @@ on:
         description: the tag of the published release to smoke-test, as in v1.2.3 or v1.2.3-rc.1
         type: string
         required: true
+      image:
+        description: a revision of the release's amd64 VM image in GHCR, by digest, to swap into a filled home
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       tag:
@@ -350,6 +354,35 @@ jobs:
           go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/update.log"
           grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
           sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
+
+      # fetch the revision of the release's VM image the caller names, checked against its checksum, for a swap on the
+      # runners whose VMs run amd64
+      - if: inputs.image != '' && matrix.home == 'vm'
+        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+      - if: inputs.image != '' && matrix.home == 'vm'
+        name: Fetch the new image
+        shell: bash
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          oras pull --output "${RUNNER_TEMP}/new-image" "${IMAGE}"
+          cd "${RUNNER_TEMP}/new-image"
+          shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256
+          echo "O3S_UPDATE_IMAGE=${RUNNER_TEMP}/new-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
+
+      # swap the new image into a filled home of the release, require the test's own pass in its output, so a run that
+      # tests nothing fails, and show what it compared on the run's page
+      - if: inputs.image != '' && matrix.home == 'vm'
+        name: Swap the new image into a filled home
+        shell: bash
+        env:
+          BUILDX_BAKE_ENTITLEMENTS_FS: 0
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
+          TEST: TestANewImageKeepsAVMHome
+        run: |
+          go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/update.log"
+          grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
+          sed -n 's/^.*: \(kept through .*\)$/::notice title=Swapped image::\1/p' "${RUNNER_TEMP}/update.log"
 
       # show the end of a failing test's output on the run's page, as one annotation
       - name: Name the failure
