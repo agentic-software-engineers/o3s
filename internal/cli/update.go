@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -12,19 +14,27 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/update"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// newUpdate builds the command that brings the binary, the home's stack and its features up to date, all of them or
-// the ones named.
+// stackRetired is the release that drops the word stack, which update takes for image until then.
+const stackRetired = "0.10.0"
+
+// newUpdate builds the command that brings the binary, the home's image and its features up to date, all of them or the
+// ones named.
 func newUpdate() *cobra.Command {
 	var yes bool
 	cmd := &cobra.Command{
-		Use:   "update [cli|stack|<feature>...]",
-		Short: "Bring the cli, the home's stack and its features up to date, all of them or the ones named",
+		Use:   "update [cli|image|<feature>...]",
+		Short: "Bring the cli, the home's image and its features up to date, all of them or the ones named",
 		Args:  usage(cobra.ArbitraryArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t := readTargets(args)
 			out := cmd.OutOrStdout()
+			// Name the word that takes the retired one's place
+			if t.stack {
+				warn(cmd.ErrOrStderr(), "update takes image for the word stack until %s drops it, and brings the home's VM image along", stackRetired)
+			}
 			// Bring the binary up first where the update takes it in
 			if t.binary {
 				done, err := selfUpdate(cmd.Context(), cmd.InOrStdin(), out, cmd.ErrOrStderr(), yes, t.rest())
@@ -34,7 +44,7 @@ func newUpdate() *cobra.Command {
 				}
 			}
 			// End an update that takes in the binary alone
-			if !t.stack && len(t.features) == 0 && !t.all {
+			if !t.image && len(t.features) == 0 && !t.all {
 				return nil
 			}
 			r, err := currentHome()
@@ -52,9 +62,18 @@ func newUpdate() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			m, swap, err := newVMImage(cmd.Context(), cmd.ErrOrStderr(), t)
+			// Hand back a VM whose image stays unknown
+			if err != nil {
+				return err
+			}
 			show(out, cmd.ErrOrStderr(), plan)
+			// Show the VM's image where the release ships a new one
+			if swap {
+				fmt.Fprintf(out, "%-14s %s\n", "vm", "new image, at the VM's next start")
+			}
 			// Leave a home that already holds what the binary and its stores ship
-			if plan.Empty() {
+			if plan.Empty() && !swap {
 				fmt.Fprintln(out, "Up to date")
 				return nil
 			}
@@ -73,6 +92,13 @@ func newUpdate() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// Stage the VM's new image beside the one it boots
+			if swap {
+				// Hand back an image that fails to stage, in the driver's words
+				if _, err := m.d.Stage(cmd.Context(), m.name); err != nil {
+					return m.failure("stage the new image of the VM", err)
+				}
+			}
 			// Restart the stack where the allowlist changed
 			if hosts {
 				// Hand back a stack that fails to restart
@@ -81,7 +107,14 @@ func newUpdate() *cobra.Command {
 				}
 			}
 			fmt.Fprintln(out, "Updated")
-			fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))
+			// Name the rebuild where the home's files changed
+			if !plan.Empty() {
+				fmt.Fprintf(out, "Rebuild the cage to apply it with %s\n", rebuildCommand(r))
+			}
+			// Name the restart that boots the VM's new image
+			if swap {
+				fmt.Fprintf(out, "The VM %s boots its new image at its next start, keeping the home's disk and projects and dropping changes made to its system outside them. Restart it with o3s cage stop and o3s cage start\n", m.name)
+			}
 			return nil
 		},
 	}
@@ -89,18 +122,19 @@ func newUpdate() *cobra.Command {
 	return cmd
 }
 
-// targets are the parts an update brings up to date: every part by default, or the binary, the stack and
-// the features named.
+// targets are the parts an update brings up to date: every part by default, or the binary, the image and the features
+// named. The image takes in the stack's images and files and the home's VM image, and stack marks an image named by the
+// retired word.
 type targets struct {
-	all, binary, stack bool
-	features           []string
+	all, binary, image, stack bool
+	features                  []string
 }
 
 // readTargets reads the parts a command line names, and every part by default.
 func readTargets(args []string) targets {
 	// Take every part where the command leaves the parts unnamed
 	if len(args) == 0 {
-		return targets{all: true, binary: true, stack: true}
+		return targets{all: true, binary: true, image: true}
 	}
 	var t targets
 	// Sort every named part into the binary, the stack or a feature
@@ -109,8 +143,10 @@ func readTargets(args []string) targets {
 		switch arg {
 		case menu.CLI, "o3s":
 			t.binary = true
-		case "stack":
-			t.stack = true
+		case menu.Image:
+			t.image = true
+		case menu.Stack:
+			t.image, t.stack = true, true
 		default:
 			t.features = append(t.features, arg)
 		}
@@ -126,9 +162,9 @@ func (t targets) rest() []string {
 		return []string{}
 	}
 	var out []string
-	// Carry the stack on where the command named it
-	if t.stack {
-		out = append(out, "stack")
+	// Carry the image on where the command named it
+	if t.image {
+		out = append(out, menu.Image)
 	}
 	return append(out, t.features...)
 }
@@ -139,8 +175,8 @@ func (t targets) narrow(p update.Plan) (update.Plan, error) {
 	if t.all {
 		return p, nil
 	}
-	// Leave the stack out where the command left the parts unnamed
-	if !t.stack {
+	// Leave the stack's images and files out where the command leaves the image unnamed
+	if !t.image {
 		p.Images, p.Files = nil, nil
 	}
 	var features []update.FeatureChange
@@ -151,7 +187,7 @@ func (t targets) narrow(p update.Plan) (update.Plan, error) {
 		})
 		// Turn away a name the update finds current or missing
 		if i < 0 {
-			return update.Plan{}, fmt.Errorf("%w: %s is up to date or not installed, the names update takes are o3s, stack and the features it lists", ErrUsage, name)
+			return update.Plan{}, fmt.Errorf("%w: %s is up to date or not installed, the names update takes are o3s, image and the features it lists", ErrUsage, name)
 		}
 		features = append(features, p.Features[i])
 	}
@@ -207,4 +243,29 @@ func show(out, errOut io.Writer, p update.Plan) {
 	for _, w := range p.Warnings {
 		warn(errOut, "%s", w)
 	}
+}
+
+// newVMImage finds the VM of a home whose image the update takes in, and reports whether the running release ships it
+// a new image. A home without a VM, or one whose VM is yet to be made, takes no new image, and one whose VM the image
+// failed to come up on before keeps its image, with a warning.
+func newVMImage(ctx context.Context, errOut io.Writer, t targets) (machine, bool, error) {
+	// Leave the VM out where the update leaves the image
+	if !t.image {
+		return machine{}, false, nil
+	}
+	m, driven, err := homeMachine()
+	// Take no image for a home without a VM
+	if err != nil || !driven {
+		return m, false, err
+	}
+	swap, err := vm.NewImage(ctx, m.name)
+	// Take no image for a VM yet to be made, which its creation makes from the release's image, or one the image failed on
+	switch {
+	case errors.Is(err, vm.ErrAbsent):
+		return m, false, nil
+	case errors.Is(err, vm.ErrRejected):
+		warn(errOut, "%v, until a later release ships another", err)
+		return m, false, nil
+	}
+	return m, swap, err
 }

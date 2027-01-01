@@ -1,15 +1,15 @@
 
 ~/o3s
-home / update / 3 marked
+home / update / 2 marked
 
-Update 3 parts?
+Update 2 parts?
 o3s brings each part to its newer version.
 
   cli      1.0.0 -> 2.0.0
-  stack    1 file, 2 images
-  tool     1 -> 2
+  image    1 file, 2 images
 
 ❯ Update   updates the parts
+
 
 
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -89,11 +90,23 @@ func (m machine) boot(cmd *cobra.Command) error {
 		return nil
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Starting the VM %s\n", m.name)
+	err = m.d.Start(cmd.Context(), m.name)
+	// Carry on with a VM that runs its earlier image again, naming the new image's failure
+	if errors.Is(err, vm.ErrRolledBack) && m.running(cmd.Context()) {
+		warn(cmd.ErrOrStderr(), "%v, its console in %s", err, vm.SerialLog(m.name))
+		return nil
+	}
 	// Hand back a VM that fails to come up, in the driver's words
-	if err := m.d.Start(cmd.Context(), m.name); err != nil {
+	if err != nil {
 		return m.failure("start the VM", err)
 	}
 	return nil
+}
+
+// running reports whether the machine's VM runs.
+func (m machine) running(ctx context.Context) bool {
+	status, err := m.d.Status(ctx, m.name)
+	return err == nil && strings.EqualFold(status, string(vmstate.Running))
 }
 
 // push has the home's host process hand the home's files to the o3s in the machine's VM, so the host process stays the
