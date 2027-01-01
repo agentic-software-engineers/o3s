@@ -1,6 +1,7 @@
 name: Smoke release
-# install a published release the way a user does, with the installer and the version it names, and make a home with
-# its VM on every system o3s runs on, with nothing set that a user's machine lacks
+# install a published release the way a user does, with the installer and the version it names, make a home with its VM on
+# every system o3s runs on, with nothing set that a user's machine lacks, and update a filled home of the last stable
+# release to it
 on:
   workflow_call:
     inputs:
@@ -19,10 +20,12 @@ permissions: {}
 
 jobs:
   tag:
-    # take a tag of the forms publish.yaml publishes, and hand on its version
+    # take a tag of the forms publish.yaml publishes, and hand on its version and the last stable version before it
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read # list the releases
     outputs:
+      from: ${{ steps.from.outputs.version }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - name: Read the version
@@ -32,6 +35,24 @@ jobs:
         run: |
           echo "${TAG}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?'
           echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+
+      # name the newest stable release below the tag's version, whose homes update to the tag
+      - name: Name the last stable release
+        id: from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          core="${VERSION%%-*}"
+          stable="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")')"
+          from="$(printf '%s\n%s\n' "${stable}" "${core}" | sort -uV | grep -FxB1 "${core}" | head -n 1)"
+          # Stop where no stable release comes before the tag's
+          if [ "${from}" = "${core}" ]; then
+            echo "::error::No stable release comes before ${core}"
+            exit 1
+          fi
+          echo "version=${from}" >> "${GITHUB_OUTPUT}"
 
   install:
     needs: tag
@@ -240,6 +261,112 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-${{ matrix.runner }}
+          path: ${{ runner.temp }}/failure-logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  update:
+    # make a home with the last stable release, fill it, update it to the tag's release and require everything it held:
+    # a home in its VM on every system that runs one, and a home on the machine's own kernel on Linux
+    needs: tag
+    name: update (${{ matrix.home }}, ${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - home: vm
+            runner: macos-15-intel
+            test: TestAnUpdateKeepsAVMHome
+          - home: vm
+            runner: ubuntu-24.04
+            test: TestAnUpdateKeepsAVMHome
+          - home: vm
+            runner: windows-2025
+            test: TestAnUpdateKeepsAVMHome
+          - home: process
+            runner: ubuntu-26.04
+            test: TestAnUpdateKeepsAProcessHome
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      FROM: ${{ needs.tag.outputs.from }}
+      TO: ${{ needs.tag.outputs.version }}
+    steps:
+      # check out the test that comes with this workflow
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the Go toolchain the test builds with
+      - uses: $/.github/actions/go
+
+      # hand the runner user the hardware virtualization
+      - if: matrix.home == 'vm'
+        uses: $/.github/actions/kvm
+
+      # name the runner user's runtime folder the way a login session does, where the user's service manager listens
+      - name: Name the user's runtime folder
+        if: matrix.home == 'process'
+        run: echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "${GITHUB_ENV}"
+
+      # install both releases the way a user does, each under the name of its version
+      - name: Install the releases
+        if: runner.os != 'Windows'
+        run: |
+          for version in "${FROM}" "${TO}"; do
+            curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/install.sh" \
+              | sh -s -- --version "${version}"
+          done
+          echo "O3S_UPDATE_FROM=${HOME}/.local/bin/o3s-${FROM}" >> "${GITHUB_ENV}"
+          echo "O3S_UPDATE_TO=${HOME}/.local/bin/o3s-${TO}" >> "${GITHUB_ENV}"
+
+      # install both releases the way a user does, through Windows PowerShell
+      - name: Install the releases
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Install each release under the name of its version
+          foreach ($version in $env:FROM, $env:TO) {
+            $script = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/install.ps1"
+            & ([scriptblock]::Create($script)) -Version $version
+          }
+          "O3S_UPDATE_FROM=$env:LOCALAPPDATA\o3s\bin\o3s-$env:FROM.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+          "O3S_UPDATE_TO=$env:LOCALAPPDATA\o3s\bin\o3s-$env:TO.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+
+      # update the filled home, require the test's own pass in its output, so a run that tests nothing fails, and show
+      # what it compared on the run's page
+      - name: Update a filled home
+        shell: bash
+        env:
+          # let bake read the Dockerfile the devcontainer CLI writes outside the build context, which the runners'
+          # Compose withholds by default
+          BUILDX_BAKE_ENTITLEMENTS_FS: 0
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
+          TEST: ${{ matrix.test }}
+        run: |
+          go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/update.log"
+          grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
+          sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
+
+      # show the end of a failing test's output on the run's page, as one annotation
+      - name: Name the failure
+        if: failure()
+        shell: bash
+        run: |
+          # Leave a run that stopped before the test to its own step
+          if [ -f "${RUNNER_TEMP}/update.log" ]; then
+            tail -c 3000 "${RUNNER_TEMP}/update.log" \
+              | awk '{ gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 } BEGIN { printf "::error title=Failed update::" } END { print "" }'
+          fi
+
+      # hand on the logs of a failing run
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-update-${{ matrix.home }}-${{ matrix.runner }}
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
