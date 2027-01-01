@@ -9,7 +9,7 @@ import (
 // scopeField is the field an answer names its access token's scope in, as RFC 6749 section 5.1 names it.
 const scopeField = "scope"
 
-// Held is what a sign-in's newest grant holds: the scopes its token endpoint's latest answer named, where it named them.
+// Held is what a sign-in's newest grant holds: the scopes its token endpoint named, where it named them.
 type Held struct {
 	Scopes []string
 	// Named marks scopes the answer named, the scopes of an answer that names none staying unknown.
@@ -35,8 +35,7 @@ func Newest(path string) (map[string]Held, error) {
 		seen[g.Name] = true
 		// Name what a grant that holds holds
 		if !g.Ended {
-			scopes, named := g.Answer.scopes()
-			out[g.Name] = Held{Scopes: scopes, Named: named}
+			out[g.Name] = Held{Scopes: g.Scopes, Named: g.ScopesNamed}
 		}
 	}
 	return out, nil
