@@ -96,6 +96,15 @@ func (r *Record) Note(name string, at time.Time) {
 	}
 }
 
+// Since hands back the names refused at or after the time, the most recent first, the ones whose write still waits
+// among them.
+func (r *Record) Since(t time.Time) []Name {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	names := slices.DeleteFunc(slices.Collect(maps.Values(r.names)), func(n Name) bool { return n.LastSeen.Before(t) })
+	return recent(names, r.now())
+}
+
 // Close writes the notes that wait for their write, and hands back whether that write failed, which leaves the file as
 // it stands.
 func (r *Record) Close() error {

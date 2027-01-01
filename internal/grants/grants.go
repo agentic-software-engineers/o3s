@@ -82,6 +82,12 @@ type Grant struct {
 	Exchange Exchange `json:"exchange"`
 	// Answer is the latest answer of the token endpoint, which the host replays with the current stand-ins.
 	Answer Answer `json:"answer"`
+	// Scopes are what the grant may do, as the token endpoint named them last, a refresh that leaves them out keeping
+	// the ones before, as RFC 6749 section 6 treats an omitted scope as the one granted at first.
+	Scopes []string `json:"scopes,omitempty"`
+	// ScopesNamed marks scopes a token endpoint's answer named, the scopes of a grant whose answers name none staying
+	// unknown.
+	ScopesNamed bool `json:"scopesNamed,omitempty"`
 	// Ended marks a grant whose refresh the token endpoint turned away.
 	Ended bool `json:"ended,omitempty"`
 }
@@ -327,6 +333,10 @@ func (k *Keep) keep(g *Grant, a Answer, token func(field, value string) (string,
 		g.Until = issued.Add(lasts)
 	}
 	g.Answer = a
+	// Take the scopes an answer names, and keep the ones before where it leaves them out
+	if scopes, named := a.scopes(); named {
+		g.Scopes, g.ScopesNamed = scopes, true
+	}
 	return out, nil
 }
 

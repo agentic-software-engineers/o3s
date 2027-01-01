@@ -3,14 +3,9 @@
 package vm
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/pem"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"golang.org/x/crypto/ssh"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
@@ -44,33 +39,13 @@ type sshKeys struct {
 
 // newSSHKeys makes a new key for a VM's user and a new host key for the VM.
 func newSSHKeys() (sshKeys, error) {
-	userPrivate, userPublic, err := newKey()
+	userPrivate, userPublic, err := sshconfig.NewKey()
 	// Hand back a user's key that fails to appear
 	if err != nil {
 		return sshKeys{}, err
 	}
-	hostPrivate, hostPublic, err := newKey()
+	hostPrivate, hostPublic, err := sshconfig.NewKey()
 	return sshKeys{userPrivate: userPrivate, userPublic: userPublic, hostPrivate: string(hostPrivate), hostPublic: hostPublic}, err
-}
-
-// newKey makes an ed25519 key pair, the private half in OpenSSH's file form and the public half as one line.
-func newKey() ([]byte, string, error) {
-	public, private, err := ed25519.GenerateKey(rand.Reader)
-	// Hand back a key that fails to appear
-	if err != nil {
-		return nil, "", err
-	}
-	block, err := ssh.MarshalPrivateKey(private, "")
-	// Hand back a key that fails to write down
-	if err != nil {
-		return nil, "", err
-	}
-	sshPublic, err := ssh.NewPublicKey(public)
-	// Hand back a public key that fails to write down
-	if err != nil {
-		return nil, "", err
-	}
-	return pem.EncodeToMemory(block), strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPublic))), nil
 }
 
 // writeSSHKeys keeps the user's key in the VM's SSH folder, readable by its owner alone, and pins the guest's host key

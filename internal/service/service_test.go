@@ -20,6 +20,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
 // syncWriter lets the service's goroutines write the log one at a time.
@@ -46,7 +47,7 @@ type aHome struct {
 func homeWith(t *testing.T, changes []config.Change, secretLines ...string) aHome {
 	t.Helper()
 	dir := t.TempDir()
-	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File)}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
+	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File), Scopes: filepath.Join(dir, tokenscopes.File)}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
 	h.allow(t, changes...)
 	h.secrets(t, secretLines...)
 	return h
