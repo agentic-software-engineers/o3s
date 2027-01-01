@@ -176,8 +176,8 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 			r = markCarried(r, c.bought)
 		}
 		// Mark a request that carried one secret alone, so the scopes its answer names are the secret's
-		if len(names) == 1 && !strings.Contains(c.secret, ",") && c.secret != "" {
-			r = r.WithContext(context.WithValue(r.Context(), scopedKey{}, c.secret))
+		if len(names) == 1 && len(si.names) == 0 {
+			r = r.WithContext(context.WithValue(r.Context(), scopedKey{}, names[0]))
 		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)
