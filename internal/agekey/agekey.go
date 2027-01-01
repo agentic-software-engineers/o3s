@@ -74,6 +74,26 @@ func Names(dir string) ([]string, error) {
 
 // Create makes a new age key under a name in a folder for its owner alone, and turns away a name the folder holds.
 func Create(dir, name string) (Key, error) {
+	id, err := age.GenerateHybridIdentity()
+	// Hand back a key that fails to come about
+	if err != nil {
+		return Key{}, err
+	}
+	return put(dir, name, id)
+}
+
+// Add keeps a key made before, given by its private half, under a name in a folder as Create keeps a new one.
+func Add(dir, name, identity string) (Key, error) {
+	id, err := age.ParseHybridIdentity(identity)
+	// Turn away a text that holds no key of o3s's kind, leaving the text itself out of the failure
+	if err != nil {
+		return Key{}, fmt.Errorf("%w key for %s", ErrInvalid, name)
+	}
+	return put(dir, name, id)
+}
+
+// put writes a key under a name into a folder for its owner alone, and turns away a name the folder holds.
+func put(dir, name string, id *age.HybridIdentity) (Key, error) {
 	// Turn away a name a job's policy fails to name
 	if !config.IsKeyName(name) {
 		return Key{}, fmt.Errorf("%w key name %q, want lowercase words joined by dashes", ErrInvalid, name)
@@ -85,11 +105,6 @@ func Create(dir, name string) (Key, error) {
 	}
 	// Hand back a folder that stays open to others
 	if err := paths.Private(dir); err != nil {
-		return Key{}, err
-	}
-	id, err := age.GenerateHybridIdentity()
-	// Hand back a key that fails to come about
-	if err != nil {
 		return Key{}, err
 	}
 	k := Key{Name: name, Recipient: id.Recipient().String()}

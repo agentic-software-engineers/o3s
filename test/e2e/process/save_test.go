@@ -89,11 +89,7 @@ func TestASavedHomesSecretsOpenWithTheKeyItShows(t *testing.T) {
 	if left, err := shown.Left(); !left || err != nil {
 		t.Fatalf("o3s save left %t, %v, with\n%s", left, err, shown.Screen())
 	}
-	key := filepath.Join(t.TempDir(), "key.txt")
-	// Stop when the output holds no key
-	if err := os.WriteFile(key, []byte(regexp.MustCompile(`AGE-SECRET-KEY-PQ-1\S+`).FindString(shown.Screen())), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
+	key := regexp.MustCompile(`AGE-SECRET-KEY-PQ-1\S+`).FindString(shown.Screen())
 	doc, err := os.ReadFile(filepath.Join(folder, portable.SecretsFile))
 	// Stop when the secrets are missing
 	if err != nil {
