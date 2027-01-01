@@ -71,23 +71,37 @@ type Config struct {
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
 	Resources *Resources `json:"resources,omitempty"`
 	Stores    []Store    `json:"stores"`
+	// VM sets the processors and memory of the home's VM, each the default share of the host where the home leaves it
+	// out.
+	VM *Resources `json:"vm,omitempty"`
 }
 
-// Resources are the cage's limits a home sets, each one shared with the machine where empty.
+// Resources are the processors and memory a home sets for its cage or its VM, each left to the default where empty.
 type Resources struct {
 	CPUs   int    `json:"cpus,omitempty"`
 	Memory string `json:"memory,omitempty"`
 }
 
-// Settings reads the resources as the sizes they name, and none for a home that leaves them out.
-func (r *Resources) Settings() (size.Settings, error) {
+// CageSettings reads the cage's resources as the sizes they name, and none for a home that leaves them out.
+func (c Config) CageSettings() (size.Settings, error) {
+	return c.Resources.settings("resources", "a cage")
+}
+
+// VMSettings reads the size of the home's VM as the sizes it names, and none for a home that leaves it out.
+func (c Config) VMSettings() (size.Settings, error) {
+	return c.VM.settings("vm", "a VM")
+}
+
+// settings reads the resources as the sizes they name, each error naming the setting and what it sizes, and none for
+// a home that leaves them out.
+func (r *Resources) settings(setting, sized string) (size.Settings, error) {
 	// Hand back empty settings where the home sets none
 	if r == nil {
 		return size.Settings{}, nil
 	}
 	// Turn away a negative number of processors
 	if r.CPUs < 0 {
-		return size.Settings{}, fmt.Errorf("resources.cpus %d, where a cage takes one processor or more", r.CPUs)
+		return size.Settings{}, fmt.Errorf("%s.cpus %d, where %s takes one processor or more", setting, r.CPUs, sized)
 	}
 	set := size.Settings{CPUs: r.CPUs}
 	// Read the memory the home names
@@ -95,7 +109,7 @@ func (r *Resources) Settings() (size.Settings, error) {
 		memory, err := size.ParseMemory(r.Memory)
 		// Name memory in another shape
 		if err != nil {
-			return size.Settings{}, fmt.Errorf("resources.memory %w", err)
+			return size.Settings{}, fmt.Errorf("%s.memory %w", setting, err)
 		}
 		set.Memory = memory
 	}
@@ -386,8 +400,18 @@ func (c Config) check() error {
 	if !slices.Contains([]string{"", Process, VM}, c.Isolation) {
 		return fmt.Errorf("isolation %q, where the stack runs in %q or %q", c.Isolation, Process, VM)
 	}
+	cage, err := c.CageSettings()
 	// Name resources in another shape
-	if _, err := c.Resources.Settings(); err != nil {
+	if err != nil {
+		return err
+	}
+	vm, err := c.VMSettings()
+	// Name a VM size in another shape
+	if err != nil {
+		return err
+	}
+	// Name resources beyond the size of the home's VM
+	if err := size.Fits(vm, cage); err != nil {
 		return err
 	}
 	stores := map[string]bool{}

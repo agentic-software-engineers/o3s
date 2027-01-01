@@ -1,0 +1,38 @@
+name: image-digests
+description: >-
+  Read the digest of each tool image a release published, by the release's version, which its binaries pin the stack to,
+  and name each image by the reference its VM image is built from, the version and the digest together.
+inputs:
+  tag:
+    description: the tag of the release
+    required: true
+outputs:
+  bridge:
+    description: the digest of the bridge image
+    value: ${{ steps.digests.outputs.bridge }}
+  bridge-ref:
+    description: the reference that pins the bridge image
+    value: ${{ steps.digests.outputs.bridge-ref }}
+  nri:
+    description: the digest of the image of the cage's plugin
+    value: ${{ steps.digests.outputs.nri }}
+  nri-ref:
+    description: the reference that pins the image of the cage's plugin
+    value: ${{ steps.digests.outputs.nri-ref }}
+runs:
+  using: composite
+  steps:
+    # read each digest from the registry, and stop at an answer that is none
+    - name: Read the images' digests
+      id: digests
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        for name in bridge nri; do
+          image="ghcr.io/agentic-software-engineers/o3s-${name}:${TAG#v}"
+          digest="$(docker buildx imagetools inspect "${image}" --format '{{.Manifest.Digest}}')"
+          echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
+          echo "${name}=${digest}" >> "${GITHUB_OUTPUT}"
+          echo "${name}-ref=${image}@${digest}" >> "${GITHUB_OUTPUT}"
+        done
