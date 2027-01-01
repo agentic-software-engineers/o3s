@@ -154,6 +154,5 @@ ExecStart=o3s --home o3s host serve
 -- run-units --
 -- sized.json --
 {"stores": [], "hosts": [], "vm": {"cpus": 2, "memory": "2GiB"}}
--- vm-cage-up --
 -- user.pub --
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com
