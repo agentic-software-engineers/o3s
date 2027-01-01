@@ -38,5 +38,5 @@ func TestFlowPicksAHomeAmongSeveral(t *testing.T) {
 	if to != fixture.OtherHomeName {
 		t.Errorf("picked %q, want %q", to, fixture.OtherHomeName)
 	}
-	requireLines(t, m, "What do you want to do?")
+	requireLines(t, m, homeTitle)
 }

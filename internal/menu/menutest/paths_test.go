@@ -9,7 +9,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 )
 
-// Every path of the menu on every home reads as one line from the main menu to the commands it ends in, each in a
+// Every path of the menu on every home reads as one line from the home view to the commands it ends in, each in a
 // golden file of its own named by its home and the values of its answers, so a path that comes, goes or changes shows in review and
 // changes to different paths touch different files.
 func TestEveryPathReadsAsOneLine(t *testing.T) {

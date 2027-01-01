@@ -289,7 +289,7 @@ func (term *terminal) finished() (string, bool) {
 }
 
 // shown opens a screen of the browser build and hands back the screen where it showed its trail, and whether it did:
-// opened through at where the screen opens at itself, and reached by the map's ways from the main menu otherwise, each
+// opened through at where the screen opens at itself, and reached by the map's ways from the home view otherwise, each
 // screen on the way showing its own trail before the next keys go in.
 func shown(t *testing.T, id, opens string, way []menutest.Edge, trails map[string]string) (string, bool) {
 	t.Helper()
@@ -479,19 +479,19 @@ func TestATapOnThePagesMenuOpensTheRowItLandsOn(t *testing.T) {
 	ended := watched(session.Get("done"))
 	card, ok := term.reached("", trails[menu.MainScreen])
 	lines := strings.Split(ansi.Strip(card), "\n")
-	row := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(strings.TrimLeft(l, " ❯"), "credential") })
+	row := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(strings.TrimLeft(l, " ❯"), "Update") })
 	// Stop at a menu that never showed the row
 	if !ok || row < 0 {
-		t.Fatalf("Setup: main menu lacks the credential row:\n%s", card)
+		t.Fatalf("Setup: the home view lacks the update row:\n%s", card)
 	}
 
 	typedIn(t, session, fmt.Sprintf("\x1b[<0;5;%dM\x1b[<0;5;%dm", row+1, row+1))
-	card, ok = term.reached(card, trails["credential"])
+	card, ok = term.reached(card, trails["update"])
 	session.Call("input", "\x03")
 
 	// Require the screen of the row tapped
 	if !ok {
-		t.Errorf("want the screen under the trail %q after the tap, got:\n%s", trails["credential"], card)
+		t.Errorf("want the screen under the trail %q after the tap, got:\n%s", trails["update"], card)
 	}
 	// Report a menu that fails to leave
 	if err := <-ended; err != nil {
