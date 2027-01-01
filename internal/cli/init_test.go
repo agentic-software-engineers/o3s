@@ -27,17 +27,19 @@ const onMachine = "Left to a machine home: "
 // filesAlone is a driver that keeps a home's files and leaves every step of its VM to the home's own machine.
 type filesAlone struct{}
 
-func (filesAlone) Engine() string                                  { return homes.Browser }
-func (filesAlone) Needs() []need.Need                              { return []need.Need{{Name: "engine", Err: vm.ErrOnMachine}} }
-func (filesAlone) Create(context.Context, vm.Machine) error        { return vm.ErrOnMachine }
-func (filesAlone) Start(context.Context, string) error             { return vm.ErrOnMachine }
-func (filesAlone) Stage(context.Context, string) (bool, error)     { return false, vm.ErrOnMachine }
-func (filesAlone) NewImage(context.Context, string) (bool, error)  { return false, vm.ErrOnMachine }
-func (filesAlone) Urgency(context.Context, string) (string, error) { return "", vm.ErrOnMachine }
-func (filesAlone) Stop(context.Context, string) error              { return vm.ErrOnMachine }
-func (filesAlone) Delete(context.Context, string) error            { return vm.ErrOnMachine }
-func (filesAlone) Status(context.Context, string) (string, error)  { return vm.StatusAbsent, nil }
-func (filesAlone) Vsock(string) relay.VsockHost                    { return relay.VsockHost{} }
+func (filesAlone) Engine() string                                 { return homes.Browser }
+func (filesAlone) Needs() []need.Need                             { return []need.Need{{Name: "engine", Err: vm.ErrOnMachine}} }
+func (filesAlone) Create(context.Context, vm.Machine) error       { return vm.ErrOnMachine }
+func (filesAlone) Start(context.Context, string) error            { return vm.ErrOnMachine }
+func (filesAlone) Stage(context.Context, string) (bool, error)    { return false, vm.ErrOnMachine }
+func (filesAlone) NewImage(context.Context, string) (bool, error) { return false, vm.ErrOnMachine }
+func (filesAlone) Waiting(context.Context, string) (vm.Waiting, error) {
+	return vm.Waiting{}, vm.ErrOnMachine
+}
+func (filesAlone) Stop(context.Context, string) error             { return vm.ErrOnMachine }
+func (filesAlone) Delete(context.Context, string) error           { return vm.ErrOnMachine }
+func (filesAlone) Status(context.Context, string) (string, error) { return vm.StatusAbsent, nil }
+func (filesAlone) Vsock(string) relay.VsockHost                   { return relay.VsockHost{} }
 func (filesAlone) Exec(context.Context, string, io.Reader, io.Writer, io.Writer, ...string) error {
 	return vm.ErrOnMachine
 }

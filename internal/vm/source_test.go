@@ -221,9 +221,11 @@ func TestUrgentCountsAnImageBelowTheMarkedRevision(t *testing.T) {
 	}
 }
 
-// A VM that boots an earlier revision than the marked one hears what the fix mends, asked again while the new image
-// waits staged, and a VM on the current image hears nothing.
-func TestUrgencyNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
+// A VM that boots an earlier revision than the marked one hears what the fix mends while the current image waits staged,
+// asked again at every update until it boots it, and hears the fix unapplied where the image failed to come up on it
+// before. A VM with the image still to stage, and one on the current image, hear of no fix, and a staged image waits
+// whether it brings one or not.
+func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 	r := aRelease(t)
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	file := "o3s-vm-" + runtime.GOARCH + ".raw.zst"
@@ -238,14 +240,18 @@ func TestUrgencyNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 	}
 	sum := sha256.Sum256([]byte(fixture.PackedImage))
 	current := Base{Sum: hex.EncodeToString(sum[:]), Version: fixture.Version, Revision: 3}
+	below := Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}
 	cases := []struct {
 		name    string
 		machine Machine
-		want    string
+		want    Waiting
+		wantErr error
 	}{
-		{"below the mark", Machine{Image: Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}}, fixture.Reason},
-		{"below the mark, the current image staged", Machine{Image: Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}, Staged: current}, fixture.Reason},
-		{"on the current image", Machine{Image: current}, ""},
+		{"below the mark, the current image staged", Machine{Image: below, Staged: current}, Waiting{Staged: true, Urgent: fixture.Reason}, nil},
+		{"below the mark, the current image rejected", Machine{Image: below, Rejected: current}, Waiting{Urgent: fixture.Reason}, ErrRejected},
+		{"below the mark, the current image still to stage", Machine{Image: below}, Waiting{}, nil},
+		{"on the current image, an earlier one staged", Machine{Image: current, Staged: below}, Waiting{Staged: true}, nil},
+		{"on the current image", Machine{Image: current}, Waiting{}, nil},
 	}
 	// Ask about each VM
 	for _, c := range cases {
@@ -265,11 +271,11 @@ func TestUrgencyNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 				}
 			}
 
-			got, err := urgency(t.Context(), fixture.VMName, testRoot)
+			got, err := waiting(t.Context(), fixture.VMName, testRoot)
 
-			// Require the fix named where the VM boots below it
-			if err != nil || got != c.want {
-				t.Errorf("urgency() = %q, %v, want %q", got, err, c.want)
+			// Require the fix named where the VM boots below it, unapplied where it turned the image away
+			if !errors.Is(err, c.wantErr) || got != c.want {
+				t.Errorf("waiting() = %+v, %v, want %+v, %v", got, err, c.want, c.wantErr)
 			}
 		})
 	}
