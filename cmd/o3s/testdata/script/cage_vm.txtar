@@ -46,10 +46,10 @@ grep '^Include ".+/\.local/state/o3s/ssh/\*\.config"$' $WORK/.ssh/config
 exec o3s cage ide
 grep -count=1 '^Include' $WORK/.ssh/config
 
-# Under WSL, a home's cage in its VM points at the terminal
+# Under WSL, a home's cage in its VM opens over the cage's entry where the Windows SSH client reads it
 env WSL_DISTRO_NAME=Ubuntu
-! exec o3s cage ide
-stderr 'o3s cage shell'
+exec o3s cage ide
+grep '^  ProxyCommand "C:/Windows/System32/wsl\.exe" -d Ubuntu -- .+ --home o3s cage ssh-proxy$' $WORK/windows/Local/o3s/ssh/o3s.cage.config
 env WSL_DISTRO_NAME=
 
 # In a VS Code Remote-SSH window on this machine, cage ide attaches to the running cage through this machine, over a

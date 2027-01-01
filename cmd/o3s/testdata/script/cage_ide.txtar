@@ -11,24 +11,22 @@ grep '^ssh-ed25519 ' $WORK/paired
 grep '^Host o3s\.cage$' $WORK/.local/state/o3s/ssh/o3s.cage.config
 grep '^  ProxyCommand ".+" --home o3s cage ssh-proxy$' $WORK/.local/state/o3s/ssh/o3s.cage.config
 grep '^  HostKeyAlias o3s\.cage$' $WORK/.local/state/o3s/ssh/o3s.cage.config
-grep '^o3s\.cage ssh-ed25519 ' $WORK/.local/state/o3s/homes/o3s/cage-ssh/known_hosts
+grep '^o3s\.cage ssh-ed25519 ' $WORK/.local/state/o3s/ssh/o3s.cage/known_hosts
 grep '^Include ".+/\.local/state/o3s/ssh/\*\.config"$' $WORK/.ssh/config
 exec sh -c 'rm $WORK/cage-up'
 
-# Under WSL without the setting, o3s names the two lines to add and opens nothing
+# Under WSL, the entry goes where the Windows SSH client reads it, and its proxy runs o3s in the distribution through
+# wsl.exe
 rm $WORK/code.log
 env WSL_DISTRO_NAME=Ubuntu
-! exec o3s cage ide
-stderr '"dev\.containers\.executeInWSL": true'
-stderr '"dev\.containers\.executeInWSLDistro": "Ubuntu"'
-! exists $WORK/code.log
-
-# Under WSL with the setting, VS Code opens the folder's Windows form
-mkdir $WORK/appdata/Code/User
-cp $WORK/settings.json $WORK/appdata/Code/User/settings.json
+exec sh -c 'touch $WORK/cage-up'
 exec o3s cage ide
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
-grep '^-w .*/o3s$' $WORK/wslpath.log
+grep '^--file-uri vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^  ProxyCommand "C:/Windows/System32/wsl\.exe" -d Ubuntu -- .+ --home o3s cage ssh-proxy$' $WORK/windows/Local/o3s/ssh/o3s.cage.config
+grep '^  IdentityFile "C:/Users/ubuntu/AppData/Local/o3s/ssh/o3s\.cage/key"$' $WORK/windows/Local/o3s/ssh/o3s.cage.config
+grep '^  UserKnownHostsFile "C:/Users/ubuntu/AppData/Local/o3s/ssh/o3s\.cage/known_hosts"$' $WORK/windows/Local/o3s/ssh/o3s.cage.config
+grep '^Include "C:/Users/ubuntu/AppData/Local/o3s/ssh/\*\.config"$' $WORK/windows/home/.ssh/config
+exec sh -c 'rm $WORK/cage-up'
 env WSL_DISTRO_NAME=
 
 # Over SSH outside a VS Code window, o3s names the Remote-SSH terminal and opens nothing
@@ -56,12 +54,14 @@ env PATH=$WORK/.bin${:}$O3S_DIR
 ! exec o3s cage ide
 stderr 'VS Code'
 
+# Over SSH, cage rm takes the cage's entry, login key and pin along from the client beside this machine
+exists $WORK/.local/state/o3s/ssh/o3s.cage.config
+env SSH_CONNECTION=$ADDRESS
+exec o3s cage rm --yes
+! exists $WORK/.local/state/o3s/ssh/o3s.cage.config
+! exists $WORK/.local/state/o3s/ssh/o3s.cage
+env SSH_CONNECTION=
+
 # A home this machine lacks points at the command that lists the homes it keeps
 ! exec o3s --home nowhere cage ide
 stderr 'no home named nowhere, list them with o3s list'
-
--- settings.json --
-{
-  // run Docker inside WSL
-  "dev.containers.executeInWSL": true,
-}

@@ -9,8 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/ide"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // The URI names the host's folder in hex, the SSH host VS Code reaches it through, and the workspace inside the cage,
@@ -18,7 +21,6 @@ import (
 func TestURIOpensTheWorkspaceInTheCage(t *testing.T) {
 	tests := []struct{ host, sshHost, want string }{
 		{"/home/ubuntu/o3s", "", "vscode-remote://dev-container+" + hex.EncodeToString([]byte("/home/ubuntu/o3s")) + "/home/ubuntu/o3s/o3s.code-workspace"},
-		{`\\wsl.localhost\Ubuntu\home\ubuntu\o3s`, "", "vscode-remote://dev-container+" + hex.EncodeToString([]byte(`\\wsl.localhost\Ubuntu\home\ubuntu\o3s`)) + "/home/ubuntu/o3s/o3s.code-workspace"},
 		{"/home/ubuntu/o3s", fixture.SSHHost, "vscode-remote://dev-container+" + hex.EncodeToString([]byte("/home/ubuntu/o3s")) + "@ssh-remote+" + fixture.SSHHost + "/home/ubuntu/o3s/o3s.code-workspace"},
 	}
 	// Check every host path
@@ -54,89 +56,61 @@ func fakes(t *testing.T, scripts map[string]string) {
 	t.Setenv("PATH", bin)
 }
 
-// aWindows fakes WSL's Windows side, whose VS Code keeps the given settings, or lacks a settings file where
-// they are empty.
-func aWindows(t *testing.T, settings string) {
+// aWindows fakes WSL's Windows side, whose local app data and profile sit in the given folder, and hands back that
+// folder.
+func aWindows(t *testing.T) string {
 	t.Helper()
-	appData := t.TempDir()
+	dir := t.TempDir()
 	fakes(t, map[string]string{
-		"cmd.exe": `echo 'C:\Users\ubuntu\AppData\Roaming'`,
-		"wslpath": `[ "$1" = -u ] && echo '` + appData + `'`,
+		"cmd.exe": `case "$2" in *LOCALAPPDATA*) echo 'C:\Users\ubuntu\AppData\Local' ;; *) echo 'C:\Users\ubuntu' ;; esac`,
+		"wslpath": `[ "$1" = -u ] && case "$2" in *Local) echo '` + dir + `/Local' ;; *) echo '` + dir + `' ;; esac`,
 	})
-	// Leave VS Code free of settings where the test's settings are empty
-	if settings == "" {
-		return
-	}
-	dir := filepath.Join(appData, "Code", "User")
-	// Stop when the settings stay unwritten
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	// Stop when the settings stay unwritten
-	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(settings), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
+	return dir
 }
 
-// Under WSL the host path is the folder's Windows form, which the Dev Containers extension reads.
-func TestHostPathTakesTheWindowsFormUnderWSL(t *testing.T) {
-	fakes(t, map[string]string{"wslpath": `[ "$1" = -w ] && printf '%s\n' '\\wsl.localhost\Ubuntu'"$2"`})
-	t.Setenv("SSH_CONNECTION", "")
-	t.Setenv("WSL_DISTRO_NAME", "Ubuntu")
-
-	got, err := ide.Detect().HostPath(t.Context(), "/home/ubuntu/o3s")
-
-	// Report a path that differs
-	if want := `\\wsl.localhost\Ubuntu/home/ubuntu/o3s`; err != nil || got != want {
-		t.Errorf("HostPath() = %q, %v, want %q", got, err, want)
-	}
-}
-
-// Outside WSL the host path is the folder as it is, and VS Code is ready as it is.
-func TestLinuxKeepsTheFolderAndNeedsNothing(t *testing.T) {
+// Outside WSL VS Code reaches the cage with this machine's SSH client, which reads o3s's entries through the user's
+// SSH config, and needs nothing more.
+func TestLinuxReachesTheCageWithThisMachinesClient(t *testing.T) {
 	t.Setenv("SSH_CONNECTION", "")
 	t.Setenv("WSL_DISTRO_NAME", "")
+	t.Setenv("HOME", t.TempDir())
 	env := ide.Detect()
 
-	got, err := env.HostPath(t.Context(), "/home/ubuntu/o3s")
+	got, err := env.SSHClient(t.Context())
 
-	// Report a path that differs
-	if err != nil || got != "/home/ubuntu/o3s" {
-		t.Errorf("HostPath() = %q, %v, want the folder itself", got, err)
+	// Report a client other than this machine's
+	if want := (ide.SSHClient{Dir: paths.SSH(), ClientDir: filepath.ToSlash(paths.SSH()), Config: filepath.Join(os.Getenv("HOME"), ".ssh", "config")}); err != nil || !cmp.Equal(got, want) {
+		t.Errorf("SSHClient() = %+v, %v, want %+v", got, err, want)
 	}
 	// Report a check that asks for something
-	if err := env.Check(t.Context()); err != nil {
-		t.Errorf("Check() = %v, want nil", err)
+	if err := env.Check(t.Context()); err != nil || !ide.OverSSH(env) {
+		t.Errorf("Check() = %v, OverSSH() = %t, want nil and true", err, ide.OverSSH(env))
 	}
 }
 
-// Under WSL the check passes where VS Code's settings set executeInWSL true, and names both lines otherwise.
-func TestWSLCheckReadsTheSetting(t *testing.T) {
-	tests := []struct {
-		name, settings string
-		ok             bool
-	}{
-		{"set true, with comments", "{\n  // run the extension's docker in WSL\n  \"dev.containers.executeInWSL\": true,\n}\n", true},
-		{"set false", `{"dev.containers.executeInWSL": false}`, false},
-		{"missing", `{"editor.fontSize": 14}`, false},
-		{"no settings", "", false},
+// Under WSL VS Code reaches the cage with the Windows side's SSH client: the entries go in the Windows user's local app
+// data, the Windows user's SSH config includes them, and wsl.exe runs o3s in the distribution.
+func TestWSLReachesTheCageWithTheWindowsClient(t *testing.T) {
+	dir := aWindows(t)
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("WSL_DISTRO_NAME", "Ubuntu")
+	env := ide.Detect()
+
+	got, err := env.SSHClient(t.Context())
+
+	want := ide.SSHClient{
+		Dir:       dir + "/Local/o3s/ssh",
+		ClientDir: "C:/Users/ubuntu/AppData/Local/o3s/ssh",
+		Config:    dir + "/.ssh/config",
+		Runner:    []string{"C:/Windows/System32/wsl.exe", "-d", "Ubuntu", "--"},
 	}
-	// Check every settings file
-	for _, tt := range tests {
-		aWindows(t, tt.settings)
-		t.Setenv("SSH_CONNECTION", "")
-		t.Setenv("WSL_DISTRO_NAME", "Ubuntu")
-
-		err := ide.Detect().Check(t.Context())
-
-		// Report a setting VS Code holds that the check turns away
-		if tt.ok && err != nil {
-			t.Errorf("%s: Check() = %v, want nil", tt.name, err)
-		}
-		// Report a missing setting the check lets through, or an error that lacks either line
-		if !tt.ok && (err == nil || !strings.Contains(err.Error(), `"dev.containers.executeInWSL": true`) || !strings.Contains(err.Error(), `"dev.containers.executeInWSLDistro": "Ubuntu"`)) {
-			t.Errorf("%s: Check() = %v, want both lines named", tt.name, err)
-		}
+	// Report a client other than the Windows side's
+	if err != nil || !cmp.Equal(got, want) {
+		t.Errorf("SSHClient() = %+v, %v, want %+v", got, err, want)
+	}
+	// Report a check that asks for something
+	if err := env.Check(t.Context()); err != nil || !ide.OverSSH(env) {
+		t.Errorf("Check() = %v, OverSSH() = %t, want nil and true", err, ide.OverSSH(env))
 	}
 }
 
@@ -152,16 +126,14 @@ func aSession(t *testing.T, window bool, host string) {
 	}
 }
 
-// Over SSH a Remote-SSH terminal that names its host opens the folder as it is, through that host.
+// Over SSH a Remote-SSH terminal that names its host opens the cage through that host, with no SSH client of its own.
 func TestSSHOpensThroughTheHostTheWindowConnectedWith(t *testing.T) {
 	aSession(t, true, fixture.SSHHost)
 	env := ide.Detect()
 
-	got, err := env.HostPath(t.Context(), "/home/ubuntu/o3s")
-
-	// Report a path that differs
-	if err != nil || got != "/home/ubuntu/o3s" {
-		t.Errorf("HostPath() = %q, %v, want the folder itself", got, err)
+	// Report a window that reaches the cage over an entry of its own
+	if _, err := env.SSHClient(t.Context()); err == nil || ide.OverSSH(env) {
+		t.Errorf("SSHClient() = %v, OverSSH() = %t, want an error and false", err, ide.OverSSH(env))
 	}
 	// Report a check that asks for something
 	if err := env.Check(t.Context()); err != nil {
@@ -197,8 +169,8 @@ func TestSSHCheckNamesWhatIsMissing(t *testing.T) {
 	}
 }
 
-// A VS Code on this machine reaches a VM over the VM's SSH entry, a Remote-SSH window that names its host reaches it
-// through this machine, and every other environment leaves the VM to a terminal.
+// A VS Code on this machine or beside WSL reaches a VM's cage over the cage's SSH entry, a Remote-SSH window that names
+// its host reaches it through this machine, and every other environment leaves the VM to a terminal.
 func TestVMRouteFollowsWhereVSCodeRuns(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -211,7 +183,7 @@ func TestVMRouteFollowsWhereVSCodeRuns(t *testing.T) {
 		{"a Remote-SSH window naming its host", true, fixture.SSHHost, nil, ide.ThroughHost},
 		{"a Remote-SSH window without its host", true, "", nil, ide.NoRoute},
 		{"a plain SSH terminal", false, fixture.SSHHost, nil, ide.NoRoute},
-		{"WSL", false, "", map[string]string{"SSH_CONNECTION": "", "WSL_DISTRO_NAME": "Ubuntu"}, ide.NoRoute},
+		{"WSL", false, "", map[string]string{"SSH_CONNECTION": "", "WSL_DISTRO_NAME": "Ubuntu"}, ide.Direct},
 	}
 	// Detect every environment
 	for _, tt := range tests {
