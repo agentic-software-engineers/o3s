@@ -28,6 +28,15 @@ func note(format string, args ...any) {
 	fmt.Printf(format+"\n", args...)
 }
 
+var checkID string
+
+func publish() {
+	if checkID == "" {
+		checkID = strings.TrimSpace(sh(`gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name="stall-$PROBE_CPUS-$PROBE_LEG" -f head_sha="$GITHUB_SHA" -f status=in_progress --jq .id`))
+	}
+	sh(`gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/` + checkID + `" -f "output[title]=probe" -f "output[summary]=$(tail -c 60000 "$PROBE_OUT")" --silent`)
+}
+
 func sh(script string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -53,7 +62,7 @@ func TestProbeStall(t *testing.T) {
 	serial := filepath.Join(dir, "serial.log")
 	var times []string
 	starts, stalls := 0, 0
-	for time.Now().Before(end) && stalls < 4 {
+	for time.Now().Before(end) && stalls < 3 {
 		starts++
 		_ = os.Remove(serial)
 		cmd := exec.Command(o3s, "vz-run", dir)
@@ -87,18 +96,25 @@ func TestProbeStall(t *testing.T) {
 			trail, _ := os.ReadFile(filepath.Join(dir, "vz.trail.log"))
 			lines := strings.Split(string(trail), "\n")
 			note("STALL at start %d after %s; stderr %q\ntrail:\n%s", starts, time.Since(began), errs.String(), strings.Join(lines[max(0, len(lines)-6):], "\n"))
-			note("cpu:\n%s", sh(`for i in 1 2 3; do ps -A -o pid,time,%cpu,command | grep -i "Virtualization.VirtualMachine" | grep -v grep; sleep 8; done; uptime`))
-			note("sample:\n%s", sh(`p=$(pgrep -f com.apple.Virtualization.VirtualMachine | head -1); sudo sample $p 4 -mayDie 2>&1 | grep -vE "^ *$" | head -120 | cut -c1-170`))
-			for size() == 0 && time.Since(began) < 6*time.Minute {
+			note("cpu:\n%s", sh(`for i in 1 2 3; do ps -A -o pid,time,%cpu,comm | grep "Virtualization.VirtualMachine$"; sleep 8; done; uptime`))
+			note("sample:\n%s", sh(`p=$(ps -A -o pid,comm | awk '/Virtualization.VirtualMachine$/{print $1}' | head -1); sudo sample $p 4 -mayDie 2>&1 | grep -vE "^ *$" | head -120 | cut -c1-170`))
+			for size() == 0 && time.Since(began) < 4*time.Minute {
 				time.Sleep(time.Second)
 			}
 			note("after %s the console holds %d bytes", time.Since(began), size())
 		}
 		_ = cmd.Process.Signal(syscall.SIGKILL)
 		<-done
-		sh(`while pgrep -f com.apple.Virtualization.VirtualMachine >/dev/null; do sleep 0.2; done`)
+		left := sh(`for i in $(seq 50); do ps -A -o comm | grep -q "Virtualization.VirtualMachine$" || break; sleep 0.2; done; ps -A -o comm | grep -c "Virtualization.VirtualMachine$"; vm_stat | awk '/Pages free/{print "free pages",$3}'`)
+		if starts%5 == 0 || stalls > 0 {
+			note("start %d, stalls %d, VMs left and free memory: %s, seconds: %s", starts, stalls, strings.Join(strings.Fields(left), " "), strings.Join(times, " "))
+		}
+		if starts%2 == 0 || stalls > 0 {
+			publish()
+		}
 	}
 	note("TOTAL cpus=%d starts=%d stalls=%d seconds to first console byte: %s", cpus, starts, stalls, strings.Join(times, " "))
+	publish()
 }
 
 func TestProbeUnits(t *testing.T) {
