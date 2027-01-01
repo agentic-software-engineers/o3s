@@ -4,7 +4,9 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"runtime"
 
@@ -89,4 +91,53 @@ func currentImage(ctx context.Context) (source, error) {
 		defer body.Close()
 		return fetch.Save(body, imageRepo+"@sha256:"+img.Sum, img.Sum, dst)
 	}}, nil
+}
+
+// urgency names what an urgent fix of the running release's current image mends, where the VM, whose root disk is the
+// file named, boots an image below the first revision that carries the fix, whether the new image waits staged or not,
+// and is empty otherwise, as for an image the environment names or a build outside every release.
+func urgency(ctx context.Context, name, file string) (string, error) {
+	dir := vmDir(name)
+	m, err := machineOf(dir, rootsIn(dir, file))
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read
+	if err != nil {
+		return "", err
+	}
+	s, err := currentImage(ctx)
+	// Hand back an image out of reach, and leave an image outside the registry's revisions unmarked
+	if err != nil || s.base.Version == "" || s.base.Revision == 0 {
+		return "", err
+	}
+	u, err := registry.VMUrgencyOf(ctx, imageRepo, s.base.Version, runtime.GOARCH)
+	// Hand back a mark out of reach
+	if err != nil {
+		return "", err
+	}
+	// Name the fix where the VM boots an image below it
+	if urgent(m.Image, s.base, u) {
+		return u.Reason, nil
+	}
+	return "", nil
+}
+
+// urgent reports whether a VM that boots an image lacks an urgent fix the current image carries: the release marks a
+// revision the current image reaches, and the VM boots another image, one whose release stays unknown, of an earlier
+// release, or an earlier revision of the same release than the marked one.
+func urgent(booted, current Base, u registry.VMUrgency) bool {
+	switch {
+	// Leave a release without a mark, a mark the current image stays below, and a VM that boots the current image
+	case u.Since == 0 || current.Revision < u.Since || booted.Sum == current.Sum:
+		return false
+	// Take an image whose release stays unknown as one below the fix
+	case booted.Version == "":
+		return true
+	// Compare revisions within one release alone
+	case booted.Version == current.Version:
+		return booted.Revision < u.Since
+	}
+	return release.Newer(current.Version, booted.Version)
 }

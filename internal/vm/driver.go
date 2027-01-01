@@ -43,6 +43,9 @@ type Driver interface {
 	// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged,
 	// and hands back ErrRejected for an image that failed to come up on the VM before.
 	NewImage(ctx context.Context, name string) (bool, error)
+	// Urgency names what an urgent fix of the running release's current image mends, where the VM boots an image below
+	// the first revision that carries it, staged or not, and is empty otherwise.
+	Urgency(ctx context.Context, name string) (string, error)
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
