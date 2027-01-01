@@ -13,7 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu/menutest"
 )
 
-// walked follows one path of the menu on the screen, from the main menu to where it ends, handing every screen that
+// walked follows one path of the menu on the screen, from the home view to where it ends, handing every screen that
 // asks to the check given, and hands back the app where the path ends with the commands it ran.
 func walked(t *testing.T, h menu.Home, p menutest.Path, width, height int, check func(m model)) (model, [][]string) {
 	t.Helper()

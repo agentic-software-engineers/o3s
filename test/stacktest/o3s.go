@@ -18,6 +18,12 @@ func Home(tb testing.TB) string {
 // stdout and stderr together.
 func O3s(tb testing.TB, args ...string) (string, error) {
 	tb.Helper()
+	return O3sReading(tb, "", args...)
+}
+
+// O3sReading runs o3s as O3s does, with the input on its stdin.
+func O3sReading(tb testing.TB, in string, args ...string) (string, error) {
+	tb.Helper()
 	dir := devHome(tb)
 	bin, err := exec.LookPath("o3s")
 	// Stop when the binary this branch built is off PATH
@@ -26,6 +32,7 @@ func O3s(tb testing.TB, args ...string) (string, error) {
 	}
 	cmd := exec.CommandContext(tb.Context(), bin, args...)
 	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(in)
 	out, err := cmd.CombinedOutput()
 	// Hand back the command's own output along with the failure
 	if err != nil {

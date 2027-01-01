@@ -9,7 +9,7 @@ import (
 // BrowserHome is the home of the map that stands for the browser's home beside a machine home.
 const BrowserHome = "on-machine"
 
-// Shortest is the ways of the shortest walk from the main menu to every screen, going only forward.
+// Shortest is the ways of the shortest walk from the home view to every screen, going only forward.
 func Shortest(nodes map[string]Node) map[string][]Edge {
 	out := map[string][]Edge{menu.MainScreen: nil}
 	queue := []string{menu.MainScreen}

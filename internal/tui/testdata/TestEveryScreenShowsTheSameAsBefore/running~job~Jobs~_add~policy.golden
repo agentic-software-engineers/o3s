@@ -1,6 +1,6 @@
 
 ~/o3s
-home / job / Add a job / plan-example
+home / Tools / jobs / Add a job / plan-example
 
 What is the job's policy?
 The job's policy as JSON on one line, as o3s job add reads it.

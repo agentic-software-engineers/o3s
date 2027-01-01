@@ -20,11 +20,12 @@ type Values struct {
 // Decrypt opens an encrypted file with the key the name gives, the file's name naming its format, and hands back its
 // top-level values by their names.
 func (v Values) Decrypt(ctx context.Context, key, name string, file []byte) (map[string]string, error) {
+	identity, err := agekey.Identity(v.Keys, key)
 	// Hand back a key the home lacks
-	if _, err := agekey.Load(v.Keys, key); err != nil {
+	if err != nil {
 		return nil, err
 	}
-	plain, err := v.Tool.Decrypt(ctx, name, file, agekey.Path(v.Keys, key))
+	plain, err := v.Tool.Decrypt(ctx, name, file, identity)
 	// Hand back a file the key fails to open
 	if err != nil {
 		return nil, err
