@@ -255,6 +255,10 @@ Host %[2]s
 
 ssh %[3]s %[6]s < ~/.ssh/id_ed25519.pub >> ~/.ssh/known_hosts
 
+On Windows, in PowerShell:
+
+Get-Content ~/.ssh/id_ed25519.pub | ssh %[3]s %[6]s | Add-Content ~/.ssh/known_hosts
+
 The same run with ssh-authorize --remove takes the key out of the cage again.
 
 Then open %[7]s, or connect to %[2]s with Remote-SSH: Connect to Host.

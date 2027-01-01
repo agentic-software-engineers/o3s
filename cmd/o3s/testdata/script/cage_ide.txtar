@@ -49,6 +49,7 @@ stdout '^  ForwardAgent no$'
 stdout '^  HostKeyAlias o3s\.cage$'
 stdout '^  StrictHostKeyChecking yes$'
 stdout '^ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize < ~/\.ssh/id_ed25519\.pub >> ~/\.ssh/known_hosts$'
+stdout '^Get-Content ~/\.ssh/id_ed25519\.pub \| ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize \| Add-Content ~/\.ssh/known_hosts$'
 stdout 'ssh-authorize --remove'
 stdout 'vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace'
 grep '^up ' $WORK/devcontainer.log

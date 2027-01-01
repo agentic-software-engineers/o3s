@@ -59,6 +59,7 @@ env SSH_CONNECTION=$ADDRESS O3S_SSH_HOST=$SSH_HOST
 exec o3s cage ide
 stdout '^  ProxyCommand ssh -a -T -o ClearAllForwardings=yes '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-proxy$'
 stdout '^ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize < ~/\.ssh/id_ed25519\.pub >> ~/\.ssh/known_hosts$'
+stdout '^Get-Content ~/\.ssh/id_ed25519\.pub \| ssh '${SSH_HOST@R}' \S+/o3s --home o3s cage ssh-authorize \| Add-Content ~/\.ssh/known_hosts$'
 grep '^Host o3s$' $WORK/.local/state/o3s/ssh/o3s.config
 ! exists $WORK/code.log
 env SSH_CONNECTION= O3S_SSH_HOST=
