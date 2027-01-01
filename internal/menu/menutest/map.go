@@ -12,7 +12,7 @@ import (
 )
 
 // Node is one screen of the menu's map: how it takes its answer, the role it plays, the commands a finished dialog
-// runs, the options that lead on, and the path of answers from the main menu that opens the menu there.
+// runs, the options that lead on, and the path of answers from the home view that opens the menu there.
 type Node struct {
 	Kind     string   `json:"kind"`
 	Title    string   `json:"title"`
@@ -77,7 +77,7 @@ func (m mapper) walk(h menu.Home, a menu.Answers, asked []menu.Question, depth i
 	at := m.words.Screen(a, asked, q)
 	asked = append(slices.Clone(asked), q)
 	n := m.node(at, q, a, asked)
-	// Let Esc take a group's first screen back to the main menu
+	// Let Esc take a group's first screen back to the home view
 	if len(a) == 1 {
 		n.add(Edge{Label: "esc", Keys: []string{"ESC"}, Next: menu.MainScreen, Back: true})
 	}
@@ -152,9 +152,9 @@ func (m mapper) path(a menu.Answers, asked []menu.Question, end int) menu.Answer
 }
 
 // end draws where a finished dialog goes: a run that leaves output to read shows the done screen, which Enter leaves
-// for the view the change came from and Esc for the main menu, and any other end goes straight back to that view.
+// for the view the change came from and Esc for the home view, and any other end goes straight back to that view.
 func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edge) Edge {
-	i := origin(asked)
+	i := origin(a, asked)
 	back := m.words.Screen(a[:i], asked[:i], asked[i])
 	plan := menu.Plan(h, a)
 	// Go straight back where the run leaves nothing to read
@@ -182,16 +182,21 @@ func (m mapper) end(h menu.Home, a menu.Answers, asked []menu.Question, edge Edg
 }
 
 // origin is where the view a change came from stands among the questions asked: the last view the dialog showed past
-// the group's own, and the group's own screen otherwise.
-func origin(asked []menu.Question) int {
+// the group's own, and otherwise the group's own screen, or the home view where the dialog began with a pick in it.
+func origin(a menu.Answers, asked []menu.Question) int {
+	first := 1
+	// Go back to the home view where the dialog began with a pick in its tabs
+	if len(a) > 0 && len(a[0].Values) > 1 {
+		first = 0
+	}
 	// Look back from the last question for a view
-	for i := len(asked) - 1; i > 1; i-- {
+	for i := len(asked) - 1; i > first; i-- {
 		// Take the view the change came from
 		if asked[i].Kind == menu.View {
 			return i
 		}
 	}
-	return 1
+	return first
 }
 
 // leavesOutput reports whether a run leaves something on the screen to read: a note, or a command that runs neither

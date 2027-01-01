@@ -26,8 +26,8 @@ const (
 // request names the way a secret goes in the sites of a request. The client certificate is the other way.
 const request = "request"
 
-// firewallView shows the hosts the cage reaches.
-func firewallView(h Home) Question {
+// firewallView shows the hosts the cage reaches, open at the tab the answers name.
+func firewallView(h Home, a Answers) Question {
 	allowed := Tab{Name: "Allowed", About: "The cage reaches only these hosts.", Header: HostHeader, Options: []Option{{Value: add, Label: "+ Allow a host…"}}}
 	expired := false
 	secrets := Tab{Name: "Secrets", About: "The proxy injects each secret on the requests its rules allow.", Empty: "No host binds a secret yet.", Header: BindingHeader}
@@ -49,14 +49,14 @@ func firewallView(h Home) Question {
 	if expired {
 		allowed.Keys = []Key{{Key: "p", Help: "prune expired", Value: prune}}
 	}
-	return Question{Key: "view", Kind: View, Title: "Which host?", Role: "Firewall", Tabs: []Tab{allowed, secrets, blockedTab(h)}}
+	return Question{Key: "view", Kind: View, Title: "Which host?", Role: "Firewall", Tabs: []Tab{allowed, secrets, blockedTab(h)}, Default: []string{a.get("tab")}}
 }
 
 // firewallDialog asks what allowing, changing, removing or pruning hosts needs, starting at the firewall's view.
 func firewallDialog(h Home, a Answers) (Question, bool) {
 	// Show the view first
 	if !a.has("view") {
-		return firewallView(h), false
+		return firewallView(h, a), false
 	}
 	tab, picked := view(a)
 	// Follow what the user picked
