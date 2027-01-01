@@ -4,22 +4,22 @@ package ide
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strings"
 
-	"github.com/tailscale/hujson"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
 
 // workspaceFolder is where the cage mounts the home, as the stack's devcontainer.json names it.
 const workspaceFolder = "/home/ubuntu/o3s"
 
-// URI is the address VS Code opens a home's workspace at: the host's folder in hex, the SSH host VS Code reaches it
-// through where there is one, and the workspace inside the cage.
+// URI is the address a VS Code Remote-SSH window opens a home's workspace at in the Dev Containers extension: the
+// home's folder in hex, the SSH host the window reaches it through, and the workspace inside the cage.
 func URI(hostPath, sshHost, workspace string) string {
 	authority := "dev-container+" + hex.EncodeToString([]byte(hostPath))
 	// Open the cage on the machine VS Code reaches over SSH
@@ -35,21 +35,37 @@ func SSHURI(alias, workspace string) string {
 	return "vscode-remote://ssh-remote+" + alias + path.Join(workspaceFolder, workspace)
 }
 
-// Local reports whether VS Code runs on this machine itself, where it reaches a home's cage over the cage's own SSH
-// entry.
-func Local(e Env) bool {
-	_, ok := e.(linux)
-	return ok
+// OverSSH reports whether VS Code reaches a home's cage over the cage's own SSH entry from the environment: from this
+// machine, and from Windows beside WSL.
+func OverSSH(e Env) bool {
+	switch e.(type) {
+	// Reach the cage over its entry from a VS Code on this machine or beside WSL
+	case linux, wsl:
+		return true
+	}
+	return false
+}
+
+// SSHClient is the SSH client VS Code reaches a cage with, as o3s writes its entries for it.
+type SSHClient struct {
+	// Dir is the folder o3s writes the client's entries, keys and pins in.
+	Dir string
+	// ClientDir is that folder the way the client names it, with forward slashes.
+	ClientDir string
+	// Config is the user's SSH config the client reads, which includes every entry o3s writes.
+	Config string
+	// Runner is the words that run a program of this machine from the client, and empty where the client runs here.
+	Runner []string
 }
 
 // Env is the environment o3s runs in, as VS Code sees it.
 type Env interface {
-	// HostPath is the home's folder the way VS Code names it.
-	HostPath(ctx context.Context, home string) (string, error)
 	// Check names what VS Code needs before it opens the cage.
 	Check(ctx context.Context) error
 	// SSHHost is the name VS Code reaches the machine by over SSH, and empty where VS Code runs on it.
 	SSHHost() string
+	// SSHClient is the SSH client VS Code reaches a cage with, where it reaches one over the cage's own entry.
+	SSHClient(ctx context.Context) (SSHClient, error)
 }
 
 // Detect finds the environment o3s runs in: a session over SSH, WSL where it names its distribution, and Linux
@@ -72,19 +88,21 @@ type Route int
 const (
 	// NoRoute leaves the VM's cage to a terminal, as no VS Code there reaches the VM.
 	NoRoute Route = iota
-	// Direct reaches the VM's cage over the SSH entry o3s writes for the cage, from a VS Code on this machine.
+	// Direct reaches the VM's cage over the SSH entry o3s writes for the cage, from a VS Code on this machine or beside
+	// WSL.
 	Direct
 	// ThroughHost reaches the VM's engine through this machine, from a VS Code Remote-SSH window on it, by attaching
 	// to the running cage over a Docker context that reaches the VM over its SSH entry.
 	ThroughHost
 )
 
-// VMRoute picks the route a VS Code takes to the cage of a home in its VM: over the cage's SSH entry from this machine,
+// VMRoute picks the route a VS Code takes to the cage of a home in its VM: over the cage's SSH entry from this machine
+// or beside WSL,
 // through this machine from a Remote-SSH window that names the host it connected with, and none otherwise.
 func VMRoute(e Env) Route {
 	switch e := e.(type) {
-	// Reach the VM's cage over its own SSH entry from a VS Code on this machine
-	case linux:
+	// Reach the VM's cage over its own SSH entry from a VS Code on this machine or beside WSL
+	case linux, wsl:
 		return Direct
 	// Reach the VM through this machine from a Remote-SSH window that names its host
 	case remote:
@@ -148,12 +166,7 @@ func OpensVM(e Env) bool {
 // linux is a Linux host, where VS Code sees the folder as it is.
 type linux struct{}
 
-// HostPath hands back the folder as it is.
-func (linux) HostPath(_ context.Context, home string) (string, error) {
-	return home, nil
-}
-
-// Check passes, since VS Code runs Docker right on the host.
+// Check passes, since VS Code reaches the cage from this machine with what it has.
 func (linux) Check(context.Context) error {
 	return nil
 }
@@ -163,6 +176,16 @@ func (linux) SSHHost() string {
 	return ""
 }
 
+// SSHClient is the SSH client of this machine, which reads o3s's folder of SSH entries through the user's SSH config.
+func (linux) SSHClient(context.Context) (SSHClient, error) {
+	home, err := os.UserHomeDir()
+	// Hand back a user whose folder stays unknown
+	if err != nil {
+		return SSHClient{}, err
+	}
+	return SSHClient{Dir: paths.SSH(), ClientDir: filepath.ToSlash(paths.SSH()), Config: filepath.Join(home, ".ssh", "config")}, nil
+}
+
 // remote is a machine reached over SSH, where a VS Code Remote-SSH window opens the cage through the host it
 // connected to.
 type remote struct {
@@ -170,11 +193,6 @@ type remote struct {
 	host string
 	// window reports whether the terminal belongs to a VS Code window, which its code command reaches.
 	window bool
-}
-
-// HostPath hands back the folder as it is, since the cage runs on the same machine.
-func (remote) HostPath(_ context.Context, home string) (string, error) {
-	return home, nil
 }
 
 // Check passes in a VS Code Remote-SSH terminal that names the host the window connected with, and names what to
@@ -197,26 +215,20 @@ func (r remote) SSHHost() string {
 	return r.host
 }
 
+// SSHClient names the window's own route, since a VS Code Remote-SSH window reaches the cage through the host it
+// connected to.
+func (remote) SSHClient(context.Context) (SSHClient, error) {
+	return SSHClient{}, errors.New("a VS Code Remote-SSH window reaches the cage through the host it connected to")
+}
+
 // wsl is a WSL distribution, where VS Code runs on the Windows side.
 type wsl struct {
 	distro string
 }
 
-// HostPath hands back the folder's Windows form.
-func (wsl) HostPath(ctx context.Context, home string) (string, error) {
-	return output(ctx, "wslpath", "-w", home)
-}
-
-// Check passes where VS Code's settings let the Dev Containers extension run Docker in WSL, and names the lines to add otherwise.
-func (w wsl) Check(ctx context.Context) error {
-	path, err := settingsPath(ctx)
-	// Pass where the settings hold the line
-	if err == nil && executesInWSL(path) {
-		return nil
-	}
-	return fmt.Errorf("VS Code runs Docker inside WSL with these lines in its settings.json:\n"+
-		"  \"dev.containers.executeInWSL\": true,\n"+
-		"  \"dev.containers.executeInWSLDistro\": %q", w.distro)
+// Check passes, since VS Code beside WSL reaches the cage with what it has.
+func (wsl) Check(context.Context) error {
+	return nil
 }
 
 // SSHHost is empty, since VS Code reaches WSL on the same machine.
@@ -224,40 +236,48 @@ func (wsl) SSHHost() string {
 	return ""
 }
 
-// settingsPath finds VS Code's user settings on the Windows side of WSL.
-func settingsPath(ctx context.Context) (string, error) {
-	appData, err := output(ctx, "cmd.exe", "/c", "echo %APPDATA%")
+// wslRunner is the program on the Windows side that runs a program of a WSL distribution.
+const wslRunner = "C:/Windows/System32/wsl.exe"
+
+// SSHClient is the SSH client on the Windows side: o3s's folder of SSH entries in the Windows user's local app data,
+// which the Windows user's SSH config includes, and wsl.exe, which runs this o3s in the distribution for the client.
+func (w wsl) SSHClient(ctx context.Context) (SSHClient, error) {
+	appData, err := windowsFolder(ctx, "LOCALAPPDATA")
 	// Hand back a Windows folder that stays unknown
 	if err != nil {
-		return "", err
+		return SSHClient{}, err
+	}
+	profile, err := windowsFolder(ctx, "USERPROFILE")
+	// Hand back a Windows folder that stays unknown
+	if err != nil {
+		return SSHClient{}, err
 	}
 	dir, err := output(ctx, "wslpath", "-u", appData)
 	// Hand back a Windows folder WSL fails to name
 	if err != nil {
-		return "", err
+		return SSHClient{}, err
 	}
-	return path.Join(dir, "Code", "User", "settings.json"), nil
+	home, err := output(ctx, "wslpath", "-u", profile)
+	// Hand back a Windows folder WSL fails to name
+	if err != nil {
+		return SSHClient{}, err
+	}
+	return SSHClient{
+		Dir:       path.Join(dir, "o3s", "ssh"),
+		ClientDir: strings.ReplaceAll(appData, `\`, "/") + "/o3s/ssh",
+		Config:    path.Join(home, ".ssh", "config"),
+		Runner:    []string{wslRunner, "-d", w.distro, "--"},
+	}, nil
 }
 
-// executesInWSL reports whether VS Code's settings let the Dev Containers extension run Docker in WSL.
-func executesInWSL(settingsPath string) bool {
-	data, err := os.ReadFile(settingsPath)
-	// Read settings that fail to read as unset
-	if err != nil {
-		return false
+// windowsFolder reads a folder the Windows side names in a variable, in its Windows form.
+func windowsFolder(ctx context.Context, variable string) (string, error) {
+	dir, err := output(ctx, "cmd.exe", "/c", "echo %"+variable+"%")
+	// Hand back a variable Windows leaves unset, which cmd.exe echoes as it is
+	if err == nil && (dir == "" || dir == "%"+variable+"%") {
+		return "", fmt.Errorf("the Windows side leaves %s unset", variable)
 	}
-	plain, err := hujson.Standardize(data)
-	// Read settings that fail to parse as unset
-	if err != nil {
-		return false
-	}
-	var settings map[string]any
-	// Read settings in another shape as unset
-	if json.Unmarshal(plain, &settings) != nil {
-		return false
-	}
-	on, _ := settings["dev.containers.executeInWSL"].(bool)
-	return on
+	return dir, err
 }
 
 // output runs a command and hands back what it printed, trimmed of line ends.

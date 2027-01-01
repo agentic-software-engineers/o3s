@@ -109,20 +109,19 @@ func newCageIDE() *cobra.Command {
 }
 
 // processURI is the address VS Code opens the workspace of a home on this machine at: over the SSH entry o3s writes
-// for the home's cage, once the cage is up, from a VS Code on this machine, and in the Dev Containers extension from
-// a VS Code that reaches this machine from elsewhere.
+// for the home's cage, once the cage is up, from a VS Code on this machine or beside WSL, and in the Dev Containers
+// extension from a VS Code Remote-SSH window on this machine.
 func processURI(cmd *cobra.Command, env ide.Env, r homes.Record, workspace string) (string, error) {
-	// Reach the cage over its own SSH entry from a VS Code on this machine
-	if ide.Local(env) {
+	// Reach the cage over its own SSH entry from a VS Code on this machine or beside WSL
+	if ide.OverSSH(env) {
 		// Hand back a cage that fails to come up
 		if _, err := raise(cmd, r); err != nil {
 			return "", err
 		}
-		alias, err := writeCageSSH(cmd, r)
+		alias, err := writeCageSSH(cmd, env, r)
 		return ide.SSHURI(alias, workspace), err
 	}
-	host, err := env.HostPath(cmd.Context(), r.Path)
-	return ide.URI(host, env.SSHHost(), workspace), err
+	return ide.URI(r.Path, env.SSHHost(), workspace), nil
 }
 
 // openInVM opens the workspace of a home in its running VM in VS Code: over an SSH entry o3s writes for the VM's cage,
@@ -163,9 +162,9 @@ func openInVM(cmd *cobra.Command, h homes.Record) error {
 	}
 	files, workspace := path.Join(vm.GuestHome, paths.FilesFolder), filepath.Base(home.Workspace(h.Path))
 	var uri string
-	// Reach the cage over its own SSH entry from a VS Code on this machine
+	// Reach the cage over its own SSH entry from a VS Code on this machine or beside WSL
 	if route == ide.Direct {
-		alias, err := writeCageSSH(cmd, h)
+		alias, err := writeCageSSH(cmd, env, h)
 		// Hand back a cage that stays out of reach
 		if err != nil {
 			return err
@@ -430,7 +429,7 @@ func newCageRm() *cobra.Command {
 				return err
 			}
 			// Hand back a cage's SSH entry that outlives the cage's host key
-			if err := removeCageSSH(r); err != nil {
+			if err := removeCageSSH(cmd, r); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "Removed %s\n", words.Count(n, "container", "containers"))

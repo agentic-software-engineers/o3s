@@ -7,7 +7,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,7 +17,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
-	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/ide"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
 	"github.com/agentic-software-engineers/o3s/internal/sshconfig"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
@@ -122,18 +124,18 @@ func cageAlias(r homes.Record) string {
 	return r.Stack() + ".cage"
 }
 
-// cageSSHDir is the folder that holds the login key and the pinned host key of a home's cage.
-func cageSSHDir(r homes.Record) string {
-	return filepath.Join(paths.Home(r.Name), "cage-ssh")
-}
-
-// writeCageSSH pairs with the home's running cage and writes its SSH entry: it hands the cage the home's login key,
-// made once, pins the host key the cage hands back, and writes the entry that reaches the cage through this o3s, which
-// the user's SSH config includes. It hands back the entry's name.
-func writeCageSSH(cmd *cobra.Command, r homes.Record) (string, error) {
-	dir := cageSSHDir(r)
-	key := filepath.Join(dir, cageKeyFile)
-	public, err := loginKey(key)
+// writeCageSSH pairs with the home's running cage and writes its SSH entry where the SSH client VS Code runs reads it:
+// it hands the cage the home's login key, made once, pins the host key the cage hands back, and writes the entry that
+// reaches the cage through this o3s, which the user's SSH config includes. It hands back the entry's name.
+func writeCageSSH(cmd *cobra.Command, env ide.Env, r homes.Record) (string, error) {
+	client, err := env.SSHClient(cmd.Context())
+	// Hand back a client that stays unknown
+	if err != nil {
+		return "", err
+	}
+	alias := cageAlias(r)
+	dir, clientDir := filepath.Join(client.Dir, alias), path.Join(client.ClientDir, alias)
+	public, err := loginKey(filepath.Join(dir, cageKeyFile))
 	// Hand back a login key that stays unmade
 	if err != nil {
 		return "", err
@@ -148,10 +150,8 @@ func writeCageSSH(cmd *cobra.Command, r homes.Record) (string, error) {
 	if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(hostKey)); err != nil {
 		return "", fmt.Errorf("the cage of the home %s handed back no host key: %w", r.Name, err)
 	}
-	alias := cageAlias(r)
-	knownHosts := filepath.Join(dir, cageKnownHostsFile)
 	// Hand back a pin that stays unwritten
-	if err := atomicfile.Write(knownHosts, []byte(alias+" "+hostKey+"\n"), 0o600); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, cageKnownHostsFile), []byte(alias+" "+hostKey+"\n"), 0o600); err != nil {
 		return "", err
 	}
 	self, err := selfPath()
@@ -163,15 +163,15 @@ func writeCageSSH(cmd *cobra.Command, r homes.Record) (string, error) {
 		Alias:      alias,
 		KeyAlias:   alias,
 		User:       cageUser,
-		Key:        key,
-		KnownHosts: knownHosts,
-		Proxy:      []string{self, "--home", r.Name, "cage", "ssh-proxy"},
+		Key:        path.Join(clientDir, cageKeyFile),
+		KnownHosts: path.Join(clientDir, cageKnownHostsFile),
+		Proxy:      append(slices.Clone(client.Runner), self, "--home", r.Name, "cage", "ssh-proxy"),
 	}
 	// Hand back an entry that stays unwritten
-	if err := sshconfig.WriteHost(sshEntry(alias), entry); err != nil {
+	if err := sshconfig.WriteHost(filepath.Join(client.Dir, alias+".config"), entry); err != nil {
 		return "", err
 	}
-	return alias, includeSSHEntries()
+	return alias, sshconfig.EnsureInclude(client.Config, path.Join(client.ClientDir, "*.config"))
 }
 
 // loginKey hands back the public half of the login key kept at path, and makes the key where it is missing, readable by
@@ -203,11 +203,23 @@ func loginKey(path string) (string, error) {
 	return public, atomicfile.Write(path, private, 0o600)
 }
 
-// removeCageSSH removes the SSH entry of the home's cage with its login key and pin, and passes where they are gone.
-func removeCageSSH(r homes.Record) error {
-	// Hand back an entry that outlives its cage
-	if err := sshconfig.RemoveHost(sshEntry(cageAlias(r))); err != nil {
+// removeCageSSH removes the SSH entry of the home's cage with its login key and pin from the SSH client VS Code runs,
+// and passes where they are gone or where VS Code reaches the cage through another machine.
+func removeCageSSH(cmd *cobra.Command, r homes.Record) error {
+	env := ide.Detect()
+	// Pass where VS Code reaches the cage through another machine, which holds no entry of it
+	if !ide.OverSSH(env) {
+		return nil
+	}
+	client, err := env.SSHClient(cmd.Context())
+	// Hand back a client that stays unknown
+	if err != nil {
 		return err
 	}
-	return os.RemoveAll(cageSSHDir(r))
+	alias := cageAlias(r)
+	// Hand back an entry that outlives its cage
+	if err := sshconfig.RemoveHost(filepath.Join(client.Dir, alias+".config")); err != nil {
+		return err
+	}
+	return os.RemoveAll(filepath.Join(client.Dir, alias))
 }
