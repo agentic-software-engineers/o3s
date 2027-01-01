@@ -2,12 +2,15 @@
 ~/o3s
 home / Home / The cage
 
-What do you want to do?
+What do you want to do?   Cage    Logs
+Where the cage stands, and what you can do with it.
+
   VM       ● running
   Starts   by hand
 
 ❯ Open a shell
   Stop
+  Rebuild
   Start at boot
   Remove
 
@@ -18,7 +21,4 @@ What do you want to do?
 
 
 
-
-
-
-↑/↓ move · enter select · esc back
+↑/↓ move · ←/→ switch · enter select · esc back

@@ -2,7 +2,9 @@
 ~/o3s
 home / Home / The cage
 
-What do you want to do?
+What do you want to do?   Cage    Logs
+Where the cage stands, and what you can do with it.
+
   VM       ● stopped
   Starts   by hand
 
@@ -19,6 +21,4 @@ What do you want to do?
 
 
 
-
-
-↑/↓ move · enter select · esc back
+↑/↓ move · ←/→ switch · enter select · esc back

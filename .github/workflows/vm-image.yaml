@@ -20,6 +20,7 @@ on:
       - images/nri/**
       - images/vm/**
       - install.sh
+      - internal/access/**
       - internal/agekey/**
       - internal/approval/**
       - internal/atomicfile/**

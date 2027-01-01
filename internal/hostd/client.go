@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/access"
 )
 
 // askTimeout bounds one question to the control socket.
@@ -105,4 +107,11 @@ func Push(ctx context.Context, path string) error {
 	default:
 		return fmt.Errorf("push the home's files: %s", reason)
 	}
+}
+
+// GetAccess asks the process on the control socket what the live policy lets the cage do.
+func GetAccess(ctx context.Context, path string) (access.Access, error) {
+	var out access.Access
+	err := call(ctx, path, http.MethodGet, "/v1/access", nil, &out)
+	return out, err
 }
