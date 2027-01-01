@@ -2,9 +2,11 @@ package registry
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -79,4 +81,88 @@ func CurrentVMImage(ctx context.Context, repo, version, arch string) (VMImage, e
 		return VMImage{Sum: l.Digest.Hex, Version: version, Revision: revision, layer: layer}, err
 	}
 	return VMImage{}, fmt.Errorf("%s holds no %s", ref, file)
+}
+
+// urgentFile is the file a release's urgent mark holds.
+const urgentFile = "urgent.json"
+
+// reasonForm is the form of an urgent mark's reason: one line of printable characters, as a terminal shows it.
+var reasonForm = regexp.MustCompile(`^[[:print:]]{1,200}$`)
+
+// VMUrgency is a release's urgent mark for its VM image: the first revision that carries an urgent fix, and what the
+// fix mends. A zero Since marks nothing urgent.
+type VMUrgency struct {
+	Since  int
+	Reason string
+}
+
+// VMUrgencyOf reads the urgent mark of a release's VM image for an architecture that the tag
+// <version>-<arch>-urgent names in a repository, and marks nothing urgent where the tag is missing. It turns away a
+// mark that names another release or architecture, no revision, or a reason other than one printable line.
+func VMUrgencyOf(ctx context.Context, repo, version, arch string) (VMUrgency, error) {
+	ref, err := name.ParseReference(repo + ":" + version + "-" + arch + "-urgent")
+	// Hand back a tag that fails to parse
+	if err != nil {
+		return VMUrgency{}, err
+	}
+	// Read the public mark without a login, which a stale one of the user's could only turn away
+	img, err := remote.Image(ref, remote.WithContext(ctx), remote.WithAuth(authn.Anonymous))
+	// Mark nothing urgent where the release holds no mark, and hand back why the registry fails otherwise
+	if err != nil {
+		err = served(ref.Context().RegistryStr(), err, ErrUnpublished)
+		if errors.Is(err, ErrUnpublished) {
+			return VMUrgency{}, nil
+		}
+		return VMUrgency{}, err
+	}
+	m, err := img.Manifest()
+	// Hand back a manifest that fails to read
+	if err != nil {
+		return VMUrgency{}, err
+	}
+	// Take the layer that holds the mark
+	for _, l := range m.Layers {
+		// Look further while the layer holds another file
+		if l.Annotations[titleAnnotation] != urgentFile {
+			continue
+		}
+		layer, err := img.LayerByDigest(l.Digest)
+		// Hand back a layer that fails to name
+		if err != nil {
+			return VMUrgency{}, err
+		}
+		return readUrgency(ref.String(), layer, version, arch)
+	}
+	return VMUrgency{}, fmt.Errorf("%s holds no %s", ref, urgentFile)
+}
+
+// readUrgency reads an urgent mark from the layer that holds it, and turns away one that names another release or
+// architecture, no revision, or a reason other than one printable line.
+func readUrgency(ref string, layer v1.Layer, version, arch string) (VMUrgency, error) {
+	rc, err := layer.Compressed()
+	// Hand back a mark that fails to open
+	if err != nil {
+		return VMUrgency{}, err
+	}
+	defer rc.Close()
+	var mark struct {
+		Version, Arch, Reason string
+		Since                 int
+	}
+	// Hand back a mark that fails to decode
+	if err := json.NewDecoder(io.LimitReader(rc, 4096)).Decode(&mark); err != nil {
+		return VMUrgency{}, fmt.Errorf("%s: %w", ref, err)
+	}
+	switch {
+	// Turn away a mark of another image
+	case mark.Version != version || mark.Arch != arch:
+		return VMUrgency{}, fmt.Errorf("%s marks %s-%s, want %s-%s", ref, mark.Version, mark.Arch, version, arch)
+	// Turn away a mark without its revision
+	case mark.Since < 1:
+		return VMUrgency{}, fmt.Errorf("%s names no revision", ref)
+	// Turn away a reason a terminal would show otherwise than written
+	case !reasonForm.MatchString(mark.Reason):
+		return VMUrgency{}, fmt.Errorf("%s names a reason other than one printable line", ref)
+	}
+	return VMUrgency{Since: mark.Since, Reason: mark.Reason}, nil
 }

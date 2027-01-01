@@ -121,6 +121,11 @@ func (VZ) NewImage(ctx context.Context, name string) (bool, error) {
 	return newImage(ctx, name, diskFile)
 }
 
+// Urgency names what an urgent fix of the running release's current image mends, where the VM boots an image below it.
+func (VZ) Urgency(ctx context.Context, name string) (string, error) {
+	return urgency(ctx, name, diskFile)
+}
+
 // Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
 // next start, and reports whether a new image waits.
 func (VZ) Stage(ctx context.Context, name string) (bool, error) {

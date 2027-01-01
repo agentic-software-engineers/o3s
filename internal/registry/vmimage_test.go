@@ -3,6 +3,7 @@ package registry_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"testing"
@@ -82,6 +83,63 @@ func TestCurrentVMImageTurnsAwayARevisionThatNamesOtherwise(t *testing.T) {
 			// Require the revision turned away
 			if err == nil || errors.Is(err, registry.ErrUnpublished) {
 				t.Errorf("CurrentVMImage() = %+v, %v, want the revision turned away", img, err)
+			}
+		})
+	}
+}
+
+// mark is the body of an urgent mark for the release and architecture the tests ask about.
+func mark(version, arch string, since int, reason string) string {
+	body, _ := json.Marshal(map[string]any{"version": version, "arch": arch, "since": since, "reason": reason})
+	return string(body)
+}
+
+// A release's urgent mark yields the first revision that carries the fix and what it mends, and a release without a
+// mark marks nothing urgent.
+func TestVMUrgencyOfReadsTheMark(t *testing.T) {
+	r := aRegistry(t)
+	// Stop when the mark fails to publish
+	if err := r.PushVMUrgency(vmRepo, fixture.Version+"-"+vmArch+"-urgent", mark(fixture.Version, vmArch, 2, fixture.Reason)); err != nil {
+		t.Fatalf("Setup: PushVMUrgency() = %v", err)
+	}
+
+	marked, err := registry.VMUrgencyOf(t.Context(), r.Host+"/"+vmRepo, fixture.Version, vmArch)
+	unmarked, unmarkedErr := registry.VMUrgencyOf(t.Context(), r.Host+"/"+vmRepo, fixture.NewerVersion, vmArch)
+
+	// Require the mark as written
+	if want := (registry.VMUrgency{Since: 2, Reason: fixture.Reason}); err != nil || marked != want {
+		t.Errorf("VMUrgencyOf(marked) = %+v, %v, want %+v", marked, err, want)
+	}
+	// Require nothing urgent for a release without a mark
+	if unmarkedErr != nil || unmarked != (registry.VMUrgency{}) {
+		t.Errorf("VMUrgencyOf(unmarked) = %+v, %v, want nothing urgent", unmarked, unmarkedErr)
+	}
+}
+
+// A mark that names another architecture, no revision, or a reason other than one printable line is turned away, so a
+// mark moved to another tag, or one the terminal would show otherwise than written, asks nobody to restart.
+func TestVMUrgencyOfTurnsAwayAMarkThatNamesOtherwise(t *testing.T) {
+	tests := map[string]string{
+		"another architecture": mark(fixture.Version, "arm64", 2, fixture.Reason),
+		"another release":      mark(fixture.NewerVersion, vmArch, 2, fixture.Reason),
+		"no revision":          mark(fixture.Version, vmArch, 0, fixture.Reason),
+		"two lines":            mark(fixture.Version, vmArch, 2, fixture.Reason+"\n"+fixture.Reason),
+		"a control character":  mark(fixture.Version, vmArch, 2, fixture.Reason+"\x1b[2J"),
+	}
+	// Check every mark that names otherwise
+	for name, body := range tests {
+		t.Run(name, func(t *testing.T) {
+			r := aRegistry(t)
+			// Stop when the mark fails to publish
+			if err := r.PushVMUrgency(vmRepo, fixture.Version+"-"+vmArch+"-urgent", body); err != nil {
+				t.Fatalf("Setup: PushVMUrgency() = %v", err)
+			}
+
+			got, err := registry.VMUrgencyOf(t.Context(), r.Host+"/"+vmRepo, fixture.Version, vmArch)
+
+			// Require the mark turned away
+			if err == nil {
+				t.Errorf("VMUrgencyOf() = %+v, want the mark turned away", got)
 			}
 		})
 	}
