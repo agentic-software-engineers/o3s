@@ -1,0 +1,140 @@
+//go:build integration
+
+package vm_test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
+)
+
+func note(format string, args ...any) {
+	f, _ := os.OpenFile(os.Getenv("PROBE_OUT"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	defer f.Close()
+	fmt.Fprintf(f, format+"\n", args...)
+	fmt.Printf(format+"\n", args...)
+}
+
+func sh(script string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "bash", "-c", script).CombinedOutput()
+	if err != nil {
+		return string(out) + " (" + err.Error() + ")"
+	}
+	return string(out)
+}
+
+func TestProbeStall(t *testing.T) {
+	cpus, _ := strconv.Atoi(os.Getenv("PROBE_CPUS"))
+	minutes, _ := strconv.Atoi(os.Getenv("PROBE_MINUTES"))
+	end := time.Now().Add(time.Duration(minutes) * time.Minute)
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
+	d := aDriver(t)
+	o3s := d.(vm.VZ).O3s
+	name := fixture.VMName
+	if err := d.Create(t.Context(), vm.Machine{Name: name, CPUs: cpus, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(paths.VMs(), name)
+	serial := filepath.Join(dir, "serial.log")
+	var times []string
+	starts, stalls := 0, 0
+	for time.Now().Before(end) && stalls < 4 {
+		starts++
+		_ = os.Remove(serial)
+		cmd := exec.Command(o3s, "vz-run", dir)
+		var errs bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &errs, &errs
+		began := time.Now()
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		size := func() int64 {
+			i, err := os.Stat(serial)
+			if err != nil {
+				return 0
+			}
+			return i.Size()
+		}
+		for size() == 0 && time.Since(began) < 120*time.Second {
+			time.Sleep(100 * time.Millisecond)
+		}
+		if size() > 0 {
+			times = append(times, strconv.Itoa(int(time.Since(began).Seconds())))
+			if starts == 1 {
+				time.Sleep(20 * time.Second)
+				b, _ := os.ReadFile(serial)
+				note("FIRST CONSOLE\n%q", b[:min(len(b), 1800)])
+			}
+		} else {
+			stalls++
+			trail, _ := os.ReadFile(filepath.Join(dir, "vz.trail.log"))
+			lines := strings.Split(string(trail), "\n")
+			note("STALL at start %d after %s; stderr %q\ntrail:\n%s", starts, time.Since(began), errs.String(), strings.Join(lines[max(0, len(lines)-6):], "\n"))
+			note("cpu:\n%s", sh(`for i in 1 2 3; do ps -A -o pid,time,%cpu,command | grep -i "Virtualization.VirtualMachine" | grep -v grep; sleep 8; done; uptime`))
+			note("sample:\n%s", sh(`p=$(pgrep -f com.apple.Virtualization.VirtualMachine | head -1); sudo sample $p 4 -mayDie 2>&1 | grep -vE "^ *$" | head -120 | cut -c1-170`))
+			for size() == 0 && time.Since(began) < 6*time.Minute {
+				time.Sleep(time.Second)
+			}
+			note("after %s the console holds %d bytes", time.Since(began), size())
+		}
+		_ = cmd.Process.Signal(syscall.SIGKILL)
+		<-done
+		sh(`while pgrep -f com.apple.Virtualization.VirtualMachine >/dev/null; do sleep 0.2; done`)
+	}
+	note("TOTAL cpus=%d starts=%d stalls=%d seconds to first console byte: %s", cpus, starts, stalls, strings.Join(times, " "))
+}
+
+func TestProbeUnits(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
+	d := aDriver(t)
+	name := fixture.VMName
+	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
+	if err := d.Create(t.Context(), vm.Machine{Name: name, CPUs: fixture.VMCPUs, Memory: fixture.VMMemory, Disk: fixture.VMDisk, Data: fixture.VMData}); err != nil {
+		t.Fatal(err)
+	}
+	for _, boot := range []string{"first", "second"} {
+		began := time.Now()
+		if err := d.Start(t.Context(), name); err != nil {
+			b, _ := os.ReadFile(filepath.Join(paths.VMs(), name, "serial.log"))
+			note("%s start: %v; console %d bytes", boot, err, len(b))
+			return
+		}
+		note("== %s boot ready after %s", boot, time.Since(began).Round(time.Second))
+		for _, c := range []string{
+			"timeout 300 systemctl is-system-running --wait; systemd-analyze time; systemctl --failed --no-legend --plain --no-pager",
+			"systemd-analyze blame --no-pager | head -40",
+			"systemd-analyze critical-chain --no-pager o3s-ready.service | head -40",
+			"for u in $(systemctl --failed --no-legend --plain --no-pager | awk '{print $1}'); do echo \"## $u\"; systemctl cat $u --no-pager; sudo journalctl -b -u $u --no-pager | tail -25; done",
+			"ls -l /dev/ptp* /sys/class/ptp; cat /sys/class/ptp/*/clock_name; lsmod | grep -i ptp; systemd-detect-virt; nproc; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; du -h /usr/lib/o3s/*",
+			"sudo dmesg | grep -iE 'tsc|clocksource|apic|hypervisor|smp' | head -40",
+		} {
+			out, err := guest(t, d, name, "sh", "-c", "'"+strings.ReplaceAll(c, "'", `'\''`)+"'")
+			if strings.Contains(out, "Syntax") || out == "" {
+				out2, err2 := guest(t, d, name, "sh", "-c", c)
+				out, err = out2, err2
+			}
+			note("-- %s: %v\n%s", c[:min(len(c), 50)], err, out)
+		}
+		if err := d.Stop(t.Context(), name); err != nil {
+			note("stop: %v", err)
+			return
+		}
+	}
+}
