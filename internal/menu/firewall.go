@@ -23,12 +23,15 @@ const (
 	remove       = "remove"
 )
 
+// allowedTab is the firewall view's tab of the hosts the cage reaches.
+const allowedTab = "Allowed"
+
 // request names the way a secret goes in the sites of a request. The client certificate is the other way.
 const request = "request"
 
 // firewallView shows the hosts the cage reaches, open at the tab the answers name.
 func firewallView(h Home, a Answers) Question {
-	allowed := Tab{Name: "Allowed", About: "The cage reaches only these hosts.", Header: HostHeader, Options: []Option{{Value: add, Label: "+ Allow a host…"}}}
+	allowed := Tab{Name: allowedTab, About: "The cage reaches only these hosts.", Header: HostHeader, Options: []Option{{Value: add, Label: "+ Allow a host…"}}}
 	expired := false
 	secrets := Tab{Name: "Secrets", About: "The proxy injects each secret on the requests its rules allow.", Empty: "No host binds a secret yet.", Header: BindingHeader}
 	// Show every host with its ports, when it closes, its secrets and who needs it, and each of its secrets with its rules

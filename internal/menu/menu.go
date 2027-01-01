@@ -255,8 +255,6 @@ type Tab struct {
 	Keys []Key
 	// Facts are the labeled facts the tab shows above its rows.
 	Facts []Fact
-	// Route names the group and the group's tab the tab's rows come from, where the tab stands for another view's.
-	Route Route
 }
 
 // Key is a single key a tab acts on, the help it shows, and the value it answers with.

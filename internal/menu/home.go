@@ -54,8 +54,8 @@ func homeView(h Home) Question {
 // homeRoutes name the group and the group's tab each home tab stands for.
 var homeRoutes = map[string]Route{
 	activityTab: {Group: "approval", Tab: queueTab},
-	hostsTab:    {Group: "firewall", Tab: "Allowed"},
-	projectsTab: {Group: "project", Tab: "Projects"},
+	hostsTab:    {Group: "firewall", Tab: allowedTab},
+	projectsTab: {Group: "project", Tab: projectsTab},
 	secretsTab:  {Group: credential, Tab: secretsTab},
 	toolsTab:    {Group: "feature", Tab: installedTab},
 }
@@ -112,11 +112,11 @@ func waiting(entries []approval.Entry) int {
 	return n
 }
 
-// routed is a group's tab under the home view's name for it, holding the route to the group's tab, each row showing
-// as it shows in the group's view, so the pick leads into the group's own dialog.
+// routed is a group's tab under the home view's name for it, each row showing as it shows in the group's view, so the
+// pick leads into the group's own dialog.
 func routed(name string, t Tab) Tab {
 	out := t
-	out.Name, out.Route = name, homeRoutes[name]
+	out.Name = name
 	out.Options = slices.Clone(t.Options)
 	// Show every row as it shows in the group's view
 	for i := range out.Options {
