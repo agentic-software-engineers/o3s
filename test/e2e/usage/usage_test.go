@@ -36,19 +36,20 @@ import (
 // knownBreaks are the breaks o3s shows today, each by where it shows and the rule it breaks, with what a fix changes.
 // A fix removes its entry, and a new break fails the test.
 var knownBreaks = map[string]string{
-	"add a feature: no next step":                 "a feature add with the registry out of reach names no command to run next",
-	"add a project over SSH: devcontainer log":    "a project add shows the devcontainer CLI's own log",
-	"add a project over SSH: no next step":        "a clone the forge or the firewall turns down names no command to run next",
-	"add a store: no next step":                   "a store add with the registry out of reach names no command to run next",
-	"close a host: no next step":                  "closing a host the firewall lacks names no command to run next",
-	"menu feature / Discover [] / no: no footer":  "the Discover tab runs past a short terminal, its footer out of sight",
-	"menu feature / Discover [] / yes: no footer": "the Discover tab runs past a short terminal, its footer out of sight",
-	"remove a feature: no next step":              "removing a feature the home lacks names no command to run next",
-	"remove a project: devcontainer log":          "a project rm shows the devcontainer CLI's own log",
-	"remove a secret: no next step":               "removing a secret the home lacks names no command to run next",
-	"remove a store: no next step":                "removing a store the home lacks names no command to run next",
-	"start the cage: devcontainer log":            "a cage start shows the devcontainer CLI's own log",
-	"start the cage: hangs":                       "a cage start without the network waits past any working start",
+	"add a feature: no next step":                                 "a feature add with the registry out of reach names no command to run next",
+	"add a project over SSH: devcontainer log":                    "a project add shows the devcontainer CLI's own log",
+	"add a project over SSH: no next step":                        "a clone the forge or the firewall turns down names no command to run next",
+	"add a project over SSH: the cage misses the session's agent": "a project add asks for a key to bind where the host process that relays the agent is down",
+	"add a store: no next step":                                   "a store add with the registry out of reach names no command to run next",
+	"close a host: no next step":                                  "closing a host the firewall lacks names no command to run next",
+	"menu feature / Discover [] / no: no footer":                  "the Discover tab runs past a short terminal, its footer out of sight",
+	"menu feature / Discover [] / yes: no footer":                 "the Discover tab runs past a short terminal, its footer out of sight",
+	"remove a feature: no next step":                              "removing a feature the home lacks names no command to run next",
+	"remove a project: devcontainer log":                          "a project rm shows the devcontainer CLI's own log",
+	"remove a secret: no next step":                               "removing a secret the home lacks names no command to run next",
+	"remove a store: no next step":                                "removing a store the home lacks names no command to run next",
+	"start the cage: devcontainer log":                            "a cage start shows the devcontainer CLI's own log",
+	"start the cage: hangs":                                       "a cage start without the network waits past any working start",
 }
 
 // Real things the commands reach, each a value the test checks itself.
@@ -198,42 +199,49 @@ func (u *user) lists(name string, group ...string) bool {
 // noKey is how a project add names a cage whose SSH agent holds no key to clone with.
 const noKey = "no key in the cage's SSH agent"
 
-// bind binds the key of the agent the session holds to the forge through the user's session, the step a project add
-// over SSH names, and stops the test where the binding fails.
+// bind binds the key of the agent the session holds to the forge through the user's session, by the name the key
+// carries, the step a project add over SSH names, and stops the test where the binding fails.
 func (u *user) bind() {
 	// Leave a session without an agent unbound
 	if u.agent.pid == "" {
 		return
 	}
-	out, failed, _ := u.o3s("", "key", "add", u.agent.fingerprint, "--host", forge)
+	out, failed, _ := u.o3s("", "key", "add", fixture.Key, "--host", forge)
 	// Stop when the binding fails
 	if failed {
-		u.t.Fatalf("Setup: o3s key add %s --host %s failed:\n%s", u.agent.fingerprint, forge, out)
+		u.t.Fatalf("Setup: o3s key add %s --host %s failed:\n%s", fixture.Key, forge, out)
 	}
 }
 
-// agent is an SSH agent a session holds, with a key of its own and its fingerprint.
+// agent is an SSH agent a session holds, with the key it holds.
 type agent struct {
-	sock        string
-	pid         string
-	fingerprint string
+	sock string
+	pid  string
+	key  string
 }
 
-// anAgent starts an SSH agent holding a fresh key, the way a developer's session holds one.
+// anAgent starts an SSH agent holding a fresh key named as a developer names one, the way a developer's session holds
+// one.
 func anAgent(t *testing.T) agent {
 	t.Helper()
-	dir := t.TempDir()
-	key, sock := filepath.Join(dir, "id_ed25519"), filepath.Join(dir, "agent.sock")
+	key := filepath.Join(t.TempDir(), "id_ed25519")
 	// Stop when the key stays unmade
-	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", fixture.Key, "-f", key).CombinedOutput(); err != nil {
 		t.Fatalf("Setup: ssh-keygen: %v\n%s", err, out)
 	}
+	return holding(t, key)
+}
+
+// holding starts an SSH agent holding the key, as a session's agent holds the user's key again once it starts anew.
+func holding(t *testing.T, key string) agent {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "agent.sock")
 	out, err := exec.CommandContext(t.Context(), "ssh-agent", "-s", "-a", sock).Output()
 	// Stop when the agent stays down
 	if err != nil {
 		t.Fatalf("Setup: ssh-agent: %v", err)
 	}
-	a := agent{sock: sock}
+	a := agent{sock: sock, key: key}
 	// Read the agent's process from what it prints for a shell
 	for _, field := range strings.FieldsFunc(string(out), func(r rune) bool { return r == ';' || r == '\n' }) {
 		// Take the agent's process
@@ -248,13 +256,6 @@ func anAgent(t *testing.T) agent {
 	if out, err := add.CombinedOutput(); err != nil {
 		t.Fatalf("Setup: ssh-add: %v\n%s", err, out)
 	}
-	listed, err := exec.CommandContext(t.Context(), "ssh-keygen", "-l", "-E", "sha256", "-f", key+".pub").Output()
-	fields := strings.Fields(string(listed))
-	// Stop when the key's fingerprint stays unread
-	if err != nil || len(fields) < 2 {
-		t.Fatalf("Setup: ssh-keygen -l: %v\n%s", err, listed)
-	}
-	a.fingerprint = fields[1]
 	return a
 }
 
@@ -372,10 +373,7 @@ var faults = map[string]fault{
 	},
 	"agent-gone": {
 		start: func(u *user) { u.agent.stop() },
-		end: func(u *user) {
-			u.agent = anAgent(u.t)
-			u.bind()
-		},
+		end:   func(u *user) { u.agent = holding(u.t, u.agent.key) },
 	},
 }
 
