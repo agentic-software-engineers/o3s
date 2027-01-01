@@ -194,21 +194,22 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
-	t.Run("opens in VS Code over an SSH entry that reaches the VM", func(t *testing.T) {
+	t.Run("opens in VS Code over the cage's own SSH entry", func(t *testing.T) {
 		editor.use(t)
 		out, err := stacktest.O3sIn(t, dir, "cage", "ide")
 		// Stop when the editor stays closed
 		if err != nil {
 			t.Fatalf("o3s cage ide = %v\n%s", err, out)
 		}
+		host := cageHost(t)
 		opened, _ := os.ReadFile(filepath.Join(editor.bin, "code.log"))
-		// Require the link to the cage over the VM's SSH entry
-		if !strings.Contains(string(opened), "@ssh-remote+o3s/") {
-			t.Errorf("the editor opened %q, want the cage over the SSH host o3s", opened)
+		// Require the link to the cage over the cage's own SSH entry
+		if !strings.Contains(string(opened), "@ssh-remote+"+host+"/") {
+			t.Errorf("the editor opened %q, want the cage over the SSH host %s", opened, host)
 		}
-		// Require the system's SSH client to reach the VM through the entry
-		if out, err := editor.ssh(t); err != nil {
-			t.Errorf("ssh o3s = %v\n%s\nwant the VM reached through the entry o3s wrote", err, out)
+		// Require the system's SSH client to reach the cage through its entry
+		if out, err := editor.ssh(t, host); err != nil {
+			t.Errorf("ssh %s = %v\n%s\nwant the cage reached through the entry o3s wrote", host, err, out)
 		}
 	})
 
@@ -309,7 +310,7 @@ func TestTheHomesVM(t *testing.T) {
 	reached := t.Run("stays reachable over SSH after a restart", func(t *testing.T) {
 		editor.use(t)
 		// Require the entry to find the VM wherever its new start placed it
-		if out, err := editor.ssh(t); err != nil {
+		if out, err := editor.ssh(t, "o3s"); err != nil {
 			t.Errorf("ssh o3s after a restart = %v\n%s\nwant the VM reached at the address it holds now", err, out)
 		}
 	})
@@ -556,10 +557,21 @@ func (e editor) use(t *testing.T) {
 	t.Setenv("USERPROFILE", e.home)
 }
 
-// ssh runs a command in the home's VM with the system's SSH client, through the SSH config o3s wrote for the user.
-func (e editor) ssh(t *testing.T) (string, error) {
+// ssh runs a command on the host named with the system's SSH client, through the SSH config o3s wrote for the user.
+func (e editor) ssh(t *testing.T, host string) (string, error) {
 	t.Helper()
-	return e.run(t, "", nil, "ssh", "o3s", "true")
+	return e.run(t, "", nil, "ssh", host, "true")
+}
+
+// cageHost is the name o3s writes the SSH entry of the home's cage under: the home's stack name with .cage.
+func cageHost(t *testing.T) string {
+	t.Helper()
+	r, err := homes.Load(homes.Default)
+	// Stop when the machine keeps no record of the home
+	if err != nil {
+		t.Fatalf("Setup: read the home's record = %v", err)
+	}
+	return r.Stack() + ".cage"
 }
 
 // run runs one of the system's SSH clients, ssh or scp, through the SSH config o3s wrote for the user, in the folder dir
