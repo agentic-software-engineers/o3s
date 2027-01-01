@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 )
@@ -87,6 +88,27 @@ func newImage(ctx context.Context, name, file string) (bool, error) {
 		return false, err
 	}
 	return wants(m, sum)
+}
+
+// staged reads when the root disk a VM takes at its next start was staged, the zero time where none waits.
+func staged(name, file string) (time.Time, error) {
+	dir := vmDir(name)
+	r := rootsIn(dir, file)
+	m, err := machineOf(dir, r)
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read, and the zero time for a VM without a staged image
+	if err != nil || m.Staged == "" {
+		return time.Time{}, err
+	}
+	info, err := os.Stat(r.staged)
+	// Hand back a staged disk that fails to read
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }
 
 // machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.

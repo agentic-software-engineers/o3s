@@ -341,3 +341,48 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 		})
 	}
 }
+
+// TestStagedNamesWhenAnImageWaits checks that a VM with a staged disk names when it was staged, and that one without a
+// staged disk, or whose staged disk is gone, has none waiting.
+func TestStagedNamesWhenAnImageWaits(t *testing.T) {
+	cases := []struct {
+		name    string
+		machine *Machine
+		disk    bool
+		waits   bool
+		err     error
+	}{
+		{"absent", nil, false, false, ErrAbsent},
+		{"current", &Machine{Image: fixture.ImageSum}, false, false, nil},
+		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, true, true, nil},
+		{"staged, disk gone", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, false, false, nil},
+	}
+	// Ask each VM whether an image waits
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			dir := vmDir(fixture.VMName)
+			// Record the VM where the case has one
+			if c.machine != nil {
+				// Stop when the VM's folder fails to make
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+				c.machine.Name = fixture.VMName
+				record(t, dir, *c.machine)
+			}
+			// Stage the disk where the case has one
+			if c.disk {
+				// Stop when the staged disk fails to write
+				if err := os.WriteFile(rootsIn(dir, testRoot).staged, nil, 0o600); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+			}
+			at, err := staged(fixture.VMName, testRoot)
+			// Fail on an answer other than the case's
+			if at.IsZero() == c.waits || !errors.Is(err, c.err) {
+				t.Errorf("staged = %v, %v, want an image waiting %v, %v", at, err, c.waits, c.err)
+			}
+		})
+	}
+}
