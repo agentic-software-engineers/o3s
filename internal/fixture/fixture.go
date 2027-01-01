@@ -114,6 +114,14 @@ const (
 	CageMemory = "2GiB"
 )
 
+// What a home sets for its VM.
+const (
+	// VMSetCPUs is how many processors a home sets for its VM.
+	VMSetCPUs = 4
+	// VMSetMemory is the memory a home sets for its VM, as the settings write it.
+	VMSetMemory = "8GiB"
+)
+
 // Addresses the allowlist names.
 const (
 	// Address is a single address.
@@ -702,6 +710,8 @@ func Env() map[string]string {
 		"WINDOWS_STATE_DIR":          WindowsStateDir,
 		"CAGE_CPUS":                  strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":                CageMemory,
+		"VM_SET_CPUS":                strconv.Itoa(VMSetCPUs),
+		"VM_SET_MEMORY":              VMSetMemory,
 		"PUBLIC_KEY":                 PublicKey,
 		"ADDRESS":                    Address,
 		"ADDRESS_V6":                 AddressV6,

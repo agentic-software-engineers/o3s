@@ -88,6 +88,10 @@
     "cpus": 2,
     "memory": "2GiB"
   },
+  "vm": {
+    "cpus": 4,
+    "memory": "8GiB"
+  },
   "jobs": [
     {
       "name": "apply-example",

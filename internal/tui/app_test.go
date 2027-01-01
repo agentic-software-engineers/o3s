@@ -118,10 +118,10 @@ func drive(m model, msgs ...tea.Msg) (model, bool) {
 // allowLine is the command line allowing the fixture host on the HTTPS port for good ends in.
 var allowLine = "firewall add " + fixture.Host + " --port " + port + " --yes"
 
-// allowing allows the fixture host on the HTTPS port for good, from the main menu to the review.
+// allowing allows the fixture host on the HTTPS port for good, from the home view to the review.
 func allowing(t *testing.T, m model) model {
 	t.Helper()
-	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host, enter, "1", "1", "1")...)
+	m, _ = drive(inGroup(t, m, "firewall"), keys(enter, fixture.Host, enter, "1", "1", "1")...)
 	return m
 }
 
@@ -150,7 +150,7 @@ func TestAppRunsADialogAndGoesBackToTheGroup(t *testing.T) {
 func TestAppStepsBackWithTheAnswer(t *testing.T) {
 	m, _ := anApp(t, nil)
 
-	m, _ = drive(chosen(t, m, "firewall"), keys(enter, fixture.Host, enter, esc)...)
+	m, _ = drive(inGroup(t, m, "firewall"), keys(enter, fixture.Host, enter, esc)...)
 
 	// Require the hosts question again, holding the host typed
 	if view := stripped(m.field.View(usualWidth, usualHeight)); m.q.Key != "hosts" || !strings.Contains(view, "❯ "+fixture.Host) {
@@ -162,12 +162,12 @@ func TestAppStepsBackWithTheAnswer(t *testing.T) {
 	}
 }
 
-// Esc on the main menu and Ctrl+C anywhere leave.
+// Esc on the home view and Ctrl+C anywhere leave.
 func TestEscAndCtrlCLeaveTheApp(t *testing.T) {
 	m, _ := anApp(t, nil)
 
 	_, escQuit := drive(m, esc)
-	_, ctrlQuit := drive(chosen(t, m, "firewall"), ctrlC)
+	_, ctrlQuit := drive(inGroup(t, m, "firewall"), ctrlC)
 
 	// Require both to leave
 	if !escQuit || !ctrlQuit {
@@ -215,7 +215,7 @@ func TestAppShowsTheViewAfterQuietCommands(t *testing.T) {
 	}
 	m, _ = settle(m, m.Init())
 
-	m, _ = drive(chosen(t, m, "feature"), keys(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModCtrl}, enter)...)
+	m, _ = drive(inGroup(t, m, "feature"), keys(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModCtrl}, enter)...)
 
 	// Require the feature view again, skipping the result screen
 	if m.state != asking || m.q.Key != "view" {
@@ -252,7 +252,7 @@ func TestAppKeepsTheReasonOfAFailureOnTheTerminal(t *testing.T) {
 	}
 	m.cfg.Runner = process
 
-	m = chosen(t, chosen(t, m, "cage"), "shell")
+	m = chosen(t, inGroup(t, m, "cage"), "shell")
 
 	view := stripped(m.View().Content)
 	// Require the command's own reason
@@ -278,7 +278,7 @@ func TestAppNamesACapturedErrorOnce(t *testing.T) {
 func TestAppHandsTheTerminalToTheShell(t *testing.T) {
 	m, handed := anApp(t, nil)
 
-	m = chosen(t, chosen(t, m, "cage"), "shell")
+	m = chosen(t, inGroup(t, m, "cage"), "shell")
 
 	// Require the shell handed the terminal, and the cage's view again once it ends
 	if len(*handed) != 1 || !strings.HasSuffix((*handed)[0], "cage shell") || m.state != asking || m.q.Key != "action" {
@@ -291,7 +291,7 @@ func TestAppKeepsTheEndOfALongTrail(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.width = narrow
 
-	m, _ = drive(chosen(t, m, "firewall"), enter)
+	m, _ = drive(inGroup(t, m, "firewall"), enter)
 
 	row := strings.Split(stripped(m.View().Content), "\n")[len(wordmark)-1]
 	trail := besideWordmark([]string{row})[0]
@@ -556,7 +556,7 @@ func TestAViewWaitingForRowsWaitsOnTheAppsClock(t *testing.T) {
 	}
 
 	m, _ = settle(m, m.Init())
-	chosen(t, m, "feature")
+	drive(toTab(t, m, m.field.(view), "Tools"), keys("d")...)
 
 	// Require one wait for the next ask, as long as the app waits between asks
 	if diff := cmp.Diff([]time.Duration{refreshEvery}, waited); diff != "" {
@@ -572,7 +572,7 @@ func TestAppFillsInAViewAsItsRowsComeIn(t *testing.T) {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store}, Lookup: slowStore{ready: &ready}}
 	}
 	m, _ = settle(m, m.Init())
-	m, _ = drive(chosen(t, m, "feature"), right)
+	m, _ = drive(inGroup(t, m, "feature"), right)
 
 	waiting := stripped(m.View().Content)
 	ready = true
@@ -617,7 +617,7 @@ func TestAViewKeepsMarksAndSearchAsItsRowsComeIn(t *testing.T) {
 		return menu.Home{Dir: fixture.HomeDir, Exists: true, Stores: []string{fixture.Store, fixture.NestedStore}, Lookup: twoStores{slowStore{ready: &ready}}}
 	}
 	m, _ = settle(m, m.Init())
-	m, _ = drive(chosen(t, m, "feature"), right, space)
+	m, _ = drive(inGroup(t, m, "feature"), right, space)
 	m, _ = drive(m, keys("/", "feature-0")...)
 	marked, filter := slices.Clone(listOf(m.field).marked()), listOf(m.field).filter
 
@@ -657,7 +657,7 @@ func TestAppLeavesForTheNewBinary(t *testing.T) {
 	}
 }
 
-// A menu resumed at a group's view keeps the main menu behind it, so Esc steps back instead of leaving.
+// A menu resumed at a group's view keeps the home view behind it, so Esc steps back instead of leaving.
 func TestAppResumesWithTheMainMenuBehind(t *testing.T) {
 	m, _ := anApp(t, nil)
 	m.cfg.Resume = menu.Open("firewall")
@@ -666,7 +666,7 @@ func TestAppResumesWithTheMainMenuBehind(t *testing.T) {
 
 	back, quit := drive(m, esc)
 
-	// Require the group's view first, then the main menu on Esc
+	// Require the group's view first, then the home view on Esc
 	if m.q.Key != "view" || quit || back.q.Key != "do" {
 		t.Errorf("opened on %q, after esc quit %v on %q, want the view then the main menu", m.q.Key, quit, back.q.Key)
 	}
@@ -800,7 +800,7 @@ func onBackground(t *testing.T, bg Background, msgs ...tea.Msg) model {
 	m.width, m.height = usualWidth, usualHeight
 	m, _ = settle(m, m.Init())
 	m, _ = drive(m, msgs...)
-	m, _ = drive(chosen(t, m, "firewall"), enter)
+	m, _ = drive(toTab(t, m, m.field.(view), "Hosts"), enter)
 	return m
 }
 

@@ -232,6 +232,59 @@ func TestTheVMImageWorkflowRunsOnEveryInputOfTheVM(t *testing.T) {
 	}
 }
 
+// starts reports whether a change to the file starts a workflow with the paths filter, whose last pattern that names
+// the file decides, one that leads with ! turning the file away.
+func starts(file string, paths []string) bool {
+	verdict := false
+	// Let each pattern that names the file overrule the ones before it
+	for _, pattern := range paths {
+		name, away := strings.CutPrefix(pattern, "!")
+		folder, tests := strings.CutSuffix(name, "*_test.go")
+		// Match every test of a folder, every test there is, or a path and the tree below it
+		if tests && strings.HasSuffix(file, "_test.go") && (folder == "**/" || filepath.ToSlash(filepath.Dir(file))+"/" == folder) || !tests && covered(file, []string{name}) {
+			verdict = !away
+		}
+	}
+	return verdict
+}
+
+// tested matches each folder of packages a step's go test or test/retry names.
+var tested = regexp.MustCompile(`\./((?:internal|test/integration)/[\w/]+)/\.\.\.`)
+
+// The VM image workflow runs on a change to a unit test only where one of its jobs runs that test, on a pull request and
+// on main.
+func TestTheVMImageWorkflowRunsOnTheTestsItsJobsRunAlone(t *testing.T) {
+	data, err := os.ReadFile(workflow)
+	// Stop when the workflow stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", workflow, err)
+	}
+	var run []string
+	// Name every folder whose tests a job runs
+	for _, match := range tested.FindAllStringSubmatch(string(data), -1) {
+		run = append(run, match[1])
+	}
+	list := exec.CommandContext(t.Context(), "git", "ls-files", "*_test.go")
+	list.Dir = root
+	files, err := list.Output()
+	// Stop when the tests stay unlisted, or no job names a folder
+	if err != nil || len(files) == 0 || len(run) == 0 {
+		t.Fatalf("Setup: %d bytes of tests, %v, in the folders %v", len(files), err, run)
+	}
+
+	// Hold the filter of each event that starts the workflow
+	for _, event := range []string{"pull_request", "push"} {
+		paths := pathsFilter(t, event)
+		// Require each test to start the workflow exactly where a job runs it
+		for file := range strings.FieldsSeq(string(files)) {
+			// Name the test the filter reads the other way
+			if got, want := starts(file, paths), covered(file, run); got != want {
+				t.Errorf("a change to %s starts the %s run = %v, want %v", file, event, got, want)
+			}
+		}
+	}
+}
+
 // script matches each script under images/ a build step runs.
 var script = regexp.MustCompile(`images/[\w/.-]+\.sh`)
 
