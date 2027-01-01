@@ -63,29 +63,6 @@ func create(ctx context.Context, m Machine) error {
 	return cloneDisk(base, disk, m.Disk)
 }
 
-// stage makes a root disk from the running release's base image beside the one the VM boots, grown to the machine's
-// size, and reports whether a new image waits.
-func stage(ctx context.Context, name string) (bool, error) {
-	dir := vmDir(name)
-	m, err := readMachine(dir)
-	// Turn away a VM yet to be created
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
-	}
-	// Hand back a machine that fails to read
-	if err != nil {
-		return false, err
-	}
-	base, sum, err := baseImage(ctx)
-	// Hand back a base image out of reach
-	if err != nil {
-		return false, err
-	}
-	return stageRoot(dir, rootsIn(dir, diskFile), filepath.Join(dir, dataFile), sum, func(path string) error {
-		return cloneDisk(base, path, m.Disk)
-	})
-}
-
 // prepare readies a created VM to start through a given o3s: its data disk grown to the machine's size, its SSH entry
 // written, and the host listening on its ready port. It hands back the machine and the ready port's listener.
 func prepare(dir, name, o3s string, v relay.VsockHost) (Machine, net.Listener, error) {

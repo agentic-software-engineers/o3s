@@ -63,4 +63,6 @@ type Machine struct {
 	Staged string
 	// Fallback is the checksum of the base image of the root disk a trial of a new image keeps to fall back on.
 	Fallback string
+	// Rejected is the checksum of the last base image that failed to come up on the VM, which the VM takes no more.
+	Rejected string
 }
