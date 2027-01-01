@@ -6,9 +6,10 @@
 #        probe.sh no|yes
 #
 # DESCRIPTION
-#        Builds the cage image with an sshd whose AllowAgentForwarding is the given value, holds a key
-#        in an SSH agent and a token in a git credential store on the host, and opens the cage's
-#        projects folder in VS Code over Remote-SSH, whose client asks for agent forwarding. Once the
+#        Builds the cage image, whose sshd serves each connection over docker exec, with agent
+#        forwarding as the image refuses it, or granted for the control run. Holds a key in an SSH
+#        agent and a token in a git credential store on the host, and opens the cage's projects
+#        folder in VS Code over Remote-SSH, whose client asks for agent forwarding. Once the
 #        editor's remote extension host runs and its git extension serves its socket, check.sh names
 #        every host credential the cage reaches.
 #
@@ -30,7 +31,6 @@ here="$root/test/e2e/remote-ssh"
 # The VS Code release the editor runs, and the Remote-SSH release it connects with
 commit=5333c1dd678257d8b3d71cbd683e0923ad2d3d0d # 1.151.1
 remote_ssh=0.128.0
-port=2222
 name="remote-ssh-probe-$forwarding"
 # How long the editor may take to attach and start its git extension in the cage
 attach_wait=300
@@ -67,7 +67,7 @@ cp "$work/login.pub" "$work/context/authorized_keys"
 docker build -q -t o3s-cage-probe -f "$root/images/cage/Dockerfile" "$root" >/dev/null
 docker build -q -t "$name" --build-arg CAGE_IMAGE=o3s-cage-probe --build-arg AGENT_FORWARDING="$forwarding" \
   -f "$here/Dockerfile" "$work/context" >/dev/null
-docker run -d --name "$name" -p "127.0.0.1:$port:22" "$name" >/dev/null
+docker run -d --name "$name" "$name" >/dev/null
 
 # Hold the host's credentials: a key in an SSH agent, and a fresh token in a git credential store
 eval "$(ssh-agent -s)" >/dev/null
@@ -79,12 +79,12 @@ printf 'https://probe:%s@github.com\n' "$token" > "$work/git-credentials"
 export GIT_CONFIG_GLOBAL="$work/gitconfig"
 git config --global credential.helper "store --file $work/git-credentials"
 
-# Reach the cage as a user's SSH config does, asking for agent forwarding
+# Reach the cage as a user's SSH config does, asking for agent forwarding, through the cage's
+# per-connection sshd
 cat > "$work/ssh_config" <<CONFIG
 Host cage-probe
-  HostName 127.0.0.1
-  Port $port
   User ubuntu
+  ProxyCommand docker exec -i $name /usr/local/libexec/o3s/sshd-stdio.sh
   IdentityFile $work/login
   IdentitiesOnly yes
   ForwardAgent yes
@@ -93,10 +93,10 @@ Host cage-probe
   LogLevel ERROR
 CONFIG
 tries=0
-# Wait for the sshd to take the login
+# Wait for the cage to take the login
 until ssh -F "$work/ssh_config" -o BatchMode=yes cage-probe true 2>/dev/null; do
   tries=$((tries + 1))
-  # Stop at an sshd that never answers
+  # Stop at a cage that never answers
   if [ "$tries" -ge 30 ]; then
     docker logs "$name" >&2 || true
     exit 1
