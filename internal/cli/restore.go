@@ -16,36 +16,46 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
 // restore is a saved home on its way into a new one, its secrets open.
 type restore struct {
-	home    portable.Home
+	folder string
+	home   portable.Home
+	// landed marks a home an earlier init wrote the saved one's files and secrets for, its projects perhaps to come.
+	landed  bool
 	secrets portable.Secrets
 	key     portable.Key
 }
 
 // readRestore reads a saved home from a folder, shows what it opens and brings, and opens its secrets once the user
-// agrees, all before anything is written. It hands back none for a home the user declines.
+// agrees, all before anything is written. A home an earlier init began from the same folder goes on where it stopped,
+// and every other home this machine holds stays as it is. It hands back none for a home the user declines.
 func readRestore(cmd *cobra.Command, r homes.Record, isNew bool, folder string, yes bool) (*restore, error) {
-	// Keep a home this machine holds as it is
-	if !isNew {
-		return nil, fmt.Errorf("%w: this machine keeps the home %s already, name a new one with --name", ErrUsage, r.Name)
-	}
 	h, err := portable.Load(folder)
 	// Hand back a folder that holds no saved home
 	if err != nil {
 		return nil, err
+	}
+	// Keep a home this machine holds as it is, apart from one this folder began
+	if (!isNew || home.Exists(r.Path)) && !h.Begun(r.Name) {
+		return nil, fmt.Errorf("%w: this machine keeps the home %s already, name a new one with --name", ErrUsage, r.Name)
 	}
 	c, err := h.Config()
 	// Hand back settings that fail to read
 	if err != nil {
 		return nil, err
 	}
+	_, store, err := loadSecrets()
+	// Hand back a secrets file that fails to load
+	if err != nil {
+		return nil, err
+	}
 	out := cmd.OutOrStdout()
-	brings(out, h, c)
+	brings(out, h, c, store)
 	ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "make this home")
 	// Hand back an answer that fails to arrive
 	if err != nil {
@@ -56,9 +66,9 @@ func readRestore(cmd *cobra.Command, r homes.Record, isNew bool, folder string, 
 		fmt.Fprintln(out, "Made no home")
 		return nil, nil
 	}
-	from := &restore{home: h}
-	// Leave the key out where the folder holds no secrets
-	if !portable.Sealed(folder) {
+	from := &restore{folder: folder, home: h, landed: !isNew}
+	// Leave the key out where the secrets landed already or the folder holds none
+	if from.landed || !portable.Sealed(folder) {
 		return from, nil
 	}
 	identity, err := readHidden(cmd, "Key that opens the secrets, empty to leave them out")
@@ -75,13 +85,22 @@ func readRestore(cmd *cobra.Command, r homes.Record, isNew bool, folder string, 
 	return from, err
 }
 
-// brings shows everything a saved home opens and brings, since whoever can write its folder decides it.
-func brings(out io.Writer, h portable.Home, c config.Config) {
+// brings shows everything a saved home opens and brings, since whoever can write its folder decides it, and names each
+// secret whose value comes from this machine.
+func brings(out io.Writer, h portable.Home, c config.Config, store secrets.Store) {
 	lines := []string{"This home comes with:"}
 	now := time.Now()
 	// Show every host with its ports, its secrets and their rules
 	for _, host := range c.Hosts {
-		lines = append(lines, "  "+allowed(host, now))
+		lines = append(lines, "  "+allowed(host, now)+rest(host, "name", "ports", "secrets", "expires", "neededBy"))
+		// Show what a secret's line leaves out, and a value of this machine's that goes to the host
+		for _, b := range host.Secrets {
+			// Add what the host's line leaves out
+			if more := rest(b, "name", "inject", "methods", "paths", "ports", "helper", "username", "expires", "neededBy"); more != "" {
+				lines = append(lines, "    "+b.Name+more)
+			}
+			lines = append(lines, held(store, b.Name, "goes to "+host.Name)...)
+		}
 	}
 	var features map[string]json.RawMessage
 	_ = json.Unmarshal(h.Features, &features)
@@ -102,19 +121,47 @@ func brings(out io.Writer, h portable.Home, c config.Config) {
 		if o.Passthrough {
 			line += ", its real tokens in the cage"
 		}
-		lines = append(lines, line)
+		lines = append(lines, line+rest(o, "name", "token", "passthrough", "neededBy"))
 	}
 	// Show every key with the hosts it logs in to
 	for _, k := range c.Keys {
-		lines = append(lines, strings.TrimRight("  Key "+k.Name+" ("+string(k.Kind)+") "+strings.Join(k.Destinations, ", "), " "))
+		lines = append(lines, "  Key "+k.Name+rest(k, "name"))
 	}
-	// Show every job with what it reaches and receives
+	// Show every job with its whole policy, and each value of this machine's it receives
 	for _, j := range c.Jobs {
-		lines = append(lines, "  "+jobReading(j))
+		lines = append(lines, "  Job "+j.Name+rest(j, "name"))
+		// Name a value of this machine's that goes to a host
+		for _, b := range j.Secrets {
+			lines = append(lines, held(store, b.Name, "goes to "+b.Host)...)
+		}
+		// Name a value of this machine's that the job reads
+		for _, name := range j.Plain {
+			lines = append(lines, held(store, name, "goes to the job "+j.Name)...)
+		}
 	}
 	// Show every project with where it clones from
 	for _, p := range h.Projects {
 		lines = append(lines, "  Project "+p.Name+" from "+p.Remote)
+	}
+	// Show every store the menu offers features from
+	for _, s := range c.Stores {
+		lines = append(lines, "  Feature store "+s.ID)
+	}
+	audit := "off"
+	// Name an audit file the home writes
+	if c.OCSF {
+		audit = "on"
+	}
+	lines = append(lines, "  Audit events "+audit)
+	// Show the settings and the config's keys that have no line of their own
+	for _, more := range []string{
+		rest(c, "$schema", "hosts", "oauth", "keys", "jobs", "stores", "ocsf"),
+		rest(h.Own, "features", "containerEnv"),
+	} {
+		// Leave out a part that holds nothing more
+		if more != "" {
+			lines = append(lines, "  Settings"+more)
+		}
 	}
 	// Show each line with the signs a terminal prints alone, so no text in the folder redraws the screen
 	for _, line := range lines {
@@ -122,26 +169,32 @@ func brings(out io.Writer, h portable.Home, c config.Config) {
 	}
 }
 
-// jobReading names a job with the project it runs in, the hosts it reaches, and the secrets and keys it works with.
-func jobReading(j config.Job) string {
-	parts := []string{"Job " + j.Name + " for " + j.Project}
-	// Add every host the job reaches
-	for _, h := range j.Hosts {
-		parts = append(parts, "reaches "+h.Name+":"+config.JoinPorts(h.Ports))
+// held names a secret this machine holds a value for and where the home takes it, since the saved home names the secret
+// alone and the value is the user's own.
+func held(store secrets.Store, name, where string) []string {
+	// Leave out a secret whose value comes from the folder
+	if _, ok := store.Value(name); !ok {
+		return nil
 	}
-	// Add every secret with the host it travels to
-	for _, b := range j.Secrets {
-		parts = append(parts, "sends "+b.Name+" to "+b.Host)
+	return []string{"  ! This machine's own value of " + name + " " + where}
+}
+
+// rest shows the fields of a part of the settings that its line leaves out, as JSON after a space, and nothing where
+// the line shows all of them. A field the settings gain later shows here from the start.
+func rest(part any, shown ...string) string {
+	data, _ := json.Marshal(part)
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(data, &fields)
+	// Leave out each field the line shows
+	for _, name := range shown {
+		delete(fields, name)
 	}
-	// Add every value the job receives in plain form
-	for _, name := range j.Plain {
-		parts = append(parts, "reads "+name)
+	// Show nothing where the line shows every field
+	if len(fields) == 0 {
+		return ""
 	}
-	// Add every key that decrypts for the job
-	for _, k := range j.Keys {
-		parts = append(parts, "decrypts with "+k.Name)
-	}
-	return strings.Join(parts, ", ")
+	more, _ := json.Marshal(fields)
+	return " " + string(more)
 }
 
 // printed keeps a sign a terminal prints, and puts a mark in the place of any other.
@@ -156,6 +209,10 @@ func printed(r rune) rune {
 // apply puts the saved home into the new one's files and its secrets on this machine, and keeps its key for the saves
 // to come.
 func (from *restore) apply(cmd *cobra.Command, r homes.Record) error {
+	// Hand back a beginning that stays unnoted, which the next init goes on from
+	if err := from.home.Begin(r.Name); err != nil {
+		return err
+	}
 	// Hand back files that stay unwritten
 	if err := from.home.Apply(r.Path); err != nil {
 		return err
@@ -189,18 +246,20 @@ func (from *restore) apply(cmd *cobra.Command, r homes.Record) error {
 	return from.key.Keep(r.Name)
 }
 
-// projects starts the new home's cage and clones every saved project into it, and names the ones to add later, such as
-// those a sign-in in the cage has yet to open.
-func (from *restore) projects(cmd *cobra.Command, r homes.Record) {
+// projects starts the new home's cage and clones every saved project into it, and names the ones still to come, such as
+// those a sign-in in the cage has yet to open, and the command that goes on.
+func (from *restore) projects(cmd *cobra.Command, r homes.Record) error {
 	// Leave the cage's first start to the user of a home without projects
 	if len(from.home.Projects) == 0 {
-		return
+		return portable.Finish(r.Name)
 	}
-	// Name the projects to add later where the cage stays down
+	// Name what is still to come where the cage stays down or a clone fails
 	if err := from.clone(cmd, r); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "error: %v\n", err)
 		from.later(cmd, r)
+		return nil
 	}
+	return portable.Finish(r.Name)
 }
 
 // clone starts the cage and clones every saved project, dropping each one that lands from those left.
@@ -220,6 +279,11 @@ func (from *restore) clone(cmd *cobra.Command, r homes.Record) error {
 	if err != nil {
 		return err
 	}
+	// Pass over the projects an earlier init cloned
+	from.home.Projects = slices.DeleteFunc(from.home.Projects, func(p portable.Project) bool {
+		repo, _, err := p.Repository()
+		return err == nil && slices.ContainsFunc(ws.Folders(), func(f workspace.Folder) bool { return f.Path == repo.Path() })
+	})
 	var failed error
 	from.home.Projects = slices.DeleteFunc(from.home.Projects, func(p portable.Project) bool {
 		repo, at, err := p.Repository()
@@ -257,16 +321,17 @@ func startedCage(cmd *cobra.Command, r homes.Record) (inCage, error) {
 	return cageOf(cmd, r)
 }
 
-// later names the command that adds each saved project still to clone, and nothing for a home that comes from no saved
+// later names the projects still to clone and the command that goes on, and nothing for a home that comes from no saved
 // one.
 func (from *restore) later(cmd *cobra.Command, r homes.Record) {
-	// Leave a home without projects to clone alone
-	if from == nil || len(from.home.Projects) == 0 {
+	// Leave a home that comes from no saved one alone
+	if from == nil {
 		return
 	}
-	fmt.Fprintln(cmd.OutOrStdout(), "Projects still to clone, once the home runs and is signed in:")
-	// Name every project's command
+	out := cmd.OutOrStdout()
+	// Name every project still to clone
 	for _, p := range from.home.Projects {
-		fmt.Fprintln(cmd.OutOrStdout(), "  "+homeCommand(r, "project add "+p.Remote))
+		fmt.Fprintf(out, "Still to clone: %s\n", p.Name)
 	}
+	fmt.Fprintf(out, "To go on once the cause is gone or the home is signed in, run:\n  %s\n", homeCommand(r, "init --from "+from.folder))
 }

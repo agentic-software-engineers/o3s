@@ -78,11 +78,11 @@ esac
 exit 0
 `
 
-// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key file it opens a file with in
+// fakeSOPS stands in for the pinned SOPS release, so a script sees each run and the key it opens a file with in
 // the log the script names. It encrypts a document into base64, so a script sees the file holds no value in plain, and
 // opens one again.
 const fakeSOPS = `#!/bin/sh
-echo "$* ${SOPS_AGE_KEY_FILE:+key=$SOPS_AGE_KEY_FILE}" >> %q
+echo "$* ${SOPS_AGE_KEY:+key=$SOPS_AGE_KEY}" >> %q
 # Encrypt a document into its base64 form, and open one again
 case "$3" in
   encrypt) printf 'ENC[%%s]\n' "$(base64 | tr -d '\n')" ;;

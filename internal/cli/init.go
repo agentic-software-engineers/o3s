@@ -92,14 +92,17 @@ func newInit() *cobra.Command {
 					return err
 				}
 			}
-			// Hand back a home that fails to appear, its saved projects named for later
+			// Hand back a home that fails to appear, naming the command that goes on for one from a saved home
 			if err := makeHome(cmd, r, isNew && skipVM, skipAppArmor, from, s); err != nil {
 				from.later(cmd, r)
 				return err
 			}
 			// Bring the saved projects back into the new home's cage
 			if from != nil {
-				from.projects(cmd, r)
+				// Hand back a finish that stays unnoted
+				if err := from.projects(cmd, r); err != nil {
+					return err
+				}
 			}
 			// Leave the home's start to the user where the start at boot stays unasked
 			if !atBoot {
@@ -354,8 +357,8 @@ func writeHome(cmd *cobra.Command, r homes.Record, from *restore) (bool, error) 
 	for _, path := range seeded {
 		fmt.Fprintf(out, "Wrote %s\n", path)
 	}
-	// Leave a home that comes from no saved one as it is
-	if from == nil {
+	// Leave a home that comes from no saved one, and one the saved home's files landed in, as it is
+	if from == nil || from.landed {
 		return fresh, nil
 	}
 	return fresh, from.apply(cmd, r)

@@ -155,7 +155,12 @@ func addSOPS(cmd *cobra.Command, name string, t sopsTarget) error {
 	if err != nil {
 		return err
 	}
-	encrypted, err := sops.Put(cmd.Context(), tool, file, doc, agekey.Path(keys, k.Name), k.Recipient, name, value)
+	identity, err := agekey.Identity(keys, k.Name)
+	// Hand back a key that fails to read
+	if err != nil {
+		return err
+	}
+	encrypted, err := sops.Put(cmd.Context(), tool, file, doc, identity, k.Recipient, name, value)
 	// Hand back a value SOPS fails to encrypt
 	if err != nil {
 		return err

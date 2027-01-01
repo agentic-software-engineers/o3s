@@ -69,7 +69,7 @@ func storedSecret(t *testing.T) string {
 }
 
 // A saved home comes back on another machine with its settings, its variable and its secret, shows all it brings first,
-// saves to the same key again, and names the project to clone once its cage runs.
+// saves to the same key again, and names the project still to clone with the command that goes on.
 func TestInitMakesTheHomeAFolderKeeps(t *testing.T) {
 	folder, key, want := aSavedHome(t)
 	anotherMachine(t)
@@ -107,8 +107,8 @@ func TestInitMakesTheHomeAFolderKeeps(t *testing.T) {
 	if _, ok, err := portable.LoadKey(r.Name); !ok || err != nil {
 		t.Errorf("LoadKey() = %t, %v, want the key the home was saved to", ok, err)
 	}
-	// Require the host with its secret, the variable and the project shown, and the command that clones it
-	for _, line := range []string{"  Allowed " + fixture.Host + ":443, with " + fixture.Secret, "  Variable " + fixture.PlainName + "=" + fixture.Message, "  Project github.com/" + fixture.Repo + " from https://" + fixture.Host + "/" + fixture.Repo + ".git", "  o3s project add https://" + fixture.Host + "/" + fixture.Repo + ".git"} {
+	// Require the host with its secret, the variable and the project shown, and the command that goes on
+	for _, line := range []string{"  Allowed " + fixture.Host + ":443, with " + fixture.Secret, "  Variable " + fixture.PlainName + "=" + fixture.Message, "  Project github.com/" + fixture.Repo + " from https://" + fixture.Host + "/" + fixture.Repo + ".git", "Still to clone: github.com/" + fixture.Repo + "\n", "  o3s init --from " + folder + "\n"} {
 		// Report a line the output lacks
 		if !strings.Contains(out, line) {
 			t.Errorf("o3s init --from printed\n%s\nwant %q", out, line)
@@ -218,5 +218,71 @@ func TestInitShowsNoControlSignsOfAFolder(t *testing.T) {
 	// Require the text without its signs
 	if status != 0 || strings.ContainsAny(out, "\u001b\u202e") || !strings.Contains(out, fixture.PlainName+"=\ufffd[2J\ufffdhidden") {
 		t.Errorf("o3s init --from = %d, output:\n%q\nwant the control signs marked", status, out)
+	}
+}
+
+// Init goes on with a home it began from the same folder without asking for the key again, and keeps what the user
+// changed meanwhile.
+func TestInitGoesOnWithAHomeItBegan(t *testing.T) {
+	folder, key, _ := aSavedHome(t)
+	anotherMachine(t)
+	// Stop when the first init leaves no home
+	if status, out := initFrom(t, key, folder, "--yes"); status != 0 {
+		t.Fatalf("Setup: o3s init --from = %d, output:\n%s", status, out)
+	}
+	r, err := homes.Load(homes.Default)
+	// Stop when the machine keeps no record of the home
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	c, err := config.Load(r.Path)
+	c.OCSF = true
+	// Stop when the change stays unwritten
+	if err != nil || c.Save(r.Path) != nil {
+		t.Fatalf("Setup: change the settings = %v", err)
+	}
+
+	status, out := initFrom(t, "", folder, "--yes")
+
+	got, err := config.Load(r.Path)
+	// Require init to go on to the project, the user's change kept
+	if status != 0 || err != nil || !got.OCSF || !strings.Contains(out, "Still to clone: ") || strings.Contains(out, "Left the secrets out") {
+		t.Errorf("o3s init --from again = %d, %v, with the change kept %t, output:\n%s\nwant it to go on", status, err, got.OCSF, out)
+	}
+	// Stop when the folder stays as it was
+	if err := os.WriteFile(filepath.Join(folder, portable.File), []byte(`{"projects": []}`), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Require another saved home turned away
+	if status, out := initFrom(t, "", folder, "--yes"); status != 2 {
+		t.Errorf("o3s init --from a changed folder = %d, output:\n%s\nwant it turned away", status, out)
+	}
+}
+
+// Init leaves a home in the folder the new one would take as it is, where the machine keeps no record of it.
+func TestInitLeavesAHomeWithoutARecord(t *testing.T) {
+	folder, key, _ := aSavedHome(t)
+	anotherMachine(t)
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	dir := filepath.Join(state, "o3s", "homes", homes.Default, "o3s")
+	// Stop when the home stays unmade
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	settings := filepath.Join(dir, config.File)
+	c := config.New()
+	// Stop when its settings stay unwritten
+	if err := c.Save(dir); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	before, _ := os.ReadFile(settings)
+
+	status, out := initFrom(t, key, folder, "--yes")
+
+	after, err := os.ReadFile(settings)
+	// Require a usage error and the settings as they were
+	if status != 2 || err != nil || string(after) != string(before) {
+		t.Errorf("o3s init --from = %d, %v, output:\n%s\nwant the home left as it is", status, err, out)
 	}
 }

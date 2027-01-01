@@ -3,18 +3,24 @@ package portable
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"filippo.io/age"
 
 	"github.com/agentic-software-engineers/o3s/internal/agekey"
+	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
@@ -101,6 +107,44 @@ func (h Home) Apply(dir string) error {
 	return h.Put(dir)
 }
 
+// markFile is where a home's state on this machine names the saved home it is being made from, until it holds all of
+// it, so making it again goes on where it stopped.
+const markFile = "restore.sum"
+
+// sum is the digest of everything but the secrets a saved home brings.
+func (h Home) sum() string {
+	rest, _ := json.Marshal(h)
+	d := sha256.New()
+	_, _ = fmt.Fprintf(d, "%d\n%s%s", len(h.Settings), h.Settings, rest)
+	return hex.EncodeToString(d.Sum(nil))
+}
+
+// Begin notes in a home's state that the home is being made from this saved one.
+func (h Home) Begin(name string) error {
+	dir := paths.Home(name)
+	// Hand back a folder that stays open to others
+	if err := paths.Private(dir); err != nil {
+		return err
+	}
+	return atomicfile.Write(filepath.Join(dir, markFile), []byte(h.sum()+"\n"), 0o600)
+}
+
+// Begun reports whether a home is being made from this saved one still.
+func (h Home) Begun(name string) bool {
+	data, err := os.ReadFile(filepath.Join(paths.Home(name), markFile))
+	return err == nil && strings.TrimSpace(string(data)) == h.sum()
+}
+
+// Finish notes that a home holds all its saved one brings.
+func Finish(name string) error {
+	err := os.Remove(filepath.Join(paths.Home(name), markFile))
+	// Leave a home that is finished as it is
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // Sealed reports whether a folder holds secrets a key opens.
 func Sealed(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, SecretsFile))
@@ -125,18 +169,7 @@ func (h Home) Open(ctx context.Context, t sops.Tool, dir, identity string) (Secr
 	if err != nil {
 		return Secrets{}, Key{}, err
 	}
-	scratch, err := os.MkdirTemp("", "o3s-key-")
-	// Hand back a scratch folder that fails to appear
-	if err != nil {
-		return Secrets{}, Key{}, err
-	}
-	defer os.RemoveAll(scratch)
-	file := filepath.Join(scratch, "key")
-	// Hand back a key file that stays unwritten
-	if err := os.WriteFile(file, []byte(id.String()+"\n"), 0o600); err != nil {
-		return Secrets{}, Key{}, err
-	}
-	plain, err := t.Decrypt(ctx, SecretsFile, doc, file)
+	plain, err := t.Decrypt(ctx, SecretsFile, doc, id.String())
 	// Hand back secrets that stay closed
 	if err != nil {
 		return Secrets{}, Key{}, fmt.Errorf("%w: %w", ErrKey, err)
