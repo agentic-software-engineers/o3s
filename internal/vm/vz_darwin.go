@@ -118,7 +118,7 @@ func (z VZ) Start(ctx context.Context, name string) error {
 
 // NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged.
 func (VZ) NewImage(ctx context.Context, name string) (bool, error) {
-	return newImage(ctx, name)
+	return newImage(ctx, name, diskFile)
 }
 
 // Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
