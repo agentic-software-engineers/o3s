@@ -247,20 +247,21 @@ GUEST
 }
 check "sysbox comes up after a timed-out start of sysbox-fs" sysbox_outlasts_a_failed_start
 
-# Succeed where needrestart, which restarts the services an update of their libraries leaves outdated, keeps the
-# container engine and Sysbox out of its restarts, so an update never takes them from under the running cage
-updates_leave_the_stack_running() {
-	guest sudo perl <<'GUEST'
-our %nrconf;
-do "/etc/needrestart/needrestart.conf";
-die "needrestart.conf: $@" if $@;
-for my $unit (qw(containerd.service docker.service sysbox.service sysbox-fs.service sysbox-mgr.service)) {
-	my @rules = grep { $unit =~ $_ } keys %{ $nrconf{override_rc} };
-	die "needrestart restarts $unit\n" unless @rules && !grep { $nrconf{override_rc}{$_} } @rules;
-}
+# Succeed where nothing updates the system in place, so every fix comes with a new image and the running cage keeps
+# its container engine and Sysbox
+nothing_updates_in_place() {
+	guest sh -s <<'GUEST'
+for pkg in unattended-upgrades needrestart; do
+	status="$(dpkg-query -W -f '${db:Status-Status}' "${pkg}" 2>/dev/null)"
+	[ "${status:-not-installed}" = not-installed ] || { echo "${pkg} is ${status}"; exit 1; }
+done
+for unit in apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer; do
+	state="$(systemctl is-enabled "${unit}")"
+	[ "${state}" = masked ] || { echo "${unit} is ${state}"; exit 1; }
+done
 GUEST
 }
-check "an update leaves the container engine and Sysbox running" updates_leave_the_stack_running
+check "nothing updates the system in place" nothing_updates_in_place
 
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]

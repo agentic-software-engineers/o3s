@@ -8,7 +8,7 @@
 #        carries in beside this script, with no service started. Lays the image's own files
 #        over the system, creates the VM's user the way cloud-init creates it at a first boot,
 #        installs the pinned container engine and Sysbox, the clock daemon and the vsock
-#        tool, leaves snapd out, keeps the stack's images as one archive for a home's first
+#        tool, leaves snapd and in-place updates out, keeps the stack's images as one archive for a home's first
 #        boot, installs o3s for the VM's user from the release files, enables the image's
 #        units and masks the waits for a network. Then moves the engine's, the runtime's
 #        and the home's data onto the data disk a home's VM attaches, with the stores of
@@ -63,6 +63,11 @@ rm -f /etc/chrony/sources.d/*.sources
 
 # Leave snapd out, as the image runs no snaps, so a home's first boot does not wait on its seeding
 apt-get purge -y -q snapd
+
+# Leave every update to a new image, which the VM boots in place of its own: purge what upgrades the system and
+# restarts its services in place, and mask the timers that fetch and install updates
+apt-get purge -y -q unattended-upgrades needrestart
+systemctl mask apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer
 
 # Keep the stack's images, which build.sh saved, as one archive with the names the stack runs them by, for the engine
 # on a home's data disk to load

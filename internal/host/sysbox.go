@@ -18,12 +18,12 @@ var SysboxUnits = []string{"sysbox-fs.service", "sysbox-mgr.service"}
 const NeedrestartDropInPath = "etc/needrestart/conf.d/o3s.conf"
 
 // NeedrestartDropIn keeps the container engine and Sysbox out of the restarts needrestart makes after an update of
-// their libraries, the drop-in the VM image carries and a host's admin adds.
+// their libraries, the drop-in a host's admin adds.
 const NeedrestartDropIn = "" +
 	"# Keep the container engine and Sysbox out of the restarts needrestart makes after an update " +
 	"of their libraries, as a\n" +
 	"# restart under the running cage leaves sysbox-fs without the cage's state. " +
-	"They take the update at the VM's next boot\n" +
+	"They take the update at the machine's next boot\n" +
 	"$nrconf{override_rc}{qr(^containerd)} = 0;\n" +
 	"$nrconf{override_rc}{qr(^docker)} = 0;\n" +
 	"$nrconf{override_rc}{qr(^sysbox)} = 0;\n"
