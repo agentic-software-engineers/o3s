@@ -34,7 +34,7 @@ func (i Instance) Args(words ...string) []string {
 
 // Open opens the address in the instance with the VS Code CLI code, once Remote-SSH, which reaches the cage, is in it.
 func (i Instance) Open(ctx context.Context, uri string) error {
-	list, err := exec.CommandContext(ctx, "code", i.Args("--list-extensions")...).Output()
+	list, err := i.code(ctx, "--list-extensions").Output()
 	// Hand back an instance whose extensions stay unknown
 	if err != nil {
 		return err
@@ -42,18 +42,23 @@ func (i Instance) Open(ctx context.Context, uri string) error {
 	// Install Remote-SSH where the instance lacks it
 	if !listed(list, RemoteSSH) {
 		// Hand back an instance that stays without Remote-SSH
-		if out, err := exec.CommandContext(ctx, "code", i.Args("--install-extension", RemoteSSH)...).CombinedOutput(); err != nil {
+		if out, err := i.code(ctx, "--install-extension", RemoteSSH).CombinedOutput(); err != nil {
 			return errors.New("install Remote-SSH in o3s's VS Code: " + strings.TrimSpace(string(out)))
 		}
 	}
-	return exec.CommandContext(ctx, "code", i.Args("--file-uri", uri)...).Run()
+	return i.code(ctx, "--file-uri", uri).Run()
+}
+
+// code is the VS Code CLI run in the instance with the words given.
+func (i Instance) code(ctx context.Context, words ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, "code", i.Args(words...)...) //nolint:gosec // o3s runs the VS Code CLI with its own instance's folders and the address it builds from the home's own names
 }
 
 // listed reports whether the extension list the VS Code CLI printed names the extension, which it may print in another
 // case.
 func listed(list []byte, extension string) bool {
 	// Look through each extension the list names
-	for _, line := range bytes.Split(list, []byte("\n")) {
+	for line := range bytes.SplitSeq(list, []byte("\n")) {
 		// Take the extension the list names in any case
 		if strings.EqualFold(strings.TrimSpace(string(line)), extension) {
 			return true
