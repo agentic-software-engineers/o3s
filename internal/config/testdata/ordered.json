@@ -280,5 +280,9 @@
     {
       "id": "registry.example.org/features"
     }
-  ]
+  ],
+  "vm": {
+    "cpus": 4,
+    "memory": "8GiB"
+  }
 }
