@@ -27,19 +27,16 @@ func (s *Snapshot) Access(now time.Time) access.Access {
 	return out
 }
 
-// injected names the secrets the proxy injects on a host's requests in a phase at the moment given: every binding for
-// the phase whose end is still ahead, the binding of a sign-in that is off left out.
+// injected names the secrets the proxy injects on a host's requests in a phase at the moment given: every binding the
+// proxy takes for the phase whose end is still ahead.
 func (s *Snapshot) injected(p config.Phase, h config.Host, now time.Time) []string {
 	var out []string
-	// Name every binding the proxy injects
-	for _, b := range h.Secrets {
-		until, err := time.Parse(config.EndTimeLayout, b.Expires)
-		o, signIn := s.signIn(b.Name)
-		// Leave out a binding for another phase, one whose end has come, and one of a sign-in that is off
-		if !b.Serves(p) || (err == nil && !now.Before(until)) || (signIn && !o.Active()) {
-			continue
+	// Name every binding the proxy takes that has yet to end
+	for _, b := range s.bindings(p, h) {
+		// Name a binding whose end is still ahead
+		if !b.Expired(now) {
+			out = append(out, b.Name)
 		}
-		out = append(out, b.Name)
 	}
 	return out
 }
