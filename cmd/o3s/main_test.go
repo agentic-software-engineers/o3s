@@ -70,7 +70,7 @@ case "$*" in
     echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
   exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2; [ -f "$WORK/no-key" ] && { echo "The agent has no identities."; exit 1; } ;;
   exec*"ls -A "*) [ -f "$WORK/not-empty" ] && echo README.md ;;
-  exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { echo "fatal: repository not found" >&2; exit 128; } ;;
+  exec*"git clone "*) [ -f "$WORK/clone-fails" ] && { cat "$WORK/clone-fails" >&2; exit 128; } ;;
   exec*" test -e /"*) [ -e "$WORK/cage${*##* }" ] || exit 1 ;;
   exec*" cat /"*) cat "$WORK/cage${*##* }" ;;
   exec*" install -D -m 0644 /dev/stdin /"*) file="$WORK/cage${*##* }"; mkdir -p "${file%/*}"; cat > "$file" ;;
@@ -246,6 +246,7 @@ func scriptCmds() map[string]func(ts *testscript.TestScript, neg bool, args []st
 	maps.Copy(cmds, ptyCmds)
 	maps.Copy(cmds, keyCmds)
 	cmds["approvals"] = cmdApprovals
+	cmds["refusing"] = cmdRefusing
 	cmds["home"] = homeCmd
 	cmds["viewof"] = viewOfCmd
 	return cmds
