@@ -27,6 +27,9 @@ type Driver interface {
 	// Start boots the VM, which keeps running after the caller ends, and waits until the guest is up. A VM with a staged
 	// image boots it, and boots its earlier image again where the new one fails to come up, handing back ErrRolledBack.
 	Start(ctx context.Context, name string) error
+	// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged,
+	// and hands back ErrRejected for an image that failed to come up on the VM before.
+	NewImage(ctx context.Context, name string) (bool, error)
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
