@@ -1,30 +1,31 @@
 # NAME
-#        Dockerfile — the cage image with an sshd, for the Remote-SSH probe
+#        Dockerfile — the cage image as the Remote-SSH probe reaches it
 #
 # DESCRIPTION
-#        Builds on the cage image and adds OpenSSH's server, which takes the login key alone and
-#        holds agent forwarding to the setting the probe names. A git repository in the projects
-#        folder gives the editor's git extension a workspace to start on.
+#        Builds on the cage image, with its sshd as the image ships it, and adds the login key the
+#        probe connects with. The control run also grants agent forwarding, in a file sshd reads
+#        before the cage's own. A git repository in the projects folder gives the editor's git
+#        extension a workspace to start on.
 #
 # SEE ALSO
-#        probe.sh, check.sh
+#        probe.sh, check.sh, images/cage/sshd.conf
 
 ARG CAGE_IMAGE
 FROM ${CAGE_IMAGE}
 
-# Whether the sshd grants an agent request: no for the probe, yes for its control run
+# Whether the probe grants an agent request: no keeps the cage's refusal, yes is the control run
 ARG AGENT_FORWARDING
 
-RUN apt-get update && apt-get install -y --no-install-recommends openssh-server \
-  && rm -rf /var/lib/apt/lists/* \
-  && mkdir -p /run/sshd \
-  && printf 'AllowAgentForwarding %s\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' \
-       "${AGENT_FORWARDING:?name yes or no}" > /etc/ssh/sshd_config.d/10-probe.conf
-
-COPY --chown=ubuntu:ubuntu authorized_keys /home/ubuntu/.ssh/authorized_keys
+COPY authorized_keys /etc/ssh/authorized_keys.d/ubuntu
+RUN case "${AGENT_FORWARDING:?name yes or no}" in \
+      yes) echo 'AllowAgentForwarding yes' > /etc/ssh/sshd_config.d/05-probe.conf ;; \
+      no) ;; \
+      *) exit 1 ;; \
+    esac
 
 USER ubuntu
 RUN git init -q /home/ubuntu/projects/probe
 USER root
 
-CMD ["/usr/sbin/sshd", "-D", "-e"]
+# Make the host key as the cage's start does, then hold the cage open
+CMD ["sh", "-c", "/usr/local/libexec/o3s/sshd-keys.sh && exec sleep infinity"]

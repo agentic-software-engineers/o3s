@@ -4,11 +4,11 @@
 #        start.sh — bring the cage up with its bridge to the host's sockets
 #
 # DESCRIPTION
-#        The cage container's command: trusts this host's proxy CA, exports the markers the
-#        host lists, hands the tools o3s's credential helpers, leads the way out of the
-#        containers inside through the bridge where the runtime allows it, then runs o3s-bridge,
-#        which carries the cage's proxy and DNS ports and those containers' connections to the
-#        host's sockets for as long as the container runs.
+#        The cage container's command: makes the cage's SSH host key once, trusts this host's
+#        proxy CA, exports the markers the host lists, hands the tools o3s's credential helpers,
+#        leads the way out of the containers inside through the bridge where the runtime allows
+#        it, then runs o3s-bridge, which carries the cage's proxy and DNS ports and those
+#        containers' connections to the host's sockets for as long as the container runs.
 #
 # SEE ALSO
 #        compose.yaml, helpers.sh, markers.sh, redirect.sh
@@ -20,6 +20,9 @@ CAGE_DIR="$(dirname "$0")"
 
 # Start on the stack the cage was made from alone
 bash "$CAGE_DIR/check-stack.sh"
+
+# Make the cage's SSH host key once, in the volume a recreated cage keeps, so the host's pin on it holds
+/usr/local/libexec/o3s/sshd-keys.sh || echo "[o3s] WARNING: the editor's SSH route stays closed, since making the cage's SSH host key failed" >&2
 
 # Trust this host's proxy CA
 update-ca-certificates >/dev/null 2>&1 || true

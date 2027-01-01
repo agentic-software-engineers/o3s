@@ -73,7 +73,7 @@ func cageDialog(h Home, a Answers) (Question, bool) {
 // cageRemoval names what goes with the cage and what stays: the stack's containers, or the VM with its disks and the
 // home's files.
 func cageRemoval(h Home) Question {
-	rows := []Row{{Label: "Goes", Value: "the stack's containers"}, {Label: "Stays", Value: "the home's files and the projects volume"}}
+	rows := []Row{{Label: "Goes", Value: "the stack's containers, with the cage's SSH host key"}, {Label: "Stays", Value: "the home's files and the projects volume"}}
 	// Name the VM and its disks, which hold the projects, and the home's files, which go with it
 	if h.VM != "" {
 		rows = []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
