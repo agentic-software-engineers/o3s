@@ -48,7 +48,8 @@ func CurrentVMImage(ctx context.Context, repo, version, arch string) (VMImage, e
 	if err != nil {
 		return VMImage{}, err
 	}
-	img, err := remote.Image(ref, remote.WithContext(ctx), remote.WithAuthFromKeychain(authn.DefaultKeychain))
+	// Read the public image without a login, which a stale one of the user's could only turn away
+	img, err := remote.Image(ref, remote.WithContext(ctx), remote.WithAuth(authn.Anonymous))
 	// Hand back why the registry fails to serve the tag
 	if err != nil {
 		return VMImage{}, served(ref.Context().RegistryStr(), err, fmt.Errorf("%s %w for %s", repo, ErrUnpublished, version))
