@@ -108,7 +108,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 				p.refuseExchange(resp.Request, t, err)
 				return err
 			}
-			p.noteScopes(resp)
+			p.noteScopes(resp, t.host)
 			secs := bindingsOf(resp.Request)
 			return p.mask(resp, t.host, func() [][]byte { return append(p.formsOf(t.rule, secs), p.signInForms(t, secs)...) })
 		},
@@ -445,13 +445,13 @@ func (l *single) Addr() net.Addr {
 // scopedKey marks a request that carried one secret alone with the secret's name.
 type scopedKey struct{}
 
-// noteScopes hands on the scopes a host names in its answer to a request that carried one secret alone, where the
+// noteScopes hands on the scopes the host names in its answer to a request that carried one secret alone, where the
 // proxy hears of scopes and the answer names any.
-func (p *Proxy) noteScopes(resp *http.Response) {
+func (p *Proxy) noteScopes(resp *http.Response, host string) {
 	secret, _ := resp.Request.Context().Value(scopedKey{}).(string)
 	header := resp.Header.Get(tokenscopes.Header)
 	// Hand on the scopes of a request that carried one secret, where the answer names any
 	if p.scopes != nil && secret != "" && header != "" {
-		p.scopes(secret, header)
+		p.scopes(secret, host, header)
 	}
 }

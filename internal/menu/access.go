@@ -52,18 +52,18 @@ func grantScopes(s access.SignIn) string {
 }
 
 // SecretAccessHeader labels a row of a secret and what the forge says it may do.
-var SecretAccessHeader = []string{"SECRET", "SCOPES", "SINCE"}
+var SecretAccessHeader = []string{"SECRET", "HOST", "SCOPES", "SINCE"}
 
 // untilFirstUse stands for the scopes of a secret the forge is yet to name, which it names in its answer to the first
 // request that carries the secret.
 const untilFirstUse = "unknown until first use"
 
-// SecretAccessRow is how a secret shows in a row of the access: the scopes the forge named for it and since when, or
-// that they stay unknown until its first use.
+// SecretAccessRow is how a secret shows in a row of the access: the host that named its scopes, the scopes and since
+// when, or that they stay unknown until its first use.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
-	// Name a secret the forge named no scopes for yet
+	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: untilFirstUse}, {Value: "not yet"}}
+		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}}
 	}
-	return []Cell{{Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}}
+	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}}
 }

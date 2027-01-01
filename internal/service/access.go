@@ -29,8 +29,8 @@ func (l *Live) Access(now time.Time) access.Access {
 // Access hands back what the snapshot lets the cage do at the moment given: every host open in each phase, the
 // endpoints of the sign-ins that run among them, each with the secrets the proxy injects there and whose end is still
 // ahead, then every sign-in with what the grant the home holds for it may do, and every other secret among them with
-// the scopes the forge named for it.
-func (s *Snapshot) Access(now time.Time, held map[string]grants.Held, seen map[string]tokenscopes.Seen) access.Access {
+// the scopes each host named for it.
+func (s *Snapshot) Access(now time.Time, held map[string]grants.Held, seen []tokenscopes.Seen) access.Access {
 	out := access.Access{Reach: []access.Reach{}, SignIns: []access.SignIn{}, Secrets: []access.Secret{}}
 	// Read each phase, the run before the build
 	for _, p := range []config.Phase{config.Run, config.Build} {
@@ -54,8 +54,7 @@ func (s *Snapshot) Access(now time.Time, held map[string]grants.Held, seen map[s
 				continue
 			}
 			listed[name] = true
-			named := seen[name]
-			out.Secrets = append(out.Secrets, access.Secret{Name: name, Scopes: named.Scopes(), Since: named.Since})
+			out.Secrets = append(out.Secrets, secretScopes(name, seen)...)
 		}
 	}
 	return out
@@ -71,6 +70,23 @@ func (s *Snapshot) injected(p config.Phase, h config.Host, now time.Time) []stri
 		if !b.Expired(now) {
 			out = append(out, b.Name)
 		}
+	}
+	return out
+}
+
+// secretScopes lists a secret with the scopes each host named for it, by host, or alone where none named any yet.
+func secretScopes(name string, seen []tokenscopes.Seen) []access.Secret {
+	var out []access.Secret
+	// Take the scopes every host named for the secret
+	for _, s := range seen {
+		// Take an entry of the secret
+		if s.Secret == name {
+			out = append(out, access.Secret{Name: name, Host: s.Host, Scopes: s.Scopes(), Since: s.Since})
+		}
+	}
+	// List the secret alone where no host named its scopes yet
+	if len(out) == 0 {
+		out = append(out, access.Secret{Name: name})
 	}
 	return out
 }

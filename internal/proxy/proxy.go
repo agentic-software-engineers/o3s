@@ -77,9 +77,9 @@ type Options struct {
 	SignIns func() []SignIn
 	// Grants keeps the real tokens of the home's sign-ins, and every sign-in stays sealed while it is left empty.
 	Grants *grants.Keep
-	// Scopes hears the scopes a host names in its answer to a request that carried one secret, by the secret's name and
-	// the value of the header that names them, and the proxy notes none while it is left empty.
-	Scopes func(secret, header string)
+	// Scopes hears the scopes a host names in its answer to a request that carried one secret, by the secret's name, the
+	// host and the value of the header that names them, and the proxy notes none while it is left empty.
+	Scopes func(secret, host, header string)
 }
 
 // Proxy serves the cage's connections one by one, as the relay hands them over.
@@ -106,7 +106,7 @@ type Proxy struct {
 	exchanged *exchanges
 	signIns   func() []SignIn
 	grants    *grants.Keep
-	scopes    func(secret, header string)
+	scopes    func(secret, host, header string)
 }
 
 // New starts a proxy with the options.

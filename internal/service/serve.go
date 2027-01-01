@@ -124,7 +124,7 @@ func Serve(ctx context.Context, o Options) error {
 
 // noteScopes hands back what notes the scopes the forge names for each secret in the record at the path, with a log
 // line for a record that fails to read or to write, and nothing where the home names no record.
-func noteScopes(path string, log *slog.Logger) func(secret, header string) {
+func noteScopes(path string, log *slog.Logger) func(secret, host, header string) {
 	// Note no scopes where the home names no record
 	if path == "" {
 		return nil
@@ -134,9 +134,9 @@ func noteScopes(path string, log *slog.Logger) func(secret, header string) {
 	if err != nil {
 		log.Error("scopes unreadable, starting anew", "err", err)
 	}
-	return func(secret, header string) {
+	return func(secret, host, header string) {
 		// Name a record that fails to write, which keeps the scopes it held
-		if err := r.Note(secret, header); err != nil {
+		if err := r.Note(secret, host, header); err != nil {
 			log.Error("scopes unwritable", "secret", secret, "err", err)
 		}
 	}
@@ -145,7 +145,7 @@ func noteScopes(path string, log *slog.Logger) func(secret, header string) {
 // phase makes one phase's proxy and DNS behind a relay of their own, recording their decisions on the phase's trail,
 // with the sign-ins and the grants the phase serves and what notes the scopes the forge names, and hands back the
 // relay, the proxy's handler, and what closes the proxy once the relay is done.
-func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep, scoped func(secret, header string)) (*relay.Relay, relay.Handler, func()) {
+func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep, scoped func(secret, host, header string)) (*relay.Relay, relay.Handler, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
 		CA: ca, Roots: o.Roots, MarkerKey: o.MarkerKey, Secrets: policy.Secrets, Pins: policy.Pins, SignIns: signedIn, Grants: keep,

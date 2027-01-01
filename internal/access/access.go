@@ -18,10 +18,12 @@ type Access struct {
 	Secrets []Secret `json:"secrets"`
 }
 
-// Secret is a secret the proxy injects, with the scopes the forge named for it in an answer to a request that carried
-// it, which stay unknown until its first use.
+// Secret is a secret the proxy injects, with the scopes a host named for it in an answer to a request that carried it,
+// which stay unknown until its first use.
 type Secret struct {
 	Name string `json:"name"`
+	// Host is the host that named the scopes, and empty while none named any.
+	Host string `json:"host,omitempty"`
 	// Scopes are what the secret may do, as the forge named them last.
 	Scopes []string `json:"scopes,omitempty"`
 	// Since is when the forge first named these scopes, and zero while it named none.
