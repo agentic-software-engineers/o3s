@@ -40,6 +40,7 @@ func anUnorderedConfig() config.Config {
 			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}, NeededBy: []string{fixture.Feature}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
+		VM:        &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory},
 	}
 }
 
@@ -168,6 +169,8 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"secret bound twice":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q}, {"name": %[3]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret),
 		"memory in bare bytes":       `{"stores": [], "hosts": [], "resources": {"memory": "2048"}}`,
 		"negative processors":        `{"stores": [], "hosts": [], "resources": {"cpus": -1}}`,
+		"VM memory in bare bytes":    `{"stores": [], "hosts": [], "vm": {"memory": "8192"}}`,
+		"VM without processors":      `{"stores": [], "hosts": [], "vm": {"cpus": -1}}`,
 		"neither phase":              fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {}}]}`, fixture.Host, fixture.Port),
 		"no port":                    fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "neededBy": {"run": ["user"]}}]}`, fixture.Host),
 		"nobody named":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d]}]}`, fixture.Host, fixture.Port),
@@ -415,16 +418,41 @@ func TestLoadTakesADefaultAsLeftOut(t *testing.T) {
 
 // The resources a home sets read as the cage's settings, and as none where the home leaves them out.
 func TestResourcesReadAsTheCagesSettings(t *testing.T) {
-	set := &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory}
-	var unset *config.Resources
+	set := config.Config{Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory}}
 
-	got, err := set.Settings()
-	none, noneErr := unset.Settings()
+	got, err := set.CageSettings()
+	none, noneErr := config.Config{}.CageSettings()
 
 	want := size.Settings{CPUs: fixture.CageCPUs, Memory: 2 << 30}
 	// Require the sizes the resources name, and none where they are left out
 	if err != nil || noneErr != nil || got != want || none != (size.Settings{}) {
-		t.Errorf("Settings() = %+v, %v and %+v, %v, want %+v and none", got, err, none, noneErr, want)
+		t.Errorf("CageSettings() = %+v, %v and %+v, %v, want %+v and none", got, err, none, noneErr, want)
+	}
+}
+
+// The size a home sets for its VM reads as the VM's settings, and as none where the home leaves it out.
+func TestTheVMSizeReadsAsTheVMsSettings(t *testing.T) {
+	set := config.Config{VM: &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory}}
+
+	got, err := set.VMSettings()
+	none, noneErr := config.Config{}.VMSettings()
+
+	want := size.Settings{CPUs: fixture.VMSetCPUs, Memory: 8 << 30}
+	// Require the sizes the VM setting names, and none where it is left out
+	if err != nil || noneErr != nil || got != want || none != (size.Settings{}) {
+		t.Errorf("VMSettings() = %+v, %v and %+v, %v, want %+v and none", got, err, none, noneErr, want)
+	}
+}
+
+// A VM size in another shape is named by the setting it sits in.
+func TestAVMSizeInAnotherShapeIsNamedAsTheVMs(t *testing.T) {
+	broken := config.Config{VM: &config.Resources{Memory: "8G"}}
+
+	_, err := broken.VMSettings()
+
+	// Require the VM's own setting named
+	if err == nil || !strings.HasPrefix(err.Error(), "vm.memory ") {
+		t.Errorf("VMSettings() = %v, want an error naming vm.memory", err)
 	}
 }
 

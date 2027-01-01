@@ -3,6 +3,7 @@ package size_test
 import (
 	"errors"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/size"
@@ -188,5 +189,33 @@ func TestHostReadsTheMachine(t *testing.T) {
 	// Require the processors the runtime counts and memory of zero or more
 	if got.CPUs != runtime.NumCPU() || got.Memory < 0 {
 		t.Errorf("Host() = %+v, want %d processors and memory of zero or more", got, runtime.NumCPU())
+	}
+}
+
+// Settings beyond what the host offers name the VM's own setting and what the host offers.
+func TestVMNamesItsSettingBeyondTheHost(t *testing.T) {
+	host := size.Machine{CPUs: 4, Memory: 8 * gib}
+	sets := map[string]size.Settings{
+		"vm.cpus asks for 5 processors, where this machine offers 4: ": {CPUs: 5},
+		"vm.memory asks for 9GiB, where this machine offers 8GiB: ":    {Memory: 9 * gib},
+	}
+	// Size the VM with each setting beyond the host
+	for want, set := range sets {
+		_, err := size.VM(host, set)
+
+		// Require the message that names the VM's setting
+		if err == nil || err.Error() != want+size.ErrTooLarge.Error() {
+			t.Errorf("VM(%+v) = %v, want %s%v", set, err, want, size.ErrTooLarge)
+		}
+	}
+}
+
+// A host whose memory stays unknown points at the VM's own memory setting.
+func TestVMAsksForTheVMsOwnMemory(t *testing.T) {
+	_, err := size.VM(size.Machine{CPUs: 4}, size.Settings{})
+
+	// Require the VM's setting named
+	if err == nil || !strings.Contains(err.Error(), `"vm": {"memory": "8GiB"}`) {
+		t.Errorf("VM() = %v, want the VM's memory setting named", err)
 	}
 }
