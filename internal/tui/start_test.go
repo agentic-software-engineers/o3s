@@ -12,7 +12,7 @@ func TestAMenuOpenedAtAWalkShowsItsTrail(t *testing.T) {
 	homes := menutest.Homes()
 	h := homes[slices.IndexFunc(homes, func(h menutest.Home) bool { return h.Name == "running" })].Home
 	walked, _ := onHome(t, h, usualWidth, usualHeight)
-	walked, _ = drive(chosen(t, walked, "firewall"), down, enter, enter)
+	walked, _ = drive(toTab(t, walked, walked.field.(view), "Hosts"), down, enter, enter)
 
 	opened := appOn(t, Config{Home: walked.cfg.Home, Start: walked.answers})
 	opened.width, opened.height = usualWidth, usualHeight

@@ -24,8 +24,12 @@ type Driver interface {
 	// Create makes the VM's disk and seed, and gives a VM that already exists the machine's processors and memory for its
 	// next start.
 	Create(ctx context.Context, m Machine) error
-	// Start boots the VM, which keeps running after the caller ends, and waits until the guest is up.
+	// Start boots the VM, which keeps running after the caller ends, and waits until the guest is up. A VM with a staged
+	// image boots it, and boots its earlier image again where the new one fails to come up, handing back ErrRolledBack.
 	Start(ctx context.Context, name string) error
+	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
+	// its next start, its data disk kept. It reports whether a new image waits.
+	Stage(ctx context.Context, name string) (bool, error)
 	// Exec runs a command in the VM with the given streams, and hands back the command's failure.
 	Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error
 	// Stop asks the VM to power off, waits for it, and ends it where it keeps running.
@@ -52,4 +56,13 @@ type Machine struct {
 	Memory, Disk int64
 	// Data is the size of the disk that holds the home's data, in bytes, the default where empty. The disk only grows.
 	Data int64
+	// Image is the checksum of the base image the VM's root disk comes from, empty for a VM made before its folder
+	// recorded it.
+	Image string
+	// Staged is the checksum of the base image of a root disk staged to take the booted one's place at the next start.
+	Staged string
+	// Fallback is the checksum of the base image of the root disk a trial of a new image keeps to fall back on.
+	Fallback string
+	// Rejected is the checksum of the last base image that failed to come up on the VM, which the VM takes no more.
+	Rejected string
 }

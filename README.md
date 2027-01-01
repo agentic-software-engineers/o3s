@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <a href="https://agentic-software-engineers.com/terminal/o3s">Try the demo in the browser</a> · <a href="https://agentic-software-engineers.com/docs/o3s">Get started</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/agentic-software-engineers/o3s/actions/workflows/test.yaml"><img src="https://github.com/agentic-software-engineers/o3s/actions/workflows/test.yaml/badge.svg?branch=main&event=push" alt="check"></a>
   <a href="https://github.com/agentic-software-engineers/o3s/releases/latest"><img src="https://img.shields.io/github/v/release/agentic-software-engineers/o3s?logo=github&labelColor=24292e" alt="release"></a>
   <a href="https://github.com/agentic-software-engineers/o3s/blob/main/LICENSE"><img src="https://img.shields.io/github/license/agentic-software-engineers/o3s?logo=github&labelColor=24292e" alt="license"></a>

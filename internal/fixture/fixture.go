@@ -114,6 +114,14 @@ const (
 	CageMemory = "2GiB"
 )
 
+// What a home sets for its VM.
+const (
+	// VMSetCPUs is how many processors a home sets for its VM.
+	VMSetCPUs = 4
+	// VMSetMemory is the memory a home sets for its VM, as the settings write it.
+	VMSetMemory = "8GiB"
+)
+
 // Addresses the allowlist names.
 const (
 	// Address is a single address.
@@ -557,6 +565,10 @@ const (
 	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
+	// ImageSum is the checksum of the VM's base image a home's VM boots.
+	ImageSum = "7777777777777777777777777777777777777777777777777777777777777777"
+	// NewerImageSum is the checksum of a later base image of the VM.
+	NewerImageSum = "8888888888888888888888888888888888888888888888888888888888888888"
 )
 
 // Tags a feature carries.
@@ -702,6 +714,8 @@ func Env() map[string]string {
 		"WINDOWS_STATE_DIR":          WindowsStateDir,
 		"CAGE_CPUS":                  strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":                CageMemory,
+		"VM_SET_CPUS":                strconv.Itoa(VMSetCPUs),
+		"VM_SET_MEMORY":              VMSetMemory,
 		"PUBLIC_KEY":                 PublicKey,
 		"ADDRESS":                    Address,
 		"ADDRESS_V6":                 AddressV6,
@@ -871,6 +885,8 @@ func Env() map[string]string {
 		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
+		"IMAGE_SUM":                  ImageSum,
+		"NEWER_IMAGE_SUM":            NewerImageSum,
 		"MAJOR":                      Major,
 		"TOGGLE":                     Toggle,
 		"CHOICE":                     Choice,

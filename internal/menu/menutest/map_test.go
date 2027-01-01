@@ -130,3 +130,36 @@ func TestAPathTakesTheRowOfItsTab(t *testing.T) {
 		t.Errorf("Replay(a binding's row) = %v, %v, want the row of %s", a, err, fixture.Subdomain)
 	}
 }
+
+// The index leads with the most direct way to a screen: of two ways that pick the same rows, the one of fewer answers
+// goes first, so a screen the home view opens itself opens there and not through another group's key.
+func TestTheIndexLeadsWithTheMostDirectWay(t *testing.T) {
+	direct := menu.Answers{{Key: "do", Values: []string{"Secrets", "<held-secret>"}}}
+	detour := menu.Answers{{Key: "do", Values: []string{"Secrets", "+keys"}}, {Key: "view", Values: []string{"Secrets", "<held-secret>"}}}
+	screen := "credential/Secrets/<held-secret>"
+	states := map[string]map[string]Node{
+		"detour": {screen: {Path: detour}},
+		"direct": {screen: {Path: direct}},
+	}
+
+	got := Index(states)[screen]
+
+	// Require the way of fewer answers first
+	if len(got) != 2 || len(got[0].Path) != len(direct) {
+		t.Errorf("Index() = %v, want %v first", got, direct)
+	}
+}
+
+// A screen the walk reaches by several ways opens by its most direct one: a row the home view's tab shows opens from
+// that tab, not through another group's key and its tab.
+func TestAScreenOpensByItsMostDirectWay(t *testing.T) {
+	nodes, err := Map(full(), nil)
+
+	// Require every screen a home view's tab shows to open from that tab in one answer
+	for _, screen := range []string{"credential/Secrets/<held-secret>", "feature/Installed/<feature>"} {
+		// Require the one answer of the home view
+		if n, ok := nodes[screen]; err != nil || !ok || len(n.Path) != 1 {
+			t.Errorf("Map() = %v, %s opens by %v, want one answer of the home view", err, screen, n.Path)
+		}
+	}
+}
