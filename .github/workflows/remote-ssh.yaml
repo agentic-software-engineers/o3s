@@ -1,12 +1,15 @@
 name: Remote-SSH probe
 # attach the real VS Code over Remote-SSH to an sshd on the cage image, and show that the host's SSH agent and git
 # credentials stay out of the cage while the editor works, beside a control run that sees the agent where the sshd
-# grants it
+# grants it, and reach that sshd from Windows over the entry o3s writes from WSL
 on:
   pull_request:
     paths:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
+      - 'internal/cli/cage_ssh.go'
+      - 'internal/ide/**'
+      - 'internal/sshconfig/**'
       - 'test/e2e/remote-ssh/**'
   push:
     branches:
@@ -14,6 +17,9 @@ on:
     paths:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
+      - 'internal/cli/cage_ssh.go'
+      - 'internal/ide/**'
+      - 'internal/sshconfig/**'
       - 'test/e2e/remote-ssh/**'
   workflow_dispatch:
 
@@ -56,3 +62,44 @@ jobs:
         env:
           FORWARDING: ${{ matrix.forwarding }}
         run: bash test/e2e/remote-ssh/probe.sh "${FORWARDING}"
+
+  wsl:
+    # write the cage's SSH entry from o3s in WSL, with the cage image's sshd in the distribution, and connect from
+    # Windows' own SSH client, as VS Code beside WSL does
+    runs-on: windows-2025
+    permissions:
+      contents: read # read o3s, the cage image's sshd and the proof
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build o3s for the distribution
+        shell: bash
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: go build -o o3s-linux ./cmd/o3s
+
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Ubuntu-26.04
+          additional-packages: openssh-server
+
+      - name: Write the cage's entry from WSL
+        shell: wsl-bash {0}
+        run: bash test/e2e/remote-ssh/wsl.sh o3s-linux
+
+      - name: Reach the cage from Windows
+        shell: pwsh
+        run: |
+          Get-Content "$env:USERPROFILE\.ssh\config"
+          $got = ssh -o BatchMode=yes o3s.cage 'id -un'
+          if ($LASTEXITCODE -ne 0 -or $got -ne 'ubuntu') { throw "ssh o3s.cage = '$got', exit $LASTEXITCODE, want ubuntu" }
+          Write-Output "Windows reached the cage's sshd as $got over the entry o3s wrote from WSL"
