@@ -66,6 +66,7 @@ func readRestore(cmd *cobra.Command, r homes.Record, isNew bool, folder string, 
 		fmt.Fprintln(out, "Made no home")
 		return nil, nil
 	}
+	// Read a recorded home as one the files landed in, since init records a home after it writes its files
 	from := &restore{folder: folder, home: h, landed: !isNew}
 	// Leave the key out where the secrets landed already or the folder holds none
 	if from.landed || !portable.Sealed(folder) {
