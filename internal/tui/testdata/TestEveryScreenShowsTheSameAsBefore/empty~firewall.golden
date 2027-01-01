@@ -1,13 +1,11 @@
 
 ~/o3s
-home / firewall
+home / Activity / blocked
 
 Which host?   Allowed    Secrets    Blocked
-The cage reaches only these hosts.
+Names the cage asked for and the firewall refused, last 30 days.
 
-❯ + Allow a host…
-
-
+Nothing blocked yet.
 
 
 
@@ -21,4 +19,6 @@ The cage reaches only these hosts.
 
 
 
-↑/↓ move · ←/→ switch · enter select · esc back
+
+
+←/→ switch · esc back

@@ -118,7 +118,7 @@ func fillTyped() {
 	}
 }
 
-// Every screen of the map shows where its keys lead: the keys of the shortest way from the main menu, typed lines
+// Every screen of the map shows where its keys lead: the keys of the shortest way from the home view, typed lines
 // filled in, bring the app to a screen of the node's kind and role. The docs hold every screen the keys reach on the
 // home they show, as the terminal shows it.
 func TestTheKeysOfTheMapReachEveryScreen(t *testing.T) {

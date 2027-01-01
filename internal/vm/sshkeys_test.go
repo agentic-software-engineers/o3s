@@ -3,6 +3,7 @@
 package vm
 
 import (
+	"context"
 	"errors"
 	"net"
 	"os"
@@ -148,9 +149,9 @@ func TestAwaitReadyEndsWithTheVM(t *testing.T) {
 
 	err := awaitReady(t.Context(), l, ended, endedTooSoon, time.Minute)
 
-	// Require the VM's reason
-	if !errors.Is(err, errEnded) {
-		t.Errorf("awaitReady() = %v, want %v", err, errEnded)
+	// Require the VM's reason, marked as a guest that failed to come up
+	if !errors.Is(err, errEnded) || !errors.As(err, new(notUp)) {
+		t.Errorf("awaitReady() = %v, want %v from a guest that failed to come up", err, errEnded)
 	}
 }
 
@@ -160,8 +161,55 @@ func TestAwaitReadyEndsWhenTheTimeRunsOut(t *testing.T) {
 
 	err := awaitReady(t.Context(), l, make(chan struct{}), endedTooSoon, time.Millisecond)
 
-	// Require the wait to end in a failure
-	if err == nil {
-		t.Errorf("awaitReady() = nil, want the time run out")
+	// Require the wait to end in a failure of a guest that failed to come up
+	if !errors.As(err, new(notUp)) {
+		t.Errorf("awaitReady() = %v, want the time run out on a guest that failed to come up", err)
+	}
+}
+
+// The wait for a starting VM keeps half again the slowest healthy boot measured as its margin, so a slow boot into a
+// swapped root gets ready within it and keeps its trial.
+func TestTheReadyWaitOutlastsTheSlowestBootByHalf(t *testing.T) {
+	// Require the margin over the slowest boot
+	if readyTimeout < slowestBoot*3/2 {
+		t.Errorf("readyTimeout = %v, want at least %v, half again the slowest boot %v", readyTimeout, slowestBoot*3/2, slowestBoot)
+	}
+	// Require whole minutes, so the wait reads as the rounded bound it is
+	if readyTimeout%time.Minute != 0 {
+		t.Errorf("readyTimeout = %v, want whole minutes", readyTimeout)
+	}
+	// Require the rounding to add less than a minute
+	if readyTimeout-slowestBoot*3/2 >= time.Minute {
+		t.Errorf("readyTimeout = %v, want within a minute of %v", readyTimeout, slowestBoot*3/2)
+	}
+}
+
+// A ready line that comes late, yet within the wait, counts the VM as up, the way a slow boot that is healthy does.
+func TestAwaitReadyWaitsOutASlowBoot(t *testing.T) {
+	l, path := aReadyListener(t)
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		say(t, path, "ready")
+	}()
+
+	err := awaitReady(t.Context(), l, make(chan struct{}), endedTooSoon, time.Minute)
+
+	// Require the VM counted as up
+	if err != nil {
+		t.Errorf("awaitReady() = %v, want the slow VM up", err)
+	}
+}
+
+// A start the caller ends leaves the guest unjudged.
+func TestAwaitReadyLeavesAStartTheCallerEndsUnjudged(t *testing.T) {
+	l, _ := aReadyListener(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := awaitReady(ctx, l, make(chan struct{}), endedTooSoon, time.Minute)
+
+	// Require a failure that names no guest as failed
+	if err == nil || errors.As(err, new(notUp)) {
+		t.Errorf("awaitReady() = %v, want the caller's end without a judgement of the guest", err)
 	}
 }

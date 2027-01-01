@@ -129,8 +129,9 @@ func stageRoot(dir string, r roots, data, sum string, write func(path string, si
 
 // bootRoot starts a VM through its engine, trying a staged image first, in the way of an A/B update with the two roots
 // as files side by side. The staged disk takes the booted one's place, which stays as the fallback until the guest says
-// it is up. Where the new image fails to come up, the VM stops and boots again from the fallback, and the start hands
-// back ErrRolledBack. A start the caller ends keeps the trial for the next start.
+// it is up. Where the guest of the new image fails to come up, its VM ending first or its ready line missing for the
+// whole ready wait, the VM stops and boots again from the fallback, and the start hands back ErrRolledBack. A start the
+// caller ends, or one that fails before the guest can be judged, keeps the trial for the next start.
 func bootRoot(ctx context.Context, dir string, r roots, start, stop func(context.Context) error) error {
 	// Hand back a step a cut-off start left that fails to finish
 	if err := settle(dir, r); err != nil {
@@ -148,6 +149,11 @@ func bootRoot(ctx context.Context, dir string, r roots, start, stop func(context
 	// Keep the new image once its guest is up
 	if err == nil {
 		return keep(dir, r)
+	}
+	// Keep the trial for the next start where the start failed before the guest could be judged, so a failure of this
+	// machine never rolls a new image back
+	if !errors.As(err, new(notUp)) {
+		return err
 	}
 	return revert(ctx, dir, r, err, start, stop)
 }

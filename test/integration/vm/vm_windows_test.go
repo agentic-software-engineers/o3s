@@ -68,6 +68,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	t.Logf("create: %s", time.Since(created).Round(time.Second))
 
 	t.Logf("start to ready: %s", started(t, d).Round(time.Second))
+	t.Logf("boot: %s", bootTimes(t, d, name))
 	stopServing := servingTheCage(t, d.Vsock(name))
 	running, _ := d.Status(t.Context(), name)
 	allowed, allowedErr := throughTheProxy(t, d, name, fixture.Host)
@@ -97,6 +98,7 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 	t.Logf("start again to ready: %s", started(t, d).Round(time.Second))
 	marked, markedErr := guest(t, d, name, "sh", "-c", "test -e "+systemMark+" && echo present || echo absent")
 	swapped := recorded(t, name)
+	t.Logf("boot again: %s", bootTimes(t, d, name))
 	stopServingAgain := servingTheCage(t, d.Vsock(name))
 	again, _ := d.Status(t.Context(), name)
 	cpus, cpusErr := guest(t, d, name, "nproc")

@@ -59,8 +59,8 @@ func booted(t *testing.T, dir string, r roots) (string, string) {
 	return string(disk), m.Image
 }
 
-// record keeps a machine in a VM's folder.
-func record(t *testing.T, dir string, m Machine) {
+// keepMachine keeps a machine in a VM's folder.
+func keepMachine(t *testing.T, dir string, m Machine) {
 	t.Helper()
 	// Stop when the machine fails to keep
 	if err := writeMachine(dir, m); err != nil {
@@ -72,7 +72,7 @@ func record(t *testing.T, dir string, m Machine) {
 func up(context.Context) error { return nil }
 
 // errHang is a guest that fails to come up.
-var errHang = errors.New("the guest is yet to say it is up")
+var errHang = notUp{errors.New("the guest is yet to say it is up")}
 
 // A staged image takes the booted disk's place at the next start, and its fallback goes once the guest is up.
 func TestAStagedImageBootsAndKeepsNoFallbackOnceUp(t *testing.T) {
@@ -108,6 +108,26 @@ func TestANewImageThatFailsToComeUpRollsBack(t *testing.T) {
 	disk, image := booted(t, dir, r)
 	if !errors.Is(err, ErrRolledBack) || !errors.Is(err, errHang) || disk != fixture.Message || image != fixture.ImageSum || starts != 2 || stops != 1 || exists(r.fallback) {
 		t.Errorf("bootRoot() = %v after %d starts and %d stops, boots %q of %s, want ErrRolledBack and %q of %s", err, starts, stops, disk, image, fixture.Message, fixture.ImageSum)
+	}
+}
+
+// A start that fails before its guest can be judged keeps the trial of the new image for the next start, so a failure
+// of the host never rolls a new image back.
+func TestAStartThatFailsBeforeTheGuestKeepsTheTrial(t *testing.T) {
+	dir, r := aVMFolder(t, fixture.ImageSum)
+	stageReply(t, dir, r)
+	errHost := errors.New("the hypervisor is out of reach")
+	stops := 0
+
+	err := bootRoot(t.Context(), dir, r, func(context.Context) error { return errHost }, func(context.Context) error {
+		stops++
+		return nil
+	})
+
+	// Require the host's failure, with the new disk booted and the fallback kept for the next start
+	disk, _ := booted(t, dir, r)
+	if !errors.Is(err, errHost) || errors.Is(err, ErrRolledBack) || stops != 0 || disk != fixture.Reply || !exists(r.fallback) {
+		t.Errorf("bootRoot() = %v, %d stops, boots %q, fallback %t, want the host's failure with the trial kept", err, stops, disk, exists(r.fallback))
 	}
 }
 
@@ -203,7 +223,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 				_ = os.Link(r.boot, r.fallback)
 				_ = os.Remove(r.boot)
 				_ = os.WriteFile(r.boot, []byte(fixture.Reply), 0o600)
-				record(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum})
+				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum})
 			},
 			disk: fixture.Reply, image: fixture.NewerImageSum,
 		},
@@ -211,7 +231,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 			name: "a revert cut off once the fallback moved back",
 			cut: func(t *testing.T, dir string, _ roots) {
 				t.Helper()
-				record(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum, Fallback: fixture.ImageSum})
+				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum, Fallback: fixture.ImageSum})
 			},
 			disk: fixture.Message, image: fixture.ImageSum, rejected: fixture.NewerImageSum,
 		},
@@ -324,7 +344,7 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 					t.Fatalf("Setup: %v", err)
 				}
 				c.machine.Name = fixture.VMName
-				record(t, dir, *c.machine)
+				keepMachine(t, dir, *c.machine)
 			}
 			// Stage the disk where the case has one
 			if c.disk {

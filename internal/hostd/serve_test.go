@@ -19,6 +19,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/host"
@@ -68,6 +71,30 @@ func answeringWithin(t *testing.T, p hostd.Place, wait time.Duration) hostd.Info
 			t.Fatalf("Setup: GetInfo = %v, want an answer", err)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// The process answers with the access of the home's allowlist as it stands, a host written after the start among it.
+func TestServeAnswersWithTheLiveAccess(t *testing.T) {
+	p := aPlace(t)
+	running(t, p)
+	_ = answering(t, p)
+	c := config.New()
+	// Stop when the host fails to go in
+	if _, err := c.Allow(config.Change{Name: fixture.Host, Ports: []int{fixture.Port}}); err != nil {
+		t.Fatalf("Setup: Allow = %v", err)
+	}
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(p.Home); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+
+	got, err := hostd.GetAccess(t.Context(), p.Control())
+
+	want := access.Reach{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}, NeededBy: []string{"user"}}
+	// Require the host just written, whole
+	if err != nil || len(got.Reach) == 0 || !cmp.Equal(want, got.Reach[0]) {
+		t.Errorf("GetAccess = %v, %v, want %v first", got, err, want)
 	}
 }
 
