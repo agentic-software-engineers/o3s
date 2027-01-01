@@ -2,6 +2,7 @@ package home_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
@@ -38,5 +39,9 @@ func TestReadOwnTakesTheHomesPartOfTheConfig(t *testing.T) {
 	// Require the home's part and nothing else
 	if err != nil || string(got) != want {
 		t.Errorf("ReadOwn() = %s, %v\nwant %s", got, err, want)
+	}
+	// Require the variable by its name
+	if names := own.EnvNames(); !slices.Equal(names, []string{"EXAMPLE_MODE"}) {
+		t.Errorf("EnvNames() = %v, want EXAMPLE_MODE", names)
 	}
 }

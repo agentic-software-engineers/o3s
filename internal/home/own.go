@@ -3,8 +3,10 @@ package home
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/tailscale/hujson"
 )
@@ -36,4 +38,11 @@ func ReadOwn(dir string) (Own, error) {
 		return Own{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return own, nil
+}
+
+// EnvNames lists the variables the home sets in its config, sorted.
+func (o Own) EnvNames() []string {
+	var env map[string]json.RawMessage
+	_ = json.Unmarshal(o.ContainerEnv, &env)
+	return slices.Sorted(maps.Keys(env))
 }

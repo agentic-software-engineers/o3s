@@ -62,7 +62,7 @@ func TestReadSecretsTakesWhatTheSettingsName(t *testing.T) {
 			{Name: fixture.Host, Secrets: []config.Binding{{Name: fixture.Secret}, {Name: "VALUELESS"}}, NeededBy: config.NeededBy{Run: []string{"user"}}},
 			{Name: fixture.OtherHost, Secrets: []config.Binding{{Name: fixture.OtherSecret, NeededBy: &config.NeededBy{Build: []string{"user"}}}}, NeededBy: config.NeededBy{Build: []string{"user"}}},
 		},
-		Jobs: []config.Job{{Plain: []string{fixture.PlainName}, Secrets: []config.JobSecret{{Binding: config.Binding{Name: fixture.NewSecret}}}}},
+		Jobs: []config.Job{{Plain: []string{fixture.PlainName}, Secrets: []config.JobSecret{{Name: fixture.NewSecret}}}},
 		Keys: []config.Key{{Name: fixture.AgeKey, Kind: config.KeyAge}, {Name: "elsewhere", Kind: config.KeyAge}, {Name: fixture.Key, Kind: config.KeySSH}},
 	}
 

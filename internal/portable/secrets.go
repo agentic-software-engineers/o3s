@@ -22,7 +22,7 @@ import (
 )
 
 // SecretsFile is the SOPS file beside the settings that holds the home's secrets and age keys, encrypted.
-const SecretsFile = "secrets.sops.json"
+const SecretsFile = "secrets.sops.json" //nolint:gosec // the name of a file, no credential
 
 // recipientFile is where a home's state on this machine holds the public half of the key its secrets are saved to. A
 // save reads it there alone, so whoever writes to the folder leaves the next save's recipient as it is.
