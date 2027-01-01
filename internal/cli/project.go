@@ -110,7 +110,8 @@ func cloneInto(
 		}
 	}
 	since := time.Now()
-	_, told, code, err := cg.told(cmd, "git", "clone", repo.URL, repo.Path())
+	// git tells its reasons in the C locale, the lines turnedDown reads, whatever language the home's features set
+	_, told, code, err := cg.told(cmd, "env", "LC_ALL=C", "git", "clone", repo.URL, repo.Path())
 	// Hand back a clone that fails to run
 	if err != nil {
 		return err
@@ -137,22 +138,23 @@ var (
 	outOfReach = []string{"Could not resolve host", "Connection timed out", "Connection refused", "Failed to connect to"}
 )
 
-// turnedDown names why a clone failed, as git told it, and the step that lets it through with the add to run again: the
-// key to add at a forge that turns it away, the name and the access to check for a repository the forge finds none of,
-// and for a host out of reach the host to allow where the firewall refused it during the clone, as refused tells.
+// turnedDown names why a clone failed and the step that lets it through with the add to run again: the host to allow
+// where the firewall refused it during the clone, as refused tells, and else by git's own words the key to add at a forge
+// that turns it away, the name and the access to check for a repository the forge finds none of, or the host out of
+// reach.
 func turnedDown(repo project.Repository, told string, code int, refused func() []blocked.Name) error {
 	again := "  o3s project add " + repo.Short()
-	// Name the step by the reason git told
+	// Name the step by the firewall's record first, and by the reason git told after
 	switch {
+	case slices.ContainsFunc(refused(), named(repo.Host)):
+		return fmt.Errorf("the firewall turned %s away during the clone of %s, allow it and add the project again:\n"+
+			"  o3s firewall add %s --port %d\n%s", repo.Host, repo.FullName(), repo.Host, repo.Port, again)
 	case strings.Contains(told, keyTurnedAway):
 		return fmt.Errorf("%s turns the key away to clone %s, add its public key to your account there and add the project "+
 			"again:\n  ssh-add -L\n%s", repo.Host, repo.FullName(), again)
 	case containsAny(told, noRepository):
 		return fmt.Errorf("%s has no repository %s the key reads, check its name and your access there and add the project "+
 			"again:\n%s", repo.Host, repo.FullName(), again)
-	case containsAny(told, outOfReach) && slices.ContainsFunc(refused(), named(repo.Host)):
-		return fmt.Errorf("the firewall turned %s away during the clone of %s, allow it and add the project again:\n"+
-			"  o3s firewall add %s --port %d\n%s", repo.Host, repo.FullName(), repo.Host, repo.Port, again)
 	case containsAny(told, outOfReach):
 		return fmt.Errorf("%s stayed out of reach for the clone of %s, add the project again once it answers:\n%s",
 			repo.Host, repo.FullName(), again)
