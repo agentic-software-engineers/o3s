@@ -1,0 +1,1 @@
+Hosts example.net / Set an end time / 90m / Apply → o3s firewall add example.net --for 90m --yes

@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / Allowed / api.example.com
+home / Hosts / api.example.com
 
 What do you want to do?
   Ports       443

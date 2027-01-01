@@ -175,6 +175,7 @@ jobs:
       # again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the VM through its life
         env:
+          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
         run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
 
@@ -182,3 +183,12 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
+      # keep the VM's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-image-${{ env.ARCH }}
+          path: ${{ runner.temp }}/failure-logs
+          if-no-files-found: ignore
+          retention-days: 7

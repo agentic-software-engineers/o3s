@@ -90,6 +90,18 @@ func TestTheHomesVM(t *testing.T) {
 		}
 	})
 
+	t.Run("hands over the VM's journal and kernel log", func(t *testing.T) {
+		logs := t.TempDir()
+		out, err := stacktest.O3sIn(t, dir, "cage", "logs", logs)
+		journal, journalErr := os.ReadFile(filepath.Join(logs, "vm", "journal.log"))
+		kernel, kernelErr := os.ReadFile(filepath.Join(logs, "vm", "kernel.log"))
+		// Require the service manager's records in the journal, and the kernel's first line in both
+		if err != nil || journalErr != nil || kernelErr != nil || !bytes.Contains(journal, []byte(" systemd[1]: ")) ||
+			!bytes.Contains(journal, []byte("Linux version ")) || !bytes.Contains(kernel, []byte("Linux version ")) {
+			t.Errorf("o3s cage logs = %v, %v, %v\n%s\njournal %d bytes, kernel %d bytes, want the boot in both", err, journalErr, kernelErr, out, len(journal), len(kernel))
+		}
+	})
+
 	t.Run("runs AppArmor", func(t *testing.T) {
 		out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "cat", "/sys/module/apparmor/parameters/enabled")
 		// Require the kernel to enforce AppArmor, which the cage's profile needs

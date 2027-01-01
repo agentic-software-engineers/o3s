@@ -96,7 +96,7 @@ func TestTheMenuAsksForClicks(t *testing.T) {
 // A click or a tap on a row of the menu opens it, as moving to the row and pressing Enter does.
 func TestAClickOnAMenuRowOpensIt(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
-	y := slices.Index(screen(m), "  cage")
+	y := slices.IndexFunc(screen(m), func(l string) bool { return strings.HasPrefix(l, "  The cage ") })
 	// Stop at a menu that lacks the row
 	if y < 0 {
 		t.Fatalf("screen lacks the cage row:\n%s", strings.Join(screen(m), "\n"))
