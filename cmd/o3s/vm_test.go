@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/need"
@@ -119,6 +120,10 @@ func (s scriptVM) Start(_ context.Context, name string) error {
 	if status == "Absent" {
 		return vm.ErrAbsent
 	}
+	// Boot the staged disk, which leaves no image waiting
+	if err := os.Remove(s.staged(name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	// Run the earlier image where the script has the new one fail, with the message the file holds
 	if b, err := os.ReadFile(filepath.Join(s.work(), "vm-rolls-back")); err == nil {
 		return errors.Join(s.set(name, "Running"), fmt.Errorf("%w: %s", vm.ErrRolledBack, strings.TrimSpace(string(b))))
@@ -137,9 +142,28 @@ func (s scriptVM) NewImage(context.Context, string) (bool, error) {
 	return err == nil, nil
 }
 
-// Stage lists the stage and takes the new image in.
+// staged is the file that stands for the root disk staged for the VM's next start.
+func (s scriptVM) staged(name string) string {
+	return filepath.Join(s.work(), "staged-"+name)
+}
+
+// Stage lists the stage and takes the new image in as the VM's staged disk.
 func (s scriptVM) Stage(_ context.Context, name string) (bool, error) {
-	return true, errors.Join(s.log("stage", name), os.Remove(filepath.Join(s.work(), "new-image")))
+	return true, errors.Join(s.log("stage", name), os.Rename(filepath.Join(s.work(), "new-image"), s.staged(name)))
+}
+
+// Staged reads when the VM's staged disk was staged, the zero time where none waits.
+func (s scriptVM) Staged(_ context.Context, name string) (time.Time, error) {
+	info, err := os.Stat(s.staged(name))
+	// Report a VM without a staged disk as one where none waits
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	// Hand back a staged disk that fails to read
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }
 
 // Stop records a stopped VM.

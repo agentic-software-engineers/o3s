@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -42,6 +43,8 @@ type Driver interface {
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
+	// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
+	Staged(ctx context.Context, name string) (time.Time, error)
 	// Exec runs a command in the VM with the given streams, and hands back the command's failure.
 	Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error
 	// Stop asks the VM to power off, waits for it, and ends it where it keeps running.
