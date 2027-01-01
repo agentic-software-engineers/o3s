@@ -43,7 +43,8 @@ const remoteUser = "ubuntu"
 // o3s init makes the home's VM on this system's own engine, which boots the pinned Ubuntu, keeps to its own
 // filesystems, runs the cage under Sysbox within the process limit, keeps the cage's way out as every home does, opens
 // in VS Code over an SSH entry that reaches the VM after a restart too, runs VS Code's server copied in from the user's
-// machine in the VM and in the cage, stops, and goes away with o3s cage rm --yes.
+// machine in the VM and in the cage, stops, moves into a new VM from its saved folder, and goes away with o3s cage rm
+// --yes.
 //
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
@@ -316,6 +317,13 @@ func TestTheHomesVM(t *testing.T) {
 	// Keep the logs of the restart once one of its checks failed, before the VM goes
 	if !restarted || !reached {
 		keepLogs(t, dir, "restart")
+	}
+
+	moved := t.Run("moves into a new VM with what the home holds", vmHome{dir: dir}.movesIntoANewVM)
+
+	// Keep the logs of the move once it failed, before the VM goes
+	if !moved {
+		keepLogs(t, dir, "move")
 	}
 
 	t.Run("goes away with o3s cage rm --yes", func(t *testing.T) {

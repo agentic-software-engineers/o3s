@@ -5,24 +5,36 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/grants"
 )
 
-// Access hands back what the latest snapshot lets the cage do at the moment given.
+// Access hands back what the latest snapshot lets the cage do at the moment given, with what the grants the home holds
+// at that moment may do. A grants file that fails to read leaves every sign-in signed out, with a log line saying why.
 func (l *Live) Access(now time.Time) access.Access {
-	return l.latest().Access(now)
+	held, err := grants.Newest(l.files.Grants)
+	// Name a grants file that fails to read
+	if err != nil {
+		l.log.Error("grants unreadable, listing every sign-in signed out", "err", err)
+	}
+	return l.latest().Access(now, held)
 }
 
 // Access hands back what the snapshot lets the cage do at the moment given: every host open in each phase, the
 // endpoints of the sign-ins that run among them, each with the secrets the proxy injects there and whose end is still
-// ahead.
-func (s *Snapshot) Access(now time.Time) access.Access {
-	out := access.Access{Reach: []access.Reach{}}
+// ahead, then every sign-in with what the grant the home holds for it may do.
+func (s *Snapshot) Access(now time.Time, held map[string]grants.Held) access.Access {
+	out := access.Access{Reach: []access.Reach{}, SignIns: []access.SignIn{}}
 	// Read each phase, the run before the build
 	for _, p := range []config.Phase{config.Run, config.Build} {
 		// List every host the phase's open allowlist holds
 		for _, h := range s.open(p, now).Hosts {
 			out.Reach = append(out.Reach, access.Reach{Phase: p, Host: h.Name, Ports: h.Ports, UDP: h.UDP, Secrets: s.injected(p, h, now), Pinned: len(h.Pins) > 0, Until: h.Expires, NeededBy: h.Reasons(p)})
 		}
+	}
+	// List every sign-in, in the order the settings hold them
+	for _, o := range s.oauth {
+		g, signedIn := held[o.Name]
+		out.SignIns = append(out.SignIns, access.SignIn{Name: o.Name, StandIns: o.StandIns(), Passthrough: o.Passthrough, SignedIn: signedIn, Scopes: g.Scopes, ScopesNamed: g.Named})
 	}
 	return out
 }
