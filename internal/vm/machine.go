@@ -131,9 +131,9 @@ func self(o3s string) (string, error) {
 }
 
 // awaitReady waits for the guest's ready line on the ready port, and hands back the reason of a VM that ends first or
-// a time that runs out.
-func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, reason func() error, wait time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, wait)
+// a wait that runs out, each marked as a guest that failed to come up.
+func awaitReady(caller context.Context, l net.Listener, ended <-chan struct{}, reason func() error, wait time.Duration) error {
+	ctx, cancel := context.WithTimeout(caller, wait)
 	defer cancel()
 	ready := make(chan struct{})
 	// Read each connection's line until the ready line arrives or the listener closes
@@ -160,10 +160,26 @@ func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, reas
 	case <-ready:
 		return nil
 	case <-ended:
-		return reason()
+		return notUp{reason()}
 	case <-ctx.Done():
-		return fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
+		err := fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
+		// Leave a start the caller ended unjudged, and name a guest silent for the whole wait as one that failed to come up
+		if caller.Err() != nil {
+			return err
+		}
+		return notUp{err}
 	}
+}
+
+// notUp marks a guest that failed to come up: its VM ended before it said it was up, or it stayed silent for the
+// whole wait. A start that fails for any other reason leaves the guest unjudged.
+type notUp struct {
+	error
+}
+
+// Unwrap hands back the failure the guest gave.
+func (n notUp) Unwrap() error {
+	return n.error
 }
 
 // sshExec runs a command in a VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
