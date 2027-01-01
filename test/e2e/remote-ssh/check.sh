@@ -57,7 +57,10 @@ for socket in $sockets; do
     */vscode-git-*.sock) ;;
     *) continue ;;
   esac
-  [ -n "$askpass" ] && [ -n "$main" ] && [ -n "$node" ] || continue
+  # Ask once the server holds the askpass parts
+  if [ -z "$askpass" ] || [ -z "$main" ] || [ -z "$node" ]; then
+    continue
+  fi
   answer="$(printf 'protocol=https\nhost=github.com\n\n' | GIT_ASKPASS="$askpass" \
     VSCODE_GIT_ASKPASS_NODE="$node" VSCODE_GIT_ASKPASS_MAIN="$main" VSCODE_GIT_ASKPASS_EXTRA_ARGS='' \
     VSCODE_GIT_IPC_HANDLE="$socket" GIT_TERMINAL_PROMPT=0 timeout 20 git credential fill 2>/dev/null)"
