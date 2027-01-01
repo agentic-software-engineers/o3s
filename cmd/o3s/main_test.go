@@ -182,19 +182,24 @@ const fakeCode = `#!/bin/sh
 echo "$*" >> "$WORK/code.log"
 `
 
-// fakeWslpath stands in for WSL's path converter, naming a folder's Windows form and the Windows side's APPDATA.
+// fakeWslpath stands in for WSL's path converter, naming the Windows side's local app data and the Windows user's
+// folder in their Linux form below $WORK/windows.
 const fakeWslpath = `#!/bin/sh
 echo "$*" >> "$WORK/wslpath.log"
-# Convert the way WSL does, into the Windows form or back into the Linux one
-case "$1" in
-  -w) echo "\\\\wsl.localhost\\Ubuntu$2" ;;
-  -u) echo "$WORK/appdata" ;;
+# Convert a Windows folder into its Linux form, the way WSL does
+case "$2" in
+  *Local) echo "$WORK/windows/Local" ;;
+  *) echo "$WORK/windows/home" ;;
 esac
 `
 
-// fakeCmd stands in for the Windows shell, naming the APPDATA folder.
+// fakeCmd stands in for the Windows shell, naming the Windows side's local app data and the Windows user's folder.
 const fakeCmd = `#!/bin/sh
-echo 'C:\Users\ubuntu\AppData\Roaming'
+# Name the folder the variable the command echoes holds
+case "$*" in
+  *LOCALAPPDATA*) echo 'C:\Users\ubuntu\AppData\Local' ;;
+  *) echo 'C:\Users\ubuntu' ;;
+esac
 `
 
 // fakeLoginctl stands in for logind, so a script sees each command o3s gives it. It answers the user's lingering as
