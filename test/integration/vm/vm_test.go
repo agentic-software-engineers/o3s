@@ -38,6 +38,9 @@ const (
 	homeFolder = "/home/ubuntu/o3s"
 )
 
+// systemMark is a file the test leaves on the VM's system disk, which a swap of the system image drops.
+const systemMark = "/etc/o3s-system-mark"
+
 // freed is the size of the file a trim hands back to the host once the guest deletes it.
 const freed = 1 << 28
 
@@ -262,8 +265,9 @@ func number(t *testing.T, d vm.Driver, name string, args ...string) (int64, erro
 }
 
 // A home's data lives on a disk of its own: the engine's, the runtime's and the home's data sit on it, the stack's images
-// load into it at the first boot, its files last through a restart, a trim hands the blocks of a deleted file back to
-// the host, and a disk grown while the VM stops shows its size at the next boot.
+// load into it at the first boot, its files and the stack's images last through a restart that swaps the VM's system
+// image for a fresh one, a trim hands the blocks of a deleted file back to the host, and a disk grown while the VM
+// stops shows its size at the next boot.
 func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 	// Skip a run that leaves the base image unnamed
 	if os.Getenv("O3S_VM_IMAGE") == "" {
@@ -288,10 +292,16 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 	_, trimErr := guest(t, d, name, "sh", "-c", "rm "+homeFolder+"/freed && sync && sudo systemctl start fstrim.service")
 	trimmed := allocated(t, data)
 	size, sizeErr := number(t, d, name, "sh", "-c", "df -B1 --output=size "+dataMount+" | tail -n 1")
+	_, markErr := guest(t, d, name, "sudo", "sh", "-c", "printf %s '"+fixture.Message+"' > "+systemMark+" && sync")
 	stopErr := d.Stop(t.Context(), name)
+	// Keep the machine without its image, as a VM made before images were recorded, so the run's one image counts as new
 	withData(t, m, 2*fixture.VMData)
+	staged, stageErr := d.Stage(t.Context(), name)
 	started(t, d)
 	kept, keptErr := guest(t, d, name, "cat", homeFolder+"/kept")
+	_, markedErr := guest(t, d, name, "test", "-e", systemMark)
+	_, reloadedErr := guest(t, d, name, "sh", "-c", "xargs docker image inspect < /usr/lib/o3s/images.ref")
+	swapped := recorded(t, name)
 	device, deviceErr := number(t, d, name, "lsblk", "-bdno", "SIZE", dataDevice)
 	grown, grownErr := number(t, d, name, "sh", "-c", "df -B1 --output=size "+dataMount+" | tail -n 1")
 
@@ -312,6 +322,10 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 	// Require the file kept through the restart
 	if stopErr != nil || keptErr != nil || kept != fixture.Message {
 		t.Errorf("after a restart: Stop() = %v, kept %q, %v, want %q", stopErr, kept, keptErr, fixture.Message)
+	}
+	// Require the restart to boot a fresh system image, recorded with no fallback left, and the stack's images kept
+	if markErr != nil || stageErr != nil || !staged || markedErr == nil || swapped.Image == "" || swapped.Fallback != "" || reloadedErr != nil {
+		t.Errorf("after a swap: mark %v, Stage() = %v, %v, mark left %v, image %q, fallback %q, the stack's images %v, want a staged image booted without the mark, recorded without a fallback, and the images loaded", markErr, staged, stageErr, markedErr == nil, swapped.Image, swapped.Fallback, reloadedErr)
 	}
 	// Require the disk and its filesystem grown to the size set while the VM stopped
 	if deviceErr != nil || device != 2*fixture.VMData || sizeErr != nil || grownErr != nil || grown <= size {
