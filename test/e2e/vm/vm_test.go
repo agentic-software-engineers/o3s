@@ -204,7 +204,7 @@ func TestTheHomesVM(t *testing.T) {
 		host := cageHost(t)
 		opened, _ := os.ReadFile(filepath.Join(editor.bin, "code.log"))
 		// Require the link to the cage over the cage's own SSH entry
-		if !strings.Contains(string(opened), "@ssh-remote+"+host+"/") {
+		if !strings.Contains(string(opened), "vscode-remote://ssh-remote+"+host+"/") {
 			t.Errorf("the editor opened %q, want the cage over the SSH host %s", opened, host)
 		}
 		// Require the system's SSH client to reach the cage through its entry
