@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
-	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 )
@@ -46,12 +45,12 @@ func create(ctx context.Context, m Machine) error {
 		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
-	base, sum, err := baseImage(ctx)
+	base, b, err := baseImage(ctx, releaseImage)
 	// Hand back a base image out of reach
 	if err != nil {
 		return err
 	}
-	m.Image = sum
+	m.Image = b
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedFile); err != nil {
 		return err
@@ -202,34 +201,29 @@ func gone(ctx context.Context, pid int, dir string, wait time.Duration) error {
 	return nil
 }
 
-// baseImage hands back the raw base image a VM's disk starts from, unpacked once per image into the data folder, and
-// its checksum: the image the environment names, else the one of the running release.
-func baseImage(ctx context.Context) (string, string, error) {
-	url, err := imageURL()
-	// Hand back an image that stays unnamed
+// baseImage hands back the raw base image of a source a VM's disk starts from, unpacked once per image into the data
+// folder, and the image it is.
+func baseImage(ctx context.Context, pick func(context.Context) (source, error)) (string, Base, error) {
+	s, err := pick(ctx)
+	// Hand back an image out of reach
 	if err != nil {
-		return "", "", err
+		return "", Base{}, err
 	}
-	sum, err := fetch.Checksum(ctx, url+".sha256")
-	// Hand back an image whose checksum is out of reach
-	if err != nil {
-		return "", "", err
-	}
-	dir := filepath.Join(paths.Data(), "images", sum)
+	dir := filepath.Join(paths.Data(), "images", s.base.Sum)
 	raw := filepath.Join(dir, "base.raw")
 	// Take the image unpacked before
 	if _, err := os.Stat(raw); err == nil {
-		return raw, sum, nil
+		return raw, s.base, nil
 	}
 	// Hand back a folder that fails to appear
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", "", err
+		return "", Base{}, err
 	}
 	packed := raw + ".zst"
 	defer os.Remove(packed)
 	// Hand back an image that fails to download
-	if err := fetch.File(ctx, url, sum, packed); err != nil {
-		return "", "", err
+	if err := s.save(ctx, packed); err != nil {
+		return "", Base{}, err
 	}
-	return raw, sum, unpack(packed, raw)
+	return raw, s.base, unpack(packed, raw)
 }

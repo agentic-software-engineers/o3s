@@ -29,7 +29,7 @@ cp $WORK/empty $WORK/new-image
 cp $WORK/empty $WORK/image-rejected
 exec o3s update image --yes
 stderr 'failed to come up on the VM before'
-stderr 'until a later release ships another'
+stderr 'until a later release or revision ships another'
 stdout '^Up to date$'
 exists $WORK/new-image
 rm $WORK/image-rejected $WORK/new-image

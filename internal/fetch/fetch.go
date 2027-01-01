@@ -57,6 +57,12 @@ func File(ctx context.Context, url, sum, dst string) error {
 		return err
 	}
 	defer body.Close()
+	return Save(body, url, sum, dst)
+}
+
+// Save writes what a reader holds, named by what, to dst and checks it against a SHA-256 checksum, writing beside dst
+// and moving the file into place once it matches, so dst holds a whole and checked file or stays as it was.
+func Save(body io.Reader, what, sum, dst string) error {
 	tmp, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*")
 	// Hand back a folder that refuses a new file
 	if err != nil {
@@ -67,7 +73,7 @@ func File(ctx context.Context, url, sum, dst string) error {
 	h := sha256.New()
 	// Hand back a download that breaks off part way
 	if _, err := io.Copy(io.MultiWriter(tmp, h), body); err != nil {
-		return errors.Join(fmt.Errorf("download %s: %w", url, err), tmp.Close())
+		return errors.Join(fmt.Errorf("download %s: %w", what, err), tmp.Close())
 	}
 	// Hand back a file that fails to close
 	if err := tmp.Close(); err != nil {
@@ -75,7 +81,7 @@ func File(ctx context.Context, url, sum, dst string) error {
 	}
 	// Turn away a download that differs from its pin
 	if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, sum) {
-		return fmt.Errorf("%s %w: got %s, want %s", url, ErrChecksum, got, sum)
+		return fmt.Errorf("%s %w: got %s, want %s", what, ErrChecksum, got, sum)
 	}
 	return os.Rename(tmp.Name(), dst)
 }

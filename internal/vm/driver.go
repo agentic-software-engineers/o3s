@@ -23,6 +23,10 @@ var ErrRejected = errors.New("the release's image failed to come up on the VM be
 // ErrNoDataDisk marks a VM that keeps the home's data on its root disk, which a new image would take with it.
 var ErrNoDataDisk = errors.New("the VM keeps the home's data on its root disk, so its image stays as it is")
 
+// ErrEarlierRevision marks an image that is an earlier revision of the release than the one the VM boots or has staged,
+// which the VM takes no more.
+var ErrEarlierRevision = errors.New("the registry names an earlier revision of the release's image than the VM's, so the VM keeps its image")
+
 // Driver runs a home's VM through its life, each VM known by its name, on one engine.
 type Driver interface {
 	Inspector
@@ -71,15 +75,30 @@ type Machine struct {
 	Memory, Disk int64
 	// Data is the size of the disk that holds the home's data, in bytes, the default where empty. The disk only grows.
 	Data int64
-	// Image is the checksum of the base image the VM's root disk comes from, empty for a VM made before its folder
-	// recorded it.
-	Image string
-	// Staged is the checksum of the base image of a root disk staged to take the booted one's place at the next start.
-	Staged string
+	// Image is the base image the VM's root disk comes from, empty for a VM made before its folder recorded it.
+	Image Base `json:",omitzero"`
+	// Staged is the base image of a root disk staged to take the booted one's place at the next start.
+	Staged Base `json:",omitzero"`
 	// StagedAt is when the staged root disk was made, the zero time where none waits.
 	StagedAt time.Time `json:",omitzero"`
-	// Fallback is the checksum of the base image of the root disk a trial of a new image keeps to fall back on.
-	Fallback string
-	// Rejected is the checksum of the last base image that failed to come up on the VM, which the VM takes no more.
-	Rejected string
+	// Fallback is the base image of the root disk a trial of a new image keeps to fall back on.
+	Fallback Base `json:",omitzero"`
+	// Rejected is the last base image that failed to come up on the VM, which the VM takes no more.
+	Rejected Base `json:",omitzero"`
+}
+
+// Base is a base image a VM's root disk comes from: its checksum, and the release and revision it was published as,
+// both empty for an image the environment names.
+type Base struct {
+	// Sum is the SHA-256 checksum of the packed image.
+	Sum string
+	// Version is the release whose image it is, and Revision its number among that release's images.
+	Version  string `json:",omitzero"`
+	Revision int    `json:",omitzero"`
+}
+
+// before reports whether an image is an earlier revision of the same release than another. Revisions count within one
+// release alone, so an image of another release, or one whose release stays unknown, comes before neither.
+func (b Base) before(other Base) bool {
+	return b.Version != "" && b.Version == other.Version && b.Revision < other.Revision
 }
