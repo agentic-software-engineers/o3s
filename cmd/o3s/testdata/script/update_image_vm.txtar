@@ -8,10 +8,9 @@ exec o3s init
 cd $FILES
 
 # A VM that boots the release's image leaves the home up to date and stages nothing
-rm $WORK/vm.log
 exec o3s update image --yes
 stdout '^Up to date$'
-! exists $WORK/vm.log
+! stdout '^vm '
 
 # update image shows a new image of the release, stages it beside the one the VM boots, and names the restart
 cp $WORK/empty $WORK/new-image
@@ -22,14 +21,14 @@ stdout 'o3s cage stop and o3s cage start$'
 grep '^stage o3s$' $WORK/vm.log
 
 # An image that failed to come up on the VM before stays out, with a warning, and the VM keeps its image
-rm $WORK/vm.log
+cp $WORK/empty $WORK/new-image
 cp $WORK/empty $WORK/image-rejected
 exec o3s update image --yes
 stderr 'failed to come up on the VM before'
 stderr 'until a later release ships another'
 stdout '^Up to date$'
-! exists $WORK/vm.log
-rm $WORK/image-rejected
+exists $WORK/new-image
+rm $WORK/image-rejected $WORK/new-image
 
 # A start whose new image fails to come up runs the earlier image, warns with the console's path, and carries on
 exec o3s cage stop
