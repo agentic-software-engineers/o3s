@@ -3,7 +3,6 @@ package menu
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/status"
@@ -25,34 +24,51 @@ func homeView(h Home) Question {
 	tabs := []Tab{glance(h)}
 	// Show the hosts the cage reaches
 	if works(h, "firewall") {
-		tabs = append(tabs, routed("firewall", hostsTab, firewallView(h, nil).Tabs[0]))
+		tabs = append(tabs, routed(hostsTab, firewallView(h, nil).Tabs[0]))
 	}
-	secrets := routed(credential, secretsTab, secretTab(h))
+	secrets := routed(secretsTab, secretTab(h))
 	// Offer the keys one key away inside a home
 	if h.Exists {
-		secrets.Keys = append(secrets.Keys, Key{Key: "k", Help: "keys", Value: via(credential, keysTab, "")})
+		secrets.Keys = append(secrets.Keys, homeKeys[secretsTab]...)
 	}
 	tabs = append(tabs, secrets)
 	// Show the tools the cage installs, with Discover, the stores and the jobs one key away
 	if works(h, "feature") {
-		tools := routed("feature", toolsTab, featureView(h, nil).Tabs[0])
-		tools.Keys = append(tools.Keys,
-			Key{Key: "d", Help: "discover", Value: via("feature", discoverTab, "")},
-			Key{Key: "s", Help: "stores", Value: via("feature", storesTab, "")},
-			Key{Key: "j", Help: "jobs", Value: via("job", "", "")})
+		tools := routed(toolsTab, featureView(h, nil).Tabs[0])
+		tools.Keys = append(tools.Keys, homeKeys[toolsTab]...)
 		tabs = append(tabs, tools)
 	}
 	// Show the projects in the workspace
 	if works(h, "project") {
-		tabs = append(tabs, routed("project", projectsTab, projectView(h).Tabs[0]))
+		tabs = append(tabs, routed(projectsTab, projectView(h).Tabs[0]))
 	}
 	// Show what waits for the user's answer, with the names the firewall refused one key away
 	if works(h, "approval") {
-		activity := routed("approval", activityTab, approvalView(h).Tabs[0])
-		activity.Keys = append(activity.Keys, Key{Key: "b", Help: "blocked", Value: via("firewall", blockedName, "")})
+		activity := routed(activityTab, approvalView(h).Tabs[0])
+		activity.Keys = append(activity.Keys, homeKeys[activityTab]...)
 		tabs = append(tabs, activity)
 	}
 	return Question{Key: "do", Kind: View, Title: "What now?", Role: "Opener", Tabs: tabs}
+}
+
+// homeRoutes name the group and the group's tab each home tab stands for.
+var homeRoutes = map[string]Route{
+	activityTab: {Group: "approval", Tab: queueTab},
+	hostsTab:    {Group: "firewall", Tab: "Allowed"},
+	projectsTab: {Group: "project", Tab: "Projects"},
+	secretsTab:  {Group: credential, Tab: secretsTab},
+	toolsTab:    {Group: "feature", Tab: installedTab},
+}
+
+// homeKeys are the keys each home tab holds beside its group's own, each leading to another group's view or tab.
+var homeKeys = map[string][]Key{
+	activityTab: {{Key: "b", Help: "blocked", Value: "+blocked", Route: Route{Group: "firewall", Tab: blockedName}}},
+	secretsTab:  {{Key: "k", Help: "keys", Value: "+keys", Route: Route{Group: credential, Tab: keysTab}}},
+	toolsTab: {
+		{Key: "d", Help: "discover", Value: "+discover", Route: Route{Group: "feature", Tab: discoverTab}},
+		{Key: "s", Help: "stores", Value: "+stores", Route: Route{Group: "feature", Tab: storesTab}},
+		{Key: "j", Help: "jobs", Value: "+jobs", Route: Route{Group: "job"}},
+	},
 }
 
 // glance is the home at a glance: where the stack stands and how it starts, then what waits for the user, the cage
@@ -96,72 +112,44 @@ func waiting(entries []approval.Entry) int {
 	return n
 }
 
-// routed is a group's tab under the home view's name for it, each row and key carrying the group and the tab it came
-// from, so the pick leads into the group's own dialog.
-func routed(group, name string, t Tab) Tab {
+// routed is a group's tab under the home view's name for it, holding the route to the group's tab, each row showing
+// as it shows in the group's view, so the pick leads into the group's own dialog.
+func routed(name string, t Tab) Tab {
 	out := t
-	out.Name = name
+	out.Name, out.Route = name, homeRoutes[name]
 	out.Options = slices.Clone(t.Options)
-	// Carry the group and the tab on every row, each showing as it shows in the group's view
+	// Show every row as it shows in the group's view
 	for i := range out.Options {
 		out.Options[i].Label = out.Options[i].Shown()
-		out.Options[i].Value = via(group, t.Name, out.Options[i].Value)
-	}
-	out.Marked = make([]string, len(t.Marked))
-	// Carry the group and the tab on every row marked from the start
-	for i, m := range t.Marked {
-		out.Marked[i] = via(group, t.Name, m)
-	}
-	out.Keys = slices.Clone(t.Keys)
-	// Carry the group and the tab on every key
-	for i := range out.Keys {
-		out.Keys[i].Value = via(group, t.Name, out.Keys[i].Value)
 	}
 	return out
 }
 
-// routeMark separates the group, the tab and the value a home view's row carries.
-const routeMark = "\x1f"
-
-// via is the value a home view's row answers with: the group it leads into, the group's tab, and the row's own value,
-// an empty tab leading to the group's own question and an empty value to the group's view at the tab.
-func via(group, tab, value string) string {
-	return strings.Join([]string{group, tab, value}, routeMark)
-}
-
 // route reads a pick in the home view as the answers of the group it leads into: the group, and the pick in the
-// group's view or the tab the view opens at, followed by the answers the dialog took since. Answers that name the
-// group themselves, as a command line opens the menu at one, stay as they are.
+// group's view or the tab the view opens at, followed by the answers the dialog took since. A row of the home tab
+// names its group, and answers that name the group themselves, as a command line opens the menu at one, stay as
+// they are.
 func route(a Answers) Answers {
 	// Keep answers that name a group, or await the pick
 	if len(a) == 0 || a[0].Key != "do" || len(a[0].Values) < 2 {
 		return a
 	}
-	picked := a[0].Values[1:]
-	first := picked[0]
-	// Read the group and the tab from the row a new order names
-	if first == Order && len(picked) > 1 {
-		first = picked[1]
-	}
-	parts := strings.Split(first, routeMark)
-	// Lead a row of the home tab into its group
-	if len(parts) != 3 {
-		return append(Answers{{Key: "do", Values: []string{first}}}, a[1:]...)
-	}
-	group, tab := parts[0], parts[1]
-	out := Answers{{Key: "do", Values: []string{group}}}
-	// Open the group's view at the tab, or its own question, where the key names no row
-	if parts[2] == "" {
-		// Open the group's view at the tab the key names
-		if tab != "" {
-			out = out.With("tab", []string{tab})
+	tab, picked := a[0].Values[0], a[0].Values[1:]
+	// Open the group's view at the tab a key of the home tab leads to, or the group's own question
+	if i := slices.IndexFunc(homeKeys[tab], func(k Key) bool { return k.Value == picked[0] }); i >= 0 {
+		to := homeKeys[tab][i].Route
+		out := Answers{{Key: "do", Values: []string{to.Group}}}
+		// Name the tab where the key leads to one
+		if to.Tab != "" {
+			out = out.With("tab", []string{to.Tab})
 		}
 		return append(out, a[1:]...)
 	}
-	values := []string{tab}
-	// Take every value back from the group and the tab it carries
-	for _, v := range picked {
-		values = append(values, v[strings.LastIndex(v, routeMark)+1:])
+	to, ok := homeRoutes[tab]
+	// Lead a row of the home tab into its group
+	if !ok {
+		return append(Answers{{Key: "do", Values: picked[:1]}}, a[1:]...)
 	}
-	return append(out.With("view", values), a[1:]...)
+	view := append([]string{to.Tab}, picked...)
+	return append(Answers{{Key: "do", Values: []string{to.Group}}}.With("view", view), a[1:]...)
 }

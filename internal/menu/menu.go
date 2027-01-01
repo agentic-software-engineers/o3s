@@ -255,11 +255,20 @@ type Tab struct {
 	Keys []Key
 	// Facts are the labeled facts the tab shows above its rows.
 	Facts []Fact
+	// Route names the group and the group's tab the tab's rows come from, where the tab stands for another view's.
+	Route Route
 }
 
 // Key is a single key a tab acts on, the help it shows, and the value it answers with.
 type Key struct {
 	Key, Help, Value string
+	// Route names the group and the group's tab the key leads to, where it leads out of the view.
+	Route Route
+}
+
+// Route names a group and a tab of its view, the group's own question where the tab is empty.
+type Route struct {
+	Group, Tab string
 }
 
 // Option is one choice of a question, shown by its label with its columns lined up and a line that says what it is.
