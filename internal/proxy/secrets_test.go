@@ -14,8 +14,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -70,6 +72,27 @@ type intercept struct {
 	got       <-chan received
 	log       *bytes.Buffer
 	file      *bytes.Buffer
+	scopes    *scopeNotes
+}
+
+// scopeNotes are the scopes the proxy noted, each as the secret's name, the host and the header's value.
+type scopeNotes struct {
+	mu    sync.Mutex
+	notes [][3]string
+}
+
+// note takes a secret's scopes as the host named them.
+func (n *scopeNotes) note(secret, host, header string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.notes = append(n.notes, [3]string{secret, host, header})
+}
+
+// taken hands back every note so far.
+func (n *scopeNotes) taken() [][3]string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.notes)
 }
 
 // intercepting starts a proxy that holds the token for the listed host in the sites, trusting the host's test server,
@@ -106,7 +129,9 @@ func interceptingNow(t *testing.T, s *httptest.Server, got <-chan received, secr
 	var log, file bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: &log}, nil))
 	rec := audit.New(audit.Options{Log: logger, File: &syncWriter{w: &file}, OCSF: func() bool { return true }})
+	scopes := &scopeNotes{}
 	p := proxy.New(proxy.Options{
+		Scopes:    scopes.note,
 		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.Port)}}).In(config.Run),
 		Dial:      u.dial,
 		Resolver:  u,
@@ -126,7 +151,7 @@ func interceptingNow(t *testing.T, s *httptest.Server, got <-chan received, secr
 	t.Cleanup(func() { _ = p.Close() })
 	c := client(t, p)
 	c.Transport.(*http.Transport).TLSClientConfig.RootCAs = roots
-	return intercept{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got, log: &log, file: &file}
+	return intercept{proxy: p, up: u, roots: roots, hostRoots: upstreamRoots, ca: ca.Leaf, client: c, got: got, log: &log, file: &file, scopes: scopes}
 }
 
 // send makes a request through the proxy and hands back the answer's status, headers and body.

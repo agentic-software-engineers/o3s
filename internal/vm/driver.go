@@ -13,6 +13,15 @@ import (
 // alone leaves to it.
 var ErrOnMachine = errors.New("its VM runs with the o3s CLI on a machine")
 
+// ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
+var ErrRolledBack = errors.New("the VM's new image failed to come up, so the VM runs its earlier image again")
+
+// ErrRejected marks an image that failed to come up on a VM before, which the VM takes no more.
+var ErrRejected = errors.New("the release's image failed to come up on the VM before, so the VM keeps its image")
+
+// ErrNoDataDisk marks a VM that keeps the home's data on its root disk, which a new image would take with it.
+var ErrNoDataDisk = errors.New("the VM keeps the home's data on its root disk, so its image stays as it is")
+
 // Driver runs a home's VM through its life, each VM known by its name, on one engine.
 type Driver interface {
 	Inspector
@@ -27,6 +36,9 @@ type Driver interface {
 	// Start boots the VM, which keeps running after the caller ends, and waits until the guest is up. A VM with a staged
 	// image boots it, and boots its earlier image again where the new one fails to come up, handing back ErrRolledBack.
 	Start(ctx context.Context, name string) error
+	// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged,
+	// and hands back ErrRejected for an image that failed to come up on the VM before.
+	NewImage(ctx context.Context, name string) (bool, error)
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)

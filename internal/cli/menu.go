@@ -171,7 +171,7 @@ func (l menuLookup) Peek(store string) ([]menu.Offer, bool, error) {
 	return l.cats.peek(store)
 }
 
-// Updates lists every part with a newer version, as update would bring it: the cli, the stack and each feature.
+// Updates lists every part with a newer version, as update would bring it: the cli, the image and each feature.
 func (l menuLookup) Updates() ([]menu.Update, error) {
 	var out []menu.Update
 	// Name the newer release of the binary's channel
@@ -188,9 +188,19 @@ func (l menuLookup) Updates() ([]menu.Update, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Name the stack's files and images that change
-	if len(plan.Files) > 0 || len(plan.Images) > 0 {
-		out = append(out, menu.Update{Target: menu.Stack, Name: menu.Stack, Change: words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")})
+	_, swap, err := newVMImage(l.ctx, io.Discard, targets{image: true})
+	// Hand back a VM whose image stays unknown
+	if err != nil {
+		return nil, err
+	}
+	// Name the stack's files and images that change, and the VM's new image
+	if len(plan.Files) > 0 || len(plan.Images) > 0 || swap {
+		change := words.Count(len(plan.Files), "file", "files") + ", " + words.Count(len(plan.Images), "image", "images")
+		// Name the VM's new image beside them
+		if swap {
+			change += ", new VM image"
+		}
+		out = append(out, menu.Update{Target: menu.Image, Name: menu.Image, Change: change})
 	}
 	// Name every feature that moves
 	for _, fc := range plan.Features {

@@ -2,7 +2,11 @@
 // asks.
 package access
 
-import "github.com/agentic-software-engineers/o3s/internal/config"
+import (
+	"time"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+)
 
 // Access is what the live policy lets the cage do, as the proxy and the DNS follow it at the moment of the read.
 type Access struct {
@@ -10,6 +14,20 @@ type Access struct {
 	Reach []Reach `json:"reach"`
 	// SignIns lists the home's sign-ins, how each runs and what its newest grant may do.
 	SignIns []SignIn `json:"signIns"`
+	// Secrets lists every secret the proxy injects, apart from the sign-ins, with what the forge says it may do.
+	Secrets []Secret `json:"secrets"`
+}
+
+// Secret is a secret the proxy injects, with the scopes a host named for it in an answer to a request that carried it,
+// which stay unknown until its first use.
+type Secret struct {
+	Name string `json:"name"`
+	// Host is the host that named the scopes, and empty while none named any.
+	Host string `json:"host,omitempty"`
+	// Scopes are what the secret may do, as the forge named them last.
+	Scopes []string `json:"scopes,omitempty"`
+	// Since is when the forge first named these scopes, and zero while it named none.
+	Since time.Time `json:"since,omitzero"`
 }
 
 // SignIn is one of the home's sign-ins: how it runs, whether it holds a grant, and what that grant may do.

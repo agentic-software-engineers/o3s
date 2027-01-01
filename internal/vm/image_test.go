@@ -308,3 +308,56 @@ func TestAVMWithAnUnrecordedImageFallsBackToIt(t *testing.T) {
 		t.Errorf("bootRoot() = %v, boots %q of %q, want %q unrecorded", err, disk, image, fixture.Message)
 	}
 }
+
+// TestNewImageNamesAnImageTheVMTakes checks that the release's image counts as new for a VM that neither boots it nor
+// has its disk staged, and that a VM yet to be made, or one the image failed to come up on, takes none.
+func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
+	cases := []struct {
+		name    string
+		machine *Machine
+		disk    bool
+		want    bool
+		err     error
+	}{
+		{"absent", nil, false, false, ErrAbsent},
+		{"rejected", &Machine{Image: fixture.ImageSum, Rejected: fixture.NewerImageSum}, false, false, ErrRejected},
+		{"booted", &Machine{Image: fixture.NewerImageSum}, false, false, nil},
+		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, true, false, nil},
+		{"staged, disk gone", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, false, true, nil},
+		{"new", &Machine{Image: fixture.ImageSum}, false, true, nil},
+	}
+	// Ask each VM about the release's image
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			image := filepath.Join(t.TempDir(), "base.raw")
+			t.Setenv(imageSetting, image)
+			// Stop when the release's checksum fails to write
+			if err := os.WriteFile(image+".sha256", []byte(fixture.NewerImageSum+"  base.raw\n"), 0o600); err != nil {
+				t.Fatalf("Setup: %v", err)
+			}
+			// Record the VM where the case has one
+			if c.machine != nil {
+				dir := vmDir(fixture.VMName)
+				// Stop when the VM's folder fails to make
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+				c.machine.Name = fixture.VMName
+				keepMachine(t, dir, *c.machine)
+			}
+			// Stage the disk where the case has one
+			if c.disk {
+				// Stop when the staged disk fails to write
+				if err := os.WriteFile(rootsIn(vmDir(fixture.VMName), testRoot).staged, nil, 0o600); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+			}
+			got, err := newImage(context.Background(), fixture.VMName, testRoot)
+			// Fail on an answer other than the case's
+			if got != c.want || !errors.Is(err, c.err) {
+				t.Errorf("newImage = %v, %v, want %v, %v", got, err, c.want, c.err)
+			}
+		})
+	}
+}

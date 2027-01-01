@@ -2,13 +2,13 @@
 ~/o3s
 home / Home / Update / unmarks 1
 
-Update 1 part?
+Update 2 parts?
 o3s brings each part to its newer version.
 
-  stack    1 file, 2 images
+  cli      1.0.0 -> 2.0.0
+  image    1 file, 2 images
 
 ❯ Update   updates the parts
-
 
 
 

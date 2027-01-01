@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -23,7 +24,8 @@ func newAccess() *cobra.Command {
 	return a
 }
 
-// showAccess writes what the home's host process lets the cage reach and its sign-ins, as tables or as JSON.
+// showAccess writes what the home's host process lets the cage reach, its sign-ins and its secrets, as tables or as
+// JSON.
 func showAccess(cmd *cobra.Command, asJSON bool) error {
 	control, err := hostControl()
 	// Hand back a folder that lacks a home
@@ -52,16 +54,35 @@ func showAccess(cmd *cobra.Command, asJSON bool) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
-	// Write nothing more where the home holds no sign-in
-	if len(a.SignIns) == 0 {
+	signIns := make([][]string, len(a.SignIns))
+	// Take a row per sign-in
+	for i, s := range a.SignIns {
+		signIns[i] = append([]string{s.Name}, menu.Plain(menu.SignInAccessRow(s))...)
+	}
+	// Hand back a table of the sign-ins that fails to write
+	if err := writeTable(cmd.OutOrStdout(), menu.SignInAccessHeader, signIns); err != nil {
+		return err
+	}
+	secrets := make([][]string, len(a.Secrets))
+	// Take a row per secret
+	for i, s := range a.Secrets {
+		secrets[i] = append([]string{s.Name}, menu.Plain(menu.SecretAccessRow(s, now))...)
+	}
+	return writeTable(cmd.OutOrStdout(), menu.SecretAccessHeader, secrets)
+}
+
+// writeTable writes a table of the rows under the header after a blank line, and nothing where it holds no row.
+func writeTable(out io.Writer, header []string, rows [][]string) error {
+	// Write nothing where the table holds no row
+	if len(rows) == 0 {
 		return nil
 	}
-	fmt.Fprintln(cmd.OutOrStdout())
-	w = tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, strings.Join(menu.SignInAccessHeader, "\t"))
-	// Write a row per sign-in
-	for _, s := range a.SignIns {
-		fmt.Fprintln(w, strings.Join(append([]string{s.Name}, menu.Plain(menu.SignInAccessRow(s))...), "\t"))
+	fmt.Fprintln(out)
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, strings.Join(header, "\t"))
+	// Write a row per line
+	for _, r := range rows {
+		fmt.Fprintln(w, strings.Join(r, "\t"))
 	}
 	return w.Flush()
 }

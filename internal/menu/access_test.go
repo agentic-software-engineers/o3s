@@ -2,6 +2,7 @@ package menu
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -29,5 +30,16 @@ func TestASignInsRowNamesWhatItsGrantMayDo(t *testing.T) {
 		if got := Plain(SignInAccessRow(tt.s)); !cmp.Equal(tt.want, got) {
 			t.Errorf("%s: row = %v, want %v", name, got, tt.want)
 		}
+	}
+}
+
+// A secret's row names the host that named its scopes, the scopes and since when, or that they stay unknown until its first use.
+func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
+	named := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo", "user"}, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
+	unnamed := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret}, fixture.Now))
+
+	// Require the host with the scopes and their age, and the wait for the first use
+	if want := [][]string{{fixture.Host, "repo, user", "1h ago"}, {none, untilFirstUse, "not yet"}}; !cmp.Equal(want, [][]string{named, unnamed}) {
+		t.Errorf("rows = %v, %v, want %v", named, unnamed, want)
 	}
 }

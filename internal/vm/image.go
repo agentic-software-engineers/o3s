@@ -10,16 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/fetch"
 )
-
-// ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
-var ErrRolledBack = errors.New("the VM's new image failed to come up, so the VM runs its earlier image again")
-
-// ErrRejected marks an image that failed to come up on a VM before, which the VM takes no more.
-var ErrRejected = errors.New("the release's image failed to come up on the VM before, so the VM keeps its image")
-
-// ErrNoDataDisk marks a VM that keeps the home's data on its root disk, which a new image would take with it.
-var ErrNoDataDisk = errors.New("the VM keeps the home's data on its root disk, so its image stays as it is")
 
 // unrecorded names the image of a VM made before its folder recorded its image.
 const unrecorded = "unrecorded"
@@ -60,27 +53,67 @@ func stage(ctx context.Context, name, file, data string, base func(context.Conte
 	})
 }
 
+// newImage reports whether the running release ships a VM, whose root disk is the file named, a base image other than the
+// one it boots or has staged, which a stage then readies for the VM's next start. An image that failed to come up on the
+// VM before hands back ErrRejected.
+func newImage(ctx context.Context, name, file string) (bool, error) {
+	dir := vmDir(name)
+	m, err := machineOf(dir, rootsIn(dir, file))
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read
+	if err != nil {
+		return false, err
+	}
+	url, err := imageURL()
+	// Hand back an image that stays unnamed
+	if err != nil {
+		return false, err
+	}
+	sum, err := fetch.Checksum(ctx, url+".sha256")
+	// Hand back an image whose checksum is out of reach
+	if err != nil {
+		return false, err
+	}
+	return wants(m, sum)
+}
+
+// machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.
+func machineOf(dir string, r roots) (Machine, error) {
+	m, err := readMachine(dir)
+	// Read a staged image whose disk is gone as unstaged
+	if err == nil && !exists(r.staged) {
+		m.Staged = ""
+	}
+	return m, err
+}
+
+// wants reports whether a VM takes a base image, known by its checksum, as a new image: one other than the image it
+// boots or has staged, and turned away with ErrRejected where it failed to come up on the VM before.
+func wants(m Machine, sum string) (bool, error) {
+	// Turn away an image that failed to come up on the VM
+	if sum == m.Rejected {
+		return false, ErrRejected
+	}
+	return sum != m.Image && sum != m.Staged, nil
+}
+
 // stageRoot makes a VM's root disk from a base image, known by the base's checksum, beside the disk the VM boots, so the
 // VM takes the new image at its next start. It reports whether a new image waits, and leaves a VM that boots the image
 // already, or has it staged, as it is. A VM without a data disk keeps its image, and one the image failed to come up on
 // turns it away.
 func stageRoot(dir string, r roots, data, sum string, write func(path string, size int64) error) (bool, error) {
-	m, err := readMachine(dir)
+	m, err := machineOf(dir, r)
 	// Hand back a machine that fails to read
 	if err != nil {
 		return false, err
 	}
-	// Turn away an image that failed to come up on the VM
-	if sum == m.Rejected {
-		return false, ErrRejected
-	}
-	// Leave a VM that boots the image as it is
-	if sum == m.Image {
-		return false, nil
-	}
-	// Leave a VM that has the image staged as it is
-	if sum == m.Staged && exists(r.staged) {
-		return true, nil
+	want, err := wants(m, sum)
+	// Leave a VM that boots the image or has it staged as it is, and hand back an image it turns away
+	if err != nil || !want {
+		return err == nil && sum == m.Staged, err
 	}
 	// Refuse a VM whose root disk holds the home's data
 	if !exists(data) {

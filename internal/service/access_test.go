@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/service"
+	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
 // ownBuild is what every allowlist lets the image's build reach for o3s's own tools.
@@ -40,9 +41,9 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 	h := homeWith(t, []config.Change{build, timed, closed, ended}, fixture.Secret+"="+fixture.TokenValue)
 	h.signIns(t, signIn(fixture.SignIn, true, false))
 
-	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil)
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil)
 
-	want := access.Access{SignIns: []access.SignIn{{Name: fixture.SignIn, StandIns: true}}, Reach: []access.Reach{
+	want := access.Access{SignIns: []access.SignIn{{Name: fixture.SignIn, StandIns: true}}, Secrets: []access.Secret{{Name: fixture.Secret}}, Reach: []access.Reach{
 		{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}, Secrets: []string{fixture.Secret}, Until: fixture.FarAheadText, NeededBy: []string{"user"}},
 		{Phase: config.Run, Host: fixture.NextHost, Ports: []int{fixture.Port}, NeededBy: []string{"user"}},
 		{Phase: config.Run, Host: fixture.OtherHost, Ports: []int{config.TokenPort}, NeededBy: []string{"user"}},
@@ -60,7 +61,7 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 func TestSnapshotKeepsTheSecretsValuesOutOfTheAccess(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite)}, fixture.Secret+"="+fixture.TokenValue)
 
-	data, err := json.Marshal(service.Load(h.files, h.logger()).Access(fixture.Now, nil))
+	data, err := json.Marshal(service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil))
 
 	// Require the name without the value
 	if err != nil || !strings.Contains(string(data), fixture.Secret) || strings.Contains(string(data), fixture.TokenValue) {
@@ -97,7 +98,7 @@ func TestSnapshotLeavesASignInThatIsOffOutOfTheAccessAsOutOfTheProxy(t *testing.
 	for _, secret := range s.Secrets(config.Run, fixture.Host) {
 		proxied = append(proxied, secret.Name)
 	}
-	listed := s.Access(fixture.Now, nil).Reach[0].Secrets
+	listed := s.Access(fixture.Now, nil, nil).Reach[0].Secrets
 
 	// Require the secret alone both ways
 	if want := []string{fixture.Secret}; !cmp.Equal(want, proxied) || !cmp.Equal(want, listed) {
@@ -112,7 +113,7 @@ func TestSnapshotListsEverySignInWithWhatItsGrantMayDo(t *testing.T) {
 	h.signIns(t, signIn(fixture.SignIn, true, false), signIn(fixture.VerifiedSignIn, false, true), signIn(fixture.Secret, false, false))
 	held := map[string]grants.Held{fixture.SignIn: {Scopes: []string{"repo"}, Named: true}}
 
-	got := service.Load(h.files, h.logger()).Access(fixture.Now, held).SignIns
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, held, nil).SignIns
 
 	want := []access.SignIn{
 		{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true},
@@ -146,5 +147,43 @@ func TestLiveListsTheScopesOfAGrantRightAfterItLands(t *testing.T) {
 	// Require the grant just landed
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("SignIns (-want +got):\n%s", diff)
+	}
+}
+
+// The access lists every secret the proxy injects with the scopes each host named for it and since when, where one named
+// any, a sign-in's binding left to the sign-ins.
+func TestSnapshotListsTheScopesTheForgeNamedForEachSecret(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite), carrying(fixture.NewHost, fixture.OtherSecret, fixture.HeaderSite), carrying(fixture.NextHost, fixture.SignIn, fixture.HeaderSite)})
+	h.signIns(t, signIn(fixture.SignIn, true, false))
+	seen := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: fixture.Now}, {Name: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: fixture.Now}}
+
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen).Secrets
+
+	want := []access.Secret{
+		{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo", "user"}, Since: fixture.Now},
+		{Name: fixture.Secret, Host: fixture.OtherHost, Scopes: []string{"read"}, Since: fixture.Now},
+		{Name: fixture.OtherSecret},
+	}
+	// Require every secret, the one hosts named scopes for with each host's
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Secrets (-want +got):\n%s", diff)
+	}
+}
+
+// The live view reads the scopes the host process noted at every question.
+func TestLiveListsTheScopesRightAfterTheirNote(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite)})
+	live := service.NewLive(h.files, h.logger())
+	r, _ := tokenscopes.Open(h.files.Scopes, func() time.Time { return fixture.Now })
+	// Stop when the note fails to write
+	if err := r.Note(fixture.Secret, fixture.Host, "repo"); err != nil {
+		t.Fatalf("Setup: Note = %v", err)
+	}
+
+	got := live.Access(fixture.Now).Secrets
+
+	// Require the scopes just noted
+	if want := []access.Secret{{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo"}, Since: fixture.Now}}; !cmp.Equal(want, got) {
+		t.Errorf("Secrets = %v, want %v", got, want)
 	}
 }
