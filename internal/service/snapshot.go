@@ -25,6 +25,9 @@ type Files struct {
 	// Grants is the file that holds the real tokens of the home's sign-ins, in the home's state on the host, which the
 	// service reads before it starts.
 	Grants string
+	// Scopes is the record of the scopes the forge named for each secret, in the home's state on the host, and the
+	// service notes none while it is empty.
+	Scopes string
 }
 
 // Snapshot is one consistent read of the allowlist and the secrets.

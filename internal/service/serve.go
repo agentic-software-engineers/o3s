@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"log/slog"
 	"net"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
 // Options are what the service serves the cage with.
@@ -78,7 +80,8 @@ func Serve(ctx context.Context, o Options) error {
 		o.Log.Error("CA unreadable, carrying every host sealed", "err", err)
 	}
 	signedIn := func() []proxy.SignIn { return live.latest().SignIns(config.Run) }
-	run, runProxy, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS, signedIn, keep)
+	scoped := noteScopes(live.files.Scopes, o.Log)
+	run, runProxy, closeRun := phase(o, live.In(config.Run), rec.In(config.Run), ca, o.Transport, relay.Proxy, relay.DNS, signedIn, keep, scoped)
 	defer closeRun()
 	// Serve the cage its SSH agent where the options name one
 	if o.Agent != nil {
@@ -91,7 +94,7 @@ func Serve(ctx context.Context, o Options) error {
 	relays := []*relay.Relay{run}
 	// Serve the builds on a transport of their own where the options name one
 	if o.Build != nil {
-		build, _, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS, nil, nil)
+		build, _, closeBuild := phase(o, live.In(config.Build), rec.In(config.Build), ca, o.Build, relay.BuildProxy, relay.BuildDNS, nil, nil, scoped)
 		defer closeBuild()
 		relays = append(relays, build)
 	}
@@ -119,13 +122,34 @@ func Serve(ctx context.Context, o Options) error {
 	return g.Wait()
 }
 
+// noteScopes hands back what notes the scopes the forge names for each secret in the record at the path, with a log
+// line for a record that fails to read or to write, and nothing where the home names no record.
+func noteScopes(path string, log *slog.Logger) func(secret, header string) {
+	// Note no scopes where the home names no record
+	if path == "" {
+		return nil
+	}
+	r, err := tokenscopes.Open(path, time.Now)
+	// Name a record that fails to read, which starts anew
+	if err != nil {
+		log.Error("scopes unreadable, starting anew", "err", err)
+	}
+	return func(secret, header string) {
+		// Name a record that fails to write, which keeps the scopes it held
+		if err := r.Note(secret, header); err != nil {
+			log.Error("scopes unwritable", "secret", secret, "err", err)
+		}
+	}
+}
+
 // phase makes one phase's proxy and DNS behind a relay of their own, recording their decisions on the phase's trail,
-// with the sign-ins and the grants the phase serves, and hands back the relay, the proxy's handler, and what closes the
-// proxy once the relay is done.
-func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep) (*relay.Relay, relay.Handler, func()) {
+// with the sign-ins and the grants the phase serves and what notes the scopes the forge names, and hands back the
+// relay, the proxy's handler, and what closes the proxy once the relay is done.
+func phase(o Options, policy Phase, trail audit.Trail, ca *tls.Certificate, t relay.Transport, proxyService, dnsService relay.Service, signedIn func() []proxy.SignIn, keep *grants.Keep, scoped func(secret, header string)) (*relay.Relay, relay.Handler, func()) {
 	p := proxy.New(proxy.Options{
 		Policy: policy, Dial: o.Dial, Resolver: o.Resolver, Log: o.Log, Audit: trail,
 		CA: ca, Roots: o.Roots, MarkerKey: o.MarkerKey, Secrets: policy.Secrets, Pins: policy.Pins, SignIns: signedIn, Grants: keep,
+		Scopes: scoped,
 	})
 	d := dns.New(dns.Options{Policy: policy, Upstream: o.Upstream, Log: o.Log, Audit: trail})
 	r := relay.New(t)

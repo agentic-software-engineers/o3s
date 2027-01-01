@@ -26,6 +26,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
 // Backdate is how far back the proxy's CA and every certificate it signs start, so a cage whose clock runs behind takes
@@ -107,6 +108,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 				p.refuseExchange(resp.Request, t, err)
 				return err
 			}
+			p.noteScopes(resp)
 			secs := bindingsOf(resp.Request)
 			return p.mask(resp, t.host, func() [][]byte { return append(p.formsOf(t.rule, secs), p.signInForms(t, secs)...) })
 		},
@@ -172,6 +174,10 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 		// Mark a request a site carried a secret in, so the tokens its answer hands back stay on the host
 		if c.buys {
 			r = markCarried(r, c.bought)
+		}
+		// Mark a request that carried one secret alone, so the scopes its answer names are the secret's
+		if len(names) == 1 && !strings.Contains(c.secret, ",") && c.secret != "" {
+			r = r.WithContext(context.WithValue(r.Context(), scopedKey{}, c.secret))
 		}
 		p.audit.Request(t.source, r.Method, urlOf(r, t.host, t.port), audit.Listed(t.rule, true), in)
 		rp.ServeHTTP(w, r)
@@ -434,4 +440,18 @@ func (l *single) Close() error {
 // Addr names the connection's own address.
 func (l *single) Addr() net.Addr {
 	return l.c.LocalAddr()
+}
+
+// scopedKey marks a request that carried one secret alone with the secret's name.
+type scopedKey struct{}
+
+// noteScopes hands on the scopes a host names in its answer to a request that carried one secret alone, where the
+// proxy hears of scopes and the answer names any.
+func (p *Proxy) noteScopes(resp *http.Response) {
+	secret, _ := resp.Request.Context().Value(scopedKey{}).(string)
+	header := resp.Header.Get(tokenscopes.Header)
+	// Hand on the scopes of a request that carried one secret, where the answer names any
+	if p.scopes != nil && secret != "" && header != "" {
+		p.scopes(secret, header)
+	}
 }

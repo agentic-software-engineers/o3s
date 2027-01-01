@@ -77,6 +77,9 @@ type Options struct {
 	SignIns func() []SignIn
 	// Grants keeps the real tokens of the home's sign-ins, and every sign-in stays sealed while it is left empty.
 	Grants *grants.Keep
+	// Scopes hears the scopes a host names in its answer to a request that carried one secret, by the secret's name and
+	// the value of the header that names them, and the proxy notes none while it is left empty.
+	Scopes func(secret, header string)
 }
 
 // Proxy serves the cage's connections one by one, as the relay hands them over.
@@ -103,12 +106,13 @@ type Proxy struct {
 	exchanged *exchanges
 	signIns   func() []SignIn
 	grants    *grants.Keep
+	scopes    func(secret, header string)
 }
 
 // New starts a proxy with the options.
 func New(o Options) *Proxy {
 	ctx, stop := context.WithCancel(context.Background())
-	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), markerKey: o.MarkerKey, secrets: o.Secrets, pins: o.Pins, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants}
+	p := &Proxy{policy: o.Policy, raw: o.Dial, resolver: o.Resolver, log: o.Log, audit: o.Audit, ctx: ctx, stop: stop, conns: newHanded(), markerKey: o.MarkerKey, secrets: o.Secrets, pins: o.Pins, declined: newDeclined(time.Now), exchanged: newExchanges(time.Now), signIns: o.SignIns, grants: o.Grants, scopes: o.Scopes}
 	// Reach hosts directly when no dial is given
 	if p.raw == nil {
 		d := &net.Dialer{Timeout: dialTimeout}
