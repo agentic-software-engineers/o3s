@@ -1,0 +1,30 @@
+name: image-digests
+description: >-
+  Read the digest of each tool image a release published, by the release's version, which its binaries and its VM image
+  pin the stack to.
+inputs:
+  tag:
+    description: the tag of the release
+    required: true
+outputs:
+  bridge:
+    description: the digest of the bridge image
+    value: ${{ steps.digests.outputs.bridge }}
+  nri:
+    description: the digest of the image of the cage's plugin
+    value: ${{ steps.digests.outputs.nri }}
+runs:
+  using: composite
+  steps:
+    # read each digest from the registry, and stop at an answer that is none
+    - name: Read the images' digests
+      id: digests
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        for pair in bridge:o3s-bridge nri:o3s-nri; do
+          digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+          echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
+          echo "${pair%%:*}=${digest}" >> "${GITHUB_OUTPUT}"
+        done

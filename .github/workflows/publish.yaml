@@ -132,17 +132,17 @@ jobs:
       bridge: ${{ steps.digests.outputs.bridge }}
       nri: ${{ steps.digests.outputs.nri }}
     steps:
+      # check out the routine that reads the digests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
       # read each digest from the registry, by the tag of this release
-      - name: Read the images' digests
-        id: digests
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          for pair in bridge:o3s-bridge nri:o3s-nri; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
-            echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
-            echo "${pair%%:*}=${digest}" >> "${GITHUB_OUTPUT}"
-          done
+      - id: digests
+        uses: $/.github/actions/image-digests
+        with:
+          tag: ${{ github.ref_name }}
 
   binaries:
     # build on macOS, which builds the macOS binaries with cgo and signs them with the virtualization entitlement, on
