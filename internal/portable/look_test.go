@@ -56,6 +56,35 @@ func TestLookFindsWorkTheRemoteLacks(t *testing.T) {
 			aFile(t, dir)
 			git("stash", "push", "--quiet", "--include-untracked")
 		}, portable.State{Remote: remote, Ahead: true}},
+		"a new file the settings hide": {func(dir string, git func(...string)) {
+			git("config", "status.showUntrackedFiles", "no")
+			aFile(t, dir)
+		}, portable.State{Remote: remote, Ahead: true}},
+		"a new file in another worktree": {func(_ string, git func(...string)) {
+			tree := filepath.Join(t.TempDir(), "tree")
+			git("worktree", "add", "--quiet", "--detach", tree)
+			aFile(t, tree)
+		}, portable.State{Remote: remote, Ahead: true}},
+		"a commit in another worktree": {func(_ string, git func(...string)) {
+			tree := filepath.Join(t.TempDir(), "tree")
+			git("worktree", "add", "--quiet", "--detach", tree)
+			git("-C", tree, "commit", "--quiet", "--allow-empty", "--message=local")
+		}, portable.State{Remote: remote, Ahead: true}},
+		"a commit another remote holds": {func(_ string, git func(...string)) {
+			git("commit", "--quiet", "--allow-empty", "--message=elsewhere")
+			git("update-ref", "refs/remotes/fork/main", "HEAD")
+		}, portable.State{Remote: remote, Ahead: true}},
+		"a note": {func(_ string, git func(...string)) { git("notes", "add", "--message=local") }, portable.State{Remote: remote, Ahead: true}},
+		"another remote's branch": {func(_ string, git func(...string)) {
+			git("commit", "--quiet", "--allow-empty", "--message=elsewhere")
+			git("update-ref", "refs/remotes/fork/main", "HEAD")
+			git("reset", "--quiet", "--hard", "HEAD~1")
+		}, portable.State{Remote: remote}},
+		"a tag its origin may hold": {func(_ string, git func(...string)) {
+			git("commit", "--quiet", "--allow-empty", "--message=released")
+			git("tag", "released")
+			git("reset", "--quiet", "--hard", "HEAD~1")
+		}, portable.State{Remote: remote}},
 		"no remote": {func(_ string, git func(...string)) { git("remote", "remove", "origin") }, portable.State{Ahead: true}},
 		"credentials in the remote": {func(_ string, git func(...string)) {
 			git("remote", "set-url", "origin", "https://"+fixture.HelperUser+":"+fixture.TokenValue+"@"+fixture.Host+"/"+fixture.Repo+".git")

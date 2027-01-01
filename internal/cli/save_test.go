@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
@@ -37,6 +38,16 @@ func aHomeWithProjects(t *testing.T) string {
 	// Stop when the workspace stays unwritten
 	if _, err := home.Seed(dir); err != nil {
 		t.Fatalf("Setup: Seed() = %v", err)
+	}
+	dc, err := devcontainer.Load(dir)
+	// Stop when the config fails to read
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	dc.SetEnv(fixture.PlainName, fixture.Message)
+	// Stop when the config stays unwritten
+	if err := dc.Save(dir); err != nil {
+		t.Fatalf("Setup: %v", err)
 	}
 	ws, err := workspace.Load(home.Workspace(dir))
 	// Stop when the workspace fails to read
@@ -96,6 +107,9 @@ func TestSaveKeepsTheHomeInAFolder(t *testing.T) {
 	rest, err := os.ReadFile(filepath.Join(folder, portable.File))
 	want := `{
   "features": {},
+  "containerEnv": {
+    "` + fixture.PlainName + `": "` + fixture.Message + `"
+  },
   "projects": [
     {
       "name": "github.com/` + fixture.Repo + `",
@@ -109,7 +123,7 @@ func TestSaveKeepsTheHomeInAFolder(t *testing.T) {
 		t.Errorf("%s = %s, %v, want %s", portable.File, rest, err, want)
 	}
 	// Require a line for each thing that stays
-	for _, line := range []string{"Left on this machine: ", "Work to push from this machine: " + fixture.Repo + "\n", "Left out, without a remote to clone from: " + fixture.OtherRepo + "\n"} {
+	for _, line := range []string{"Left on this machine: ", "Saved in plain text: " + fixture.PlainName + ". ", "Work to push from this machine: " + fixture.Repo + "\n", "Left out, without a remote to clone from: " + fixture.OtherRepo + "\n"} {
 		// Report a line the output lacks
 		if !strings.Contains(out.String(), line) {
 			t.Errorf("o3s save printed\n%s\nwant %q", out.String(), line)

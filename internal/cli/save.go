@@ -56,6 +56,10 @@ func newSave() *cobra.Command {
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Saved the home %s in %s\n", r.Name, dir)
 			fmt.Fprintln(out, "Left on this machine: the secrets' values, the sign-ins and the features' data")
+			// Name the variables the folder shows, before the user hands it on
+			if names := h.EnvNames(); len(names) > 0 {
+				fmt.Fprintf(out, "Saved in plain text: %s. Store a value that is a secret with o3s secret add\n", strings.Join(names, ", "))
+			}
 			// Name the projects another machine lacks a part of
 			for _, line := range left {
 				fmt.Fprintln(out, line)
