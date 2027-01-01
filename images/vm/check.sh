@@ -262,5 +262,21 @@ GUEST
 }
 check "an update leaves the container engine and Sysbox running" updates_leave_the_stack_running
 
+# Succeed where apt holds every package that ships a unit of the container engine or Sysbox, which unattended-upgrades
+# passes over, so an update never upgrades the stack under the running cage
+updates_leave_the_stack_held() {
+	guest sh <<'GUEST'
+held="$(apt-mark showhold)"
+for unit in containerd docker sysbox sysbox-fs sysbox-mgr; do
+	pkgs="$(dpkg -S "systemd/system/${unit}.service" | cut -d: -f1 | sort -u)"
+	[ -n "${pkgs}" ] || { echo "no package ships ${unit}.service"; exit 1; }
+	for pkg in ${pkgs}; do
+		echo "${held}" | grep -qx "${pkg}" || { echo "apt upgrades ${pkg}, which ships ${unit}.service"; exit 1; }
+	done
+done
+GUEST
+}
+check "an update leaves the container engine and Sysbox at their pins" updates_leave_the_stack_held
+
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]
