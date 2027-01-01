@@ -71,6 +71,12 @@ jobs:
       contents: read # read o3s, the cage image's sshd and the proof
     timeout-minutes: 20
     steps:
+      # keep LF endings, which the distribution's shell and sshd read
+      - name: Set gitconfig
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
