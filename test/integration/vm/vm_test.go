@@ -286,8 +286,8 @@ func TestAHomesDataLivesOnADiskOfItsOwn(t *testing.T) {
 		t.Errorf("after a restart: Stop() = %v, kept %q, %v, want %q", stopErr, kept, keptErr, fixture.Message)
 	}
 	// Require the restart to boot a fresh system image, recorded with no fallback left
-	if markErr != nil || stageErr != nil || !staged || markedErr != nil || strings.TrimSpace(marked) != "absent" || swapped.Image == "" || swapped.Fallback != "" {
-		t.Errorf("after a swap: mark %v, Stage() = %v, %v, mark %q, %v, image %q, fallback %q, want a staged image booted without the mark and recorded without a fallback", markErr, staged, stageErr, strings.TrimSpace(marked), markedErr, swapped.Image, swapped.Fallback)
+	if markErr != nil || stageErr != nil || !staged || markedErr != nil || strings.TrimSpace(marked) != "absent" || swapped.Image.Sum == "" || swapped.Fallback.Sum != "" {
+		t.Errorf("after a swap: mark %v, Stage() = %v, %v, mark %q, %v, image %q, fallback %q, want a staged image booted without the mark and recorded without a fallback", markErr, staged, stageErr, strings.TrimSpace(marked), markedErr, swapped.Image.Sum, swapped.Fallback.Sum)
 	}
 	// Require the stack's images kept on the data disk, loaded at the first boot alone
 	if loadedErr != nil || reloadedErr != nil || loaded != reloaded {
