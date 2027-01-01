@@ -1,0 +1,337 @@
+//go:build e2e
+
+// Package update_test covers a home's step from one release to the next, made and filled by the published binary of the
+// first and updated by the one of the second, the way a user updates.
+package update_test
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/test/stacktest"
+)
+
+// The settings that name the installed binary of the release a home starts from and of the one it updates to.
+const (
+	fromSetting = "O3S_UPDATE_FROM"
+	toSetting   = "O3S_UPDATE_TO"
+)
+
+// feature is the feature the home installs, which keeps its data in a folder of its own on the features volume.
+const feature = "ghcr.io/agentic-software-engineers/devcontainer-features/gh"
+
+// fill writes a project with a commit and a change yet to be committed, and a file of the feature's data, into the cage.
+const fill = `set -e
+cd "$HOME/projects/github.com/` + fixture.Repo + `"
+echo committed > committed
+git add committed
+git -c user.name=` + fixture.CommitName + ` -c user.email=` + fixture.CommitEmail + ` commit -q -m committed
+echo changed > changed
+mkdir -p "$HOME/features/` + feature + `"
+echo kept > "$HOME/features/` + feature + `/kept"
+`
+
+// holds prints what the cage holds: the project's commit, its changes and its files, the feature's data, the feature's
+// tool, and the marker the secret's variable carries in every shell.
+const holds = `set -e
+cd "$HOME/projects/github.com/` + fixture.Repo + `"
+echo "commit $(git rev-parse HEAD)"
+echo "changes $(git status --porcelain)"
+echo "files $(cat committed changed | tr '\n' ' ')"
+echo "feature $(cat "$HOME/features/` + feature + `/kept")"
+echo "tool $(command -v gh)"
+echo "marker $(bash -lc 'echo "$` + fixture.Secret + `"')"
+`
+
+// wanted is the form of what a filled cage prints, every part of it present.
+var wanted = regexp.MustCompile(`^commit [0-9a-f]{40}\nchanges \?\? changed\nfiles committed changed \nfeature kept\ntool /\S+/gh\nmarker o3s-[0-9a-f]{64}\n$`)
+
+// The home in a VM, the default, keeps its projects, its feature's data, its settings and its secrets through an update
+// to the next release.
+func TestAnUpdateKeepsAVMHome(t *testing.T) {
+	anUpdateKeeps(t, "init", "--yes")
+}
+
+// The home on this machine's own kernel keeps its projects, its feature's data, its settings and its secrets through an
+// update to the next release.
+func TestAnUpdateKeepsAProcessHome(t *testing.T) {
+	anUpdateKeeps(t, "init", "--yes", "--dangerously-skip-vm")
+}
+
+// anUpdateKeeps makes a home with the release it starts from, fills it, updates it with the steps the release notes
+// name, and requires the home to hold what it held.
+func anUpdateKeeps(t *testing.T, initArgs ...string) {
+	t.Helper()
+	from, to := aBinary(t, fromSetting), aBinary(t, toSetting)
+	// Stop on a machine that keeps a home already, which the test leaves to its user
+	if kept := homes.List(); len(kept) > 0 {
+		t.Fatalf("Setup: this machine keeps the home %s, run the test on one that keeps none", kept[0].Name)
+	}
+	removeAtEnd(t, to)
+	from.must(t, "", initArgs...)
+	from.must(t, "", "feature", "add", feature)
+	from.must(t, fixture.TokenValue+"\n", "secret", "add", fixture.Secret)
+	from.must(t, "", "firewall", "add", fixture.Host, "--port", "443", "--secret", fixture.Secret)
+	build(t, from)
+	from.must(t, "", "project", "create", fixture.Repo)
+	before := read(t, from, fill+holds)
+	_, allowed := before.settings.Find(fixture.Host)
+	// Stop at a home that lacks a part the update has to keep
+	if !allowed || len(before.needed) == 0 || !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
+		t.Fatalf("Setup: the filled home holds %+v, want each part in place", before)
+	}
+
+	updated := to.must(t, "", "update", "--yes")
+	to.must(t, "", "cage", "start")
+	to.must(t, "", "cage", "rebuild")
+
+	after := read(t, to, holds)
+	// Require the update to have moved the home's stack, and its cage to come from that stack
+	if !strings.Contains(updated, "\nUpdated\n") || after.container == before.container || after.stack == before.stack {
+		t.Errorf("o3s update printed\n%s\nand left cage %s of stack %s, want a new cage of a new stack", updated, after.container, after.stack)
+	}
+	// Require the host process to run at the release the home updated to
+	if running := to.must(t, "", "host", "status"); !strings.HasSuffix(strings.TrimSpace(running), "version "+to.version) {
+		t.Errorf("o3s host status = %q, want version %s", running, to.version)
+	}
+	// Require the projects, the feature with its data and the secret's marker in the cage as they were
+	if after.cage != before.cage {
+		t.Errorf("the cage holds\n%s\nwant what it held before the update\n%s", after.cage, before.cage)
+	}
+	// Require the workspace to list the project still
+	if after.workspace != before.workspace {
+		t.Errorf("the workspace = %s\nwant it as it was\n%s", after.workspace, before.workspace)
+	}
+	// Require what the user set as it was
+	if diff := cmp.Diff(before.settings, after.settings); diff != "" {
+		t.Errorf("the settings changed (-before +after):\n%s", diff)
+	}
+	// Require each host the feature needs as open as it was
+	for _, host := range before.needed {
+		// Report a host the update dropped, narrowed or took the feature off
+		if !slices.Contains(after.needed, host) {
+			t.Errorf("the feature needs %q, want %q among them", after.needed, host)
+		}
+	}
+	// Require the same features
+	if !slices.Equal(after.features, before.features) {
+		t.Errorf("the features = %v, want %v", after.features, before.features)
+	}
+	// Require the secret's value on the host
+	if after.secret != before.secret {
+		t.Errorf("the secret's value differs from the one stored before the update")
+	}
+	// Say what the run compared, for a reader of its log
+	if !t.Failed() {
+		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the hosts the feature needs, the workspace, and the secret with its marker", from.version, to.version)
+	}
+}
+
+// binary is an installed o3s of one release.
+type binary struct {
+	path, version string
+}
+
+// aBinary finds the installed binary a setting names and reads the release it comes from.
+func aBinary(t *testing.T, setting string) binary {
+	t.Helper()
+	b := binary{path: os.Getenv(setting)}
+	// Stop a run that names no binary, so a run that proves nothing never passes
+	if b.path == "" {
+		t.Fatalf("Setup: set %s to an installed o3s", setting)
+	}
+	version, ok := strings.CutPrefix(strings.TrimSpace(b.must(t, "", "--version")), "o3s version ")
+	// Stop at a binary that names no release
+	if !ok {
+		t.Fatalf("Setup: %s --version names no release", b.path)
+	}
+	b.version = version
+	return b
+}
+
+// run runs o3s with the input on its stdin and hands back what it printed on stdout, with stderr in its failure.
+func (b binary) run(ctx context.Context, in string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, b.path, args...) //nolint:gosec // the run names the installed o3s the test drives
+	cmd.Stdin = strings.NewReader(in)
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	// Hand back the failure with everything o3s printed
+	if err := cmd.Run(); err != nil {
+		return stdout.String(), fmt.Errorf("%s %s: %w\n%s%s", filepath.Base(b.path), strings.Join(args, " "), err, stdout.String(), stderr.String())
+	}
+	return stdout.String(), nil
+}
+
+// must runs o3s as run does, logs the step, and stops the test when it fails.
+func (b binary) must(t *testing.T, in string, args ...string) string {
+	t.Helper()
+	t.Logf("%s %s", filepath.Base(b.path), strings.Join(args, " "))
+	out, err := b.run(t.Context(), in, args...)
+	// Stop when the step fails
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// state is what a home holds: what its cage prints, the cage's container and the stack it comes from, what the user
+// set, the hosts the feature needs, the features, the workspace and the secret on the host.
+type state struct {
+	cage, container, stack string
+	settings               config.Config
+	needed                 []string
+	features               []string
+	workspace, secret      string
+}
+
+// read reads what the home holds, its cage with the script.
+func read(t *testing.T, o3s binary, script string) state {
+	t.Helper()
+	r := record(t)
+	var s state
+	s.container = strings.TrimSpace(onEngine(t, o3s, r, cages...))
+	// Stop when other than one cage runs
+	if len(strings.Fields(s.container)) != 1 {
+		t.Fatalf("the running cages = %q, want one", s.container)
+	}
+	s.stack = strings.TrimSpace(onEngine(t, o3s, r, "docker", "inspect", "--format", `{{index .Config.Labels "`+home.StackLabel+`"}}`, s.container))
+	s.cage = onEngine(t, o3s, r, "docker", "exec", "-u", fixture.CageUser, s.container, "sh", "-c",
+		"echo "+base64.StdEncoding.EncodeToString([]byte(script))+" | base64 -d | sh")
+	settings, err := config.Load(r.Path)
+	// Stop when the settings stay unread
+	if err != nil {
+		t.Fatalf("read the settings = %v", err)
+	}
+	s.needed = needs(settings)
+	// Leave what the user set in the settings, apart from what the feature brought
+	settings.Release(feature)
+	s.settings = settings
+	dc, err := devcontainer.Load(r.Path)
+	// Stop when the features stay unread
+	if err != nil {
+		t.Fatalf("read the features = %v", err)
+	}
+	s.features = dc.Features()
+	workspace, err := os.ReadFile(home.Workspace(r.Path))
+	// Stop when the workspace stays unread
+	if err != nil {
+		t.Fatalf("read the workspace = %v", err)
+	}
+	s.workspace = string(workspace)
+	path, err := secrets.Path()
+	// Stop when the place of the secrets stays unknown
+	if err != nil {
+		t.Fatalf("find the secrets = %v", err)
+	}
+	store, err := secrets.Load(path)
+	// Stop when the secrets stay unread
+	if err != nil {
+		t.Fatalf("read the secrets = %v", err)
+	}
+	s.secret, _ = store.Value(fixture.Secret)
+	return s
+}
+
+// cages is the command that names the cage's running container.
+var cages = []string{"docker", "ps", "-q", "--filter", "label=com.docker.compose.service=cage"}
+
+// build makes the home's cage from its settings as they stand: it takes down the cage init starts and starts one anew,
+// the steps every release knows.
+func build(t *testing.T, o3s binary) {
+	t.Helper()
+	r := record(t)
+	// Take down each cage that runs
+	for id := range strings.FieldsSeq(onEngine(t, o3s, r, cages...)) {
+		onEngine(t, o3s, r, "docker", "rm", "--force", id)
+	}
+	o3s.must(t, "", "cage", "start")
+}
+
+// record reads what the machine keeps of the home.
+func record(t *testing.T) homes.Record {
+	t.Helper()
+	r, err := homes.Load(homes.Default)
+	// Stop when the machine keeps no record of the home
+	if err != nil {
+		t.Fatalf("read the home's record = %v", err)
+	}
+	return r
+}
+
+// needs names each host the feature needs in each phase, with the ports and the secrets open to it there.
+func needs(c config.Config) []string {
+	var out []string
+	// Look at every host
+	for _, h := range c.Hosts {
+		var bound []string
+		// Name every secret the host carries
+		for _, b := range h.Secrets {
+			bound = append(bound, b.Name)
+		}
+		// Name the host in the build where the feature needs it there
+		if slices.Contains(h.NeededBy.Build, feature) {
+			out = append(out, fmt.Sprint("build ", h.Name, h.Ports, bound))
+		}
+		// Name the host in the run where the feature needs it there
+		if slices.Contains(h.NeededBy.Run, feature) {
+			out = append(out, fmt.Sprint("run ", h.Name, h.Ports, bound))
+		}
+	}
+	return out
+}
+
+// onEngine runs a command where the home's container engine runs, in the home's VM or on this machine.
+func onEngine(t *testing.T, o3s binary, r homes.Record, args ...string) string {
+	t.Helper()
+	// Reach the engine of a home in its VM through the VM's shell
+	if r.Driven() {
+		return o3s.must(t, "", append([]string{"cage", "shell", "--vm", "--"}, args...)...)
+	}
+	out, err := exec.CommandContext(t.Context(), args[0], args[1:]...).Output()
+	// Stop when the command fails
+	if err != nil {
+		t.Fatalf("%s = %v", strings.Join(args, " "), err)
+	}
+	return string(out)
+}
+
+// isFeature reports whether a config's key names the feature, whatever its version.
+func isFeature(key string) bool {
+	return strings.HasPrefix(key, feature+":")
+}
+
+// removeAtEnd keeps the home's logs where the test failed, and then removes the home the test made, its host process
+// and its VM or its containers.
+func removeAtEnd(t *testing.T, o3s binary) {
+	t.Helper()
+	t.Cleanup(func() {
+		ctx := context.WithoutCancel(t.Context())
+		// Keep the logs of a failed test where the run names a folder for them
+		if logs := os.Getenv(stacktest.FailureLogsSetting); t.Failed() && logs != "" {
+			// Note logs the command fails to collect
+			if _, err := o3s.run(ctx, "", "cage", "logs", logs); err != nil {
+				t.Logf("keep the logs = %v", err)
+			}
+		}
+		// Take every step, whichever of them the home still needs
+		for _, args := range [][]string{{"cage", "rm", "--yes"}, {"host", "stop"}, {"host", "uninstall"}} {
+			_, _ = o3s.run(ctx, "", args...)
+		}
+	})
+}

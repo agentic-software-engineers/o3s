@@ -193,3 +193,24 @@ func TestTheSpanIsTheDaysTheScreensName(t *testing.T) {
 		t.Errorf("Span = %v, want %d days", blocked.Span, blocked.SpanDays)
 	}
 }
+
+// The record hands back the names refused at or after a time while their write still waits, the most recent first, so a
+// command asks the host process what the firewall turned away while it ran.
+func TestTheRecordHandsBackTheRefusalsSinceATime(t *testing.T) {
+	now := day
+	r, _ := opened(t, &now)
+	r.Note("example.org", day)
+	r.Note("example.com", day.Add(time.Minute))
+	r.Note("example.net", day.Add(2*time.Minute))
+
+	got := r.Since(day.Add(time.Minute))
+
+	want := []blocked.Name{
+		{Name: "example.net", Attempts: 1, LastSeen: day.Add(2 * time.Minute)},
+		{Name: "example.com", Attempts: 1, LastSeen: day.Add(time.Minute)},
+	}
+	// Require the names refused since the time, the most recent first
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Since() (-want +got):\n%s", diff)
+	}
+}

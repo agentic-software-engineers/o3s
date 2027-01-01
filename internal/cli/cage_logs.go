@@ -95,8 +95,8 @@ func machineLogs(h homes.Record, dir string) error {
 	return cagelogs.Files(dir, logs...)
 }
 
-// guestLogs has the o3s the home's VM runs collect the logs there, and unpacks them into a folder of their own, which
-// keeps the VM's part, its version included, apart from this machine's.
+// guestLogs writes the journal and the kernel's log of the home's VM, and the logs the o3s there collects, into a folder
+// of their own, which keeps the VM's part, its version included, apart from this machine's.
 func guestLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 	m, err := managed(h)
 	// Hand back a VM out of reach
@@ -116,6 +116,7 @@ func guestLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	journal := vm.Journal(cmd.Context(), m.d, m.name, dir)
 	r, w := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
@@ -125,5 +126,5 @@ func guestLogs(cmd *cobra.Command, h homes.Record, dir string) error {
 	}()
 	err = m.d.Exec(cmd.Context(), m.name, nil, w, cmd.ErrOrStderr(), m.guest("cage", "logs", toStdout)...)
 	_ = w.Close()
-	return errors.Join(err, <-done)
+	return errors.Join(journal, err, <-done)
 }

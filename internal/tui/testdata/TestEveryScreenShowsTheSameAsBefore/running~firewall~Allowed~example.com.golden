@@ -1,6 +1,6 @@
 
 ~/o3s
-home / firewall / Allowed / example.com
+home / Hosts / example.com
 
 What do you want to do?
   Ports       22,443

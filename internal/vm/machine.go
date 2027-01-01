@@ -43,8 +43,12 @@ const (
 	defaultGrace = 3 * time.Minute
 	// defaultSettle is how long each later step of a stop waits for the VM to end.
 	defaultSettle = 10 * time.Second
-	// readyTimeout is how long a starting VM has to tell the host it is up, its first boot included.
-	readyTimeout = 10 * time.Minute
+	// slowestBoot is the slowest healthy first boot measured from start to ready, on GitHub's macOS Intel runners, whose
+	// slow clock stretches every boot; a boot into a swapped root counts as a first boot.
+	slowestBoot = 6*time.Minute + 36*time.Second
+	// readyTimeout is how long a starting VM has to tell the host it is up, its first boot included: half again the
+	// slowest boot measured, rounded up to the minute, so a slow but healthy boot gets ready within it.
+	readyTimeout = (slowestBoot*3/2 + time.Minute - 1) / time.Minute * time.Minute
 	// readyLineWait is how long the host waits for the line on each connection to the ready port.
 	readyLineWait = 5 * time.Second
 	// pollInterval is how often a wait looks at the VM again.
@@ -131,9 +135,9 @@ func self(o3s string) (string, error) {
 }
 
 // awaitReady waits for the guest's ready line on the ready port, and hands back the reason of a VM that ends first or
-// a time that runs out.
-func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, reason func() error, wait time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, wait)
+// a wait that runs out, each marked as a guest that failed to come up.
+func awaitReady(caller context.Context, l net.Listener, ended <-chan struct{}, reason func() error, wait time.Duration) error {
+	ctx, cancel := context.WithTimeout(caller, wait)
 	defer cancel()
 	ready := make(chan struct{})
 	// Read each connection's line until the ready line arrives or the listener closes
@@ -160,10 +164,26 @@ func awaitReady(ctx context.Context, l net.Listener, ended <-chan struct{}, reas
 	case <-ready:
 		return nil
 	case <-ended:
-		return reason()
+		return notUp{reason()}
 	case <-ctx.Done():
-		return fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
+		err := fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
+		// Leave a start the caller ended unjudged, and name a guest silent for the whole wait as one that failed to come up
+		if caller.Err() != nil {
+			return err
+		}
+		return notUp{err}
 	}
+}
+
+// notUp marks a guest that failed to come up: its VM ended before it said it was up, or it stayed silent for the
+// whole wait. A start that fails for any other reason leaves the guest unjudged.
+type notUp struct {
+	error
+}
+
+// Unwrap hands back the failure the guest gave.
+func (n notUp) Unwrap() error {
+	return n.error
 }
 
 // sshExec runs a command in a VM over SSH through the VM's own entry, with a terminal where the caller's input is one,
