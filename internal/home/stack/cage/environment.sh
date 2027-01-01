@@ -9,8 +9,8 @@
 #        editor's Remote-SSH server and its tools run with the proxy, the trust store, the credential
 #        helpers and the SSH agent the cage's own processes run with. Each value goes in double
 #        quotes, which pam_env takes off whole. The variables that name the session itself stay with
-#        the session, and a value pam_env cuts short, one with a # or a line break or a closing
-#        backslash, stays out with a warning.
+#        the session, and a value pam_env cuts short, one with a # or a line break, stays out with a
+#        warning.
 #
 # SEE ALSO
 #        start.sh, compose.yaml, pam_env(8), images/cage/sshd.conf
@@ -30,7 +30,7 @@ skipped=()
     esac
     value="${!name}"
     # Leave out a value pam_env cuts short, and name it below
-    if [[ "$value" == *'#'* || "$value" == *$'\n'* || "$value" == *'\' ]]; then
+    if [[ "$value" == *'#'* || "$value" == *$'\n'* ]]; then
       skipped+=("$name")
       continue
     fi
