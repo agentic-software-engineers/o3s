@@ -340,6 +340,22 @@ func TestViewSearchesAfterTheSlash(t *testing.T) {
 	}
 }
 
+// A search in the home's Hosts tab reads the rows the firewall's own view shows, so the group's name finds none.
+func TestTheHomeSearchReadsTheGroupsOwnRows(t *testing.T) {
+	q, _ := menu.Next(homeNamed(t, "running"), nil)
+	i := slices.IndexFunc(q.Tabs, func(tab menu.Tab) bool { return tab.Name == "Hosts" })
+	// Stop where the home lacks the hosts
+	if i < 0 {
+		t.Fatal("home lacks the Hosts tab")
+	}
+	l := list{options: q.Tabs[i].Options, filter: "firewall"}
+
+	// Require no row for the group's name
+	if got := l.shown(); len(got) > 0 {
+		t.Errorf("search for the group's name = %v, want no row", got)
+	}
+}
+
 // A view's tab that lets rows move takes a row up on m, moves it within the view, and on Enter answers the row and
 // the new order.
 func TestViewCarriesARowAndDropsIt(t *testing.T) {

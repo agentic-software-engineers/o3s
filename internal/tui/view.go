@@ -252,14 +252,14 @@ func (v view) Head() page {
 	return p
 }
 
-// View draws the search box and the rows of the tab in view, or what the tab says while it is empty.
+// View draws the tab's facts, the search box and the rows of the tab in view, or what the tab says while it is empty.
 func (v view) View(width, height int) string {
 	t, l := v.current()
-	// Say what the tab holds while it is empty
-	if len(t.Options) == 0 {
-		return t.Empty
-	}
 	lines := v.above(width)
+	// Say what the tab holds while it is empty, below its facts
+	if len(t.Options) == 0 {
+		return strings.Join(append(lines, t.Empty), "\n")
+	}
 	lines = append(lines, l.view(width, height-tall(lines))...)
 	return strings.Join(lines, "\n")
 }
@@ -272,14 +272,20 @@ func (v view) Fit(width, height int) field {
 	return v
 }
 
-// above draws the search box, the lines above the rows of a tab long enough to need it.
+// above draws the lines above the rows of the tab in view: its facts, and the search box of a tab long enough to need
+// it.
 func (v view) above(width int) []string {
-	_, l := v.current()
+	t, l := v.current()
+	var lines []string
+	// Show the tab's facts above its rows
+	if len(t.Facts) > 0 {
+		lines = append(facts(t.Facts, width), "")
+	}
 	// Leave the search box out of a tab whose rows fit without it
 	if !l.searchable() {
-		return nil
+		return lines
 	}
-	return []string{v.search(l, width)}
+	return append(lines, v.search(l, width))
 }
 
 // search draws the framed search box, with what the user typed or the hint to search.
