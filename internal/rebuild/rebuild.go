@@ -63,7 +63,7 @@ type merged struct {
 // sources name them, each once. An extension a source names with a leading minus leaves the list, as the dev container
 // specification reads it.
 func Extensions(ctx context.Context, cli, home string) ([]string, error) {
-	out, err := exec.CommandContext(ctx, cli, "read-configuration", "--workspace-folder", home, "--include-merged-configuration", "--log-format", "json").Output() //nolint:gosec // o3s runs the devcontainer CLI it found, with the arguments it builds itself
+	out, err := exec.CommandContext(ctx, cli, "read-configuration", "--workspace-folder", home, "--include-merged-configuration", "--log-format", "json").Output()
 	// Hand back a configuration that stays unread
 	if err != nil {
 		return nil, fmt.Errorf("read the cage's configuration: %w", err)
