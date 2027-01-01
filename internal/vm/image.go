@@ -62,10 +62,12 @@ func stage(ctx context.Context, name, file, data string, base func(context.Conte
 	})
 }
 
-// newImage reports whether the running release ships a VM a base image other than the one it boots or has staged, which
-// a stage then readies for the VM's next start. An image that failed to come up on the VM before hands back ErrRejected.
-func newImage(ctx context.Context, name string) (bool, error) {
-	m, err := readMachine(vmDir(name))
+// newImage reports whether the running release ships a VM, whose root disk is the file named, a base image other than the
+// one it boots or has staged, which a stage then readies for the VM's next start. An image that failed to come up on the
+// VM before hands back ErrRejected.
+func newImage(ctx context.Context, name, file string) (bool, error) {
+	dir := vmDir(name)
+	m, err := machineOf(dir, rootsIn(dir, file))
 	// Turn away a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, fmt.Errorf("%w: %s", ErrAbsent, name)
@@ -87,6 +89,16 @@ func newImage(ctx context.Context, name string) (bool, error) {
 	return wants(m, sum)
 }
 
+// machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.
+func machineOf(dir string, r roots) (Machine, error) {
+	m, err := readMachine(dir)
+	// Read a staged image whose disk is gone as unstaged
+	if err == nil && !exists(r.staged) {
+		m.Staged = ""
+	}
+	return m, err
+}
+
 // wants reports whether a VM takes a base image, known by its checksum, as a new image: one other than the image it
 // boots or has staged, and turned away with ErrRejected where it failed to come up on the VM before.
 func wants(m Machine, sum string) (bool, error) {
@@ -102,14 +114,10 @@ func wants(m Machine, sum string) (bool, error) {
 // already, or has it staged, as it is. A VM without a data disk keeps its image, and one the image failed to come up on
 // turns it away.
 func stageRoot(dir string, r roots, data, sum string, write func(path string, size int64) error) (bool, error) {
-	m, err := readMachine(dir)
+	m, err := machineOf(dir, r)
 	// Hand back a machine that fails to read
 	if err != nil {
 		return false, err
-	}
-	// Read a staged image whose disk is gone as unstaged
-	if !exists(r.staged) {
-		m.Staged = ""
 	}
 	want, err := wants(m, sum)
 	// Leave a VM that boots the image or has it staged as it is, and hand back an image it turns away
