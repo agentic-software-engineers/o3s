@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
@@ -85,6 +86,26 @@ func TestAStagedImageBootsAndKeepsNoFallbackOnceUp(t *testing.T) {
 	disk, image := booted(t, dir, r)
 	if err != nil || disk != fixture.Reply || image != fixture.NewerImageSum || exists(r.fallback) || exists(r.staged) {
 		t.Errorf("bootRoot() = %v, boots %q of %s, fallback %t, want %q of %s and no fallback", err, disk, image, exists(r.fallback), fixture.Reply, fixture.NewerImageSum)
+	}
+}
+
+// A stage records when it made the staged disk, and the start that boots the disk leaves no image waiting.
+func TestAStageRecordsItsTimeUntilTheStartBootsIt(t *testing.T) {
+	dir, r := aVMFolder(t, fixture.ImageSum)
+	before := time.Now().UTC().Add(-time.Second)
+	stageReply(t, dir, r)
+	waiting, err := readMachine(dir)
+	// Stop when the machine fails to read
+	if err != nil {
+		t.Fatalf("readMachine: %v", err)
+	}
+
+	bootErr := bootRoot(t.Context(), dir, r, up, up)
+
+	after, err := readMachine(dir)
+	// Require the stage's time recorded while the disk waits, and none once the start booted it
+	if err != nil || bootErr != nil || waiting.StagedAt.Before(before) || !after.StagedAt.IsZero() {
+		t.Errorf("staged at %v, after the start %v, %v, %v, want a time after %v and then none", waiting.StagedAt, after.StagedAt, err, bootErr, before)
 	}
 }
 
@@ -342,20 +363,21 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 	}
 }
 
-// TestStagedNamesWhenAnImageWaits checks that a VM with a staged disk names when it was staged, and that one without a
-// staged disk, or whose staged disk is gone, has none waiting.
+// TestStagedNamesWhenAnImageWaits checks that a VM with a staged disk names the time its record gives the stage, and
+// that one without a staged disk, or whose staged disk is gone, has none waiting.
 func TestStagedNamesWhenAnImageWaits(t *testing.T) {
+	at := time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name    string
 		machine *Machine
 		disk    bool
-		waits   bool
+		want    time.Time
 		err     error
 	}{
-		{"absent", nil, false, false, ErrAbsent},
-		{"current", &Machine{Image: fixture.ImageSum}, false, false, nil},
-		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, true, true, nil},
-		{"staged, disk gone", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, false, false, nil},
+		{"absent", nil, false, time.Time{}, ErrAbsent},
+		{"current", &Machine{Image: fixture.ImageSum}, false, time.Time{}, nil},
+		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum, StagedAt: at}, true, at, nil},
+		{"staged, disk gone", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum, StagedAt: at}, false, time.Time{}, nil},
 	}
 	// Ask each VM whether an image waits
 	for _, c := range cases {
@@ -378,10 +400,10 @@ func TestStagedNamesWhenAnImageWaits(t *testing.T) {
 					t.Fatalf("Setup: %v", err)
 				}
 			}
-			at, err := staged(fixture.VMName, testRoot)
+			got, err := staged(fixture.VMName, testRoot)
 			// Fail on an answer other than the case's
-			if at.IsZero() == c.waits || !errors.Is(err, c.err) {
-				t.Errorf("staged = %v, %v, want an image waiting %v, %v", at, err, c.waits, c.err)
+			if !got.Equal(c.want) || !errors.Is(err, c.err) {
+				t.Errorf("staged = %v, %v, want %v, %v", got, err, c.want, c.err)
 			}
 		})
 	}
