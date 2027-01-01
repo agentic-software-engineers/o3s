@@ -43,6 +43,7 @@ func ReadOwn(dir string) (Own, error) {
 // EnvNames lists the variables the home sets in its config, sorted.
 func (o Own) EnvNames() []string {
 	var env map[string]json.RawMessage
+	// Read an env of another form, which the dev container CLI turns away, as one without variables
 	_ = json.Unmarshal(o.ContainerEnv, &env)
 	return slices.Sorted(maps.Keys(env))
 }
