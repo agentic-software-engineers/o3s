@@ -1,0 +1,92 @@
+name: VM image urgent
+on:
+  # mark a release's VM image urgent from a revision on, by hand alone, so o3s asks its homes below that revision to
+  # restart onto the image now; mark each release whose image carries the fix, as a home of an earlier release counts
+  # as below every marked revision of a later one
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the release tag whose image the mark covers, as in v1.2.3
+        type: string
+        required: true
+      arch:
+        description: the architecture of the image
+        type: choice
+        options: [amd64, arm64]
+        required: true
+      revision:
+        description: the first revision that carries the fix, one the tag homes follow holds already or has held
+        type: number
+        required: true
+      reason:
+        description: what the fix mends, one line the o3s prompt shows
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  mark:
+    # write the mark once the revision it names is current, under the release's one concurrency group, from main alone
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vm-image-${{ inputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      attestations: write # keep the mark's provenance
+      id-token: write # sign the mark's provenance
+      packages: write # write the mark to GHCR
+    env:
+      ARCH: ${{ inputs.arch }}
+      REASON: ${{ inputs.reason }}
+      REVISION: ${{ inputs.revision }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      # install the client that writes the mark to GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # sign in to GHCR, which keeps every revision of the release's image and its mark
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # require the revision to exist and the tag homes follow to hold it or a later one, and the reason to be one line
+      # of printable characters, as the prompt shows it
+      - name: Check the mark
+        run: |
+          set -o pipefail
+          echo "${TAG}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?'
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm"
+          oras resolve "${repo}:${TAG#v}-${ARCH}-r${REVISION}"
+          held=$(oras manifest fetch "${repo}:${TAG#v}-${ARCH}" | jq -r '.annotations["io.o3s.vm.revision"] // ""')
+          # Stop at a revision homes follow no tag to yet
+          if ! [[ "${held}" =~ ^[0-9]+$ ]] || [ "${held}" -lt "${REVISION}" ]; then
+            echo "::error::${repo}:${TAG#v}-${ARCH} holds revision ${held:-none}, want ${REVISION} or later"
+            exit 1
+          fi
+          # Stop at a reason the prompt would show otherwise than written
+          if [ "${#REASON}" -gt 200 ] || ! LC_ALL=C grep -qx '[[:print:]]\+' <<< "${REASON}"; then
+            echo "::error::the reason is one line of up to 200 printable characters"
+            exit 1
+          fi
+
+      # write the mark under the release's own tag for it, in place of an earlier one, so a mistaken mark takes a fix
+      - id: mark
+        name: Write the mark
+        working-directory: ${{ runner.temp }}
+        run: |
+          ref="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}-urgent"
+          jq -n --argjson since "${REVISION}" --arg reason "${REASON}" '{since: $since, reason: $reason}' > urgent.json
+          oras push --artifact-type application/vnd.o3s.vm.urgent.v1+json \
+            --annotation "org.opencontainers.image.version=${TAG#v}" "${ref}" urgent.json
+          echo "digest=$(oras resolve "${ref}")" >> "${GITHUB_OUTPUT}"
+
+      # sign the mark's provenance beside it, so o3s acts only on a mark this workflow wrote
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/o3s-vm
+          subject-digest: ${{ steps.mark.outputs.digest }}
+          push-to-registry: true
