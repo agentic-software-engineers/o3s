@@ -9,9 +9,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/agekey"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
@@ -20,9 +23,10 @@ var errInsideHome = errors.New("lies in the home")
 
 // newSave builds the command that keeps what a home is made from in a folder.
 func newSave() *cobra.Command {
-	return &cobra.Command{
+	var renew bool
+	c := &cobra.Command{
 		Use:   "save <folder>",
-		Short: "Save the home's settings, features and project list in a folder, such as a private git repository",
+		Short: "Save the home's settings, features, project list and encrypted secrets in a folder, such as a private git repository",
 		Args:  usage(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := apart(args[0])
@@ -45,8 +49,22 @@ func newSave() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			sec, err := homeSecrets(r)
+			// Hand back secrets that fail to read
+			if err != nil {
+				return err
+			}
+			key, err := saveKey(r.Name, sec, renew)
+			// Hand back a key that fails to read or come about
+			if err != nil {
+				return err
+			}
 			// Hand back a folder that fails to appear
 			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return err
+			}
+			// Hand back secrets that stay unwritten, before anything else of the home lands
+			if err := sec.Write(cmd.Context(), sops.Ensured{}, dir, key.Recipient); err != nil {
 				return err
 			}
 			// Hand back a home that stays unwritten
@@ -55,14 +73,58 @@ func newSave() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Saved the home %s in %s\n", r.Name, dir)
-			fmt.Fprintln(out, "Left on this machine: the secrets' values, the sign-ins and the features' data")
+			fmt.Fprintln(out, "Left on this machine: the sign-ins and the features' data")
 			// Name the projects another machine lacks a part of
 			for _, line := range left {
 				fmt.Fprintln(out, line)
 			}
+			// Leave a key made before with its keeper
+			if key.Identity == "" {
+				return nil
+			}
+			// Hand back a key whose public half stays unkept, so the next save makes another
+			if err := key.Keep(r.Name); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "The key that opens the secrets, shown this once. Keep it in your password manager:\n%s\n", key.Identity)
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&renew, "new-key", false, "encrypt the secrets to a new key, in place of one you lost")
+	return c
+}
+
+// homeSecrets reads the secrets and the age keys the home's settings name.
+func homeSecrets(r homes.Record) (portable.Secrets, error) {
+	c, err := config.Load(r.Path)
+	// Hand back settings that fail to load
+	if err != nil {
+		return portable.Secrets{}, err
+	}
+	_, store, err := loadSecrets()
+	// Hand back a secrets file that fails to load
+	if err != nil {
+		return portable.Secrets{}, err
+	}
+	return portable.ReadSecrets(c, store, agekey.Dir(r.Name))
+}
+
+// saveKey hands back the key to save the secrets to: the one an earlier save made, a new one where there is none or the
+// user asks for it, and none for a home that keeps nothing secret.
+func saveKey(name string, sec portable.Secrets, renew bool) (portable.Key, error) {
+	// Leave a home without secrets without a key
+	if sec.Empty() {
+		return portable.Key{}, nil
+	}
+	// Take the key an earlier save made
+	if !renew {
+		k, ok, err := portable.LoadKey(name)
+		// Hand back that key, or a file that fails to read
+		if ok || err != nil {
+			return k, err
+		}
+	}
+	return portable.NewKey()
 }
 
 // apart reads the folder to save in, and turns away one that lies in a home.

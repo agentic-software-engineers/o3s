@@ -3,6 +3,7 @@ package cli_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
 	"github.com/agentic-software-engineers/o3s/internal/project"
+	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
 
@@ -138,5 +140,79 @@ func TestSaveTurnsAwayAFolderInTheHome(t *testing.T) {
 	// Require the home as it was
 	if err != nil || string(after) != string(before) {
 		t.Errorf("the settings = %q, %v, want them as they were", after, err)
+	}
+}
+
+// aSOPS puts a stand-in for the pinned SOPS release in o3s's data folder, which names the recipient it encrypts to
+// in place of the document.
+func aSOPS(t *testing.T) {
+	t.Helper()
+	dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "o3s", "sops", sops.Version())
+	// Stop when the folder stays unmade
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	script := "#!/bin/sh\ncat >/dev/null\nwhile [ \"$1\" != --age ]; do shift; done\necho \"sealed to $2\"\n"
+	// Stop when the stand-in stays unwritten
+	if err := os.WriteFile(filepath.Join(dir, sops.Asset(sops.Version(), runtime.GOOS, runtime.GOARCH)), []byte(script), 0o755); err != nil { //nolint:gosec // the test runs the stand-in
+		t.Fatalf("Setup: %v", err)
+	}
+}
+
+// save saves the home in a folder and hands back what the command printed.
+func save(t *testing.T, args ...string) string {
+	t.Helper()
+	var out, errOut strings.Builder
+	status := cli.Run(t.Context(), append([]string{"save"}, args...), cli.Streams{In: strings.NewReader(""), Out: &out, Err: &errOut})
+	// Stop when the save fails
+	if status != 0 {
+		t.Fatalf("o3s save %v = %d, stderr:\n%s", args, status, errOut.String())
+	}
+	return out.String()
+}
+
+// A home with a secret makes a key on its first save and shows it once; a later save encrypts to the same key, and
+// --new-key makes another.
+func TestSaveShowsTheKeyOnce(t *testing.T) {
+	aHomeWithProjects(t)
+	aSOPS(t)
+	secretsFile := filepath.Join(t.TempDir(), "secrets.env")
+	t.Setenv("O3S_SECRETS_DIR", filepath.Dir(secretsFile))
+	// Stop when the secret stays unwritten
+	if err := os.WriteFile(secretsFile, []byte(fixture.Secret+"="+fixture.TokenValue+"\n"), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	// Stop when the secret stays unbound
+	if status, errOut := run(t, "firewall", "add", fixture.Host, "--secret", fixture.Secret); status != 0 {
+		t.Fatalf("Setup: o3s firewall add = %d, %s", status, errOut)
+	}
+	folder := filepath.Join(t.TempDir(), fixture.HomeName)
+	const private = "AGE-SECRET-KEY-PQ-1"
+
+	first := save(t, folder)
+	sealedFirst, err := os.ReadFile(filepath.Join(folder, portable.SecretsFile))
+	// Require the key on the first save, and the secrets encrypted
+	if strings.Count(first, private) != 1 || err != nil || !strings.HasPrefix(string(sealedFirst), "sealed to age1pq1") {
+		t.Errorf("the first save printed\n%s\nand wrote %.40q, %v, want one key and encrypted secrets", first, sealedFirst, err)
+	}
+	second := save(t, folder)
+	sealedSecond, err := os.ReadFile(filepath.Join(folder, portable.SecretsFile))
+	// Require the same recipient, its private half kept quiet
+	if strings.Contains(second, private) || err != nil || string(sealedSecond) != string(sealedFirst) {
+		t.Errorf("the second save printed\n%s\n%v, want the same key and no word of it", second, err)
+	}
+	third := save(t, folder, "--new-key")
+	sealedThird, err := os.ReadFile(filepath.Join(folder, portable.SecretsFile))
+	// Require another key
+	if strings.Count(third, private) != 1 || err != nil || string(sealedThird) == string(sealedFirst) {
+		t.Errorf("the save with --new-key printed\n%s\n%v, want another key", third, err)
+	}
+	// Look for the secret's value and the private half in every file of the folder
+	for _, name := range []string{config.File, portable.File, portable.SecretsFile} {
+		data, err := os.ReadFile(filepath.Join(folder, name))
+		// Report a file that holds either
+		if err != nil || strings.Contains(string(data), fixture.TokenValue) || strings.Contains(string(data), private) {
+			t.Errorf("%s = %q, %v, want neither the value nor the key", name, data, err)
+		}
 	}
 }
