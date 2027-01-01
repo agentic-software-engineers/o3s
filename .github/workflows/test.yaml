@@ -658,6 +658,9 @@ jobs:
       # run the unit tests and scenarios that need Go alone, with the race detector on, and in the short mode leave the
       # tests that compute far more than they share between goroutines to the step below
       - name: Run the tests
+        env:
+          # hold the test of a release's binary to this runner's hypervisor
+          O3S_REQUIRE_VM: 'true'
         run: go test -race -short="${SHORT}" -count=1 ./...
 
       # run every package this system builds whose tests read the short mode in full, free of the race detector
