@@ -47,7 +47,7 @@ const reportShare = 10
 func aVM(t *testing.T, d vm.Driver, name string) vm.Driver {
 	t.Helper()
 	t.Cleanup(func() { _ = d.Delete(context.Background(), name) })
-	keepingTheVMsLogs(t, name)
+	keepingTheVMsLogs(t, d, name)
 	end, ok := t.Deadline()
 	return steps{
 		Driver:   d,
@@ -129,9 +129,12 @@ func (s steps) Delete(ctx context.Context, name string) error {
 	return s.run(ctx, fmt.Sprintf("Delete(%q)", name), func(ctx context.Context) error { return s.Driver.Delete(ctx, name) })
 }
 
-// keepingTheVMsLogs copies the VM's logs, its console's among them, into a folder by the test's name in the folder the
-// run names, where the test fails, ahead of the VM's removal.
-func keepingTheVMsLogs(t *testing.T, name string) {
+// journalWait is how long a failed test waits for its VM's journal, which a guest out of reach never hands over.
+const journalWait = time.Minute
+
+// keepingTheVMsLogs copies the VM's logs, its console's among them, and a running guest's journal and kernel log into a
+// folder by the test's name in the folder the run names, where the test fails, ahead of the VM's removal.
+func keepingTheVMsLogs(t *testing.T, d vm.Driver, name string) {
 	t.Helper()
 	t.Cleanup(func() {
 		logs := os.Getenv(stacktest.FailureLogsSetting)
@@ -155,6 +158,16 @@ func keepingTheVMsLogs(t *testing.T, name string) {
 				continue
 			}
 			_ = os.WriteFile(filepath.Join(folder, filepath.Base(file)), data, 0o600)
+		}
+		// Leave a VM that stands still without a journal
+		if status, err := d.Status(context.Background(), name); err != nil || status != vm.StatusRunning {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), journalWait)
+		defer cancel()
+		// Note a journal the guest fails to hand over
+		if err := vm.Journal(ctx, d, name, folder); err != nil {
+			t.Logf("keep the VM's journal: %v", err)
 		}
 	})
 }

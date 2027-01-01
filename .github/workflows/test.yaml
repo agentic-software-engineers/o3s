@@ -808,8 +808,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the logs of every failing test's home, which the suite gathers before it removes the stack
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the stack
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-process-${{ matrix.runner }}
@@ -978,8 +979,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-${{ matrix.runner }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
@@ -1038,8 +1040,9 @@ jobs:
       - if: always()
         uses: $/.github/actions/flaky-tests
 
-      # keep the home's logs of a failing run, which the suite gathers before it removes the VM
-      - if: failure()
+      # keep the home's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
+      # before it removes the VM
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-logs-hcs
