@@ -176,6 +176,24 @@
           }
         }
       }
+    },
+    "vm": {
+      "description": "The size of the home's VM, each part the default share of the host where left out: half its memory up to four gibibytes and its processors up to four. A changed size takes effect at the VM's next start, which keeps the VM's system disk and the data disk with the home's projects, so nothing is made again.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpus": {
+          "description": "The processors the VM takes, at most as many as the host offers.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory": {
+          "description": "The memory the VM takes, in whole MiB or GiB, at most as much as the host offers. The cage's resources stay within it.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(MiB|GiB)$",
+          "examples": ["8GiB"]
+        }
+      }
     }
   },
   "$defs": {
