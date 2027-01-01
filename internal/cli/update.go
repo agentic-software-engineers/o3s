@@ -266,7 +266,7 @@ func newVMImage(ctx context.Context, errOut io.Writer, t targets) (machine, bool
 	case errors.Is(err, vm.ErrAbsent):
 		return m, false, nil
 	case errors.Is(err, vm.ErrRejected):
-		warn(errOut, "%v, until a later release ships another", err)
+		warn(errOut, "%v, until a later release or revision ships another", err)
 		return m, false, nil
 	case errors.Is(err, vm.ErrEarlierRevision):
 		warn(errOut, "%v", err)
