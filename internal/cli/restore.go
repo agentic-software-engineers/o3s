@@ -294,7 +294,7 @@ func (from *restore) clone(cmd *cobra.Command, r homes.Record) error {
 		}
 		// Clone a project whose host is open
 		if err == nil {
-			err = cloneInto(cmd, cg, r.Path, ws, repo)
+			err = cloneInto(cmd, cg, r.Path, ws, repo, firewallRefused(cmd, r))
 		}
 		// Keep the first failure, with the rest of the projects still to come
 		if err != nil && failed == nil {

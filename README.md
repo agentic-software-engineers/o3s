@@ -81,6 +81,10 @@ o3s init --name dev
 o3s --home dev cage shell
 o3s list
 
+# Keeps the home in a folder a private git repository can hold, and makes it again on another machine
+o3s save my-home
+o3s init --from my-home
+
 # Starts the home at boot on a Linux server, before anyone logs in
 o3s autostart enable
 ```
