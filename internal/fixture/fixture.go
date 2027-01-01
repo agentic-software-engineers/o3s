@@ -555,6 +555,10 @@ const (
 	ImageSum = "7777777777777777777777777777777777777777777777777777777777777777"
 	// NewerImageSum is the checksum of a later base image of the VM.
 	NewerImageSum = "8888888888888888888888888888888888888888888888888888888888888888"
+	// LatestImageSum is the checksum of a base image of the VM later than NewerImageSum's.
+	LatestImageSum = "9999999999999999999999999999999999999999999999999999999999999999"
+	// PackedImage stands for the bytes of a packed base image of the VM a registry serves.
+	PackedImage = "packed base image"
 )
 
 // Tags a feature carries.
@@ -871,6 +875,8 @@ func Env() map[string]string {
 		"STACK_DIGEST":               StackDigest,
 		"IMAGE_SUM":                  ImageSum,
 		"NEWER_IMAGE_SUM":            NewerImageSum,
+		"LATEST_IMAGE_SUM":           LatestImageSum,
+		"PACKED_IMAGE":               PackedImage,
 		"MAJOR":                      Major,
 		"TOGGLE":                     Toggle,
 		"CHOICE":                     Choice,
