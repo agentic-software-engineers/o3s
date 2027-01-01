@@ -13,11 +13,10 @@
 #        asks for agent forwarding. Once the editor's remote extension host runs and its git
 #        extension serves its socket, check.sh names every host credential the cage reaches.
 #
-#        With no, the probe passes when the editor works and the cage reaches neither the agent nor the
-#        host's git credentials. It names the sign-in's token where the editor's git socket hands it
-#        out, which the editor's own sign-ins keep apart from the cage in #1188. With yes, the control
-#        run, it passes when the cage reaches the agent and the sign-in's token through the editor's
-#        git socket, which shows the check sees each where it arrives.
+#        With no, the probe passes when the editor works and the cage reaches no host credential: not
+#        the agent, not the host's git credentials, and not the sign-in's token through the editor's git
+#        socket. With yes, the control run, it passes when the cage reaches the agent and the sign-in's
+#        token through the editor's git socket, which shows the check sees each where it arrives.
 #
 #        Runs on Linux with Docker, Xvfb, OpenSSH, git, curl, jq and Python.
 set -euo pipefail
@@ -192,10 +191,10 @@ findings="$(docker exec -i -u ubuntu -e HOME=/home/ubuntu "$name" bash -s -- "$f
   < "$here/check.sh")"
 printf '%s\n' "${findings:-the cage reaches no host credential}"
 
-# Pass the probe on a cage that reaches neither the agent nor the host's git credentials, and the control run on a cage
-# that reaches the agent and the sign-in
+# Pass the probe on a cage that reaches no host credential, and the control run on a cage that reaches the agent and
+# the sign-in
 if [ "$forwarding" = no ]; then
-  ! grep -v '^git: .* answers ' <<<"$findings" | grep -q . || { show_logs; exit 1; }
+  [ -z "$findings" ] || { show_logs; exit 1; }
 else
   grep -q '^agent: ' <<<"$findings" || { echo "the control run saw no forwarded agent" >&2; show_logs; exit 1; }
   grep -q '^git: .* answers ' <<<"$findings" || { echo "the control run saw no sign-in token" >&2; show_logs; exit 1; }
