@@ -15,12 +15,18 @@ KEY=/etc/ssh/o3s/ssh_host_ed25519_key
 
 umask 077
 install -d -m 0700 "$(dirname "$KEY")"
+rm -f "$KEY.pub.new"
+# Finish a key whose start ended before its public half: derive that half from the key, and drop a key cut short, which
+# the host never pinned, as it pins only what it reads from that half
+if [ -e "$KEY" ] && [ ! -s "$KEY.pub" ]; then
+  # Keep a key that yields its public half, and drop one that fails to
+  if ssh-keygen -y -f "$KEY" > "$KEY.pub.new" 2>/dev/null; then
+    mv "$KEY.pub.new" "$KEY.pub"
+  else
+    rm -f "$KEY" "$KEY.pub.new"
+  fi
+fi
 # Make the key where the folder lacks it, and keep the one it holds
 if [ ! -e "$KEY" ]; then
   ssh-keygen -q -t ed25519 -N '' -C o3s-cage -f "$KEY"
-fi
-# Derive the public half from the key where a start ended before writing it, as the host reads that half
-if [ ! -s "$KEY.pub" ]; then
-  ssh-keygen -y -f "$KEY" > "$KEY.pub.new"
-  mv "$KEY.pub.new" "$KEY.pub"
 fi
