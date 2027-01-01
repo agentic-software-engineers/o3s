@@ -162,11 +162,12 @@ func TestVerifyTurnsAwayASubjectWithoutAttestations(t *testing.T) {
 	}
 }
 
-// A store that limits requests, one that refuses otherwise, and a trusted root out of reach leave the subject unchecked,
-// each failure named by its cause: the rate limit only where the store says none are left, and the root's host.
+// A store that limits requests, one that refuses otherwise, and a trusted root out of reach leave the subject
+// unchecked, each failure named by its cause: the rate limit only where the store says none are left, and the root's
+// host.
 func TestVerifyLeavesASubjectUncheckedWhereTheCheckFailsToRun(t *testing.T) {
 	cases := []struct {
-		name    string
+		name      string
 		status    int
 		remaining string
 		rootErr   error

@@ -1,5 +1,5 @@
-// Package attest checks that a subject carries a build provenance attestation a named GitHub Actions workflow signed, the
-// check gh attestation verify makes, in code: the attestation comes from GitHub's attestation store and verifies
+// Package attest checks that a subject carries a build provenance attestation a named GitHub Actions workflow signed,
+// the check gh attestation verify makes, in code: the attestation comes from GitHub's attestation store and verifies
 // against Sigstore's public-good trusted root, which the TUF repository at tuf-repo-cdn.sigstore.dev hands out.
 package attest
 
@@ -74,10 +74,10 @@ func Verify(ctx context.Context, digest string, s Signer) error {
 	return check(tm, bundles, digest, s)
 }
 
-// check verifies attestations of the subject with the SHA-256 digest given against a trusted root, and succeeds where one
-// of them is build provenance the signer made: its certificate names the signer's workflow at its ref, GitHub Actions
-// as the issuer and the signer's repository as the source, a certificate transparency log and Sigstore's log saw it, and
-// its statement names the subject.
+// check verifies attestations of the subject with the SHA-256 digest given against a trusted root, and succeeds where
+// one of them is build provenance the signer made: its certificate names the signer's workflow at its ref, GitHub
+// Actions as the issuer and the signer's repository as the source, a certificate transparency log and Sigstore's log
+// saw it, and its statement names the subject.
 func check(tm root.TrustedMaterial, bundles []*bundle.Bundle, digest string, s Signer) error {
 	sum, err := hex.DecodeString(digest)
 	// Turn away a digest that fails to decode
@@ -116,8 +116,8 @@ func check(tm root.TrustedMaterial, bundles []*bundle.Bundle, digest string, s S
 	return fmt.Errorf("sha256:%s %w %s", digest, ErrUnverified, s)
 }
 
-// attestations reads the attestations GitHub holds for the subject with the SHA-256 digest given in a public repository,
-// without a login. A subject GitHub knows nothing of has none.
+// attestations reads the attestations GitHub holds for the subject with the SHA-256 digest given in a public
+// repository, without a login. A subject GitHub knows nothing of has none.
 func attestations(ctx context.Context, repo, digest string) ([]*bundle.Bundle, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api+"/repos/"+repo+"/attestations/sha256:"+digest, nil)
 	// Hand back a request that fails to build
