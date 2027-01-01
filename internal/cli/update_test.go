@@ -1,13 +1,18 @@
 package cli
 
 import (
+	"context"
+	"io"
 	"slices"
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/update"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // An update that names the image takes in the stack's images and files and the home's VM image.
@@ -57,5 +62,44 @@ func aPlanWithTheStack() update.Plan {
 	return update.Plan{
 		Images: []home.ImageChange{{Name: fixture.Feature, Old: fixture.CageVersion, New: fixture.NewerCageVersion}},
 		Files:  []home.FileChange{{Path: fixture.PlanFile}},
+	}
+}
+
+// keptByMachine is a driver that leaves every home's VM to a machine home, and refuses to read its image.
+type keptByMachine struct {
+	vm.Driver
+}
+
+// Needs names the engine as one a machine home runs.
+func (keptByMachine) Needs() []need.Need {
+	return []need.Need{{Name: "engine", Err: vm.ErrOnMachine}}
+}
+
+// NewImage refuses the VM's image, which is the machine's to keep.
+func (keptByMachine) NewImage(context.Context, string) (bool, error) { return false, vm.ErrOnMachine }
+
+// A home whose VM a machine home keeps takes no image, the way the browser's home leaves its VM to a machine.
+func TestAHomeWhoseVMAMachineKeepsTakesNoImage(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	before, kept := Drivers[homes.Browser]
+	Drivers[homes.Browser] = keptByMachine{}
+	t.Cleanup(func() {
+		delete(Drivers, homes.Browser)
+		// Give the driver that stood before back its place
+		if kept {
+			Drivers[homes.Browser] = before
+		}
+	})
+	// Stop when the home stays unrecorded
+	if err := homes.Save(homes.VMHome(homes.Default, homes.Browser)); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
+
+	_, swap, err := newVMImage(t.Context(), io.Discard, targets{image: true})
+
+	// Require no image and no failure
+	if swap || err != nil {
+		t.Errorf("newVMImage() = %v, %v, want no image and no failure", swap, err)
 	}
 }
