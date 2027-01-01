@@ -43,8 +43,12 @@ const (
 	defaultGrace = 3 * time.Minute
 	// defaultSettle is how long each later step of a stop waits for the VM to end.
 	defaultSettle = 10 * time.Second
-	// readyTimeout is how long a starting VM has to tell the host it is up, its first boot included.
-	readyTimeout = 10 * time.Minute
+	// slowestBoot is the slowest healthy first boot measured from start to ready, on GitHub's macOS Intel runners, whose
+	// slow clock stretches every boot; a boot into a swapped root counts as a first boot.
+	slowestBoot = 6*time.Minute + 36*time.Second
+	// readyTimeout is how long a starting VM has to tell the host it is up, its first boot included: half again the
+	// slowest boot measured, rounded up to the minute, so a slow but healthy boot gets ready within it.
+	readyTimeout = (slowestBoot*3/2 + time.Minute - 1) / time.Minute * time.Minute
 	// readyLineWait is how long the host waits for the line on each connection to the ready port.
 	readyLineWait = 5 * time.Second
 	// pollInterval is how often a wait looks at the VM again.

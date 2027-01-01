@@ -167,6 +167,23 @@ func TestAwaitReadyEndsWhenTheTimeRunsOut(t *testing.T) {
 	}
 }
 
+// The wait for a starting VM keeps half again the slowest healthy boot measured as its margin, so a slow boot into a
+// swapped root gets ready within it and keeps its trial.
+func TestTheReadyWaitOutlastsTheSlowestBootByHalf(t *testing.T) {
+	// Require the margin over the slowest boot
+	if readyTimeout < slowestBoot*3/2 {
+		t.Errorf("readyTimeout = %v, want at least %v, half again the slowest boot %v", readyTimeout, slowestBoot*3/2, slowestBoot)
+	}
+	// Require whole minutes, so the wait reads as the rounded bound it is
+	if readyTimeout%time.Minute != 0 {
+		t.Errorf("readyTimeout = %v, want whole minutes", readyTimeout)
+	}
+	// Require the rounding to add less than a minute
+	if readyTimeout-slowestBoot*3/2 >= time.Minute {
+		t.Errorf("readyTimeout = %v, want within a minute of %v", readyTimeout, slowestBoot*3/2)
+	}
+}
+
 // A ready line that comes late, yet within the wait, counts the VM as up, the way a slow boot that is healthy does.
 func TestAwaitReadyWaitsOutASlowBoot(t *testing.T) {
 	l, path := aReadyListener(t)
