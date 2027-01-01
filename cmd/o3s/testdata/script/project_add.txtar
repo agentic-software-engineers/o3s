@@ -20,13 +20,27 @@ stderr '/home/ubuntu/projects/github.com/torvalds/linux is already in the worksp
 # project again
 exec o3s firewall add gitlab.com --port 22
 cp o3s.code-workspace $WORK/before
-cp $WORK/empty $WORK/no-agent
+cp $WORK/empty $WORK/no-key
 rm $WORK/devcontainer.log
 ! exec o3s project add gitlab.com/group/sub/app
 ! stdout 'Added'
 stderr 'no key in the cage''s SSH agent to clone group/sub/app, bind one and add the project again:$'
 stderr '^  o3s key add <name> --host gitlab\.com$'
 stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! grep 'git clone' $WORK/devcontainer.log
+cmp o3s.code-workspace $WORK/before
+rm $WORK/no-key
+
+# With the cage's SSH agent out of reach the workspace stays as it was, and the user is told to start the host process
+# that relays the agent and add the project again, the key left bound
+cp $WORK/empty $WORK/no-agent
+rm $WORK/devcontainer.log
+! exec o3s project add gitlab.com/group/sub/app
+! stdout 'Added'
+stderr 'the cage reaches no SSH agent to clone group/sub/app, as the host process that relays it is down, start it and add the project again:$'
+stderr '^  o3s host start$'
+stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! stderr 'o3s key add'
 ! grep 'git clone' $WORK/devcontainer.log
 cmp o3s.code-workspace $WORK/before
 rm $WORK/no-agent

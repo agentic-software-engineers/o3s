@@ -324,7 +324,7 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 					t.Fatalf("Setup: %v", err)
 				}
 				c.machine.Name = fixture.VMName
-				record(t, dir, *c.machine)
+				keepMachine(t, dir, *c.machine)
 			}
 			// Stage the disk where the case has one
 			if c.disk {

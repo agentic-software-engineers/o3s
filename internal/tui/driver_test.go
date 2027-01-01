@@ -121,6 +121,25 @@ func moveTo(m model, value string) (model, bool) {
 	return m, true
 }
 
+// inGroup opens the app again at the view of a group the way a command line opens the menu at it, the home it reads and
+// the runner kept, for a test of the group's own dialog.
+func inGroup(t *testing.T, m model, group string) model {
+	t.Helper()
+	cfg := m.cfg
+	cfg.Start = menu.Open(group)
+	g := newModel(cfg, m.read)
+	g.width, g.height = m.width, m.height
+	g, _ = settle(g, g.Init())
+	return g
+}
+
+// onDiscover opens the Discover tab from the home the way a user does: the Tools tab, then its key to discover.
+func onDiscover(t *testing.T, m model) model {
+	t.Helper()
+	m, _ = drive(toTab(t, m, m.field.(view), "Tools"), keys("d")...)
+	return m
+}
+
 // chosen moves the cursor onto the row with the value and takes it with Enter, the way a user picks a row.
 func chosen(t *testing.T, m model, value string) model {
 	t.Helper()

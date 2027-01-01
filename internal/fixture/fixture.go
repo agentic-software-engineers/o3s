@@ -423,8 +423,8 @@ const (
 	IniSecretsFile = "secrets/example.ini"
 	// SecretValueLines is a secret's value that spans two lines.
 	SecretValueLines = "s3cr3t\nsecond line"
-	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
-	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeIdentity is the private half of AgeKey, shortened from the length of a post-quantum one.
+	AgeIdentity = "AGE-SECRET-KEY-PQ-1EXAMPLE"
 	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
 	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
@@ -833,7 +833,7 @@ func Env() map[string]string {
 		"INI_SECRETS_FILE":           IniSecretsFile,
 		"SECRET_VALUE_LINES":         SecretValueLines,
 		"AGE_RECIPIENT":              AgeRecipient,
-		"AGE_KEY_FILE":               AgeKeyFile,
+		"AGE_IDENTITY":               AgeIdentity,
 		"PLAIN_NAME":                 PlainName,
 		"JOB_DIR":                    JobDir,
 		"LOCK_FILE":                  LockFile,

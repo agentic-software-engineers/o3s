@@ -1,1 +1,0 @@
-firewall / Allowed example.net / Change ports / 22, 443 / Apply → o3s firewall add example.net --port 22,443 --yes
