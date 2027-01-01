@@ -1,1 +1,0 @@
-firewall / Allowed example.com / Change ports / 443 / Apply → o3s firewall add example.com --port 443 --yes

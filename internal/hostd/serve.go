@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
@@ -121,7 +122,13 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	queue := approval.New(approval.Options{Answered: rec.Approval})
 	keys := Keys{Bound: live.Keys, Agents: sshagent.NewAgents(os.Getenv("SSH_AUTH_SOCK")), Windows: sshagent.NewWindows(nil)}
 	signer := sshagent.New(ctx, sshagent.Options{Keys: live.Keys, Agents: keys.Agents, Windows: keys.Windows, Asker: queue, Audit: rec})
-	controls := Controls{Stop: stop, Approvals: queue, Keys: &keys}
+	controls := Controls{
+		Stop:      stop,
+		Approvals: queue,
+		Keys:      &keys,
+		Access:    func() access.Access { return live.Access(time.Now()) },
+		Refused:   refused.Since,
+	}
 	// List the secrets that hold a value beside the allowlist before the cage's sockets listen, and keep it current
 	list := listFilled(p.Home, secretsFile, key, o.Log)
 	wg.Go(func() { list.run(ctx) })

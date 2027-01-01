@@ -163,7 +163,7 @@ func (k Keys) open(o opening) (sshagent.Open, int, error) {
 // the windows open for it.
 func KeyStates(ctx context.Context, path string) ([]KeyState, error) {
 	var out []KeyState
-	err := keysCall(ctx, path, http.MethodGet, "/v1/keys", nil, &out)
+	err := controlCall(ctx, path, http.MethodGet, "/v1/keys", nil, &out)
 	return out, err
 }
 
@@ -172,14 +172,14 @@ func KeyStates(ctx context.Context, path string) ([]KeyState, error) {
 func OpenWindow(ctx context.Context, path string, w approval.Window, span time.Duration) (sshagent.Open, error) {
 	body, _ := json.Marshal(opening{Window: w, For: span.String()})
 	var out sshagent.Open
-	err := keysCall(ctx, path, http.MethodPost, "/v1/keys/open", body, &out)
+	err := controlCall(ctx, path, http.MethodPost, "/v1/keys/open", body, &out)
 	return out, err
 }
 
 // CloseWindows asks the process on the control socket to close every window of the key with the fingerprint.
 func CloseWindows(ctx context.Context, path, fingerprint string) error {
 	body, _ := json.Marshal(closing{Fingerprint: fingerprint})
-	return keysCall(ctx, path, http.MethodPost, "/v1/keys/close", body, nil)
+	return controlCall(ctx, path, http.MethodPost, "/v1/keys/close", body, nil)
 }
 
 // ReportAgent tells the process on the control socket of an agent of the user, at the path a shell names, and hands
@@ -187,13 +187,13 @@ func CloseWindows(ctx context.Context, path, fingerprint string) error {
 func ReportAgent(ctx context.Context, path, agent string) ([]KeyState, error) {
 	body, _ := json.Marshal(reportBody{Path: agent})
 	var out []KeyState
-	err := keysCall(ctx, path, http.MethodPost, "/v1/agents", body, &out)
+	err := controlCall(ctx, path, http.MethodPost, "/v1/agents", body, &out)
 	return out, err
 }
 
-// keysCall sends a request to the control socket and reads its JSON answer into out, where it asks for one, handing
+// controlCall sends a request to the control socket and reads its JSON answer into out, where it asks for one, handing
 // back a refusal in the process's own words.
-func keysCall(ctx context.Context, path, method, route string, body []byte, out any) error {
+func controlCall(ctx context.Context, path, method, route string, body []byte, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method, "http://o3s"+route, strings.NewReader(string(body)))
 	// Hand back a request that fails to build
 	if err != nil {

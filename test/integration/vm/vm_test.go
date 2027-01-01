@@ -54,45 +54,6 @@ const (
 	clockPoll = 2 * time.Second
 )
 
-// bootSettle is how long systemd may take to finish starting the guest's units once the guest says it is up.
-const bootSettle = 5 * time.Minute
-
-// bootTimes waits for systemd to finish the guest's boot and reads how long each stage of it took, as systemd sums
-// them up, beside the state the boot ends in.
-func bootTimes(t *testing.T, d vm.Driver, name string) string {
-	t.Helper()
-	state, err := guest(t, d, name, "timeout", strconv.Itoa(int(bootSettle.Seconds())), "systemctl", "is-system-running", "--wait")
-	state = strings.TrimSpace(state)
-	// Name a boot that ends in neither a running nor a degraded system
-	if err != nil && state != "degraded" {
-		return fmt.Sprintf("%v: %s", err, state)
-	}
-	// Name the units behind a degraded boot and the slowest ones
-	if state == "degraded" {
-		units(t, d, name)
-	}
-	out, err := guest(t, d, name, "systemd-analyze", "time")
-	// Name a sum the guest fails to give
-	if err != nil {
-		return fmt.Sprintf("%v: %s", err, out)
-	}
-	return state + ": " + strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
-}
-
-// slowest is how many of the units that took longest to start the log names.
-const slowest = 10
-
-// units logs the units that failed in the guest's boot and the ones that took longest to start, so a degraded boot
-// names its cause.
-func units(t *testing.T, d vm.Driver, name string) {
-	t.Helper()
-	failed, err := guest(t, d, name, "systemctl", "--failed", "--no-legend", "--plain", "--no-pager")
-	t.Logf("failed units: %v\n%s", err, strings.TrimSpace(failed))
-	blame, err := guest(t, d, name, "systemd-analyze", "blame", "--no-pager")
-	lines := strings.Split(strings.TrimSpace(blame), "\n")
-	t.Logf("slowest units: %v\n%s", err, strings.Join(lines[:min(slowest, len(lines))], "\n"))
-}
-
 // A VM boots with vsock as its one link and a balloon that hands its free memory back, tells the host it is up, runs
 // commands over SSH on vsock against the host key the host pinned before its first boot, brings its clock back to the
 // host's once it is set off, reaches the listed host through the host's proxy, stops, boots again at a new size and

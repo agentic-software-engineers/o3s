@@ -36,7 +36,8 @@ func TestVersionsReadPastCommentsAndBlankLines(t *testing.T) {
 	}
 }
 
-// The pins name the cloud image, the container engine, the runtime and the hypervisor, each with its checksum.
+// The pins name the cloud image, the archive's snapshot, the container engine, the runtime and the hypervisor, each
+// with its checksum.
 func TestVersionsPinTheImagesBuildingBlocks(t *testing.T) {
 	got := slices.Sorted(maps.Keys(Versions()))
 
@@ -59,6 +60,7 @@ func TestVersionsPinTheImagesBuildingBlocks(t *testing.T) {
 		"UBUNTU_IMAGE_AMD64_SHA256",
 		"UBUNTU_IMAGE_ARM64",
 		"UBUNTU_IMAGE_ARM64_SHA256",
+		"UBUNTU_SNAPSHOT",
 	}
 	// Require the whole set of pins
 	if diff := cmp.Diff(want, got); diff != "" {
