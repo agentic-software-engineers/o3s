@@ -869,6 +869,8 @@ func Env() map[string]string {
 		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
+		"IMAGE_SUM":                  ImageSum,
+		"NEWER_IMAGE_SUM":            NewerImageSum,
 		"MAJOR":                      Major,
 		"TOGGLE":                     Toggle,
 		"CHOICE":                     Choice,
