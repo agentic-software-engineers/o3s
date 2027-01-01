@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -189,6 +190,42 @@ func guest(t *testing.T, d vm.Driver, name string, args ...string) (string, erro
 	var out bytes.Buffer
 	err := d.Exec(t.Context(), name, nil, &out, &out, args...)
 	return out.String(), err
+}
+
+// bootSettle is how long systemd may take to finish starting the guest's units once the guest says it is up.
+const bootSettle = 5 * time.Minute
+
+// bootTimes waits for systemd to finish the guest's boot, requires every unit of it up, and reads how long each stage of
+// it took, as systemd sums them up, beside the state the boot ends in.
+func bootTimes(t *testing.T, d vm.Driver, name string) string {
+	t.Helper()
+	state, err := guest(t, d, name, "timeout", strconv.Itoa(int(bootSettle.Seconds())), "systemctl", "is-system-running", "--wait")
+	state = strings.TrimSpace(state)
+	// Require a system with every unit up, and name the units that failed and the slowest ones otherwise
+	if err != nil || state != "running" {
+		t.Errorf("the guest's boot ends %q, %v, want running", state, err)
+		units(t, d, name)
+	}
+	out, err := guest(t, d, name, "systemd-analyze", "time")
+	// Name a sum the guest fails to give
+	if err != nil {
+		return fmt.Sprintf("%v: %s", err, out)
+	}
+	return state + ": " + strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
+}
+
+// slowest is how many of the units that took longest to start the log names.
+const slowest = 10
+
+// units logs the units that failed in the guest's boot and the ones that took longest to start, so a degraded boot
+// names its cause.
+func units(t *testing.T, d vm.Driver, name string) {
+	t.Helper()
+	failed, err := guest(t, d, name, "systemctl", "--failed", "--no-legend", "--plain", "--no-pager")
+	t.Logf("failed units: %v\n%s", err, strings.TrimSpace(failed))
+	blame, err := guest(t, d, name, "systemd-analyze", "blame", "--no-pager")
+	lines := strings.Split(strings.TrimSpace(blame), "\n")
+	t.Logf("slowest units: %v\n%s", err, strings.Join(lines[:min(slowest, len(lines))], "\n"))
 }
 
 // withData sets the size of a stopped VM's data disk in its machine, as a change of the machine's settings does.
