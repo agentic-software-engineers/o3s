@@ -252,7 +252,9 @@ jobs:
 
   current:
     # point the tag homes follow for the release's image at revision 1 once the smoke test passes, so o3s update offers
-    # the image of a release that proved itself, under one concurrency group with every later revision
+    # the image of a release that proved itself, under one concurrency group with every later revision; a release
+    # candidate gets its tag too, so a candidate tests o3s update image, and the promotion goes on without this job,
+    # since a first create takes the image the release attaches
     needs: smoke
     runs-on: ubuntu-latest
     concurrency:
@@ -273,15 +275,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # point each architecture's tag at its revision 1, for every architecture the image job pushed
+      # point each architecture's tag at its revision 1, for every architecture the image job pushed, and leave a tag
+      # that holds a later revision as it is, so a rerun never moves homes back; then read the tags as a home does
       - name: Make revision 1 current
         run: |
+          set -o pipefail
           repo="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm"
-          oras repo tags "${repo}" |
-            awk -v v="${TAG#v}-" 'index($0, v) == 1 && substr($0, length(v) + 1) ~ /^[a-z0-9]+-r1$/' |
-            while read -r tag; do
-              oras tag "${repo}:${tag}" "${tag%-r1}"
-            done
+          tags=$(oras repo tags "${repo}" |
+            awk -v v="${TAG#v}-" 'index($0, v) == 1 && substr($0, length(v) + 1) ~ /^[a-z0-9]+-r1$/')
+          # Stop where the image job pushed no revision 1
+          if [ -z "${tags}" ]; then
+            echo "::error::${repo} holds no revision 1 of ${TAG}"
+            exit 1
+          fi
+          for tag in ${tags}; do
+            held=$(oras repo tags "${repo}" | grep -Fx "${tag%-r1}" || true)
+            # Leave a tag that holds a later revision
+            if [ -n "${held}" ] && [ "$(oras manifest fetch "${repo}:${held}" |
+              jq -r '.annotations["io.o3s.vm.revision"]')" -gt 1 ]; then
+              continue
+            fi
+            oras tag "${repo}:${tag}" "${tag%-r1}"
+          done
+          # Read each tag once more without signing in, as every home does, so a package still private fails here
+          oras logout ghcr.io
+          for tag in ${tags}; do
+            oras resolve "${repo}:${tag%-r1}"
+          done
 
   promote:
     # make a stable release the latest once its smoke test passes, so the installers and o3s update offer it
@@ -305,9 +325,9 @@ jobs:
           test "${location##*/}" = "${TAG}"
 
   report:
-    # open one issue for a release whose smoke test or promotion fails, assigned and planned for the patch that fixes it
-    if: ${{ always() && (needs.smoke.result == 'failure' || needs.promote.result == 'failure') }}
-    needs: [smoke, promote]
+    # open one issue for a release whose smoke test, image tag or promotion fails, assigned and planned for the patch that fixes it
+    if: ${{ always() && (needs.smoke.result == 'failure' || needs.current.result == 'failure' || needs.promote.result == 'failure') }}
+    needs: [smoke, current, promote]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -326,10 +346,15 @@ jobs:
       - id: failure
         env:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CURRENT: ${{ needs.current.result }}
           SMOKE: ${{ needs.smoke.result }}
           TAG: ${{ github.ref_name }}
         run: |
           step="its promotion to the latest release"
+          # Name the image's tag where it is the step that fails, which leaves homes on the image they boot
+          if [ "${CURRENT}" = failure ]; then
+            step="the move of its VM image's tag"
+          fi
           body="${TAG} fails ${step} in ${RUN}."
           # Name the smoke test where it is the step that fails, which keeps the release a pre-release
           if [ "${SMOKE}" = failure ]; then

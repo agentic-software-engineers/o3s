@@ -65,31 +65,61 @@ jobs:
       REVISION: ${{ inputs.revision }}
       TAG: ${{ inputs.tag }}
     steps:
-      # check out the image's definition at the release's tag
+      # check out the image's definition at the release's tag, never a branch of the same name
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
 
+      # name the revision's tag in GHCR, which every later step reads
+      - name: Name the revision
+        run: echo "REF=ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}-r${REVISION}" >> "${GITHUB_ENV}"
+
+      # install the client that moves the image's files to GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # sign in to GHCR, which keeps every revision of the release's image
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # look for the revision in GHCR, where a tag is written once: a rerun takes the revision an earlier attempt pushed
+      # and goes on from there, and any answer other than a missing tag stops the job
+      - id: held
+        name: Look for the revision
+        run: |
+          # Take a revision GHCR holds, and build one it lacks
+          if out=$(oras resolve "${REF}" 2>&1); then
+            echo "digest=${out}" >> "${GITHUB_OUTPUT}"
+          elif ! grep -qiE 'not found|manifest unknown|name unknown' <<< "${out}"; then
+            echo "::error::${out}"
+            exit 1
+          fi
+
       # install the tools the build and the boot use
-      - name: Set up the image tools
+      - if: steps.held.outputs.digest == ''
+        name: Set up the image tools
         run: |
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils cloud-image-utils zstd socat
 
       # hand the runner user the hardware virtualization
-      - if: inputs.kvm
+      - if: steps.held.outputs.digest == '' && inputs.kvm
         uses: $/.github/actions/kvm
 
       # fetch the files a bare machine installs o3s from, as the release published them
-      - name: Fetch the release files
+      - if: steps.held.outputs.digest == ''
+        name: Fetch the release files
         run: |
           gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release" \
             --pattern "o3s-linux-${ARCH}" --pattern checksums.txt --pattern install.sh
 
       # build the image with the stack's images pulled by the references the release's o3s pins, then boot it and check
       # what it holds where the runner offers KVM
-      - name: Build and check the image
+      - if: steps.held.outputs.digest == ''
+        name: Build and check the image
         env:
           KVM: ${{ inputs.kvm }}
         run: |
@@ -104,57 +134,46 @@ jobs:
             images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" "${images[@]}"
           fi
 
+      # push the revision under a tag of its own, which a cleanup of untagged versions leaves alone, with its number
+      # beside it, and leave the tag homes follow to the release once the revision passes its smoke test
+      - if: steps.held.outputs.digest == ''
+        name: Push the revision
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          oras push --annotation "org.opencontainers.image.version=${TAG#v}" \
+            --annotation "io.o3s.vm.revision=${REVISION}" \
+            "${REF}" "o3s-vm-${ARCH}.raw.zst" "o3s-vm-${ARCH}.raw.zst.sha256" "o3s-vm-${ARCH}.packages.txt"
+
+      # take the revision's files from GHCR where an earlier attempt pushed them, checked against the checksum beside
+      # them, so the release and its signatures name the very image GHCR holds
+      - if: steps.held.outputs.digest != ''
+        name: Pull the revision
+        run: |
+          oras pull --output "${RUNNER_TEMP}/image" "${REF}"
+          (cd "${RUNNER_TEMP}/image" && sha256sum --check "o3s-vm-${ARCH}.raw.zst.sha256")
+
+      # name the revision by its digest, which the signature in GHCR covers
+      - id: revision
+        name: Resolve the revision
+        run: echo "digest=$(oras resolve "${REF}")" >> "${GITHUB_OUTPUT}"
+
       # sign the provenance of the image's file, so a download can be checked against this build
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
 
-      # install the client that moves the image's files to GHCR
-      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
-
-      # sign in to GHCR, which keeps every revision of the release's image
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # push the revision under a tag of its own, which a cleanup of untagged versions leaves alone, with its number
-      # beside it, and leave the tag homes follow to the release once the revision passes its smoke test; the tag is
-      # written once, so a rerun of this job passes only where the revision already holds this very image, and a
-      # different image takes the next revision
-      - id: push
-        name: Push the revision
-        working-directory: ${{ runner.temp }}/image
-        run: |
-          ref="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}-r${REVISION}"
-          # Keep a revision that already exists, where it holds this image, and refuse to write over it otherwise
-          if oras resolve "${ref}" > /dev/null 2>&1; then
-            held=$(oras manifest fetch "${ref}" |
-              jq -r --arg f "o3s-vm-${ARCH}.raw.zst" '.layers[] | select(.annotations["org.opencontainers.image.title"] == $f) | .digest')
-            if [ "${held}" != "sha256:$(sha256sum "o3s-vm-${ARCH}.raw.zst" | cut -d' ' -f1)" ]; then
-              echo "::error::${ref} holds another image; build this one as revision $((REVISION + 1))"
-              exit 1
-            fi
-            echo "digest=$(oras resolve "${ref}")" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-          oras push --annotation "org.opencontainers.image.version=${TAG#v}" \
-            --annotation "io.o3s.vm.revision=${REVISION}" \
-            "${ref}" "o3s-vm-${ARCH}.raw.zst" "o3s-vm-${ARCH}.raw.zst.sha256" "o3s-vm-${ARCH}.packages.txt"
-          echo "digest=$(oras resolve "${ref}")" >> "${GITHUB_OUTPUT}"
-
       # sign the provenance of the revision in GHCR, beside it, so a pull can be checked against this build
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/${{ github.repository_owner }}/o3s-vm
-          subject-digest: ${{ steps.push.outputs.digest }}
+          subject-digest: ${{ steps.revision.outputs.digest }}
           push-to-registry: true
 
-      # attach the image, its checksum and its package list to the release, for the revision the release ships
+      # attach the image, its checksum and its package list to the release, for the revision the release ships, in
+      # place of files an earlier attempt attached
       - if: inputs.attach
         name: Attach the image
         run: |
-          gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+          gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
             "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.packages.txt" "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
             "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst.sha256"
