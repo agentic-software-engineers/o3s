@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -66,6 +67,9 @@ func TestARollbackToTheReleasesImageKeepsTheHome(t *testing.T) {
 	}
 	t.Logf("release image: %s", engineLines(t, release))
 	t.Logf("build image: %s", engineLines(t, build))
+	begun := time.Now()
+	// Name how long the rollback took, which the image check's run waits on
+	defer func() { t.Logf("rollback: %s", time.Since(begun).Round(time.Second)) }()
 	t.Setenv("XDG_DATA_HOME", sockettest.Dir(t))
 	name := fixture.VMName
 	d := aVM(t, aDriver(t), name)
