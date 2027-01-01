@@ -397,9 +397,14 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          log="${RUNNER_TEMP}/update.log"
+          # Take the swap's log where the run got that far
+          if [ -f "${RUNNER_TEMP}/swap.log" ]; then
+            log="${RUNNER_TEMP}/swap.log"
+          fi
           # Leave a run that stopped before the test to its own step
-          if [ -f "${RUNNER_TEMP}/update.log" ]; then
-            tail -c 3000 "${RUNNER_TEMP}/update.log" \
+          if [ -f "${log}" ]; then
+            tail -c 3000 "${log}" \
               | awk '{ gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 } BEGIN { printf "::error title=Failed update::" } END { print "" }'
           fi
 
