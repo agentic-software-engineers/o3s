@@ -169,8 +169,6 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"secret bound twice":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q}, {"name": %[3]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret),
 		"memory in bare bytes":       `{"stores": [], "hosts": [], "resources": {"memory": "2048"}}`,
 		"negative processors":        `{"stores": [], "hosts": [], "resources": {"cpus": -1}}`,
-		"VM memory in bare bytes":    `{"stores": [], "hosts": [], "vm": {"memory": "8192"}}`,
-		"VM without processors":      `{"stores": [], "hosts": [], "vm": {"cpus": -1}}`,
 		"neither phase":              fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "neededBy": {}}]}`, fixture.Host, fixture.Port),
 		"no port":                    fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [], "neededBy": {"run": ["user"]}}]}`, fixture.Host),
 		"nobody named":               fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d]}]}`, fixture.Host, fixture.Port),
@@ -187,6 +185,9 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"store listed twice":         fmt.Sprintf(`{"stores": [{"id": %[1]q}, {"id": %[1]q}], "hosts": []}`, fixture.Store),
 		"store without an id":        `{"stores": [{"id": ""}], "hosts": []}`,
 		"uppercase host":             fmt.Sprintf(`{"hosts": [{"name": "Example.com", "ports": [%[1]d], "neededBy": {"run": ["user"]}}]}`, fixture.Port),
+		"VM memory in bare bytes":    `{"stores": [], "hosts": [], "vm": {"memory": "8192"}}`,
+		"VM smaller than the cage":   `{"stores": [], "hosts": [], "resources": {"memory": "8GiB"}, "vm": {"memory": "4GiB"}}`,
+		"VM without processors":      `{"stores": [], "hosts": [], "vm": {"cpus": -1}}`,
 	}
 	// Check every broken file in its own home
 	for name, content := range files {

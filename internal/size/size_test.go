@@ -219,3 +219,41 @@ func TestVMAsksForTheVMsOwnMemory(t *testing.T) {
 		t.Errorf("VM() = %v, want the VM's memory setting named", err)
 	}
 }
+
+// Memory below what a VM takes to boot is turned away, naming the least a VM takes.
+func TestVMTurnsAwayMemoryBelowWhatAVMTakes(t *testing.T) {
+	host := size.Machine{CPUs: 16, Memory: 32 * gib}
+
+	_, err := size.VM(host, size.Settings{Memory: 512 << 20})
+
+	want := "vm.memory asks for 512MiB, where a VM takes at least 1GiB"
+	// Require the setting turned away with the least a VM takes
+	if !errors.Is(err, size.ErrTooSmall) || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("VM() = %v, want %q and %v", err, want, size.ErrTooSmall)
+	}
+}
+
+// The cage's resources fit within the VM's size, each part compared where the home sets both.
+func TestTheCagesResourcesFitTheVM(t *testing.T) {
+	cases := map[string]struct {
+		vm, cage size.Settings
+		want     string
+	}{
+		"processors beyond the VM's": {size.Settings{CPUs: 2}, size.Settings{CPUs: 4}, "resources.cpus asks for 4 processors, where the home's VM offers 2: "},
+		"memory beyond the VM's":     {size.Settings{Memory: 4 * gib}, size.Settings{Memory: 8 * gib}, "resources.memory asks for 8GiB, where the home's VM offers 4GiB: "},
+		"processors the VM leaves":   {size.Settings{Memory: 4 * gib}, size.Settings{CPUs: 64}, ""},
+		"memory the VM leaves":       {size.Settings{CPUs: 2}, size.Settings{Memory: 64 * gib}, ""},
+		"both within":                {size.Settings{CPUs: 4, Memory: 8 * gib}, size.Settings{CPUs: 2, Memory: 2 * gib}, ""},
+	}
+	// Compare the cage's resources with each VM size
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := size.Fits(c.vm, c.cage)
+
+			// Require the part beyond the VM named, and nothing where each part fits or stays unset
+			if c.want == "" && err != nil || c.want != "" && (err == nil || err.Error() != c.want+size.ErrTooLarge.Error()) {
+				t.Errorf("Fits(%+v, %+v) = %v, want %q", c.vm, c.cage, err, c.want)
+			}
+		})
+	}
+}
