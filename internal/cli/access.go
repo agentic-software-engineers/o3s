@@ -23,7 +23,7 @@ func newAccess() *cobra.Command {
 	return a
 }
 
-// showAccess writes what the home's host process lets the cage reach, as a table or as JSON.
+// showAccess writes what the home's host process lets the cage reach and its sign-ins, as tables or as JSON.
 func showAccess(cmd *cobra.Command, asJSON bool) error {
 	control, err := hostControl()
 	// Hand back a folder that lacks a home
@@ -47,6 +47,21 @@ func showAccess(cmd *cobra.Command, asJSON bool) error {
 	// Write a row per host the cage reaches
 	for _, r := range a.Reach {
 		fmt.Fprintln(w, strings.Join(append([]string{r.Host}, menu.Plain(menu.ReachRow(r, now))...), "\t"))
+	}
+	// Hand back a table that fails to write
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	// Write nothing more where the home holds no sign-in
+	if len(a.SignIns) == 0 {
+		return nil
+	}
+	fmt.Fprintln(cmd.OutOrStdout())
+	w = tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, strings.Join(menu.SignInAccessHeader, "\t"))
+	// Write a row per sign-in
+	for _, s := range a.SignIns {
+		fmt.Fprintln(w, strings.Join(append([]string{s.Name}, menu.Plain(menu.SignInAccessRow(s))...), "\t"))
 	}
 	return w.Flush()
 }

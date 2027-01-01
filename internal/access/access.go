@@ -8,6 +8,23 @@ import "github.com/agentic-software-engineers/o3s/internal/config"
 type Access struct {
 	// Reach lists every host the cage reaches, the ones it runs with first and the ones its image builds with next.
 	Reach []Reach `json:"reach"`
+	// SignIns lists the home's sign-ins, how each runs and what its newest grant may do.
+	SignIns []SignIn `json:"signIns"`
+}
+
+// SignIn is one of the home's sign-ins: how it runs, whether it holds a grant, and what that grant may do.
+type SignIn struct {
+	Name string `json:"name"`
+	// StandIns marks a sign-in whose real tokens stay on the host while the cage holds stand-ins.
+	StandIns bool `json:"standIns"`
+	// Passthrough marks a sign-in whose real tokens the user lets into the cage.
+	Passthrough bool `json:"passthrough,omitempty"`
+	// SignedIn marks a sign-in whose grant the host holds.
+	SignedIn bool `json:"signedIn,omitempty"`
+	// Scopes are what the grant may do, as its token endpoint named them.
+	Scopes []string `json:"scopes,omitempty"`
+	// ScopesNamed marks scopes the token endpoint named, the scopes of a grant whose answer names none staying unknown.
+	ScopesNamed bool `json:"scopesNamed,omitempty"`
 }
 
 // Reach is one host the proxy lets the cage reach in a phase, with the secrets it injects there by name.
