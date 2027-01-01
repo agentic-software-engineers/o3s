@@ -8,11 +8,15 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
+	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/project"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
 )
@@ -71,7 +75,7 @@ func newProjectAdd() *cobra.Command {
 			// Clone every repository in turn
 			for _, repo := range repos {
 				// Hand back a clone that fails, the ones before it kept
-				if err := cloneInto(cmd, cg, dir, ws, repo); err != nil {
+				if err := cloneInto(cmd, cg, dir, ws, repo, firewallRefused(cmd, r)); err != nil {
 					return err
 				}
 			}
@@ -86,7 +90,10 @@ const agentUnreachable = 2
 // cloneInto clones a repository in the cage and lists it in the workspace where the cage reads it, and turns away a
 // clone over SSH whose cage reaches no agent, naming the host process that relays it, or whose agent holds no key,
 // naming the way to bind one, each with the way to add the project again.
-func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository) error {
+func cloneInto(
+	cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository,
+	refused func(time.Time) []blocked.Name,
+) error {
 	// Look for a key in the cage's SSH agent, which a clone over SSH signs with
 	if repo.SSH {
 		_, code, err := cg.run(cmd, "ssh-add", "-l")
@@ -102,14 +109,15 @@ func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspac
 				"  o3s key add <name> --host %s\n  o3s project add %s", repo.FullName(), repo.Host, repo.Short())
 		}
 	}
-	_, code, err := cg.run(cmd, "git", "clone", repo.URL, repo.Path())
+	since := time.Now()
+	_, told, code, err := cg.told(cmd, "git", "clone", repo.URL, repo.Path())
 	// Hand back a clone that fails to run
 	if err != nil {
 		return err
 	}
-	// Hand back a clone git turned down, its reason on stderr already
+	// Hand back a clone git turned down, its reason on stderr already, with the step that lets it through
 	if code != 0 {
-		return fmt.Errorf("git clone %s exited with %d", repo.URL, code)
+		return turnedDown(repo, told, code, func() []blocked.Name { return refused(since) })
 	}
 	// Hand back a workspace that stays unwritten
 	if err := addFolder(cmd.Context(), cg, dir, ws, repo); err != nil {
@@ -117,6 +125,58 @@ func cloneInto(cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspac
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Added %s\n", repo.FullName())
 	return nil
+}
+
+// The lines git and SSH tell a clone's failure by, which stay the same across their releases and the forges.
+var (
+	// keyTurnedAway is how SSH tells of a forge that accepts none of the keys offered.
+	keyTurnedAway = "Permission denied (publickey"
+	// noRepository is how the forges and git tell of a repository the clone finds none of.
+	noRepository = []string{"Repository not found", "does not appear to be a git repository"}
+	// outOfReach is how SSH and git tell of a host that gave no answer.
+	outOfReach = []string{"Could not resolve host", "Connection timed out", "Connection refused", "Failed to connect to"}
+)
+
+// turnedDown names why a clone failed, as git told it, and the step that lets it through with the add to run again: the
+// key to add at a forge that turns it away, the name and the access to check for a repository the forge finds none of,
+// and for a host out of reach the host to allow where the firewall refused it during the clone, as refused tells.
+func turnedDown(repo project.Repository, told string, code int, refused func() []blocked.Name) error {
+	again := "  o3s project add " + repo.Short()
+	// Name the step by the reason git told
+	switch {
+	case strings.Contains(told, keyTurnedAway):
+		return fmt.Errorf("%s turns the key away to clone %s, add its public key to your account there and add the project "+
+			"again:\n  ssh-add -L\n%s", repo.Host, repo.FullName(), again)
+	case containsAny(told, noRepository):
+		return fmt.Errorf("%s has no repository %s the key reads, check its name and your access there and add the project "+
+			"again:\n%s", repo.Host, repo.FullName(), again)
+	case containsAny(told, outOfReach) && slices.ContainsFunc(refused(), named(repo.Host)):
+		return fmt.Errorf("the firewall turned %s away during the clone of %s, allow it and add the project again:\n"+
+			"  o3s firewall add %s --port %d\n%s", repo.Host, repo.FullName(), repo.Host, repo.Port, again)
+	case containsAny(told, outOfReach):
+		return fmt.Errorf("%s stayed out of reach for the clone of %s, add the project again once it answers:\n%s",
+			repo.Host, repo.FullName(), again)
+	}
+	return fmt.Errorf("git clone %s exited with %d", repo.URL, code)
+}
+
+// named reports whether a refused name is the host.
+func named(host string) func(blocked.Name) bool {
+	return func(n blocked.Name) bool { return strings.EqualFold(n.Name, host) }
+}
+
+// containsAny reports whether the text holds any of the lines.
+func containsAny(text string, lines []string) bool {
+	return slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(text, l) })
+}
+
+// firewallRefused asks the home's host process for the names its firewall refused since a time, none where the process
+// stays silent.
+func firewallRefused(cmd *cobra.Command, r homes.Record) func(time.Time) []blocked.Name {
+	return func(since time.Time) []blocked.Name {
+		names, _ := hostd.Refused(cmd.Context(), hostd.Locate(r.Name, r.Path).Control(), since)
+		return names
+	}
 }
 
 // parseRepos reads every repository a command line names.
