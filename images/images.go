@@ -38,6 +38,7 @@ var vm = machine{
 	name: "vm",
 	files: []string{
 		"images/vm/build.sh",
+		"images/vm/drivers.sh",
 		"images/vm/fetch.sh",
 		"images/vm/provision.sh",
 		"images/vm/release.sh",
