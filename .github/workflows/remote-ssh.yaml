@@ -107,5 +107,10 @@ jobs:
         run: |
           Get-Content "$env:USERPROFILE\.ssh\config"
           $got = ssh -o BatchMode=yes o3s.cage 'id -un'
-          if ($LASTEXITCODE -ne 0 -or $got -ne 'ubuntu') { throw "ssh o3s.cage = '$got', exit $LASTEXITCODE, want ubuntu" }
+          # show the client's own account of a connection that fails
+          if ($LASTEXITCODE -ne 0 -or $got -ne 'ubuntu') {
+            ssh -vvv -o BatchMode=yes o3s.cage 'id -un'
+            icacls "$env:LOCALAPPDATA\o3s\ssh\o3s.cage\key"
+            throw "ssh o3s.cage = '$got', exit $LASTEXITCODE, want ubuntu"
+          }
           Write-Output "Windows reached the cage's sshd as $got over the entry o3s wrote from WSL"
