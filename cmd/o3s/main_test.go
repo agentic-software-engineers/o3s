@@ -104,8 +104,8 @@ func placeFakeSOPS(work string) error {
 
 // fakeSystemctl stands in for the systemd managers, so a script sees each command o3s gives them and when Sysbox's
 // units last started as $WORK/sysbox-started holds it. Where a script lets o3s run the host process, a start runs
-// the unit's command with the unit's variables, its pid in $WORK/<unit>.pid, a start of a unit that runs keeps it as
-// the manager does, and a stop ends it and returns once it has ended.
+// the unit's command with the unit's variables and without the shell's agent, its pid in $WORK/<unit>.pid, a start of
+// a unit that runs keeps it as the manager does, and a stop ends it and returns once it has ended.
 const fakeSystemctl = `#!/bin/sh
 echo "$*" >> "$WORK/systemctl.log"
 # Name when Sysbox's units last started, as $WORK/sysbox-started holds it
@@ -119,6 +119,8 @@ case "$*" in
     # Keep a unit that runs, as the manager's start does
     [ -f "$WORK/$unit.pid" ] && kill -0 "$(cat "$WORK/$unit.pid")" 2> /dev/null && exit 0
     (
+      # Leave the shell's agent out, as the manager starts a unit without it
+      unset SSH_AUTH_SOCK
       while IFS= read -r line; do
         case "$line" in Environment=*) eval "export ${line#Environment=}" ;; esac
       done < "$units/$unit"
