@@ -8,11 +8,11 @@
 #        carries in beside this script, with no service started. Lays the image's own files
 #        over the system, creates the VM's user the way cloud-init creates it at a first boot,
 #        installs the pinned container engine and Sysbox, the clock daemon and the vsock
-#        tool, leaves snapd and in-place updates out, keeps the stack's images as one archive for a home's first
-#        boot, installs o3s for the VM's user from the release files, enables the image's
-#        units and masks the waits for a network. Then moves the engine's, the runtime's
-#        and the home's data onto the data disk a home's VM attaches, with the stores of
-#        this build emptied.
+#        tool, leaves snapd and in-place updates out, keeps the stack's images as one
+#        archive for a home's first boot, installs o3s for the VM's user from the release
+#        files, enables the image's units and masks the waits for a network. Then moves the
+#        engine's, the runtime's and the home's data onto the data disk a home's VM
+#        attaches, with the stores of this build emptied.
 #
 # SEE ALSO
 #        build.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
