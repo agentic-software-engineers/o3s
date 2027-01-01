@@ -336,7 +336,8 @@ jobs:
           "O3S_UPDATE_FROM=$env:LOCALAPPDATA\o3s\bin\o3s-$env:FROM.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
           "O3S_UPDATE_TO=$env:LOCALAPPDATA\o3s\bin\o3s-$env:TO.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
 
-      # update the filled home, and require the test's own pass in its output, so a run that tests nothing fails
+      # update the filled home, require the test's own pass in its output, so a run that tests nothing fails, and show
+      # what it compared on the run's page
       - name: Update a filled home
         shell: bash
         env:
@@ -348,6 +349,7 @@ jobs:
         run: |
           go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/update.log"
           grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
+          sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
 
       # show the end of a failing test's output on the run's page, as one annotation
       - name: Name the failure

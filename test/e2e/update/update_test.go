@@ -11,11 +11,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
@@ -90,8 +91,9 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	build(t, from)
 	from.must(t, "", "project", "create", fixture.Repo)
 	before := read(t, from, fill+holds)
+	_, allowed := before.settings.Find(fixture.Host)
 	// Stop at a home that lacks a part the update has to keep
-	if !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
+	if !allowed || !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
 		t.Fatalf("Setup: the filled home holds %+v, want each part in place", before)
 	}
 
@@ -116,9 +118,9 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	if after.workspace != before.workspace {
 		t.Errorf("the workspace = %s\nwant it as it was\n%s", after.workspace, before.workspace)
 	}
-	// Require the settings as they were
-	if !reflect.DeepEqual(after.settings, before.settings) {
-		t.Errorf("the settings = %+v\nwant them as they were\n%+v", after.settings, before.settings)
+	// Require what the user set as it was
+	if diff := cmp.Diff(before.settings, after.settings); diff != "" {
+		t.Errorf("the settings changed (-before +after):\n%s", diff)
 	}
 	// Require the same features
 	if !slices.Equal(after.features, before.features) {
@@ -127,6 +129,10 @@ func anUpdateKeeps(t *testing.T, initArgs ...string) {
 	// Require the secret's value on the host
 	if after.secret != before.secret {
 		t.Errorf("the secret's value differs from the one stored before the update")
+	}
+	// Say what the run compared, for a reader of its log
+	if !t.Failed() {
+		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the workspace, and the secret with its marker", from.version, to.version)
 	}
 }
 
@@ -177,8 +183,8 @@ func (b binary) must(t *testing.T, in string, args ...string) string {
 	return out
 }
 
-// state is what a home holds: what its cage prints, the cage's container and the stack it comes from, and its settings,
-// features, workspace and secret on the host.
+// state is what a home holds: what its cage prints, the cage's container and the stack it comes from, and what the
+// user set, the features, the workspace and the secret on the host.
 type state struct {
 	cage, container, stack string
 	settings               config.Config
@@ -204,6 +210,8 @@ func read(t *testing.T, o3s binary, script string) state {
 	if err != nil {
 		t.Fatalf("read the settings = %v", err)
 	}
+	// Keep what the user set, as an update brings what a feature needs to what its store ships
+	settings.Release(feature)
 	s.settings = settings
 	dc, err := devcontainer.Load(r.Path)
 	// Stop when the features stay unread
