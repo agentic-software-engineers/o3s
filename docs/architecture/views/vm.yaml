@@ -20,9 +20,9 @@ place:
 exclude:
   - {from: bridge, to: relay}
   - {from: driver, to: cage}
+  - {from: cagessh, to: cagesshd}
 
 routes:
-  - {from: editor, to: host, via: [[9, 4], [142, 4]], label: [20, 4]}
   - {from: cli, to: host, via: [[9, 47], [148, 47]], label: [80, 47]}
   - {from: engine, to: capture, via: [[45, 38]], label: [75, 38]}
   - {from: capture, to: host, via: [[142, 38]], label: [129, 38]}
