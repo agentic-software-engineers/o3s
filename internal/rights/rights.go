@@ -12,6 +12,7 @@
 package rights
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -112,6 +113,31 @@ func FromHeader(h http.Header, name, link string) Rights {
 		return Rights{Kind: FineGrained, Unknown: true, Link: link}
 	}
 	return Rights{Kind: Classic, Rights: strings.FieldsFunc(strings.Join(values, ","), func(r rune) bool { return r == ',' || r == ' ' })}
+}
+
+// Ask reads a token's rights on the host at the moment given: it asks the endpoint named with the real token as a
+// bearer, then reads the header named in the answer, or names the page that lists the rights where the answer leaves
+// the header out. An endpoint that turns the token away names no rights, so its status comes back instead.
+func Ask(ctx context.Context, c *http.Client, read, header, link, token string, now time.Time) (Rights, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, read, http.NoBody)
+	// Hand back an endpoint that fails to form a request
+	if err != nil {
+		return Rights{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := c.Do(req)
+	// Hand back an endpoint that fails to answer
+	if err != nil {
+		return Rights{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	// Hand back the status of an endpoint that turns the token away
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return Rights{}, fmt.Errorf("%s answered %s", read, resp.Status)
+	}
+	r := FromHeader(resp.Header, header, link)
+	r.Read = now
+	return r, nil
 }
 
 // levels ranks the levels a permission takes, each reaching what the ones before it reach.
