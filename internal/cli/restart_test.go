@@ -65,7 +65,7 @@ func aRestart(t *testing.T, d restartable, in io.Reader, w vm.Waiting, swap, res
 }
 
 // urgentImage is a staged image that brings an urgent fix.
-var urgentImage = vm.Waiting{Staged: true, Urgent: fixture.Reason}
+var urgentImage = vm.Waiting{Since: fixture.Now, Urgent: fixture.Reason}
 
 // A stopped VM hears that its next start takes the urgent image, and nothing restarts.
 func TestAStoppedVMLeavesTheUrgentImageToItsNextStart(t *testing.T) {
@@ -120,7 +120,7 @@ func TestARestartLeavesAVMWhoseCageStaysUnknown(t *testing.T) {
 
 // --restart restarts the VM onto any image it holds staged, urgent or not, as the user asked for it.
 func TestARestartTakesAnyStagedImage(t *testing.T) {
-	steps, _, err := aRestart(t, restartable{status: string(vmstate.Running)}, strings.NewReader(""), vm.Waiting{Staged: true}, false, true)
+	steps, _, err := aRestart(t, restartable{status: string(vmstate.Running)}, strings.NewReader(""), vm.Waiting{Since: fixture.Now}, false, true)
 
 	// Require the stop and the start
 	if err != nil || strings.Join(steps, " ") != "stop start" {
@@ -140,7 +140,7 @@ func TestARestartWithoutAStagedImageSaysWhy(t *testing.T) {
 
 // An image the update staged without an urgent fix waits for the VM's next start, and nothing restarts.
 func TestAStagedImageWithoutAFixWaitsForTheNextStart(t *testing.T) {
-	steps, out, err := aRestart(t, restartable{status: string(vmstate.Running)}, strings.NewReader(""), vm.Waiting{Staged: true}, true, false)
+	steps, out, err := aRestart(t, restartable{status: string(vmstate.Running)}, strings.NewReader(""), vm.Waiting{Since: fixture.Now}, true, false)
 
 	// Require no step and the next start named
 	if err != nil || len(steps) > 0 || !strings.Contains(out, "boots its new image at its next start") {
@@ -155,19 +155,19 @@ type waitsWith struct {
 	err error
 }
 
-// Waiting hands back what the VM holds staged, and the failure.
-func (d waitsWith) Waiting(context.Context, string) (vm.Waiting, error) { return d.w, d.err }
+// CheckUrgent hands back what the VM holds staged, and the failure.
+func (d waitsWith) CheckUrgent(context.Context, string) (vm.Waiting, error) { return d.w, d.err }
 
 // An urgent mark that fails to verify counts as none, with a warning, so nobody is asked to stop the cage's work for it.
 func TestAMarkThatFailsToVerifyAsksForNoRestart(t *testing.T) {
 	var errOut strings.Builder
-	d := waitsWith{w: vm.Waiting{Staged: true}, err: fmt.Errorf("%w: %s", vm.ErrUnattested, fixture.Reason)}
+	d := waitsWith{w: vm.Waiting{Since: fixture.Now}, err: fmt.Errorf("%w: %s", vm.ErrUnattested, fixture.Reason)}
 	m := machine{d: d, r: homes.VMHome(homes.Default, "test"), name: fixture.VMName}
 
 	got := waitingImage(t.Context(), &errOut, m, targets{image: true})
 
 	// Require the staged image without a fix, and the warning
-	if got != (vm.Waiting{Staged: true}) || !strings.Contains(errOut.String(), "not urgent") {
+	if got != (vm.Waiting{Since: fixture.Now}) || !strings.Contains(errOut.String(), "not urgent") {
 		t.Errorf("waitingImage() = %+v, warned %q, want the staged image alone and a warning", got, errOut.String())
 	}
 }

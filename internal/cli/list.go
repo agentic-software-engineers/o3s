@@ -9,6 +9,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/status"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // newList builds the command that lists every home this machine keeps, with where it runs, where it stands, and whether
@@ -46,22 +48,26 @@ func newList() *cobra.Command {
 	}
 }
 
-// image names the image the machine's VM boots at its next start: its current one, or a new one staged on the day it
-// names.
+// image names the image the machine's VM boots at its next start: its current one, or a new one by the day it was
+// staged, urgent where it brings an urgent fix.
 func (m machine) image(ctx context.Context) string {
-	at, err := m.d.Staged(ctx, m.name)
+	w, err := m.d.Waiting(ctx, m.name)
 	// Name an image the driver leaves unknown, or a VM yet to be made, as unknown
 	if err != nil {
 		return string(unknown)
 	}
 	// Name a VM that boots the image it has
-	if at.IsZero() {
+	if w.Since.IsZero() {
 		return "current"
 	}
-	return newSince(at)
+	// Name an urgent fix that waits
+	if w.Urgent != "" {
+		return string(status.Urgent) + since(w)
+	}
+	return "new" + since(w)
 }
 
-// newSince names a new image staged for a VM's next start by the day on the user's calendar it was staged.
-func newSince(at time.Time) string {
-	return "new since " + at.Local().Format(time.DateOnly)
+// since names the day on the user's calendar the image that waits for a VM's next start was staged.
+func since(w vm.Waiting) string {
+	return " since " + w.Since.Local().Format(time.DateOnly)
 }

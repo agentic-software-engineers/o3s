@@ -223,11 +223,84 @@ func TestUrgentCountsAnImageBelowTheMarkedRevision(t *testing.T) {
 
 // A VM that boots an earlier revision than the marked one hears what the fix mends while the current image waits staged,
 // asked again at every update until it boots it, and hears the fix unapplied where the image failed to come up on it
-// before. A VM with the image still to stage, one on the current image, and one whose mark fails to verify hear of no
-// fix, the last with the failure, and a staged image waits whether it brings one or not.
-func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
+// before. A VM with the image still to stage, one on the current image, and one whose mark its signer never attested
+// hear of no fix, the last with the failure. The record says what the check found, and stays as it is where the check
+// fails or another image is staged.
+func TestCheckUrgentRecordsTheFixWhileTheVMBootsBelowIt(t *testing.T) {
+	current := aMarkedRelease(t)
+	below := Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}
+	between := Base{Sum: fixture.NewerImageSum, Version: fixture.Version, Revision: 2}
+	staged := func(image, staged Base, urgent string) Machine {
+		return Machine{Image: image, Staged: staged, StagedAt: fixture.Now, Urgent: urgent}
+	}
+	none, fix := Waiting{Since: fixture.Now}, Waiting{Since: fixture.Now, Urgent: fixture.Reason}
+	cases := []struct {
+		name     string
+		machine  Machine
+		verify   error
+		want     Waiting
+		recorded string
+		wantErr  error
+	}{
+		{"below the mark, the current image staged", staged(below, current, ""), nil, fix, fixture.Reason, nil},
+		{"below the mark, the current image rejected", Machine{Image: below, Rejected: current}, nil, Waiting{Urgent: fixture.Reason}, "", ErrRejected},
+		{"below the mark, the current image still to stage", Machine{Image: below}, nil, Waiting{}, "", nil},
+		{"below the mark, an earlier image with the fix staged", staged(below, between, fixture.Reason), nil, fix, fixture.Reason, nil},
+		{"below the mark, the mark unsigned or signed by another", staged(below, current, fixture.Reason), attest.ErrUnverified, none, "", ErrUnattested},
+		{"below the mark, the mark's attestation unchecked", staged(below, current, ""), attest.ErrUnchecked, none, "", attest.ErrUnchecked},
+		{"below the mark, a recorded fix unchecked", staged(below, current, fixture.Reason), attest.ErrUnchecked, fix, fixture.Reason, attest.ErrUnchecked},
+		{"on the current image, an earlier one staged", staged(current, below, fixture.Reason), nil, none, "", nil},
+		{"on the current image", Machine{Image: current}, nil, Waiting{}, "", nil},
+	}
+	// Ask about each VM
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			aCheckedVM(t, c.machine)
+			var asked attest.Signer
+			verifyImage = func(_ context.Context, _ string, s attest.Signer) error {
+				asked = s
+				return c.verify
+			}
+
+			got, err := checkUrgent(t.Context(), fixture.VMName, testRoot)
+
+			// Require the fix named where the VM boots below it, unapplied where it turned the image away
+			if !errors.Is(err, c.wantErr) || got != c.want {
+				t.Errorf("checkUrgent() = %+v, %v, want %+v, %v", got, err, c.want, c.wantErr)
+			}
+			// Require the record to say so to a read that asks no registry
+			if kept, err := waiting(fixture.VMName, testRoot); err != nil || kept.Urgent != c.recorded {
+				t.Errorf("waiting() = %+v, %v, want the fix %q", kept, err, c.recorded)
+			}
+			// Require the mark held to the workflow that marks by hand on main
+			if asked != (attest.Signer{}) && asked != urgencySigner {
+				t.Errorf("checkUrgent() asked %s, want %s", asked, urgencySigner)
+			}
+		})
+	}
+}
+
+// A VM that has another image staged by the time the check ends keeps its record, as the answer is of the earlier one.
+func TestCheckUrgentLeavesAnImageStagedMeanwhile(t *testing.T) {
+	current := aMarkedRelease(t)
+	below := Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}
+	dir := aCheckedVM(t, Machine{Image: below, Staged: current, StagedAt: fixture.Now})
+	other := Machine{Name: fixture.VMName, Image: below, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: fixture.InAnHour}
+	verifyImage = func(context.Context, string, attest.Signer) error { return writeMachine(dir, other) }
+
+	got, err := checkUrgent(t.Context(), fixture.VMName, testRoot)
+
+	// Require the other image without a fix
+	if want := (Waiting{Since: fixture.InAnHour}); err != nil || got != want {
+		t.Errorf("checkUrgent() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+// aMarkedRelease publishes the running release's third image revision and a mark that names an urgent fix since its
+// second, and hands back the current image.
+func aMarkedRelease(t *testing.T) Base {
+	t.Helper()
 	r := aRelease(t)
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	file := "o3s-vm-" + runtime.GOARCH + ".raw.zst"
 	// Stop when the current revision fails to publish
 	if err := r.PushVMImage("o3s-vm", fixture.Version+"-"+runtime.GOARCH, fixture.Version, "3", file, []byte(fixture.PackedImage)); err != nil {
@@ -239,57 +312,27 @@ func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 		t.Fatalf("Setup: PushVMUrgency() = %v", err)
 	}
 	sum := sha256.Sum256([]byte(fixture.PackedImage))
-	current := Base{Sum: hex.EncodeToString(sum[:]), Version: fixture.Version, Revision: 3}
-	below := Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}
-	cases := []struct {
-		name    string
-		machine Machine
-		verify  error
-		want    Waiting
-		wantErr error
-	}{
-		{"below the mark, the current image staged", Machine{Image: below, Staged: current}, nil, Waiting{Staged: true, Urgent: fixture.Reason}, nil},
-		{"below the mark, the current image rejected", Machine{Image: below, Rejected: current}, nil, Waiting{Urgent: fixture.Reason}, ErrRejected},
-		{"below the mark, the current image still to stage", Machine{Image: below}, nil, Waiting{}, nil},
-		{"below the mark, the mark unsigned or signed by another", Machine{Image: below, Staged: current}, attest.ErrUnverified, Waiting{Staged: true}, ErrUnattested},
-		{"below the mark, the mark's attestation unchecked", Machine{Image: below, Staged: current}, attest.ErrUnchecked, Waiting{Staged: true}, attest.ErrUnchecked},
-		{"on the current image, an earlier one staged", Machine{Image: current, Staged: below}, nil, Waiting{Staged: true}, nil},
-		{"on the current image", Machine{Image: current}, nil, Waiting{}, nil},
+	return Base{Sum: hex.EncodeToString(sum[:]), Version: fixture.Version, Revision: 3}
+}
+
+// aCheckedVM keeps a machine in the folder of a VM of its own, with the staged disk its record names, and hands back the
+// folder.
+func aCheckedVM(t *testing.T, m Machine) string {
+	t.Helper()
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	dir := vmDir(fixture.VMName)
+	// Stop when the VM's folder fails to make
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatalf("Setup: %v", err)
 	}
-	// Ask about each VM
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			dir := vmDir(fixture.VMName)
-			// Stop when the VM's folder fails to make
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				t.Fatalf("Setup: %v", err)
-			}
-			c.machine.Name = fixture.VMName
-			keepMachine(t, dir, c.machine)
-			// Stage the disk where the case has one staged
-			if c.machine.Staged != (Base{}) {
-				// Stop when the staged disk fails to write
-				if err := os.WriteFile(rootsIn(dir, testRoot).staged, nil, 0o600); err != nil {
-					t.Fatalf("Setup: %v", err)
-				}
-			}
-
-			var asked attest.Signer
-			verifyImage = func(_ context.Context, _ string, s attest.Signer) error {
-				asked = s
-				return c.verify
-			}
-
-			got, err := waiting(t.Context(), fixture.VMName, testRoot)
-
-			// Require the fix named where the VM boots below it, unapplied where it turned the image away
-			if !errors.Is(err, c.wantErr) || got != c.want {
-				t.Errorf("waiting() = %+v, %v, want %+v, %v", got, err, c.want, c.wantErr)
-			}
-			// Require the mark held to the workflow that marks by hand on main
-			if asked != (attest.Signer{}) && asked != urgencySigner {
-				t.Errorf("waiting() asked %s, want %s", asked, urgencySigner)
-			}
-		})
+	m.Name = fixture.VMName
+	keepMachine(t, dir, m)
+	// Stage the disk where the machine has one staged
+	if m.Staged != (Base{}) {
+		// Stop when the staged disk fails to write
+		if err := os.WriteFile(rootsIn(dir, testRoot).staged, nil, 0o600); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
 	}
+	return dir
 }

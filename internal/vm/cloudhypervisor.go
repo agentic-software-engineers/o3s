@@ -124,14 +124,14 @@ func (CloudHypervisor) NewImage(ctx context.Context, name string) (bool, error) 
 	return newImage(ctx, name, diskFile)
 }
 
-// Waiting reads what the VM holds staged for its next start, and the urgent fix it brings.
-func (CloudHypervisor) Waiting(ctx context.Context, name string) (Waiting, error) {
-	return waiting(ctx, name, diskFile)
+// Waiting reads what the VM's record says of the image it takes at its next start.
+func (CloudHypervisor) Waiting(_ context.Context, name string) (Waiting, error) {
+	return waiting(name, diskFile)
 }
 
-// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
-func (CloudHypervisor) Staged(_ context.Context, name string) (time.Time, error) {
-	return staged(name, diskFile)
+// CheckUrgent asks the registry what urgent fix the VM's staged image brings, and records it.
+func (CloudHypervisor) CheckUrgent(ctx context.Context, name string) (Waiting, error) {
+	return checkUrgent(ctx, name, diskFile)
 }
 
 // Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its

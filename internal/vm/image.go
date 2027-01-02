@@ -75,15 +75,25 @@ func newImage(ctx context.Context, name, file string) (bool, error) {
 	return wants(m, s.base)
 }
 
-// staged reads when the root disk a VM takes at its next start was staged, the zero time where none waits.
-func staged(name, file string) (time.Time, error) {
+// waiting reads what a VM's record says of the root disk it takes at its next start.
+func waiting(name, file string) (Waiting, error) {
 	dir := vmDir(name)
 	m, err := machineOf(dir, rootsIn(dir, file))
 	// Turn away a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
-		return time.Time{}, fmt.Errorf("%w: %s", ErrAbsent, name)
+		return Waiting{}, fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
-	return m.StagedAt, err
+	return m.waiting(), err
+}
+
+// waiting is what the record says of the root disk the VM takes at its next start.
+func (m Machine) waiting() Waiting {
+	return Waiting{Since: m.StagedAt, Urgent: m.Urgent}
+}
+
+// unstage forgets the staged image with everything the record says of it.
+func (m *Machine) unstage() {
+	m.Staged, m.StagedAt, m.Urgent = Base{}, time.Time{}, ""
 }
 
 // machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.
@@ -91,7 +101,7 @@ func machineOf(dir string, r roots) (Machine, error) {
 	m, err := readMachine(dir)
 	// Read a staged image whose disk is gone as unstaged
 	if err == nil && !exists(r.staged) {
-		m.Staged, m.StagedAt = Base{}, time.Time{}
+		m.unstage()
 	}
 	return m, err
 }
@@ -137,6 +147,7 @@ func stageRoot(dir string, r roots, data string, b Base, write func(path string,
 	if err := write(r.staged, m.Disk); err != nil {
 		return false, err
 	}
+	m.unstage()
 	m.Staged, m.StagedAt = b, time.Now().UTC()
 	return true, writeMachine(dir, m)
 }
@@ -192,7 +203,8 @@ func swap(dir string, r roots) error {
 	if err := os.Rename(r.staged, r.boot); err != nil {
 		return err
 	}
-	m.Fallback, m.Image, m.Staged, m.StagedAt = recorded(m.Image), m.Staged, Base{}, time.Time{}
+	m.Fallback, m.Image = recorded(m.Image), m.Staged
+	m.unstage()
 	return writeMachine(dir, m)
 }
 
@@ -252,7 +264,8 @@ func settle(dir string, r roots) error {
 		return os.Remove(r.fallback)
 	// Record a swap cut off once the staged disk moved
 	case fallback && !staged && m.Staged.Sum != "":
-		m.Fallback, m.Image, m.Staged, m.StagedAt = recorded(m.Image), m.Staged, Base{}, time.Time{}
+		m.Fallback, m.Image = recorded(m.Image), m.Staged
+		m.unstage()
 	// Drop a fallback whose record is gone, a keep cut off once recorded
 	case fallback && m.Fallback.Sum == "":
 		return os.Remove(r.fallback)

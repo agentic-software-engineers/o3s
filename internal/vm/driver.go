@@ -47,15 +47,15 @@ type Driver interface {
 	// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged,
 	// and hands back ErrRejected for an image that failed to come up on the VM before.
 	NewImage(ctx context.Context, name string) (bool, error)
-	// Waiting reads what the VM holds staged for its next start: whether a new image waits, and what urgent fix of the
-	// running release's current image it brings. It names the fix with ErrRejected where that image failed to come up on
-	// the VM before.
-	Waiting(ctx context.Context, name string) (Waiting, error)
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
-	// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
-	Staged(ctx context.Context, name string) (time.Time, error)
+	// Waiting reads what the VM's record says of the image it takes at its next start, without asking the registry.
+	Waiting(ctx context.Context, name string) (Waiting, error)
+	// CheckUrgent asks the registry what urgent fix of the running release's current image the staged one brings, records
+	// the answer for Waiting and hands it back. A failure hands back what the record says beside it, and the fix of an
+	// image that failed to come up on the VM before comes with ErrRejected.
+	CheckUrgent(ctx context.Context, name string) (Waiting, error)
 	// Exec runs a command in the VM with the given streams, and hands back the command's failure.
 	Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error
 	// Stop asks the VM to power off, waits for it, and ends it where it keeps running.
@@ -72,12 +72,11 @@ func Check(d Driver) error {
 	return need.Missing(d.Needs())
 }
 
-// Waiting is what a VM holds staged for its next start.
+// Waiting is the image a VM takes at its next start.
 type Waiting struct {
-	// Staged marks a new image that waits for the VM's next start.
-	Staged bool
-	// Urgent names what an urgent fix of the running release's current image mends, where the VM boots an image below
-	// the first revision that carries it and has that image staged, and is empty otherwise.
+	// Since is when the image was staged, the zero time where none waits.
+	Since time.Time
+	// Urgent is what an urgent fix the image brings mends, as the last check found it, and empty where it found none.
 	Urgent string
 }
 
@@ -97,6 +96,9 @@ type Machine struct {
 	Staged Base `json:",omitzero"`
 	// StagedAt is when the staged root disk was made, the zero time where none waits.
 	StagedAt time.Time `json:",omitzero"`
+	// Urgent is what an urgent fix the staged image brings mends, as the last check found it, and empty where it found
+	// none.
+	Urgent string `json:",omitzero"`
 	// Fallback is the base image of the root disk a trial of a new image keeps to fall back on.
 	Fallback Base `json:",omitzero"`
 	// Rejected is the last base image that failed to come up on the VM, which the VM takes no more.

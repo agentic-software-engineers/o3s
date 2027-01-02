@@ -432,22 +432,28 @@ func bootsHomes() bool {
 }
 
 // vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it
-// and, where a new image waits for the VM's next start, the fact that names the day it was staged.
+// and, where a new image waits for the VM's next start, the fact that names the day it was staged and the urgent fix it
+// brings.
 func vmFacts(ctx context.Context, r homes.Record) (vmstate.State, []menu.Fact) {
 	state := vmstate.Absent
-	var waits time.Time
+	var waits vm.Waiting
 	// Read the VM's state and its waiting image where its driver answers
 	if m, err := managed(r); err == nil {
 		// Take the state the driver names
 		if s, err := m.state(ctx); err == nil {
 			state = s
 		}
-		waits, _ = m.d.Staged(ctx, m.name)
+		waits, _ = m.d.Waiting(ctx, m.name)
 	}
 	facts := []menu.Fact{{Label: "VM", State: state.Word()}}
 	// Name the new image that waits for the VM's next start
-	if !waits.IsZero() {
-		facts = append(facts, menu.Fact{Label: "VM image", Value: newSince(waits), State: status.Waiting})
+	if !waits.Since.IsZero() {
+		image := menu.Fact{Label: "VM image", Value: "new" + since(waits), State: status.Waiting}
+		// Name the urgent fix the image brings
+		if waits.Urgent != "" {
+			image.Value, image.State = image.Value+", fixes "+waits.Urgent, status.Urgent
+		}
+		facts = append(facts, image)
 	}
 	return state, facts
 }

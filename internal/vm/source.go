@@ -96,15 +96,16 @@ func currentImage(ctx context.Context) (source, error) {
 	}}, nil
 }
 
-// waiting reads what a VM, whose root disk is the file named, holds staged for its next start: whether a new image
-// waits, and what urgent fix of the running release's current image it brings, where the VM boots an image below the
-// first revision that carries the fix and has the current image staged, and the mark's attestation verifies. It names
-// the fix with ErrRejected where the current image failed to come up on the VM before, and names none for an image
-// still to stage, one the environment names, a build outside every release, or a mark that fails to verify, the last
-// with the failure.
-func waiting(ctx context.Context, name, file string) (Waiting, error) {
+// checkUrgent asks the registry what urgent fix of the running release's current image a VM, whose root disk is the file
+// named, has staged for its next start, and records the answer beside the staged image. The image brings a fix where the
+// VM boots one below the first revision that carries it, has the current image staged, and the mark's attestation
+// verifies. A VM that lacks no fix, and a mark its signer never attested, record none, the last with ErrUnattested. The
+// record stays as it is, and is handed back, where the check fails or the staged image is another than the current one.
+// A fix whose image failed to come up on the VM before is named with ErrRejected.
+func checkUrgent(ctx context.Context, name, file string) (Waiting, error) {
 	dir := vmDir(name)
-	m, err := machineOf(dir, rootsIn(dir, file))
+	r := rootsIn(dir, file)
+	m, err := machineOf(dir, r)
 	// Turn away a VM yet to be created
 	if errors.Is(err, fs.ErrNotExist) {
 		return Waiting{}, fmt.Errorf("%w: %s", ErrAbsent, name)
@@ -113,7 +114,7 @@ func waiting(ctx context.Context, name, file string) (Waiting, error) {
 	if err != nil {
 		return Waiting{}, err
 	}
-	w := Waiting{Staged: m.Staged.Sum != ""}
+	w := m.waiting()
 	s, err := currentImage(ctx)
 	// Hand back an image out of reach, and leave an image outside the registry's revisions unmarked
 	if err != nil || s.base.Version == "" || s.base.Revision == 0 {
@@ -124,23 +125,45 @@ func waiting(ctx context.Context, name, file string) (Waiting, error) {
 	if err != nil {
 		return w, err
 	}
-	// Name no fix for a VM that boots an image with it, or one that lacks it and has the current image still to stage
-	if !urgent(m.Image, s.base, u) || m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum {
+	// Record no fix for a VM that boots an image with it
+	if !urgent(m.Image, s.base, u) {
+		return recordUrgent(dir, r, m, "")
+	}
+	// Leave the record of a VM that has the current image still to stage
+	if m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum {
 		return w, nil
 	}
-	err = verifyImage(ctx, u.Digest, urgencySigner)
-	// Name no fix for a mark its signer never attested, or one whose attestation stays unchecked
+	attested := verifyImage(ctx, u.Digest, urgencySigner)
+	// Record no fix for a mark its signer never attested, and leave the record where the attestation stays unchecked
 	switch {
-	case errors.Is(err, attest.ErrUnverified):
-		return w, fmt.Errorf("%w: %w", ErrUnattested, err)
-	case err != nil:
-		return w, fmt.Errorf("the urgent mark %s: %w", imageRepo, err)
+	case errors.Is(attested, attest.ErrUnverified):
+		w, err = recordUrgent(dir, r, m, "")
+		return w, errors.Join(fmt.Errorf("%w: %w", ErrUnattested, attested), err)
+	case attested != nil:
+		return w, fmt.Errorf("the urgent mark %s: %w", imageRepo, attested)
 	}
 	// Name the fix the VM stays without, where the current image failed to come up on it before
 	if m.Staged.Sum != s.base.Sum {
-		return Waiting{Staged: w.Staged, Urgent: u.Reason}, ErrRejected
+		return Waiting{Since: w.Since, Urgent: u.Reason}, ErrRejected
 	}
-	return Waiting{Staged: true, Urgent: u.Reason}, nil
+	return recordUrgent(dir, r, m, u.Reason)
+}
+
+// recordUrgent records what an urgent fix the staged image of a machine, as the check read it, brings mends, and hands
+// back what the record then says. A VM that took or staged another image since the check began keeps its record.
+func recordUrgent(dir string, r roots, checked Machine, reason string) (Waiting, error) {
+	m, err := machineOf(dir, r)
+	// Hand back a machine that fails to read, and leave a record that says so already or is of another image
+	if err != nil || m.Staged != checked.Staged || m.Urgent == reason || m.Staged == (Base{}) {
+		return m.waiting(), err
+	}
+	before := m.waiting()
+	m.Urgent = reason
+	// Hand back a machine that fails to keep
+	if err := writeMachine(dir, m); err != nil {
+		return before, err
+	}
+	return m.waiting(), nil
 }
 
 // urgent reports whether a VM that boots an image lacks an urgent fix the current image carries: the release marks a

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,17 @@ func TestEveryStateHasASymbol(t *testing.T) {
 		// Report a state without a symbol
 		if looks[w].symbol == "" {
 			t.Errorf("state %q has no symbol", w)
+		}
+	}
+}
+
+// Every state with a symbol is among the listed states, so each rule over the list holds for it.
+func TestEveryStateWithASymbolIsListed(t *testing.T) {
+	// Check every state the screen draws
+	for w := range looks {
+		// Report a state missing from the list
+		if !slices.Contains(status.All, w) {
+			t.Errorf("status.All lacks %q, want every state the screen draws", w)
 		}
 	}
 }

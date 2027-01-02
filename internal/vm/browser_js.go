@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
@@ -48,8 +47,8 @@ func (Browser) NewImage(context.Context, string) (bool, error) { return false, E
 // Waiting leaves the VM's image to a machine.
 func (Browser) Waiting(context.Context, string) (Waiting, error) { return Waiting{}, ErrBrowser }
 
-// Staged leaves the VM's image to a machine.
-func (Browser) Staged(context.Context, string) (time.Time, error) { return time.Time{}, ErrBrowser }
+// CheckUrgent leaves the VM's image to a machine.
+func (Browser) CheckUrgent(context.Context, string) (Waiting, error) { return Waiting{}, ErrBrowser }
 
 // Stage leaves the VM's image to a machine.
 func (Browser) Stage(context.Context, string) (bool, error) { return false, ErrBrowser }

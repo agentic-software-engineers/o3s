@@ -40,15 +40,16 @@ func theGating(t *testing.T, file string) map[string]gating {
 	return doc.Jobs
 }
 
-// A release turns stable once the whole smoke test succeeds: the promotion needs it and keeps GitHub's own rule that
-// everything it needs succeeds, which a status function in its condition replaces.
-func TestThePromotionNeedsTheSmoke(t *testing.T) {
+// A release turns stable once its image's tag stands and the whole smoke test succeeds: the promotion needs both and
+// keeps GitHub's own rule that everything it needs succeeds, which a status function in its condition replaces.
+func TestThePromotionNeedsTheImageTagAndTheSmoke(t *testing.T) {
 	jobs := theGating(t, "publish.yaml")
 	promote := jobs["promote"]
+	needs, _ := promote.Needs.([]any)
 
-	// Require the promotion to need the job that runs the smoke test
-	if promote.Needs != "smoke" || !strings.HasSuffix(jobs["smoke"].Uses, "/smoke.yaml") {
-		t.Errorf("promote needs %v, smoke uses %q, want the smoke test", promote.Needs, jobs["smoke"].Uses)
+	// Require the promotion to need the image's tag and the job that runs the smoke test
+	if !slices.Contains(needs, any("current")) || !slices.Contains(needs, any("smoke")) || !strings.HasSuffix(jobs["smoke"].Uses, "/smoke.yaml") {
+		t.Errorf("promote needs %v, smoke uses %q, want the image's tag and the smoke test", promote.Needs, jobs["smoke"].Uses)
 	}
 	// Require the condition to read the tag alone
 	if promote.If != "${{ !contains(github.ref_name, '-rc.') }}" {
@@ -56,15 +57,20 @@ func TestThePromotionNeedsTheSmoke(t *testing.T) {
 	}
 }
 
-// A release's VM image turns current, the image o3s update offers homes, once the whole smoke test succeeds: the job
-// that moves its tag needs the smoke and runs without a condition of its own.
-func TestTheImageTurnsCurrentOnceTheSmokePasses(t *testing.T) {
+// A release's VM image turns current, the image o3s update looks up, before the smoke test, so the smoke updates a home
+// the way a user does and the promotion offers a release whose image is in place: the job that moves the tag follows the
+// release alone, and the smoke needs it.
+func TestTheSmokeFollowsTheImageTurningCurrent(t *testing.T) {
 	jobs := theGating(t, "publish.yaml")
-	current := jobs["current"]
+	current, smoke := jobs["current"], jobs["smoke"]
 
-	// Require the move of the image's tag to need the smoke test alone, with GitHub's own rule that it succeeds
-	if current.Needs != "smoke" || current.If != "" {
-		t.Errorf("current needs %v and runs if %q, want the smoke test and no condition", current.Needs, current.If)
+	// Require the move of the image's tag to follow the published release alone, with GitHub's own rule that it succeeds
+	if current.Needs != "release" || current.If != "" {
+		t.Errorf("current needs %v and runs if %q, want the release and no condition", current.Needs, current.If)
+	}
+	// Require the smoke to wait for the tag, with the same rule
+	if smoke.Needs != "current" || smoke.If != "" {
+		t.Errorf("smoke needs %v and runs if %q, want the image's tag and no condition", smoke.Needs, smoke.If)
 	}
 }
 
@@ -77,6 +83,31 @@ func TestAFailedImageTagOpensAnIssue(t *testing.T) {
 	// Require the report to wait for the move of the image's tag and to run where it fails
 	if !slices.Contains(needs, any("current")) || !strings.Contains(report.If, "needs.current.result == 'failure'") {
 		t.Errorf("report needs %v and runs if %q, want the image's tag among its needs and its failure in its condition", report.Needs, report.If)
+	}
+}
+
+// The issue of a release that stops names the step that stopped it, and that a failed tag or smoke test leaves the
+// release a pre-release.
+func TestTheReportNamesTheStepThatStoppedTheRelease(t *testing.T) {
+	const held = "so the release stays a pre-release"
+	for name, tt := range map[string]struct {
+		current, smoke, step string
+		held                 bool
+	}{
+		"image's tag": {"failure", "skipped", "the move of its VM image's tag", true},
+		"smoke test":  {"success", "failure", "its smoke test", true},
+		"promotion":   {"success", "success", "its promotion to the latest release", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := aScript(t, ".github/workflows/publish.yaml", nil, func(job string, s step) bool { return job == "report" && s.ID == "failure" })
+
+			printed, output, passed := s.start(t, map[string]string{"CURRENT": tt.current, "RUN": "https://example.com/run/1", "SMOKE": tt.smoke, "TAG": "v1.2.3"})
+
+			// Require the step in the title, and the hold where the release stays a pre-release
+			if !passed || !strings.Contains(output, "title=Release v1.2.3 fails "+tt.step+"\n") || strings.Contains(output, held) != tt.held {
+				t.Errorf("failure = %t\n%s%s, want %q and held %t", passed, output, printed, tt.step, tt.held)
+			}
+		})
 	}
 }
 
