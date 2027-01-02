@@ -151,13 +151,8 @@ func Ask(ctx context.Context, c *http.Client, read, header, link, token string, 
 var levels = []string{"read", "write", "admin"}
 
 // Beyond names the rights held that none of the needed ones covers: a right none of them names, or a permission at a
-// higher level than the one they name. Where the features need none, it names nothing, as they declare nothing to hold
-// the token to.
+// higher level than the one they name. Where the features need none, it names every right held.
 func Beyond(held, need []string) []string {
-	// Hold the token to nothing where the features declare no need
-	if len(need) == 0 {
-		return nil
-	}
 	var out []string
 	// Name every right that no needed one covers
 	for _, h := range held {

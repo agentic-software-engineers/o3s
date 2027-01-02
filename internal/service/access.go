@@ -89,13 +89,21 @@ func (s *Snapshot) injected(p config.Phase, h config.Host, now time.Time) []stri
 // features declare they need, and a secret neither read reached yet stands alone.
 func (s *Snapshot) secretRights(name string, seen []tokenscopes.Seen, read map[string]rights.Rights) []access.Secret {
 	need, endpoint, declared := s.needed(name)
+	// beyond names the rights held beyond the declared need, and none where no feature declares one to measure against
+	beyond := func(held []string) []string {
+		// Measure nothing where no feature declares a need
+		if !declared {
+			return nil
+		}
+		return rights.Beyond(held, need)
+	}
 	var out []access.Secret
 	var latest time.Time
 	// Take the scopes every host named for the secret, each a classic token's
 	for _, e := range seen {
 		// Take an entry of the secret
 		if e.Name == name {
-			out = append(out, access.Secret{Name: name, Kind: access.Classic, Host: e.Host, Scopes: e.Scopes(), Since: e.Since, More: rights.Beyond(e.Scopes(), need), Declared: declared})
+			out = append(out, access.Secret{Name: name, Kind: access.Classic, Host: e.Host, Scopes: e.Scopes(), Since: e.Since, More: beyond(e.Scopes()), Declared: declared})
 			// Keep the latest moment a host named scopes
 			if e.Since.After(latest) {
 				latest = e.Since
@@ -109,7 +117,7 @@ func (s *Snapshot) secretRights(name string, seen []tokenscopes.Seen, read map[s
 		if r.Unknown {
 			return []access.Secret{{Name: name, Kind: string(r.Kind), Link: r.Link, Declared: declared}}
 		}
-		return []access.Secret{{Name: name, Kind: string(r.Kind), Host: endpoint, Scopes: r.Rights, Since: r.Read, More: rights.Beyond(r.Rights, need), Declared: declared}}
+		return []access.Secret{{Name: name, Kind: string(r.Kind), Host: endpoint, Scopes: r.Rights, Since: r.Read, More: beyond(r.Rights), Declared: declared}}
 	}
 	// List the secret alone where neither read reached it yet
 	if len(out) == 0 {
