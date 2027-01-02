@@ -3,15 +3,15 @@
 home
 
 What now?   Home    Hosts    Secrets    Tools    Projects
-The home at a glance, and what waits for you.
+The home at a glance, what waits for you, and what the cage can do.
 
 ❯ Update   cli 1.0.0 -> 2.0.0
-
-
-
-
-
-
+ACCESS
+  held by the machine home
+KEYS
+  deploy        logs in nowhere   signs git       closed
+  example-age   logs in nowhere   signs nothing   closed
+  work          remote.example    signs git       git until 16:04
 
 
 

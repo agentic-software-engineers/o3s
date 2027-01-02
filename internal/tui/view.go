@@ -169,7 +169,7 @@ func (v view) Update(msg tea.Msg) (field, result, tea.Cmd) {
 		}
 		// Take the highlighted row
 		if o, ok := l.highlighted(); ok {
-			return v.answer(o.Value)
+			return v.take(o)
 		}
 	default:
 		l.move(k.String(), "", false)
@@ -194,7 +194,35 @@ func (v view) click(c clickMsg) (field, result, tea.Cmd) {
 		return v, result{}, nil
 	}
 	o, _ := l.highlighted()
-	return v.answer(o.Value)
+	return v.take(o)
+}
+
+// take follows a pick of a row: a row that opens a place moves the view there, and any other answers the view.
+func (v view) take(o menu.Option) (field, result, tea.Cmd) {
+	// Answer with a row that opens no place
+	if o.Opens.Tab == "" {
+		return v.answer(o.Value)
+	}
+	return v.open(o.Opens), result{}, nil
+}
+
+// open moves the view to a place: the tab it names, its search cleared, with the cursor on the row it names where the
+// tab holds that row.
+func (v view) open(p menu.Place) view {
+	i := slices.IndexFunc(v.q.Tabs, func(t menu.Tab) bool { return t.Name == p.Tab })
+	// Stay where the view lacks the tab
+	if i < 0 {
+		return v
+	}
+	v.lists = slices.Clone(v.lists)
+	v.tab, v.searching = i, false
+	l := &v.lists[i]
+	l.filter = ""
+	// Rest the cursor on the row the place names
+	if at := slices.IndexFunc(l.shown(), func(o menu.Option) bool { return o.Value == p.Row }); at >= 0 {
+		l.cursor = at
+	}
+	return v
 }
 
 // movable reports whether the user may pick the row under the cursor up: on a tab that lets rows move, with another

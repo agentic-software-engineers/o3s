@@ -3,7 +3,7 @@
 home
 
 What now?   Home    Hosts    Secrets    Tools    Projects    Activity
-The home at a glance, and what waits for you.
+The home at a glance, what waits for you, and what the cage can do.
 
   VM       ● running
   Starts   by hand
@@ -12,13 +12,13 @@ The home at a glance, and what waits for you.
 ❯ 2 wait for your answer   on Activity
   The cage                 open, start, stop
   Update                   cli 1.0.0 -> 2.0.0
-
-
-
-
-
-
-
+REACHES
+  2 hosts, 1 with a secret, 1 closing   on Hosts
+TOKENS
+  EXAMPLE_TOKEN    api.example.com   repo + admin:org, delete_repo ! more
+  OTHER_TOKEN      none              ? rights unknown
+  EXAMPLE_SIGNIN   sign-in           repo ✓ signed in
+  ↓ 7 more
 
 
 ↑/↓ move · ←/→ switch · enter select · esc quit

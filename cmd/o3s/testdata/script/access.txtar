@@ -64,7 +64,7 @@ SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
 
 SECRET         HOST  SCOPES                   SINCE    MORE
-EXAMPLE_TOKEN  none  unknown until first use  not yet  unknown
+EXAMPLE_TOKEN  none  unknown until first use  not yet  rights unknown
 
 FEATURE                               PRIVILEGES       WIDENS
 registry.example.com/features/tool:1  full privileges  none

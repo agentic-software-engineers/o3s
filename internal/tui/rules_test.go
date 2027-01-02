@@ -65,7 +65,7 @@ var hintLabels = map[string]string{"↑/↓": "move", "enter": "select", "esc": 
 var numberedRow = regexp.MustCompile(`^(❯ |  )[1-9]\. `)
 
 // stateMark is a state's symbol standing apart, with the word after it, a state of several words read whole.
-var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!])(?: (` + stateWords() + `))?`)
+var stateMark = regexp.MustCompile(`(?:^|\s)([✓✗●!?])(?: (` + stateWords() + `))?`)
 
 // stateWords matches the word a state goes by, the states of several words first and longest first, so each reads
 // whole.
