@@ -20,6 +20,10 @@ stdout '^The VM o3s boots its new image at its next start'
 stdout 'o3s cage stop and o3s cage start$'
 grep '^stage o3s$' $WORK/vm.log
 
+# list shows the new image waiting for the VM's next start, with the day it was staged
+exec o3s list
+stdout '^o3s +vm +'$FILES' +running +new since [0-9]{4}-[0-9]{2}-[0-9]{2}$'
+
 # An image that failed to come up on the VM before stays out, with a warning, and the VM keeps its image
 cp $WORK/empty $WORK/new-image
 cp $WORK/empty $WORK/image-rejected
@@ -37,6 +41,10 @@ exec o3s cage start
 stderr 'the new image failed to come up'
 stderr 'its console in .+'
 stdout '^The cage runs in the VM o3s$'
+
+# The start boots the staged image, which leaves none waiting
+exec o3s list
+stdout '^o3s +vm +'$FILES' +running +current$'
 
 -- empty --
 -- rolled-back --
