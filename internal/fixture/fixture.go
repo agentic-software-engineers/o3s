@@ -287,6 +287,8 @@ const (
 	KeyEndpoint = "https://example.com/api/keys"
 	// KeyPath is the path of KeyEndpoint.
 	KeyPath = "/api/keys"
+	// TokenSettings is the page a forge lists a token's rights on.
+	TokenSettings = "https://example.com/settings/tokens"
 	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
 	KeyField = "raw_key"
 )
@@ -781,6 +783,7 @@ func Env() map[string]string {
 		"ENDPOINT_PATH":              EndpointPath,
 		"KEY_ENDPOINT":               KeyEndpoint,
 		"KEY_PATH":                   KeyPath,
+		"TOKEN_SETTINGS":             TokenSettings,
 		"KEY_FIELD":                  KeyField,
 		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
 		"TOKEN_PREFIX":               TokenPrefix,
