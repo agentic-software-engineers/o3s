@@ -3,6 +3,7 @@
 package vm
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/attest"
 	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
@@ -67,7 +69,9 @@ func aRelease(t *testing.T) *registrytest.Registry {
 		t.Fatalf("Setup: registrytest.New() = %v", err)
 	}
 	imageRepo = r.Host + "/o3s-vm"
-	t.Cleanup(func() { release.Version, imageRepo = before, repo; r.Close() })
+	verified := verifyImage
+	verifyImage = func(context.Context, string, attest.Signer) error { return nil }
+	t.Cleanup(func() { release.Version, imageRepo, verifyImage = before, repo, verified; r.Close() })
 	return r
 }
 
@@ -97,6 +101,51 @@ func TestCurrentImageTakesTheRegistrysRevision(t *testing.T) {
 	// Require the saved image to hold the registry's bytes
 	if got, err := os.ReadFile(dst); err != nil || string(got) != fixture.PackedImage {
 		t.Errorf("save() writes %q, %v, want %q", got, err, fixture.PackedImage)
+	}
+}
+
+// A revision is saved only once its build provenance verifies, signed at the release's tag for the first revision and
+// on main for every later one, and one that fails to verify is never saved.
+func TestARevisionSavesOnlyOnceItsSignerVerifies(t *testing.T) {
+	cases := []struct {
+		name     string
+		revision string
+		ref      string
+		err      error
+	}{
+		{"the first revision", "1", "refs/tags/v" + fixture.Version, nil},
+		{"a nightly revision", "3", "refs/heads/main", nil},
+		{"a revision without its attestation", "3", "refs/heads/main", attest.ErrUnverified},
+	}
+	// Save each revision
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := aRelease(t)
+			file := "o3s-vm-" + runtime.GOARCH + ".raw.zst"
+			// Stop when the revision fails to publish
+			if err := r.PushVMImage("o3s-vm", fixture.Version+"-"+runtime.GOARCH, fixture.Version, c.revision, file, []byte(fixture.PackedImage)); err != nil {
+				t.Fatalf("Setup: PushVMImage() = %v", err)
+			}
+			var asked attest.Signer
+			verifyImage = func(_ context.Context, _ string, s attest.Signer) error {
+				asked = s
+				return c.err
+			}
+			s, err := currentImage(t.Context())
+			// Stop when the revision fails to read
+			if err != nil {
+				t.Fatalf("Setup: currentImage() = %v", err)
+			}
+			dst := filepath.Join(t.TempDir(), file)
+
+			err = s.save(t.Context(), dst)
+
+			_, saved := os.Stat(dst)
+			// Require the signer at the revision's ref, and the image saved only where it verifies
+			if !errors.Is(err, c.err) || (c.err == nil) != (err == nil) || asked.Ref != c.ref || asked.Workflow != "vm-image-release.yaml" || (saved == nil) != (c.err == nil) {
+				t.Errorf("save() = %v, asked %s, saved %v, want %v from %s", err, asked, saved == nil, c.err, c.ref)
+			}
+		})
 	}
 }
 
