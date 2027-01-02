@@ -155,7 +155,7 @@ jobs:
 
   forwarded:
     # list a key of the agent an SSH client forwards through the cage's agent, as on a host reached over SSH
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read # read o3s and the proof
     timeout-minutes: 15

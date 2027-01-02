@@ -639,7 +639,7 @@ jobs:
 
   go-test:
     # run on GitHub's runners, which offer Docker and the vsock modules on 4 threads and 16 GB
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       # keep the long tests free of the race detector where a pull request or the merge queue waits for them, and under
       # it in every other run, whose nightly holds the release
