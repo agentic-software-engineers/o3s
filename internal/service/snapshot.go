@@ -25,6 +25,9 @@ type Files struct {
 	// Grants is the file that holds the real tokens of the home's sign-ins, in the home's state on the host, which the
 	// service reads before it starts.
 	Grants string
+	// Scopes is the record of the scopes the forge named for each secret, in the home's state on the host, and the
+	// service notes none while it is empty.
+	Scopes string
 }
 
 // Snapshot is one consistent read of the allowlist and the secrets.
@@ -136,17 +139,9 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 	now := time.Now()
 	h, _ := s.open(p, now).Find(rule)
 	var out []proxy.Secret
-	// Hand over every binding the entry holds for the phase
-	for _, b := range h.Secrets {
-		// Leave out a binding for another phase, so each phase's proxy holds its own secrets alone
-		if !b.Serves(p) {
-			continue
-		}
+	// Hand over every binding the proxy takes for the phase
+	for _, b := range s.bindings(p, h) {
 		o, signIn := s.signIn(b.Name)
-		// Leave out the binding of a sign-in that is off, so the host's other secrets go as before
-		if signIn && !o.Active() {
-			continue
-		}
 		until, _ := time.Parse(config.EndTimeLayout, b.Expires)
 		value, _ := s.store.Value(b.Name)
 		sites := b.Inject
@@ -155,6 +150,21 @@ func (s *Snapshot) Secrets(p config.Phase, rule string) []proxy.Secret {
 			sites = []string{proxy.Header}
 		}
 		out = append(out, proxy.Secret{Name: b.Name, Value: value, Sites: sites, Methods: b.Methods, Paths: b.Paths, Ports: b.Ports, Protocol: b.Protocol, Exchange: b.Exchange, Until: until, SignIn: signIn, Passthrough: o.Passthrough})
+	}
+	return out
+}
+
+// bindings hands back the bindings of a host the proxy takes in a phase: each for the phase alone, so each phase's proxy
+// holds its own secrets, and none of a sign-in that is off, so the host's other secrets go as before.
+func (s *Snapshot) bindings(p config.Phase, h config.Host) []config.Binding {
+	var out []config.Binding
+	// Take every binding for the phase
+	for _, b := range h.Secrets {
+		o, signIn := s.signIn(b.Name)
+		// Take a binding for the phase, unless it binds a sign-in that is off
+		if b.Serves(p) && (!signIn || o.Active()) {
+			out = append(out, b)
+		}
 	}
 	return out
 }

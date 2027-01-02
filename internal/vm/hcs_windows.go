@@ -16,7 +16,6 @@ import (
 	"github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
 
-	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
@@ -124,11 +123,12 @@ func (h HCS) Create(ctx context.Context, m Machine) error {
 		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
-	packed, err := h.base(ctx)
+	packed, b, err := h.base(ctx, releaseImage)
 	// Hand back a base image out of reach
 	if err != nil {
 		return err
 	}
+	m.Image = b
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedISO); err != nil {
 		return err
@@ -142,7 +142,8 @@ func (h HCS) Create(ctx context.Context, m Machine) error {
 
 // Start grows the VM's data disk to the machine's size, makes the VM's compute system and boots it, its console in the
 // VM's folder while it starts, and waits until the guest says it is up. The VM keeps running after the caller ends. A
-// VM that runs already stays as it is.
+// VM with a staged image boots it, and boots its earlier image again where the new one fails to come up. A VM that runs
+// already stays as it is.
 func (h HCS) Start(ctx context.Context, name string) error {
 	status, err := h.Status(ctx, name)
 	// Hand back a VM whose state stays unknown
@@ -156,6 +157,29 @@ func (h HCS) Start(ctx context.Context, name string) error {
 	case StatusAbsent:
 		return fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
+	dir := vmDir(name)
+	return bootRoot(ctx, dir, rootsIn(dir, rootDisk), func(ctx context.Context) error {
+		return h.boot(ctx, name)
+	}, func(ctx context.Context) error {
+		return h.Stop(ctx, name)
+	})
+}
+
+// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged.
+func (HCS) NewImage(ctx context.Context, name string) (bool, error) {
+	return newImage(ctx, name, rootDisk)
+}
+
+// Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
+// which the VM takes at its next start, and reports whether a new image waits.
+func (h HCS) Stage(ctx context.Context, name string) (bool, error) {
+	return stage(ctx, name, rootDisk, dataDisk, func(ctx context.Context) (string, Base, error) {
+		return h.base(ctx, currentImage)
+	}, unpackVHDX)
+}
+
+// boot makes a created VM's compute system, boots it and waits until the guest says it is up.
+func (h HCS) boot(ctx context.Context, name string) error {
 	dir := vmDir(name)
 	m, err := readMachine(dir)
 	// Hand back a machine out of reach
@@ -425,28 +449,23 @@ func (h HCS) Delete(ctx context.Context, name string) error {
 	return os.RemoveAll(vmDir(name))
 }
 
-// base hands back the packed base image a VM's disk starts from, downloaded once per image into the data folder: the
-// image the environment names, else the one of the running release.
-func (h HCS) base(ctx context.Context) (string, error) {
-	url, err := imageURL()
-	// Hand back an image that stays unnamed
+// base hands back the packed base image of a source a VM's disk starts from, downloaded once per image into the data
+// folder, and the image it is.
+func (h HCS) base(ctx context.Context, pick func(context.Context) (source, error)) (string, Base, error) {
+	s, err := pick(ctx)
+	// Hand back an image out of reach
 	if err != nil {
-		return "", err
+		return "", Base{}, err
 	}
-	sum, err := fetch.Checksum(ctx, url+".sha256")
-	// Hand back an image whose checksum is out of reach
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Join(paths.Data(), "images", sum)
+	dir := filepath.Join(paths.Data(), "images", s.base.Sum)
 	packed := filepath.Join(dir, "base.raw.zst")
 	// Take the image downloaded before
 	if _, err := os.Stat(packed); err == nil {
-		return packed, nil
+		return packed, s.base, nil
 	}
 	// Hand back a folder that fails to appear
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+		return "", Base{}, err
 	}
-	return packed, fetch.File(ctx, url, sum, packed)
+	return packed, s.base, s.save(ctx, packed)
 }

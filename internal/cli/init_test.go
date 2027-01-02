@@ -31,6 +31,8 @@ func (filesAlone) Engine() string                                 { return homes
 func (filesAlone) Needs() []need.Need                             { return []need.Need{{Name: "engine", Err: vm.ErrOnMachine}} }
 func (filesAlone) Create(context.Context, vm.Machine) error       { return vm.ErrOnMachine }
 func (filesAlone) Start(context.Context, string) error            { return vm.ErrOnMachine }
+func (filesAlone) Stage(context.Context, string) (bool, error)    { return false, vm.ErrOnMachine }
+func (filesAlone) NewImage(context.Context, string) (bool, error) { return false, vm.ErrOnMachine }
 func (filesAlone) Stop(context.Context, string) error             { return vm.ErrOnMachine }
 func (filesAlone) Delete(context.Context, string) error           { return vm.ErrOnMachine }
 func (filesAlone) Status(context.Context, string) (string, error) { return vm.StatusAbsent, nil }

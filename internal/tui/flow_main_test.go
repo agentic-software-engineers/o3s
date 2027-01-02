@@ -1,26 +1,33 @@
 package tui
 
-import "testing"
+import (
+	"strings"
+	"testing"
 
-// The main menu fits the smallest screen, so it passes letters by and names no search.
-func TestFlowMainMenuOffersNoSearch(t *testing.T) {
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+)
+
+// The home opens at its Home tab: the tabs on the title line, the stack's facts, then what waits for the user, the
+// cage and the update.
+func TestFlowTheHomeOpensAtItsHomeTab(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(m, typed("fi")...)
-
-	// Require every group in view, the hints free of search
-	requireLines(t, m, "❯ approval", "  update")
-	lacksLine(t, m, "search")
+	// Require the tabs, the facts above the rows and the rows in their order
+	requireLines(t, m, homeTitle, "The home at a glance, and what waits for you.", "", "  Cage     ● running", "  Host     ● running", "  Starts   by hand", "", "❯ 2 wait for your answer   on Activity", "  The cage                 open, start, stop", "  Update                   the cli, the stack and the features")
 }
 
-// The main menu names the groups alone and describes the group under the cursor directly below it, the description
-// following the cursor as it moves.
-func TestFlowMainMenuDescribesTheHighlightedGroup(t *testing.T) {
+// Esc from a dialog a home tab led into lands back on that tab, on the row it began at.
+func TestFlowEscFromAHomeTabsDialogLandsOnItsRow(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
+	m, _ = drive(toTab(t, m, m.field.(view), "Hosts"), down, enter)
 
-	m, _ = drive(m, down)
+	m, _ = drive(m, esc)
 
-	// Require the description under the group the cursor moved to, and the one it left bare
-	requireLines(t, m, "  approval", "❯ cage", "    VM, stack and cage", "  feature")
-	lacksLine(t, m, "what waits for your answer")
+	v, isView := m.field.(view)
+	tab, l := v.current()
+	o, _ := l.highlighted()
+	// Require the Hosts tab with the host it began at under the cursor
+	if !isView || tab.Name != "Hosts" || !strings.HasSuffix(o.Value, fixture.Host) {
+		t.Errorf("after Esc: tab %q on %q, want Hosts on %s:\n%s", tab.Name, o.Value, fixture.Host, strings.Join(screen(m), "\n"))
+	}
 }

@@ -1,6 +1,6 @@
 
 ~/o3s
-home / project / Create a project
+home / Projects / Create a project
 
 Create git.example/example/app?
 o3s creates the repository on its host, without commits, and clones it into the

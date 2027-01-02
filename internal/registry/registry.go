@@ -161,7 +161,7 @@ func read(ctx context.Context, store string) ([]Feature, error) {
 	img, err := remote.Image(ref, remote.WithContext(ctx), remote.WithAuthFromKeychain(authn.DefaultKeychain))
 	// Hand back why the registry fails to serve the store
 	if err != nil {
-		return nil, served(ref.Context().RegistryStr(), err)
+		return nil, served(ref.Context().RegistryStr(), err, ErrNoCollection)
 	}
 	layers, err := img.Layers()
 	// Hand back an artifact whose layers fail to read
@@ -273,9 +273,9 @@ func defaultOf(v any) string {
 	}
 }
 
-// served names why a registry turns a store away, by what it answered, keeping the addresses it was asked at out of it:
-// a login it wants, a store it lacks, or an answer it fails to give.
-func served(host string, err error) error {
+// served names why a registry turns a reference away, by what it answered, keeping the addresses it was asked at out of
+// it: a login it wants, a reference it lacks, named by the error given, or an answer it fails to give.
+func served(host string, err, missing error) error {
 	var answer *transport.Error
 	var asked *url.Error
 	// Name the cause by the registry's answer, or by the request that went unanswered
@@ -283,7 +283,7 @@ func served(host string, err error) error {
 	case errors.As(err, &answer) && (answer.StatusCode == http.StatusUnauthorized || answer.StatusCode == http.StatusForbidden):
 		return fmt.Errorf("%w, log in with docker login %s", ErrDenied, host)
 	case errors.As(err, &answer) && answer.StatusCode == http.StatusNotFound:
-		return ErrNoCollection
+		return missing
 	case errors.As(err, &answer):
 		return fmt.Errorf("%w (%s)", ErrOutOfReach, http.StatusText(answer.StatusCode))
 	case errors.As(err, &asked):

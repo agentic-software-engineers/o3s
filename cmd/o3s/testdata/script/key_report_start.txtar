@@ -1,0 +1,17 @@
+# A host process o3s starts learns of the shell's agent, which the user's manager leaves out of its start
+# The host process runs under the systemctl fake, as the user's manager runs it
+[!linux] skip 'the host process runs under the systemctl fake on Linux'
+[!exec:ssh-agent] skip 'ssh-agent is out of reach'
+[!exec:ssh-keygen] skip 'ssh-keygen is out of reach'
+env O3S_HOST=
+exec o3s init --dangerously-skip-vm --dangerously-skip-apparmor
+useragent $KEY
+exec o3s key add $KEY --sign $NAMESPACE
+exec o3s host stop
+exec o3s host start
+env SSH_AUTH_SOCK=
+exec o3s key
+stdout '^work +ssh +ready '
+exec o3s host stop
+
+-- run-units --

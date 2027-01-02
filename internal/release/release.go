@@ -33,6 +33,8 @@ const (
 	CageImage = "ghcr.io/" + Owner + "/o3s-cage"
 	// NRIImage is the image the cage mounts the plugin from that hands every container inside it the cage's trust.
 	NRIImage = "ghcr.io/" + Owner + "/o3s-nri"
+	// VMImage is the repository that holds every revision of the releases' VM images.
+	VMImage = "ghcr.io/" + Owner + "/o3s-vm"
 	// FeatureStore is the store of the features made for o3s.
 	FeatureStore = "ghcr.io/" + Owner + "/devcontainer-features"
 	// signer is the workflow that signs every release's build attestation.

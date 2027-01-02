@@ -176,11 +176,15 @@ func Stop(ctx context.Context, home string) (int, error) {
 	return each(ctx, home, "stop")
 }
 
-// ToolLabel marks the stack's volumes that hold the tools its services hand the cage, which go with its containers.
-const ToolLabel = "io.o3s.tool"
+// The labels of the stack's volumes that go with its containers: the ones that hold the tools its services hand the
+// cage, and the one that holds the cage's SSH host key, which a recreated cage keeps and a removed one takes along.
+const (
+	ToolLabel    = "io.o3s.tool"
+	HostKeyLabel = "io.o3s.host-key"
+)
 
-// Remove removes every container of the home's stack with the volumes of the tools they were handed, keeps its files
-// and its other volumes, and reports how many containers it removed.
+// Remove removes every container of the home's stack with the volumes of the tools they were handed and the cage's SSH
+// host key, keeps its files and its other volumes, and reports how many containers it removed.
 func Remove(ctx context.Context, home string) (int, error) {
 	ids, err := All(ctx, home)
 	// Hand back an engine that fails to answer
@@ -200,19 +204,22 @@ func Remove(ctx context.Context, home string) (int, error) {
 	if _, err := docker(ctx, append([]string{"rm", "--force"}, ids...)...); err != nil {
 		return 0, err
 	}
-	var tools []string
-	// Gather the tool volumes of each stack the containers belonged to
+	var volumes []string
+	// Gather the volumes that go with the containers, of each stack they belonged to
 	for _, project := range slices.Compact(slices.Sorted(slices.Values(strings.Fields(out)))) {
-		listed, err := docker(ctx, "volume", "ls", "-q", "--filter", "label="+ToolLabel, "--filter", "label=com.docker.compose.project="+project)
-		// Hand back an engine that fails to list the volumes
-		if err != nil {
-			return len(ids), err
+		// Gather the volumes under each label that lets them go
+		for _, label := range []string{ToolLabel, HostKeyLabel} {
+			listed, err := docker(ctx, "volume", "ls", "-q", "--filter", "label="+label, "--filter", "label=com.docker.compose.project="+project)
+			// Hand back an engine that fails to list the volumes
+			if err != nil {
+				return len(ids), err
+			}
+			volumes = append(volumes, strings.Fields(listed)...)
 		}
-		tools = append(tools, strings.Fields(listed)...)
 	}
-	// Remove the tool volumes, where the stack holds any
-	if len(tools) > 0 {
-		_, err = docker(ctx, append([]string{"volume", "rm"}, tools...)...)
+	// Remove the volumes that go, where the stack holds any
+	if len(volumes) > 0 {
+		_, err = docker(ctx, append([]string{"volume", "rm"}, volumes...)...)
 	}
 	return len(ids), err
 }

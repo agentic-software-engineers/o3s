@@ -10,14 +10,16 @@
 #        Checks the image against its checksum, unpacks it and boots it in the pinned static
 #        Cloud Hypervisor and firmware for the host's architecture, with an empty data disk, a
 #        seed that names an SSH key and the hostname, and vsock as its one link to the host.
-#        Waits for the ready line on the host's socket for the ready port, then checks sshd over
-#        vsock with the socket systemd binds it to, the links the guest lists, the data disk with
-#        the stores and the home on it, the container engine with Sysbox, the clock against the
-#        hypervisor's, the stack's images, o3s and Sysbox coming up after a start of its
-#        filesystem service times out. Prints each check's outcome and fails on any failed check.
+#        Waits for the ready line on the host's socket for the ready port, then checks that the
+#        boot ends with every unit up, sshd over vsock with the socket systemd binds it to, the
+#        links the guest lists, the data disk with the stores and the home on it, the drivers
+#        every kernel reaches its disk by on each hypervisor, the container engine with Sysbox,
+#        the clock against the hypervisor's, the stack's images, o3s and Sysbox coming up after a
+#        start of its filesystem service times out. Prints each check's outcome and fails on any
+#        failed check.
 #
 # SEE ALSO
-#        build.sh, fetch.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
+#        build.sh, drivers.sh, fetch.sh, rootfs/etc/systemd/system/o3s-ready.service, internal/vm/versions.env
 
 set -euo pipefail
 
@@ -126,6 +128,14 @@ ready() {
 check "the ready line reaches the host over vsock" ready
 echo "boot to ready: $((SECONDS - start))s"
 
+# Succeed where the boot ends with every unit up, and name the failed ones otherwise
+every_unit_up() {
+	guest systemctl is-system-running --wait && return
+	guest systemctl --failed --no-legend --plain --no-pager
+	return 1
+}
+check "every unit of the boot comes up" every_unit_up
+
 # Succeed where the kernel's messages reach the virtio console's log
 virtio_console_logs() {
 	wc -c < "${work}/hvc0.log"
@@ -200,6 +210,8 @@ check "chrony is synced to the PHC" chrony_phc
 for ref in "$@"; do
 	check "${ref} is present" guest docker image inspect --format '{{.Id}}' "${ref}"
 done
+check "every kernel reaches its disk on Hyper-V, Apple's virtualization and Cloud Hypervisor" \
+	guest 'sudo sh -s' < "$(dirname "$0")/drivers.sh"
 check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "o3s is on every command's path" guest o3s --version
 check "every command reads the system's trust store" guest 'test "${NODE_EXTRA_CA_CERTS}" = /etc/ssl/certs/ca-certificates.crt'
@@ -262,6 +274,22 @@ done
 GUEST
 }
 check "nothing updates the system in place" nothing_updates_in_place
+
+# Succeed where apt holds every package that ships a unit of the container engine or Sysbox, which unattended-upgrades
+# passes over, so an update never upgrades the stack under the running cage
+updates_leave_the_stack_held() {
+	guest sh <<'GUEST'
+held="$(apt-mark showhold)"
+for unit in containerd docker sysbox sysbox-fs sysbox-mgr; do
+	pkgs="$(dpkg -S "systemd/system/${unit}.service" | cut -d: -f1 | sort -u)"
+	[ -n "${pkgs}" ] || { echo "no package ships ${unit}.service"; exit 1; }
+	for pkg in ${pkgs}; do
+		echo "${held}" | grep -qx "${pkg}" || { echo "apt upgrades ${pkg}, which ships ${unit}.service"; exit 1; }
+	done
+done
+GUEST
+}
+check "an update leaves the container engine and Sysbox at their pins" updates_leave_the_stack_held
 
 # Fail the run where any check failed
 [ "${failed}" -eq 0 ]

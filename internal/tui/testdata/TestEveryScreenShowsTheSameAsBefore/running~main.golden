@@ -2,16 +2,16 @@
 ~/o3s
 home
 
-What do you want to do?
-❯ approval
-    what waits for your answer
-  cage
-  credential
-  feature
-  firewall
-  job
-  project
-  update
+What now?   Home    Hosts    Secrets    Tools    Projects    Activity
+The home at a glance, and what waits for you.
+
+  Cage     ● running
+  Host     ● running
+  Starts   by hand
+
+❯ 2 wait for your answer   on Activity
+  The cage                 open, start, stop
+  Update                   the cli, the stack and the features
 
 
 
@@ -21,4 +21,4 @@ What do you want to do?
 
 
 
-↑/↓ move · enter select · esc quit
+↑/↓ move · ←/→ switch · enter select · esc quit
