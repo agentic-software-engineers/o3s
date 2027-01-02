@@ -42,8 +42,9 @@ type Tunnel struct {
 
 // CarryAllButTLS reaches the host at once, under the tunnel's rule, and waits with no deadline for whichever side
 // speaks first. A cage that opens with a TLS record has the connection to the host closed, and the tunnel reports true
-// for the proxy to end that TLS itself. A cage that opens with anything else, or a host that speaks first, has the
-// tunnel carried untouched until both sides finish. A cage that leaves before it sends a byte ends the tunnel.
+// for the proxy to end that TLS itself. A cage that opens with anything else, or a host that speaks first or ends its
+// side before it sends a byte, has the tunnel carried untouched until both sides finish, so a cage that waits on a
+// greeting learns the host left. A cage that leaves before it sends a byte ends the tunnel.
 func (t *Tunnel) CarryAllButTLS(ctx context.Context) (bool, error) {
 	reach, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -128,19 +129,20 @@ const tlsHandshake = 0x16
 
 // letGo closes the connection to the host, now where it is open and once it opens where the dial still runs.
 func (t *Tunnel) letGo(dialed <-chan struct{}, up *net.Conn) {
-	// Close the open connection at once
-	if dialed == nil {
+	closeUp := func() {
+		// Close a connection the dial opened, where it opened one
 		if *up != nil {
 			_ = (*up).Close()
 		}
+	}
+	// Close the connection at once where the dial is done
+	if dialed == nil {
+		closeUp()
 		return
 	}
 	go func() {
 		<-dialed
-		// Close the connection the late dial opens
-		if *up != nil {
-			_ = (*up).Close()
-		}
+		closeUp()
 	}()
 }
 

@@ -901,6 +901,7 @@ func TestProxyCarriesAPortWithoutTLSUntouchedToAHostWithASecret(t *testing.T) {
 			}
 			// Require the host's end to reach the cage as the end of the stream alone
 			if how == hostEndsFirst {
+				// Require nothing after the banner but the stream's end
 				if rest, err := io.ReadAll(r); err != nil || len(rest) != 0 {
 					t.Fatalf("after the banner the cage read %q, %v, want the stream's end", rest, err)
 				}
