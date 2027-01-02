@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
@@ -42,7 +43,7 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 	h := homeWith(t, []config.Change{build, timed, closed, ended}, fixture.Secret+"="+fixture.TokenValue)
 	h.signIns(t, signIn(fixture.SignIn, true, false))
 
-	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil)
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil, nil)
 
 	want := access.Access{SignIns: []access.SignIn{{Name: fixture.SignIn, StandIns: true}}, Secrets: []access.Secret{{Name: fixture.Secret}}, Reach: []access.Reach{
 		{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}, Secrets: []string{fixture.Secret}, Until: fixture.FarAheadText, NeededBy: []string{"user"}},
@@ -63,7 +64,7 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 func TestSnapshotKeepsTheSecretsValuesOutOfTheAccess(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite)}, fixture.Secret+"="+fixture.TokenValue)
 
-	data, err := json.Marshal(service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil))
+	data, err := json.Marshal(service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil, nil))
 
 	// Require the name without the value
 	if err != nil || !strings.Contains(string(data), fixture.Secret) || strings.Contains(string(data), fixture.TokenValue) {
@@ -100,7 +101,7 @@ func TestSnapshotLeavesASignInThatIsOffOutOfTheAccessAsOutOfTheProxy(t *testing.
 	for _, secret := range s.Secrets(config.Run, fixture.Host) {
 		proxied = append(proxied, secret.Name)
 	}
-	listed := s.Access(fixture.Now, nil, nil).Reach[0].Secrets
+	listed := s.Access(fixture.Now, nil, nil, nil).Reach[0].Secrets
 
 	// Require the secret alone both ways
 	if want := []string{fixture.Secret}; !cmp.Equal(want, proxied) || !cmp.Equal(want, listed) {
@@ -115,7 +116,7 @@ func TestSnapshotListsEverySignInWithWhatItsGrantMayDo(t *testing.T) {
 	h.signIns(t, signIn(fixture.SignIn, true, false), signIn(fixture.VerifiedSignIn, false, true), signIn(fixture.Secret, false, false))
 	held := map[string]grants.Held{fixture.SignIn: {Scopes: []string{"repo"}, Named: true}}
 
-	got := service.Load(h.files, h.logger()).Access(fixture.Now, held, nil).SignIns
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, held, nil, nil).SignIns
 
 	want := []access.SignIn{
 		{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true},
@@ -159,7 +160,7 @@ func TestSnapshotListsTheScopesTheForgeNamedForEachSecret(t *testing.T) {
 	h.signIns(t, signIn(fixture.SignIn, true, false))
 	seen := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: "repo, user", Since: fixture.Now}, {Name: fixture.Secret, Host: fixture.OtherHost, Header: "read", Since: fixture.Now}}
 
-	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen).Secrets
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen, nil).Secrets
 
 	want := []access.Secret{
 		{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo", "user"}, Since: fixture.Now},
@@ -186,6 +187,52 @@ func TestLiveListsTheScopesRightAfterTheirNote(t *testing.T) {
 
 	// Require the scopes just noted
 	if want := []access.Secret{{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo"}, Since: fixture.Now}}; !cmp.Equal(want, got) {
+		t.Errorf("Secrets = %v, want %v", got, want)
+	}
+}
+
+// The access names each secret's kind of token and the rights it holds beyond what the features declare they need,
+// read from whichever came later, the scopes a host named or the host's own read as the secret was stored, where a
+// token whose rights stay out of reach names the page that lists them.
+func TestSnapshotListsTheRightsEachSecretHolds(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite), carrying(fixture.NewHost, fixture.OtherSecret, fixture.HeaderSite), carrying(fixture.NextHost, fixture.NewSecret, fixture.HeaderSite)})
+	// Declare the one right each secret's feature needs
+	for _, name := range []string{fixture.Secret, fixture.OtherSecret, fixture.NewSecret} {
+		h.needs(t, config.RightsSpec{Name: name, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink})
+	}
+	seen := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: fixture.Right + ", " + fixture.OtherRight, Since: fixture.Now}, {Name: fixture.OtherSecret, Host: fixture.NewHost, Header: fixture.Right, Since: fixture.LongAgo}}
+	read := map[string]rights.Rights{
+		fixture.Secret:      {Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.LongAgo},
+		fixture.OtherSecret: {Kind: rights.Classic, Rights: []string{fixture.Right, fixture.OtherRight}, Read: fixture.Now},
+		fixture.NewSecret:   {Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.Now},
+	}
+
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen, read).Secrets
+
+	want := []access.Secret{
+		{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}},
+		{Name: fixture.OtherSecret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}},
+		{Name: fixture.NewSecret, Kind: access.FineGrained, Link: fixture.RightsLink},
+	}
+	// Require each secret's kind, rights and the ones beyond its need, as the later read names them
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Secrets (-want +got):\n%s", diff)
+	}
+}
+
+// The live view reads the rights the host read as each secret was stored.
+func TestLiveListsTheRightsTheHostRead(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite)})
+	live := service.NewLive(h.files, h.logger())
+	// Stop when the read fails to write
+	if err := rights.Keep(h.files.Rights, fixture.Secret, rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.Now}); err != nil {
+		t.Fatalf("Setup: Keep = %v", err)
+	}
+
+	got := live.Access(fixture.Now).Secrets
+
+	// Require the rights just read
+	if want := []access.Secret{{Name: fixture.Secret, Kind: access.FineGrained, Link: fixture.RightsLink}}; !cmp.Equal(want, got) {
 		t.Errorf("Secrets = %v, want %v", got, want)
 	}
 }
