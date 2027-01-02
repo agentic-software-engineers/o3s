@@ -7,21 +7,6 @@ import (
 	"strings"
 )
 
-// Widening is what an installed feature widens in the cage beyond o3s's own stack, in the fields of the Dev Container
-// Features specification.
-type Widening struct {
-	// Feature is the feature by the id the home installs it with.
-	Feature string `json:"feature"`
-	// Privileged marks a feature that runs the cage with full privileges.
-	Privileged bool `json:"privileged,omitempty"`
-	// CapAdd are the Linux capabilities the feature adds.
-	CapAdd []string `json:"capAdd,omitempty"`
-	// SecurityOpt are the security options the feature sets, such as a seccomp profile.
-	SecurityOpt []string `json:"securityOpt,omitempty"`
-	// Mounts are what the feature mounts into the cage, each as docker's --mount takes it.
-	Mounts []string `json:"mounts,omitempty"`
-}
-
 // errNoMetadata marks a cage that carries no list of what it was built with.
 var errNoMetadata = errors.New("the cage's metadata lists nothing it was built with")
 
