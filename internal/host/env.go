@@ -48,10 +48,10 @@ type Cage struct {
 // header opens every env file o3s writes, pointing the user at the file their own variables go in.
 const header = "# Generated on every start. Put your own variables in devcontainer.json.\n\n"
 
-// Env writes the values compose reads at create time into a home's folder, on the machine its stack runs on: the stack's
-// name, the cage's runtime, confinement and limits, and the sum of the proxy's cert among them. It hands back the digest of the stack a cage made now
-// comes from, which it writes beside them. Every limit is written as a number, since compose turns an empty one away,
-// and a zero leaves it unset.
+// Env writes the values compose reads at create time into a home's folder, on the machine its stack runs on: the
+// stack's name, the cage's runtime, confinement and limits, and the sum of the proxy's cert among them. It hands back
+// the digest of the stack a cage made now comes from, which it writes beside them. Every limit is written as a number,
+// since compose turns an empty one away, and a zero leaves it unset.
 func Env(r homes.Record, cage Cage) (string, error) {
 	var buf bytes.Buffer
 	buf.WriteString(header)

@@ -76,8 +76,8 @@ func rebuildCage(cmd *cobra.Command, r homes.Record) error {
 }
 
 // engineOnCA restarts the VM's engine where the trust bundle, which holds the proxy's CA, changed since the engine
-// started, as the engine reads the bundle once as it starts. An engine that runs a job stays as it is, so the job runs to its end,
-// and an image whose engine notes no CA leaves the engine as it runs, naming the restart that brings the CA.
+// started, as the engine reads the bundle once as it starts. An engine that runs a job stays as it is, so the job runs
+// to its end, and an image whose engine notes no CA leaves the engine running and names the restart.
 func engineOnCA(cmd *cobra.Command, r homes.Record) error {
 	// Leave the engine of an image that notes no CA as it runs, naming the restart
 	if _, err := exec.LookPath(vm.EngineCA); err != nil {
@@ -85,8 +85,8 @@ func engineOnCA(cmd *cobra.Command, r homes.Record) error {
 		return nil
 	}
 	err := exec.CommandContext(cmd.Context(), vm.EngineCA, "stale").Run()
-	// Leave an engine whose CA stands, as a check that fails without an exit code reads
-	if _, ok := errors.AsType[*exec.ExitError](err); ok {
+	// Leave an engine whose CA stands, which the check answers with exit status 1
+	if e, ok := errors.AsType[*exec.ExitError](err); ok && e.ExitCode() == 1 {
 		return nil
 	}
 	// Hand back a check that fails to run
