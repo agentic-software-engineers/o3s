@@ -10,6 +10,11 @@
 // whose answers leave that header out holds rights the read cannot know, and the page that lists them stands in their
 // place. Such a token reads as fine-grained, the kind the read cannot tell apart from an app's installation token used
 // as a plain secret, whose answers leave the header out alike.
+//
+// GitHub's answers name a token's end in the GitHub-Authentication-Token-Expiration header, which github/docs at
+// 42fad8b leaves undocumented and the recorded answers of octokit.rb's spec/cassettes show, as in
+// Octokit_Client_Environments/_environments/lists_environments.json at 6d02a4b. The read takes it as a hint alone,
+// which fills an end the user left open.
 package rights
 
 import (
@@ -34,6 +39,12 @@ const File = "rights.json"
 
 // ScopesHeader is the header a forge names a classic token's rights in.
 const ScopesHeader = "X-OAuth-Scopes"
+
+// ExpiresHeader is the header GitHub names a token's end in, and expiresLayout the form it names the end in.
+const (
+	ExpiresHeader = "GitHub-Authentication-Token-Expiration"
+	expiresLayout = "2006-01-02 15:04:05 -0700"
+)
 
 // Kind is how a token's rights come: from a sign-in's scope, an app's permissions, a classic token's header, or none.
 type Kind string
@@ -124,7 +135,8 @@ func split(list string) []string {
 
 // Ask reads a token's rights on the host at the moment given: it asks the endpoint named with the real token as a
 // bearer, then reads the header named in the answer, or names the page that lists the rights where the answer leaves
-// the header out. An endpoint that turns the token away names no rights, so its status comes back instead.
+// the header out, with the token's end where the answer names one. An endpoint that turns the token away names no
+// rights, so its status comes back instead.
 func Ask(ctx context.Context, c *http.Client, read, header, link, token string, now time.Time) (Rights, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, read, http.NoBody)
 	// Hand back an endpoint that fails to form a request
@@ -144,6 +156,10 @@ func Ask(ctx context.Context, c *http.Client, read, header, link, token string, 
 	}
 	r := FromHeader(resp.Header, header, link)
 	r.Read = now
+	// Take the end the answer names, in the one form GitHub names it in
+	if end, err := time.Parse(expiresLayout, resp.Header.Get(ExpiresHeader)); err == nil {
+		r.Expires = end.UTC()
+	}
 	return r, nil
 }
 

@@ -63,9 +63,9 @@ func grantScopes(s access.SignIn) Cell {
 	return Cell{Value: words.Or(strings.Join(s.Scopes, ", "), none)}
 }
 
-// SecretAccessHeader labels a row of a secret, what the forge says it may do, and what it may do beyond the features'
-// needs.
-var SecretAccessHeader = []string{"SECRET", "HOST", "SCOPES", "SINCE", "MORE"}
+// SecretAccessHeader labels a row of a secret, what the forge says it may do, what it may do beyond the features'
+// needs, and when it ends.
+var SecretAccessHeader = []string{"SECRET", "HOST", "SCOPES", "SINCE", "MORE", "ENDS"}
 
 // untilFirstUse stands for the scopes of a secret the forge is yet to name, which it names in its answer to the first
 // request that carries the secret.
@@ -73,10 +73,10 @@ const untilFirstUse = "unknown until first use"
 
 // SecretAccessRow is how a secret shows in a row of the access: the host that named its scopes, the scopes and since
 // when, or that they stay unknown until its first use or out of reach with the page that lists them, and the scopes
-// it holds beyond what the features declare.
+// it holds beyond what the features declare, and when it ends.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
 	r := secretRights(s, now)
-	return []Cell{r.Host, r.Scopes, r.Since, r.More}
+	return []Cell{r.Host, r.Scopes, r.Since, r.More, SecretEnd(s.Expires, now)}
 }
 
 // secretRights is what a secret lets the cage do: the host that named its scopes, the scopes and since when, and the

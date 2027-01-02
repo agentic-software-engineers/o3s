@@ -1,4 +1,4 @@
-// Package devcontainer edits the features and env in an o3s home's dev container config and
+// Package devcontainer edits the features, env and secrets in an o3s home's dev container config and
 // keeps every comment and the layout the user gave it.
 package devcontainer
 
@@ -120,6 +120,39 @@ func (c *Config) SetEnv(key, value string) {
 // RemoveEnv drops a variable and reports whether the config set it.
 func (c *Config) RemoveEnv(key string) bool {
 	return c.remove("containerEnv", func(m hujson.ObjectMember) bool { return name(m) == key })
+}
+
+// Secret is what the Dev Container spec's secrets block names of a secret: what it is for and the page that tells how
+// to get it, which o3s takes as the page that renews it.
+type Secret struct {
+	Description      string `json:"description,omitempty"`
+	DocumentationURL string `json:"documentationUrl,omitempty"`
+}
+
+// Secret hands back what the config names of a secret, and whether it names the secret.
+func (c *Config) Secret(key string) (Secret, bool) {
+	// Find the secret in the secrets block
+	for _, m := range c.find("secrets").Members {
+		// Take the entry of the secret
+		if name(m) == key {
+			v := m.Value.Clone()
+			v.Standardize()
+			var s Secret
+			_ = json.Unmarshal(v.Pack(), &s)
+			return s, true
+		}
+	}
+	return Secret{}, false
+}
+
+// SetSecret names what a secret is for and where to renew it, in the place of what the config named of it.
+func (c *Config) SetSecret(key string, s Secret) {
+	c.set("secrets", func(m hujson.ObjectMember) bool { return name(m) == key }, key, s)
+}
+
+// RemoveSecret drops a secret from the secrets block and reports whether the config named it.
+func (c *Config) RemoveSecret(key string) bool {
+	return c.remove("secrets", func(m hujson.ObjectMember) bool { return name(m) == key })
 }
 
 // set gives the first member that matches a new name and value, or appends one in the object's layout.

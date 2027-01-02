@@ -122,10 +122,11 @@ type FeatureOption struct {
 	Description         string
 }
 
-// Secret is a secret the home knows, and whether it holds a value.
+// Secret is a secret the home knows, whether it holds a value, and when it ends, empty where the home names no end.
 type Secret struct {
-	Name string
-	Set  bool
+	Name    string
+	Set     bool
+	Expires string
 }
 
 // Kind is the way a question takes its answer.

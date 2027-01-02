@@ -39,8 +39,10 @@ type Snapshot struct {
 	keys   []config.Key
 	oauth  []config.OAuth
 	rights []config.Rights
-	store  secrets.Store
-	ocsf   bool
+	// ends hold when each secret the user set ends, by its name.
+	ends  map[string]config.Secret
+	store secrets.Store
+	ocsf  bool
 }
 
 // Load reads the allowlist and the secrets. An allowlist that fails to read leaves every host refused, and a secrets
@@ -53,7 +55,7 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 		log.Error("allowlist unreadable, refusing every host", "err", err)
 		return s
 	}
-	s.hosts, s.keys, s.oauth, s.rights, s.ocsf = c.Hosts, c.Keys, c.OAuth, c.Rights, c.OCSF
+	s.hosts, s.keys, s.oauth, s.rights, s.ends, s.ocsf = c.Hosts, c.Keys, c.OAuth, c.Rights, c.Secrets, c.OCSF
 	store, err := secrets.Load(f.Secrets)
 	// Send every secret empty while the secrets fail to read
 	if err != nil {

@@ -94,14 +94,20 @@ func reaches(a access.Access) []Option {
 	return []Option{{Value: reachesRow, Label: label, Columns: []Cell{{Value: "on " + hostsTab}}, Opens: Place{Tab: hostsTab}}}
 }
 
-// tokens lists every secret and sign-in the proxy injects with what it may do, and what it may do beyond the features'
-// needs, each opening its own row of the secrets tab.
+// tokens lists every secret and sign-in the proxy injects with the host that named its rights, or in its place an end
+// that needs the user, what it may do and what it may do beyond the features' needs, each opening its own row of the
+// secrets tab.
 func tokens(a access.Access, now time.Time) []Option {
 	var out []Option
 	// Show every secret by the host that named its scopes
 	for _, s := range a.Secrets {
 		r := secretRights(s, now)
-		out = append(out, Option{Value: aside(secretsTab, s.Name), Label: s.Name, Columns: []Cell{r.Host, held(s, r)}, Opens: Place{Tab: secretsTab, Row: s.Name}})
+		where := r.Host
+		// Name an end that needs the user in place of the host, which the secrets tab still names
+		if Ending(s.Expires, now) {
+			where = SecretEnd(s.Expires, now)
+		}
+		out = append(out, Option{Value: aside(secretsTab, s.Name), Label: s.Name, Columns: []Cell{where, held(s, r)}, Opens: Place{Tab: secretsTab, Row: s.Name}})
 	}
 	// Show every sign-in by its state and what its grant may do
 	for _, s := range a.SignIns {

@@ -106,6 +106,9 @@ type Secret struct {
 	Link string `json:"link,omitempty"`
 	// Declared marks a secret an installed feature declares the rights it needs of, which More is measured against.
 	Declared bool `json:"declared,omitempty"`
+	// Expires is when the secret ends, as the home names it or else as the host's read of its rights found it, and
+	// empty where neither names an end.
+	Expires string `json:"expires,omitempty"`
 }
 
 // SignIn is one of the home's sign-ins: how it runs, whether it holds a grant, and what that grant may do.

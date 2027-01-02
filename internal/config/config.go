@@ -72,7 +72,9 @@ type Config struct {
 	Resources *Resources `json:"resources,omitempty"`
 	// Rights are how the host reads the rights of the tokens features declare, with what each feature needs.
 	Rights []Rights `json:"rights,omitempty"`
-	Stores []Store  `json:"stores"`
+	// Secrets hold when each secret the user set ends, by its name.
+	Secrets map[string]Secret `json:"secrets,omitempty"`
+	Stores  []Store           `json:"stores"`
 	// VM sets the processors and memory of the home's VM, each the default share of the host where the home leaves it
 	// out.
 	VM *Resources `json:"vm,omitempty"`
@@ -478,6 +480,10 @@ func (c Config) check() error {
 	}
 	// Name a declaration of rights that breaks a rule of its own
 	if err := c.checkRights(); err != nil {
+		return err
+	}
+	// Name a secret whose end breaks a rule of its own
+	if err := c.checkSecrets(); err != nil {
 		return err
 	}
 	// Name a host that binds a sign-in outside a header

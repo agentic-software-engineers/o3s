@@ -160,6 +160,7 @@ func newCageStart() *cobra.Command {
 		Short: "Start the home's VM, or its stack and cage on this machine",
 		Args:  usage(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			warnEnding(cmd)
 			// Start the VM of a home that lives in one
 			if m, inVM, err := homeMachine(); inVM {
 				// Hand back a VM out of reach
