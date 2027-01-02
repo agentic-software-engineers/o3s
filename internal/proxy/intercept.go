@@ -397,6 +397,15 @@ func (b *buffered) Read(p []byte) (int, error) {
 	return b.r.Read(p)
 }
 
+// CloseWrite ends the writing side alone where the connection beneath allows it.
+func (b *buffered) CloseWrite() error {
+	// Pass the half-close on where the connection beneath has one
+	if cw, ok := b.Conn.(closeWriter); ok {
+		return cw.CloseWrite()
+	}
+	return errors.ErrUnsupported
+}
+
 // owned is the cage's connection beneath its TLS, which reports when whoever holds it closes it.
 type owned struct {
 	net.Conn
@@ -409,6 +418,15 @@ func (o *owned) Close() error {
 	err := o.Conn.Close()
 	o.once.Do(func() { close(o.closed) })
 	return err
+}
+
+// CloseWrite ends the writing side alone where the connection beneath allows it.
+func (o *owned) CloseWrite() error {
+	// Pass the half-close on where the connection beneath has one
+	if cw, ok := o.Conn.(closeWriter); ok {
+		return cw.CloseWrite()
+	}
+	return errors.ErrUnsupported
 }
 
 // single is a listener that hands over one connection and then waits until it closes.
