@@ -7,6 +7,8 @@ package update_test
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -25,8 +27,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
@@ -67,7 +71,7 @@ echo "marker $(bash -lc 'echo "$` + fixture.Secret + `"')"
 var wanted = regexp.MustCompile(`^commit [0-9a-f]{40}\nchanges \?\? changed\nfiles committed changed \nfeature kept\ntool /\S+/gh\nmarker o3s-[0-9a-f]{64}\n$`)
 
 // The home in a VM, the default, keeps its projects, its feature's data, its settings and its secrets through an update
-// to the next release.
+// to the next release, which swaps the VM's system image for the next release's at its next start.
 func TestAnUpdateKeepsAVMHome(t *testing.T) {
 	anUpdateKeeps(t, true, "init", "--yes")
 }
@@ -80,8 +84,8 @@ func TestAnUpdateKeepsAProcessHome(t *testing.T) {
 
 // anUpdateKeeps makes a home with the release it starts from, fills it, runs o3s update as that release's user does and
 // then the steps the release notes name, and requires o3s to be the next release and the home to hold what it held. A
-// home in a VM also has to stage the next release's image.
-func anUpdateKeeps(t *testing.T, vm bool, initArgs ...string) {
+// home in a VM also has to stage the next release's image, boot it at the VM's next start and hold what it held on it.
+func anUpdateKeeps(t *testing.T, inVM bool, initArgs ...string) {
 	t.Helper()
 	from, next := aBinary(t, fromSetting), os.Getenv(toSetting)
 	// Stop a run that names no release to update to, or the one the home starts from
@@ -112,12 +116,23 @@ func anUpdateKeeps(t *testing.T, vm bool, initArgs ...string) {
 	if to.version != next {
 		t.Fatalf("o3s update left o3s at %s, want %s\n%s", to.version, next, updated)
 	}
-	// Require a home in a VM to stage the image of the next release, which the release's publish pushes to the registry
-	// before its smoke test runs this
-	if vm && !strings.Contains(updated, "new image, at the VM's next start") {
-		t.Errorf("o3s update printed\n%s\nwant the VM's new image staged for its next start", updated)
+	var staged vm.Base
+	// Stop the VM of a home that staged the next release's image, so the cage's start boots it
+	if inVM {
+		staged = machine(t).Staged
+		// Stop at an update that staged no image of the next release, which the release's publish pushes to the registry
+		// before its smoke test runs this
+		if !strings.Contains(updated, "new image, at the VM's next start") || staged.Version != next || staged.Sum == "" {
+			t.Fatalf("o3s update printed\n%s\nand staged %+v, want the VM's new image of %s staged for its next start", updated, staged, next)
+		}
+		to.must(t, "", "cage", "stop")
 	}
 	to.must(t, "", "cage", "start")
+	// Require a home in its VM to boot the staged image and hold what it held on it
+	if inVM {
+		requireBooted(t, staged)
+		requireKept(t, before, read(t, to, holds), "the swap of the VM's image")
+	}
 	to.must(t, "", "cage", "rebuild")
 
 	after := read(t, to, holds)
@@ -129,36 +144,58 @@ func anUpdateKeeps(t *testing.T, vm bool, initArgs ...string) {
 	if running := to.must(t, "", "host", "status"); !strings.HasSuffix(strings.TrimSpace(running), "version "+to.version) {
 		t.Errorf("o3s host status = %q, want version %s", running, to.version)
 	}
+	requireKept(t, before, after, "the update")
+	// Say what the run compared, for a reader of its log
+	if !t.Failed() {
+		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the hosts the feature needs, the workspace, and the secret with its marker", from.version, to.version)
+	}
+}
+
+// requireBooted requires a home's VM to boot the image the update staged, with nothing left beside it. Only then it
+// logs the image's checksum, so a run's log names the image it booted.
+func requireBooted(t *testing.T, staged vm.Base) {
+	t.Helper()
+	m := machine(t)
+	// Report an image other than the one staged, or a disk left beside it: the record names the new image from the swap
+	// on, and only an empty fallback says its guest came up
+	if m.Image != staged || m.Staged != (vm.Base{}) || m.Fallback != (vm.Base{}) {
+		t.Errorf("the VM boots %+v, staged %+v, fallback %+v, want %+v booted and nothing left beside it", m.Image, m.Staged, m.Fallback, staged)
+		return
+	}
+	t.Logf("booted image %s", m.Image.Sum)
+}
+
+// requireKept requires a home to hold what it held before a step: the projects, the feature with its data and the
+// secret's marker in the cage, the workspace, the user's settings, the hosts the feature needs, the features and the
+// secret on the host.
+func requireKept(t *testing.T, before, after state, step string) {
+	t.Helper()
 	// Require the projects, the feature with its data and the secret's marker in the cage as they were
 	if after.cage != before.cage {
-		t.Errorf("the cage holds\n%s\nwant what it held before the update\n%s", after.cage, before.cage)
+		t.Errorf("after %s the cage holds\n%s\nwant what it held before\n%s", step, after.cage, before.cage)
 	}
 	// Require the workspace to list the project still
 	if after.workspace != before.workspace {
-		t.Errorf("the workspace = %s\nwant it as it was\n%s", after.workspace, before.workspace)
+		t.Errorf("after %s the workspace = %s\nwant it as it was\n%s", step, after.workspace, before.workspace)
 	}
 	// Require what the user set as it was
 	if diff := cmp.Diff(before.settings, after.settings); diff != "" {
-		t.Errorf("the settings changed (-before +after):\n%s", diff)
+		t.Errorf("after %s the settings changed (-before +after):\n%s", step, diff)
 	}
 	// Require each host the feature needs as open as it was
 	for _, host := range before.needed {
-		// Report a host the update dropped, narrowed or took the feature off
+		// Report a host the step dropped, narrowed or took the feature off
 		if !slices.Contains(after.needed, host) {
-			t.Errorf("the feature needs %q, want %q among them", after.needed, host)
+			t.Errorf("after %s the feature needs %q, want %q among them", step, after.needed, host)
 		}
 	}
 	// Require the same features
 	if !slices.Equal(after.features, before.features) {
-		t.Errorf("the features = %v, want %v", after.features, before.features)
+		t.Errorf("after %s the features = %v, want %v", step, after.features, before.features)
 	}
 	// Require the secret's value on the host
 	if after.secret != before.secret {
-		t.Errorf("the secret's value differs from the one stored before the update")
-	}
-	// Say what the run compared, for a reader of its log
-	if !t.Failed() {
-		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the hosts the feature needs, the workspace, and the secret with its marker", from.version, to.version)
+		t.Errorf("after %s the secret's value differs from the one stored before", step)
 	}
 }
 
@@ -282,6 +319,18 @@ func read(t *testing.T, o3s binary, script string) state {
 	}
 	s.secret, _ = store.Value(fixture.Secret)
 	return s
+}
+
+// machine reads what the home's VM records, its images among them.
+func machine(t *testing.T) vm.Machine {
+	t.Helper()
+	var m vm.Machine
+	spec, err := os.ReadFile(filepath.Join(paths.VMs(), record(t).VM(), "machine.json"))
+	// Stop when the machine stays unread
+	if err := errors.Join(err, json.Unmarshal(spec, &m)); err != nil {
+		t.Fatalf("read the VM's machine = %v", err)
+	}
+	return m
 }
 
 // cages is the command that names the cage's running container.
