@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 )
 
@@ -78,14 +79,47 @@ func TestReachNamesTheDesktopLoginThatBringsUpTheDomain(t *testing.T) {
 	}
 }
 
-// Task Scheduler is in reach for every user, so Reach asks it nothing.
-func TestReachFindsTaskSchedulerInReach(t *testing.T) {
+// Task Scheduler is in reach for a user who holds a desktop session, the one it runs the task in, so Reach asks it
+// nothing and asks for the user's session alone.
+func TestReachFindsTaskSchedulerWithTheUsersDesktop(t *testing.T) {
 	m, c := aTaskScheduler(t)
+	var asked []string
+	m.Desktop = func(user string) (bool, error) { asked = append(asked, user); return true, nil }
 
 	err := m.Reach(t.Context())
 
-	// Require Task Scheduler in reach, with no command run
-	if err != nil || len(c.ran) != 0 {
-		t.Errorf("Reach = %v after %v, want nil and no command", err, c.ran)
+	// Require Task Scheduler in reach, with no command run and the user's own session asked for
+	if diff := cmp.Diff([]string{fixture.UserSID}, asked); err != nil || len(c.ran) != 0 || diff != "" {
+		t.Errorf("Reach = %v after %v, asked (-want +got):\n%s", err, c.ran, diff)
+	}
+}
+
+// A user without a desktop session is out of Task Scheduler's reach, as it runs the task in an existing interactive
+// session alone, so Reach names the desktop sign-in.
+func TestReachNamesTheDesktopSignInWhereTheUserHoldsNoSession(t *testing.T) {
+	m, _ := aTaskScheduler(t)
+	m.Desktop = func(string) (bool, error) { return false, nil }
+
+	err := m.Reach(t.Context())
+
+	var out *supervise.Unreachable
+	want := "sign in to this PC's desktop as this user, the session Task Scheduler runs the host process in"
+	// Require Task Scheduler out of reach, with the desktop sign-in
+	if !errors.As(err, &out) || out.Step != want || !errors.Is(err, supervise.ErrUnavailable) {
+		t.Errorf("Reach = %v, want out of reach with the step %q", err, want)
+	}
+}
+
+// Sessions that stay unread leave Task Scheduler in reach, as nothing shows the user without one, and the start names
+// what it meets.
+func TestReachLeavesTaskSchedulerInReachWhereTheSessionsStayUnread(t *testing.T) {
+	m, _ := aTaskScheduler(t)
+	m.Desktop = func(string) (bool, error) { return false, errRefused }
+
+	err := m.Reach(t.Context())
+
+	// Require Task Scheduler in reach
+	if err != nil {
+		t.Errorf("Reach = %v, want nil", err)
 	}
 }
