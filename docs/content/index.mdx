@@ -51,7 +51,7 @@ Your package manager brings curl and xz, for example on Debian and Ubuntu:
 sudo apt-get install curl xz-utils
 ```
 
-The home's VM runs through /dev/kvm, which the kvm group owns. Join it once, then log in again so the group takes effect:
+The home's VM runs through /dev/kvm. Where /dev/kvm is closed to you, join the kvm group, which owns it, then log in again so the group takes effect:
 
 ```sh
 sudo usermod -aG kvm $USER
