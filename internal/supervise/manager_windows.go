@@ -21,6 +21,7 @@ func New(s Service) (Manager, error) {
 		Tasks:    filepath.Join(paths.State(), "tasks"),
 		Launcher: LauncherBeside(s.Binary),
 		User:     u.Uid,
+		Desktop:  desktopSession,
 	}, nil
 }
 

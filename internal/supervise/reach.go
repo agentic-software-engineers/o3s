@@ -2,6 +2,7 @@ package supervise
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -55,7 +56,20 @@ func (m Launchd) Reach(ctx context.Context) error {
 	return nil
 }
 
-// Reach finds Task Scheduler in reach, as the system runs it for every user.
-func (TaskScheduler) Reach(context.Context) error {
+// signInStep enters the desktop sign-in, which opens the session Task Scheduler runs the task in.
+const signInStep = "sign in to this PC's desktop as this user, the session Task Scheduler runs the host process in"
+
+// errNoDesktop is a user without a desktop session, which a task of the interactive token logon type runs in alone.
+var errNoDesktop = errors.New("the user holds no desktop session, and Task Scheduler runs the task in an existing interactive session alone")
+
+// Reach finds Task Scheduler in reach where the user holds a desktop session, as the system runs it for every user and
+// runs the task in the user's existing interactive session alone. Sessions that stay unread leave it in reach, as
+// nothing shows the user without one, and the start names what it meets.
+func (m TaskScheduler) Reach(context.Context) error {
+	signedIn, err := m.Desktop(m.User)
+	// Name the desktop sign-in where the user holds no session
+	if err == nil && !signedIn {
+		return &Unreachable{Step: signInStep, Err: errNoDesktop}
+	}
 	return nil
 }

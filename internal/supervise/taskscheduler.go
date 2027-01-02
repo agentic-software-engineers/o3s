@@ -64,6 +64,8 @@ type TaskScheduler struct {
 	Launcher string
 	// User is the security identifier of the account the task runs as.
 	User string
+	// Desktop reports whether a user, by security identifier, holds a desktop session, the one the task runs in.
+	Desktop func(user string) (bool, error)
 }
 
 // Task renders the service's Task Scheduler task, which the launcher runs as the user.
@@ -79,6 +81,10 @@ func Task(s Service, launcher, user string) []byte {
 // Install keeps the task among the user's task files and registers it with Task Scheduler in place of the earlier
 // task, once that one has ended. A task that matches and is registered stays as it is.
 func (m TaskScheduler) Install(ctx context.Context) error {
+	// Name the desktop sign-in where the task would never run
+	if err := m.Reach(ctx); err != nil {
+		return err
+	}
 	task := encodeUTF16(Task(m.Service, m.Launcher, m.User))
 	// Leave a task that matches the service and is registered as it is
 	if current(m.path(), task) && m.Installed(ctx) {

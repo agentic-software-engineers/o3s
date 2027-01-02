@@ -18,11 +18,14 @@ import (
 const taskName = "o3s-host-" + fixture.HomeName
 
 // aTaskScheduler is the Task Scheduler manager of the test's home, its task files in a folder of the test's own, run
-// by the stand-in manager.
+// by the stand-in manager, for a user who holds a desktop session.
 func aTaskScheduler(t *testing.T) (supervise.TaskScheduler, *commands) {
 	t.Helper()
 	c := &commands{}
-	return supervise.TaskScheduler{Service: aWindowsService(), Run: c.run, Tasks: t.TempDir(), Launcher: fixture.Launcher, User: fixture.UserSID}, c
+	return supervise.TaskScheduler{
+		Service: aWindowsService(), Run: c.run, Tasks: t.TempDir(), Launcher: fixture.Launcher, User: fixture.UserSID,
+		Desktop: func(string) (bool, error) { return true, nil },
+	}, c
 }
 
 // The task runs the home's host process through the launcher at the user's logon, for as long as it lasts, with the
@@ -70,6 +73,19 @@ func TestInstallRegistersANewTask(t *testing.T) {
 	// Report a task file other than the task in UTF-16 with its byte order mark
 	if got, want := held(t, path), utf16LE(string(supervise.Task(m.Service, fixture.Launcher, fixture.UserSID))); got != want {
 		t.Errorf("task file = %q, want %q", got, want)
+	}
+}
+
+// Install names the desktop sign-in in the very words Reach does, and registers nothing, as the task would never run.
+func TestInstallNamesTheDesktopSignInAsReachDoes(t *testing.T) {
+	m, c := aTaskScheduler(t)
+	m.Desktop = func(string) (bool, error) { return false, nil }
+
+	installed, reached := m.Install(t.Context()), m.Reach(t.Context())
+
+	// Require the same report from both, and no command run
+	if installed == nil || reached == nil || installed.Error() != reached.Error() || len(c.ran) != 0 {
+		t.Errorf("Install = %v, Reach = %v after %v, want the same report and no command", installed, reached, c.ran)
 	}
 }
 
