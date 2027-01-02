@@ -110,6 +110,7 @@ stderr 'Run ''o3s project add --help'' for usage.'
 
 -- want-clone.log --
 up --workspace-folder $WORK/o3s --log-format json
+read-configuration --workspace-folder $WORK/o3s --include-merged-configuration --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id ssh-add -l
 exec --workspace-folder $WORK/o3s --container-id cage-id env LC_ALL=C git clone git@github.com:torvalds/linux.git /home/ubuntu/projects/github.com/torvalds/linux
 -- want.code-workspace --
