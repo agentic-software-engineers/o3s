@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // An urgent mark, which asks homes to stop their work for a restart, comes by hand alone and from main alone: the

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // rerunApart ends a concurrency group with a group of a re-run's own, so a re-run of an older run never stops the newest
