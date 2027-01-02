@@ -79,7 +79,7 @@ func TestARollbackToTheReleasesImageKeepsTheHome(t *testing.T) {
 	if err := d.Create(t.Context(), m); err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
-	old := recorded(t, name).Image
+	old := recorded(t, name).Image.Sum
 	started(t, d)
 	loaded, loadedErr := guest(t, d, name, "sh", "-c", imagesTagged)
 	_, writeErr := guest(t, d, name, "sh", "-c", "printf %s '"+fixture.Message+"' > "+homeFolder+"/kept && sync")
@@ -131,7 +131,7 @@ func TestARollbackToTheReleasesImageKeepsTheHome(t *testing.T) {
 		t.Errorf("the jobs' shares at %s = %v, want them the VM user's", paths.GuestJobShares, sharesErr)
 	}
 	// Require the machine to record the release's image alone
-	if old == "" || rolled.Image != old || rolled.Staged != "" || rolled.Fallback != "" || rolled.Rejected != "" {
-		t.Errorf("machine image %q, staged %q, fallback %q, rejected %q, want %q alone", rolled.Image, rolled.Staged, rolled.Fallback, rolled.Rejected, old)
+	if old == "" || rolled.Image.Sum != old || rolled.Staged.Sum != "" || rolled.Fallback.Sum != "" || rolled.Rejected.Sum != "" {
+		t.Errorf("machine image %q, staged %q, fallback %q, rejected %q, want %q alone", rolled.Image.Sum, rolled.Staged.Sum, rolled.Fallback.Sum, rolled.Rejected.Sum, old)
 	}
 }
