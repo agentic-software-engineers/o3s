@@ -128,3 +128,20 @@ func (c Config) checkRights() error {
 	}
 	return nil
 }
+
+// RightsRead hands back the declaration of a secret's rights whose read the host may ask with the secret's real value:
+// one that names a read whose host carries the secret, so the value goes nowhere the proxy would not take it.
+func (c Config) RightsRead(name string) (Rights, bool) {
+	i := slices.IndexFunc(c.Rights, func(r Rights) bool { return r.Name == name && r.Read != "" })
+	// Name no read where no feature declares one for the secret
+	if i < 0 {
+		return Rights{}, false
+	}
+	u, err := url.Parse(c.Rights[i].Read)
+	// Name no read whose host stays unknown
+	if err != nil {
+		return Rights{}, false
+	}
+	carried := slices.ContainsFunc(c.Hosts, func(h Host) bool { return h.Name == u.Hostname() && h.Carries(name) })
+	return c.Rights[i], carried
+}

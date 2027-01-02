@@ -209,8 +209,8 @@ func loadSecrets() (string, secrets.Store, error) {
 }
 
 // readRights reads what a secret's token may do, on the host with its real value, where a feature of the working home
-// declares a read for it, and keeps the read in the home's state folder, which the cage never mounts. A secret no
-// feature declares a read for, or one stored outside a home, reads nothing.
+// declares a read for it at a host that carries the secret, and keeps the read in the home's state folder, which the cage never mounts. A secret no
+// feature declares such a read for, or one stored outside a home, reads nothing.
 func readRights(ctx context.Context, name string, store secrets.Store) error {
 	r, err := currentHome()
 	// Read nothing outside a home
@@ -222,14 +222,13 @@ func readRights(ctx context.Context, name string, store secrets.Store) error {
 	if err != nil {
 		return err
 	}
-	i := slices.IndexFunc(c.Rights, func(d config.Rights) bool { return d.Name == name && d.Read != "" })
+	d, declared := c.RightsRead(name)
 	value, held := store.Value(name)
-	// Read nothing for a secret no feature declares a read for
-	if i < 0 || !held {
+	// Read nothing for a secret no feature declares a read for at a host that carries it
+	if !declared || !held {
 		return nil
 	}
-	d := c.Rights[i]
-	got, err := rights.Ask(ctx, &http.Client{Timeout: rightsTimeout}, d.Read, d.Header, d.Link, value, time.Now())
+	got, err := rights.Ask(ctx, rightsClient, d.Read, d.Header, d.Link, value, time.Now())
 	// Hand back a read that fails
 	if err != nil {
 		return err
@@ -237,8 +236,12 @@ func readRights(ctx context.Context, name string, store secrets.Store) error {
 	return rights.Keep(hostd.Locate(r.Name, r.Path).Rights(), name, got)
 }
 
-// rightsTimeout bounds the read of a token's rights, so a silent endpoint leaves the stored secret to stand.
-const rightsTimeout = 10 * time.Second
+// rightsClient asks a read of a token's rights within a bound, so a silent endpoint leaves the stored secret to stand,
+// and follows no redirect, so the real value stays with the host that carries it.
+var rightsClient = &http.Client{
+	Timeout:       10 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // homeConfig reads the settings of the home the command runs in.
 func homeConfig() (config.Config, error) {
