@@ -22,11 +22,23 @@ exec o3s firewall add gitlab.com --port 22
 cp o3s.code-workspace $WORK/before
 cp $WORK/empty $WORK/no-key
 rm $WORK/devcontainer.log
+env SSH_AUTH_SOCK=$WORK/agent.sock
 ! exec o3s project add gitlab.com/group/sub/app
 ! stdout 'Added'
 stderr 'no key in the cage''s SSH agent to clone group/sub/app, bind one and add the project again:$'
 stderr '^  o3s key add <name> --host gitlab\.com$'
 stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! grep 'git clone' $WORK/devcontainer.log
+cmp o3s.code-workspace $WORK/before
+
+# From a shell that hands the host no agent, such as an SSH session without its agent, the user is told to start one
+# or connect with it, and add the project again
+env SSH_AUTH_SOCK=
+! exec o3s project add gitlab.com/group/sub/app
+! stdout 'Added'
+stderr 'no SSH agent in this shell to clone group/sub/app, start one or connect with ssh -A and add the project again:$'
+stderr '^  o3s project add gitlab\.com/group/sub/app$'
+! stderr 'o3s key add'
 ! grep 'git clone' $WORK/devcontainer.log
 cmp o3s.code-workspace $WORK/before
 rm $WORK/no-key
