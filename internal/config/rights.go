@@ -130,6 +130,17 @@ func (c Config) checkRights() error {
 	return nil
 }
 
+// RightsOf hands back the declaration of a token's rights, a secret's or a sign-in's by its name, and whether a
+// feature declares one.
+func (c Config) RightsOf(name string) (Rights, bool) {
+	i := slices.IndexFunc(c.Rights, func(r Rights) bool { return r.Name == name })
+	// Name no declaration where no feature declares one
+	if i < 0 {
+		return Rights{}, false
+	}
+	return c.Rights[i], true
+}
+
 // RightsRead hands back the declaration of a secret's rights whose read the host may ask with the secret's real value:
 // one that names a read whose host carries the secret on the read's port, so the value goes nowhere the proxy would
 // not take it.

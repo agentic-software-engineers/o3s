@@ -9,6 +9,8 @@ import (
 	"slices"
 
 	"github.com/tailscale/hujson"
+
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 )
 
 // Own is the part of a dev container config that belongs to the home, each key as the home writes it, its comments
@@ -17,6 +19,7 @@ type Own struct {
 	Features     json.RawMessage `json:"features,omitempty"`
 	ContainerEnv json.RawMessage `json:"containerEnv,omitempty"`
 	InstallOrder json.RawMessage `json:"overrideFeatureInstallOrder,omitempty"`
+	Secrets      json.RawMessage `json:"secrets,omitempty"`
 }
 
 // ReadOwn reads the part of the dev container config that belongs to the home in a folder.
@@ -40,18 +43,19 @@ func ReadOwn(dir string) (Own, error) {
 	return own, nil
 }
 
-// Check turns away a part whose features, variables or install order take another form than the dev container CLI reads,
-// so everything the part holds has a name to show.
+// Check turns away a part whose features, variables, install order or secrets take another form than the dev container
+// CLI reads, so everything the part holds has a name to show.
 func (o Own) Check() error {
 	var features map[string]json.RawMessage
 	var env map[string]string
 	var order []string
+	var secrets map[string]devcontainer.Secret
 	// Read every key the part holds in its form
 	for _, k := range []struct {
 		name  string
 		value json.RawMessage
 		into  any
-	}{{"features", o.Features, &features}, {"containerEnv", o.ContainerEnv, &env}, {"overrideFeatureInstallOrder", o.InstallOrder, &order}} {
+	}{{"features", o.Features, &features}, {"containerEnv", o.ContainerEnv, &env}, {"overrideFeatureInstallOrder", o.InstallOrder, &order}, {"secrets", o.Secrets, &secrets}} {
 		// Leave a key the part lacks aside
 		if len(k.value) == 0 {
 			continue

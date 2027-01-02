@@ -65,6 +65,7 @@ func (s *Snapshot) Access(now time.Time, held map[string]grants.Held, seen []tok
 			}
 			listed[name] = true
 			out.Secrets = append(out.Secrets, s.secretRights(name, seen, read)...)
+			s.dated(out.Secrets, name, read[name])
 		}
 	}
 	return out
@@ -124,6 +125,23 @@ func (s *Snapshot) secretRights(name string, seen []tokenscopes.Seen, read map[s
 		out = append(out, access.Secret{Name: name})
 	}
 	return out
+}
+
+// dated gives every row of a secret its end: the one the home names, or else the one the host's read of its rights
+// found.
+func (s *Snapshot) dated(rows []access.Secret, name string, read rights.Rights) {
+	end := s.ends[name].Expires
+	// Take the end the read found where the home names none
+	if end == "" && !read.Expires.IsZero() {
+		end = config.EndTime(read.Expires)
+	}
+	// Date every row of the secret
+	for i := range rows {
+		// Date a row of the secret
+		if rows[i].Name == name {
+			rows[i].Expires = end
+		}
+	}
 }
 
 // needed names the rights the features declare a secret needs and the host their read asks, and reports whether any

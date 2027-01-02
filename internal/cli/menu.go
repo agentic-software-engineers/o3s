@@ -536,7 +536,7 @@ func stackFacts(ctx context.Context, r homes.Record, exists bool) []menu.Fact {
 }
 
 // menuSecrets lists every secret the hosts carry or the secrets file names, once each, noting whether it holds a
-// value, and leaves out the sign-ins, which hold none.
+// value and when it ends, and leaves out the sign-ins, which hold none.
 func menuSecrets(hosts []config.Host, c config.Config) []menu.Secret {
 	var names []string
 	// Take every secret a host carries
@@ -557,7 +557,7 @@ func menuSecrets(hosts []config.Host, c config.Config) []menu.Secret {
 			continue
 		}
 		_, set := store.Value(name)
-		out = append(out, menu.Secret{Name: name, Set: set})
+		out = append(out, menu.Secret{Name: name, Set: set, Expires: c.Secrets[name].Expires})
 	}
 	return out
 }

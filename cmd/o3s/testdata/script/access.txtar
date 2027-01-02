@@ -63,8 +63,8 @@ registry.example.com  443    build  none           for good  o3s
 SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
 
-SECRET         HOST  SCOPES                   SINCE    MORE
-EXAMPLE_TOKEN  none  unknown until first use  not yet  rights unknown
+SECRET         HOST  SCOPES                   SINCE    MORE            ENDS
+EXAMPLE_TOKEN  none  unknown until first use  not yet  rights unknown  not named
 
 FEATURE                               PRIVILEGES       WIDENS
 registry.example.com/features/tool:1  full privileges  none

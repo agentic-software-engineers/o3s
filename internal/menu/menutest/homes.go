@@ -131,7 +131,7 @@ func liveAccess() access.Access {
 		},
 		Secrets: []access.Secret{
 			{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Subdomain, Scopes: []string{"admin:org", "repo", "delete_repo"}, More: []string{"admin:org", "delete_repo"}, Declared: true, Since: fixture.Now},
-			{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings},
+			{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings, Expires: fixture.InAnHourText},
 		},
 		SignIns:     []access.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true}},
 		FromMachine: []access.Forward{{What: Dir, Mode: access.ReadOnly, Via: access.Engine}, {What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}},
@@ -182,9 +182,9 @@ func job() config.Job {
 	}
 }
 
-// secrets are a secret waiting for its value and one that holds it.
+// secrets are a secret waiting for its value and one that holds it, which ends within the days o3s warns ahead.
 func secrets() []menu.Secret {
-	return []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true}}
+	return []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true, Expires: fixture.InAnHourText}}
 }
 
 // OAuth are the sign-ins the full home's settings hold: one with stand-ins, which holds a grant, and one whose tool

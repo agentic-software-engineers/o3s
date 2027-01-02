@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"github.com/google/go-cmp/cmp"
@@ -190,9 +191,10 @@ func aHomeWithKeys() Home {
 }
 
 // The secrets tab lists the secrets, the sign-ins and the keys in one list, each row naming its kind, its state and
-// the hosts it serves.
+// the hosts it serves, and a secret's row when it ends.
 func TestTheSecretsTabListsEveryKindInOneList(t *testing.T) {
 	h := aHomeWithKeys()
+	h.Secrets = []Secret{h.Secrets[0], {Name: h.Secrets[1].Name, Set: h.Secrets[1].Set, Expires: fixture.FarAheadText}}
 
 	q, _ := Next(h, nil)
 
@@ -206,14 +208,14 @@ func TestTheSecretsTabListsEveryKindInOneList(t *testing.T) {
 		}
 	}
 	want := [][]string{
-		{fixture.Secret, "secret", string(status.Waiting), fixture.Subdomain},
-		{fixture.OtherSecret, "secret", string(status.Set), none},
-		{fixture.OtherSecret + "_SIGNIN", "sign-in", string(status.SignedIn), none},
+		{fixture.Secret, "secret", string(status.Waiting), fixture.Subdomain, unnamedEnd},
+		{fixture.OtherSecret, "secret", string(status.Set), none, "on " + fixture.FarAhead.Format(time.DateOnly)},
+		{fixture.OtherSecret + "_SIGNIN", "sign-in", string(status.SignedIn), none, "renewed by the host"},
 		{fixture.Key, "ssh key", string(status.Ready), fixture.Host},
 		{fixture.AgeKey, "age key", string(status.Missing), none},
 	}
 	// Require the header and every row by its kind
-	if !cmp.Equal([]string{"NAME", "KIND", "STATE", "HOSTS"}, secrets.Header) || !cmp.Equal(want, rows) {
+	if !cmp.Equal([]string{"NAME", "KIND", "STATE", "HOSTS", "ENDS"}, secrets.Header) || !cmp.Equal(want, rows) {
 		t.Errorf("Secrets = %v with rows %v, want %v", secrets.Header, rows, want)
 	}
 }
@@ -336,7 +338,7 @@ func aHomeWithAccess() Home {
 		},
 		Secrets: []access.Secret{
 			{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"admin:org", "repo", "delete_repo"}, More: []string{"admin:org", "delete_repo"}, Declared: true, Since: fixture.Now},
-			{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings},
+			{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings, Expires: fixture.InAnHourText},
 		},
 		SignIns:     []access.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true}},
 		FromMachine: []access.Forward{{What: fixture.HomeDir, Mode: access.ReadOnly, Via: access.Engine}, {What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}},
@@ -423,14 +425,14 @@ func sections(h Home) ([]string, map[string][]string) {
 }
 
 // The overview keeps the mark of every warning the access carries: rights beyond the features' need, rights it cannot
-// read, a feature with full privileges and what an editor forwards, each once in the cell it marks with the rights
-// beyond the need last, and leaves a cell with nothing to say out.
+// read, a secret near its end, a feature with full privileges and what an editor forwards, each once in the cell it
+// marks with the rights beyond the need last, and leaves a cell with nothing to say out.
 func TestTheOverviewKeepsTheMarksOfItsWarnings(t *testing.T) {
 	q, _ := Next(aHomeWithAccess(), nil)
 	rows := q.Tabs[0].Options
 	cases := map[string][]Cell{
 		fixture.Secret:      {{Value: fixture.Host}, {Value: "repo + admin:org, delete_repo", State: status.More}},
-		fixture.OtherSecret: {{Value: none}, {State: status.RightsUnknown}},
+		fixture.OtherSecret: {{Value: "in 1h", State: status.Expiring}, {State: status.RightsUnknown}},
 		toolPkg:             {{Value: "privileged", State: status.Privileged}},
 		"VS Code forwards":  {{Value: "SSH agent, #160", State: status.Forwarded}},
 		"mounts":            {{Value: fixture.HomeDir + " read-only"}},
@@ -1220,13 +1222,34 @@ func TestSecretStateIsSetOrWaiting(t *testing.T) {
 	}
 }
 
-// A secret the hosts leave out shows none as its hosts, in place of a blank.
+// A secret the hosts leave out shows none as its hosts, in place of a blank, and an end the home leaves unnamed reads
+// as unnamed, never as none.
 func TestSecretRowShowsNoneForASecretNoHostCarries(t *testing.T) {
-	row := SecretRow(true, nil)
+	row := SecretRow(Secret{Name: fixture.Secret, Set: true}, nil, fixture.Now)
 
-	// Require the hosts to read none
-	if diff := cmp.Diff([]Cell{{State: status.Set}, {Value: none}}, row); diff != "" {
+	// Require the hosts to read none and the end unnamed
+	if diff := cmp.Diff([]Cell{{State: status.Set}, {Value: none}, {Value: unnamedEnd}}, row); diff != "" {
 		t.Errorf("SecretRow (-want +got):\n%s", diff)
+	}
+}
+
+// A secret's end reads as its day while it lies beyond the days o3s warns ahead, as the time left marked expiring
+// within them, and as the day it came marked expired once it has come.
+func TestSecretEndWarnsAheadOfTheEnd(t *testing.T) {
+	tests := map[string]Cell{
+		fixture.FarAheadText:   {Value: "on " + fixture.FarAhead.Format(time.DateOnly)},
+		fixture.InAnHourText:   {Value: "in 1h", State: status.Expiring},
+		fixture.LongAgoText:    {Value: "since " + fixture.LongAgo.Format(time.DateOnly), State: status.Expired},
+		fixture.NowText:        {Value: "since " + fixture.Now.Format(time.DateOnly), State: status.Expired},
+		"":                     {Value: unnamedEnd},
+		fixture.InTwoHoursText: {Value: "in 2h", State: status.Expiring},
+	}
+	// Show every end
+	for end, want := range tests {
+		// Report an end shown otherwise
+		if got := SecretEnd(end, fixture.Now); got != want {
+			t.Errorf("SecretEnd(%q) = %+v, want %+v", end, got, want)
+		}
 	}
 }
 

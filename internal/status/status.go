@@ -16,8 +16,10 @@ const (
 	Done Word = "done"
 	// Ended is an approval the user granted whose time has run out.
 	Ended Word = "ended"
-	// Expired is a host whose end time has come.
+	// Expired is a host or a secret whose end time has come.
 	Expired Word = "expired"
+	// Expiring is a secret whose end comes within the days o3s warns ahead.
+	Expiring Word = "expiring"
 	// Failed is a run a command ended in failure.
 	Failed Word = "failed"
 	// Forwarded is something this machine forwards into the cage, which widens what the cage holds.
@@ -69,4 +71,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, RightsUnknown, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Urgent, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Expiring, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, RightsUnknown, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Urgent, Valid, Waiting, Working}

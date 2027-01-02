@@ -125,10 +125,10 @@ func besides(t, other Tab) Tab {
 }
 
 // KindHeader labels the rows of the secrets tab, each value the proxy or the agent holds by its kind.
-var KindHeader = []string{"NAME", "KIND", "STATE", "HOSTS"}
+var KindHeader = []string{"NAME", "KIND", "STATE", "HOSTS", "ENDS"}
 
 // kinds is the home's secrets tab: the secrets, the sign-ins and the keys in one list, each row naming its kind, its
-// state and the hosts it serves, a key's row leading into the key's own detail.
+// state and the hosts it serves, and a secret's row when it ends, a key's row leading into the key's own detail.
 func kinds(h Home) Tab {
 	t := routed(secretsTab, secretTab(h))
 	t.About, t.Header = "Secrets, sign-ins and keys. The cage never sees them.", KindHeader

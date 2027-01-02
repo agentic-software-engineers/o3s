@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -44,7 +45,8 @@ func anUnorderedConfig() config.Config {
 			{Name: fixture.Secret, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings, Need: map[string][]string{fixture.Feature: {fixture.Right, fixture.OtherRight}}},
 			{Name: fixture.SignIn, Need: map[string][]string{fixture.Feature: {fixture.Right}}},
 		},
-		VM: &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory},
+		Secrets: map[string]config.Secret{fixture.Secret: {Expires: fixture.InAnHourText}},
+		VM:      &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory},
 	}
 }
 
@@ -170,6 +172,8 @@ func TestLoadNamesTheFirstBrokenEntry(t *testing.T) {
 		"binding past its host":      fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "expires": %[4]q, "secrets": [{"name": %[3]q, "expires": %[5]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret, fixture.InAnHourText, fixture.InTwoHoursText),
 		"binding without a name":     fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"inject": ["header"]}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port),
 		"lowercase method":           fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q, "methods": ["get"]}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret),
+		"secret end in another form": fmt.Sprintf(`{"stores": [], "hosts": [], "secrets": {%[1]q: {"expires": %[2]q}}}`, fixture.Secret, fixture.Now.Format(time.DateOnly)),
+		"secret named in lowercase":  fmt.Sprintf(`{"stores": [], "hosts": [], "secrets": {%[1]q: {"expires": %[2]q}}}`, strings.ToLower(fixture.Secret), fixture.InAnHourText),
 		"secret bound twice":         fmt.Sprintf(`{"hosts": [{"name": %[1]q, "ports": [%[2]d], "secrets": [{"name": %[3]q}, {"name": %[3]q}], "neededBy": {"run": ["user"]}}]}`, fixture.Host, fixture.Port, fixture.Secret),
 		"memory in bare bytes":       `{"stores": [], "hosts": [], "resources": {"memory": "2048"}}`,
 		"negative processors":        `{"stores": [], "hosts": [], "resources": {"cpus": -1}}`,

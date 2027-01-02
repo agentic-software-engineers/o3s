@@ -90,6 +90,22 @@ func (h aHome) needs(t *testing.T, spec config.RightsSpec) {
 	}
 }
 
+// ends names when a secret ends in the home's settings.
+func (h aHome) ends(t *testing.T, name, end string) {
+	t.Helper()
+	dir := filepath.Dir(h.files.Config)
+	c, err := config.Load(dir)
+	// Stop when the allowlist fails to read
+	if err != nil {
+		t.Fatalf("Setup: Load = %v", err)
+	}
+	c.SetSecretEnd(name, end)
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(dir); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+}
+
 // secrets rewrites the secrets file to hold the lines.
 func (h aHome) secrets(t *testing.T, lines ...string) {
 	t.Helper()

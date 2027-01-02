@@ -41,7 +41,7 @@ func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
 	unnamed := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret}, fixture.Now))
 
 	// Require the host with the scopes and their age, and the wait for the first use
-	if want := [][]string{{fixture.Host, "repo, user", "1h ago", noNeed}, {none, untilFirstUse, "not yet", string(status.RightsUnknown)}}; !cmp.Equal(want, [][]string{named, unnamed}) {
+	if want := [][]string{{fixture.Host, "repo, user", "1h ago", noNeed, unnamedEnd}, {none, untilFirstUse, "not yet", string(status.RightsUnknown), unnamedEnd}}; !cmp.Equal(want, [][]string{named, unnamed}) {
 		t.Errorf("rows = %v, %v, want %v", named, unnamed, want)
 	}
 }
@@ -53,10 +53,13 @@ func TestASecretsRowMarksRightsBeyondTheFeatures(t *testing.T) {
 	within := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo"}, Declared: true, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
 	fine := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now))
 	unlinked := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained}, fixture.Now))
+	ended := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Expires: fixture.LongAgoText}, fixture.Now))
 
-	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org " + string(status.More)}, {fixture.Host, "repo", "1h ago", none}, {none, "see " + fixture.TokenSettings + " " + string(status.RightsUnknown), "not yet", string(status.RightsUnknown)}, {none, string(status.RightsUnknown), "not yet", string(status.RightsUnknown)}}
-	// Require the rights beyond the features, and the fine-grained token's rights unknown with its page where it has one
-	if got := [][]string{beyond, within, fine, unlinked}; !cmp.Equal(want, got) {
+	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org " + string(status.More), unnamedEnd}, {fixture.Host, "repo", "1h ago", none, unnamedEnd}, {none, "see " + fixture.TokenSettings + " " + string(status.RightsUnknown), "not yet", string(status.RightsUnknown), unnamedEnd}, {none, string(status.RightsUnknown), "not yet", string(status.RightsUnknown), unnamedEnd}}
+	want = append(want, []string{none, string(status.RightsUnknown), "not yet", string(status.RightsUnknown), "since " + fixture.LongAgo.Format(time.DateOnly) + " " + string(status.Expired)})
+	// Require the rights beyond the features, the fine-grained token's rights unknown with its page where it has one,
+	// and its end marked once it has come
+	if got := [][]string{beyond, within, fine, unlinked, ended}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
 	}
 }

@@ -10,8 +10,8 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/home"
 )
 
-// What belongs to the home reads back as the home writes it, each feature with its tag and its options, the env and the
-// install order, and the part the binary ships stays out.
+// What belongs to the home reads back as the home writes it, each feature with its tag and its options, the env, the
+// install order and the secrets, and the part the binary ships stays out.
 func TestReadOwnTakesTheHomesPartOfTheConfig(t *testing.T) {
 	dir := anInitializedHome(t)
 	dc, err := devcontainer.Load(dir)
@@ -23,6 +23,7 @@ func TestReadOwnTakesTheHomesPartOfTheConfig(t *testing.T) {
 	dc.SetFeature(pkg, pkg+":"+fixture.Major, map[string]any{fixture.Toggle: true})
 	dc.SetEnv("EXAMPLE_MODE", fixture.ChoiceValue)
 	dc.SetInstallOrder([]string{pkg})
+	dc.SetSecret(fixture.Secret, devcontainer.Secret{DocumentationURL: fixture.TokenSettings})
 	// Stop when the config stays unwritten
 	if err := dc.Save(dir); err != nil {
 		t.Fatalf("Setup: Save() = %v", err)
@@ -35,7 +36,7 @@ func TestReadOwnTakesTheHomesPartOfTheConfig(t *testing.T) {
 	}
 
 	got, err := json.Marshal(own)
-	want := `{"features":{"` + pkg + `:` + fixture.Major + `":{"` + fixture.Toggle + `":true}},"containerEnv":{"EXAMPLE_MODE":"` + fixture.ChoiceValue + `"},"overrideFeatureInstallOrder":["` + pkg + `"]}`
+	want := `{"features":{"` + pkg + `:` + fixture.Major + `":{"` + fixture.Toggle + `":true}},"containerEnv":{"EXAMPLE_MODE":"` + fixture.ChoiceValue + `"},"overrideFeatureInstallOrder":["` + pkg + `"],"secrets":{"` + fixture.Secret + `":{"documentationUrl":"` + fixture.TokenSettings + `"}}}`
 	// Require the home's part and nothing else
 	if err != nil || string(got) != want {
 		t.Errorf("ReadOwn() = %s, %v\nwant %s", got, err, want)

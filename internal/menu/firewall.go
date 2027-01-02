@@ -639,18 +639,55 @@ func needsFor(host config.Host, reason string) (string, bool) {
 }
 
 // SecretHeader labels a secret's row, piped and in the secret view.
-var SecretHeader = []string{"NAME", "VALUE", "HOSTS"}
+var SecretHeader = []string{"NAME", "VALUE", "HOSTS", "ENDS"}
 
-// SecretRow is how a secret shows in a row, piped or in the secret view: whether it holds a value, and the hosts that
-// carry it.
-func SecretRow(set bool, hosts []string) []Cell {
-	return []Cell{{State: SecretState(set)}, {Value: words.Or(strings.Join(hosts, ", "), none)}}
+// SecretRow is how a secret shows in a row, piped or in the secret view: whether it holds a value, the hosts that
+// carry it, and when it ends.
+func SecretRow(s Secret, hosts []string, now time.Time) []Cell {
+	return []Cell{{State: SecretState(s.Set)}, {Value: words.Or(strings.Join(hosts, ", "), none)}, SecretEnd(s.Expires, now)}
 }
 
-// SignInRow is how a sign-in shows in a row, piped or in the secret view: its state in place of a value, and the hosts
-// that bind it.
+// SignInRow is how a sign-in shows in a row, piped or in the secret view: its state in place of a value, the hosts
+// that bind it, and who renews its tokens as they run out.
 func SignInRow(s SignIn, hosts []string) []Cell {
-	return []Cell{{State: s.State()}, {Value: words.Or(strings.Join(hosts, ", "), none)}}
+	return []Cell{{State: s.State()}, {Value: words.Or(strings.Join(hosts, ", "), none)}, signInEnd(s)}
+}
+
+// signInEnd names who renews a sign-in's tokens as they run out: its tool where they pass through, the host where it
+// holds a grant, and none where no grant is at hand to end.
+func signInEnd(s SignIn) Cell {
+	// Name who renews the tokens by where they are kept
+	switch {
+	case s.Passthrough:
+		return Cell{Value: "renewed by its tool"}
+	case s.SignedIn:
+		return Cell{Value: "renewed by the host"}
+	}
+	return Cell{Value: none}
+}
+
+// unnamedEnd stands for the end of a secret the home names none for, which may end at any time or never.
+const unnamedEnd = "not named"
+
+// SecretEnd is how a secret's end shows: the day it ends, the time left and marked as expiring within the days o3s
+// warns ahead, the day it ended marked as expired once it has come, and unnamed where the home names no end.
+func SecretEnd(expires string, now time.Time) Cell {
+	end, err := time.Parse(config.EndTimeLayout, expires)
+	// Name an end by how near it lies
+	switch {
+	case expires == "" || err != nil:
+		return Cell{Value: unnamedEnd}
+	case !now.Before(end):
+		return Cell{Value: "since " + end.Format(time.DateOnly), State: status.Expired}
+	case end.Sub(now) <= config.RenewWarnDays*24*time.Hour:
+		return Cell{Value: config.Until(expires, now), State: status.Expiring}
+	}
+	return Cell{Value: "on " + end.Format(time.DateOnly)}
+}
+
+// Ending reports whether a secret's end calls for a warning, as it comes within the days o3s warns ahead or has come.
+func Ending(expires string, now time.Time) bool {
+	return SecretEnd(expires, now).State != ""
 }
 
 // SecretState is the state of a secret's value: set, or waiting for one.

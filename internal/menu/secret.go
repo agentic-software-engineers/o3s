@@ -15,7 +15,8 @@ const (
 	notNow       = "+later"
 )
 
-// secretTab shows the secrets the proxy injects, each with whether it holds a value and the hosts that carry it.
+// secretTab shows the secrets the proxy injects, each with whether it holds a value, the hosts that carry it and when
+// it ends.
 func secretTab(h Home) Tab {
 	t := Tab{Name: secretsTab, About: "Values the proxy injects. The cage never sees them.", Header: SecretHeader, Options: []Option{{Value: add, Label: "+ Add a secret…"}}}
 	// Offer to encrypt a value into a file where the workspace lists a project
@@ -24,7 +25,7 @@ func secretTab(h Home) Tab {
 	}
 	// Show every secret with its state and its hosts
 	for _, s := range h.Secrets {
-		t.Options = append(t.Options, Option{Value: s.Name, Columns: SecretRow(s.Set, carrying(h, s.Name))})
+		t.Options = append(t.Options, Option{Value: s.Name, Columns: SecretRow(s, carrying(h, s.Name), h.Now)})
 	}
 	// Show every sign-in with its state in place of a value, and its hosts
 	for _, s := range h.SignIns {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/agekey"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
@@ -115,6 +117,7 @@ func brings(out io.Writer, h portable.Home, c config.Config, store secrets.Store
 	for _, name := range h.EnvNames() {
 		lines = append(lines, "  Variable "+name+"="+env[name])
 	}
+	lines = append(lines, described(h.Own, c)...)
 	// Show every sign-in, and one whose tokens the cage holds itself
 	for _, o := range c.OAuth {
 		line := "  Sign-in " + o.Name + " at " + o.Token
@@ -156,8 +159,8 @@ func brings(out io.Writer, h portable.Home, c config.Config, store secrets.Store
 	lines = append(lines, "  Audit events "+audit)
 	// Show the settings and the config's keys that have no line of their own
 	for _, more := range []string{
-		rest(c, "$schema", "hosts", "oauth", "keys", "jobs", "stores", "ocsf"),
-		rest(h.Own, "features", "containerEnv"),
+		rest(c, "$schema", "hosts", "oauth", "keys", "jobs", "secrets", "stores", "ocsf"),
+		rest(h.Own, "features", "containerEnv", "secrets"),
 	} {
 		// Leave out a part that holds nothing more
 		if more != "" {
@@ -168,6 +171,29 @@ func brings(out io.Writer, h portable.Home, c config.Config, store secrets.Store
 	for _, line := range lines {
 		say(out, strings.Map(printed, line))
 	}
+}
+
+// described shows every secret the saved home describes or dates, by its name: what it is for, the page that renews
+// it, which a renewal points the user at, and when it ends.
+func described(own home.Own, c config.Config) []string {
+	var about map[string]devcontainer.Secret
+	_ = json.Unmarshal(own.Secrets, &about)
+	names := append(slices.Collect(maps.Keys(about)), slices.Collect(maps.Keys(c.Secrets))...)
+	slices.Sort(names)
+	var lines []string
+	// Show each secret once with what the home names of it
+	for _, name := range slices.Compact(names) {
+		parts := []string{"  Secret " + name}
+		// Name what the secret is for, its page and its end, each where the home names it
+		for _, part := range []struct{ label, value string }{{"for", about[name].Description}, {"renewed at", about[name].DocumentationURL}, {"ends", c.Secrets[name].Expires}} {
+			// Leave out a part the home leaves unnamed
+			if part.value != "" {
+				parts = append(parts, part.label+" "+part.value)
+			}
+		}
+		lines = append(lines, strings.Join(parts, ", "))
+	}
+	return lines
 }
 
 // held names a secret this machine holds a value for and where the home takes it, since the saved home names the secret
