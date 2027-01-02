@@ -65,6 +65,7 @@ on:
       - internal/relay/**
       - internal/release/**
       - internal/restart/**
+      - internal/rights/**
       - internal/rotate/**
       - internal/secrets/**
       - internal/selfcopy/**
