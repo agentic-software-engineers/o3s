@@ -15,9 +15,9 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
 )
 
-// AVMHost makes a bare host for a home's VM and installs o3s on it the way a user does, with install.sh from release files
-// built from this branch, and hands back the home's empty folder. Windows takes o3s built from this branch until its installer
-// joins.
+// AVMHost makes a bare host for a home's VM, with o3s's state, data and secrets of its own, and installs o3s on it the
+// way a user does, with install.sh from release files built from this branch, and hands back the home's empty folder.
+// Windows takes o3s built from this branch until its installer joins.
 //
 // The folders sit below a short temporary folder, since the VM's engine keeps sockets there and socket paths are capped in
 // length.
@@ -30,6 +30,8 @@ func AVMHost(tb testing.TB) string {
 	for _, kind := range []string{"STATE", "DATA"} {
 		tb.Setenv("XDG_"+kind+"_HOME", filepath.Join(root, kind))
 	}
+	// Give the secrets, the one file o3s keeps in the configuration folder, a place of their own too
+	tb.Setenv("O3S_SECRETS_DIR", filepath.Join(root, "secrets"))
 	release := aRelease(tb)
 	tb.Setenv("O3S_RELEASE_URL", fileURL(release))
 	bin := filepath.Join(root, "bin")
