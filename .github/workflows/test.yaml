@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # build from the commit the images carry, which the suite holds them to
+          ref: 046f8d900e420dae30b506cdf0ffef8ea133bdeb
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -37,7 +39,8 @@ jobs:
 
       - uses: $/.github/actions/vscode-server
 
-      - name: Run the VM tests
+      # run the suite beside the steps below, which hand its output on while it runs
+      - name: Start the VM tests
         shell: bash
         env:
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
@@ -46,26 +49,89 @@ jobs:
           O3S_VSCODE_SERVER: ${{ runner.temp }}/vscode/vscode-server.tar.gz
         run: |
           mkdir -p "${O3S_FAILURE_LOGS}"
-          go test -json -tags=e2e -count=1 -timeout=45m -v -run='^TestTheHomesVM$' ./test/e2e/vm/... 2>&1 | tee "${O3S_FAILURE_LOGS}/trace.json"
-
-      # keep what the host sees of the processes the suite left running, and each VM's own logs
-      - if: always()
-        name: Keep the host's view
-        timeout-minutes: 3
-        shell: bash
-        env:
-          LOGS: ${{ runner.temp }}/failure-logs
-        run: |
+          cat > "${RUNNER_TEMP}/view.sh" <<'VIEW'
+          # Wait for the suite's end or ten minutes, then keep what the host sees of its processes and each VM's own logs
+          LOGS="${RUNNER_TEMP}/failure-logs"
+          for _ in $(seq 120); do [ -e "${RUNNER_TEMP}/code" ] && break; sleep 5; done
+          date -u > "${LOGS}/at.txt"
           ps -axo pid,ppid,etime,time,%cpu,stat,command > "${LOGS}/ps.txt" || true
-          for pid in $(pgrep -x o3s; pgrep -f com.apple.Virtualization); do
-            sudo sample "${pid}" 3 -file "${LOGS}/sample-${pid}.txt" || true
+          vm_stat > "${LOGS}/memory.txt" || true
+          df -h >> "${LOGS}/memory.txt" || true
+          for pid in $(pgrep -f 'bin/o3s'; pgrep -f com.apple.Virtualization); do
+            sudo sample "${pid}" 2 -file "${LOGS}/sample-${pid}.txt" >/dev/null 2>&1 || true
           done
-          find "${HOME}" "${TMPDIR}" \( -name 'serial*.log' -o -name 'vz.*.log' \) -not -path "${LOGS}/*" 2>/dev/null |
-            while read -r log; do cp "${log}" "${LOGS}/$(echo "${log}" | tr / _)" || true; done
+          find "${HOME}" "${TMPDIR}" /tmp/ \( -name 'serial*.log' -o -name 'vz.*.log' \) -not -path "${LOGS}/*" 2>/dev/null |
+            while read -r log; do sudo cp "${log}" "${LOGS}/$(echo "${log}" | tr / _)" || true; done
+          sudo chown -R "$(id -u)" "${LOGS}"
+          tail -n 5 "${LOGS}/trace.json"
+          VIEW
+          nohup bash -c 'go test -json -tags=e2e -count=1 -timeout=45m -v -run="^TestTheHomesVM\$" ./test/e2e/vm/... > "${O3S_FAILURE_LOGS}/trace.json" 2>&1; echo $? > "${RUNNER_TEMP}/code"' </dev/null >/dev/null 2>&1 &
+
+      - if: always()
+        name: View 1
+        timeout-minutes: 13
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh"
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-macos-15-intel-home
+          name: trace-1
           path: ${{ runner.temp }}/failure-logs
           retention-days: 7
+
+      - if: always()
+        name: View 2
+        timeout-minutes: 13
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-2
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 3
+        timeout-minutes: 13
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-3
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 4
+        timeout-minutes: 13
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-4
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 5
+        timeout-minutes: 13
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-5
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - name: Hand back the suite's result
+        shell: bash
+        run: exit "$(cat "${RUNNER_TEMP}/code")"
