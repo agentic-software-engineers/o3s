@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -210,5 +211,82 @@ func TestServeListensOnEveryServicePortBeforeTheVMSocket(t *testing.T) {
 	// Require a clean end with no port taken after the VM's socket
 	if err != nil || len(early) > 0 {
 		t.Errorf("Serve() = %v, ports taken after the VM's socket %v, want a clean end and none", err, early)
+	}
+}
+
+// stumbling is a fake vsock device whose every port hands back one failed connection before the guest's own, as the
+// VM's framework hands back a connection that fails to arrive.
+type stumbling struct {
+	fakeDevice
+}
+
+// Listen takes the guest's connections to a port after one that fails.
+func (s stumbling) Listen(port uint32) (net.Listener, error) {
+	l, err := s.fakeDevice.Listen(port)
+	// Hand back a port the fake refuses
+	if err != nil {
+		return nil, err
+	}
+	return &stumbled{Listener: l}, nil
+}
+
+// stumbled is a listener whose first connection fails to arrive.
+type stumbled struct {
+	net.Listener
+	failed atomic.Bool
+}
+
+// Accept fails once, then takes the guest's connections.
+func (s *stumbled) Accept() (net.Conn, error) {
+	// Fail the first connection alone
+	if !s.failed.Swap(true) {
+		return nil, errors.New("the connection failed to arrive")
+	}
+	return s.Listener.Accept()
+}
+
+// A port whose connection fails to arrive keeps taking the guest's connections, as only a closed listener ends it.
+func TestServeKeepsAPortThroughAFailedConnection(t *testing.T) {
+	dir := sockettest.Dir(t)
+	v := relay.VsockHost{Socket: filepath.Join(dir, filepath.Base(fixture.VsockSocket))}
+	d := stumbling{fakeDevice{dir: dir}}
+	l, err := v.Listen(relay.Ready)
+	// Stop when the host's socket fails to listen
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	defer l.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- v.Serve(ctx, d) }()
+	defer func() {
+		cancel()
+		// Report a device that fails to serve to its end
+		if err := <-done; err != nil {
+			t.Errorf("Serve() = %v, want a clean end", err)
+		}
+	}()
+	var dialer net.Dialer
+	var g net.Conn
+	// Wait until the device takes the guest's connections on the port
+	for g == nil {
+		g, _ = dialer.DialContext(t.Context(), "unix", d.guestSide(relay.ReadyPort))
+		time.Sleep(time.Millisecond)
+	}
+	defer g.Close()
+
+	_, _ = io.WriteString(g, fixture.Message+"\n")
+	_ = l.(interface{ SetDeadline(time.Time) error }).SetDeadline(time.Now().Add(5 * time.Second))
+	h, err := l.Accept()
+
+	// Stop when the host takes no connection after the failed one
+	if err != nil {
+		t.Fatalf("Accept() = %v, want the guest's connection", err)
+	}
+	defer h.Close()
+	got, _ := bufio.NewReader(h).ReadString('\n')
+	// Require the guest's line on the host's socket
+	if got != fixture.Message+"\n" {
+		t.Errorf("line on the host = %q, want %q", got, fixture.Message+"\n")
 	}
 }
