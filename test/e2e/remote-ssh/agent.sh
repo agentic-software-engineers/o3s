@@ -33,7 +33,7 @@ cd "$home"
 echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK:-} WSL_DISTRO_NAME=${WSL_DISTRO_NAME:-} relay=$(command -v powershell.exe || true)"
 
 # Bind the key from the shell
-o3s --home agent key add "$comment" --host github.com
+o3s --home agent key add "$comment" --sign git
 
 # Start the home's host process, and show its log however the proof ends
 o3s --home agent host serve > "$work/host.log" 2>&1 &

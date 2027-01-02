@@ -106,7 +106,8 @@ const windowsAgent = "O3S_TEST_WINDOWS_AGENT"
 // windowsRelay stands in for Windows PowerShell relaying Windows' agent pipe: it copies between its own input and
 // output and the agent the script names as the Windows side's, and exits the way the relay does where it reaches none.
 func windowsRelay() {
-	c, err := net.Dial("unix", os.Getenv(windowsAgent))
+	var d net.Dialer
+	c, err := d.DialContext(context.Background(), "unix", os.Getenv(windowsAgent))
 	// Exit where the Windows side holds no agent
 	if err != nil {
 		os.Exit(1)

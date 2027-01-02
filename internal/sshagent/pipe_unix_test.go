@@ -3,6 +3,7 @@
 package sshagent_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -29,7 +30,8 @@ func TestMain(m *testing.M) {
 
 // relay copies between the binary's input and output and the socket until either side ends.
 func relay(sock string) int {
-	c, err := net.Dial("unix", sock)
+	var d net.Dialer
+	c, err := d.DialContext(context.Background(), "unix", sock)
 	// Exit the way a relay exits that reaches no agent
 	if err != nil {
 		return 1

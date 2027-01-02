@@ -141,7 +141,7 @@ func (s source) wait() time.Duration {
 func (s source) dial(ctx context.Context) (net.Conn, error) {
 	// Reach a Windows agent through its relay
 	if s.pipe != (pipe{}) {
-		return s.pipe.dial()
+		return s.pipe.dial(ctx)
 	}
 	d := net.Dialer{Timeout: dialTimeout}
 	c, err := d.DialContext(ctx, "unix", s.socket)

@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -17,9 +16,9 @@ import (
 	"golang.org/x/crypto/ssh/agent"
 )
 
-// ErrNotAPipe reports a Windows agent whose pipe or relay o3s starts none of: an agent pipe on the local machine, and
-// the Windows PowerShell of the shell that reports it.
-var ErrNotAPipe = errors.New("not an agent pipe that Windows PowerShell relays")
+// ErrNotAPipe reports a Windows agent whose pipe or relay o3s starts none of: Windows' own agent pipe, and the Windows
+// PowerShell of the shell that reports it.
+var ErrNotAPipe = errors.New("not Windows' agent pipe through Windows PowerShell")
 
 // WindowsPipe is the pipe Windows' own OpenSSH agent answers on.
 const WindowsPipe = `\\.\pipe\openssh-ssh-agent`
@@ -30,21 +29,17 @@ const Relay = "powershell.exe"
 // relayTimeout bounds a relay's first answer, which waits for Windows PowerShell to start, often a second or more.
 const relayTimeout = 10 * time.Second
 
-// pipeName matches an agent pipe on the local machine by a name the relay takes as it is.
-var pipeName = regexp.MustCompile(`^\\\\\.\\pipe\\([A-Za-z0-9._-]+)$`)
-
-// pipe is an agent pipe on the Windows side of WSL and the Windows PowerShell that relays it, through WSL's interop.
+// pipe is Windows' agent pipe on the Windows side of WSL and the Windows PowerShell that relays it, through WSL's
+// interop.
 type pipe struct {
-	name  string
 	relay string
 }
 
-// newPipe takes the pipe and its relay where the pipe is an agent pipe on the local machine and the relay is Windows
-// PowerShell by its full path.
+// newPipe takes the pipe and its relay where the pipe is Windows' own agent pipe and the relay is Windows PowerShell by
+// its full path.
 func newPipe(name, relay string) (pipe, error) {
-	m := pipeName.FindStringSubmatch(name)
-	// Turn away a name that is no pipe on the local machine
-	if m == nil {
+	// Turn away a pipe other than Windows' own agent's
+	if name != WindowsPipe {
 		return pipe{}, fmt.Errorf("%s: %w", name, ErrNotAPipe)
 	}
 	info, err := os.Stat(relay)
@@ -53,20 +48,20 @@ func newPipe(name, relay string) (pipe, error) {
 	if !named || err != nil || !info.Mode().IsRegular() {
 		return pipe{}, fmt.Errorf("%s: %w", relay, ErrNotAPipe)
 	}
-	return pipe{name: m[1], relay: relay}, nil
+	return pipe{relay: relay}, nil
 }
 
-// relayScript connects to the pipe and copies between it and the relay's own input and output until either side ends,
-// and the relay's exit ends the connection.
-const relayScript = `$p = [System.IO.Pipes.NamedPipeClientStream]::new('.', '%s', ` +
-	`[System.IO.Pipes.PipeDirection]::InOut); $p.Connect(%d); ` +
+// relayScript connects to Windows' agent pipe within the relay's time, and copies between it and the relay's own input
+// and output until either side ends, and the relay's exit ends the connection.
+const relayScript = `$p = [System.IO.Pipes.NamedPipeClientStream]::new('.', 'openssh-ssh-agent', ` +
+	`[System.IO.Pipes.PipeDirection]::InOut); $p.Connect(10000); ` +
 	`$i = [Console]::OpenStandardInput(); $o = [Console]::OpenStandardOutput(); ` +
 	`[void][System.Threading.Tasks.Task]::WaitAny(@($i.CopyToAsync($p), $p.CopyToAsync($o)))`
 
-// dial starts the relay and hands back the connection its input and output carry.
-func (p pipe) dial() (net.Conn, error) {
-	script := fmt.Sprintf(relayScript, p.name, dialTimeout.Milliseconds())
-	cmd := exec.Command(p.relay, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script)
+// dial starts the relay for the context and hands back the connection its input and output carry.
+func (p pipe) dial(ctx context.Context) (net.Conn, error) {
+	cmd := exec.CommandContext( //nolint:gosec // newPipe takes Windows PowerShell alone, by its full path, with a fixed script
+		ctx, p.relay, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", relayScript)
 	in, err := cmd.StdinPipe()
 	// Hand back a relay whose input stays unopened
 	if err != nil {
@@ -116,7 +111,7 @@ func ListPipe(ctx context.Context, name, relay string) ([]*agent.Key, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := p.dial()
+	c, err := p.dial(ctx)
 	// Hand back a relay that fails to start
 	if err != nil {
 		return nil, err
