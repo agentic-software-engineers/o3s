@@ -242,15 +242,16 @@ func printCageSSH(cmd *cobra.Command, host string, r homes.Record, workspace str
 	return nil
 }
 
-// cageSSHSteps words the two steps on the machine a session over SSH comes from, in the order they run: the SSH entry
-// its config takes, whose proxy runs the given o3s on the host with every % doubled, as ssh reads the line, and the one
-// run that lets the cage accept that machine's key and pins the cage's host key, in a POSIX shell and in Windows
-// PowerShell. Where a word needs quotes, one sentence says they follow a POSIX shell.
+// cageSSHSteps words the three steps on the machine a session over SSH comes from, in the order they run: the SSH
+// entry its config takes, whose proxy runs the given o3s on the host with every % doubled, as ssh reads the line, the
+// one run that lets the cage accept that machine's key and pins the cage's host key, and the VS Code CLI runs that put
+// Remote-SSH in o3s's own VS Code instance and open the cage in it, in a POSIX shell and in Windows PowerShell. Where a
+// word needs quotes, one sentence says they follow a POSIX shell.
 func cageSSHSteps(host, self string, r homes.Record, workspace string) string {
 	alias, o3s := cageAlias(r), []string{self, "--home", r.Name, "cage"}
 	proxy := remoteCommand(append(o3s, "ssh-proxy")...)
 	authorize := remoteCommand(append(o3s, "ssh-authorize")...)
-	steps := fmt.Sprintf(`VS Code reaches the cage from the machine it runs on, through %[1]s, after two steps on that machine.
+	steps := fmt.Sprintf(`VS Code reaches the cage from the machine it runs on, through %[1]s, in three steps on that machine.
 
 1. Add this entry to ~/.ssh/config. It carries the connection through %[1]s into the cage, and keeps the SSH agent on that machine:
 
@@ -276,7 +277,43 @@ The same run with ssh-authorize --remove takes the key out of the cage again.
 	if shellWord(host) != host || strings.ContainsRune(proxy, '\'') {
 		steps += "\nThe quotes above follow a POSIX shell, and a Windows shell needs those words quoted its own way.\n"
 	}
-	return steps + fmt.Sprintf("\nThen open %s, or connect to %s with Remote-SSH: Connect to Host.\n", ide.SSHURI(alias, workspace), alias)
+	uri := ide.SSHURI(alias, workspace)
+	return steps + fmt.Sprintf(`
+3. Open the cage in o3s's own VS Code instance, which holds none of the sign-ins of your usual VS Code. The first line
+puts Remote-SSH in it, and the theme and extensions you set up there serve every cage:
+
+%[1]s
+%[2]s
+
+On Windows, in PowerShell:
+
+%[3]s
+%[4]s
+
+In that instance, Remote-SSH: Connect to Host reaches %[5]s as well.
+`, instanceLine(posixInstance, "--install-extension", ide.RemoteSSH), instanceLine(posixInstance, "--file-uri", uri),
+		instanceLine(powerShellInstance, "--install-extension", ide.RemoteSSH), instanceLine(powerShellInstance, "--file-uri", uri), alias)
+}
+
+// The folders of o3s's VS Code instance on the machine VS Code runs on, as a POSIX shell and PowerShell expand them,
+// where o3s keeps it on Linux and on Windows.
+const (
+	posixInstance      = "$HOME/.local/share/o3s/vscode"
+	powerShellInstance = "$env:LOCALAPPDATA/o3s/vscode"
+)
+
+// instanceLine is the VS Code CLI run in o3s's instance in the folder given, in double quotes that let the shell expand
+// the folder, followed by the words given.
+func instanceLine(dir string, words ...string) string {
+	args := ide.Instance{Dir: dir}.Args(words...)
+	// Quote each of the instance's folders, which the shell expands
+	for i, a := range args {
+		// Take a word that names a folder of the instance
+		if strings.HasPrefix(a, dir) {
+			args[i] = `"` + a + `"`
+		}
+	}
+	return "code " + strings.Join(args, " ")
 }
 
 // plainWord matches a word a shell keeps as it is.

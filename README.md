@@ -56,7 +56,7 @@ o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/claude-
 **project**
 ```sh
 # Clones a repository into ~/projects in the cage and adds it to the workspace
-o3s project add torvalds/linux
+o3s project add https://github.com/torvalds/linux
 ```
 
 **cage**
