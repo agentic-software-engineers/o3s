@@ -9,6 +9,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // A sign-in's row names its state and what its grant may do: the scopes its token endpoint named, none where it named
@@ -84,5 +85,17 @@ func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
 	if got := [][]string{forward, tracked, widen, limited}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
+	}
+}
+
+// Something this machine forwards into the cage shows marked, as it widens what the cage holds, and something the
+// cage keeps out shows as it stands.
+func TestAForwardShowsMarked(t *testing.T) {
+	forwarded := ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code"})
+	refused := ForwardRow(access.Forward{What: "SSH agent", Mode: access.Refused, Via: "VS Code"})
+
+	// Require the mark on the forward alone, and each row plain as it reads
+	if forwarded[0].State != status.Forwarded || refused[0].State != "" || !cmp.Equal(Plain(forwarded), []string{"forwarded", "VS Code", "none"}) || !cmp.Equal(Plain(refused), []string{"refused", "VS Code", "none"}) {
+		t.Errorf("rows = %+v, %+v, want the forward marked alone", forwarded, refused)
 	}
 }

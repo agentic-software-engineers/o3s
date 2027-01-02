@@ -108,11 +108,19 @@ var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA", "ISSUE"}
 // ForwardRow is how a thing this machine hands the cage shows in a row: how, the way it comes in, and the issue that
 // tracks it.
 func ForwardRow(f access.Forward) []Cell {
-	return []Cell{{Value: f.Mode}, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
+	mode := Cell{Value: f.Mode}
+	// Mark what this machine forwards into the cage
+	if f.Mode == access.Forwarded {
+		mode = Cell{State: status.Forwarded}
+	}
+	return []Cell{mode, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
 }
 
 // WideningHeader labels a row of a feature that lifts limits of the cage.
 var WideningHeader = []string{"FEATURE", "PRIVILEGES", "WIDENS"}
+
+// ForwardUnread is the row that stands for what this machine hands a cage whose engine gives no answer.
+var ForwardUnread = []string{unknown, "", "the engine gives no answer", ""}
 
 // WideningUnread is the row that stands for the features of a cage that stays unread, which may lift limits.
 var WideningUnread = []string{unknown, unknown, "the cage is yet to be built, or its engine gives no answer"}
