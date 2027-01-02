@@ -104,8 +104,8 @@ func TestTheAccessStandsWhereTheCageStaysUnread(t *testing.T) {
 	dir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 	// Stop when the home's settings fail to write
-	if err := config.New().Save(dir); err != nil {
-		t.Fatalf("Setup: Save() = %v", err)
+	if c := config.New(); c.Save(dir) != nil {
+		t.Fatal("Setup: the settings stay unwritten")
 	}
 	live := service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, log)
 	var asked []string

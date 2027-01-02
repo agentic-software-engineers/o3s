@@ -123,7 +123,7 @@ func WideningRow(w access.Widening) []Cell {
 func mountWords(mount string) string {
 	fields := map[string]string{}
 	// Read each field under the one name docker's own words give it
-	for _, f := range strings.SplitSeq(mount, ",") {
+	for f := range strings.SplitSeq(mount, ",") {
 		key, value, _ := strings.Cut(f, "=")
 		// Take the short names for the long ones
 		switch key {
