@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/netip"
-	"strconv"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 )
@@ -75,16 +75,32 @@ func (p *Proxy) open(ctx context.Context, network, host, port, rule string) (net
 	return nil, netip.Addr{}, last
 }
 
-// reach dials a host the policy let through on the first of its outward addresses that answers, by the entry that
-// lets it through.
+// errUndecided reports a dial that no decision of the policy let through.
+var errUndecided = errors.New("no decision of the policy lets this dial through")
+
+// decidedKey marks a request with the entry its decision let it through by.
+type decidedKey struct{}
+
+// decided notes on the request the entry its decision let it through by, so the dial it opens checks the addresses
+// by that entry. A transport keeps the values of the request's context on its dial, as net/http's transport.go does
+// at go1.27.5, lines 1591-1596.
+func decided(r *http.Request, rule string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), decidedKey{}, rule))
+}
+
+// reach dials a host the policy let through on the first of its outward addresses that answers, by the entry its
+// decision took, and refuses a dial no decision let through.
 func (p *Proxy) reach(ctx context.Context, network, addr string) (net.Conn, error) {
+	rule, ok := ctx.Value(decidedKey{}).(string)
+	// Refuse a dial no decision let through
+	if !ok {
+		return nil, errUndecided
+	}
 	host, port, err := net.SplitHostPort(addr)
 	// Hand back an address that lacks its port
 	if err != nil {
 		return nil, err
 	}
-	n, _ := strconv.Atoi(port)
-	rule, _ := p.rule("tcp", host, n)
 	c, _, err := p.open(ctx, network, host, port, rule)
 	return c, err
 }

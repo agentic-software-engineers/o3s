@@ -554,9 +554,19 @@ func (p *Proxy) refresher(name string) grants.Upstream {
 		if err != nil {
 			return grants.Answer{}, err
 		}
+		host, port, err := target(req.URL.Host, signInPort)
+		// Hand back a token endpoint that names no host
+		if err != nil {
+			return grants.Answer{}, err
+		}
+		rule, ok := p.rule("tcp", host, port)
+		// Refresh at a token endpoint the allowlist lets through alone
+		if !ok {
+			return grants.Answer{}, errUndecided
+		}
 		req.Header.Set("Content-Type", media)
 		req.Header.Set("Accept", "application/json")
-		resp, err := p.secure.RoundTrip(req)
+		resp, err := p.secure.RoundTrip(decided(req, rule))
 		// Hand back a token endpoint out of reach
 		if err != nil {
 			return grants.Answer{}, err

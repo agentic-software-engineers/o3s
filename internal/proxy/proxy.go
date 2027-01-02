@@ -287,7 +287,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, true), nil)
-	p.fwd.ServeHTTP(w, r)
+	p.fwd.ServeHTTP(w, decided(r, rule))
 }
 
 // failed is the verdict on a host the entry let through that the proxy failed to reach: turned away where its

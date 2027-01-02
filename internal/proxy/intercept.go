@@ -131,7 +131,7 @@ func (p *Proxy) injector(t tunnelTo) (http.Handler, func()) {
 			return
 		}
 		secs := ofProtocol(p.secretsOf(t.rule), config.HTTPS)
-		r = withBindings(r, secs)
+		r = withBindings(decided(r, t.rule), secs)
 		// Serve a request to a sign-in's endpoint on the host's own terms
 		if p.atEndpoint(w, r, t, func(r *http.Request) { rp.ServeHTTP(w, r) }) {
 			return
