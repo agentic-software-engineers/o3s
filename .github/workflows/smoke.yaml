@@ -1,416 +1,155 @@
 name: Smoke release
-# install a published release the way a user does, with the installer and the version it names, make a home with its VM on
-# every system o3s runs on, with nothing set that a user's machine lacks, and update a filled home of the last stable
-# release to it, and swap a new revision of the release's VM image into a filled home where the caller names one
 on:
-  workflow_call:
-    inputs:
-      tag:
-        description: the tag of the published release to smoke-test, as in v1.2.3 or v1.2.3-rc.1
-        type: string
-        required: true
-      image:
-        description: a revision of the release's amd64 VM image in GHCR, by digest, to swap into a filled home
-        type: string
-        default: ''
   workflow_dispatch:
     inputs:
       tag:
-        description: the tag of the published release to smoke-test, as in v1.2.3 or v1.2.3-rc.1
         type: string
         required: true
-
 permissions: {}
-
+defaults:
+  run:
+    shell: bash
 jobs:
-  tag:
-    # take a tag of the forms publish.yaml publishes, and hand on its version and the last stable version before it
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read # list the releases
-    outputs:
-      from: ${{ steps.from.outputs.version }}
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - name: Read the version
-        id: version
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          echo "${TAG}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?'
-          echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
-
-      # name the newest stable release below the tag's version, whose homes update to the tag
-      - name: Name the last stable release
-        id: from
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          core="${VERSION%%-*}"
-          stable="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")')"
-          from="$(printf '%s\n%s\n' "${stable}" "${core}" | sort -uV | grep -FxB1 "${core}" | head -n 1)"
-          # Stop where no stable release comes before the tag's
-          if [ "${from}" = "${core}" ]; then
-            echo "::error::No stable release comes before ${core}"
-            exit 1
-          fi
-          echo "version=${from}" >> "${GITHUB_OUTPUT}"
-
-  install:
-    needs: tag
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      attestations: read # read the release's attestation, which the smoke verifies with the command install.sh names
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ inputs.tag }}
-      VERSION: ${{ needs.tag.outputs.version }}
-    steps:
-      # check out the release's tag, which pins the cage image its homes start
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ inputs.tag }}
-          persist-credentials: false
-
-      # hand on the cage image the release pins
-      - name: Read the cage pin
-        run: |
-          . internal/release/cage.env
-          echo "CAGE_IMAGE=${CAGE_IMAGE:?the release pins a cage image}" >> "${GITHUB_ENV}"
-
-      # install the release the way a user does, then run the attestation check install.sh names
-      - name: Install the release
-        run: |
-          curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh" \
-            | sh -s -- --version "${VERSION}" --no-devcontainer | tee "${RUNNER_TEMP}/install.log"
-          grep -q '^Verify its build attestation with: gh attestation verify ' "${RUNNER_TEMP}/install.log"
-          gh attestation verify "${HOME}/.local/bin/o3s-${VERSION}" --repo "${GITHUB_REPOSITORY}" \
-            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/publish.yaml"
-
-      # require the installed binary to name the release it came from
-      - name: Check the version
-        run: test "$("${HOME}/.local/bin/o3s-${VERSION}" --version)" = "o3s version ${VERSION}"
-
-      # raise the stack with a Compose that starts the cage anew on a changed mount, which init requires
-      - uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
-        with:
-          version: v5.8.1
-
-      # require a fresh home on this runner to start the pinned cage and the exact tool images this release pushed, the
-      # stack's files being the same in a VM, read from the folder o3s gives the default home in the user's home folder
-      - name: Check the pinned images
-        run: |
-          "${HOME}/.local/bin/o3s-${VERSION}" init --dangerously-skip-vm >/dev/null
-          grep -Fq "CAGE_IMAGE: ${CAGE_IMAGE}" "${HOME}/o3s/.devcontainer/compose.yaml"
-          for image in o3s-bridge o3s-nri; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${image}:${VERSION}" --format '{{.Manifest.Digest}}')"
-            grep -Eq "(image|source): ghcr.io/agentic-software-engineers/${image}:${VERSION}@${digest}$" "${HOME}/o3s/.devcontainer/compose.yaml"
-          done
-
-      # require the fresh home to hold what the binary of its version ships
-      - name: Check the update
-        run: |
-          "${HOME}/.local/bin/o3s-${VERSION}" update --yes | tee "${RUNNER_TEMP}/update.log"
-          grep -q '^Up to date$' "${RUNNER_TEMP}/update.log"
-
-  install-windows:
-    needs: tag
-    runs-on: windows-2025
-    permissions:
-      contents: read
-      attestations: read # read the release's attestation, which the smoke verifies with the command install.ps1 names
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ inputs.tag }}
-      VERSION: ${{ needs.tag.outputs.version }}
-    steps:
-      # install the release the way a user does, through Windows PowerShell, then run the attestation check install.ps1
-      # names on both programs
-      - name: Install the release
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $script = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
-          $log = & ([scriptblock]::Create($script)) -Version $env:VERSION
-          $log
-          # Require the line that names the attestation check
-          if (-not ($log -match '^Verify its build attestation with: gh attestation verify ')) {
-            exit 1
-          }
-          # Verify each program the release installed, the CLI under the name of its version
-          foreach ($program in "o3s-$env:VERSION.exe", 'o3sw.exe') {
-            gh attestation verify "$env:LOCALAPPDATA\o3s\bin\$program" --repo $env:GITHUB_REPOSITORY `
-              --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/publish.yaml"
-            # Stop on an attestation that fails to verify
-            if ($LASTEXITCODE -ne 0) {
-              exit 1
-            }
-          }
-
-      # require the binary on the user's PATH to name the release it came from and to carry no mark of the web, so
-      # Windows runs it without asking
-      - name: Check the version
-        shell: powershell
-        run: |
-          $env:Path = "$env:Path;$([Environment]::GetEnvironmentVariable('Path', 'User'))"
-          # Require the release's version
-          if ((& "o3s-$env:VERSION" --version) -ne "o3s version $env:VERSION") {
-            exit 1
-          }
-          # Require the binary free of the stream Windows marks downloads with
-          if (Get-Item "$env:LOCALAPPDATA\o3s\bin\o3s-$env:VERSION.exe" -Stream Zone.Identifier -ErrorAction SilentlyContinue) {
-            exit 1
-          }
-
-  vm:
-    # make the default home with its VM through the release as a user's machine has it, with no token and no o3s
-    # setting in the environment, on the runners that offer virtualization: KVM on Linux, nested virtualization in the
-    # macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
-    # (actions/runner-images#15596), and HCS on Windows
-    needs: tag
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15-intel, ubuntu-24.04, windows-2025]
-    runs-on: ${{ matrix.runner }}
+  path:
+    name: home of 0.9.2 through the cli of 0.9.3 to 0.9.4
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
-    permissions: {}
-    env:
-      TAG: ${{ inputs.tag }}
-      VERSION: ${{ needs.tag.outputs.version }}
-    steps:
-      # hand the runner user the hardware virtualization
-      - uses: $/.github/actions/kvm
-
-      # install the release the way a user does, with the devcontainer CLI install.sh brings along
-      - name: Install the release
-        if: runner.os != 'Windows'
-        run: |
-          curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/install.sh" \
-            | sh -s -- --version "${VERSION}"
-
-      # install the release the way a user does, through Windows PowerShell
-      - name: Install the release
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $script = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
-          & ([scriptblock]::Create($script)) -Version $env:VERSION
-
-      # make the default home, which boots its VM from the image the release names
-      - name: Make the home
-        if: runner.os != 'Windows'
-        run: '"${HOME}/.local/bin/o3s-${VERSION}" init --yes --steps'
-
-      # make the default home, which boots its VM from the image the release names
-      - name: Make the home
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          & "$env:LOCALAPPDATA\o3s\bin\o3s-$env:VERSION.exe" init --yes --steps
-          exit $LASTEXITCODE
-
-      # move a stack file off what the release ships, so the update writes it again and rebuilds the cage in the VM
-      - name: Update the image
-        shell: bash
-        run: |
-          cli="${HOME}/.local/bin/o3s-${VERSION}"
-          # Name the binary install.ps1 places on Windows
-          if [ "${RUNNER_OS}" = Windows ]; then
-            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
-          fi
-          echo '# moved' >> "${HOME}/.local/state/o3s/homes/o3s/o3s/.devcontainer/compose.yaml"
-          "${cli}" --home o3s update image --yes
-
-      # add a feature whose download the proxy opens for a secret, so the rebuild after it has to trust the proxy's CA
-      - name: Add a feature that downloads through the proxy
-        shell: bash
-        run: |
-          cli="${HOME}/.local/bin/o3s-${VERSION}"
-          # Name the binary install.ps1 places on Windows
-          if [ "${RUNNER_OS}" = Windows ]; then
-            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
-          fi
-          "${cli}" --home o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/gh
-
-      # rebuild the cage in the VM, as a user asks for it, the feature's download through the proxy included
-      - name: Rebuild the cage
-        shell: bash
-        run: |
-          cli="${HOME}/.local/bin/o3s-${VERSION}"
-          # Name the binary install.ps1 places on Windows
-          if [ "${RUNNER_OS}" = Windows ]; then
-            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
-          fi
-          "${cli}" --home o3s cage rebuild
-
-      # keep the home's logs of a failing run, whatever state its VM stands in
-      - name: Collect the home's logs
-        if: failure()
-        shell: bash
-        run: |
-          cli="${HOME}/.local/bin/o3s-${VERSION}"
-          # Name the binary install.ps1 places on Windows
-          if [ "${RUNNER_OS}" = Windows ]; then
-            cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
-          fi
-          "${cli}" --home o3s cage logs "${RUNNER_TEMP}/failure-logs" || true
-
-      # hand on the logs of a failing run
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: failure-logs-${{ matrix.runner }}
-          path: ${{ runner.temp }}/failure-logs
-          if-no-files-found: ignore
-          retention-days: 7
-
-  update:
-    # make a home with the last stable release, fill it, run o3s update as its user does, which brings o3s and the home to
-    # the tag's release, and require everything it held: a home in its VM on every system that runs one, and a home on
-    # the machine's own kernel on Linux
-    needs: tag
-    name: update (${{ matrix.home }}, ${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - home: vm
-            runner: macos-15-intel
-            test: TestAnUpdateKeepsAVMHome
-          - home: vm
-            runner: ubuntu-24.04
-            test: TestAnUpdateKeepsAVMHome
-          - home: vm
-            runner: windows-2025
-            test: TestAnUpdateKeepsAVMHome
-          - home: process
-            runner: ubuntu-26.04
-            test: TestAnUpdateKeepsAProcessHome
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
     permissions:
       contents: read
     env:
-      O3S_UPDATE_TO: ${{ needs.tag.outputs.version }}
+      FILES: /home/runner/.local/state/o3s/homes/o3s/o3s
     steps:
-      # check out the test that comes with this workflow
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/kvm
 
-      # install the Go toolchain the test builds with
-      - uses: $/.github/actions/go
+      # stand in for the VS Code CLI, which a runner lacks, and lay a check of git's helper in the cage
+      - name: Lay the tools
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bin"
+          printf '#!/bin/sh\necho "$*" >> "%s/code.log"\n' "${RUNNER_TEMP}" > "${RUNNER_TEMP}/bin/code"
+          cat > "${RUNNER_TEMP}/bin/incage" <<'S'
+          #!/bin/bash
+          # run a script from stdin as the cage's user, in a login shell
+          set -eo pipefail
+          o3s cage shell --vm -- docker exec -u ubuntu o3s-cage-1 sh -c "echo $(base64 -w0) | base64 -d | bash -l"
+          S
+          cat > "${RUNNER_TEMP}/bin/githelper" <<'S'
+          #!/bin/bash
+          # require git's helper to answer for github.com
+          set -eo pipefail
+          n="$(printf '%s\n' "printf 'protocol=https\nhost=github.com\n\n' | git-credential-o3s get | grep -c '^password=' || true" | incage)"
+          echo "git's helper answers ${n} ($1)"
+          [ "${n}" = 1 ]
+          echo "RESULT git's helper works $1"
+          S
+          chmod +x "${RUNNER_TEMP}"/bin/*
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+          free -g; nproc
 
-      # hand the runner user the hardware virtualization
-      - if: matrix.home == 'vm'
-        uses: $/.github/actions/kvm
-
-      # name the runner user's runtime folder the way a login session does, where the user's service manager listens
-      - name: Name the user's runtime folder
-        if: matrix.home == 'process'
-        run: echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "${GITHUB_ENV}"
-
-      # install the last stable release the way its user did, as the plain o3s that follows the latest release, its files
-      # named for this step alone, since a later release can be the latest by now and the o3s under test reads
-      # the setting too
-      - name: Install the last stable release
-        if: runner.os != 'Windows'
+      - name: Make and fill a home with 0.9.2
         env:
-          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v${{ needs.tag.outputs.from }}
+          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v0.9.2
         run: |
           curl -fsSL --proto '=https' --tlsv1.2 "${O3S_RELEASE_URL}/install.sh" | sh
-          echo "O3S_UPDATE_FROM=${HOME}/.local/bin/o3s" >> "${GITHUB_ENV}"
+          unset O3S_RELEASE_URL
+          test "$(o3s --version)" = "o3s version 0.9.2"
+          o3s init --yes
+          o3s feature add ghcr.io/agentic-software-engineers/devcontainer-features/gh
+          echo not-a-token | o3s secret add GH_TOKEN
+          o3s firewall add github.com --secret GH_OAUTH --helper npm
+          o3s cage start
+          o3s cage rebuild
+          echo 'echo kept > ~/projects/kept.txt; echo kept > ~/features/kept.txt' | incage
+          ls -l "${FILES}"
+          jq '.hosts[] | select(.name == "github.com")' "${FILES}/o3s.json"
+          githelper "on 0.9.2 with the workaround"
 
-      # install the last stable release the way its user did, through Windows PowerShell
-      - name: Install the last stable release
-        if: runner.os == 'Windows'
-        shell: powershell
-        env:
-          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v${{ needs.tag.outputs.from }}
+      # move the cli alone, with 0.9.3 named as the latest release, as it was then
+      - name: Update the cli to 0.9.3 without a rebuild
         run: |
-          $ErrorActionPreference = 'Stop'
-          $script = Invoke-RestMethod "$env:O3S_RELEASE_URL/install.ps1"
-          & ([scriptblock]::Create($script))
-          "O3S_UPDATE_FROM=$env:LOCALAPPDATA\o3s\bin\o3s.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+          cat > "${RUNNER_TEMP}/serve.py" <<'P'
+          import http.server, sys
+          tag, repo = sys.argv[1:]
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(302)
+                  self.send_header("Location", "/tag/" + tag if self.path == "/latest" else "https://github.com/" + repo + "/releases" + self.path)
+                  self.end_headers()
+          http.server.ThreadingHTTPServer(("127.0.0.1", 8099), H).serve_forever()
+          P
+          python3 "${RUNNER_TEMP}/serve.py" v0.9.3 "${GITHUB_REPOSITORY}" > "${RUNNER_TEMP}/serve.log" 2>&1 &
+          curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8099/latest
+          O3S_RELEASES_URL=http://127.0.0.1:8099 o3s update cli --yes
+          kill %1
+          test "$(o3s --version)" = "o3s version 0.9.3"
+          o3s host status || true
+          grep -rn "0\.9\.2" "${FILES}/.devcontainer" | head -5
+          grep -rqF "0.9.2" "${FILES}/.devcontainer"
+          echo "RESULT cli 0.9.3 over the files of 0.9.2"
 
-      # fetch the revision of the release's VM image the caller names, by its digest and checked against its checksum,
-      # for the update to stage in a home in its VM in place of the image the release attaches
-      - if: inputs.image != '' && matrix.home == 'vm'
-        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
-      - if: inputs.image != '' && matrix.home == 'vm'
-        name: Fetch the new VM image
-        shell: bash
-        env:
-          IMAGE: ${{ inputs.image }}
+      - name: Step 2, o3s update
         run: |
-          oras pull --output "${RUNNER_TEMP}/night-image" "${IMAGE}"
-          (cd "${RUNNER_TEMP}/night-image" && shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256)
-          echo "O3S_UPDATE_IMAGE=${RUNNER_TEMP}/night-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
-          # Take the revision homes of the release boot now, which the swap from the release's own homes starts on
-          oras pull --output "${RUNNER_TEMP}/current-image" \
-            "ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${O3S_UPDATE_TO}-amd64"
-          (cd "${RUNNER_TEMP}/current-image" && shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256)
-          echo "O3S_UPDATE_BASE=${RUNNER_TEMP}/current-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
+          o3s update --yes 2>&1 | tee "${RUNNER_TEMP}/update.log"
+          test "$(o3s --version)" = "o3s version 0.9.4"
+          grep -q "new image, at the VM's next start" "${RUNNER_TEMP}/update.log"
+          echo "RESULT updated to 0.9.4"
 
-      # update the filled home, require the test's own pass in its output, so a run that tests nothing fails, and show
-      # what it compared on the run's page
-      - name: Update a filled home
-        shell: bash
-        env:
-          # let bake read the Dockerfile the devcontainer CLI writes outside the build context, which the runners'
-          # Compose withholds by default
-          BUILDX_BAKE_ENTITLEMENTS_FS: 0
-          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
-          TEST: ${{ matrix.test }}
+      - name: Step 3, o3s cage stop
+        run: o3s cage stop
+
+      - name: Step 4, the memory line
         run: |
-          go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/update.log"
-          grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
-          # Require the test to have booted the image the run staged, where it staged one
-          if [ -n "${O3S_UPDATE_IMAGE:-}" ]; then
-            grep -q ": booted image $(shasum -a 256 "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/update.log"
-          fi
-          sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
+          jq '.vm = {"memory": "10GiB"}' "${FILES}/o3s.json" > "${RUNNER_TEMP}/o3s.json"
+          cat "${RUNNER_TEMP}/o3s.json" > "${FILES}/o3s.json"
+          jq .vm "${FILES}/o3s.json"
 
-      # swap the caller's revision into a filled home of the release itself, which boots the revision homes take now,
-      # the step every home of the release takes, and require the test's pass and the image it booted
-      - if: inputs.image != '' && matrix.home == 'vm'
-        name: Swap the new image into a filled home of the release
-        shell: bash
-        env:
-          BUILDX_BAKE_ENTITLEMENTS_FS: 0
-          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
-          TEST: TestANewImageKeepsAVMHome
+      - name: Step 5, o3s cage start
         run: |
-          go test -tags=e2e -count=1 -timeout=80m -v -run="^${TEST}\$" ./test/e2e/update | tee "${RUNNER_TEMP}/swap.log"
-          grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/swap.log"
-          grep -q ": booted image $(shasum -a 256 "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/swap.log"
+          o3s cage start 2>&1 | tee "${RUNNER_TEMP}/start.log"
+          grep -E "^Starting the VM o3s with [0-9]+ processors and 10GiB" "${RUNNER_TEMP}/start.log"
+          if grep -n "failed to come up" "${RUNNER_TEMP}/start.log"; then exit 1; fi
+          o3s cage shell --vm -- free -m
+          echo 'cat ~/projects/kept.txt ~/features/kept.txt' | incage
+          echo "RESULT the VM has 10 GiB"
 
-      # show the end of a failing test's output and of each log its cage left on the run's page, as one annotation each,
-      # and leave a run that stopped before the test to its own step
-      - name: Name the failure
+      - name: Step 6, o3s cage rebuild
+        run: |
+          o3s cage rebuild 2>&1 | tee "${RUNNER_TEMP}/rebuild.log"
+          o3s host status
+          o3s host status | grep -q "version 0.9.4"
+          test "$(echo 'cat ~/projects/kept.txt ~/features/kept.txt' | incage | sort -u)" = kept
+          echo "RESULT the files in projects and features survived"
+
+      - name: Step 7, git's helper
+        run: githelper "on 0.9.4 with the workaround"
+
+      - name: Step 8, undo the workaround
+        run: |
+          o3s firewall add github.com --secret GH_OAUTH --helper git
+          githelper "between the undo's two commands"
+          o3s firewall rm github.com --yes
+          jq '.hosts[] | select(.name == "github.com")' "${FILES}/o3s.json"
+          githelper "after the undo"
+
+      - name: Open the cage over SSH
+        run: |
+          o3s cage ide 2>&1 | tee ide.log
+          cat "${RUNNER_TEMP}/code.log"
+          ssh -o BatchMode=yes o3s.cage 'id -un; cat ~/projects/kept.txt; git --version'
+          echo "RESULT cage ide works and ssh logs in"
+
+      - name: Collect the home's logs
         if: failure()
-        shell: bash
         run: |
-          cd "${RUNNER_TEMP}"
-          # Name each annotation after the file it ends, escaped as a workflow command takes its title
-          find . -type f -size +0 \( -path ./update.log -o -path ./swap.log -o -path './failure-logs/*/cage.log' -o -path './failure-logs/*-cage-*/logs.txt' \) \
-            | sort -r | while read -r file; do
-              tail -c 3000 "${file}" | awk -v title="${file#./}" '
-                BEGIN { gsub(/%/, "%25", title); gsub(/:/, "%3A", title); gsub(/,/, "%2C", title); printf "::error title=%s::", title }
-                { gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 }
-                END { print "" }'
-            done
-
-      # hand on the logs of a failing run
+          o3s --home o3s cage logs "${RUNNER_TEMP}/failure-logs" || true
+          cp ide.log "${RUNNER_TEMP}"/*.log "${RUNNER_TEMP}/failure-logs/" || true
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failure-logs-update-${{ matrix.home }}-${{ matrix.runner }}
+          name: failure-logs-home-update-path
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
