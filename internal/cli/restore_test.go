@@ -3,6 +3,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -159,6 +160,23 @@ func TestInitBringsTheRightsTheHostRead(t *testing.T) {
 				t.Errorf("the rights = %+v, %v, want %+v", got, err, c.want)
 			}
 		})
+	}
+}
+
+// The rights of the saved secrets travel inside the encrypted secrets alone, so the plain files of the folder name none
+// of them.
+func TestSaveKeepsTheRightsOutOfThePlainFiles(t *testing.T) {
+	folder, _ := aSavedHomeWithRights(t, rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right}, Read: fixture.Now})
+
+	data, err := os.ReadFile(filepath.Join(folder, portable.File))
+	var plain map[string]json.RawMessage
+	// Stop when the plain file stays unread
+	if err != nil || json.Unmarshal(data, &plain) != nil {
+		t.Fatalf("the saved %s = %v, %s", portable.File, err, data)
+	}
+	// Require the plain file without the rights
+	if _, named := plain["rights"]; named {
+		t.Errorf("the saved %s names the rights:\n%s", portable.File, data)
 	}
 }
 
