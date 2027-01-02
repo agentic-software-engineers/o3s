@@ -15,7 +15,8 @@ exec o3s firewall add $NEW_HOST
 exec o3s access
 stdout '^'${NEW_HOST@R}' +443 +run '
 
-# --json hands the access to a script, each secret by its name alone
+# --json hands the access to a script, each secret by its name alone and every section of the overview even where it
+# holds nothing
 exec o3s access --json
 stdout '"reach": \['
 stdout '"phase": "build"'
@@ -23,6 +24,10 @@ stdout '"host": "api.example.com"'
 stdout '"secrets": \['
 stdout '"signIns": \['
 stdout '"name": "EXAMPLE_SIGNIN"'
+stdout '"keys": \[\]'
+stdout '"blocked": \[\]'
+stdout '"fromMachine": \[\]'
+stdout '"widen": \[\]'
 ! stdout '"host": "example.com"'
 
 # A word the access takes no action by is a usage error
@@ -51,5 +56,5 @@ registry.example.com  443    build  none           for good  o3s
 SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
 
-SECRET         HOST  SCOPES                   SINCE
-EXAMPLE_TOKEN  none  unknown until first use  not yet
+SECRET         HOST  SCOPES                   SINCE    MORE
+EXAMPLE_TOKEN  none  unknown until first use  not yet  unknown
