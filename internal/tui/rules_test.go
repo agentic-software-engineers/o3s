@@ -567,11 +567,11 @@ func breaks(t *testing.T) map[string]bool {
 	checked := map[string][]string{}
 	// note keeps every break of a screen, its title under the part it plays, and the label of every key it names,
 	// which the shared keys check on each screen and every other key across all of them, and hands back the screen's
-	// breaks. A screen the walks drew before, at the same size and state under the same trail, holds the breaks it
-	// held then, so it is checked once.
+	// breaks. A screen the walks drew before, at the same size and state under the same trail, answers and role,
+	// holds the breaks it held then, so it is checked once.
 	note := func(m model) []string {
 		p, lines := drawnPage(m)
-		drawn := fmt.Sprintf("%dx%d %v %q %q", m.width, m.height, m.state, m.crumbs(), lines)
+		drawn := fmt.Sprintf("%dx%d %v %q %v %q %q", m.width, m.height, m.state, m.crumbs(), m.answers, m.q.Role, lines)
 		mu.Lock()
 		broken, seen := checked[drawn]
 		mu.Unlock()
