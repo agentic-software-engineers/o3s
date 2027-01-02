@@ -6,10 +6,13 @@ package update_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,6 +42,11 @@ import (
 const (
 	fromSetting = "O3S_UPDATE_FROM"
 	toSetting   = "O3S_UPDATE_TO"
+	// imageSetting names a packed VM image for the update to stage in place of the next release's current one: a later
+	// revision of it, which a run for that revision names.
+	imageSetting = "O3S_UPDATE_IMAGE"
+	// baseSetting names the packed VM image a home of the next release starts from: the revision its homes boot now.
+	baseSetting = "O3S_UPDATE_BASE"
 )
 
 // feature is the feature the home installs, which keeps its data in a folder of its own on the features volume.
@@ -82,6 +90,39 @@ func TestAnUpdateKeepsAProcessHome(t *testing.T) {
 	anUpdateKeeps(t, false, "init", "--yes", "--dangerously-skip-vm")
 }
 
+// The home in a VM of a release keeps its projects, its feature's data, its settings and its secrets through a swap
+// from the revision of the release's image its homes boot now to a later one, the step every home of the release takes,
+// once the VM boots it and again after a rebuild of its cage. The run names both images, and o3s at the release.
+func TestANewImageKeepsAVMHome(t *testing.T) {
+	o3s, base, image := aBinary(t, fromSetting), os.Getenv(baseSetting), os.Getenv(imageSetting)
+	// Stop a run that names no release, or no image to start from or to swap in, so a run that proves nothing never passes
+	if o3s.version != os.Getenv(toSetting) || base == "" || image == "" {
+		t.Fatalf("Setup: o3s %s, %s = %q, %s = %q, want o3s at %s = %q and both images named", o3s.version, baseSetting, base, imageSetting, image, toSetting, os.Getenv(toSetting))
+	}
+	before := aFilledHome(t, o3s.with("O3S_VM_IMAGE="+base), "init", "--yes")
+	// Stop at a home whose VM boots another image than the one it starts from
+	if booted := machine(t).Image; booted.Sum != sum(t, base) {
+		t.Fatalf("Setup: the home's VM boots %+v, want the image %s names", booted, baseSetting)
+	}
+
+	updated := o3s.with("O3S_VM_IMAGE="+image).must(t, "", "update", "image", "--yes")
+	staged := machine(t).Staged
+	// Stop at an update that staged another image than the one the run names
+	if staged.Sum != sum(t, image) {
+		t.Fatalf("o3s update image printed\n%s\nand staged %+v, want the image %s names", updated, staged, imageSetting)
+	}
+	o3s.must(t, "", "cage", "stop")
+	o3s.must(t, "", "cage", "start")
+	requireBooted(t, staged)
+	requireKept(t, before, read(t, o3s, holds), "the swap of the VM's image")
+	o3s.must(t, "", "cage", "rebuild")
+	requireKept(t, before, read(t, o3s, holds), "the cage's rebuild on the new image")
+	// Say what the run compared, for a reader of its log
+	if !t.Failed() {
+		t.Logf("kept through a swap of %s's image: the project's commit, changes and files, the feature and its data, the user's settings, the hosts the feature needs, the workspace, and the secret with its marker", o3s.version)
+	}
+}
+
 // anUpdateKeeps makes a home with the release it starts from, fills it, runs o3s update as that release's user does and
 // then the steps the release notes name, and requires o3s to be the next release and the home to hold what it held. A
 // home in a VM also has to stage the next release's image, boot it at the VM's next start and hold what it held on it.
@@ -92,25 +133,15 @@ func anUpdateKeeps(t *testing.T, inVM bool, initArgs ...string) {
 	if !release.Newer(next, from.version) {
 		t.Fatalf("Setup: %s = %q, want a release after %s", toSetting, next, from.version)
 	}
-	// Stop on a machine that keeps a home already, which the test leaves to its user
-	if kept := homes.List(); len(kept) > 0 {
-		t.Fatalf("Setup: this machine keeps the home %s, run the test on one that keeps none", kept[0].Name)
-	}
-	removeAtEnd(t, from)
-	from.must(t, "", initArgs...)
-	from.must(t, "", "feature", "add", feature)
-	from.must(t, fixture.TokenValue+"\n", "secret", "add", fixture.Secret)
-	from.must(t, "", "firewall", "add", fixture.Host, "--port", "443", "--secret", fixture.Secret)
-	build(t, from)
-	from.must(t, "", "project", "create", fixture.Repo)
-	before := read(t, from, fill+holds)
-	_, allowed := before.settings.Find(fixture.Host)
-	// Stop at a home that lacks a part the update has to keep
-	if !allowed || len(before.needed) == 0 || !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
-		t.Fatalf("Setup: the filled home holds %+v, want each part in place", before)
-	}
+	before := aFilledHome(t, from, initArgs...)
 
-	updated := from.offered(t, next).must(t, "", "update", "--yes")
+	update := from.offered(t, next)
+	image := os.Getenv(imageSetting)
+	// Stage the image the run names for a home in its VM
+	if inVM && image != "" {
+		update = update.with("O3S_VM_IMAGE=" + image)
+	}
+	updated := update.must(t, "", "update", "--yes")
 	to := aBinary(t, fromSetting)
 	// Stop where o3s stayed at its release or moved to another one
 	if to.version != next {
@@ -121,8 +152,8 @@ func anUpdateKeeps(t *testing.T, inVM bool, initArgs ...string) {
 	if inVM {
 		staged = machine(t).Staged
 		// Stop at an update that staged no image of the next release, which the release's publish pushes to the registry
-		// before its smoke test runs this
-		if !strings.Contains(updated, "new image, at the VM's next start") || staged.Version != next || staged.Sum == "" {
+		// before its smoke test runs this, or other than the image the run names
+		if !strings.Contains(updated, "new image, at the VM's next start") || staged.Sum == "" || (image == "" && staged.Version != next) || (image != "" && staged.Sum != sum(t, image)) {
 			t.Fatalf("o3s update printed\n%s\nand staged %+v, want the VM's new image of %s staged for its next start", updated, staged, next)
 		}
 		to.must(t, "", "cage", "stop")
@@ -149,6 +180,47 @@ func anUpdateKeeps(t *testing.T, inVM bool, initArgs ...string) {
 	if !t.Failed() {
 		t.Logf("kept from %s to %s: the project's commit, changes and files, the feature and its data, the user's settings, the hosts the feature needs, the workspace, and the secret with its marker", from.version, to.version)
 	}
+}
+
+// aFilledHome makes a home with the binary given, fills it with a project, a feature with its data, a setting and a
+// secret, requires each part in place, and hands back what the home holds. The home goes at the test's end.
+func aFilledHome(t *testing.T, o3s binary, initArgs ...string) state {
+	t.Helper()
+	// Stop on a machine that keeps a home already, which the test leaves to its user
+	if kept := homes.List(); len(kept) > 0 {
+		t.Fatalf("Setup: this machine keeps the home %s, run the test on one that keeps none", kept[0].Name)
+	}
+	removeAtEnd(t, o3s)
+	o3s.must(t, "", initArgs...)
+	o3s.must(t, "", "feature", "add", feature)
+	o3s.must(t, fixture.TokenValue+"\n", "secret", "add", fixture.Secret)
+	o3s.must(t, "", "firewall", "add", fixture.Host, "--port", "443", "--secret", fixture.Secret)
+	build(t, o3s)
+	o3s.must(t, "", "project", "create", fixture.Repo)
+	before := read(t, o3s, fill+holds)
+	_, allowed := before.settings.Find(fixture.Host)
+	// Stop at a home that lacks a part a step has to keep
+	if !allowed || len(before.needed) == 0 || !wanted.MatchString(before.cage) || before.secret != fixture.TokenValue || !slices.ContainsFunc(before.features, isFeature) {
+		t.Fatalf("Setup: the filled home holds %+v, want each part in place", before)
+	}
+	return before
+}
+
+// sum is the SHA-256 checksum of a file, the checksum a VM records for the image it boots.
+func sum(t *testing.T, path string) string {
+	t.Helper()
+	f, err := os.Open(path)
+	// Stop when the image stays unread
+	if err != nil {
+		t.Fatalf("read %s = %v", path, err)
+	}
+	defer f.Close()
+	h := sha256.New()
+	// Stop when the image fails to read through
+	if _, err := io.Copy(h, f); err != nil {
+		t.Fatalf("read %s = %v", path, err)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // requireBooted requires a home's VM to boot the image the update staged, with nothing left beside it. Only then it
@@ -203,6 +275,12 @@ func requireKept(t *testing.T, before, after state, step string) {
 type binary struct {
 	path, version string
 	env           []string
+}
+
+// with is the binary set to run with the settings given beside the test's own.
+func (b binary) with(env ...string) binary {
+	b.env = append(slices.Clone(b.env), env...)
+	return b
 }
 
 // offered is the binary on a machine whose releases page names the version as the latest release, as GitHub's does once
@@ -388,7 +466,7 @@ func onEngine(t *testing.T, o3s binary, r homes.Record, args ...string) string {
 	if r.Driven() {
 		return o3s.must(t, "", append([]string{"cage", "shell", "--vm", "--"}, args...)...)
 	}
-	out, err := exec.CommandContext(t.Context(), args[0], args[1:]...).Output()
+	out, err := exec.CommandContext(t.Context(), args[0], args[1:]...).Output() //nolint:gosec // the test runs the engine commands it names itself
 	// Stop when the command fails
 	if err != nil {
 		t.Fatalf("%s = %v", strings.Join(args, " "), err)
