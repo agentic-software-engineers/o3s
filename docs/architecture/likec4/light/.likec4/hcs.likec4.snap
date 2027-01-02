@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "n_qec_m8juJi587GytSrZZ4dZPvWbBfUA-YV-6MitkA",
+  "hash": "N_bmFoRbZwZaD_1QlfXX_FUc-94YGU5sBIL633hMXXQ",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -834,17 +834,17 @@
         ]
       ],
       "labelBBox": {
-        "x": 1961,
-        "y": 440,
-        "width": 142,
-        "height": 48
+        "x": 1952,
+        "y": 432,
+        "width": 160,
+        "height": 64
       },
       "parent": "hcs.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
-      "technology": "Hyper-V sockets",
+      "technology": "vsock, Hyper-V sockets\non the host",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null

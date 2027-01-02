@@ -225,7 +225,7 @@ deployment {
     technology 'Cloud Hypervisor'
   }
   cloud-hypervisor.machine.host -[traffic]-> cloud-hypervisor.machine.vm.sshd 'carries the cage\'s SSH route to' {
-    technology 'vsock over a Unix socket'
+    technology 'vsock, a Unix socket on the host'
   }
   cloud-hypervisor.machine.vm.sshd -[traffic]-> cloud-hypervisor.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
     technology 'docker exec'
@@ -293,7 +293,7 @@ deployment {
     technology 'Host Compute Service'
   }
   hcs.machine.host -[traffic]-> hcs.machine.vm.sshd 'carries the cage\'s SSH route to' {
-    technology 'Hyper-V sockets'
+    technology 'vsock, Hyper-V sockets on the host'
   }
   hcs.machine.vm.sshd -[traffic]-> hcs.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
     technology 'docker exec'
@@ -338,7 +338,7 @@ deployment {
     technology 'Virtualization framework'
   }
   vz.machine.host -[traffic]-> vz.machine.vm.sshd 'carries the cage\'s SSH route to' {
-    technology 'vsock over a Unix socket'
+    technology 'vsock, a Unix socket on the host'
   }
   vz.machine.vm.sshd -[traffic]-> vz.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
     technology 'docker exec'
@@ -406,8 +406,8 @@ cloud-hypervisor process'
     include cloud-hypervisor.machine.host -> cloud-hypervisor.machine.vm.sshd with {
       title 'carries the cage\'s SSH
 route to'
-      technology 'vsock over a Unix
-socket'
+      technology 'vsock, a Unix socket on
+the host'
       color ase-traffic
       line solid
     }
@@ -629,7 +629,8 @@ system'
     include hcs.machine.host -> hcs.machine.vm.sshd with {
       title 'carries the cage\'s SSH
 route to'
-      technology 'Hyper-V sockets'
+      technology 'vsock, Hyper-V sockets
+on the host'
       color ase-traffic
       line solid
     }
@@ -794,8 +795,8 @@ framework'
     include vz.machine.host -> vz.machine.vm.sshd with {
       title 'carries the cage\'s SSH
 route to'
-      technology 'vsock over a Unix
-socket'
+      technology 'vsock, a Unix socket on
+the host'
       color ase-traffic
       line solid
     }

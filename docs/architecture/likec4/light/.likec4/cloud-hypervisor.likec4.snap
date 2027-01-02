@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "MwdJWLl6RDfbFjwPH0Z9EER04XIuQ8CTR7fYF4_u4xA",
+  "hash": "Nzi-k0DJfS1SfzgxDNJdoIktTkM8i5xxYyXKgKX4_tU",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -834,9 +834,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1961,
+        "x": 1948.5,
         "y": 432,
-        "width": 142,
+        "width": 167,
         "height": 64
       },
       "parent": "cloud-hypervisor.machine",
@@ -844,7 +844,7 @@
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
-      "technology": "vsock over a Unix\nsocket",
+      "technology": "vsock, a Unix socket on\nthe host",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null

@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "-Kyg47L5xESp2sXQTqXaddIqjKooZA1sLfZq7kNlZh4",
+  "hash": "GeTdyM6vk3H8o97uyx6kqOeIQi3V8aLupYrZYLgFEko",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -834,9 +834,9 @@
         ]
       ],
       "labelBBox": {
-        "x": 1961,
+        "x": 1948.5,
         "y": 432,
-        "width": 142,
+        "width": 167,
         "height": 64
       },
       "parent": "vz.machine",
@@ -844,7 +844,7 @@
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
-      "technology": "vsock over a Unix\nsocket",
+      "technology": "vsock, a Unix socket on\nthe host",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null

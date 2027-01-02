@@ -100,7 +100,7 @@ deployments:
       net: &net {kind: network, name: internet, technology: TCP/IP, description: what lies past the host, instances: [internet]}
     relationships:
       - {from: cli, to: vm, description: boots in a cloud-hypervisor process, technology: Cloud Hypervisor, tags: [control]}
-      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: vsock over a Unix socket, tags: [traffic]}
+      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: "vsock, a Unix socket on the host", tags: [traffic]}
       - &sshdcage {from: sshd, to: cage, description: runs the o3s that hands the editor's SSH to, technology: docker exec, tags: [traffic]}
       - &flows {from: engine, to: capture, description: sends its builds' and containers' flows and names through, technology: "REDIRECT, TPROXY", tags: [traffic]}
   process:
@@ -142,7 +142,7 @@ deployments:
       net: *net
     relationships:
       - {from: cli, to: vm, description: boots as a compute system, technology: Host Compute Service, tags: [control]}
-      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: Hyper-V sockets, tags: [traffic]}
+      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: "vsock, Hyper-V sockets on the host", tags: [traffic]}
       - *sshdcage
       - *flows
   vz:
@@ -166,6 +166,6 @@ deployments:
       net: *net
     relationships:
       - {from: cli, to: vm, description: boots in an o3s process, technology: Virtualization framework, tags: [control]}
-      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: vsock over a Unix socket, tags: [traffic]}
+      - {from: host, to: sshd, description: carries the cage's SSH route to, technology: "vsock, a Unix socket on the host", tags: [traffic]}
       - *sshdcage
       - *flows
