@@ -16,6 +16,8 @@ The installer and `o3s init` check what they need, and name anything your machin
 - curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
 - KVM to run the home's VM. The tests boot it on amd64, with arm64 yet to follow.
 - For a home without its VM, Docker Engine with Compose instead.
+
+Homes without their VM share this machine's kernel, and their cages run as the same host users, so a process that leaves one cage acts as the users of the others.
 </Platform>
 
 <Platform only="macos">
