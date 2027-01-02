@@ -24,10 +24,15 @@ func (httpsHandler) Refuse(c net.Conn, e *refusal.Error) {
 	refusal.Answer(c, refusal.HTTP, e)
 }
 
-// Serve ends the cage's TLS and serves every request inside until the cage is done with the connection. A client that
-// hangs up right after the handshake, asking for nothing, has its source noted, as that is how a client that checks
-// the certificate after the handshake turns it down.
+// Serve ends the cage's TLS and serves every request inside until the cage is done with the connection, and carries a
+// tunnel that opens with anything but TLS untouched. A client that hangs up right after the handshake, asking for
+// nothing, has its source noted, as that is how a client that checks the certificate after the handshake turns it
+// down.
 func (httpsHandler) Serve(ctx context.Context, t *Tunnel) error {
+	// Carry a tunnel the cage opens with anything but TLS untouched, as the secret rides in HTTPS alone
+	if intercept, err := t.CarryAllButTLS(ctx); !intercept {
+		return err
+	}
 	// Stop when the cage's TLS fails to end at the proxy
 	if err := t.StartTLS(ctx, "h2", "http/1.1"); err != nil {
 		return err

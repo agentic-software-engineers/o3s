@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -717,16 +719,85 @@ func TestProxyRefusesACertSecretThatHoldsNoCertificate(t *testing.T) {
 	}
 }
 
-// A request inside a tunnel whose entry the allowlist dropped since the tunnel opened is refused before any dial, as
-// each request inside a tunnel is decided on its own.
-func TestProxyRefusesARequestInATunnelWhoseEntryWent(t *testing.T) {
-	u := newUpstreams()
+// opening is how a side of a carried tunnel opens: the cage speaking first, the host speaking first, or the host
+// speaking first and then ending its side of the stream.
+type opening int
+
+const (
+	cageFirst opening = iota
+	hostFirst
+	hostEndsFirst
+)
+
+// sshHost is an SSH host that opens with its banner, ends its side there where the opening says so, and hands on the
+// first line the client sends.
+func sshHost(t *testing.T, how opening) (string, <-chan string) {
+	t.Helper()
+	ln := listening(t)
+	got := make(chan string, 1)
+	go func() {
+		c, err := ln.Accept()
+		// Stop when the listener closes first
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = io.WriteString(c, fixture.SSHBanner)
+		// End the host's side where it ends first
+		if how == hostEndsFirst {
+			_ = c.(*net.TCPConn).CloseWrite()
+		}
+		line, _ := bufio.NewReader(c).ReadString('\n')
+		got <- line
+	}()
+	return ln.Addr().String(), got
+}
+
+// silentHost is a host that says nothing and reports each connection the proxy opens to it, with the count of bytes it
+// read there, once the proxy closes it.
+func silentHost(t *testing.T) (string, <-chan int64) {
+	t.Helper()
+	ln := listening(t)
+	closed := make(chan int64, 4)
+	go func() {
+		// Take each connection until the listener closes
+		for {
+			c, err := ln.Accept()
+			// Stop when the listener closes
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				n, _ := io.Copy(io.Discard, c)
+				closed <- n
+			}()
+		}
+	}()
+	return ln.Addr().String(), closed
+}
+
+// listening opens a TCP listener on the loopback for the test.
+func listening(t *testing.T) net.Listener {
+	t.Helper()
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	// Stop when the host fails to listen
+	if err != nil {
+		t.Fatalf("Setup: Listen = %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	return ln
+}
+
+// guarding starts a proxy whose listed host holds a secret on the other port, reaching hosts through the dial, and
+// hands back the roots that trust its CA.
+func guarding(t *testing.T, u *upstreams, dial func(context.Context, string, string) (net.Conn, error)) (*proxy.Proxy, *x509.CertPool) {
+	t.Helper()
 	ca, roots := certtest.CA(t)
-	policy := &changing{}
-	policy.to(config.Host{Name: fixture.PrivateAddress, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
 	p := proxy.New(proxy.Options{
-		Policy:    policy,
-		Dial:      u.dial,
+		Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.OtherPort)}}).In(config.Run),
+		Dial:      dial,
 		Resolver:  u,
 		CA:        &ca,
 		MarkerKey: fixture.MarkerKey,
@@ -735,18 +806,241 @@ func TestProxyRefusesARequestInATunnelWhoseEntryWent(t *testing.T) {
 		},
 	})
 	t.Cleanup(func() { _ = p.Close() })
+	return p, roots
+}
+
+// reporting dials through the upstreams and reports each host it reached.
+func reporting(u *upstreams) (func(context.Context, string, string) (net.Conn, error), <-chan struct{}) {
+	reached := make(chan struct{}, 4)
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := u.dial(ctx, network, addr)
+		// Report a host the dial reached
+		if err == nil {
+			reached <- struct{}{}
+		}
+		return c, err
+	}, reached
+}
+
+// awaitReach waits until the proxy has reached the host while the cage is silent.
+func awaitReach(t *testing.T, reached <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-reached:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the proxy never reached the host, want it reached while the cage is silent")
+	}
+}
+
+// tunnelOver opens a tunnel through the proxy to the listed host's other port over TCP, whose stream the cage can end
+// on its side alone, and hands back the connection with its reader.
+func tunnelOver(t *testing.T, p *proxy.Proxy) (*net.TCPConn, *bufio.Reader) {
+	t.Helper()
+	ln := listening(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c, err := ln.Accept()
+		// Stop when the listener closes first
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		p.Handle(ctx, c)
+	}()
+	var d net.Dialer
+	c, err := d.DialContext(t.Context(), "tcp", ln.Addr().String())
+	// Stop when the cage fails to reach the proxy
+	if err != nil {
+		t.Fatalf("Setup: Dial = %v", err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		_ = c.Close()
+		<-done
+	})
+	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+	target := net.JoinHostPort(fixture.Host, strconv.Itoa(fixture.OtherPort))
+	_, _ = io.WriteString(c, "CONNECT "+target+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
+	r := bufio.NewReader(c)
+	resp, err := http.ReadResponse(r, nil)
+	// Stop when the tunnel stays shut
+	if err != nil {
+		t.Fatalf("CONNECT %s = %v, want %d", target, err, http.StatusOK)
+	}
+	_ = resp.Body.Close()
+	// Stop when the proxy refuses the tunnel
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("CONNECT %s = %d, want %d", target, resp.StatusCode, http.StatusOK)
+	}
+	return c.(*net.TCPConn), r
+}
+
+// A port of a host with a secret that carries no TLS passes untouched, whichever side speaks first and whichever ends
+// first, as the secret rides in HTTPS alone.
+func TestProxyCarriesAPortWithoutTLSUntouchedToAHostWithASecret(t *testing.T) {
+	tests := map[string]opening{"client first": cageFirst, "server first": hostFirst, "server ends first": hostEndsFirst}
+	// Try each opening
+	for name, how := range tests {
+		t.Run(name, func(t *testing.T) {
+			addr, got := sshHost(t, how)
+			u := newUpstreams()
+			u.routeTo(fixture.OtherPort, addr)
+			p, _ := guarding(t, u, u.dial)
+			c, r := tunnelOver(t, p)
+
+			// Speak first where the cage does
+			if how == cageFirst {
+				_, _ = io.WriteString(c, fixture.SSHBanner)
+			}
+			banner, err := r.ReadString('\n')
+			// Stop when the host's banner arrives altered
+			if err != nil || banner != fixture.SSHBanner {
+				t.Fatalf("banner the cage read = %q, %v, want %q", banner, err, fixture.SSHBanner)
+			}
+			// Require the host's end to reach the cage as the end of the stream alone
+			if how == hostEndsFirst {
+				if rest, err := io.ReadAll(r); err != nil || len(rest) != 0 {
+					t.Fatalf("after the banner the cage read %q, %v, want the stream's end", rest, err)
+				}
+			}
+			// Answer the host's banner where the host speaks first
+			if how != cageFirst {
+				_, _ = io.WriteString(c, fixture.SSHBanner)
+			}
+
+			select {
+			case line := <-got:
+				// Require the host to read the cage's banner as sent
+				if line != fixture.SSHBanner {
+					t.Errorf("banner the host read = %q, want %q", line, fixture.SSHBanner)
+				}
+			case <-time.After(5 * time.Second):
+				t.Errorf("the host read no banner, want %q", fixture.SSHBanner)
+			}
+		})
+	}
+}
+
+// A cage that opens TLS only once the proxy has reached the host still meets the proxy's own certificate, and the
+// proxy lets go of the connection it opened to the host.
+func TestProxyInterceptsACageThatStartsTLSOnceTheHostIsReached(t *testing.T) {
+	addr, closed := silentHost(t)
+	u := newUpstreams()
+	u.routeTo(fixture.OtherPort, addr)
+	dial, reached := reporting(u)
+	p, roots := guarding(t, u, dial)
+	c, _ := tunnelOver(t, p)
+	awaitReach(t, reached)
+
+	err := tls.Client(c, &tls.Config{ServerName: fixture.Host, RootCAs: roots, MinVersion: tls.VersionTLS12}).HandshakeContext(t.Context())
+
+	// Require the handshake with the proxy's own certificate
+	if err != nil {
+		t.Errorf("TLS handshake after the host is reached = %v, want one with the proxy's certificate", err)
+	}
+	select {
+	case n := <-closed:
+		// Require the host to read none of the cage's TLS
+		if n != 0 {
+			t.Errorf("the host read %d bytes, want none once the cage opens TLS", n)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the connection to the host stays open, want it closed once the cage opens TLS")
+	}
+}
+
+// A cage that opens with TLS meets the proxy's own certificate at once, whether the host fails to answer or answers
+// only late, and the proxy gives up the late dial.
+func TestProxyInterceptsACageThatOpensWithTLSWhateverTheDialDoes(t *testing.T) {
+	tests := map[string]bool{"dial fails": false, "dial hangs": true}
+	// Try each way the dial goes
+	for name, hangs := range tests {
+		t.Run(name, func(t *testing.T) {
+			u := newUpstreams()
+			u.routeTo(fixture.OtherPort, "")
+			ended := make(chan struct{}, 4)
+			p, roots := guarding(t, u, func(ctx context.Context, _, addr string) (net.Conn, error) {
+				defer func() { ended <- struct{}{} }()
+				// Hold the dial until the proxy gives it up where it hangs
+				if hangs {
+					<-ctx.Done()
+				}
+				return nil, fmt.Errorf("dial %s: no route to host", addr)
+			})
+			c, _ := tunnelOver(t, p)
+
+			err := tls.Client(c, &tls.Config{ServerName: fixture.Host, RootCAs: roots, MinVersion: tls.VersionTLS12}).HandshakeContext(t.Context())
+
+			// Require the handshake with the proxy's own certificate
+			if err != nil {
+				t.Errorf("TLS handshake = %v, want one with the proxy's certificate", err)
+			}
+			select {
+			case <-ended:
+			case <-time.After(5 * time.Second):
+				t.Error("the dial to the host goes on, want it given up once the cage opens TLS")
+			}
+		})
+	}
+}
+
+// A cage that leaves before it sends a byte ends the tunnel, and the proxy closes the connection it opened to the host.
+func TestProxyClosesTheHostsConnectionWhenTheCageLeavesSilent(t *testing.T) {
+	addr, closed := silentHost(t)
+	u := newUpstreams()
+	u.routeTo(fixture.OtherPort, addr)
+	dial, reached := reporting(u)
+	p, _ := guarding(t, u, dial)
+	c, _ := tunnelOver(t, p)
+	awaitReach(t, reached)
+
+	_ = c.Close()
+
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Error("the connection to the host stays open, want it closed once the cage leaves")
+	}
+}
+
+// A request inside a tunnel whose entry the allowlist dropped since the tunnel opened is refused with no dial after
+// the entry went, as each request inside a tunnel is decided on its own, and the connection the tunnel opened to the
+// host closes with nothing carried on it.
+func TestProxyRefusesARequestInATunnelWhoseEntryWent(t *testing.T) {
+	addr, closed := silentHost(t)
+	u := newUpstreams()
 	target := net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(fixture.Port))
+	u.routes[target] = addr
+	dial, reached := reporting(u)
+	ca, roots := certtest.CA(t)
+	policy := &changing{}
+	policy.to(config.Host{Name: fixture.PrivateAddress, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	p := proxy.New(proxy.Options{
+		Policy:    policy,
+		Dial:      dial,
+		Resolver:  u,
+		CA:        &ca,
+		MarkerKey: fixture.MarkerKey,
+		Secrets: func(string) []proxy.Secret {
+			return []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header + ":Authorization"}}}
+		},
+	})
+	t.Cleanup(func() { _ = p.Close() })
 	status, r, c := rawRequest(t, p, "CONNECT "+target+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
 	// Stop when the tunnel stays shut
 	if status != http.StatusOK || r.Buffered() != 0 {
 		t.Fatalf("Setup: CONNECT %s = %d, want %d", target, status, http.StatusOK)
 	}
+	awaitReach(t, reached)
 	tc := tls.Client(c, &tls.Config{ServerName: fixture.PrivateAddress, RootCAs: roots, MinVersion: tls.VersionTLS12})
 	// Stop when the handshake fails
 	if err := tc.HandshakeContext(t.Context()); err != nil {
 		t.Fatalf("Setup: TLS handshake with %s = %v", fixture.PrivateAddress, err)
 	}
 	policy.to()
+	before := len(u.dials())
 
 	_, _ = io.WriteString(tc, "GET / HTTP/1.1\r\nHost: "+fixture.PrivateAddress+"\r\n\r\n")
 	resp, err := http.ReadResponse(bufio.NewReader(tc), nil)
@@ -756,8 +1050,17 @@ func TestProxyRefusesARequestInATunnelWhoseEntryWent(t *testing.T) {
 		t.Fatalf("GET after the entry went = %v, want an answer", err)
 	}
 	defer resp.Body.Close()
-	// Require a refusal before any dial
-	if resp.StatusCode != http.StatusForbidden || len(u.dials()) != 0 {
-		t.Errorf("GET after the entry went = %d with dials %v, want %d and none", resp.StatusCode, u.dials(), http.StatusForbidden)
+	// Require a refusal with no dial after the entry went
+	if dials := u.dials()[before:]; resp.StatusCode != http.StatusForbidden || len(dials) != 0 {
+		t.Errorf("GET after the entry went = %d with dials %v, want %d and none", resp.StatusCode, dials, http.StatusForbidden)
+	}
+	select {
+	case n := <-closed:
+		// Require the tunnel's own connection to the host to carry nothing
+		if n != 0 {
+			t.Errorf("the host read %d bytes on the tunnel's connection, want none", n)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the tunnel's connection to the host stays open, want it closed once the cage opens TLS")
 	}
 }

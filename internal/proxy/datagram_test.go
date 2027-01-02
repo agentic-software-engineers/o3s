@@ -52,16 +52,16 @@ func echoing(t *testing.T) string {
 	return pc.LocalAddr().String()
 }
 
-// routeTo sends the host's address on the port to the address given, the way route sends it to a test server.
-func (u *upstreams) routeTo(host string, port int, to string) {
+// routeTo sends the listed host on the port to the address given, the way route sends it to a test server.
+func (u *upstreams) routeTo(port int, to string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	// Give a host its own address the first time it is routed
-	if _, ok := u.names[host]; !ok {
-		u.names[host] = []netip.Addr{u.next}
+	// Give the host its own address the first time it is routed
+	if _, ok := u.names[fixture.Host]; !ok {
+		u.names[fixture.Host] = []netip.Addr{u.next}
 		u.next = u.next.Next()
 	}
-	u.routes[net.JoinHostPort(u.names[host][0].String(), strconv.Itoa(port))] = to
+	u.routes[net.JoinHostPort(u.names[fixture.Host][0].String(), strconv.Itoa(port))] = to
 }
 
 // connectUDP asks the proxy for UDP to the host and port as RFC 9298 spells it over HTTP/1.1, and hands back the
@@ -75,7 +75,7 @@ func connectUDP(t *testing.T, p *proxy.Proxy, host string, port int) (int, *bufi
 // A host the allowlist opens to UDP gets the cage's datagrams, and its answers come back, each in a capsule.
 func TestProxyCarriesDatagramsToAHostThatOpensUDP(t *testing.T) {
 	p, u, log := proxying(t, datagrams(fixture.Port))
-	u.routeTo(fixture.Host, fixture.Port, echoing(t))
+	u.routeTo(fixture.Port, echoing(t))
 	sent := []string{fixture.Message, fixture.Reply}
 
 	status, r, c := connectUDP(t, p, fixture.Host, fixture.Port)
@@ -100,7 +100,7 @@ func TestProxyCarriesDatagramsToAHostThatOpensUDP(t *testing.T) {
 // A host the allowlist opens to streams alone gets no datagrams, refused before the proxy reaches out to it.
 func TestProxyRefusesDatagramsToAHostOpenToStreams(t *testing.T) {
 	p, u, _ := proxying(t, listed(fixture.Port))
-	u.routeTo(fixture.Host, fixture.Port, echoing(t))
+	u.routeTo(fixture.Port, echoing(t))
 
 	status, _, _ := connectUDP(t, p, fixture.Host, fixture.Port)
 
@@ -115,7 +115,7 @@ func sealing(t *testing.T) (*proxy.Proxy, *upstreams) {
 	t.Helper()
 	ca, _ := certtest.CA(t)
 	u := newUpstreams()
-	u.routeTo(fixture.Host, fixture.Port, echoing(t))
+	u.routeTo(fixture.Port, echoing(t))
 	logger := slog.New(slog.DiscardHandler)
 	p := proxy.New(proxy.Options{
 		Policy:    (&config.Config{Hosts: []config.Host{datagrams(fixture.Port)}}).In(config.Run),
