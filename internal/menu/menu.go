@@ -43,6 +43,8 @@ type Home struct {
 	Installed []Installed
 	// Stack names whether each part of the stack runs.
 	Stack []Fact
+	// Size names the processors and memory the cage runs within, and stays empty where they stay unknown.
+	Size string
 	// Projects are the projects the workspace lists, as host/owner/name.
 	Projects []string
 	// Jobs are the policies of the jobs the cage may ask the host to run.
@@ -83,6 +85,9 @@ type Lookup interface {
 	Remove(pkg string) (Preview, error)
 	// Updates lists every part with a newer version: the cli, the stack and each feature.
 	Updates() ([]Update, error)
+	// Release names the cli's newer version where the check for it is in already, an empty update for a cli that is
+	// current, and reports whether the check is in.
+	Release() (Update, bool)
 }
 
 // Offer is a feature a store offers, with how it names it and what it does.
@@ -255,6 +260,28 @@ type Tab struct {
 	Keys []Key
 	// Facts are the labeled facts the tab shows above its rows.
 	Facts []Fact
+	// Groups are the groups the tab holds below its own rows, in order, each row of one naming it.
+	Groups []Group
+}
+
+// Group is a set of rows a tab holds below its own under a label, with the labels of its own columns.
+type Group struct {
+	Name string
+	// Header labels the group's rows' label and each of their columns.
+	Header []string
+}
+
+// Own are the tab's own rows, the rows of its groups left out.
+func (t Tab) Own() []Option {
+	var out []Option
+	// Take every row of the tab's own
+	for _, o := range t.Options {
+		// Take a row outside every group
+		if o.Group == "" {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // Key is a single key a tab acts on, the help it shows, and the value it answers with.
@@ -284,6 +311,8 @@ type Option struct {
 	Tag string
 	// Needs are what the machine needs for the option, each met or missing, which a checklist unfolds below it.
 	Needs []need.Need
+	// Group names the group of its tab the option shows in, and stays empty for a row of the tab's own.
+	Group string
 }
 
 // Shown is how an option shows, its label or else its value.
