@@ -1,9 +1,10 @@
 name: check
 on:
   # run the fast checks on every push to a pull request, and the long jobs and the suites its labels ask for once it is
-  # ready for review
+  # ready for review, each label read as it stands when a run starts, so one added later counts from the next push or
+  # re-run
   pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   # run the fast checks again in the merge queue, on main as it will be with the pull requests ahead in line
   merge_group:
   # run the suites on main's newest commit, once for all that landed since the run before
@@ -21,7 +22,7 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push, label or its readiness for review supersedes it, since the newest run
+# stop a pull request's run once a newer push or its readiness for review supersedes it, since the newest run
 # reads the pull request's labels as they stand, let a push's run on main finish while the newest push alone waits for
 # it, and give each merge group, schedule and dispatch a group of its own per commit, and keep a re-run apart, so a
 # re-run of an older run never stops the newest one, whose checks the pull request's required checks read

@@ -57,7 +57,7 @@ func TestMenuHomeReadsEverySignIn(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	got := menuHome(t.Context(), newCatalogs(t.Context()))
+	got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
 	want := []menu.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true}, {Name: fixture.VerifiedSignIn}}
 	// Report the sign-ins read otherwise

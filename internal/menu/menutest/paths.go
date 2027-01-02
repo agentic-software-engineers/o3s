@@ -271,10 +271,10 @@ func tabAnswers(t menu.Tab) [][]string {
 		out = append(out, []string{t.Name, o.Value})
 	}
 	// Move the first row one place down on a tab that lets rows move
-	if t.Reorder && len(t.Options) > 1 {
-		order := make([]string, len(t.Options))
+	if own := t.Own(); t.Reorder && len(own) > 1 {
+		order := make([]string, len(own))
 		// Take every row's value
-		for i, o := range t.Options {
+		for i, o := range own {
 			order[i] = o.Value
 		}
 		order[0], order[1] = order[1], order[0]

@@ -44,9 +44,12 @@ func returned(returns []string) string {
 	return listed(parts, ", ")
 }
 
+// jobsTab names the tab of the jobs.
+const jobsTab = "Jobs"
+
 // jobView shows the jobs the cage may ask the host to run.
 func jobView(h Home) Question {
-	t := Tab{Name: "Jobs", About: "Work the host runs for the cage once you approve it. Keys stay on the host.", Header: JobHeader, Options: []Option{{Value: add, Label: "+ Add a job…"}}}
+	t := Tab{Name: jobsTab, About: "Work the host runs for the cage once you approve it. Keys stay on the host.", Header: JobHeader, Options: []Option{{Value: add, Label: "+ Add a job…"}}}
 	// Show every job with its ref, features, hosts and returns
 	for _, j := range h.Jobs {
 		t.Options = append(t.Options, Option{Value: j.Name, Columns: JobRow(j)})

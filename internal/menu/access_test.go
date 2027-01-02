@@ -79,11 +79,12 @@ func TestAKeysRowNamesItsWindows(t *testing.T) {
 func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	forward := Plain(ForwardRow(access.Forward{What: fixture.HomeDir, Mode: access.ReadOnly, Via: access.Engine}))
 	tracked := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}))
-	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{"NET_ADMIN"}, SecurityOpt: []string{"seccomp=unconfined"}, Mounts: []string{"/var/run/docker.sock"}}))
+	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{fixture.Capability}, SecurityOpt: []string{fixture.SecurityOption}, Mounts: []string{fixture.VolumeMount, "type=bind,src=/srv/example,dst=/example", "example"}}))
+	limited := Plain(WideningRow(access.Widening{Feature: fixture.OtherFeature, CapAdd: []string{fixture.Capability}}))
 
-	want := [][]string{{"read-only", "engine", none}, {"forwarded", "VS Code", "#160"}, {"privileged, cap NET_ADMIN, seccomp=unconfined, mount /var/run/docker.sock"}}
+	want := [][]string{{"read-only", "engine", none}, {"forwarded", "VS Code", "#160"}, {"full privileges", "cap " + fixture.Capability + ", " + fixture.SecurityOption + ", mount volume at /var/lib/example, mount /srv/example at /example, mount example"}, {"usual", "cap " + fixture.Capability}}
 	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
-	if got := [][]string{forward, tracked, widen}; !cmp.Equal(want, got) {
+	if got := [][]string{forward, tracked, widen, limited}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
 	}
 }
