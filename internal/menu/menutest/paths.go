@@ -266,9 +266,12 @@ func tabAnswers(t menu.Tab) [][]string {
 	if t.Multi {
 		return append(out, markAnswers(t)...)
 	}
-	// Pick every row
+	// Pick every row that answers, a row that opens another place of the view staying in it
 	for _, o := range t.Options {
-		out = append(out, []string{t.Name, o.Value})
+		// Pick a row that answers the view
+		if o.Opens.Tab == "" {
+			out = append(out, []string{t.Name, o.Value})
+		}
 	}
 	// Move the first row one place down on a tab that lets rows move
 	if own := t.Own(); t.Reorder && len(own) > 1 {
