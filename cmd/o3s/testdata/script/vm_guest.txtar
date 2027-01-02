@@ -69,6 +69,15 @@ stderr 'a job runs on this VM''s engine'
 ! exists $WORK/devcontainer.log
 rm $WORK/job-running
 
+# and hands back a check of the trust bundle that fails, as only the check's own answer says the CA stands
+rm $WORK/engine-stale
+exec sh -c 'touch $WORK/engine-broken'
+! exec o3s cage rebuild
+stderr 'check the engine''s trust bundle'
+! exists $WORK/sudo.log
+! exists $WORK/devcontainer.log
+rm $WORK/engine-broken
+
 # An image that notes no CA for its engine leaves the engine as it runs, and says so
 rm $WORK/.bin/o3s-engine-ca
 exec o3s cage rebuild

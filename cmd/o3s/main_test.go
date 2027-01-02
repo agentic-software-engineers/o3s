@@ -224,9 +224,11 @@ exit 0
 `
 
 // fakeEngineCA stands in for the VM image's command that reads the proxy's CA, so a script sees each question o3s
-// asks it, and finds the CA stale where $WORK/engine-stale exists.
+// asks it, finds the CA stale where $WORK/engine-stale exists, and fails to check where $WORK/engine-broken exists.
 const fakeEngineCA = `#!/bin/sh
 echo "$*" >> "$WORK/engine-ca.log"
+# Fail to check where the script says so
+if [ "$*" = stale ] && [ -f "$WORK/engine-broken" ]; then exit 2; fi
 # Find the CA stale where the script says so
 case "$*" in stale) [ -f "$WORK/engine-stale" ] ;; esac
 `
