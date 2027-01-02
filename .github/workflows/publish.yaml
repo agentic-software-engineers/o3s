@@ -9,9 +9,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  tested:
+    # hold the release until every suite, macOS included, ran green on the very code the tag names, in the nightly run,
+    # by hand or on the release's pull request, each commit's code told by its tree, which a squash keeps
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require every suite green on the tagged code
+        env:
+          BRANCH: release-please--branches--main
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}"
+          tree="$(gh api "${api}/git/commits/${GITHUB_SHA}" --jq .tree.sha)"
+          # look at the green runs of each event that runs every suite
+          for event in "schedule" "workflow_dispatch" "pull_request&branch=${BRANCH}"; do
+            green="$(gh api "${api}/actions/workflows/test.yaml/runs?event=${event}&status=success&per_page=20" \
+              --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | "\(.head_sha) \(.html_url)"')"
+            # compare the code of each run with the tag's
+            while read -r commit url; do
+              if [ -n "${commit}" ] && [ "$(gh api "${api}/git/commits/${commit}" --jq .tree.sha)" = "${tree}" ]; then
+                echo "Every suite is green on this code in ${url}"
+                exit 0
+              fi
+            done <<< "${green}"
+          done
+          echo "::error::No run with every suite is green on the code of ${GITHUB_REF_NAME}. Start the check workflow on the tag by hand, and run this job again once that run is green"
+          exit 1
+
   # read the cage image the release pins, which Renovate moves to each build of the image, and hold the release until the
   # first build names it
   cage:
+    needs: tested
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,6 +65,7 @@ jobs:
     # lint the tagged code on macOS before any of the release is built or pushed, so a release ships only code that
     # macOS lints clean, in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
     # ones can stop (actions/runner-images#15596)
+    needs: tested
     runs-on: macos-15-intel
     # end a run whose runner stops answering, at about twice the longest lint the runners take
     timeout-minutes: 15
@@ -109,18 +141,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: true
           sbom: true
-
-  # run every check on a release candidate's tag, beside its publishing
-  verify:
-    if: contains(github.ref_name, '-rc.')
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Run every check on the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run test.yaml --repo "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF_NAME}"
 
   digests:
     # read the digest of each tool image the publish job pushed, which the binaries and the VM image pin the stack to
@@ -227,6 +247,7 @@ jobs:
       bridge-image: ${{ needs.digests.outputs.bridge-ref }}
       nri-image: ${{ needs.digests.outputs.nri-ref }}
       attach: true
+      source-ref: refs/tags/${{ github.ref_name }}
 
   release:
     # publish the draft once it holds the binaries and the image of every architecture, so a release carries them all
