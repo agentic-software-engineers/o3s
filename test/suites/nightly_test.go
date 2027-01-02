@@ -95,18 +95,18 @@ func TestTheReleasesQueueEntryRunsEverySetup(t *testing.T) {
 	}
 }
 
-// theGate hands back the step that holds a release to the nightly run, where the API lists the given nightly runs and
-// runs started by hand.
-func theGate(t *testing.T, nightly, byHand string) script {
+// theGate hands back the step that holds a release to the latest full run on main, where the API lists the runs the given
+// shell command prints.
+func theGate(t *testing.T, runs string) script {
 	t.Helper()
 	return aScript(t, ".github/workflows/test.yaml", map[string]string{
-		"gh": `case "$*" in *event=schedule*) ` + nightly + ` ;; *event=workflow_dispatch*) ` + byHand + ` ;; *) exit 1 ;; esac` + "\n",
-	}, func(job string, s step) bool { return job == "ready" && s.Name == "Require a green nightly run" })
+		"gh": `case "$*" in *event=workflow_dispatch*) ` + runs + ` ;; *) exit 1 ;; esac` + "\n",
+	}, func(job string, s step) bool { return job == "ready" && s.Name == "Require a green full run" })
 }
 
-// A release stays out of main while the latest nightly run is red, and names that run.
-func TestARedNightlyHoldsTheRelease(t *testing.T) {
-	s := theGate(t, `printf '9 failure https://example.com/9\n8 success https://example.com/8\n'`, `echo "7 success https://example.com/7"`)
+// A release stays out of main while the latest full run is red, and names that run.
+func TestARedFullRunHoldsTheRelease(t *testing.T) {
+	s := theGate(t, `printf '8 success https://example.com/8\n9 failure https://example.com/9\n'`)
 
 	printed, _, passed := s.start(t, nil)
 
@@ -116,9 +116,9 @@ func TestARedNightlyHoldsTheRelease(t *testing.T) {
 	}
 }
 
-// A green full run started by hand after a red nightly run lets the release through.
-func TestANewerGreenRunByHandFreesTheRelease(t *testing.T) {
-	s := theGate(t, `echo "9 failure https://example.com/9"`, `echo "10 success https://example.com/10"`)
+// A green full run after a red one lets the release through.
+func TestANewerGreenFullRunFreesTheRelease(t *testing.T) {
+	s := theGate(t, `printf '9 failure https://example.com/9\n10 success https://example.com/10\n'`)
 
 	printed, _, passed := s.start(t, nil)
 
@@ -128,9 +128,9 @@ func TestANewerGreenRunByHandFreesTheRelease(t *testing.T) {
 	}
 }
 
-// A release stays out of main where the nightly runs stay unread, even though a run by hand is green.
-func TestAnUnreadNightlyHoldsTheRelease(t *testing.T) {
-	s := theGate(t, `exit 1`, `echo "7 success https://example.com/7"`)
+// A release stays out of main where the full runs stay unread.
+func TestAnUnreadFullRunHoldsTheRelease(t *testing.T) {
+	s := theGate(t, `exit 1`)
 
 	printed, _, passed := s.start(t, nil)
 
