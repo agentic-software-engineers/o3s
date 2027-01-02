@@ -108,6 +108,9 @@ func ForwardRow(f access.Forward) []Cell {
 // WideningHeader labels a row of a feature that lifts limits of the cage.
 var WideningHeader = []string{"FEATURE", "WIDENS"}
 
+// ForwardUnread is the row that stands for what this machine hands a cage whose engine gives no answer.
+var ForwardUnread = []string{unknown, "", "the engine gives no answer"}
+
 // WideningUnread is the row that stands for the features of a cage that stays unread, which may lift limits.
 var WideningUnread = []string{unknown, "the cage is yet to be built, or its engine gives no answer"}
 

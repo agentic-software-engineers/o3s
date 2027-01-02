@@ -76,6 +76,11 @@ func accessOf(live *service.Live, engine job.Transport, p Place, log *slog.Logge
 		if err != nil && !errors.Is(err, errNoCage) {
 			log.Warn("cage unread, listing what its features widen as unknown", "err", err)
 		}
+		a.FromMachine, err = fromMachine(ctx, engine, p)
+		// Name mounts that fail to read
+		if err != nil {
+			log.Warn("cage unread, listing what this machine hands it as unknown", "err", err)
+		}
 		return a
 	}
 }
