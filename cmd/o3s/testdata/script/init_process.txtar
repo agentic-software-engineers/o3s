@@ -10,6 +10,9 @@ stdout '^The host process runs, pid [0-9]+$'
 ! stdout 'CA'
 exists $WORK/.local/state/o3s/proxy/ca.crt
 exists $WORK/.local/state/o3s/proxy/ca.pem
+# and writes the values compose reads once the CA stands, so the first start already notes the CA's cert among them
+! grep '^O3S_PROXY_CA_SUM=none$' $WORK/o3s/.devcontainer/.env
+grep '^O3S_PROXY_CA_SUM=[0-9a-f]{64}$' $WORK/o3s/.devcontainer/.env
 exec o3s host stop
 
 -- run-units --
