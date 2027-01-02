@@ -82,6 +82,7 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 		JobHosts: []registry.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}}}}},
 		Keys:     []registry.Key{{Name: fixture.AgeKey, Kind: fixture.KeyKind}},
 		OAuth:    []registry.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}}, {Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false)}},
+		Rights:   []config.RightsSpec{{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink}},
 	}}
 	// Report metadata that differs from the published one
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -108,12 +109,14 @@ var aTool = fmt.Sprintf(`{
       "env": [{"name": "EXAMPLE_HOME", "value": "${stateDir}", "description": "Where the tool keeps its data"}],
       "job": [{"name": %q, "ports": [%d], "secrets": [{"name": %q, "inject": [%q]}], "description": "API its jobs change"}],
       "keys": [{"name": %q, "kind": %q}],
-      "oauth": [{"name": %q, "token": %q, "revoke": %q, "keys": [{"url": %q, "field": %q}], "description": "Sign-in"}, {"name": %q, "token": %q, "standins": false, "description": "Sign-in that checks its tokens"}]
+      "oauth": [{"name": %q, "token": %q, "revoke": %q, "keys": [{"url": %q, "field": %q}], "description": "Sign-in"}, {"name": %q, "token": %q, "standins": false, "description": "Sign-in that checks its tokens"}],
+      "rights": [{"name": %q, "need": [%q], "read": %q, "header": %q, "link": %q}]
     }
   }
 }`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper,
 	fixture.Subdomain, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.AgeKey, fixture.KeyKind,
-	fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.VerifiedSignIn, fixture.TokenEndpoint)
+	fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.VerifiedSignIn, fixture.TokenEndpoint,
+	fixture.Secret, fixture.Right, fixture.RightsRead, fixture.RightsHeader, fixture.RightsLink)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.
