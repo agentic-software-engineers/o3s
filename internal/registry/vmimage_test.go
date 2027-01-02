@@ -38,6 +38,15 @@ func TestCurrentVMImageReadsTheRevisionTheTagNames(t *testing.T) {
 	if err != nil || img.Sum != hex.EncodeToString(sum[:]) || img.Version != fixture.Version || img.Revision != 3 {
 		t.Fatalf("CurrentVMImage() = %+v, %v, want revision 3 of %s with the image's checksum", img, err, fixture.Version)
 	}
+	ref, err := name.ParseReference(r.Host + "/" + vmRepo + ":" + fixture.Version + "-" + vmArch)
+	// Stop when the tag fails to parse
+	if err != nil {
+		t.Fatalf("ParseReference() = %v", err)
+	}
+	// Require the digest of the manifest the tag names, which the revision's attestation names
+	if d, err := remote.Head(ref); err != nil || img.Digest != d.Digest.Hex {
+		t.Errorf("CurrentVMImage() names the manifest %s, want %v, %v", img.Digest, d, err)
+	}
 	rc, err := img.Open()
 	// Stop when the image fails to open
 	if err != nil {

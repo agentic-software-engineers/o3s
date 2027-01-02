@@ -70,7 +70,7 @@ func aRelease(t *testing.T) *registrytest.Registry {
 	}
 	imageRepo = r.Host + "/o3s-vm"
 	verified := verifyImage
-	verifyImage = func(context.Context, string, attest.Signer) error { return nil }
+	verifyImage = func(context.Context, string, string, attest.Signer) error { return nil }
 	t.Cleanup(func() { release.Version, imageRepo, verifyImage = before, repo, verified; r.Close() })
 	return r
 }
@@ -126,9 +126,15 @@ func TestARevisionSavesOnlyOnceItsSignerVerifies(t *testing.T) {
 			if err := r.PushVMImage("o3s-vm", fixture.Version+"-"+runtime.GOARCH, fixture.Version, c.revision, file, []byte(fixture.PackedImage)); err != nil {
 				t.Fatalf("Setup: PushVMImage() = %v", err)
 			}
+			manifest, err := registry.CurrentVMImage(t.Context(), imageRepo, fixture.Version, runtime.GOARCH)
+			// Stop when the revision's manifest fails to read
+			if err != nil {
+				t.Fatalf("Setup: CurrentVMImage() = %v", err)
+			}
 			var asked attest.Signer
-			verifyImage = func(_ context.Context, _ string, s attest.Signer) error {
-				asked = s
+			var repo, digest string
+			verifyImage = func(_ context.Context, r, d string, s attest.Signer) error {
+				repo, digest, asked = r, d, s
 				return c.err
 			}
 			s, err := currentImage(t.Context())
@@ -140,6 +146,10 @@ func TestARevisionSavesOnlyOnceItsSignerVerifies(t *testing.T) {
 
 			err = s.save(t.Context(), dst)
 
+			// Require the manifest checked where the registry holds it, as its attestation names it
+			if repo != imageRepo || digest != manifest.Digest {
+				t.Errorf("save() checked %s@sha256:%s, want %s@sha256:%s", repo, digest, imageRepo, manifest.Digest)
+			}
 			_, saved := os.Stat(dst)
 			// Require the signer at the revision's ref, and the image saved only where it verifies
 			if !errors.Is(err, c.err) || (c.err == nil) != (err == nil) || asked.Ref != c.ref || asked.Workflow != "vm-image-release.yaml" || (saved == nil) != (c.err == nil) {
@@ -257,7 +267,7 @@ func TestCheckUrgentRecordsTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			aCheckedVM(t, c.machine)
 			var asked attest.Signer
-			verifyImage = func(_ context.Context, _ string, s attest.Signer) error {
+			verifyImage = func(_ context.Context, _, _ string, s attest.Signer) error {
 				asked = s
 				return c.verify
 			}
@@ -286,7 +296,7 @@ func TestCheckUrgentLeavesAnImageStagedMeanwhile(t *testing.T) {
 	below := Base{Sum: fixture.ImageSum, Version: fixture.Version, Revision: 1}
 	dir := aCheckedVM(t, Machine{Image: below, Staged: current, StagedAt: fixture.Now})
 	other := Machine{Name: fixture.VMName, Image: below, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: fixture.InAnHour}
-	verifyImage = func(context.Context, string, attest.Signer) error { return writeMachine(dir, other) }
+	verifyImage = func(context.Context, string, string, attest.Signer) error { return writeMachine(dir, other) }
 
 	got, err := checkUrgent(t.Context(), fixture.VMName, testRoot)
 

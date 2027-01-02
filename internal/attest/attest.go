@@ -1,15 +1,14 @@
-// Package attest checks that a subject carries a build provenance attestation a named GitHub Actions workflow signed,
-// the check gh attestation verify makes, in code: the attestation comes from GitHub's attestation store and verifies
-// against Sigstore's public-good trusted root, which the TUF repository at tuf-repo-cdn.sigstore.dev hands out.
+// Package attest checks that a manifest in a registry carries a build provenance attestation a named GitHub Actions
+// workflow signed, the check gh attestation verify --bundle-from-oci makes, in code: the attestation comes from the
+// registry that holds the manifest and verifies against Sigstore's public-good trusted root, which the TUF repository
+// at tuf-repo-cdn.sigstore.dev hands out.
 package attest
 
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 
@@ -18,6 +17,8 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/tuf"
 	"github.com/sigstore/sigstore-go/pkg/verify"
+
+	"github.com/agentic-software-engineers/o3s/internal/registry"
 )
 
 // tufHost is where Sigstore's public-good trusted root comes from.
@@ -35,9 +36,6 @@ var ErrUnverified = errors.New("carries no build provenance attestation of")
 
 // ErrUnchecked marks a check that failed to run, which leaves the subject unverified.
 var ErrUnchecked = errors.New("attestation stays unchecked")
-
-// api is GitHub's API, which holds a repository's attestations.
-var api = "https://api.github.com"
 
 // trustedRoot hands back Sigstore's public-good trusted root.
 var trustedRoot = publicGood
@@ -57,11 +55,11 @@ func (s Signer) String() string {
 	return "https://github.com/" + s.Repo + "/.github/workflows/" + s.Workflow + "@" + s.Ref
 }
 
-// Verify checks that the subject with the SHA-256 digest given carries a build provenance attestation its signer made,
-// as GitHub's attestation store and Sigstore's public-good log hold it. It hands back ErrUnverified for a subject
+// Verify checks that the manifest with the SHA-256 digest given in a repository of a registry carries a build provenance
+// attestation its signer made, as the repository holds it beside the manifest. It hands back ErrUnverified for a manifest
 // without one, and ErrUnchecked where the attestations or the trusted root stay out of reach.
-func Verify(ctx context.Context, digest string, s Signer) error {
-	bundles, err := attestations(ctx, s.Repo, digest)
+func Verify(ctx context.Context, repo, digest string, s Signer) error {
+	bundles, err := attestations(ctx, repo, digest)
 	// Hand back attestations out of reach
 	if err != nil {
 		return fmt.Errorf("sha256:%s %w: %w", digest, ErrUnchecked, err)
@@ -116,45 +114,20 @@ func check(tm root.TrustedMaterial, bundles []*bundle.Bundle, digest string, s S
 	return fmt.Errorf("sha256:%s %w %s", digest, ErrUnverified, s)
 }
 
-// attestations reads the attestations GitHub holds for the subject with the SHA-256 digest given in a public
-// repository, without a login. A subject GitHub knows nothing of has none.
+// attestations reads the attestations a repository of a registry holds beside the manifest with the SHA-256 digest
+// given, without a login. A manifest nothing refers to has none.
 func attestations(ctx context.Context, repo, digest string) ([]*bundle.Bundle, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api+"/repos/"+repo+"/attestations/sha256:"+digest, nil)
-	// Hand back a request that fails to build
+	raw, err := registry.Bundles(ctx, repo, digest)
+	// Hand back attestations out of reach
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	res, err := http.DefaultClient.Do(req)
-	// Hand back a request that goes unanswered
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	// Read an unknown subject as one without attestations, and name an answer that holds none
-	switch {
-	case res.StatusCode == http.StatusNotFound:
-		return nil, nil
-	case res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusForbidden && res.Header.Get("X-RateLimit-Remaining") == "0":
-		return nil, fmt.Errorf("GitHub's API limits requests without a login, try again within the hour (%s)", res.Status)
-	case res.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("GitHub's API answers %s", res.Status)
-	}
-	var body struct {
-		Attestations []struct {
-			Bundle json.RawMessage `json:"bundle"`
-		} `json:"attestations"`
-	}
-	// Hand back an answer that fails to read
-	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		return nil, err
-	}
-	bundles := make([]*bundle.Bundle, 0, len(body.Attestations))
+	bundles := make([]*bundle.Bundle, 0, len(raw))
 	// Read every attestation, leaving out one that fails to read
-	for _, a := range body.Attestations {
+	for _, data := range raw {
 		var b bundle.Bundle
 		// Leave out an attestation that fails to read
-		if err := b.UnmarshalJSON(a.Bundle); err != nil {
+		if err := b.UnmarshalJSON(data); err != nil {
 			continue
 		}
 		bundles = append(bundles, &b)

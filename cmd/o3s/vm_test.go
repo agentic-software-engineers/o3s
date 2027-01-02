@@ -22,8 +22,8 @@ import (
 // scriptVM is a driver that keeps each VM as a file in the script's work folder, so a script sees each VM o3s makes,
 // starts, runs commands in, stops and deletes. It lists the commands it runs in $WORK/vm.log, hands the commands for
 // the guest's o3s their answers, runs every other command on this machine, and fails as the files a script leaves in
-// $WORK ask: no-engine for the check, vm-fails for a start, vm-rolls-back for a new image's start, guest-fails for the
-// guest's init, with the message the file holds.
+// $WORK ask: no-engine for the check, vm-fails for a start, vm-rolls-back for a new image's start, stage-fails for a
+// stage, guest-fails for the guest's init, with the message the file holds.
 type scriptVM struct {
 	vm.Native
 }
@@ -146,8 +146,13 @@ func (s scriptVM) staged(name string) string {
 	return filepath.Join(s.work(), "staged-"+name)
 }
 
-// Stage lists the stage and takes the new image in as the VM's staged disk.
+// Stage lists the stage and takes the new image in as the VM's staged disk, and fails with the message $WORK/stage-fails
+// holds.
 func (s scriptVM) Stage(_ context.Context, name string) (bool, error) {
+	// Fail with the message the script asks for
+	if b, err := os.ReadFile(filepath.Join(s.work(), "stage-fails")); err == nil {
+		return false, errors.New(strings.TrimSpace(string(b)))
+	}
 	return true, errors.Join(s.log("stage", name), os.Rename(filepath.Join(s.work(), "new-image"), s.staged(name)))
 }
 

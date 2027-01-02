@@ -43,7 +43,7 @@ func TestBuildFailureNamesAPlainFailure(t *testing.T) {
 func TestVMFailureNamesTheCauseAndTheRetry(t *testing.T) {
 	cause := errors.New(`failed to download the image: Get "https://` + fixture.Host + `/image": dial tcp: lookup ` + fixture.Host + ` on 127.0.0.11:53: server misbehaving`)
 
-	err := vmFailure("start the VM", cause, fixture.LogFile)
+	err := vmFailure("start the VM", cause, "o3s init", fixture.LogFile)
 
 	want := "start the VM: " + cause.Error() + "\n" +
 		"  this machine could not reach " + fixture.Host + ", check its network\n" +

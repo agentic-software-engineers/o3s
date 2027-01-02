@@ -58,9 +58,10 @@ func (m machine) state(ctx context.Context) (vmstate.State, error) {
 	return vm.ReadState(ctx, m.d, m.name, m.r.Name)
 }
 
-// failure names why a step of the machine's VM failed, with the VM's serial console as its log.
-func (m machine) failure(step string, err error) error {
-	return vmFailure(step+" "+m.name, err, vm.SerialLog(m.name))
+// failure names why a step of the machine's VM failed and the command that goes on with it, with the VM's serial console
+// as its log.
+func (m machine) failure(step string, err error, again string) error {
+	return vmFailure(step+" "+m.name, err, again, vm.SerialLog(m.name))
 }
 
 // sized settles the machine's VM at the size the home sets in its settings, each the default share of this machine
@@ -104,7 +105,7 @@ func (m machine) boot(cmd *cobra.Command) error {
 	}
 	// Hand back a VM that fails to appear or to take its size, in the driver's words
 	if err := m.d.Create(ctx, sized); err != nil {
-		return m.failure("make the VM", err)
+		return m.failure("make the VM", err, "o3s init")
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Starting the VM %s with %d processors and %s\n", m.name, sized.CPUs, size.FormatMemory(sized.Memory))
 	err = m.d.Start(ctx, m.name)
@@ -115,7 +116,7 @@ func (m machine) boot(cmd *cobra.Command) error {
 	}
 	// Hand back a VM that fails to come up, in the driver's words
 	if err != nil {
-		return m.failure("start the VM", err)
+		return m.failure("start the VM", err, "o3s init")
 	}
 	return nil
 }

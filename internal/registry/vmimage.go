@@ -28,7 +28,9 @@ var ErrUnpublished = errors.New("holds no published VM image yet")
 
 // VMImage is a revision of a release's VM image, as the tag homes follow names it.
 type VMImage struct {
-	// Sum is the SHA-256 checksum of the packed image, the digest of the layer that holds it.
+	// Digest is the SHA-256 digest of the manifest that holds the revision, which its attestation names.
+	Digest string
+	// Sum is the SHA-256 checksum of the packed image, the digest of the layer the manifest holds it in.
 	Sum string
 	// Version is the release the image carries, and Revision its number among the release's images.
 	Version  string
@@ -70,6 +72,11 @@ func CurrentVMImage(ctx context.Context, repo, version, arch string) (VMImage, e
 	if err != nil || revision < 1 {
 		return VMImage{}, fmt.Errorf("%s names no revision", ref)
 	}
+	digest, err := img.Digest()
+	// Hand back a manifest whose digest fails to compute
+	if err != nil {
+		return VMImage{}, err
+	}
 	file := "o3s-vm-" + arch + ".raw.zst"
 	// Take the layer that holds the packed image
 	for _, l := range m.Layers {
@@ -78,7 +85,7 @@ func CurrentVMImage(ctx context.Context, repo, version, arch string) (VMImage, e
 			continue
 		}
 		layer, err := img.LayerByDigest(l.Digest)
-		return VMImage{Sum: l.Digest.Hex, Version: version, Revision: revision, layer: layer}, err
+		return VMImage{Digest: digest.Hex, Sum: l.Digest.Hex, Version: version, Revision: revision, layer: layer}, err
 	}
 	return VMImage{}, fmt.Errorf("%s holds no %s", ref, file)
 }

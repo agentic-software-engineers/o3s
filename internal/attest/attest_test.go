@@ -2,8 +2,6 @@ package attest
 
 import (
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +9,9 @@ import (
 
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
+
+	"github.com/agentic-software-engineers/o3s/internal/registry"
+	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 )
 
 // The attestation in testdata is a release's own: the build provenance of a VM image that a release workflow signed at
@@ -104,90 +105,112 @@ func TestCheckHoldsTheIssuerAndTheStatementType(t *testing.T) {
 	}
 }
 
-// aStore serves GitHub's attestation store with the answer given and the requests it has left, where given, and the
-// trusted root in testdata or the failure given, for the test alone.
-func aStore(t *testing.T, status int, remaining, body string, rootErr error) {
+// bundleType is the artifact type the attestation in testdata goes by in a registry.
+const bundleType = "application/vnd.dev.sigstore.bundle.v0.3+json"
+
+// repo is the repository the tests hold attestations in.
+const repo = "o3s-vm"
+
+// aRegistry serves an empty registry, and the trusted root in testdata or the failure given, for the test alone.
+func aRegistry(t *testing.T, rootErr error) *registrytest.Registry {
 	t.Helper()
 	tm, _ := fixtures(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Answer only the subject's attestations
-		if r.URL.Path != "/repos/"+signer.Repo+"/attestations/sha256:"+subject {
-			http.NotFound(w, r)
-			return
-		}
-		// Name the requests left where the case gives them
-		if remaining != "" {
-			w.Header().Set("X-RateLimit-Remaining", remaining)
-		}
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(srv.Close)
-	was, wasRoot := api, trustedRoot
-	api = srv.URL
+	r, err := registrytest.New()
+	// Stop when the registry fails to come up
+	if err != nil {
+		t.Fatalf("Setup: registrytest.New() = %v", err)
+	}
+	t.Cleanup(r.Close)
+	was := trustedRoot
 	trustedRoot = func() (root.TrustedMaterial, error) { return tm, rootErr }
-	t.Cleanup(func() { api, trustedRoot = was, wasRoot })
+	t.Cleanup(func() { trustedRoot = was })
+	return r
 }
 
-// storeAnswer is the store's answer that holds the attestation in testdata.
-func storeAnswer(t *testing.T) string {
+// attach puts an artifact of a type beside the manifest with the digest given.
+func attach(t *testing.T, r *registrytest.Registry, digest, artifactType string, body []byte) {
+	t.Helper()
+	// Stop when the artifact fails to publish
+	if err := r.PushReferrer(repo, digest, artifactType, body); err != nil {
+		t.Fatalf("Setup: PushReferrer() = %v", err)
+	}
+}
+
+// attestation reads the attestation in testdata as the registry holds it.
+func attestation(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "bundle.json"))
 	// Stop when the attestation fails to read
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	return `{"attestations":[{"bundle":` + string(data) + `}]}`
+	return data
 }
 
-// Verify takes the subject's attestations from GitHub's store and checks them against the trusted root.
-func TestVerifyTakesTheAttestationFromTheStore(t *testing.T) {
-	aStore(t, http.StatusOK, "", storeAnswer(t), nil)
+// Verify takes the attestation the registry holds beside the manifest, past what else refers to it.
+func TestVerifyTakesTheAttestationBesideTheManifest(t *testing.T) {
+	r := aRegistry(t, nil)
+	attach(t, r, subject, "application/spdx+json", []byte("{}"))
+	attach(t, r, subject, bundleType, []byte("no bundle"))
+	attach(t, r, subject, bundleType, attestation(t))
 
-	// Require the subject verified
-	if err := Verify(t.Context(), subject, signer); err != nil {
+	// Require the manifest verified
+	if err := Verify(t.Context(), r.Host+"/"+repo, subject, signer); err != nil {
 		t.Errorf("Verify() = %v, want nil", err)
 	}
 }
 
-// A subject the store knows nothing of carries no attestation.
-func TestVerifyTurnsAwayASubjectWithoutAttestations(t *testing.T) {
-	aStore(t, http.StatusOK, "", storeAnswer(t), nil)
+// A manifest is turned away where the registry holds no attestation beside it, holds one that names another manifest, or
+// holds one of another signer.
+func TestVerifyTurnsAwayAManifestWithoutAnAttestationOfItsOwn(t *testing.T) {
+	other := Signer{Repo: signer.Repo, Workflow: "vm-image-release.yaml", Ref: signer.Ref}
+	cases := []struct {
+		name, digest string
+		beside       string
+		signer       Signer
+	}{
+		{"no attestation", otherSubject, subject, signer},
+		{"an attestation of another manifest", otherSubject, otherSubject, signer},
+		{"an attestation of another signer", subject, subject, other},
+	}
+	// Check each manifest
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := aRegistry(t, nil)
+			attach(t, r, c.beside, bundleType, attestation(t))
 
-	err := Verify(t.Context(), otherSubject, signer)
+			err := Verify(t.Context(), r.Host+"/"+repo, c.digest, c.signer)
 
-	// Require the subject turned away
-	if !errors.Is(err, ErrUnverified) {
-		t.Errorf("Verify() = %v, want %v", err, ErrUnverified)
+			// Require the manifest turned away
+			if !errors.Is(err, ErrUnverified) {
+				t.Errorf("Verify() = %v, want %v", err, ErrUnverified)
+			}
+		})
 	}
 }
 
-// A store that limits requests, one that refuses otherwise, and a trusted root out of reach leave the subject
-// unchecked, each failure named by its cause: the rate limit only where the store says none are left, and the root's
-// host.
-func TestVerifyLeavesASubjectUncheckedWhereTheCheckFailsToRun(t *testing.T) {
-	cases := []struct {
-		name      string
-		status    int
-		remaining string
-		rootErr   error
-		names     string
-	}{
-		{"a store that limits requests", http.StatusForbidden, "0", nil, "limits requests without a login"},
-		{"a store that refuses otherwise", http.StatusForbidden, "", nil, "answers 403"},
-		{"a trusted root out of reach", http.StatusOK, "", errors.New("refresh failed"), tufHost},
+// A registry out of reach leaves the manifest unchecked.
+func TestVerifyLeavesAManifestUncheckedWhereTheRegistryIsOutOfReach(t *testing.T) {
+	r := aRegistry(t, nil)
+	r.Close()
+
+	err := Verify(t.Context(), r.Host+"/"+repo, subject, signer)
+
+	// Require the check unchecked, with its cause named
+	if !errors.Is(err, ErrUnchecked) || !errors.Is(err, registry.ErrOutOfReach) {
+		t.Errorf("Verify() = %v, want %v and %v", err, ErrUnchecked, registry.ErrOutOfReach)
 	}
-	// Run the check against each failure
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			aStore(t, c.status, c.remaining, storeAnswer(t), c.rootErr)
+}
 
-			err := Verify(t.Context(), subject, signer)
+// A trusted root out of reach leaves the manifest unchecked, and the failure names the root's host.
+func TestVerifyLeavesAManifestUncheckedWhereTheTrustedRootIsOutOfReach(t *testing.T) {
+	r := aRegistry(t, errors.New("refresh failed"))
+	attach(t, r, subject, bundleType, attestation(t))
 
-			// Require the check unchecked, with its cause named
-			if !errors.Is(err, ErrUnchecked) || !strings.Contains(err.Error(), c.names) {
-				t.Errorf("Verify() = %v, want %v naming %q", err, ErrUnchecked, c.names)
-			}
-		})
+	err := Verify(t.Context(), r.Host+"/"+repo, subject, signer)
+
+	// Require the check unchecked, with its cause named
+	if !errors.Is(err, ErrUnchecked) || !strings.Contains(err.Error(), tufHost) {
+		t.Errorf("Verify() = %v, want %v naming %q", err, ErrUnchecked, tufHost)
 	}
 }

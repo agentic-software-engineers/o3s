@@ -68,8 +68,9 @@ func releaseImage(ctx context.Context) (source, error) {
 }
 
 // currentImage is the image an update moves a VM to: the file the environment names, or the image of a build outside
-// every release, else the revision the registry's tag for the running release names, whose save checks its build
-// provenance first. A release whose tag the registry lacks hands back registry.ErrUnpublished.
+// every release, else the revision the registry's tag for the running release names, whose save checks the build
+// provenance of its manifest first and then takes the image that manifest names. A release whose tag the registry lacks
+// hands back registry.ErrUnpublished.
 func currentImage(ctx context.Context) (source, error) {
 	version := release.Running()
 	// Take the release's image where no registry holds revisions of it
@@ -83,8 +84,8 @@ func currentImage(ctx context.Context) (source, error) {
 	}
 	return source{base: Base{Sum: img.Sum, Version: img.Version, Revision: img.Revision}, save: func(ctx context.Context, dst string) error {
 		// Turn away a revision its signer never attested, or one whose attestation stays unchecked
-		if err := verifyImage(ctx, img.Sum, imageSigner(img.Version, img.Revision)); err != nil {
-			return fmt.Errorf("%s: %w", imageRepo+"@sha256:"+img.Sum, err)
+		if err := verifyImage(ctx, imageRepo, img.Digest, imageSigner(img.Version, img.Revision)); err != nil {
+			return fmt.Errorf("%s: %w", imageRepo, err)
 		}
 		body, err := img.Open()
 		// Hand back an image that fails to open
@@ -133,7 +134,7 @@ func checkUrgent(ctx context.Context, name, file string) (Waiting, error) {
 	if m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum {
 		return w, nil
 	}
-	attested := verifyImage(ctx, u.Digest, urgencySigner)
+	attested := verifyImage(ctx, imageRepo, u.Digest, urgencySigner)
 	// Record no fix for a mark its signer never attested, and leave the record where the attestation stays unchecked
 	switch {
 	case errors.Is(attested, attest.ErrUnverified):

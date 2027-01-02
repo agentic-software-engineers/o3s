@@ -96,7 +96,7 @@ func (m machine) rebuild(cmd *cobra.Command) error {
 func (m machine) stop(cmd *cobra.Command) error {
 	// Hand back a VM that keeps running, in the driver's words
 	if err := m.d.Stop(cmd.Context(), m.name); err != nil {
-		return m.failure("stop the VM", err)
+		return m.failure("stop the VM", err, homeCommand(m.r, "cage stop"))
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Stopped the VM %s\n", m.name)
 	return nil
@@ -107,7 +107,7 @@ func (m machine) stop(cmd *cobra.Command) error {
 func (m machine) remove(cmd *cobra.Command) error {
 	// Hand back a VM that stays, in the driver's words
 	if err := m.d.Delete(cmd.Context(), m.name); err != nil {
-		return m.failure("delete the VM", err)
+		return m.failure("delete the VM", err, homeCommand(m.r, "cage rm"))
 	}
 	// Hand back an SSH entry that outlives its VM
 	if err := sshconfig.RemoveHost(sshEntry(m.name)); err != nil {

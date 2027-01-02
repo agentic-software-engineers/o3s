@@ -127,3 +127,27 @@ func (r *Registry) PushVMUrgency(repo, tag, body string) error {
 	}
 	return remote.Write(ref, img)
 }
+
+// PushReferrer publishes an artifact of a type that refers to the manifest with the SHA-256 digest given in a
+// repository and holds one layer, as actions/attest puts a Sigstore bundle beside an image.
+func (r *Registry) PushReferrer(repo, digest, artifactType string, body []byte) error {
+	img := mutate.ConfigMediaType(mutate.MediaType(empty.Image, types.OCIManifestSchema1), types.MediaType(artifactType))
+	img, err := mutate.AppendLayers(img, static.NewLayer(body, types.MediaType(artifactType)))
+	// Hand back an artifact that fails to build
+	if err != nil {
+		return err
+	}
+	subject := v1.Descriptor{MediaType: types.OCIManifestSchema1, Digest: v1.Hash{Algorithm: "sha256", Hex: digest}}
+	artifact := mutate.Subject(img, subject).(v1.Image)
+	own, err := artifact.Digest()
+	// Hand back an artifact whose digest fails to compute
+	if err != nil {
+		return err
+	}
+	ref, err := name.NewDigest(fmt.Sprintf("%s/%s@%s", r.Host, repo, own))
+	// Hand back a repository that fails to parse
+	if err != nil {
+		return err
+	}
+	return remote.Write(ref, artifact)
+}

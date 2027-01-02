@@ -12,6 +12,15 @@ exec o3s update image --yes
 stdout '^Up to date$'
 ! stdout '^vm '
 
+# A new image that fails to stage leaves the home as it was and names the update as what goes on
+cp $WORK/empty $WORK/new-image
+cp $WORK/unchecked $WORK/stage-fails
+! exec o3s update image --yes
+stderr '^error: stage the new image of the VM o3s: attestation stays unchecked'
+stderr 'run o3s update again, it goes on where it stopped'
+! stderr 'o3s init'
+rm $WORK/stage-fails $WORK/new-image
+
 # update image shows a new image of the release, stages it beside the one the VM boots, and names the restart
 cp $WORK/empty $WORK/new-image
 exec o3s update image --yes
@@ -55,6 +64,8 @@ stdout '^o3s +vm +'$FILES' +running +current$'
 -- empty --
 -- urgent --
 a flaw in the kernel's network stack
+-- unchecked --
+attestation stays unchecked
 -- rolled-back --
 the new image failed to come up
 -- run-units --

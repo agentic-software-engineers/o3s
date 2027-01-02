@@ -75,13 +75,13 @@ func buildFailure(output, logPath string, err error) error {
 }
 
 // vmFailure names why a step of the home's VM failed, in the engine's words: the hosts this machine failed to
-// reach, and that o3s init goes on where it stopped.
-func vmFailure(step string, err error, logPath string) error {
+// reach, and the command that goes on where it stopped.
+func vmFailure(step string, err error, again, logPath string) error {
 	f := failure{step: step, cause: err.Error(), log: logPath}
 	// Name the hosts this machine failed to reach
 	if hosts := hostsIn(err.Error()); len(hosts) > 0 {
 		f.fixes = append(f.fixes, "this machine could not reach "+words.JoinAnd(hosts)+", check its network")
 	}
-	f.fixes = append(f.fixes, "run o3s init again, it goes on where it stopped")
+	f.fixes = append(f.fixes, "run "+again+" again, it goes on where it stopped")
 	return f
 }

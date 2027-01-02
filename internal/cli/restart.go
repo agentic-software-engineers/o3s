@@ -108,7 +108,7 @@ func (m machine) restart(cmd *cobra.Command) error {
 	started := m.d.Start(cmd.Context(), m.name)
 	// Hand back a VM that fails to come up on either image, in the driver's words
 	if started != nil && (!errors.Is(started, vm.ErrRolledBack) || !m.running(cmd.Context())) {
-		return m.failure("start the VM", started)
+		return m.failure("start the VM", started, "o3s init")
 	}
 	// Leave a cage that was stopped as it was
 	if !caged {

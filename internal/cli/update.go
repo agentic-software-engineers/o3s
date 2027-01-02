@@ -86,7 +86,7 @@ func newUpdate() *cobra.Command {
 			if swap {
 				// Hand back an image that fails to stage, in the driver's words
 				if _, err := m.d.Stage(cmd.Context(), m.name); err != nil {
-					return m.failure("stage the new image of the VM", err)
+					return m.failure("stage the new image of the VM", err, homeCommand(r, "update"))
 				}
 			}
 			hosts, err := plan.Apply(r.Path)
