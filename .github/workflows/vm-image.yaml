@@ -65,6 +65,7 @@ on:
       - internal/relay/**
       - internal/release/**
       - internal/restart/**
+      - internal/rights/**
       - internal/rotate/**
       - internal/secrets/**
       - internal/selfcopy/**
@@ -89,6 +90,7 @@ on:
       - .github/actions/image-digests/**
       - .github/actions/stack-images/**
       - .github/workflows/vm-image-build.yaml
+      - .github/workflows/vm-image-check.yaml
       - .github/workflows/vm-image.yaml
       # leave out the unit tests, which go into no image, and keep the ones the jobs run on macOS and Windows and the
       # suite that boots the image
@@ -183,7 +185,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
   image-amd64:
-    # build and boot on the amd64 runner with KVM, the image the macOS and Windows runs boot
+    # build the image the Linux, macOS and Windows runs boot, on the amd64 runner
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
@@ -193,12 +195,23 @@ jobs:
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
-      kvm: true
+      runner: ubuntu-26.04
+      timeout: 60
+
+  check-amd64:
+    # boot the image and roll a home's VM from it back to the release's image, on the amd64 runner with KVM
+    needs: image-amd64
+    permissions:
+      contents: read # read the image's checks, the driver's tests and the release's image
+      attestations: read # verify the release's image the rollback job rolls a home back to
+    uses: $/.github/workflows/vm-image-check.yaml
+    with:
+      arch: amd64
       runner: ubuntu-26.04
       timeout: 60
 
   image-arm64:
-    # build on the arm64 runner, and boot on arm64 hosts with KVM
+    # build on the arm64 runner
     # leave the image's builds and boots to a pull request once it is ready for review
     needs: [ready]
     if: ${{ needs.ready.outputs.long == 'true' }}
@@ -208,7 +221,6 @@ jobs:
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: arm64
-      kvm: false
       runner: ubuntu-26.04-arm
       timeout: 60
 
@@ -274,7 +286,7 @@ jobs:
     # macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel ones can stop
     # (actions/runner-images#15596)
     # leave macOS to the runs the ready gate gives it
-    needs: [ready, image-amd64]
+    needs: [ready, check-amd64]
     if: ${{ needs.ready.outputs.mac == 'true' }}
     runs-on: macos-15-intel
     timeout-minutes: 60
@@ -330,7 +342,7 @@ jobs:
 
   hcs:
     # boot the image under HCS through the driver, as a user in Hyper-V Administrators without an administrator's rights
-    needs: image-amd64
+    needs: check-amd64
     runs-on: windows-2025
     timeout-minutes: 70
     steps:
@@ -418,7 +430,7 @@ jobs:
   flaky:
     # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads
     if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
-    needs: [hcs, image-amd64, image-arm64, vz]
+    needs: [check-amd64, hcs, vz]
     permissions:
       actions: read
       contents: read
@@ -432,6 +444,7 @@ jobs:
     needs:
       - ready
       - image-amd64
+      - check-amd64
       - image-arm64
       - image-pinned
       - vz

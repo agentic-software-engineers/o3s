@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/key"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // page is what one screen shows in the frame's slots below the header: the title with the tabs beside it, the
@@ -69,7 +70,10 @@ func (f frame) heading(p page) []string {
 	var lines []string
 	// Draw the title line where the page has a title or tabs
 	if p.title != "" || len(p.tabs) > 0 {
-		lines = append(lines, cut(title.Render(p.title)+tabBar(p.tabs, p.tab), f.width))
+		// Cut every line the tabs break onto to the width
+		for _, l := range tabLines(title.Render(p.title), p.tabs, p.tab, f.width) {
+			lines = append(lines, cut(l, f.width))
+		}
 	}
 	// Say what happens, set apart from the content
 	if p.description != "" {
@@ -89,20 +93,24 @@ func (f frame) room(heading page, keys []key.Binding) int {
 	return f.height - topLines(f.width, f.height) - headerGap - len(f.heading(heading)) - hintGap - hints
 }
 
-// tabBar draws a view's tabs beside its title, the one in view lit.
-func tabBar(tabs []string, at int) string {
-	var bar strings.Builder
+// tabLines draws a view's tabs beside its title, the one in view lit, and breaks the tabs that run past the width onto
+// further lines set in under the first tab, as the hints break.
+func tabLines(heading string, tabs []string, at, width int) []string {
+	indent := strings.Repeat(" ", ansi.StringWidth(heading))
+	line := heading
+	var lines []string
 	// Draw every tab, the one in view lit
 	for i, tab := range tabs {
-		name := " " + tab + " "
+		name := "  " + dim.Render(" "+tab+" ")
 		// Light the tab in view
 		if i == at {
-			name = tabOn.Render(name)
-		} else {
-			name = dim.Render(name)
+			name = "  " + tabOn.Render(" "+tab+" ")
 		}
-		bar.WriteString("  ")
-		bar.WriteString(name)
+		// Start a further line before a tab that runs past the width, where the line holds a tab already
+		if width > 0 && line != heading && line != indent && ansi.StringWidth(line+name) > width {
+			lines, line = append(lines, line), indent
+		}
+		line += name
 	}
-	return bar.String()
+	return append(lines, line)
 }

@@ -1,17 +1,19 @@
 name: check
 on:
   # run the fast checks on every push to a pull request, and the long jobs and the suites its labels ask for once it is
-  # ready for review
+  # ready for review, each label read as it stands when a run starts, so one added later counts from the next push or
+  # re-run
   pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   # run the fast checks again in the merge queue, on main as it will be with the pull requests ahead in line
   merge_group:
+  # run the suites on main's newest commit, once for all that landed since the run before
   push:
     branches:
       - main
     paths-ignore:
       - '**.md'
-  # run every long suite on a run started by hand, such as a release candidate's tag starts
+  # run every long suite on a run started by hand, such as on a tag whose code no full run has tested
   workflow_dispatch:
   # run every check on main once a day, catching what changes outside the repository, such as images and registries
   schedule:
@@ -20,16 +22,16 @@ on:
 permissions:
   contents: read
 
-# stop a pull request's run once a newer push, label or its readiness for review supersedes it, since the newest run
-# reads the pull request's labels as they stand, and a push's run on main once a newer push lands, and give each merge
-# group, schedule and dispatch a group of its own per commit, and keep a re-run apart, so a re-run of an older run never
-# stops the newest one, whose checks the pull request's required checks read
+# stop a pull request's run once a newer push or its readiness for review supersedes it, since the newest run
+# reads the pull request's labels as they stand, let a push's run on main finish while the newest push alone waits for
+# it, and give each merge group, schedule and dispatch a group of its own per commit, and keep a re-run apart, so a
+# re-run of an older run never stops the newest one, whose checks the pull request's required checks read
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number
     || (github.event_name == 'push' && github.ref) || github.sha }}${{
     github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   ready:
@@ -47,20 +49,23 @@ jobs:
       long: ${{ steps.state.outputs.long }}
       mac: ${{ steps.state.outputs.mac }}
       process: ${{ steps.state.outputs.process }}
+      process-runners: ${{ steps.state.outputs.process-runners }}
       release: ${{ steps.state.outputs.release }}
       setups: ${{ steps.setups.outputs.setups }}
       vm: ${{ steps.state.outputs.vm }}
+      vm-mac: ${{ steps.state.outputs.vm-mac }}
     steps:
       # run the long jobs on every event, and on a pull request only while it is ready for review
-      # run the macOS jobs on main, nightly, by hand and on a ready pull request that asks for a suite, where they
+      # lint and build on macOS on main, nightly, by hand and on a ready pull request that asks for a suite, where they
       # inform without holding the pull request, since GitHub's few concurrent macOS runners serve the whole organization
       # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
-      # run every suite nightly and by hand, in the merge queue and on a ready pull request the CLI setups that hold
-      # every value of the model once, plus the suites a pull request's labels name, every suite on a stable release's
-      # pull request, and every CLI setup in the release's queue entry
-      # leave the suites out of a pull request and a merge group whose every changed path is one ASIDE names, the docs,
-      # and out of a pull request whose every changed path ASIDE or ASIDE_PULL_REQUEST names, the TUI added, which its
-      # own tests cover and the merge queue runs the CLI suite on
+      # run every suite nightly, by hand and on a release's pull request, and on main's newest commit the CLI setups that
+      # hold every value of the model once, the process suite on one runner and the VM suite
+      # run those few CLI setups on a ready pull request, plus the suites its labels name, the VM suite on macOS only
+      # where it changes a path MACOS_DRIVER names, the driver, the code around it or the image it boots, since main's
+      # newest commit boots there
+      # leave the suites to those runs in the merge queue, apart from every CLI setup in the release's entry
+      # leave the suites out of a pull request whose every changed path is one ASIDE names, the docs
       - id: state
         env:
           ASIDE: |
@@ -68,13 +73,15 @@ jobs:
             *.mdx
             docs/architecture/*
             docs/content/*
-          ASIDE_PULL_REQUEST: |
-            internal/tui/*
           AUTHOR: ${{ github.event.pull_request.user.login }}
           GH_TOKEN: ${{ github.token }}
-          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
-          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           GROUP_REF: ${{ github.event.merge_group.head_ref }}
+          MACOS_DRIVER: |
+            *_darwin*.go
+            images/vm/*
+            internal/cli/vzrun.go
+            internal/vm/*
+            vz.entitlements
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           RELEASE_APP: ase-release[bot]
           RELEASE_BRANCH: release-please--branches--
@@ -88,7 +95,9 @@ jobs:
           every=true
           cli=setups.golden
           process=true
+          runners='["ubuntu-22.04", "ubuntu-22.04-arm", "ubuntu-24.04", "ubuntu-24.04-arm", "ubuntu-26.04", "ubuntu-26.04-arm"]'
           vm=true
+          driver=true
           # hold every run's changed paths to the docs' patterns, and leave a run that reads no paths to its suites
           files=()
           mapfile -t patterns <<< "${ASIDE}"
@@ -105,13 +114,13 @@ jobs:
           if [[ "${opened}" == "${RELEASE_BRANCH}"*" ${RELEASE_APP}" ]]; then
             shipping=true
           fi
-          # hold the merge queue to the few CLI setups and leave main's pushes to the quick checks
+          # hold the merge queue to the quick checks and main's pushes to one job of each kind
           case "${GITHUB_EVENT_NAME}" in
-            # run the CLI suite alone in the merge queue, on every setup for the release, and leave macOS to main's run
+            # run every CLI setup in the release's entry alone, and leave macOS to main's run
             merge_group)
               every=false
               mac=false
-              cli=setups-pr.tsv
+              cli=
               # give the release every CLI setup
               if [ "${shipping}" = true ]; then
                 cli=setups.golden
@@ -120,20 +129,19 @@ jobs:
               process=false
               vm=false
               ;;
-            # leave every suite out of a push to main
+            # run the suites on main's newest commit, whose change can sit on others that no run has tested
             push)
               every=false
-              cli=
-              process=false
-              vm=false
+              cli=setups-pr.tsv
+              runners='["ubuntu-26.04-arm"]'
               ;;
           esac
-          # read a pull request's draft state, suite labels, title and changed paths from the API, which holds its state
+          # read a pull request's draft state, suite labels and changed paths from the API, which holds its state
           # of this moment
           if [ -n "${PULL_REQUEST}" ]; then
             state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}" \
-              --jq '"\(.draft) ,\([.labels[].name | select(startswith("verify:"))] | join(",")), \(.title)"')"
-            read -r draft labels title <<< "${state}"
+              --jq '"\(.draft) ,\([.labels[].name | select(startswith("verify:"))] | join(",")),"')"
+            read -r draft labels <<< "${state}"
             # leave the long jobs out while the pull request is a draft
             if [ "${draft}" = true ]; then
               long=false
@@ -152,8 +160,8 @@ jobs:
             cli=setups-pr.tsv
             process=false
             vm=false
-            # give every suite to a pull request that asks for them all, and to the one that releases a stable version
-            if [[ "${labels}" == *,verify:all,* ]] || { [ "${shipping}" = true ] && [[ "${title}" != *-rc.* ]]; }; then
+            # give every suite to a pull request that asks for them all, and to the one that releases a version
+            if [[ "${labels}" == *,verify:all,* ]] || [ "${shipping}" = true ]; then
               every=true
               cli=setups.golden
               process=true
@@ -178,19 +186,24 @@ jobs:
               process=false
               vm=false
             fi
-            # read the paths the pull request changes from the API, both names of a renamed file, and hold them to
-            # the TUI's patterns as well
-            mapfile -t -O "${#patterns[@]}" patterns <<< "${ASIDE_PULL_REQUEST}"
+            # read the paths the pull request changes from the API, both names of a renamed file
             mapfile -t files < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PULL_REQUEST}/files?per_page=100" \
               --jq '.[] | .filename, (.previous_filename // empty)')
           fi
-          # read the paths a merge group changes from git, between main as the queue found it and the group's head,
-          # fetching the two commits' trees alone and naming both sides of a rename
-          if [ "${GITHUB_EVENT_NAME}" = merge_group ]; then
-            git init -q "${RUNNER_TEMP}/group"
-            git -C "${RUNNER_TEMP}/group" fetch -q --no-tags --depth=1 --filter=blob:none \
-              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" "${GROUP_BASE}" "${GROUP_HEAD}"
-            mapfile -t files < <(git -C "${RUNNER_TEMP}/group" diff --name-only --no-renames "${GROUP_BASE}" "${GROUP_HEAD}")
+          # leave the VM suite on macOS out of a pull request that asks for it by its label alone and changes nothing of the
+          # macOS driver
+          if [ -n "${PULL_REQUEST}" ] && [ "${every}" != true ]; then
+            driver=false
+            mapfile -t drivers <<< "${MACOS_DRIVER}"
+            # match each changed path against the driver's
+            for file in "${files[@]}"; do
+              for pattern in "${drivers[@]}"; do
+                # shellcheck disable=SC2053
+                if [ -n "${pattern}" ] && [[ "${file}" == ${pattern} ]]; then
+                  driver=true
+                fi
+              done
+            done
           fi
           # set a run aside where it changes paths and every one of them is one the patterns name, the release pull
           # request kept to its suites, and a list as long as the API's limit read as one that runs them
@@ -225,9 +238,11 @@ jobs:
             echo "long=${long}"
             echo "mac=${mac}"
             echo "process=${process}"
+            echo "process-runners=${runners}"
             echo "release=${release}"
             echo "releasing=${releasing}"
             echo "vm=${vm}"
+            echo "vm-mac=$([ "${vm}" = true ] && echo "${driver}" || echo false)"
           } >> "${GITHUB_OUTPUT}"
 
       # hold the release's queue entry while the latest full run on main is red, nightly or by hand, a run whose failed
@@ -718,20 +733,14 @@ jobs:
           if-no-files-found: error
 
   process:
-    # run the suite on every supported release and every architecture the images ship for
+    # run the suite on every supported release and every architecture the images ship for, and on main's pushes on one
     # leave the long checks to the runs that hold this suite
     if: ${{ needs.ready.outputs.process == 'true' }}
     needs: [cage-image, ready]
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-22.04
-          - ubuntu-22.04-arm
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-          - ubuntu-26.04
-          - ubuntu-26.04-arm
+        runner: ${{ fromJSON(needs.ready.outputs.process-runners) }}
     runs-on: ${{ matrix.runner }}
     steps:
       # check out the repo so the suite drives this branch's cage scripts and compose files
@@ -877,8 +886,8 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends openssh-server
           sudo systemctl start ssh
-          ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
-          cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          ssh-keygen -q -t ecdsa -b 384 -N "" -f ~/.ssh/id_ecdsa
+          cat ~/.ssh/id_ecdsa.pub >> ~/.ssh/authorized_keys
           chmod 600 ~/.ssh/authorized_keys
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
 
@@ -919,35 +928,41 @@ jobs:
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
-      kvm: true
+      runner: ubuntu-26.04
+      timeout: 60
+
+  vm-image-check:
+    # boot the image and roll a home's VM from it back to the release's image, beside the VM suites, which start once the
+    # image is built, and hold the required check as they do
+    # leave the long checks to the runs that hold this suite
+    needs: [ready, vm-image]
+    if: ${{ needs.ready.outputs.vm == 'true' }}
+    permissions:
+      contents: read # read the image's checks, the driver's tests and the release's image
+      attestations: read # verify the release's image the rollback job rolls a home back to
+    uses: $/.github/workflows/vm-image-check.yaml
+    with:
+      arch: amd64
       runner: ubuntu-26.04
       timeout: 60
 
   unix:
-    # install o3s on a bare host the way a user does and boot a home's VM through it, on the runners that offer virtualization
-    # boot on macOS in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
-    # ones can stop (actions/runner-images#15596)
-    # share the suite out over macOS jobs by its top-level tests, each booting a VM of its own, where every boot and case
-    # takes several times as long as on Linux, and keep to two of them, so a run holds at most four of GitHub's five
-    # concurrent macOS runners together with the macOS lint and build
+    # install o3s on a bare host the way a user does and boot a home's VM through it, on the Linux runner that offers
+    # virtualization
     # leave the long checks to the runs that hold this suite
     if: ${{ needs.ready.outputs.vm == 'true' }}
     needs: [cage-image, ready, vm-image]
-    name: unix (${{ matrix.runner }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
+    name: unix (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - runner: ubuntu-24.04
-          - runner: macos-15-intel
-            shard: home
-            tests: ^TestTheHomesVM$
-          - runner: macos-15-intel
-            shard: nested-engine
-            tests: ^TestTheHomesVMWithANestedEngine$
+            shard: ''
+            tests: ''
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
-    steps:
+    steps: &unix
       # check out the code the suite builds
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -998,6 +1013,30 @@ jobs:
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
+
+  unix-macos:
+    # run the same suite on macOS, in the macOS 15 Intel image, whose runners keep answering through a run where the
+    # macOS 26 Intel ones can stop (actions/runner-images#15596)
+    # share the suite out over the jobs by its top-level tests, each booting a VM of its own, where every boot and case
+    # takes several times as long as on Linux, and keep to two of them, so a run holds at most four of GitHub's five
+    # concurrent macOS runners together with the macOS lint and build
+    # leave the long checks to the runs that hold this suite
+    if: ${{ needs.ready.outputs.vm-mac == 'true' }}
+    needs: [cage-image, ready, vm-image]
+    name: unix (${{ matrix.runner }}, ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            shard: home
+            tests: ^TestTheHomesVM$
+          - runner: macos-15-intel
+            shard: nested-engine
+            tests: ^TestTheHomesVMWithANestedEngine$
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 70
+    steps: *unix
 
   hcs:
     # boot a home's VM on Windows, on the runner whose user is an Administrator
@@ -1063,7 +1102,7 @@ jobs:
   flaky:
     # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads
     if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
-    needs: [cli, hcs, process, unix, vm-image]
+    needs: [cli, hcs, process, unix, unix-macos, vm-image-check]
     permissions:
       actions: read
       contents: read
@@ -1085,6 +1124,8 @@ jobs:
       - process
       - ready
       - unix
+      - unix-macos
+      - vm-image-check
     runs-on: ubuntu-latest
     steps:
       # hold a run that found its pull request a draft, so only a run that finds it ready can pass for its long checks
@@ -1100,11 +1141,12 @@ jobs:
           # the ready job gave it fewer than every suite
           allowed-skips: >-
             ${{ needs.ready.outputs.release != 'true' && 'golangci-lint-macos-release, goreleaser-sign-release,' || '' }}
-            ${{ needs.ready.outputs.every != 'true' && format('{0}{1}{2}{3}',
+            ${{ needs.ready.outputs.every != 'true' && format('{0}{1}{2}{3}{4}',
             needs.ready.outputs.process != 'true' && needs.ready.outputs.vm != 'true' && 'cage-image,' || '',
             needs.ready.outputs.cli == '' && 'cli,' || '',
             needs.ready.outputs.process != 'true' && 'process,' || '',
-            needs.ready.outputs.vm != 'true' && 'hcs, unix,' || '') || '' }}
+            needs.ready.outputs.vm != 'true' && 'hcs, unix, vm-image-check,' || '',
+            needs.ready.outputs.vm-mac != 'true' && 'unix-macos,' || '') || '' }}
           jobs: ${{ toJSON(needs) }}
 
   nightly:
@@ -1129,7 +1171,9 @@ jobs:
       - process
       - cli
       - vm-image
+      - vm-image-check
       - unix
+      - unix-macos
       - hcs
       - flaky
       - merge-checks

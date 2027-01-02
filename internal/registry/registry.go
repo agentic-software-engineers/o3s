@@ -51,6 +51,8 @@ type Feature struct {
 	Env               []Env
 	// OAuth are the sign-ins whose tokens the proxy keeps on the host.
 	OAuth []OAuth
+	// Rights are the rights the feature's tools need of each token, and how the host reads what the token holds.
+	Rights []config.RightsSpec
 	// After are the features this one installs after, as store/id: the ones it depends on and the ones it
 	// names to follow.
 	After []string
@@ -208,12 +210,13 @@ func decode(r io.Reader) ([]Feature, error) {
 			DependsOn      map[string]any        `json:"dependsOn"`
 			Customizations struct {
 				O3S struct {
-					Build []Host  `json:"build"`
-					Env   []Env   `json:"env"`
-					Job   []Host  `json:"job"`
-					Keys  []Key   `json:"keys"`
-					OAuth []OAuth `json:"oauth"`
-					Run   []Host  `json:"run"`
+					Build  []Host              `json:"build"`
+					Env    []Env               `json:"env"`
+					Job    []Host              `json:"job"`
+					Keys   []Key               `json:"keys"`
+					OAuth  []OAuth             `json:"oauth"`
+					Rights []config.RightsSpec `json:"rights"`
+					Run    []Host              `json:"run"`
 				} `json:"o3s"`
 			} `json:"customizations"`
 		} `json:"features"`
@@ -226,7 +229,7 @@ func decode(r io.Reader) ([]Feature, error) {
 	// Take what every feature tells
 	for i, f := range c.Features {
 		o := f.Customizations.O3S
-		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env, JobHosts: o.Job, Keys: o.Keys, OAuth: o.OAuth}
+		fs[i] = Feature{ID: f.ID, Version: f.Version, Name: f.Name, Description: f.Description, Hosts: o.Run, Env: o.Env, JobHosts: o.Job, Keys: o.Keys, OAuth: o.OAuth, Rights: o.Rights}
 		// Take the hosts the feature needs while it builds, marked for the build
 		for _, h := range o.Build {
 			h.Build = true

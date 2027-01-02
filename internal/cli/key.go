@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -177,15 +179,24 @@ func inUserAgent(ctx context.Context, name string) (string, error) {
 	return found[0], nil
 }
 
-// userAgentKeys lists the keys of the agent the shell names.
+// userAgentKeys lists the keys of the agent the shell names, Windows' own agent from a shell in WSL without one.
 func userAgentKeys(ctx context.Context) ([]*agent.Key, error) {
-	sock := os.Getenv("SSH_AUTH_SOCK")
+	named := theShellsAgent()
+	// Read Windows' agent through its relay
+	if named.Pipe != "" {
+		keys, err := sshagent.ListPipe(ctx, named.Pipe, named.Relay)
+		// Point a shell whose Windows side holds no agent at one, with the reason the relay gave
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s through %s: %w", errNoUserAgent, named.Pipe, named.Relay, err)
+		}
+		return keys, nil
+	}
 	// Point a shell without an agent at one
-	if sock == "" {
+	if named.Path == "" {
 		return nil, errNoUserAgent
 	}
 	d := net.Dialer{Timeout: reportWait}
-	c, err := d.DialContext(ctx, "unix", sock)
+	c, err := d.DialContext(ctx, "unix", named.Path)
 	// Point a shell whose agent is gone at one
 	if err != nil {
 		return nil, errNoUserAgent
@@ -404,8 +415,8 @@ func showKeys(cmd *cobra.Command, asJSON bool) error {
 // reportAgent tells the home's host process of the agent the shell names, so the cage's signatures reach the user's
 // newest agent. It stays quiet where the shell names none or the host process is out of reach.
 func reportAgent(ctx context.Context) {
-	// Leave the host process alone where the shell names no agent
-	if os.Getenv("SSH_AUTH_SOCK") == "" {
+	// Leave the host process alone where the shell names no agent and reaches no Windows side
+	if os.Getenv("SSH_AUTH_SOCK") == "" && os.Getenv(wslDistro) == "" {
 		return
 	}
 	r, err := currentHome()
@@ -419,14 +430,14 @@ func reportAgent(ctx context.Context) {
 // reportAgentTo tells the host process of the home of the agent the shell names, and stays quiet where the shell names
 // none or the host process is out of reach.
 func reportAgentTo(ctx context.Context, r homes.Record) {
-	sock := shellAgent(r)
+	reported := shellAgent(r)
 	// Leave a home in its VM to the host, and a shell without an agent to itself
-	if sock == "" {
+	if reported == (hostd.Agent{}) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, reportWait)
 	defer cancel()
-	_, _ = hostd.ReportAgent(ctx, hostd.Locate(r.Name, r.Path).Control(), sock)
+	_, _ = hostd.ReportAgent(ctx, hostd.Locate(r.Name, r.Path).Control(), reported)
 }
 
 // keyStates asks the home's host process for its key states. Where the shell names an agent, it reports the agent and
@@ -435,21 +446,48 @@ func reportAgentTo(ctx context.Context, r homes.Record) {
 func keyStates(ctx context.Context, r homes.Record) ([]hostd.KeyState, error) {
 	control := hostd.Locate(r.Name, r.Path).Control()
 	// Report the shell's agent and take the states its report answers with
-	if sock := shellAgent(r); sock != "" {
+	if reported := shellAgent(r); reported != (hostd.Agent{}) {
 		// Hand back the states the report answers with
-		if states, err := hostd.ReportAgent(ctx, control, sock); err == nil {
+		if states, err := hostd.ReportAgent(ctx, control, reported); err == nil {
 			return states, nil
 		}
 	}
 	return hostd.KeyStates(ctx, control)
 }
 
-// shellAgent is the socket of the shell's agent the home's host process takes, and empty where the shell names none or
-// the home lives in its VM, whose host holds the user's agents in its own shells.
-func shellAgent(r homes.Record) string {
+// wslDistro is the variable WSL names the shell's distribution in, which tells a shell with a Windows side.
+const wslDistro = "WSL_DISTRO_NAME"
+
+// shellAgent is the shell's agent the home's host process takes, and empty where the home lives in its VM, whose host
+// holds the user's agents in its own shells.
+func shellAgent(r homes.Record) hostd.Agent {
 	// Leave a home in its VM to the host
 	if r.Guest {
-		return ""
+		return hostd.Agent{}
 	}
-	return os.Getenv("SSH_AUTH_SOCK")
+	return theShellsAgent()
+}
+
+// theShellsAgent is the agent the shell names: its socket, and in WSL without one, Windows' own agent through the
+// Windows PowerShell on the shell's path. It is empty where the shell names neither.
+func theShellsAgent() hostd.Agent {
+	// Take the socket the shell names
+	if sock := os.Getenv("SSH_AUTH_SOCK"); sock != "" {
+		return hostd.Agent{Path: sock}
+	}
+	// Leave a shell without a Windows side to itself
+	if os.Getenv(wslDistro) == "" {
+		return hostd.Agent{}
+	}
+	relay, err := exec.LookPath(sshagent.Relay)
+	// Leave a shell whose path reaches no Windows PowerShell to itself
+	if err != nil {
+		return hostd.Agent{}
+	}
+	relay, err = filepath.Abs(relay)
+	// Leave a relay whose full path stays unknown to itself
+	if err != nil {
+		return hostd.Agent{}
+	}
+	return hostd.Agent{Pipe: sshagent.WindowsPipe, Relay: relay}
 }

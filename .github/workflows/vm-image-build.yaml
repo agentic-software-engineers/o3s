@@ -1,6 +1,6 @@
 name: VM image build
 # take the base image for one architecture with this commit's o3s and cage from GHCR by its content hash, or build it
-# where its inputs are new, then boot it the way a home runs it where the runner offers KVM
+# where its inputs are new
 on:
   workflow_call:
     inputs:
@@ -8,16 +8,12 @@ on:
         description: the architecture the image is built for
         type: string
         required: true
-      kvm:
-        description: whether the runner offers KVM, which boots and checks the image
-        type: boolean
-        required: true
       runner:
         description: the runner of the architecture
         type: string
         required: true
       timeout:
-        description: the minutes the build and its checks may take
+        description: the minutes the build may take
         type: number
         required: true
 
@@ -118,77 +114,13 @@ jobs:
           path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
 
       # hand the image to the boots on Linux, macOS and Windows, whose runners boot this architecture
-      - if: inputs.kvm || inputs.arch == 'amd64'
+      - if: inputs.arch == 'amd64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vm-image-${{ env.ARCH }}
           path: |
             ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
             ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst.sha256
+            ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
           retention-days: 1
           if-no-files-found: error
-
-  check:
-    # boot the image with vsock as its one link to the host, on the runner that offers KVM
-    needs: image
-    if: inputs.kvm
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: ${{ inputs.timeout }}
-    env:
-      ARCH: ${{ inputs.arch }}
-    steps:
-      # check out the image's checks and the driver's tests
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # install the tools the boot uses
-      - name: Set up the image tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends cloud-image-utils zstd socat
-
-      # hand the runner user the hardware virtualization
-      - uses: $/.github/actions/kvm
-
-      # install the Go toolchain the module names, free of any cache another workflow could have written
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      # fetch the image the image job took or built
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: vm-image-${{ env.ARCH }}
-          path: ${{ runner.temp }}/image
-
-      # boot the image with vsock as its one link to the host and check what it holds
-      - name: Check the image
-        run: |
-          images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
-            ghcr.io/agentic-software-engineers/o3s-bridge:latest \
-            ghcr.io/agentic-software-engineers/o3s-cage:latest \
-            ghcr.io/agentic-software-engineers/o3s-nri:latest
-
-      # run a home's VM from this image through the driver, from its creation to its deletion, and each failed test
-      # again on its own, so a test that passes on a later attempt shows as flaky
-      - name: Run the VM through its life
-        env:
-          O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
-          O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
-        run: go run ./test/retry -tags=integration -count=1 -v ./test/integration/vm/...
-
-      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
-      - if: always()
-        uses: $/.github/actions/flaky-tests
-
-      # keep the VM's logs of each failed test, one that passed on a later attempt among them, which the suite gathers
-      # before it removes the VM
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: failure-logs-image-${{ env.ARCH }}
-          path: ${{ runner.temp }}/failure-logs
-          if-no-files-found: ignore
-          retention-days: 7

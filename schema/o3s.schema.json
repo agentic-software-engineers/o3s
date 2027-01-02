@@ -161,6 +161,28 @@
         }
       }
     },
+    "rights": {
+      "description": "How the host reads the rights of the tokens features declare, with the rights each feature's tools need. The host reads a token's rights with the real token when the secret is set or the sign-in is granted or refreshed, never in the cage, and the overview marks a token that holds more than its features need. o3s writes these as features come and go.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "$ref": "#/$defs/rightsFields",
+        "unevaluatedProperties": false,
+        "required": ["need"],
+        "properties": {
+          "need": {
+            "description": "The rights each feature's tools need, by the feature's id.",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
     "stores": {
       "description": "Feature collections the menu offers features from.",
       "type": "array",
@@ -197,6 +219,39 @@
     }
   },
   "$defs": {
+    "rightsFields": {
+      "description": "How the host reads a token's rights: from the header of the answer to one request with the real token, or, for a sign-in, from its token endpoint's answer. A token whose answer leaves the header out holds rights the host cannot know, and the overview names the page that lists them.",
+      "type": "object",
+      "required": ["name"],
+      "dependentRequired": { "read": ["header"], "header": ["read"] },
+      "properties": {
+        "name": {
+          "description": "The secret or sign-in whose rights these are.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "examples": ["EXAMPLE_TOKEN"]
+        },
+        "read": {
+          "description": "The address the host requests with the real token, whose answer names the token's rights in the header.",
+          "type": "string",
+          "pattern": "^https://[A-Za-z0-9.-]+/[^?#\\s]*$",
+          "examples": ["https://example.com/user"],
+          "x-refused-examples": ["http://example.com/user", "https://example.com/user?page=1"]
+        },
+        "header": {
+          "description": "The header the answer names the token's rights in, a comma-separated list.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+          "examples": ["X-Example-Rights"]
+        },
+        "link": {
+          "description": "The page that lists the token's rights, which the overview names where the host's read names none.",
+          "type": "string",
+          "pattern": "^https://[^\\s]+$",
+          "examples": ["https://example.com/settings/tokens"]
+        }
+      }
+    },
     "oauthFields": {
       "description": "A sign-in's token endpoint and the name hosts bind it under.",
       "type": "object",

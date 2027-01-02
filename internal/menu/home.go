@@ -3,9 +3,11 @@ package menu
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/status"
+	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
 // The home view's tabs, each a part of the home one key away.
@@ -26,7 +28,7 @@ func homeView(h Home) Question {
 	if works(h, "firewall") {
 		tabs = append(tabs, routed(hostsTab, firewallView(h, nil).Tabs[0]))
 	}
-	secrets := routed(secretsTab, secretTab(h))
+	secrets := kinds(h)
 	// Offer the keys one key away inside a home
 	if h.Exists {
 		secrets.Keys = append(secrets.Keys, homeKeys[secretsTab]...)
@@ -36,6 +38,14 @@ func homeView(h Home) Question {
 	if works(h, "feature") {
 		tools := routed(toolsTab, featureView(h, nil).Tabs[0])
 		tools.Keys = append(tools.Keys, homeKeys[toolsTab]...)
+		// Hold the jobs below the features where the home takes jobs
+		if works(h, "job") {
+			tools = besides(tools, jobView(h).Tabs[0])
+		}
+		// Name the jobs beside the features where the tab holds them
+		if len(tools.Groups) > 0 {
+			tools.About = "Features in the order every rebuild installs them, m to reorder, and the jobs the host runs."
+		}
 		tabs = append(tabs, tools)
 	}
 	// Show the projects in the workspace
@@ -46,6 +56,14 @@ func homeView(h Home) Question {
 	if works(h, "approval") {
 		activity := routed(activityTab, approvalView(h).Tabs[0])
 		activity.Keys = append(activity.Keys, homeKeys[activityTab]...)
+		// Hold the names the firewall refused below the approvals where the firewall works
+		if works(h, "firewall") {
+			activity = besides(activity, blockedTab(h))
+		}
+		// Name the refused names beside the approvals where the tab holds them
+		if len(activity.Groups) > 0 {
+			activity.About = "What the cage waits for you to allow or deny, and the names the firewall refused."
+		}
 		tabs = append(tabs, activity)
 	}
 	return Question{Key: "do", Kind: View, Title: "What now?", Role: "Opener", Tabs: tabs}
@@ -71,6 +89,82 @@ var homeKeys = map[string][]Key{
 	},
 }
 
+// homeRows are the tabs of other groups whose rows a home tab holds beside its own, each row answering with the tab's
+// name before its value, so a pick leads into that group's view.
+var homeRows = map[string][]Route{
+	activityTab: {{Group: "firewall", Tab: blockedName}},
+	secretsTab:  {{Group: credential, Tab: keysTab}},
+	toolsTab:    {{Group: "job", Tab: jobsTab}},
+}
+
+// aside is the value a row of another group's tab answers with on a home tab: the tab's name, then the row's value.
+func aside(tab, value string) string {
+	return tab + "/" + value
+}
+
+// besides holds the rows of another group's tab below a home tab's own rows, as a group under that tab's name with
+// its column labels, each row answering with the tab's name before its value. The actions of that tab stay in its
+// own view, and a tab without rows adds no group.
+func besides(t, other Tab) Tab {
+	var rows []Option
+	// Take every row that names something, leaving out the actions
+	for _, o := range other.Options {
+		// Take a row with columns
+		if len(o.Columns) > 0 {
+			o.Label, o.Value, o.Group = o.Shown(), aside(other.Name, o.Value), other.Name
+			rows = append(rows, o)
+		}
+	}
+	// Leave a tab without rows out
+	if len(rows) == 0 {
+		return t
+	}
+	t.Groups = append(slices.Clone(t.Groups), Group{Name: other.Name, Header: other.Header})
+	t.Options = append(t.Options, rows...)
+	return t
+}
+
+// KindHeader labels the rows of the secrets tab, each value the proxy or the agent holds by its kind.
+var KindHeader = []string{"NAME", "KIND", "STATE", "HOSTS"}
+
+// kinds is the home's secrets tab: the secrets, the sign-ins and the keys in one list, each row naming its kind, its
+// state and the hosts it serves, a key's row leading into the key's own detail.
+func kinds(h Home) Tab {
+	t := routed(secretsTab, secretTab(h))
+	t.About, t.Header = "Secrets, sign-ins and keys. The cage never sees them.", KindHeader
+	// Name every row's kind before its state and its hosts
+	for i, o := range t.Options {
+		// Name the kind of a secret or a sign-in, leaving the actions as they are
+		if len(o.Columns) > 0 {
+			kind := "secret"
+			// Name a sign-in, which holds no value, by its own kind
+			if _, ok := h.signIn(o.Value); ok {
+				kind = "sign-in"
+			}
+			t.Options[i].Columns = append([]Cell{{Value: kind}}, o.Columns...)
+		}
+	}
+	// Show every key the home holds by its kind, its state and the hosts it logs in to
+	for _, k := range h.Keys {
+		t.Options = append(t.Options, Option{Value: aside(keysTab, k.Name), Label: k.Name, Columns: []Cell{
+			{Value: string(k.Kind) + " key"},
+			{State: keyState(k)},
+			{Value: words.Or(strings.Join(k.Destinations, ", "), none)},
+		}})
+	}
+	return t
+}
+
+// keyState is whether a key is at hand: an SSH key as its agent holds it, an age key ready where this machine holds it.
+func keyState(k BoundKey) status.Word {
+	c := agentCell(k)
+	// Name an age key this machine holds ready, as its recipient shows
+	if c.State == "" {
+		return status.Ready
+	}
+	return c.State
+}
+
 // glance is the home at a glance: where the stack stands and how it starts, then what waits for the user, the cage
 // and the update, or outside a home the way to make one.
 func glance(h Home) Tab {
@@ -78,6 +172,10 @@ func glance(h Home) Tab {
 	// Show where the stack stands and how it starts where the cage works here
 	if works(h, "cage") {
 		t.Facts = cageFacts(h)
+		// Name the cage's size where it is known
+		if h.Size != "" {
+			t.Facts = append(t.Facts, Fact{Label: "Size", Value: h.Size})
+		}
 	}
 	// Offer to make a home outside one
 	if works(h, "init") {
@@ -94,9 +192,22 @@ func glance(h Home) Tab {
 	}
 	// Offer the update inside a home
 	if works(h, "update") {
-		t.Options = append(t.Options, Option{Value: "update", Label: "Update", Columns: []Cell{{Value: "the cli, the stack and the features"}}})
+		t.Options = append(t.Options, Option{Value: "update", Label: "Update", Columns: []Cell{{Value: updating(h)}}})
 	}
 	return t
+}
+
+// updating is what the update row names: the cli's newer version once the check for it is in, and what an update
+// covers while it is on its way or the cli is current.
+func updating(h Home) string {
+	// Name the cli's newer version where the check found one
+	if h.Lookup != nil {
+		// Take a newer version the check is in with
+		if u, ok := h.Lookup.Release(); ok && u.Change != "" {
+			return u.Name + " " + u.Change
+		}
+	}
+	return "the cli, the stack and the features"
 }
 
 // waiting counts the entries that wait for the user's answer.
@@ -144,6 +255,14 @@ func route(a Answers) Answers {
 			out = out.With("tab", []string{to.Tab})
 		}
 		return append(out, a[1:]...)
+	}
+	// Lead a row another group's tab holds into that group's view
+	for _, r := range homeRows[tab] {
+		// Take the row's value after its tab's name
+		if v, ok := strings.CutPrefix(picked[0], aside(r.Tab, "")); ok {
+			view := append([]string{r.Tab, v}, picked[1:]...)
+			return append(Answers{{Key: "do", Values: []string{r.Group}}}.With("view", view), a[1:]...)
+		}
 	}
 	to, ok := homeRoutes[tab]
 	// Lead a row of the home tab into its group

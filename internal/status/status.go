@@ -20,6 +20,10 @@ const (
 	Expired Word = "expired"
 	// Failed is a run a command ended in failure.
 	Failed Word = "failed"
+	// Forwarded is something this machine forwards into the cage, which widens what the cage holds.
+	Forwarded Word = "forwarded"
+	// Privileged is a feature that runs the cage with full privileges.
+	Privileged Word = "full privileges"
 	// Installed is a feature the cage installs.
 	Installed Word = "installed"
 	// Invalid is a line of text that breaks the rule of its field.
@@ -28,6 +32,8 @@ const (
 	Loading Word = "loading"
 	// Missing is something the machine needs and lacks.
 	Missing Word = "missing"
+	// More is a token that holds rights beyond what the installed features need of it.
+	More Word = "more"
 	// NotSignedIn is a sign-in that holds no grant yet.
 	NotSignedIn Word = "not signed in"
 	// Off is a sign-in whose tool checks its tokens, which stays off until the user lets its tokens pass through.
@@ -59,4 +65,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}

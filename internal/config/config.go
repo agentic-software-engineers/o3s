@@ -70,7 +70,9 @@ type Config struct {
 	OCSF bool `json:"ocsf,omitempty"`
 	// Resources set the cage's processor and memory limits, each one shared with the machine where the home leaves it out.
 	Resources *Resources `json:"resources,omitempty"`
-	Stores    []Store    `json:"stores"`
+	// Rights are how the host reads the rights of the tokens features declare, with what each feature needs.
+	Rights []Rights `json:"rights,omitempty"`
+	Stores []Store  `json:"stores"`
 	// VM sets the processors and memory of the home's VM, each the default share of the host where the home leaves it
 	// out.
 	VM *Resources `json:"vm,omitempty"`
@@ -472,6 +474,10 @@ func (c Config) check() error {
 	}
 	// Name a sign-in that breaks a rule of its own
 	if err := c.checkOAuth(); err != nil {
+		return err
+	}
+	// Name a declaration of rights that breaks a rule of its own
+	if err := c.checkRights(); err != nil {
 		return err
 	}
 	// Name a host that binds a sign-in outside a header

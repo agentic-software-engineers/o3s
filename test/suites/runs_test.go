@@ -3,6 +3,7 @@ package suites_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,10 +14,14 @@ import (
 // one, whose checks a pull request's required checks read.
 const rerunApart = "${{ github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}"
 
-// concurrency is a workflow's concurrency group and whether a newer run stops the runs in it.
+// outsidePushes lets a newer run stop the older one on every event but a push, so main's run finishes and the newest
+// push alone waits for it.
+const outsidePushes = "${{ github.event_name != 'push' }}"
+
+// concurrency is a workflow's concurrency group and whether a newer run stops the runs in it, as the workflow words it.
 type concurrency struct {
 	Group  string `yaml:"group"`
-	Cancel bool   `yaml:"cancel-in-progress"`
+	Cancel string `yaml:"cancel-in-progress"`
 }
 
 // concurrencyOf reads a workflow's concurrency.
@@ -37,8 +42,36 @@ func concurrencyOf(t *testing.T, path string) concurrency {
 	return doc.Concurrency
 }
 
-// Every first run of a pull request shares one concurrency group, whichever event or label starts it, so the newest run
-// replaces the others and a pull request opened with labels runs its checks once.
+// A label starts no run, since the ready job reads the labels as they stand, so a pull request labeled the moment it
+// opens, moves or becomes ready starts one run, whose checks its required checks read.
+func TestALabelStartsNoRun(t *testing.T) {
+	data, err := os.ReadFile(workflow)
+	// Stop when the workflow stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", workflow, err)
+	}
+	var doc struct {
+		On struct {
+			PullRequest struct {
+				Types []string `yaml:"types"`
+			} `yaml:"pull_request"`
+		} `yaml:"on"`
+	}
+	// Stop when the workflow stays unparsed
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: parse %s = %v", workflow, err)
+	}
+
+	got := doc.On.PullRequest.Types
+
+	// Require the events that change the code or its readiness alone
+	if want := []string{"opened", "synchronize", "reopened", "ready_for_review"}; !slices.Equal(got, want) {
+		t.Errorf("%s pull_request types = %v, want %v", workflow, got, want)
+	}
+}
+
+// Every first run of a pull request shares one concurrency group, whichever event starts it, so the newest run replaces
+// the others.
 func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
 	c := concurrencyOf(t, workflow)
 	group := strings.TrimSuffix(c.Group, rerunApart)
@@ -48,15 +81,22 @@ func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
 		t.Errorf("%s group = %q, want it to name the pull request", workflow, group)
 	}
 	// Require nothing in the group that sets one run of a pull request apart from another
-	for _, part := range []string{"github.event.action", "github.event.label", "github.run_id"} {
+	for _, part := range []string{"github.event.action", "github.run_id"} {
 		// Name the part that sets a run apart
 		if strings.Contains(group, part) {
 			t.Errorf("%s group = %q, want it free of %s", workflow, group, part)
 		}
 	}
-	// Require the newest run to replace the others
-	if !c.Cancel {
-		t.Errorf("%s cancel-in-progress = false, want true", workflow)
+}
+
+// A run of the suites on main finishes before the next one starts, and that one takes the newest commit, so main is
+// judged however fast changes land, while a pull request's newest run still replaces the others.
+func TestMainsRunFinishesWhileTheNewestCommitWaits(t *testing.T) {
+	c := concurrencyOf(t, workflow)
+
+	// Require one group for main's pushes, whose runs nothing stops
+	if c.Cancel != outsidePushes || !strings.Contains(c.Group, "github.event_name == 'push' && github.ref") {
+		t.Errorf("%s group = %q, cancel-in-progress = %q, want main's pushes in one group and %q", workflow, c.Group, c.Cancel, outsidePushes)
 	}
 }
 
@@ -72,7 +112,7 @@ func TestARerunNeverStopsANewerRun(t *testing.T) {
 	for _, path := range paths {
 		c := concurrencyOf(t, path)
 		// Leave a workflow that never stops a pull request's runs
-		if !c.Cancel || !strings.Contains(c.Group, "github.event.pull_request.number") {
+		if c.Cancel == "" || c.Cancel == "false" || !strings.Contains(c.Group, "github.event.pull_request.number") {
 			continue
 		}
 		// Require the re-run's own group

@@ -68,10 +68,11 @@ func (c *Config) Need(by string, ch Change) error {
 	return nil
 }
 
-// Release takes a feature off every host and every binding in every phase and off every sign-in, drops a binding the
-// feature alone needed, and hands back the hosts it drops once they are left unneeded.
+// Release takes a feature off every host and every binding in every phase, off every sign-in and every declaration of
+// rights, drops a binding the feature alone needed, and hands back the hosts it drops once they are left unneeded.
 func (c *Config) Release(by string) []string {
 	c.releaseOAuth(by)
+	c.releaseRights(by)
 	var dropped []string
 	kept := c.Hosts[:0:0]
 	// Take the feature off every host
