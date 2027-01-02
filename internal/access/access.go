@@ -57,6 +57,10 @@ const (
 	ReadOnly  = "read-only"
 	ReadWrite = "read-write"
 	Forwarded = "forwarded"
+	// Refused is what the cage's side turns away when the editor asks to forward it.
+	Refused = "refused"
+	// KeptOut is what the editor could hand the cage and the cage's setup keeps out.
+	KeptOut = "kept out"
 )
 
 // Engine names the engine's mounts as the way this machine hands the cage a folder.
