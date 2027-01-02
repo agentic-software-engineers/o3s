@@ -68,9 +68,10 @@ func (l *list) putBack() {
 	l.cursor = max(slices.IndexFunc(l.options, func(p menu.Option) bool { return p.Value == o.Value }), 0)
 }
 
-// searchable reports whether the list holds enough rows to need search.
+// searchable reports whether the list holds enough rows of its own to need search, its groups summing up what other
+// tabs hold and search.
 func (l list) searchable() bool {
-	return len(l.options) >= searchRows
+	return len(l.own()) >= searchRows
 }
 
 // shown lists the options the filter keeps, in their order.

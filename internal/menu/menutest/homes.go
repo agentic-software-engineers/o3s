@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -114,6 +115,24 @@ func full() menu.Home {
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
 		Boots:     true,
 		Approvals: approvals(),
+		Access:    liveAccess(),
+	}
+}
+
+// liveAccess is what the full home's host process lets the cage do: hosts it reaches in the run and the build, a
+// secret with scopes beyond the features, a sign-in, what this machine hands the cage and a feature that lifts its
+// limits.
+func liveAccess() access.Access {
+	return access.Access{
+		Reach: []access.Reach{
+			{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}},
+			{Phase: config.Run, Host: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []string{fixture.Secret}, Until: fixture.InAnHourText},
+			{Phase: config.Build, Host: fixture.OtherHost, Ports: []int{fixture.Port}},
+		},
+		Secrets:     []access.Secret{{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Subdomain, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Since: fixture.Now}},
+		SignIns:     []access.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true}},
+		FromMachine: []access.Forward{{What: Dir, Mode: access.ReadOnly, Via: access.Engine}, {What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}},
+		Widen:       []access.Widening{{Feature: Other, Privileged: true}},
 	}
 }
 

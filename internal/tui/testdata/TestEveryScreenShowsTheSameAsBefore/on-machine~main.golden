@@ -3,22 +3,22 @@
 home
 
 What now?   Home    Hosts    Secrets    Tools    Projects
-The home at a glance, and what waits for you.
+What this cage can do, as the proxy enforces it now.
 
 ❯ Update   cli 1.0.0 -> 2.0.0
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  Reaches
+  2 hosts, 1 with a secret, 1 closing   on Hosts
+  Tokens
+  EXAMPLE_TOKEN    api.example.com   repo, admin:org   admin:org
+  EXAMPLE_SIGNIN   sign-in           repo              ✓ signed in
+  Keys
+  deploy        none             signs git   closed
+  example-age   none             none        closed
+  work          remote.example   signs git   git until 16:04
+  From this machine
+  mounts             /home/ubuntu/o3s read-only   none
+  VS Code forwards   SSH agent                    #160
+  Features widen
+  registry.example.com/features/other   privileged
 
 ↑/↓ move · ←/→ switch · enter select · esc quit

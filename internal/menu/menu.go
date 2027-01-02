@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -45,6 +46,9 @@ type Home struct {
 	Stack []Fact
 	// Size names the processors and memory the cage runs within, and stays empty where they stay unknown.
 	Size string
+	// Access is what the home's host process lets the cage do at the moment of the read, and empty while it stays out
+	// of reach.
+	Access access.Access
 	// Projects are the projects the workspace lists, as host/owner/name.
 	Projects []string
 	// Jobs are the policies of the jobs the cage may ask the host to run.
@@ -313,6 +317,13 @@ type Option struct {
 	Needs []need.Need
 	// Group names the group of its tab the option shows in, and stays empty for a row of the tab's own.
 	Group string
+	// Opens is the place of the view a pick moves to in place of answering, and empty for a row that answers.
+	Opens Place
+}
+
+// Place is a tab of a view and the row on it the cursor rests on.
+type Place struct {
+	Tab, Row string
 }
 
 // Shown is how an option shows, its label or else its value.

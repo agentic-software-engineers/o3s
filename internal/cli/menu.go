@@ -16,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -365,6 +366,7 @@ func menuHome(ctx context.Context, cats *catalogs, rel *releases) menu.Home {
 	}
 	h.Secrets = menuSecrets(h.Hosts, c)
 	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
+	h.Access = liveAccess(ctx, r, h.OnMachine)
 	h.Blocked = blockedNames(r, h.OnMachine, now)
 	return h
 }
@@ -388,6 +390,17 @@ func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approv
 	}
 	entries, _ := hostd.Approvals(ctx, hostd.Locate(r.Name, r.Path).Control())
 	return entries
+}
+
+// liveAccess is what a home's host process lets the cage do now, and empty where the process runs elsewhere or stays
+// silent.
+func liveAccess(ctx context.Context, r homes.Record, onMachine bool) access.Access {
+	// Leave the access to the machine whose host process holds it
+	if onMachine {
+		return access.Access{}
+	}
+	a, _ := hostd.GetAccess(ctx, hostd.Locate(r.Name, r.Path).Control())
+	return a
 }
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder
