@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 )
 
@@ -258,7 +259,7 @@ func TestSelfUpdateOnWindowsTakesTheNextCandidate(t *testing.T) {
 	}
 	var out strings.Builder
 
-	done, err := selfUpdate(t.Context(), strings.NewReader(""), &out, &out, true, []string{"stack"})
+	done, err := selfUpdate(t.Context(), strings.NewReader(""), &out, &out, true, []string{menu.Image})
 
 	entries, _ := os.ReadDir(filepath.Dir(path))
 	// Require the next candidate's binary and launcher in place, alone in their folder
@@ -266,7 +267,7 @@ func TestSelfUpdateOnWindowsTakesTheNextCandidate(t *testing.T) {
 		t.Errorf("selfUpdate() = %v, %v, binary %q, launcher %q, %d files, want %s's two alone\n%s", done, err, contents(path), contents(launcher), len(entries), fixture.NextCandidate, out.String())
 	}
 	// Require the new binary to take over the rest of the update
-	if want := []string{path, "update", "stack", "--yes"}; !slices.Equal(*restarted, want) {
+	if want := []string{path, "update", menu.Image, "--yes"}; !slices.Equal(*restarted, want) {
 		t.Errorf("restarted as %q, want %q", *restarted, want)
 	}
 }

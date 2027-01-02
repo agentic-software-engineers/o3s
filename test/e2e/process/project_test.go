@@ -11,12 +11,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
-// helloWorld is a small public repository, which the cage clones over HTTPS through the host process.
-const (
-	helloWorld = "https://github.com/octocat/Hello-World"
-	helloPath  = "/home/ubuntu/projects/github.com/octocat/Hello-World"
-)
-
 // A repository cloned through the host process lands in the cage by host, owner and name, joins the workspace as
 // owner/name, and leaves the cage and the workspace with rm.
 func TestAProjectIsClonedListedAndRemovedInTheCage(t *testing.T) {
@@ -31,11 +25,11 @@ func TestAProjectIsClonedListedAndRemovedInTheCage(t *testing.T) {
 		t.Fatalf("DevcontainerUp() = %v, want the stack raised", err)
 	}
 	// Stop when a clone an earlier run left in the projects volume stays
-	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "rm", "-rf", helloPath); err != nil {
-		t.Fatalf("Setup: clear %s: %v", helloPath, err)
+	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "rm", "-rf", stacktest.HelloWorldPath); err != nil {
+		t.Fatalf("Setup: clear %s: %v", stacktest.HelloWorldPath, err)
 	}
 
-	out, err := stacktest.O3s(t, "project", "add", helloWorld)
+	out, err := stacktest.O3s(t, "project", "add", stacktest.HelloWorld)
 
 	// Stop when the clone fails
 	if err != nil {
@@ -46,26 +40,26 @@ func TestAProjectIsClonedListedAndRemovedInTheCage(t *testing.T) {
 		t.Errorf("o3s project add printed %q, want Added octocat/Hello-World", out)
 	}
 	// Report a clone whose files are missing in the cage
-	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "test", "-f", helloPath+"/README"); err != nil {
+	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "test", "-f", stacktest.HelloWorldPath+"/README"); err != nil {
 		t.Errorf("README in the cage's clone: %v", err)
 	}
 	listed, err := stacktest.O3s(t, "project")
 	// Report a list that misses the project
-	if err != nil || !strings.Contains(listed, "octocat/Hello-World  "+helloPath) {
-		t.Errorf("o3s project = %q, %v, want octocat/Hello-World at %s", listed, err, helloPath)
+	if err != nil || !strings.Contains(listed, stacktest.HelloWorldName+"  "+stacktest.HelloWorldPath) {
+		t.Errorf("o3s project = %q, %v, want octocat/Hello-World at %s", listed, err, stacktest.HelloWorldPath)
 	}
 	// Stop when the removal fails
-	if _, err := stacktest.O3s(t, "project", "rm", "octocat/Hello-World", "--yes"); err != nil {
+	if _, err := stacktest.O3s(t, "project", "rm", stacktest.HelloWorldName, "--yes"); err != nil {
 		t.Fatalf("o3s project rm = %v", err)
 	}
 	// Report a folder the removal left in the cage
-	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "test", "-e", helloPath); err == nil {
-		t.Errorf("%s in the cage after rm, want it gone", helloPath)
+	if _, err := stacktest.ContainerExec(t, raised.ContainerID, "test", "-e", stacktest.HelloWorldPath); err == nil {
+		t.Errorf("%s in the cage after rm, want it gone", stacktest.HelloWorldPath)
 	}
 	workspace, err := os.ReadFile(home.Workspace(stacktest.Home(t)))
 	// Report a workspace that still lists the project
-	if err != nil || strings.Contains(string(workspace), helloPath) {
-		t.Errorf("workspace after rm = %q, %v, want it without %s", workspace, err, helloPath)
+	if err != nil || strings.Contains(string(workspace), stacktest.HelloWorldPath) {
+		t.Errorf("workspace after rm = %q, %v, want it without %s", workspace, err, stacktest.HelloWorldPath)
 	}
 }
 
@@ -92,7 +86,7 @@ func TestAProjectOverSSHWithoutAKeyNamesTheBinding(t *testing.T) {
 		t.Fatalf("Setup: read the workspace: %v", err)
 	}
 
-	out, err := stacktest.O3s(t, "project", "add", "octocat/Hello-World")
+	out, err := stacktest.O3s(t, "project", "add", stacktest.HelloWorldName)
 
 	// Report an add that passes without a key
 	if err == nil {

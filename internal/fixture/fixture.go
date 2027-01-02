@@ -114,6 +114,14 @@ const (
 	CageMemory = "2GiB"
 )
 
+// What a home sets for its VM.
+const (
+	// VMSetCPUs is how many processors a home sets for its VM.
+	VMSetCPUs = 4
+	// VMSetMemory is the memory a home sets for its VM, as the settings write it.
+	VMSetMemory = "8GiB"
+)
+
 // Addresses the allowlist names.
 const (
 	// Address is a single address.
@@ -415,8 +423,8 @@ const (
 	IniSecretsFile = "secrets/example.ini"
 	// SecretValueLines is a secret's value that spans two lines.
 	SecretValueLines = "s3cr3t\nsecond line"
-	// AgeKeyFile is the file that holds AgeKey, relative to its home's folder.
-	AgeKeyFile = "keys/age/example-age.txt"
+	// AgeIdentity is the private half of AgeKey, shortened from the length of a post-quantum one.
+	AgeIdentity = "AGE-SECRET-KEY-PQ-1EXAMPLE"
 	// AgeRecipient is the recipient files encrypt to for AgeKey, shortened from the length of a post-quantum one.
 	AgeRecipient = "age1pq1exampleexampleexampleexampleexampleexampleexampleexample"
 	// PlainName is a value a job receives in plain form.
@@ -557,6 +565,14 @@ const (
 	NewerBridgeDigest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
 	// StackDigest is the digest of a home's stack a cage was made from.
 	StackDigest = "3333333333333333333333333333333333333333333333333333333333333333"
+	// ImageSum is the checksum of the VM's base image a home's VM boots.
+	ImageSum = "7777777777777777777777777777777777777777777777777777777777777777"
+	// NewerImageSum is the checksum of a later base image of the VM.
+	NewerImageSum = "8888888888888888888888888888888888888888888888888888888888888888"
+	// LatestImageSum is the checksum of a base image of the VM later than NewerImageSum's.
+	LatestImageSum = "9999999999999999999999999999999999999999999999999999999999999999"
+	// PackedImage stands for the bytes of a packed base image of the VM a registry serves.
+	PackedImage = "packed base image"
 )
 
 // Tags a feature carries.
@@ -702,6 +718,8 @@ func Env() map[string]string {
 		"WINDOWS_STATE_DIR":          WindowsStateDir,
 		"CAGE_CPUS":                  strconv.Itoa(CageCPUs),
 		"CAGE_MEMORY":                CageMemory,
+		"VM_SET_CPUS":                strconv.Itoa(VMSetCPUs),
+		"VM_SET_MEMORY":              VMSetMemory,
 		"PUBLIC_KEY":                 PublicKey,
 		"ADDRESS":                    Address,
 		"ADDRESS_V6":                 AddressV6,
@@ -819,7 +837,7 @@ func Env() map[string]string {
 		"INI_SECRETS_FILE":           IniSecretsFile,
 		"SECRET_VALUE_LINES":         SecretValueLines,
 		"AGE_RECIPIENT":              AgeRecipient,
-		"AGE_KEY_FILE":               AgeKeyFile,
+		"AGE_IDENTITY":               AgeIdentity,
 		"PLAIN_NAME":                 PlainName,
 		"JOB_DIR":                    JobDir,
 		"LOCK_FILE":                  LockFile,
@@ -871,6 +889,10 @@ func Env() map[string]string {
 		"NEWER_BRIDGE_DIGEST":        NewerBridgeDigest,
 		"NEWER_CAGE_VERSION":         NewerCageVersion,
 		"STACK_DIGEST":               StackDigest,
+		"IMAGE_SUM":                  ImageSum,
+		"NEWER_IMAGE_SUM":            NewerImageSum,
+		"LATEST_IMAGE_SUM":           LatestImageSum,
+		"PACKED_IMAGE":               PackedImage,
 		"MAJOR":                      Major,
 		"TOGGLE":                     Toggle,
 		"CHOICE":                     Choice,

@@ -21,7 +21,7 @@ func aQueueAsking(t *testing.T) (hostd.Place, <-chan approval.Entry) {
 	t.Helper()
 	p := aPlace(t)
 	q := approval.New(approval.Options{Now: func() time.Time { return fixture.Now }})
-	serveControl(t, p, hostd.Info{Version: fixture.Version}, true, nil, hostd.Controls{Approvals: q})
+	obeying(t, p, hostd.Info{Version: fixture.Version}, hostd.Controls{Approvals: q})
 	heard := make(chan approval.Entry, 2)
 	requests := []approval.Request{
 		{Window: &approval.Window{Key: fixture.Key, Destination: fixture.SSHHost}, For: time.Hour},

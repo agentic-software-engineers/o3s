@@ -60,7 +60,7 @@ type recorder struct {
 	plain     string
 	calls     []string
 	opened    []byte
-	keyFile   string
+	identity  string
 	encrypted string
 	recipient string
 }
@@ -75,10 +75,10 @@ func (r *recorder) Encrypt(_ context.Context, _ string, plain []byte, recipient 
 	return []byte(encrypted), nil
 }
 
-// Decrypt records the document and the key file, and hands back the plain document.
-func (r *recorder) Decrypt(_ context.Context, _ string, doc []byte, keyFile string) ([]byte, error) {
+// Decrypt records the document and the key, and hands back the plain document.
+func (r *recorder) Decrypt(_ context.Context, _ string, doc []byte, identity string) ([]byte, error) {
 	r.calls = append(r.calls, "decrypt")
-	r.opened, r.keyFile = doc, keyFile
+	r.opened, r.identity = doc, identity
 	return []byte(r.plain), nil
 }
 
@@ -86,7 +86,7 @@ func (r *recorder) Decrypt(_ context.Context, _ string, doc []byte, keyFile stri
 func TestPutEncryptsANewDocument(t *testing.T) {
 	r := &recorder{}
 
-	got, err := sops.Put(t.Context(), r, fixture.SecretsFile, nil, fixture.AgeKeyFile, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
+	got, err := sops.Put(t.Context(), r, fixture.SecretsFile, nil, fixture.AgeIdentity, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
 
 	want := `{"` + fixture.Secret + `":"` + fixture.SecretValue + `"}`
 	// Require one encryption of the value to the recipient
@@ -95,17 +95,17 @@ func TestPutEncryptsANewDocument(t *testing.T) {
 	}
 }
 
-// An existing document opens with the key file, and its values go with the value into a document encrypted afresh to
+// An existing document opens with the key, and its values go with the value into a document encrypted afresh to
 // the recipient, each key in its place, so nothing of the file it came from reaches the new one.
 func TestPutEncryptsAnExistingDocumentAfresh(t *testing.T) {
 	r := &recorder{plain: `{"` + fixture.Secret + `":"` + fixture.TokenValue + `","` + fixture.OtherSecret + `":{"nested":[1,2]}}`}
 
-	got, err := sops.Put(t.Context(), r, fixture.SecretsFile, []byte(fixture.Message), fixture.AgeKeyFile, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
+	got, err := sops.Put(t.Context(), r, fixture.SecretsFile, []byte(fixture.Message), fixture.AgeIdentity, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
 
 	want := `{"` + fixture.Secret + `":"` + fixture.SecretValue + `","` + fixture.OtherSecret + `":{"nested":[1,2]}}`
-	// Require the document opened with the key file, then one fresh encryption to the recipient
-	if err != nil || string(got) != encrypted || !slices.Equal(r.calls, []string{"decrypt", "encrypt"}) || string(r.opened) != fixture.Message || r.keyFile != fixture.AgeKeyFile {
-		t.Errorf("Put() = %q, %v, calls %v, opened %q with %q", got, err, r.calls, r.opened, r.keyFile)
+	// Require the document opened with the key, then one fresh encryption to the recipient
+	if err != nil || string(got) != encrypted || !slices.Equal(r.calls, []string{"decrypt", "encrypt"}) || string(r.opened) != fixture.Message || r.identity != fixture.AgeIdentity {
+		t.Errorf("Put() = %q, %v, calls %v, opened %q with %q", got, err, r.calls, r.opened, r.identity)
 	}
 	// Require the values in their places, the value replaced, and the recipient alone
 	if r.encrypted != want || r.recipient != fixture.AgeRecipient {
@@ -117,7 +117,7 @@ func TestPutEncryptsAnExistingDocumentAfresh(t *testing.T) {
 func TestPutAddsALineToAnExistingDotenvDocument(t *testing.T) {
 	r := &recorder{plain: `{"` + fixture.OtherSecret + `":"` + fixture.TokenValue + `"}`}
 
-	_, err := sops.Put(t.Context(), r, fixture.DotenvSecretsFile, []byte(fixture.Message), fixture.AgeKeyFile, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
+	_, err := sops.Put(t.Context(), r, fixture.DotenvSecretsFile, []byte(fixture.Message), fixture.AgeIdentity, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
 
 	want := fixture.OtherSecret + "=" + fixture.TokenValue + "\n" + fixture.Secret + "=" + fixture.SecretValue + "\n"
 	// Require both lines
@@ -130,7 +130,7 @@ func TestPutAddsALineToAnExistingDotenvDocument(t *testing.T) {
 func TestPutTurnsAwayADotenvValueOfNoText(t *testing.T) {
 	r := &recorder{plain: `{"` + fixture.OtherSecret + `":{"nested":true}}`}
 
-	_, err := sops.Put(t.Context(), r, fixture.DotenvSecretsFile, []byte(fixture.Message), fixture.AgeKeyFile, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
+	_, err := sops.Put(t.Context(), r, fixture.DotenvSecretsFile, []byte(fixture.Message), fixture.AgeIdentity, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
 
 	// Require the format's refusal and no encryption
 	if !errors.Is(err, sops.ErrFormat) || slices.Contains(r.calls, "encrypt") {
@@ -142,7 +142,7 @@ func TestPutTurnsAwayADotenvValueOfNoText(t *testing.T) {
 func TestPutTurnsAwayADocumentOfNoObject(t *testing.T) {
 	r := &recorder{plain: `["` + fixture.SecretValue + `"]`}
 
-	_, err := sops.Put(t.Context(), r, fixture.SecretsFile, []byte(fixture.Message), fixture.AgeKeyFile, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
+	_, err := sops.Put(t.Context(), r, fixture.SecretsFile, []byte(fixture.Message), fixture.AgeIdentity, fixture.AgeRecipient, fixture.Secret, fixture.SecretValue)
 
 	// Require the format's refusal and no encryption
 	if !errors.Is(err, sops.ErrFormat) || slices.Contains(r.calls, "encrypt") {
@@ -154,7 +154,7 @@ func TestPutTurnsAwayADocumentOfNoObject(t *testing.T) {
 func TestPutTurnsAwayLinesForAnEncryptedDotenvDocument(t *testing.T) {
 	r := &recorder{}
 
-	_, err := sops.Put(t.Context(), r, fixture.DotenvSecretsFile, []byte(fixture.Message), fixture.AgeKeyFile, fixture.AgeRecipient, fixture.Secret, fixture.SecretValueLines)
+	_, err := sops.Put(t.Context(), r, fixture.DotenvSecretsFile, []byte(fixture.Message), fixture.AgeIdentity, fixture.AgeRecipient, fixture.Secret, fixture.SecretValueLines)
 
 	// Require the refusal and no call
 	if !errors.Is(err, sops.ErrFormat) || len(r.calls) != 0 {

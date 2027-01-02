@@ -41,6 +41,12 @@ func (Browser) Exec(context.Context, string, io.Reader, io.Writer, io.Writer, ..
 	return ErrBrowser
 }
 
+// NewImage leaves the VM's image to a machine.
+func (Browser) NewImage(context.Context, string) (bool, error) { return false, ErrBrowser }
+
+// Stage leaves the VM's image to a machine.
+func (Browser) Stage(context.Context, string) (bool, error) { return false, ErrBrowser }
+
 // Stop leaves the VM to a machine.
 func (Browser) Stop(context.Context, string) error { return ErrBrowser }
 

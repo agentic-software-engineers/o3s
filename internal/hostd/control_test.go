@@ -55,7 +55,14 @@ func aPlace(t *testing.T) hostd.Place {
 // the test ends or a shutdown arrives, and hands back a channel that closes once it stops.
 func controlled(t *testing.T, p hostd.Place, info hostd.Info) <-chan struct{} {
 	t.Helper()
-	return serveControl(t, p, info, true, nil, hostd.Controls{})
+	return obeying(t, p, info, hostd.Controls{})
+}
+
+// obeying stands in for a host process that obeys a shutdown: it serves the control socket with the info and the
+// controls given until the test ends or a shutdown arrives, and hands back a channel that closes once it stops.
+func obeying(t *testing.T, p hostd.Place, info hostd.Info, c hostd.Controls) <-chan struct{} {
+	t.Helper()
+	return serveControl(t, p, info, true, nil, c)
 }
 
 // serveControl stands in for a host process: it holds the place's home and serves the control socket with the info and
@@ -139,7 +146,7 @@ func TestControlPushesTheHomesFiles(t *testing.T) {
 	pushes := 0
 	results := []error{nil, fail}
 	pushing := aPlace(t)
-	serveControl(t, pushing, hostd.Info{Version: fixture.Version}, true, nil, hostd.Controls{Push: func(context.Context) error {
+	obeying(t, pushing, hostd.Info{Version: fixture.Version}, hostd.Controls{Push: func(context.Context) error {
 		err := results[pushes]
 		pushes++
 		return err

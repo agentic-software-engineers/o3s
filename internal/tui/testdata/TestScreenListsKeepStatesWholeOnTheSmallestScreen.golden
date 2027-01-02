@@ -1,6 +1,6 @@
 ──── discover
 
-
+r
 
 What do you want to change?   Installed    Discover    Stor…
 Every feature the stores offer. Mark the ones the cage
@@ -18,7 +18,7 @@ esc back
 
 ──── secret
 
-wed / Allow a host / new.example.net
+ host / new.example.net
 
 Which secret?
 ❯ 1. None
