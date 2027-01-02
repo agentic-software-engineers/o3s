@@ -20,7 +20,10 @@ const (
 // Widenings reads what each feature a cage was built with widens, in the order they were installed, from the metadata
 // the devcontainer CLI labels the cage with: one entry per feature with the fields of its devcontainer-feature.json,
 // after the image's entries and before the home's own devcontainer.json, which carry no id. An entry that widens
-// nothing stays out.
+// nothing stays out. The CLI writes the entries in this order and leaves out an empty one (devcontainers/cli v0.90.0,
+// src/spec-node/imageMetadata.ts, lines 301-305), so an image's last entry passes for the home's where the home's own
+// devcontainer.json sets nothing the label holds and no feature follows the image. Every devcontainer.json o3s writes
+// sets remoteUser, which the label holds.
 func Widenings(metadata string) ([]Widening, error) {
 	var entries []struct {
 		ID          string   `json:"id"`

@@ -13,14 +13,15 @@ cmp stdout want.txt
 # A cage that stays unread says so, as its features may widen it
 rm cage-metadata
 exec o3s access
-stdout '^unknown +the cage is yet to be built, or its engine gives no answer$'
+stdout '^unknown +unknown +the cage is yet to be built, or its engine gives no answer$'
 
 # A host written after the process started shows at once
 exec o3s firewall add $NEW_HOST
 exec o3s access
 stdout '^'${NEW_HOST@R}' +443 +run '
 
-# --json hands the access to a script, each secret by its name alone
+# --json hands the access to a script, each secret by its name alone and every section of the overview even where it
+# holds nothing
 exec o3s access --json
 stdout '"reach": \['
 stdout '"phase": "build"'
@@ -28,6 +29,9 @@ stdout '"host": "api.example.com"'
 stdout '"secrets": \['
 stdout '"signIns": \['
 stdout '"name": "EXAMPLE_SIGNIN"'
+stdout '"keys": \[\]'
+stdout '"blocked": \[\]'
+stdout '"fromMachine": \[\]'
 ! stdout '"host": "example.com"'
 stdout '"widen": null'
 
@@ -60,8 +64,8 @@ SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
 
 SECRET         HOST  SCOPES                   SINCE    MORE
-EXAMPLE_TOKEN  none  unknown until first use  not yet  none
+EXAMPLE_TOKEN  none  unknown until first use  not yet  unknown
 
-FEATURE                               WIDENS
-registry.example.com/features/tool:1  privileged ! full privileges
-devcontainer.json                     cap SYS_PTRACE
+FEATURE                               PRIVILEGES       WIDENS
+registry.example.com/features/tool:1  full privileges  none
+devcontainer.json                     usual            cap SYS_PTRACE

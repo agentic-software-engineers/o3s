@@ -6,6 +6,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -63,16 +64,20 @@ const untilFirstUse = "unknown until first use"
 // when, or that they stay unknown until its first use or out of reach with the page that lists them, and the scopes
 // it holds beyond what the features declare.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
-	more := Cell{Value: words.Or(strings.Join(s.More, ", "), none)}
-	// Name the page of a token whose rights stay out of the host's reach
+	// Name the rights of a token out of the host's reach unknown, with the page that lists them where it has one
 	if s.Kind == access.FineGrained {
-		return []Cell{{Value: none}, {Value: unknown + ", see " + s.Link}, {Value: "not yet"}, more}
+		rights := unknown
+		// Name the page the forge lists the rights on
+		if s.Link != "" {
+			rights += ", see " + s.Link
+		}
+		return []Cell{{Value: none}, {Value: rights}, {Value: "not yet"}, {Value: unknown}}
 	}
 	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, more}
+		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {Value: unknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, more}
+	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: words.Or(strings.Join(s.More, ", "), none)}}
 }
 
 // KeyAccessHeader labels a row of a key the cage's SSH agent signs with.
@@ -98,27 +103,30 @@ func KeyAccessRow(k access.Key, now time.Time) []Cell {
 var BlockedAccessHeader = []string{"BLOCKED", "ATTEMPTS", "LAST SEEN"}
 
 // ForwardHeader labels a row of what this machine hands the cage.
-var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA"}
+var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA", "ISSUE"}
 
-// ForwardRow is how a thing this machine hands the cage shows in a row: how, and the way it comes in.
+// ForwardRow is how a thing this machine hands the cage shows in a row: how, the way it comes in, and the issue that
+// tracks it.
 func ForwardRow(f access.Forward) []Cell {
-	return []Cell{{Value: f.Mode}, {Value: f.Via}}
+	return []Cell{{Value: f.Mode}, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
 }
 
 // WideningHeader labels a row of a feature that lifts limits of the cage.
-var WideningHeader = []string{"FEATURE", "WIDENS"}
+var WideningHeader = []string{"FEATURE", "PRIVILEGES", "WIDENS"}
 
 // WideningUnread is the row that stands for the features of a cage that stays unread, which may lift limits.
-var WideningUnread = []string{unknown, "the cage is yet to be built, or its engine gives no answer"}
+var WideningUnread = []string{unknown, unknown, "the cage is yet to be built, or its engine gives no answer"}
 
-// WideningRow is how a feature that lifts limits of the cage shows in a row: every limit it lifts, the full privileges
-// marked and first, then the capabilities it adds, the security options it sets and the mounts it takes.
+// WideningRow is how a feature that lifts limits of the cage shows in a row: the privileges it runs the cage
+// with, then every further limit it lifts: the capabilities it adds, the security options it sets and the mounts it
+// takes.
 func WideningRow(w access.Widening) []Cell {
-	var parts []string
-	// Mark full privileges first
+	privileges := Cell{Value: "usual"}
+	// Mark full privileges
 	if w.Privileged {
-		parts = append(parts, "privileged ! full privileges")
+		privileges = Cell{State: status.Privileged}
 	}
+	var parts []string
 	// Name every capability the feature adds
 	for _, c := range w.CapAdd {
 		parts = append(parts, "cap "+c)
@@ -128,7 +136,7 @@ func WideningRow(w access.Widening) []Cell {
 	for _, m := range w.Mounts {
 		parts = append(parts, "mount "+mountWords(m))
 	}
-	return []Cell{{Value: strings.Join(parts, ", ")}}
+	return []Cell{privileges, {Value: words.Or(strings.Join(parts, ", "), none)}}
 }
 
 // mountWords names a mount in docker's --mount form by what it brings and where: a folder by its path, and a volume or
