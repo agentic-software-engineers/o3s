@@ -238,7 +238,7 @@ func (from *restore) apply(cmd *cobra.Command, r homes.Record) error {
 		return err
 	}
 	// Hand back the secrets' rights that fail to land
-	if err := from.home.PutRights(hostd.Locate(r.Name, r.Path).Rights(), kept); err != nil {
+	if err := from.secrets.PutRights(hostd.Locate(r.Name, r.Path).Rights(), kept); err != nil {
 		return err
 	}
 	// Hand back a secrets file that fails to save

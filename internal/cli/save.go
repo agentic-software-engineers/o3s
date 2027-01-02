@@ -51,7 +51,7 @@ func newSave() *cobra.Command {
 				return err
 			}
 			// Hand back a record of the secrets' rights that fails to read
-			if err := h.TakeRights(hostd.Locate(r.Name, r.Path).Rights(), sec); err != nil {
+			if err := sec.TakeRights(hostd.Locate(r.Name, r.Path).Rights()); err != nil {
 				return err
 			}
 			key, err := saveKey(cmd, r, sec, renew)

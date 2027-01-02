@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/atomicfile"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
 )
@@ -28,10 +30,12 @@ const SecretsFile = "secrets.sops.json" //nolint:gosec // the name of a file, no
 // save reads it there alone, so whoever writes to the folder leaves the next save's recipient as it is.
 const recipientFile = "save.recipient"
 
-// Secrets is what the home keeps secret: the values of the secrets it names, and the age keys its jobs decrypt with.
+// Secrets is what the home keeps secret: the values of the secrets it names, the age keys its jobs decrypt with, and
+// what each of those secrets may do as the host read it, which travels with its value alone.
 type Secrets struct {
-	Keys    map[string]string `json:"keys"`
-	Secrets map[string]string `json:"secrets"`
+	Keys    map[string]string        `json:"keys"`
+	Secrets map[string]string        `json:"secrets"`
+	Rights  map[string]rights.Rights `json:"rights,omitempty"`
 }
 
 // Missing names what the home's settings name and this machine lacks: secrets without a value, and age keys.
@@ -91,6 +95,34 @@ func named(c config.Config) []string {
 	}
 	slices.Sort(names)
 	return slices.Compact(names)
+}
+
+// TakeRights keeps the rights the record at the path holds for every secret whose value the save carries, leaving the
+// rest to this machine.
+func (s *Secrets) TakeRights(path string) error {
+	held, err := rights.Load(path)
+	// Hand back a record that fails to read
+	if err != nil {
+		return err
+	}
+	maps.DeleteFunc(held, func(name string, _ rights.Rights) bool { _, travels := s.Secrets[name]; return !travels })
+	// Keep the rights where any secret's value travels with them
+	if len(held) > 0 {
+		s.Rights = held
+	}
+	return nil
+}
+
+// PutRights writes the saved rights into the record at the path, leaving out each secret this machine kept its own
+// value of, whose rights the saved read never saw.
+func (s Secrets) PutRights(path string, kept []string) error {
+	put := maps.Clone(s.Rights)
+	maps.DeleteFunc(put, func(name string, _ rights.Rights) bool { return slices.Contains(kept, name) })
+	// Leave the record as it stands where nothing of it travels
+	if len(put) == 0 {
+		return nil
+	}
+	return rights.Write(path, put)
 }
 
 // Empty reports whether the home keeps nothing secret.

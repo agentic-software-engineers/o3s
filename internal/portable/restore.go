@@ -22,6 +22,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/project"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
 )
@@ -181,6 +182,7 @@ func (h Home) Open(ctx context.Context, t sops.Tool, dir, identity string) (Secr
 	}
 	names := named(c)
 	maps.DeleteFunc(s.Secrets, func(name, _ string) bool { return !slices.Contains(names, name) })
+	maps.DeleteFunc(s.Rights, func(name string, _ rights.Rights) bool { _, travels := s.Secrets[name]; return !travels })
 	maps.DeleteFunc(s.Keys, func(name, _ string) bool {
 		return !slices.ContainsFunc(c.Keys, func(k config.Key) bool { return k.Kind == config.KeyAge && k.Name == name })
 	})
