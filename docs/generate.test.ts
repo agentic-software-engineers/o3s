@@ -140,3 +140,17 @@ test("the generated pages sit in the Guide folder that lists them", () => {
     assert.ok(existsSync(file), `${file} is missing`)
   }
 })
+
+// Every CI job the support page names is a job of the workflow it names, so the page changes with the checks.
+test("the support page names only jobs its workflows hold", () => {
+  const page = readFileSync("docs/content/(guide)/support.mdx", "utf8")
+  const named = [...page.matchAll(/`(?<file>[\w-]+\.yaml): (?<job>[\w-]+)`/g)].map((m) => m.groups!)
+
+  assert.ok(named.length > 0, "the support page names no job")
+  // Require every job in the workflow's list of jobs
+  for (const { file, job } of named) {
+    const workflow = readFileSync(join(".github/workflows", file), "utf8")
+    const jobs = workflow.slice(workflow.indexOf("\njobs:\n"))
+    assert.match(jobs, new RegExp(`\\n  ${job}:\\n`), `${file} holds no job ${job}`)
+  }
+})
