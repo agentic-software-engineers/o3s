@@ -6,12 +6,12 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"slices"
 	"strconv"
 	"sync"
-	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/refusal"
@@ -40,36 +40,123 @@ type Tunnel struct {
 	conn     net.Conn
 }
 
-// openingWait is how long a tunnel waits for the cage's first bytes, which a client of a protocol that speaks first,
-// as TLS does, sends at once. A cage still silent by then waits on a host that speaks first.
-const openingWait = time.Second
+// CarryAllButTLS reaches the host at once, under the tunnel's rule, and waits with no deadline for whichever side
+// speaks first. A cage that opens with a TLS record has the connection to the host closed, and the tunnel reports true
+// for the proxy to end that TLS itself. A cage that opens with anything else, or a host that speaks first, has the
+// tunnel carried untouched until both sides finish. A cage that leaves before it sends a byte ends the tunnel.
+func (t *Tunnel) CarryAllButTLS(ctx context.Context) (bool, error) {
+	reach, cancel := context.WithCancel(ctx)
+	defer cancel()
+	dialed := make(chan struct{})
+	var up net.Conn
+	var dialErr error
+	go func() {
+		defer close(dialed)
+		up, _, dialErr = t.p.open(reach, "tcp", t.to.host, strconv.Itoa(t.to.port), t.to.rule)
+	}()
+	stop := context.AfterFunc(ctx, func() { _ = t.conn.Close() })
+	defer stop()
+	cageSpoke := make(chan struct{})
+	var first []byte
+	go func() {
+		defer close(cageSpoke)
+		first = t.firstBytes()
+	}()
+	var hostSpoke chan struct{}
+	var host *bufio.Reader
+	// Wait until a side speaks, or the cage leaves
+	for {
+		select {
+		case <-dialed:
+			dialed = nil
+			// Go on waiting on the cage alone where the host stays out of reach
+			if dialErr != nil {
+				continue
+			}
+			hostSpoke = make(chan struct{})
+			host = bufio.NewReader(up)
+			go func() {
+				defer close(hostSpoke)
+				_, _ = host.Peek(1)
+			}()
+		case <-cageSpoke:
+			// Let go of the host where the cage opens with TLS or leaves silent
+			if len(first) == 0 || opensWithTLS(first) {
+				cancel()
+				t.letGo(dialed, &up)
+				return len(first) > 0, nil
+			}
+			// Wait for the host where the cage speaks first
+			if dialed != nil {
+				<-dialed
+			}
+			// Hand back a host out of reach
+			if dialErr != nil {
+				return false, dialErr
+			}
+			// Read the host through its reader once that reader's look is done, as the look may hold its first bytes
+			if host == nil {
+				host = bufio.NewReader(up)
+				hostSpoke = make(chan struct{})
+				close(hostSpoke)
+			}
+			return false, t.carry(ctx, up, host, cageSpoke, hostSpoke)
+		case <-hostSpoke:
+			return false, t.carry(ctx, up, host, cageSpoke, hostSpoke)
+		}
+	}
+}
 
-// OpensWithTLS reports whether the cage opens the tunnel with a TLS record, within openingWait. The bytes it looks at
-// stay for whoever serves the tunnel.
-func (t *Tunnel) OpensWithTLS() bool {
-	_ = t.own.SetReadDeadline(time.Now().Add(openingWait))
-	b, _ := t.opening.Peek(3)
-	_ = t.own.SetReadDeadline(time.Time{})
+// firstBytes hands back the cage's first byte, or the first three where the first opens a TLS record, once they arrive,
+// and none where the cage leaves first. The bytes stay for whoever serves the tunnel.
+func (t *Tunnel) firstBytes() []byte {
+	b, _ := t.opening.Peek(1)
+	// Look further where the byte opens a TLS record
+	if len(b) == 1 && b[0] == tlsHandshake {
+		b, _ = t.opening.Peek(3)
+	}
+	return b
+}
+
+// opensWithTLS reports whether the bytes open a TLS record that carries a handshake.
+func opensWithTLS(b []byte) bool {
 	return len(b) == 3 && b[0] == tlsHandshake && b[1] == 3 && b[2] <= 3
 }
 
 // tlsHandshake is the content type of a TLS record that carries a handshake, the record a TLS client opens with.
 const tlsHandshake = 0x16
 
-// Carry carries the tunnel untouched to the host, over the first of its outward addresses that answers, until both
-// sides finish.
-func (t *Tunnel) Carry(ctx context.Context) error {
-	up, _, err := t.p.open(ctx, "tcp", t.to.host, strconv.Itoa(t.to.port), t.to.rule)
-	// Hand back a host out of reach
-	if err != nil {
-		return err
+// letGo closes the connection to the host, now where it is open and once it opens where the dial still runs.
+func (t *Tunnel) letGo(dialed <-chan struct{}, up *net.Conn) {
+	// Close the open connection at once
+	if dialed == nil {
+		if *up != nil {
+			_ = (*up).Close()
+		}
+		return
 	}
+	go func() {
+		<-dialed
+		// Close the connection the late dial opens
+		if *up != nil {
+			_ = (*up).Close()
+		}
+	}()
+}
+
+// carry carries the tunnel untouched to the host until both sides finish, reading each side once the look at its first
+// bytes is done, and the host through the reader that holds them.
+func (t *Tunnel) carry(ctx context.Context, up net.Conn, host io.Reader, cageSpoke, hostSpoke <-chan struct{}) error {
 	defer up.Close()
 	stop := context.AfterFunc(ctx, func() { _ = t.conn.Close(); _ = up.Close() })
 	defer stop()
 	var wg sync.WaitGroup
-	wg.Go(func() { carry(up, t.conn) })
-	carry(t.conn, up)
+	wg.Go(func() {
+		<-cageSpoke
+		carry(up, t.conn)
+	})
+	<-hostSpoke
+	carry(t.conn, host)
 	wg.Wait()
 	return nil
 }

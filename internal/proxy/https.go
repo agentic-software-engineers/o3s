@@ -30,8 +30,8 @@ func (httpsHandler) Refuse(c net.Conn, e *refusal.Error) {
 // down.
 func (httpsHandler) Serve(ctx context.Context, t *Tunnel) error {
 	// Carry a tunnel the cage opens with anything but TLS untouched, as the secret rides in HTTPS alone
-	if !t.OpensWithTLS() {
-		return t.Carry(ctx)
+	if intercept, err := t.CarryAllButTLS(ctx); !intercept {
+		return err
 	}
 	// Stop when the cage's TLS fails to end at the proxy
 	if err := t.StartTLS(ctx, "h2", "http/1.1"); err != nil {
