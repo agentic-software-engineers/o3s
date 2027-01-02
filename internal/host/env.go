@@ -3,6 +3,8 @@ package host
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -47,7 +49,7 @@ type Cage struct {
 const header = "# Generated on every start. Put your own variables in devcontainer.json.\n\n"
 
 // Env writes the values compose reads at create time into a home's folder, on the machine its stack runs on: the stack's
-// name and the cage's runtime, confinement and limits among them. It hands back the digest of the stack a cage made now
+// name, the cage's runtime, confinement and limits, and the sum of the proxy's cert among them. It hands back the digest of the stack a cage made now
 // comes from, which it writes beside them. Every limit is written as a number, since compose turns an empty one away,
 // and a zero leaves it unset.
 func Env(r homes.Record, cage Cage) (string, error) {
@@ -59,9 +61,22 @@ func Env(r homes.Record, cage Cage) (string, error) {
 	fmt.Fprintf(&buf, "O3S_APPARMOR_PROFILE=%s\n", cage.AppArmorProfile)
 	fmt.Fprintf(&buf, "O3S_NO_NEW_PRIVILEGES=%t\n", cage.NoNewPrivileges)
 	fmt.Fprintf(&buf, "O3S_CPUS=%d\nO3S_MEMORY=%d\nO3S_PIDS=%d\n", cage.Limits.CPUs, cage.Limits.Memory, cage.Limits.Pids)
+	fmt.Fprintf(&buf, "O3S_PROXY_CA_SUM=%s\n", certSum(proxyCert(r)))
 	digest := home.Digest(cage.Sums, buf.Bytes())
 	fmt.Fprintf(&buf, "%s=%s\n", home.DigestVariable, digest)
 	return digest, atomicfile.Write(envFile(r.Path), buf.Bytes(), 0o644)
+}
+
+// certSum is the sum of the proxy's cert in the folder, which the build of the cage's image trusts, so a cage made with
+// another CA comes from another stack, and none where the folder holds no cert yet.
+func certSum(dir string) string {
+	data, err := os.ReadFile(CertFile(dir))
+	// Name no cert where the folder holds none yet
+	if err != nil {
+		return "none"
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // proxyCert is the folder that holds the proxy's cert alone, which the build of the cage's image takes it from: the one

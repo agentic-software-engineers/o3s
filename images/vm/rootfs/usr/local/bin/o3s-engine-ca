@@ -1,0 +1,41 @@
+#!/bin/sh
+#
+# NAME
+#        o3s-engine-ca — note the proxy's CA the engine starts with, and tell whether it changed since
+#
+# SYNOPSIS
+#        o3s-engine-ca record
+#        o3s-engine-ca stale
+#
+# DESCRIPTION
+#        The engine reads the system's trust store once, as it starts. record writes the sum of the
+#        proxy's CA the system trusts into the engine's note, none before the home's files bring a
+#        CA. docker.service runs it before the engine starts. stale succeeds where the CA the system
+#        trusts differs from the one the note names, and fails where they match or no engine noted
+#        one, as an engine yet to start takes the CA as it starts.
+#
+# SEE ALSO
+#        rootfs/etc/systemd/system/docker.service.d/override.conf, rootfs/etc/systemd/system/o3s-trust.service
+
+set -eu
+
+ca="${O3S_ENGINE_CA:-/usr/local/share/ca-certificates/o3s-proxy-ca.crt}"
+note="${O3S_ENGINE_NOTE:-/run/o3s-engine/ca.sum}"
+
+# Print the sum of the CA the system trusts, none where it trusts none yet
+sum() {
+	if [ -f "${ca}" ]; then
+		sha256sum < "${ca}" | cut -d ' ' -f 1
+	else
+		echo none
+	fi
+}
+
+case "${1:-}" in
+record) sum > "${note}" ;;
+stale) [ -f "${note}" ] && [ "$(sum)" != "$(cat "${note}")" ] ;;
+*)
+	echo "usage: o3s-engine-ca record|stale" >&2
+	exit 2
+	;;
+esac
