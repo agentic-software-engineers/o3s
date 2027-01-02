@@ -126,6 +126,11 @@ func (VZ) Waiting(_ context.Context, name string) (Waiting, error) {
 	return waiting(name, diskFile)
 }
 
+// CheckUrgent asks the registry what urgent fix the VM's staged image brings, and records it.
+func (VZ) CheckUrgent(ctx context.Context, name string) (Waiting, error) {
+	return checkUrgent(ctx, name, diskFile)
+}
+
 // Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at its
 // next start, and reports whether a new image waits.
 func (VZ) Stage(ctx context.Context, name string) (bool, error) {

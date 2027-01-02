@@ -47,6 +47,9 @@ func (Browser) NewImage(context.Context, string) (bool, error) { return false, E
 // Waiting leaves the VM's image to a machine.
 func (Browser) Waiting(context.Context, string) (Waiting, error) { return Waiting{}, ErrBrowser }
 
+// CheckUrgent leaves the VM's image to a machine.
+func (Browser) CheckUrgent(context.Context, string) (Waiting, error) { return Waiting{}, ErrBrowser }
+
 // Stage leaves the VM's image to a machine.
 func (Browser) Stage(context.Context, string) (bool, error) { return false, ErrBrowser }
 

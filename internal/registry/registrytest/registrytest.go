@@ -108,3 +108,22 @@ func (r *Registry) PushVMImage(repo, tag, version, revision, file string, body [
 	}
 	return remote.Write(ref, mutate.Annotations(img, annotations).(v1.Image))
 }
+
+// PushVMUrgency publishes a release's urgent mark for its VM image under a tag, the mark's body as given.
+func (r *Registry) PushVMUrgency(repo, tag, body string) error {
+	layer := mutate.Addendum{
+		Layer:       static.NewLayer([]byte(body), "application/json"),
+		Annotations: map[string]string{"org.opencontainers.image.title": "urgent.json"},
+	}
+	img, err := mutate.Append(mutate.MediaType(empty.Image, types.OCIManifestSchema1), layer)
+	// Hand back an artifact that fails to build
+	if err != nil {
+		return err
+	}
+	ref, err := name.ParseReference(fmt.Sprintf("%s/%s:%s", r.Host, repo, tag))
+	// Hand back a tag that fails to parse
+	if err != nil {
+		return err
+	}
+	return remote.Write(ref, img)
+}

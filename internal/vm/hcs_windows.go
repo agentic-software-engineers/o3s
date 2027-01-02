@@ -175,6 +175,11 @@ func (HCS) Waiting(_ context.Context, name string) (Waiting, error) {
 	return waiting(name, rootDisk)
 }
 
+// CheckUrgent asks the registry what urgent fix the VM's staged image brings, and records it.
+func (HCS) CheckUrgent(ctx context.Context, name string) (Waiting, error) {
+	return checkUrgent(ctx, name, rootDisk)
+}
+
 // Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
 // which the VM takes at its next start, and reports whether a new image waits.
 func (h HCS) Stage(ctx context.Context, name string) (bool, error) {

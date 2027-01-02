@@ -36,6 +36,9 @@ func (filesAlone) NewImage(context.Context, string) (bool, error) { return false
 func (filesAlone) Waiting(context.Context, string) (vm.Waiting, error) {
 	return vm.Waiting{}, vm.ErrOnMachine
 }
+func (filesAlone) CheckUrgent(context.Context, string) (vm.Waiting, error) {
+	return vm.Waiting{}, vm.ErrOnMachine
+}
 func (filesAlone) Stop(context.Context, string) error             { return vm.ErrOnMachine }
 func (filesAlone) Delete(context.Context, string) error           { return vm.ErrOnMachine }
 func (filesAlone) Status(context.Context, string) (string, error) { return vm.StatusAbsent, nil }

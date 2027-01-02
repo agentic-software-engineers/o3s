@@ -166,6 +166,11 @@ func (s scriptVM) Waiting(_ context.Context, name string) (vm.Waiting, error) {
 	return vm.Waiting{Since: info.ModTime(), Urgent: strings.TrimSpace(string(fix))}, err
 }
 
+// CheckUrgent finds the fix the VM's record names already.
+func (s scriptVM) CheckUrgent(ctx context.Context, name string) (vm.Waiting, error) {
+	return s.Waiting(ctx, name)
+}
+
 // Stop records a stopped VM.
 func (s scriptVM) Stop(_ context.Context, name string) error {
 	return errors.Join(s.log("stop", name), s.set(name, "Stopped"))

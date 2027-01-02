@@ -83,7 +83,12 @@ func waiting(name, file string) (Waiting, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return Waiting{}, fmt.Errorf("%w: %s", ErrAbsent, name)
 	}
-	return Waiting{Since: m.StagedAt, Urgent: m.Urgent}, err
+	return m.waiting(), err
+}
+
+// waiting is what the record says of the root disk the VM takes at its next start.
+func (m Machine) waiting() Waiting {
+	return Waiting{Since: m.StagedAt, Urgent: m.Urgent}
 }
 
 // unstage forgets the staged image with everything the record says of it.

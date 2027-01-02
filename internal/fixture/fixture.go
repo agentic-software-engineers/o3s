@@ -895,6 +895,7 @@ func Env() map[string]string {
 		"NEWER_IMAGE_SUM":            NewerImageSum,
 		"LATEST_IMAGE_SUM":           LatestImageSum,
 		"PACKED_IMAGE":               PackedImage,
+		"REASON":                     Reason,
 		"MAJOR":                      Major,
 		"TOGGLE":                     Toggle,
 		"CHOICE":                     Choice,

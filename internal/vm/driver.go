@@ -17,6 +17,9 @@ var ErrOnMachine = errors.New("its VM runs with the o3s CLI on a machine")
 // ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
 var ErrRolledBack = errors.New("the VM's new image failed to come up, so the VM runs its earlier image again")
 
+// ErrUnattested marks an urgent mark its signer never attested, which marks nothing urgent.
+var ErrUnattested = errors.New("its urgent mark fails to verify")
+
 // ErrRejected marks an image that failed to come up on a VM before, which the VM takes no more.
 var ErrRejected = errors.New("the release's image failed to come up on the VM before, so the VM keeps its image")
 
@@ -49,6 +52,10 @@ type Driver interface {
 	Stage(ctx context.Context, name string) (bool, error)
 	// Waiting reads what the VM's record says of the image it takes at its next start, without asking the registry.
 	Waiting(ctx context.Context, name string) (Waiting, error)
+	// CheckUrgent asks the registry what urgent fix of the running release's current image the staged one brings, records
+	// the answer for Waiting and hands it back. A failure hands back what the record says beside it, and the fix of an
+	// image that failed to come up on the VM before comes with ErrRejected.
+	CheckUrgent(ctx context.Context, name string) (Waiting, error)
 	// Exec runs a command in the VM with the given streams, and hands back the command's failure.
 	Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error
 	// Stop asks the VM to power off, waits for it, and ends it where it keeps running.
@@ -69,7 +76,7 @@ func Check(d Driver) error {
 type Waiting struct {
 	// Since is when the image was staged, the zero time where none waits.
 	Since time.Time
-	// Urgent is what an urgent fix the image brings mends, as the last update found it, and empty where it found none.
+	// Urgent is what an urgent fix the image brings mends, as the last check found it, and empty where it found none.
 	Urgent string
 }
 
@@ -89,7 +96,7 @@ type Machine struct {
 	Staged Base `json:",omitzero"`
 	// StagedAt is when the staged root disk was made, the zero time where none waits.
 	StagedAt time.Time `json:",omitzero"`
-	// Urgent is what an urgent fix the staged image brings mends, as the last update found it, and empty where it found
+	// Urgent is what an urgent fix the staged image brings mends, as the last check found it, and empty where it found
 	// none.
 	Urgent string `json:",omitzero"`
 	// Fallback is the base image of the root disk a trial of a new image keeps to fall back on.
