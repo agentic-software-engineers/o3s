@@ -2,7 +2,8 @@
 
 r
 
-What do you want to change?   Installed    Discover    Stor…
+What do you want to change?   Installed    Discover
+                              Stores
 Every feature the stores offer. Mark the ones the cage
 installs.
 
@@ -10,7 +11,6 @@ installs.
 ❯ [ ] other     registry.with-a-rather-long-n…
         Another tool
   [x] tool      registry.with-a-rather-long-n…   ✓ installed
-
 
 
 ↑/↓ move · ←/→ switch · space toggle · enter select

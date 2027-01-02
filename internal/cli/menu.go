@@ -28,6 +28,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/menu"
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/release"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 	"github.com/agentic-software-engineers/o3s/internal/update"
@@ -55,10 +56,11 @@ func openMenu(ctx context.Context, resume, path []string) error {
 	if err != nil {
 		return err
 	}
-	cats := newCatalogs(ctx)
+	cats, rel := newCatalogs(ctx), newReleases(ctx, newerCLI)
 	defer cats.end()
+	defer rel.end()
 	reopen, err := tui.Run(ctx, tui.Config{
-		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats, rel) },
 		Start:   menu.Open(path...),
 		Resume:  menu.Open(resume...),
 		Pick:    func(name string) { homeName = name },
@@ -97,13 +99,14 @@ type Page struct {
 // Menu shows the menu on the page's program, running each dialog's commands inside this process, until the user
 // leaves.
 func Menu(ctx context.Context, p Page) error {
-	cats := newCatalogs(ctx)
+	cats, rel := newCatalogs(ctx), newReleases(ctx, newerCLI)
 	defer cats.end()
+	defer rel.end()
 	var resume menu.Answers
 	// Follow the map's path to the screen the page names
 	if p.At != "" {
 		var err error
-		resume, err = screenAt(menuHome(ctx, cats), p.At)
+		resume, err = screenAt(menuHome(ctx, cats, rel), p.At)
 		// Hand back a screen the path fails to reach
 		if err != nil {
 			return err
@@ -121,7 +124,7 @@ func Menu(ctx context.Context, p Page) error {
 		return reason, err
 	}
 	_, err := tui.Run(ctx, tui.Config{
-		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats) },
+		Home:    func(ctx context.Context) menu.Home { return menuHome(ctx, cats, rel) },
 		Resume:  resume,
 		Reread:  p.Reread,
 		Runner:  runner,
@@ -159,6 +162,8 @@ type menuLookup struct {
 	r   *registry.Resolver
 	// cats reads the stores' catalogs in the background for the run.
 	cats *catalogs
+	// rel checks for a newer cli in the background for the run, and none where it is nil.
+	rel *releases
 }
 
 // Catalog lists the features a store offers, with how it names them and what they do.
@@ -171,12 +176,31 @@ func (l menuLookup) Peek(store string) ([]menu.Offer, bool, error) {
 	return l.cats.peek(store)
 }
 
+// Release names the cli's newer version where the run's check for it is over, and reports whether it is.
+func (l menuLookup) Release() (menu.Update, bool) {
+	// Name no newer version where the run checks for none
+	if l.rel == nil {
+		return menu.Update{}, true
+	}
+	return l.rel.peek()
+}
+
+// newerCLI is the update to the newer release of the binary's channel, and an empty one for a current binary.
+func newerCLI(ctx context.Context) menu.Update {
+	target, current, ok := newerRelease(ctx)
+	// Name no update for a current binary
+	if !ok {
+		return menu.Update{}
+	}
+	return menu.Update{Target: menu.CLI, Name: menu.CLI, Change: current + " -> " + target}
+}
+
 // Updates lists every part with a newer version, as update would bring it: the cli, the image and each feature.
 func (l menuLookup) Updates() ([]menu.Update, error) {
 	var out []menu.Update
 	// Name the newer release of the binary's channel
-	if target, current, ok := newerRelease(l.ctx); ok {
-		out = append(out, menu.Update{Target: menu.CLI, Name: menu.CLI, Change: current + " -> " + target})
+	if u := newerCLI(l.ctx); u.Change != "" {
+		out = append(out, u)
 	}
 	r, err := currentHome()
 	// Hand back a working folder that stays unknown
@@ -286,12 +310,12 @@ func (l menuLookup) Remove(pkg string) (menu.Preview, error) {
 // MenuHome reads what the menu offers from the home in the working folder, the way the menu reads it, for the tests
 // that walk the menu of a real home.
 func MenuHome(ctx context.Context) menu.Home {
-	return menuHome(ctx, newCatalogs(ctx))
+	return menuHome(ctx, newCatalogs(ctx), nil)
 }
 
 // menuHome reads what the menu offers from the home a command works on, and as much as there is before one stands.
-func menuHome(ctx context.Context, cats *catalogs) menu.Home {
-	lookup := menuLookup{ctx: ctx, r: &registry.Resolver{}, cats: cats}
+func menuHome(ctx context.Context, cats *catalogs, rel *releases) menu.Home {
+	lookup := menuLookup{ctx: ctx, r: &registry.Resolver{}, cats: cats, rel: rel}
 	now := time.Now()
 	r, err := currentHome()
 	// Offer a new home where none stands, made by this system's own driver, and the homes to pick from among several
@@ -309,6 +333,7 @@ func menuHome(ctx context.Context, cats *catalogs) menu.Home {
 	// Take the home's hosts, sign-ins and stores where it holds settings
 	if err == nil {
 		h.Exists, h.Hosts, h.Jobs, h.Keys, h.SignIns = true, c.Hosts, c.Jobs, homeKeys(ctx, c), signIns(c, r.Name, now)
+		h.Size = homeSize(r, c, h.OnMachine)
 		// Offer every store by its id
 		for _, s := range c.Stores {
 			h.Stores = append(h.Stores, s.ID)
@@ -404,6 +429,50 @@ func vmFacts(ctx context.Context, r homes.Record) (vmstate.State, []menu.Fact) {
 		}
 	}
 	return state, []menu.Fact{{Label: "VM", State: state.Word()}}
+}
+
+// homeSize names the processors and memory the cage runs within: in a VM home each part the home sets for the cage or
+// else the VM's at the size it settles to on this machine, and elsewhere the cage's own. It stays empty for a home a
+// machine home runs and for settings that fail to read.
+func homeSize(r homes.Record, c config.Config, onMachine bool) string {
+	cage, err := c.CageSettings()
+	// Leave out a size a machine home settles, or one in another shape
+	if onMachine || err != nil {
+		return ""
+	}
+	// Name the cage's own size outside a VM
+	if !r.Driven() {
+		return sizeWords(cage.CPUs, cage.Memory)
+	}
+	set, err := c.VMSettings()
+	// Leave out a VM size in another shape
+	if err != nil {
+		return ""
+	}
+	machine, err := size.VM(size.Host(), set)
+	// Leave out a VM size beyond this machine
+	if err != nil {
+		return ""
+	}
+	return sizeWords(cmp.Or(cage.CPUs, machine.CPUs), cmp.Or(cage.Memory, machine.Memory))
+}
+
+// sizeWords names processors and memory, each part left at zero shared with the machine.
+func sizeWords(cpus int, memory int64) string {
+	// Name a cage that shares the whole machine
+	if cpus == 0 && memory == 0 {
+		return "shared with this machine"
+	}
+	processors, held := "shared CPUs", "shared memory"
+	// Count the processors the home sets
+	if cpus > 0 {
+		processors = words.Count(cpus, "CPU", "CPUs")
+	}
+	// Name the memory the home sets
+	if memory > 0 {
+		held = size.FormatMemory(memory)
+	}
+	return processors + " · " + held
 }
 
 // installed lists the features the config installs from a store, in the order the cage installs them, each with its
