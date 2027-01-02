@@ -13,18 +13,16 @@ on:
       - main
     paths-ignore:
       - '**.md'
-  # run every long suite on a run started by hand, such as on a tag whose code no full run has tested
+  # run every check and every long suite, on main as the night workflow starts it, and by hand, such as on a tag whose
+  # code no full run has tested
   workflow_dispatch:
-  # run every check on main once a day, catching what changes outside the repository, such as images and registries
-  schedule:
-    - cron: '0 4 * * *'
 
 permissions:
   contents: read
 
 # stop a pull request's run once a newer push or its readiness for review supersedes it, since the newest run
 # reads the pull request's labels as they stand, let a push's run on main finish while the newest push alone waits for
-# it, and give each merge group, schedule and dispatch a group of its own per commit, and keep a re-run apart, so a
+# it, and give each merge group and dispatch a group of its own per commit, and keep a re-run apart, so a
 # re-run of an older run never stops the newest one, whose checks the pull request's required checks read
 concurrency:
   group: >-
@@ -247,7 +245,7 @@ jobs:
 
       # hold the release's queue entry while the latest full run on main is red, nightly or by hand, a run whose failed
       # jobs run again counting as red until they pass, so a newer green run is the way past
-      - name: Require a green nightly run
+      - name: Require a green full run
         if: ${{ steps.state.outputs.releasing == 'true' }}
         shell: bash
         env:
@@ -258,9 +256,8 @@ jobs:
             gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/test.yaml/runs?branch=main&event=$1&per_page=10" \
               --jq '.workflow_runs[] | select(.status == "completed" or .run_attempt > 1) | "\(.run_number) \(.conclusion) \(.html_url)"'
           }
-          nightly="$(runs schedule)"
-          started="$(runs workflow_dispatch)"
-          latest="$(printf '%s\n' "${nightly}" "${started}" | sort -rn | head -n 1)"
+          full="$(runs workflow_dispatch)"
+          latest="$(sort -rn <<< "${full}" | head -n 1)"
           read -r _ conclusion url <<< "${latest}"
           # keep the release out of main until the latest full run is green
           if [ "${conclusion}" != success ]; then
@@ -1100,8 +1097,8 @@ jobs:
           retention-days: 7
 
   flaky:
-    # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads
-    if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
+    # file each test that passed only on a later attempt as an issue, on main, whose green runs nobody reads
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     needs: [cli, hcs, process, unix, unix-macos, vm-image-check]
     permissions:
       actions: read
@@ -1150,9 +1147,9 @@ jobs:
           jobs: ${{ toJSON(needs) }}
 
   nightly:
-    # report a red nightly run as an issue and close it after a green one, a full run on main started by hand counting
-    # the same, once every other job is done
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    # report a red full run on main as an issue and close it after a green one, started for the night or by hand, once
+    # every other job is done
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     needs:
       - ready
       - architecture

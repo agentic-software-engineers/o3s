@@ -1,0 +1,87 @@
+name: Start nightly run
+on:
+  # have every check run on main once a day, catching what changes outside the repository, such as images and registries
+  schedule:
+    - cron: '0 4 * * *'
+  # start the night's run that came due during a release, once the release is done
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  start:
+    # start the check workflow on main where the day still lacks a full run of main's code, and leave the runners to a
+    # release in progress, so a night that starts nothing leaves no run that looks like a tested one
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # start the check workflow
+      contents: read
+    steps:
+      # name main's newest commit where the night's run is due
+      - id: due
+        name: Look for a release or a full run in progress
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          workflows="repos/${GITHUB_REPOSITORY}/actions/workflows"
+          today="$(date -u +%F)"
+          # end the night with its reason where no run is due
+          rest() {
+            echo "$1" | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          }
+          # leave the runners to a release in progress, whose last job looks again
+          release="$(gh api "${workflows}/publish.yaml/runs?per_page=20" \
+            --jq ".workflow_runs[] | select(.status != \"completed\" and .id != ${GITHUB_RUN_ID}) | .html_url")"
+          if [ -n "${release}" ]; then
+            rest "The night waits for the release in ${release%%$'\n'*}."
+          fi
+          # start a night after a release only where it came due today and no full run on main has started since the day began
+          if [ "${GITHUB_EVENT_NAME}" != schedule ]; then
+            nights="$(gh api "${workflows}/night.yaml/runs?event=schedule&created=%3E%3D${today}" --jq .total_count)"
+            if [ "${nights}" = 0 ]; then
+              rest "The night is still to come."
+            fi
+            full="$(gh api "${workflows}/test.yaml/runs?branch=main&event=workflow_dispatch&created=%3E%3D${today}" \
+              --jq '.workflow_runs[] | select(.conclusion != "cancelled") | .html_url')"
+            if [ -n "${full}" ]; then
+              rest "Main had its full run today in ${full%%$'\n'*}."
+            fi
+          fi
+          commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          # let a full run on the commit finish, which a second one would stop
+          going="$(gh api "${workflows}/test.yaml/runs?branch=main&event=workflow_dispatch&head_sha=${commit}" \
+            --jq '.workflow_runs[] | select(.status != "completed") | .html_url')"
+          if [ -n "${going}" ]; then
+            rest "A full run on main is in progress in ${going%%$'\n'*}."
+          fi
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+          echo "today=${today}" >> "${GITHUB_OUTPUT}"
+
+      # check out the action that finds a full run
+      - if: ${{ steps.due.outputs.commit != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      # look for a full run of today that is green on main's code
+      - id: full
+        if: ${{ steps.due.outputs.commit != '' }}
+        uses: $/.github/actions/full-run
+        with:
+          commit: ${{ steps.due.outputs.commit }}
+          since: ${{ steps.due.outputs.today }}
+
+      - name: Start the full run
+        if: ${{ steps.due.outputs.commit != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GREEN: ${{ steps.full.outputs.green }}
+        run: |
+          # leave main's code alone where a full run of today proved it
+          if [ -n "${GREEN}" ]; then
+            echo "Every suite is green on main's code today in ${GREEN}." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          gh workflow run test.yaml --repo "${GITHUB_REPOSITORY}" --ref main

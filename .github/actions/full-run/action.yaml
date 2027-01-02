@@ -1,0 +1,40 @@
+name: full-run
+description: >-
+  Find a green run of the check workflow that held every suite on a commit's code, on main, by hand or on the release's
+  pull request. Each commit's code is told by its tree, which a squash keeps.
+inputs:
+  commit:
+    description: The commit whose code the run tested.
+    required: true
+  since:
+    description: The first day, as in 2006-01-02, whose runs count, which a caller leaves out to count every run.
+    default: ''
+outputs:
+  green:
+    description: The address of the green run, empty where there is none.
+    value: ${{ steps.find.outputs.green }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      env:
+        BRANCH: release-please--branches--main
+        COMMIT: ${{ inputs.commit }}
+        GH_TOKEN: ${{ github.token }}
+        SINCE: ${{ inputs.since }}
+      run: |
+        api="repos/${GITHUB_REPOSITORY}"
+        tree="$(gh api "${api}/git/commits/${COMMIT}" --jq .tree.sha)"
+        # look at the green runs of each event that runs every suite
+        for event in "workflow_dispatch" "pull_request&branch=${BRANCH}"; do
+          runs="$(gh api "${api}/actions/workflows/test.yaml/runs?event=${event}&status=success&per_page=20${SINCE:+&created=%3E%3D${SINCE}}" \
+            --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | "\(.head_sha) \(.html_url)"')"
+          # compare the code of each run with the commit's
+          while read -r tested url; do
+            if [ -n "${tested}" ] && [ "$(gh api "${api}/git/commits/${tested}" --jq .tree.sha)" = "${tree}" ]; then
+              echo "green=${url}" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+          done <<< "${runs}"
+        done
