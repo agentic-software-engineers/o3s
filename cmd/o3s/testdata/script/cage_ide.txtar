@@ -1,10 +1,15 @@
 # The workspace opens in VS Code over the SSH entry o3s writes for the running cage, with the login key it handed the
-# cage and the host key the cage handed back pinned, which the user's config includes
+# cage and the host key the cage handed back pinned, which the user's config includes, and the cage keeps the
+# extensions every source of the merged configuration names, each once, without the one a source takes out
 exec o3s init --guest
 cd $WORK/o3s
 exec sh -c 'touch $WORK/cage-up'
+cp $WORK/merged.json $WORK/merged-configuration
 exec o3s cage ide
 stdout '^Opening .*/o3s in the cage$'
+grep '^exec -i -u root cage-id /usr/local/libexec/o3s/sshd-extensions\.sh --keep$' $WORK/docker.log
+cmp $WORK/extensions $WORK/want-extensions
+rm $WORK/merged-configuration
 grep '^--file-uri vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
 grep '^exec -i -u root cage-id /usr/local/libexec/o3s/sshd-pair\.sh$' $WORK/docker.log
 grep '^ssh-ed25519 ' $WORK/paired
@@ -90,3 +95,9 @@ stderr 'no home named nowhere, list them with o3s list'
 
 -- user.pub --
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGV4YW1wbGUtcHVibGljLWtleS1mb3ItYS10ZXN0LXZt dev@example.com
+
+-- merged.json --
+{"mergedConfiguration":{"customizations":{"vscode":[{"extensions":["ms-python.python","redhat.vscode-yaml"]},{"extensions":["MS-Python.python@2026.1.0","-redhat.vscode-yaml","golang.go"]}]}}}
+-- want-extensions --
+MS-Python.python@2026.1.0
+golang.go
