@@ -14,17 +14,17 @@ The installer and `o3s init` check what they need, and name anything your machin
 <Platform only="linux">
 - Linux on amd64 or arm64.
 - curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
-- KVM to run the home's VM, which our tests boot on amd64 and have yet to boot on arm64.
+- KVM to run the home's VM. The tests boot it on amd64, with arm64 yet to follow.
 - For a home without its VM, Docker Engine with Compose instead.
 </Platform>
 
 <Platform only="macos">
-- macOS on Intel or Apple silicon. Our tests boot the home's VM on Intel and have yet to boot it on Apple silicon.
+- macOS on Intel or Apple silicon. The tests boot the home's VM on Intel, with Apple silicon yet to follow.
 - curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
 </Platform>
 
 <Platform only="windows">
-- Windows Pro or higher, on amd64 or arm64. Our tests run o3s and boot the home's VM on amd64 and have yet to do so on arm64.
+- Windows Pro or higher, on amd64 or arm64. The tests run o3s and boot the home's VM on amd64, with arm64 yet to follow.
 - The Hyper-V platform to run the home's VM.
 - Your user in the Hyper-V Administrators group, so it runs the VM without an administrator's rights.
 </Platform>
