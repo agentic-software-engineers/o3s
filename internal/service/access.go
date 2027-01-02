@@ -88,14 +88,14 @@ func (s *Snapshot) injected(p config.Phase, h config.Host, now time.Time) []stri
 // named for it, by host, or the host's own read as the secret was stored. Each row names the rights beyond what the
 // features declare they need, and a secret neither read reached yet stands alone.
 func (s *Snapshot) secretRights(name string, seen []tokenscopes.Seen, read map[string]rights.Rights) []access.Secret {
-	need, endpoint := s.needed(name)
+	need, endpoint, declared := s.needed(name)
 	var out []access.Secret
 	var latest time.Time
 	// Take the scopes every host named for the secret, each a classic token's
 	for _, e := range seen {
 		// Take an entry of the secret
 		if e.Name == name {
-			out = append(out, access.Secret{Name: name, Kind: access.Classic, Host: e.Host, Scopes: e.Scopes(), Since: e.Since, More: rights.Beyond(e.Scopes(), need)})
+			out = append(out, access.Secret{Name: name, Kind: access.Classic, Host: e.Host, Scopes: e.Scopes(), Since: e.Since, More: rights.Beyond(e.Scopes(), need), Declared: declared})
 			// Keep the latest moment a host named scopes
 			if e.Since.After(latest) {
 				latest = e.Since
@@ -107,9 +107,9 @@ func (s *Snapshot) secretRights(name string, seen []tokenscopes.Seen, read map[s
 	if held && (len(out) == 0 || r.Read.After(latest)) {
 		// Name a token whose rights stay out of reach with the page that lists them
 		if r.Unknown {
-			return []access.Secret{{Name: name, Kind: string(r.Kind), Link: r.Link}}
+			return []access.Secret{{Name: name, Kind: string(r.Kind), Link: r.Link, Declared: declared}}
 		}
-		return []access.Secret{{Name: name, Kind: string(r.Kind), Host: endpoint, Scopes: r.Rights, Since: r.Read, More: rights.Beyond(r.Rights, need)}}
+		return []access.Secret{{Name: name, Kind: string(r.Kind), Host: endpoint, Scopes: r.Rights, Since: r.Read, More: rights.Beyond(r.Rights, need), Declared: declared}}
 	}
 	// List the secret alone where neither read reached it yet
 	if len(out) == 0 {
@@ -118,19 +118,19 @@ func (s *Snapshot) secretRights(name string, seen []tokenscopes.Seen, read map[s
 	return out
 }
 
-// needed names the rights the features declare a secret needs, and the host their read asks, empty where none declares
-// a read.
-func (s *Snapshot) needed(name string) ([]string, string) {
+// needed names the rights the features declare a secret needs and the host their read asks, and reports whether any
+// feature declares a need, the host empty where none declares a read.
+func (s *Snapshot) needed(name string) ([]string, string, bool) {
 	i := slices.IndexFunc(s.rights, func(r config.Rights) bool { return r.Name == name })
 	// Name no needs where no feature declares the secret's rights
 	if i < 0 {
-		return nil, ""
+		return nil, "", false
 	}
 	r := s.rights[i]
 	u, err := url.Parse(r.Read)
 	// Name no host for a read that fails to parse
 	if err != nil {
-		return r.Needed(), ""
+		return r.Needed(), "", true
 	}
-	return r.Needed(), u.Hostname()
+	return r.Needed(), u.Hostname(), true
 }

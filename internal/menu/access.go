@@ -76,7 +76,21 @@ func SecretAccessRow(s access.Secret, now time.Time) []Cell {
 	if s.Since.IsZero() {
 		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {Value: unknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: words.Or(strings.Join(s.More, ", "), none)}}
+	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: beyondNeed(s)}}
+}
+
+// noNeed stands for the rights beyond the need of a secret no installed feature declares a need of, which leaves
+// nothing to measure them against.
+const noNeed = "no need declared"
+
+// beyondNeed names the rights a secret holds beyond what the features declare they need: none where the declared need
+// covers them all, and that no need is declared where no feature declares one.
+func beyondNeed(s access.Secret) string {
+	// Name a secret without a declared need
+	if !s.Declared {
+		return noNeed
+	}
+	return words.Or(strings.Join(s.More, ", "), none)
 }
 
 // KeyAccessHeader labels a row of a key the cage's SSH agent signs with.

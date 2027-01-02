@@ -96,6 +96,8 @@ type Secret struct {
 	More []string `json:"more,omitempty"`
 	// Link is the page that lists the rights of a token whose rights stay out of the host's reach.
 	Link string `json:"link,omitempty"`
+	// Declared marks a secret an installed feature declares the rights it needs of, which More is measured against.
+	Declared bool `json:"declared,omitempty"`
 }
 
 // SignIn is one of the home's sign-ins: how it runs, whether it holds a grant, and what that grant may do.
