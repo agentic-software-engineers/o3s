@@ -6,15 +6,15 @@ toolchain go1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.2
-	charm.land/bubbletea/v2 v2.4.1
+	charm.land/bubbletea/v2 v2.4.2
 	charm.land/cvt v1.1.0
-	charm.land/lipgloss/v2 v2.1.1
+	charm.land/lipgloss/v2 v2.1.2
 	filippo.io/age v1.4.0
 	github.com/Code-Hex/vz/v4 v4.0.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/colorprofile v0.4.3
-	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
-	github.com/charmbracelet/x/ansi v0.12.3
+	github.com/charmbracelet/ultraviolet v0.0.0-20261229025949-248a43a2084f
+	github.com/charmbracelet/x/ansi v0.12.4
 	github.com/charmbracelet/x/exp/golden v0.1.0
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/containerd/nri v0.12.5
@@ -133,7 +133,7 @@ require (
 	github.com/transparency-dev/formats v0.1.1 // indirect
 	github.com/transparency-dev/merkle v0.0.2 // indirect
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
-	github.com/xo/terminfo v1.4.0 // indirect
+	github.com/xo/terminfo v1.5.0 // indirect
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
 	github.com/zclconf/go-cty v1.20.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect

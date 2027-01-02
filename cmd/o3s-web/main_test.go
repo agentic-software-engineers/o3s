@@ -375,7 +375,7 @@ const notAName = 7
 // secretsScreen is a line only the secrets' screen shows.
 const secretsScreen = "Add a secret"
 
-// A page that passes null as at finds the menu opened at the main menu, as one that leaves at out.
+// A page that passes null as at finds the menu opened at the home view, as one that leaves at out.
 func TestThePageStartsTheMenuAtNull(t *testing.T) {
 	aMachine(t)
 	var drawn strings.Builder

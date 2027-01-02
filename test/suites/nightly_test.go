@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // contributed and released are a contributor's pull request and the release's, as the API names their branch and author.
@@ -29,7 +31,7 @@ func aMergeGroup(t *testing.T, opened string) (script, map[string]string) {
 	git := func(args ...string) string {
 		t.Helper()
 		cmd := exec.CommandContext(t.Context(), "git", append([]string{
-			"-C", origin, "-c", "user.name=Example", "-c", "user.email=user@example.com", "-c", "commit.gpgsign=false",
+			"-C", origin, "-c", "user.name=" + fixture.CommitName, "-c", "user.email=" + fixture.CommitEmail, "-c", "commit.gpgsign=false",
 		}, args...)...)
 		out, err := cmd.CombinedOutput()
 		// Stop when git fails

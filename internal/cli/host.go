@@ -242,7 +242,7 @@ func newHostStart() *cobra.Command {
 }
 
 // ensureHost keeps the home's host process running at this version under the user's service manager, its service
-// installed or brought up to date first.
+// installed or brought up to date first, and tells it of the shell's agent, which the manager leaves out of its start.
 func ensureHost(cmd *cobra.Command, r homes.Record) (hostd.Info, error) {
 	p, err := placeOf(r)
 	// Hand back a home whose place fails to settle
@@ -258,13 +258,18 @@ func ensureHost(cmd *cobra.Command, r homes.Record) (hostd.Info, error) {
 	if err := m.Install(cmd.Context()); err != nil {
 		return hostd.Info{}, err
 	}
-	return hostd.Ensure(cmd.Context(), p, hostd.EnsureOptions{
+	info, err := hostd.Ensure(cmd.Context(), p, hostd.EnsureOptions{
 		Version:    release.Running(),
 		Supervisor: m,
 		Ready:      hostReady,
 		Gone:       hostGone,
 		Attempts:   hostAttempts,
 	})
+	// Tell a host process that runs of the shell's agent
+	if err == nil {
+		reportAgentTo(cmd.Context(), r)
+	}
+	return info, err
 }
 
 // newHostStop builds the command that stops the home's host process.

@@ -46,12 +46,6 @@ stdout '/features/go   0 -> 1$'
 cmp .devcontainer/compose.yaml $WORK/edited.yaml
 exec o3s update image --yes
 
-# The word stack still takes the image until its release drops it, with a warning that names the image
-cp $WORK/edited.yaml .devcontainer/compose.yaml
-exec o3s update stack --yes
-stderr 'update takes image for the word stack until [0-9.]+ drops it'
-stdout '^  ~ compose\.yaml$'
-
 # The cli alone brings the binary up and leaves the home as it is, under its name and its old one
 exec o3s update cli
 stdout '^o3s dev builds update with go install or install\.sh$'

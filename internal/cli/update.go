@@ -17,9 +17,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
-// stackRetired is the release that drops the word stack, which update takes for image until then.
-const stackRetired = "0.10.0"
-
 // newUpdate builds the command that brings the binary, the home's image and its features up to date, all of them or the
 // ones named.
 func newUpdate() *cobra.Command {
@@ -31,10 +28,6 @@ func newUpdate() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			t := readTargets(args)
 			out := cmd.OutOrStdout()
-			// Name the word that takes the retired one's place
-			if t.stack {
-				warn(cmd.ErrOrStderr(), "update takes image for the word stack until %s drops it, and brings the home's VM image along", stackRetired)
-			}
 			// Bring the binary up first where the update takes it in
 			if t.binary {
 				done, err := selfUpdate(cmd.Context(), cmd.InOrStdin(), out, cmd.ErrOrStderr(), yes, t.rest())
@@ -122,11 +115,10 @@ func newUpdate() *cobra.Command {
 }
 
 // targets are the parts an update brings up to date: every part by default, or the binary, the image and the features
-// named. The image takes in the stack's images and files and the home's VM image, and stack marks an image named by the
-// retired word.
+// named. The image takes in the stack's images and files and the home's VM image.
 type targets struct {
-	all, binary, image, stack bool
-	features                  []string
+	all, binary, image bool
+	features           []string
 }
 
 // readTargets reads the parts a command line names, and every part by default.
@@ -144,8 +136,6 @@ func readTargets(args []string) targets {
 			t.binary = true
 		case menu.Image:
 			t.image = true
-		case menu.Stack:
-			t.image, t.stack = true, true
 		default:
 			t.features = append(t.features, arg)
 		}

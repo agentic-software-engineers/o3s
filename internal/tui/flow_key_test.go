@@ -12,7 +12,7 @@ import (
 func TestFlowKeyHoldsAWildcardDestination(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
-	m, _ = drive(chosen(t, m, "credential"), keys(right, enter, fixture.Key, enter, fixture.OtherWildcard, enter)...)
+	m, _ = drive(inGroup(t, m, "credential"), keys(right, enter, fixture.Key, enter, fixture.OtherWildcard, enter)...)
 
 	// Require the destination held with its rule
 	requireLines(t, m, "❯ "+fixture.OtherWildcard, `✗ invalid · "`+fixture.OtherWildcard+`" is not a host name`)
@@ -25,7 +25,7 @@ func TestFlowKeyTableFitsItsColumns(t *testing.T) {
 	for width, header := range map[int]string{60: "AGENT", 80: "DESTINATIONS"} {
 		m, _ := onHome(t, homeNamed(t, "running"), width, usualHeight)
 
-		m, _ = drive(chosen(t, m, "credential"), right)
+		m, _ = drive(inGroup(t, m, "credential"), right)
 
 		// Require the column's label whole on the heading
 		if !slices.ContainsFunc(screen(m), func(l string) bool { return strings.Contains(l, " "+header+" ") || strings.HasSuffix(l, " "+header) }) {

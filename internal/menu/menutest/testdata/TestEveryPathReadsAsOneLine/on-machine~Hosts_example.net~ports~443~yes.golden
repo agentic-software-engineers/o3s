@@ -1,0 +1,1 @@
+Hosts example.net / Change ports / 443 / Apply → o3s firewall add example.net --port 443 --yes

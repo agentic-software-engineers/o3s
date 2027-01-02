@@ -48,7 +48,7 @@ func runMenu(ctx context.Context, s Streams) int {
 }
 
 // openMenu shows the menu in its own screen, opened at the view of the group a command path names, or at the view a
-// binary that replaced itself was at with the main menu behind it, until the user leaves.
+// binary that replaced itself was at with the home view behind it, until the user leaves.
 func openMenu(ctx context.Context, resume, path []string) error {
 	self, err := executable()
 	// Hand back a binary that fails to find itself
@@ -81,7 +81,7 @@ func openMenu(ctx context.Context, resume, path []string) error {
 // Page is what a page that embeds the menu hands it: the screen to open at, what hears of every command the menu ran,
 // what tells it the home changed beside it, and the program it runs on.
 type Page struct {
-	// At names the screen of docs/menu.json the menu opens at, with the main menu behind it, and the main menu where
+	// At names the screen of docs/menu.json the menu opens at, with the home view behind it, and the home view where
 	// it is empty.
 	At string
 	// Ran hears of every command the menu ran, once it ends.
@@ -373,7 +373,7 @@ func freshHome(ctx context.Context, lookup menu.Lookup, now time.Time) menu.Home
 	h := menu.Home{
 		Name: cmp.Or(homeName, homes.NameFrom(filepath.Base(dir)), homes.Default), Dir: dir, Lookup: lookup, Now: now,
 		OnMachine: leftToMachine(native.Engine()) != nil, ProcessNeeds: host.AwayNeeds(),
-		VMNeeds: host.VMNeeds(ctx, native.Needs()), IDE: ide.OpensVM(ide.Detect()),
+		VMNeeds: host.VMNeeds(ctx, native.Needs()), IDE: ide.Opens(ide.Detect()),
 	}
 	// Read what this machine's Docker has where the stack may run on it
 	if !h.OnMachine {

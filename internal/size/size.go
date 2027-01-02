@@ -2,6 +2,7 @@
 package size
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,6 +21,13 @@ const (
 	mostVMMemory = 4 * gib
 )
 
+// leastVMMemory is the least memory a home's VM takes, what its Ubuntu cloud image needs at the least in
+// canonical/ubuntu-server-documentation 511468a docs/reference/installation/system-requirements.md L43.
+const leastVMMemory = 1 * gib
+
+// guestName is how a setting beyond a home's VM names it.
+const guestName = "the home's VM"
+
 // VMDisk is the size of a home's VM disk, which holds the system and takes up only what the guest writes, the home's
 // data living on a disk of its own.
 const VMDisk = 32 * gib
@@ -31,8 +39,10 @@ const Pids = 2048
 var (
 	// ErrTooLarge marks a setting beyond what the machine offers.
 	ErrTooLarge = errors.New("beyond what the machine offers")
+	// ErrTooSmall marks a setting below the least the part it sizes takes.
+	ErrTooSmall = errors.New("below what it takes at the least")
 	// ErrUnknownMemory marks a host whose memory stays unknown, which asks for the memory in the settings.
-	ErrUnknownMemory = errors.New(`this machine's memory stays unknown, set "resources": {"memory": "8GiB"} in o3s.json`)
+	ErrUnknownMemory = errors.New(`this machine's memory stays unknown, set "vm": {"memory": "8GiB"} in o3s.json`)
 	// ErrMemoryShape marks memory in a shape other than whole mebibytes or gibibytes.
 	ErrMemoryShape = errors.New("memory takes a whole number of MiB or GiB, like 8GiB")
 )
@@ -78,7 +88,7 @@ func VMMemory(host int64) int64 { return min(mostVMMemory, host/2) }
 // shared with the machine where the home leaves it out, as Docker does, and the process limit.
 func Cage(machine Machine, set Settings) (Limits, error) {
 	// Hand back settings beyond the machine
-	if err := within(machine, set); err != nil {
+	if err := within("resources", machine, set); err != nil {
 		return Limits{}, err
 	}
 	return Limits{CPUs: set.CPUs, Memory: set.Memory, Pids: Pids}, nil
@@ -87,13 +97,17 @@ func Cage(machine Machine, set Settings) (Limits, error) {
 // VM settles what a home's VM takes of a host: the defaults, each replaced by the setting the home names.
 func VM(host Machine, set Settings) (Machine, error) {
 	// Hand back settings beyond the host
-	if err := within(host, set); err != nil {
+	if err := within("vm", host, set); err != nil {
 		return Machine{}, err
 	}
 	vm := Machine{CPUs: VMCPUs(host.CPUs), Memory: VMMemory(host.Memory)}
 	// Take the processors the home sets
 	if set.CPUs > 0 {
 		vm.CPUs = set.CPUs
+	}
+	// Turn away memory below what the VM's image boots with
+	if set.Memory > 0 && set.Memory < leastVMMemory {
+		return Machine{}, fmt.Errorf("vm.memory asks for %s, where a VM takes at least %s: %w", FormatMemory(set.Memory), FormatMemory(leastVMMemory), ErrTooSmall)
 	}
 	// Take the memory the home sets
 	if set.Memory > 0 {
@@ -106,16 +120,23 @@ func VM(host Machine, set Settings) (Machine, error) {
 	return vm, nil
 }
 
-// within holds the settings to what a machine offers: its processors, the bound Docker holds a container's processors
-// to in moby/moby docker-v29.10.1 daemon/daemon_unix.go L483-484, and its memory where the machine shows it.
-func within(machine Machine, set Settings) error {
+// Fits holds the cage's resources to the size the home sets for its VM, each part where the home sets both, as the
+// guest holds them to the VM it boots.
+func Fits(vm, cage Settings) error {
+	return within("resources", Machine{Name: guestName, CPUs: cmp.Or(vm.CPUs, cage.CPUs), Memory: vm.Memory}, cage)
+}
+
+// within holds the settings o3s.json names under a setting to what a machine offers: its processors, the bound Docker
+// holds a container's processors to in moby/moby docker-v29.10.1 daemon/daemon_unix.go L483-484, and its memory where
+// the machine shows it.
+func within(setting string, machine Machine, set Settings) error {
 	// Turn away more processors than the machine offers
 	if set.CPUs > machine.CPUs {
-		return fmt.Errorf("resources.cpus asks for %d processors, where %s offers %d: %w", set.CPUs, machine.named(), machine.CPUs, ErrTooLarge)
+		return fmt.Errorf("%s.cpus asks for %d processors, where %s offers %d: %w", setting, set.CPUs, machine.named(), machine.CPUs, ErrTooLarge)
 	}
 	// Turn away more memory than the machine offers, where its memory is known
 	if machine.Memory > 0 && set.Memory > machine.Memory {
-		return fmt.Errorf("resources.memory asks for %s, where %s offers %s: %w", FormatMemory(set.Memory), machine.named(), FormatMemory(machine.Memory), ErrTooLarge)
+		return fmt.Errorf("%s.memory asks for %s, where %s offers %s: %w", setting, FormatMemory(set.Memory), machine.named(), FormatMemory(machine.Memory), ErrTooLarge)
 	}
 	return nil
 }
