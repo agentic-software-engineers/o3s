@@ -204,6 +204,11 @@ func Keep(path, name string, r Rights) error {
 		return err
 	}
 	held[name] = r
+	return Write(path, held)
+}
+
+// Write puts the rights of every token given into the record at the path, in place of the record before.
+func Write(path string, held map[string]Rights) error {
 	data, err := json.Marshal(held)
 	// Hand back rights that fail to encode
 	if err != nil {

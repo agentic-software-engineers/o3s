@@ -13,6 +13,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
 	"github.com/agentic-software-engineers/o3s/internal/workspace"
@@ -47,6 +48,10 @@ func newSave() *cobra.Command {
 			sec, missing, err := homeSecrets(r)
 			// Hand back secrets that fail to read
 			if err != nil {
+				return err
+			}
+			// Hand back a record of the secrets' rights that fails to read
+			if err := sec.TakeRights(hostd.Locate(r.Name, r.Path).Rights()); err != nil {
 				return err
 			}
 			key, err := saveKey(cmd, r, sec, renew)

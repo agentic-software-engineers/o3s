@@ -3,6 +3,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,7 +17,9 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/devcontainer"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
@@ -120,6 +123,82 @@ func TestInitMakesTheHomeAFolderKeeps(t *testing.T) {
 	if strings.Contains(out, fixture.TokenValue) || strings.Contains(out, key) {
 		t.Error("o3s init --from printed the secret's value or the key")
 	}
+}
+
+// The rights the host read for a saved secret come back with it, so the new home shows them before the secret is set
+// again, and a secret this machine holds another value for leaves its saved rights out.
+func TestInitBringsTheRightsTheHostRead(t *testing.T) {
+	read := rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right}, Read: fixture.Now}
+	for name, c := range map[string]struct {
+		own  bool
+		want map[string]rights.Rights
+	}{
+		"saved": {want: map[string]rights.Rights{fixture.Secret: read}},
+		"kept":  {own: true, want: map[string]rights.Rights{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			folder, key := aSavedHomeWithRights(t, read)
+			machine := anotherMachine(t)
+			// Hold another value on this machine where the case keeps its own
+			if c.own {
+				// Stop when the machine's own value stays unwritten
+				if err := os.WriteFile(filepath.Join(machine, secrets.File), []byte(fixture.Secret+"="+fixture.SecretValue+"\n"), 0o600); err != nil {
+					t.Fatalf("Setup: %v", err)
+				}
+			}
+
+			status, out := initFrom(t, key, folder, "--yes")
+
+			r, err := homes.Load(homes.Default)
+			// Stop when init fails or the machine keeps no record of the home
+			if status != 0 || err != nil {
+				t.Fatalf("o3s init --from = %d, %v, output:\n%s", status, err, out)
+			}
+			got, err := rights.Load(hostd.Locate(r.Name, r.Path).Rights())
+			// Require the rights of each secret whose saved value came back
+			if err != nil || !cmp.Equal(c.want, got) {
+				t.Errorf("the rights = %+v, %v, want %+v", got, err, c.want)
+			}
+		})
+	}
+}
+
+// The rights of the saved secrets travel inside the encrypted secrets alone, so the plain files of the folder name none
+// of them.
+func TestSaveKeepsTheRightsOutOfThePlainFiles(t *testing.T) {
+	folder, _ := aSavedHomeWithRights(t, rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right}, Read: fixture.Now})
+
+	data, err := os.ReadFile(filepath.Join(folder, portable.File))
+	var plain map[string]json.RawMessage
+	// Stop when the plain file stays unread
+	if err != nil || json.Unmarshal(data, &plain) != nil {
+		t.Fatalf("the saved %s = %v, %s", portable.File, err, data)
+	}
+	// Require the plain file without the rights
+	if _, named := plain["rights"]; named {
+		t.Errorf("the saved %s names the rights:\n%s", portable.File, data)
+	}
+}
+
+// aSavedHomeWithRights saves a home with a secret whose rights the host read, and hands back the folder and the key the
+// save showed.
+func aSavedHomeWithRights(t *testing.T, read rights.Rights) (string, string) {
+	t.Helper()
+	dir := aHomeWithProjects(t)
+	aSOPS(t)
+	aSecret(t)
+	r, err := homes.Load(homes.Default)
+	// Stop when the home keeps no record or its rights stay unwritten
+	if err != nil || rights.Keep(hostd.Locate(r.Name, dir).Rights(), fixture.Secret, read) != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	folder := filepath.Join(t.TempDir(), fixture.HomeName)
+	key := regexp.MustCompile(`AGE-SECRET-KEY-PQ-1\S+`).FindString(save(t, folder))
+	// Stop when the save showed no key
+	if key == "" {
+		t.Fatal("Setup: the save showed no key")
+	}
+	return folder, key
 }
 
 // A machine that holds another value for a secret keeps it, and init names it.

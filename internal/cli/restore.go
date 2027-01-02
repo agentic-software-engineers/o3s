@@ -15,6 +15,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/home"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/portable"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
@@ -234,6 +235,10 @@ func (from *restore) apply(cmd *cobra.Command, r homes.Record) error {
 	kept, err := from.secrets.Put(&store, agekey.Dir(r.Name))
 	// Hand back secrets that fail to land
 	if err != nil {
+		return err
+	}
+	// Hand back the secrets' rights that fail to land
+	if err := from.secrets.PutRights(hostd.Locate(r.Name, r.Path).Rights(), kept); err != nil {
 		return err
 	}
 	// Hand back a secrets file that fails to save
