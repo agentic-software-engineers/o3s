@@ -139,6 +139,33 @@ func TestVMHoldsTheCagesProcessors(t *testing.T) {
 	}
 }
 
+// A home's VM holds the memory the home sets for its cage where its own stays unset, up to the host's.
+func TestVMHoldsTheCagesMemory(t *testing.T) {
+	host := size.Machine{CPUs: 4, Memory: 16 * gib}
+	cases := map[string]struct {
+		vm, cage, want int64
+		err            string
+	}{
+		"cage unset":             {want: 4 * gib},
+		"cage below the default": {cage: 2 * gib, want: 4 * gib},
+		"cage at the default":    {cage: 4 * gib, want: 4 * gib},
+		"cage above the default": {cage: 8 * gib, want: 8 * gib},
+		"VM set":                 {vm: 6 * gib, cage: 2 * gib, want: 6 * gib},
+		"cage above the host":    {cage: 17 * gib, err: "resources.memory asks for 17GiB, where this machine offers 16GiB: " + size.ErrTooLarge.Error()},
+	}
+	// Size the VM for each cage
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := size.VM(host, size.Settings{Memory: c.vm}, size.Settings{Memory: c.cage})
+
+			// Require the memory that holds the cage, or the cage's setting named
+			if got.Memory != c.want || (c.err == "") != (err == nil) || err != nil && err.Error() != c.err {
+				t.Errorf("VM() = %+v, %v, want %s and %q", got, err, size.FormatMemory(c.want), c.err)
+			}
+		})
+	}
+}
+
 // Settings beyond what the host offers are turned away.
 func TestVMTurnsAwaySettingsBeyondTheHost(t *testing.T) {
 	host := size.Machine{CPUs: 4, Memory: 8 * gib}
