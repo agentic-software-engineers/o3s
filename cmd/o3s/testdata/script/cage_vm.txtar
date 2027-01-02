@@ -118,6 +118,12 @@ stdout '^Starting the VM o3s with 2 processors and 2GiB$'
 grep '(?s)create o3s 2 2147483648 34359738368\nstart o3s\n' $WORK/vm.log
 ! grep '^delete o3s$' $WORK/vm.log
 
+# A VM left to the default share takes the processors the home sets for its cage
+exec o3s cage stop
+exec sh -c 'printf "{\"stores\": [], \"hosts\": [], \"resources\": {\"cpus\": %d}}" $(nproc) > $FILES/o3s.json'
+exec o3s cage start
+exec sh -c 'grep "^create o3s $(nproc) " $WORK/vm.log'
+
 # A VM o3s init has yet to finish points at init
 rm $WORK/.local/state/o3s/homes/o3s/vm-ready
 ! exec o3s cage start

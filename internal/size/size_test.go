@@ -90,7 +90,7 @@ func TestCageTakesMemoryTheMachineHides(t *testing.T) {
 func TestVMTakesTheDefaultShare(t *testing.T) {
 	host := size.Machine{CPUs: 16, Memory: 32 * gib}
 
-	got, err := size.VM(host, size.Settings{})
+	got, err := size.VM(host, size.Settings{}, size.Settings{})
 
 	want := size.Machine{CPUs: 4, Memory: 4 * gib}
 	// Require the default share
@@ -103,7 +103,7 @@ func TestVMTakesTheDefaultShare(t *testing.T) {
 func TestVMTakesTheSettings(t *testing.T) {
 	host := size.Machine{CPUs: 16, Memory: 32 * gib}
 
-	got, err := size.VM(host, size.Settings{CPUs: 8, Memory: 12 * gib})
+	got, err := size.VM(host, size.Settings{CPUs: 8, Memory: 12 * gib}, size.Settings{})
 
 	want := size.Machine{CPUs: 8, Memory: 12 * gib}
 	// Require the size the settings name
@@ -112,12 +112,39 @@ func TestVMTakesTheSettings(t *testing.T) {
 	}
 }
 
+// A home's VM holds the processors the home sets for its cage where its own stay unset, up to the host's.
+func TestVMHoldsTheCagesProcessors(t *testing.T) {
+	host := size.Machine{CPUs: 4, Memory: 8 * gib}
+	cases := map[string]struct {
+		vm, cage, want int
+		err            string
+	}{
+		"cage unset":             {want: 2},
+		"cage below the default": {cage: 1, want: 2},
+		"cage at the default":    {cage: 2, want: 2},
+		"cage above the default": {cage: 4, want: 4},
+		"VM set":                 {vm: 3, cage: 2, want: 3},
+		"cage above the host":    {cage: 5, err: "resources.cpus asks for 5 processors, where this machine offers 4: " + size.ErrTooLarge.Error()},
+	}
+	// Size the VM for each cage
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := size.VM(host, size.Settings{CPUs: c.vm}, size.Settings{CPUs: c.cage})
+
+			// Require the processors that hold the cage, or the cage's setting named
+			if got.CPUs != c.want || (c.err == "") != (err == nil) || err != nil && err.Error() != c.err {
+				t.Errorf("VM() = %+v, %v, want %d processors and %q", got, err, c.want, c.err)
+			}
+		})
+	}
+}
+
 // Settings beyond what the host offers are turned away.
 func TestVMTurnsAwaySettingsBeyondTheHost(t *testing.T) {
 	host := size.Machine{CPUs: 4, Memory: 8 * gib}
 	// Size the VM with each setting beyond the host
 	for name, set := range map[string]size.Settings{"processors": {CPUs: 5}, "memory": {Memory: 9 * gib}} {
-		_, err := size.VM(host, set)
+		_, err := size.VM(host, set, size.Settings{})
 
 		// Require the setting turned away
 		if !errors.Is(err, size.ErrTooLarge) {
@@ -130,8 +157,8 @@ func TestVMTurnsAwaySettingsBeyondTheHost(t *testing.T) {
 func TestVMAsksForMemoryTheHostHides(t *testing.T) {
 	host := size.Machine{CPUs: 4}
 
-	_, unset := size.VM(host, size.Settings{})
-	got, set := size.VM(host, size.Settings{Memory: 2 * gib})
+	_, unset := size.VM(host, size.Settings{}, size.Settings{})
+	got, set := size.VM(host, size.Settings{Memory: 2 * gib}, size.Settings{})
 
 	// Require the memory asked for, and taken once set
 	if !errors.Is(unset, size.ErrUnknownMemory) || set != nil || got.Memory != 2*gib {
@@ -201,7 +228,7 @@ func TestVMNamesItsSettingBeyondTheHost(t *testing.T) {
 	}
 	// Size the VM with each setting beyond the host
 	for want, set := range sets {
-		_, err := size.VM(host, set)
+		_, err := size.VM(host, set, size.Settings{})
 
 		// Require the message that names the VM's setting
 		if err == nil || err.Error() != want+size.ErrTooLarge.Error() {
@@ -212,7 +239,7 @@ func TestVMNamesItsSettingBeyondTheHost(t *testing.T) {
 
 // A host whose memory stays unknown points at the VM's own memory setting.
 func TestVMAsksForTheVMsOwnMemory(t *testing.T) {
-	_, err := size.VM(size.Machine{CPUs: 4}, size.Settings{})
+	_, err := size.VM(size.Machine{CPUs: 4}, size.Settings{}, size.Settings{})
 
 	// Require the VM's setting named
 	if err == nil || !strings.Contains(err.Error(), `"vm": {"memory": "8GiB"}`) {
@@ -224,7 +251,7 @@ func TestVMAsksForTheVMsOwnMemory(t *testing.T) {
 func TestVMTurnsAwayMemoryBelowWhatAVMTakes(t *testing.T) {
 	host := size.Machine{CPUs: 16, Memory: 32 * gib}
 
-	_, err := size.VM(host, size.Settings{Memory: 512 << 20})
+	_, err := size.VM(host, size.Settings{Memory: 512 << 20}, size.Settings{})
 
 	want := "vm.memory asks for 512MiB, where a VM takes at least 1GiB"
 	// Require the setting turned away with the least a VM takes

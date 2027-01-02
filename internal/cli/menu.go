@@ -470,7 +470,7 @@ func homeSize(r homes.Record, c config.Config, onMachine bool) string {
 	if err != nil {
 		return ""
 	}
-	machine, err := size.VM(size.Host(), set)
+	machine, err := size.VM(size.Host(), set, cage)
 	// Leave out a VM size beyond this machine
 	if err != nil {
 		return ""

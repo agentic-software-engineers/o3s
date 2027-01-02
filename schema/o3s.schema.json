@@ -200,7 +200,7 @@
       }
     },
     "vm": {
-      "description": "The size of the home's VM, each part the default share of the host where left out: half its memory up to four gibibytes and its processors up to four. A changed size takes effect at the VM's next start, which keeps the VM's system disk and the data disk with the home's projects, so nothing is made again.",
+      "description": "The size of the home's VM, each part the default share of the host where left out: half its memory up to four gibibytes and half its processors up to four, or as many as the cage's resources name where that is more. A changed size takes effect at the VM's next start, which keeps the VM's system disk and the data disk with the home's projects, so nothing is made again.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

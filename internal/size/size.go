@@ -97,17 +97,18 @@ func Cage(machine Machine, set Settings) (Limits, error) {
 	return Limits{CPUs: set.CPUs, Memory: set.Memory, Pids: Pids}, nil
 }
 
-// VM settles what a home's VM takes of a host: the defaults, each replaced by the setting the home names.
-func VM(host Machine, set Settings) (Machine, error) {
+// VM settles what a home's VM takes of a host: the defaults, each replaced by the setting the home names. Processors left
+// to the default grow to those the home sets for its cage, so the VM holds the cage.
+func VM(host Machine, set, cage Settings) (Machine, error) {
 	// Hand back settings beyond the host
 	if err := within("vm", host, set); err != nil {
 		return Machine{}, err
 	}
-	vm := Machine{CPUs: VMCPUs(host.CPUs), Memory: VMMemory(host.Memory)}
-	// Take the processors the home sets
-	if set.CPUs > 0 {
-		vm.CPUs = set.CPUs
+	// Hand back a cage whose processors the VM would take beyond the host
+	if err := within("resources", host, Settings{CPUs: cage.CPUs}); set.CPUs == 0 && err != nil {
+		return Machine{}, err
 	}
+	vm := Machine{CPUs: cmp.Or(set.CPUs, max(VMCPUs(host.CPUs), cage.CPUs)), Memory: VMMemory(host.Memory)}
 	// Turn away memory below what the VM's image boots with
 	if set.Memory > 0 && set.Memory < leastVMMemory {
 		return Machine{}, fmt.Errorf("vm.memory asks for %s, where a VM takes at least %s: %w", FormatMemory(set.Memory), FormatMemory(leastVMMemory), ErrTooSmall)
