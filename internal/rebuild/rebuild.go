@@ -4,10 +4,14 @@ package rebuild
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 )
@@ -41,4 +45,48 @@ func Up(ctx context.Context, cli, home string, log io.Writer, args ...string) ([
 	err := cmd.Run()
 	plain.flush()
 	return out.Bytes(), err
+}
+
+// merged is the part of devcontainer read-configuration's result that names the VS Code extensions: one list for
+// each source of the merged configuration, the home's devcontainer.json and its features among them.
+type merged struct {
+	MergedConfiguration struct {
+		Customizations struct {
+			VSCode []struct {
+				Extensions []string `json:"extensions"`
+			} `json:"vscode"`
+		} `json:"customizations"`
+	} `json:"mergedConfiguration"`
+}
+
+// Extensions reads the VS Code extensions the merged configuration of the home's running cage names, in the order its
+// sources name them, each once. An extension a source names with a leading minus leaves the list, as the dev container
+// specification reads it.
+func Extensions(ctx context.Context, cli, home string) ([]string, error) {
+	out, err := exec.CommandContext(ctx, cli, "read-configuration", "--workspace-folder", home, "--include-merged-configuration", "--log-format", "json").Output()
+	// Hand back a configuration that stays unread
+	if err != nil {
+		return nil, fmt.Errorf("read the cage's configuration: %w", err)
+	}
+	var m merged
+	// Hand back a result in another shape
+	if err := json.Unmarshal(out, &m); err != nil {
+		return nil, fmt.Errorf("read the cage's configuration: %w", err)
+	}
+	var list []string
+	// Take every source's extensions in turn
+	for _, source := range m.MergedConfiguration.Customizations.VSCode {
+		// Add each extension once, and take out one a source names with a minus
+		for _, id := range source.Extensions {
+			name, left := strings.CutPrefix(id, "-")
+			list = slices.DeleteFunc(list, func(kept string) bool {
+				return strings.EqualFold(strings.SplitN(kept, "@", 2)[0], strings.SplitN(name, "@", 2)[0])
+			})
+			// Keep an extension the source adds
+			if !left {
+				list = append(list, id)
+			}
+		}
+	}
+	return list, nil
 }

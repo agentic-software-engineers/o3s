@@ -69,6 +69,7 @@ func TestStampMovesWithEveryFileThatShapesTheCage(t *testing.T) {
 		{"cage/markers.sh", true},
 		{"cage/redirect.sh", true},
 		{"cage/start.sh", true},
+		{"cage/vscode-settings.sh", true},
 		{"compose.yaml", true},
 		{"devcontainer.json", true},
 		{"helpers.env", true},
