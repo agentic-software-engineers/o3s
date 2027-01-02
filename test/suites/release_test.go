@@ -2,6 +2,7 @@ package suites_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,9 +107,43 @@ esac
 	}
 }
 
-// The required check asks the ready job whether the run holds every suite, so what runs and what a release waits for
-// never differ.
-func TestTheRequiredCheckReadsWhatTheReadyJobDecided(t *testing.T) {
+// The VM suites start once the image is built, beside the image's own check, and the required check waits for each of
+// them by name, so an early start never lets an image that fails its check through.
+func TestTheVMSuitesStartBesideTheImagesCheck(t *testing.T) {
+	data, err := os.ReadFile(workflow)
+	// Stop when the workflow stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", workflow, err)
+	}
+	var doc struct {
+		Jobs map[string]struct {
+			Needs []string `yaml:"needs"`
+		} `yaml:"jobs"`
+	}
+	// Stop when the workflow holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", workflow, err)
+	}
+	const build, check = "vm-image", "vm-image-check"
+	required := doc.Jobs["merge-checks"].Needs
+
+	// Require the required check to name the image's check
+	if !slices.Contains(required, check) {
+		t.Errorf("%s merge-checks needs %v, want %s among them", workflow, required, check)
+	}
+	// Look at each job that boots the image
+	for _, suite := range []string{"hcs", "unix", "unix-macos"} {
+		needs := doc.Jobs[suite].Needs
+		// Require it to wait for the image alone, and the required check to wait for it
+		if !slices.Contains(needs, build) || slices.Contains(needs, check) || !slices.Contains(required, suite) {
+			t.Errorf("%s %s needs %v and merge-checks needs %v, want %s without %s and %s held", workflow, suite, needs, required, build, check, suite)
+		}
+	}
+}
+
+// allowedSkips hands back the expression that names the jobs the required check lets a run skip.
+func allowedSkips(t *testing.T) string {
+	t.Helper()
 	data, err := os.ReadFile(workflow)
 	// Stop when the workflow stays unread
 	if err != nil {
@@ -130,6 +165,26 @@ func TestTheRequiredCheckReadsWhatTheReadyJobDecided(t *testing.T) {
 	for _, s := range doc.Jobs["merge-checks"].Steps {
 		skips += s.With["allowed-skips"]
 	}
+	return skips
+}
+
+// The required check lets a run skip the image's check only where the ready job leaves the VM suites out, in the one
+// term that names them together, so a run that boots VMs always waits for it.
+func TestTheImagesCheckIsSkippedWithTheVMSuitesAlone(t *testing.T) {
+	const term = "needs.ready.outputs.vm != 'true' && 'hcs, unix, vm-image-check,' || ''"
+
+	skips := allowedSkips(t)
+
+	// Require the shared term, and the image's check in no other
+	if !strings.Contains(skips, term) || strings.Count(skips, "vm-image-check") != 1 {
+		t.Errorf("%s merge-checks allows the skips %q, want vm-image-check in %q alone", workflow, skips, term)
+	}
+}
+
+// The required check asks the ready job whether the run holds every suite, so what runs and what a release waits for
+// never differ.
+func TestTheRequiredCheckReadsWhatTheReadyJobDecided(t *testing.T) {
+	skips := allowedSkips(t)
 
 	// Require the ready job's word alone, and nothing read from the event again
 	if !strings.Contains(skips, "needs.ready.outputs.every != 'true'") || strings.Contains(skips, "github.") {

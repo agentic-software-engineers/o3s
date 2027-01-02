@@ -925,11 +925,24 @@ jobs:
     permissions:
       contents: read # read the image's definition
       packages: write # pull the image an earlier run built and push the one a run on main builds
-      attestations: read # verify the release's image the rollback job rolls a home back to
     uses: $/.github/workflows/vm-image-build.yaml
     with:
       arch: amd64
-      kvm: true
+      runner: ubuntu-26.04
+      timeout: 60
+
+  vm-image-check:
+    # boot the image and roll a home's VM from it back to the release's image, beside the VM suites, which start once the
+    # image is built, and hold the required check as they do
+    # leave the long checks to the runs that hold this suite
+    needs: [ready, vm-image]
+    if: ${{ needs.ready.outputs.vm == 'true' }}
+    permissions:
+      contents: read # read the image's checks, the driver's tests and the release's image
+      attestations: read # verify the release's image the rollback job rolls a home back to
+    uses: $/.github/workflows/vm-image-check.yaml
+    with:
+      arch: amd64
       runner: ubuntu-26.04
       timeout: 60
 
@@ -1089,7 +1102,7 @@ jobs:
   flaky:
     # file each test that passed only on a later attempt as an issue, on main and nightly, whose green runs nobody reads
     if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule') }}
-    needs: [cli, hcs, process, unix, unix-macos, vm-image]
+    needs: [cli, hcs, process, unix, unix-macos, vm-image-check]
     permissions:
       actions: read
       contents: read
@@ -1112,6 +1125,7 @@ jobs:
       - ready
       - unix
       - unix-macos
+      - vm-image-check
     runs-on: ubuntu-latest
     steps:
       # hold a run that found its pull request a draft, so only a run that finds it ready can pass for its long checks
@@ -1131,7 +1145,7 @@ jobs:
             needs.ready.outputs.process != 'true' && needs.ready.outputs.vm != 'true' && 'cage-image,' || '',
             needs.ready.outputs.cli == '' && 'cli,' || '',
             needs.ready.outputs.process != 'true' && 'process,' || '',
-            needs.ready.outputs.vm != 'true' && 'hcs, unix,' || '',
+            needs.ready.outputs.vm != 'true' && 'hcs, unix, vm-image-check,' || '',
             needs.ready.outputs.vm-mac != 'true' && 'unix-macos,' || '') || '' }}
           jobs: ${{ toJSON(needs) }}
 
@@ -1157,6 +1171,7 @@ jobs:
       - process
       - cli
       - vm-image
+      - vm-image-check
       - unix
       - unix-macos
       - hcs
