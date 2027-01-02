@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
@@ -31,7 +32,7 @@ func (l *Live) Access(now time.Time) access.Access {
 // ahead, then every sign-in with what the grant the home holds for it may do, and every other secret among them with
 // the scopes each host named for it.
 func (s *Snapshot) Access(now time.Time, held map[string]grants.Held, seen []tokenscopes.Seen) access.Access {
-	out := access.Access{Reach: []access.Reach{}, SignIns: []access.SignIn{}, Secrets: []access.Secret{}}
+	out := access.Access{Reach: []access.Reach{}, SignIns: []access.SignIn{}, Secrets: []access.Secret{}, Keys: []access.Key{}, Blocked: []blocked.Name{}, FromMachine: []access.Forward{}, Widen: []access.Widening{}}
 	// Read each phase, the run before the build
 	for _, p := range []config.Phase{config.Run, config.Build} {
 		// List every host the phase's open allowlist holds

@@ -9,6 +9,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
@@ -51,6 +52,7 @@ func TestSnapshotListsWhatTheCageReaches(t *testing.T) {
 		{Phase: config.Build, Host: fixture.Host, Ports: []int{fixture.Port}, Until: fixture.FarAheadText, NeededBy: []string{"user"}},
 	}}
 	want.Reach = append(want.Reach, ownBuild()...)
+	want.Keys, want.Blocked, want.FromMachine, want.Widen = []access.Key{}, []blocked.Name{}, []access.Forward{}, []access.Widening{}
 	// Require every host the cage reaches in each phase, and none other
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Access (-want +got):\n%s", diff)
