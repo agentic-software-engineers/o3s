@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, globSync, readFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 import { test } from "node:test"
 import { commandsOut, dangling, merge, out, section } from "./generate.ts"
@@ -152,5 +152,18 @@ test("the support page names only jobs its workflows hold", () => {
     const workflow = readFileSync(join(".github/workflows", file), "utf8")
     const jobs = workflow.slice(workflow.indexOf("\njobs:\n"))
     assert.match(jobs, new RegExp(`\\n  ${job}:\\n`), `${file} holds no job ${job}`)
+  }
+})
+
+// Every test the threat model names is a Go test of the package it names, so the page changes with the tests.
+test("the threat model names only tests its packages hold", () => {
+  const page = readFileSync("docs/content/(guide)/threat-model.mdx", "utf8")
+  const named = [...page.matchAll(/`(?<pkg>[\w/]+): (?<name>Test\w+)`/g)].map((m) => m.groups!)
+
+  assert.ok(named.length > 0, "the threat model names no test")
+  // Require every test among the test files of its package
+  for (const { pkg, name } of named) {
+    const held = globSync(join(pkg, "*_test.go")).some((file) => readFileSync(file, "utf8").includes(`\nfunc ${name}(`))
+    assert.ok(held, `${pkg} holds no test ${name}`)
   }
 })
