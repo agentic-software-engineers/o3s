@@ -191,7 +191,7 @@ jobs:
           subject-path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
 
       # push the revision under a tag of its own, which a cleanup of untagged versions leaves alone, with its number
-      # beside it, and leave the tag homes follow to the release once the revision passes its smoke test
+      # beside it, and leave the tag homes follow to the workflow that calls this one
       - if: steps.held.outputs.digest == '' && steps.gate.outputs.publish != 'false'
         name: Push the revision
         working-directory: ${{ runner.temp }}/image

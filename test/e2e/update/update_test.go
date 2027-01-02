@@ -151,8 +151,8 @@ func anUpdateKeeps(t *testing.T, inVM bool, initArgs ...string) {
 	// Stop the VM of a home that staged the next release's image, so the cage's start boots it
 	if inVM {
 		staged = machine(t).Staged
-		// Stop at an update that staged no image of the next release, which the release's publish pushes to the registry
-		// before its smoke test runs this, or other than the image the run names
+		// Stop at an update that staged no image of the next release, whose tag the release's publish sets in the
+		// registry before its smoke test runs this, or other than the image the run names
 		if !strings.Contains(updated, "new image, at the VM's next start") || staged.Sum == "" || (image == "" && staged.Version != next) || (image != "" && staged.Sum != sum(t, image)) {
 			t.Fatalf("o3s update printed\n%s\nand staged %+v, want the VM's new image of %s staged for its next start", updated, staged, next)
 		}
@@ -315,8 +315,8 @@ func aBinary(t *testing.T, setting string) binary {
 	return b
 }
 
-// run runs o3s with the input on its stdin and hands back what it printed on stdout, with stderr in its failure.
-func (b binary) run(ctx context.Context, in string, args ...string) (string, error) {
+// run runs o3s with the input on its stdin and hands back what it printed on stdout and on stderr, both in its failure.
+func (b binary) run(ctx context.Context, in string, args ...string) (printed, warned string, err error) {
 	cmd := exec.CommandContext(ctx, b.path, args...) //nolint:gosec // the run names the installed o3s the test drives
 	cmd.Env = append(os.Environ(), b.env...)
 	cmd.Stdin = strings.NewReader(in)
@@ -324,19 +324,23 @@ func (b binary) run(ctx context.Context, in string, args ...string) (string, err
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	// Hand back the failure with everything o3s printed
 	if err := cmd.Run(); err != nil {
-		return stdout.String(), fmt.Errorf("%s %s: %w\n%s%s", filepath.Base(b.path), strings.Join(args, " "), err, stdout.String(), stderr.String())
+		return stdout.String(), stderr.String(), fmt.Errorf("%s %s: %w\n%s%s", filepath.Base(b.path), strings.Join(args, " "), err, stdout.String(), stderr.String())
 	}
-	return stdout.String(), nil
+	return stdout.String(), stderr.String(), nil
 }
 
-// must runs o3s as run does, logs the step, and stops the test when it fails.
+// must runs o3s as run does, logs the step with what o3s warned of, and stops the test when it fails.
 func (b binary) must(t *testing.T, in string, args ...string) string {
 	t.Helper()
 	t.Logf("%s %s", filepath.Base(b.path), strings.Join(args, " "))
-	out, err := b.run(t.Context(), in, args...)
+	out, warned, err := b.run(t.Context(), in, args...)
 	// Stop when the step fails
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Log what o3s warned of, which names why a step left something as it was
+	if warned != "" {
+		t.Logf("warned\n%s", warned)
 	}
 	return out
 }
@@ -488,13 +492,13 @@ func removeAtEnd(t *testing.T, o3s binary) {
 		// Keep the logs of a failed test where the run names a folder for them
 		if logs := os.Getenv(stacktest.FailureLogsSetting); t.Failed() && logs != "" {
 			// Note logs the command fails to collect
-			if _, err := o3s.run(ctx, "", "cage", "logs", logs); err != nil {
+			if _, _, err := o3s.run(ctx, "", "cage", "logs", logs); err != nil {
 				t.Logf("keep the logs = %v", err)
 			}
 		}
 		// Take every step, whichever of them the home still needs
 		for _, args := range [][]string{{"cage", "rm", "--yes"}, {"host", "stop"}, {"host", "uninstall"}} {
-			_, _ = o3s.run(ctx, "", args...)
+			_, _, _ = o3s.run(ctx, "", args...)
 		}
 	})
 }
