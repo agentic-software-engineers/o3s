@@ -9,6 +9,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // A sign-in's row names its state and what its grant may do: the scopes its token endpoint named, none where it named
@@ -53,7 +54,7 @@ func TestASecretsRowMarksRightsBeyondTheFeatures(t *testing.T) {
 	fine := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now))
 	unlinked := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained}, fixture.Now))
 
-	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {fixture.Host, "repo", "1h ago", none}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", unknown}, {none, unknown, "not yet", unknown}}
+	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org " + string(status.More)}, {fixture.Host, "repo", "1h ago", none}, {none, "see " + fixture.TokenSettings + " " + unknown, "not yet", unknown}, {none, unknown, "not yet", unknown}}
 	// Require the rights beyond the features, and the fine-grained token's rights unknown with its page where it has one
 	if got := [][]string{beyond, within, fine, unlinked}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
@@ -84,5 +85,22 @@ func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
 	if got := [][]string{forward, tracked, widen}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
+	}
+}
+
+// The cells of rights beyond the need and of rights out of the host's reach carry a state, which the screen marks, and a
+// cell the features' need covers carries none.
+func TestRightsCellsCarryTheirState(t *testing.T) {
+	beyond := SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Declared: true, Since: fixture.Now}, fixture.Now)
+	within := SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo"}, Declared: true, Since: fixture.Now}, fixture.Now)
+	fine := SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now)
+	unnamed := SignInAccessRow(access.SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true})
+
+	got := []status.Word{beyond[3].State, within[3].State, fine[1].State, fine[3].State, unnamed[1].State}
+
+	want := []status.Word{status.More, "", status.Unknown, status.Unknown, status.Unknown}
+	// Require the state of each rights cell
+	if !cmp.Equal(want, got) {
+		t.Errorf("states = %q, want %q", got, want)
 	}
 }
