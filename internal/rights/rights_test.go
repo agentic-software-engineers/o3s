@@ -1,0 +1,123 @@
+package rights_test
+
+import (
+	"net/http"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
+)
+
+// A token endpoint's answer names an OAuth grant's rights in its scope, and an app's installation token's rights in its
+// permissions, beside the repositories it reaches and when it ends.
+func TestFromAnswerReadsTheRightsAnAnswerNames(t *testing.T) {
+	for name, c := range map[string]struct {
+		answer string
+		want   rights.Rights
+		named  bool
+	}{
+		"oauth scope": {
+			answer: `{"access_token":"` + fixture.TokenValue + `","scope":"` + fixture.Right + ` ` + fixture.OtherRight + `"}`,
+			want:   rights.Rights{Kind: rights.OAuth, Rights: []string{fixture.Right, fixture.OtherRight}},
+			named:  true,
+		},
+		"app permissions": {
+			answer: `{"token":"` + fixture.TokenValue + `","expires_at":"` + fixture.InAnHourText + `","permissions":{"metadata":"` + fixture.Right + `","` + fixture.Permission + `":"` + fixture.OtherRight + `"},"repositories":[{"full_name":"` + fixture.Repo + `"}]}`,
+			want:   rights.Rights{Kind: rights.App, Rights: []string{fixture.Permission + ":" + fixture.OtherRight, "metadata:" + fixture.Right}, Repositories: []string{fixture.Repo}, Expires: fixture.InAnHour},
+			named:  true,
+		},
+		"no rights": {
+			answer: `{"access_token":"` + fixture.TokenValue + `"}`,
+		},
+		"form": {
+			answer: "access_token=" + fixture.TokenValue + "&scope=" + fixture.Right,
+			want:   rights.Rights{Kind: rights.OAuth, Rights: []string{fixture.Right}},
+			named:  true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, named := rights.FromAnswer([]byte(c.answer))
+			// Require the rights, the repositories and the end the answer names, and whether it names any
+			if named != c.named || !cmp.Equal(got, c.want) {
+				t.Errorf("FromAnswer(%s) = %+v, %v, want %+v, %v", c.answer, got, named, c.want, c.named)
+			}
+		})
+	}
+}
+
+// A classic token's answers name its rights in a header, and a token whose answers leave the header out, as a
+// fine-grained one does, holds rights the read cannot know, which the page the feature names lists.
+func TestFromHeaderReadsTheRightsTheHeaderNames(t *testing.T) {
+	named := http.Header{}
+	named.Set(rights.ScopesHeader, fixture.Right+", "+fixture.OtherRight)
+	for name, c := range map[string]struct {
+		header http.Header
+		want   rights.Rights
+	}{
+		"classic":      {header: named, want: rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right, fixture.OtherRight}}},
+		"fine-grained": {header: http.Header{}, want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Require the rights the header names, or the link where it names none
+			if got := rights.FromHeader(c.header, rights.ScopesHeader, fixture.RightsLink); !cmp.Equal(got, c.want) {
+				t.Errorf("FromHeader = %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// A token holds more than its features declare where it holds a right none of them needs, or a permission at a higher
+// level than the one they need, and nothing more where they declare none.
+func TestBeyondNamesTheRightsAFeatureLeavesOut(t *testing.T) {
+	write, read := fixture.Permission+":"+fixture.OtherRight, fixture.Permission+":"+fixture.Right
+	for name, c := range map[string]struct {
+		held, need, want []string
+	}{
+		"within":        {held: []string{fixture.Right}, need: []string{fixture.Right, fixture.OtherRight}},
+		"beyond":        {held: []string{fixture.Right, fixture.OtherRight}, need: []string{fixture.Right}, want: []string{fixture.OtherRight}},
+		"higher level":  {held: []string{write}, need: []string{read}, want: []string{write}},
+		"lower level":   {held: []string{read}, need: []string{write}},
+		"none declared": {held: []string{fixture.Right}},
+		"nothing held":  {need: []string{fixture.Right}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Require exactly the rights beyond the declared ones
+			if got := rights.Beyond(c.held, c.need); !cmp.Equal(got, c.want) {
+				t.Errorf("Beyond(%q, %q) = %q, want %q", c.held, c.need, got, c.want)
+			}
+		})
+	}
+}
+
+// The record keeps each token's rights by its name with the moment of their read, a later read of one name replacing
+// the one before, and reads as empty before its first write.
+func TestTheRecordKeepsEachTokensRights(t *testing.T) {
+	path := filepath.Join(t.TempDir(), rights.File)
+	empty, err := rights.Load(path)
+	// Require a record yet to be written to read as empty
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("Load before the first write = %v, %v, want none", empty, err)
+	}
+	first := rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right}, Read: fixture.Now}
+	later := rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.InAnHour}
+	other := rights.Rights{Kind: rights.OAuth, Rights: []string{fixture.OtherRight}, Read: fixture.Now}
+	// Write the reads in turn
+	for _, w := range []struct {
+		name string
+		r    rights.Rights
+	}{{fixture.Secret, first}, {fixture.SignIn, other}, {fixture.Secret, later}} {
+		// Stop at a read that fails to write
+		if err := rights.Keep(path, w.name, w.r); err != nil {
+			t.Fatalf("Keep(%s) = %v", w.name, err)
+		}
+	}
+	got, err := rights.Load(path)
+	want := map[string]rights.Rights{fixture.Secret: later, fixture.SignIn: other}
+	// Require the latest read of each name
+	if err != nil || !cmp.Equal(got, want) {
+		t.Errorf("Load = %+v, %v, want %+v", got, err, want)
+	}
+}

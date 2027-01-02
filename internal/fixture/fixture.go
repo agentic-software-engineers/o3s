@@ -273,6 +273,13 @@ const (
 	RandomToken = "f47ac10b-Q2xZr8LmVt3NpKw7YdHs5JcBf"
 	// LongSegmentToken is a token whose first segment runs longer than a kind's name.
 	LongSegmentToken = "abcdefghijkl-0123456789abcdef0123456789abcdef"
+	// Right and OtherRight are two rights a token holds, as its forge names them.
+	Right      = "read"
+	OtherRight = "write"
+	// Permission is a permission an app's token holds at a level, Right or OtherRight.
+	Permission = "contents"
+	// RightsLink is the page that lists a token's rights where no read names them.
+	RightsLink = "https://example.com/settings/tokens"
 	// SignIn is a sign-in whose tokens the proxy keeps on the host.
 	SignIn = "EXAMPLE_SIGNIN"
 	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
