@@ -96,6 +96,28 @@ func TestCageIDEOpensTheCageOverItsOwnSSHEntry(t *testing.T) {
 	}
 }
 
+// o3s cage shell opens a shell in the running cage itself, as the user the cage runs as, which runs the commands it
+// reads.
+func TestCageShellRunsInTheCageAsItsUser(t *testing.T) {
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+	want, err := stacktest.ContainerExecAs(t, raised.ContainerID, "ubuntu", "sh", "-c", "echo $(hostname) $(id -un)")
+	// Stop when the cage names no host and user
+	if err != nil {
+		t.Fatalf("Setup: the cage's host and user = %v", err)
+	}
+
+	out, err := stacktest.O3sReading(t, "echo $(hostname) $(id -un)\nexit\n", "cage", "shell")
+
+	// Require the shell in the cage, as the cage's user
+	if err != nil || !strings.Contains(out, strings.TrimSpace(want)) {
+		t.Errorf("o3s cage shell = %v\n%s\nwant it in the cage as %q", err, out, strings.TrimSpace(want))
+	}
+}
+
 // The files in the cage that hold the keys sshd lets in: the host's own login key, and the keys the user adds.
 const (
 	loginKeys = "/etc/ssh/o3s/authorized_keys"
