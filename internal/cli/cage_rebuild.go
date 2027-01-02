@@ -75,8 +75,8 @@ func rebuildCage(cmd *cobra.Command, r homes.Record) error {
 	return rebuild.Run(cmd.Context(), cli, r.Path, cmd.OutOrStdout())
 }
 
-// engineOnCA restarts the VM's engine where the proxy's CA the system trusts changed since the engine started, as the
-// engine reads the trust store once as it starts. An engine that runs a job stays as it is, so the job runs to its end,
+// engineOnCA restarts the VM's engine where the trust bundle, which holds the proxy's CA, changed since the engine
+// started, as the engine reads the bundle once as it starts. An engine that runs a job stays as it is, so the job runs to its end,
 // and an image whose engine notes no CA leaves the engine as it runs, naming the restart that brings the CA.
 func engineOnCA(cmd *cobra.Command, r homes.Record) error {
 	// Leave the engine of an image that notes no CA as it runs, naming the restart
@@ -91,7 +91,7 @@ func engineOnCA(cmd *cobra.Command, r homes.Record) error {
 	}
 	// Hand back a check that fails to run
 	if err != nil {
-		return fmt.Errorf("check the engine's proxy CA: %w", err)
+		return fmt.Errorf("check the engine's trust bundle: %w", err)
 	}
 	out, err := exec.CommandContext(cmd.Context(), "docker", "ps", "-q", "--filter", "name=^o3s-job-").Output()
 	// Hand back an engine that fails to list its jobs
