@@ -937,6 +937,7 @@ jobs:
     # leave the long checks to the runs that hold this suite
     if: ${{ needs.ready.outputs.vm == 'true' }}
     needs: [cage-image, ready, vm-image]
+    name: unix (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
