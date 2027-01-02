@@ -5,8 +5,8 @@
   "_stage": "layouted",
   "sourcePath": "model.c4",
   "description": null,
-  "title": "Deployment: VM home",
-  "id": "vm",
+  "title": "Deployment: VM home on Linux",
+  "id": "cloud-hypervisor",
   "autoLayout": {
     "direction": "TB"
   },
@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "g3VWE-AshfsARXpBy539Yl8m7p4zhx4vZ-up39NxJTU",
+  "hash": "MwdJWLl6RDfbFjwPH0Z9EER04XIuQ8CTR7fYF4_u4xA",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -39,23 +39,23 @@
   },
   "nodes": [
     {
-      "id": "vm.machine",
+      "id": "cloud-hypervisor.machine",
       "parent": null,
       "level": 0,
       "children": [
-        "vm.machine.vm",
-        "vm.machine.editor",
-        "vm.machine.cli",
-        "vm.machine.host"
+        "cloud-hypervisor.machine.vm",
+        "cloud-hypervisor.machine.editor",
+        "cloud-hypervisor.machine.cli",
+        "cloud-hypervisor.machine.host"
       ],
       "inEdges": [],
       "outEdges": [
-        "1p5q059"
+        "1jtj7zx"
       ],
-      "deploymentRef": "vm.machine",
+      "deploymentRef": "cloud-hypervisor.machine",
       "title": "host",
       "kind": "node",
-      "technology": "Linux, macOS or Windows",
+      "technology": "Linux",
       "notation": "Deployment Node",
       "color": "ase-boundary",
       "shape": "rectangle",
@@ -82,32 +82,32 @@
       }
     },
     {
-      "id": "vm.machine.vm",
-      "parent": "vm.machine",
+      "id": "cloud-hypervisor.machine.vm",
+      "parent": "cloud-hypervisor.machine",
       "level": 1,
       "children": [
-        "vm.machine.vm.capture",
-        "vm.machine.vm.forward",
-        "vm.machine.vm.sshd",
-        "vm.machine.vm.engine"
+        "cloud-hypervisor.machine.vm.capture",
+        "cloud-hypervisor.machine.vm.forward",
+        "cloud-hypervisor.machine.vm.sshd",
+        "cloud-hypervisor.machine.vm.engine"
       ],
       "inEdges": [
-        "mvvdr5",
-        "1x9zon9"
+        "88hw81",
+        "o2xz9"
       ],
       "outEdges": [
-        "umh5ql",
-        "16lsw36"
+        "1d77psd",
+        "1u2qiuq"
       ],
-      "deploymentRef": "vm.machine.vm",
+      "deploymentRef": "cloud-hypervisor.machine.vm",
       "title": "VM",
       "kind": "node",
-      "technology": "Cloud Hypervisor, vz or HCS",
+      "technology": "Cloud Hypervisor, KVM",
       "notation": "Deployment Node",
       "color": "ase-boundary",
       "shape": "rectangle",
       "description": {
-        "txt": "an own kernel with no network card, reached over vsock alone"
+        "txt": "an own kernel with no network card in a cloud-hypervisor process of its own, reached over vsock alone"
       },
       "tags": [],
       "style": {
@@ -129,15 +129,15 @@
       }
     },
     {
-      "id": "vm.machine.vm.capture",
-      "parent": "vm.machine.vm",
+      "id": "cloud-hypervisor.machine.vm.capture",
+      "parent": "cloud-hypervisor.machine.vm",
       "level": 2,
       "children": [],
       "inEdges": [
-        "daw7ue"
+        "1caqq0m"
       ],
       "outEdges": [
-        "umh5ql"
+        "1d77psd"
       ],
       "kind": "instance",
       "title": "o3s-capture",
@@ -154,7 +154,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.vm.capture",
+      "deploymentRef": "cloud-hypervisor.machine.vm.capture",
       "modelRef": "o3s.capture",
       "x": 1632,
       "y": 560,
@@ -168,15 +168,15 @@
       }
     },
     {
-      "id": "vm.machine.vm.forward",
-      "parent": "vm.machine.vm",
+      "id": "cloud-hypervisor.machine.vm.forward",
+      "parent": "cloud-hypervisor.machine.vm",
       "level": 2,
       "children": [],
       "inEdges": [
-        "7a2wx1"
+        "r4ug11"
       ],
       "outEdges": [
-        "16lsw36"
+        "1u2qiuq"
       ],
       "kind": "instance",
       "title": "o3s-forward",
@@ -193,7 +193,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.vm.forward",
+      "deploymentRef": "cloud-hypervisor.machine.vm.forward",
       "modelRef": "o3s.forward",
       "x": 1632,
       "y": 240,
@@ -207,13 +207,13 @@
       }
     },
     {
-      "id": "vm.machine.editor",
-      "parent": "vm.machine",
+      "id": "cloud-hypervisor.machine.editor",
+      "parent": "cloud-hypervisor.machine",
       "level": 1,
       "children": [],
       "inEdges": [],
       "outEdges": [
-        "qnrwcb"
+        "zzp117"
       ],
       "kind": "instance",
       "title": "VS Code",
@@ -229,7 +229,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.editor",
+      "deploymentRef": "cloud-hypervisor.machine.editor",
       "modelRef": "editor",
       "x": 32,
       "y": 192,
@@ -243,16 +243,16 @@
       }
     },
     {
-      "id": "vm.machine.cli",
-      "parent": "vm.machine",
+      "id": "cloud-hypervisor.machine.cli",
+      "parent": "cloud-hypervisor.machine",
       "level": 1,
       "children": [],
       "inEdges": [
-        "qnrwcb"
+        "zzp117"
       ],
       "outEdges": [
-        "mvvdr5",
-        "1paxymy"
+        "88hw81",
+        "j56xzu"
       ],
       "kind": "instance",
       "title": "o3s",
@@ -269,7 +269,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.cli",
+      "deploymentRef": "cloud-hypervisor.machine.cli",
       "modelRef": "o3s.cli",
       "x": 32,
       "y": 416,
@@ -283,18 +283,18 @@
       }
     },
     {
-      "id": "vm.machine.host",
-      "parent": "vm.machine",
+      "id": "cloud-hypervisor.machine.host",
+      "parent": "cloud-hypervisor.machine",
       "level": 1,
       "children": [],
       "inEdges": [
-        "1paxymy",
-        "umh5ql",
-        "16lsw36"
+        "j56xzu",
+        "1d77psd",
+        "1u2qiuq"
       ],
       "outEdges": [
-        "1p5q059",
-        "1x9zon9"
+        "1jtj7zx",
+        "o2xz9"
       ],
       "kind": "instance",
       "title": "host process",
@@ -311,7 +311,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.host",
+      "deploymentRef": "cloud-hypervisor.machine.host",
       "modelRef": "o3s.host",
       "x": 2144,
       "y": 240,
@@ -325,17 +325,17 @@
       }
     },
     {
-      "id": "vm.net",
+      "id": "cloud-hypervisor.net",
       "parent": null,
       "level": 0,
       "children": [
-        "vm.net.internet"
+        "cloud-hypervisor.net.internet"
       ],
       "inEdges": [
-        "1p5q059"
+        "1jtj7zx"
       ],
       "outEdges": [],
-      "deploymentRef": "vm.net",
+      "deploymentRef": "cloud-hypervisor.net",
       "title": "internet",
       "kind": "node",
       "technology": "TCP/IP",
@@ -366,17 +366,17 @@
       }
     },
     {
-      "id": "vm.machine.vm.sshd",
-      "parent": "vm.machine.vm",
+      "id": "cloud-hypervisor.machine.vm.sshd",
+      "parent": "cloud-hypervisor.machine.vm",
       "level": 2,
       "children": [],
       "inEdges": [
-        "1x9zon9"
+        "o2xz9"
       ],
       "outEdges": [
-        "1sjwomq"
+        "1k3fpgy"
       ],
-      "deploymentRef": "vm.machine.vm.sshd",
+      "deploymentRef": "cloud-hypervisor.machine.vm.sshd",
       "title": "sshd",
       "kind": "infrastructure",
       "technology": "OpenSSH",
@@ -405,12 +405,12 @@
       }
     },
     {
-      "id": "vm.net.internet",
-      "parent": "vm.net",
+      "id": "cloud-hypervisor.net.internet",
+      "parent": "cloud-hypervisor.net",
       "level": 1,
       "children": [],
       "inEdges": [
-        "1p5q059"
+        "1jtj7zx"
       ],
       "outEdges": [],
       "kind": "instance",
@@ -427,7 +427,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.net.internet",
+      "deploymentRef": "cloud-hypervisor.net.internet",
       "modelRef": "internet",
       "x": 2688,
       "y": 240,
@@ -441,20 +441,20 @@
       }
     },
     {
-      "id": "vm.machine.vm.engine",
-      "parent": "vm.machine.vm",
+      "id": "cloud-hypervisor.machine.vm.engine",
+      "parent": "cloud-hypervisor.machine.vm",
       "level": 2,
       "children": [
-        "vm.machine.vm.engine.sysbox"
+        "cloud-hypervisor.machine.vm.engine.sysbox"
       ],
       "inEdges": [
-        "1sjwomq"
+        "1k3fpgy"
       ],
       "outEdges": [
-        "daw7ue",
-        "7a2wx1"
+        "1caqq0m",
+        "r4ug11"
       ],
-      "deploymentRef": "vm.machine.vm.engine",
+      "deploymentRef": "cloud-hypervisor.machine.vm.engine",
       "title": "Docker",
       "kind": "node",
       "technology": "Docker Engine",
@@ -485,19 +485,19 @@
       }
     },
     {
-      "id": "vm.machine.vm.engine.sysbox",
-      "parent": "vm.machine.vm.engine",
+      "id": "cloud-hypervisor.machine.vm.engine.sysbox",
+      "parent": "cloud-hypervisor.machine.vm.engine",
       "level": 3,
       "children": [
-        "vm.machine.vm.engine.sysbox.cage"
+        "cloud-hypervisor.machine.vm.engine.sysbox.cage"
       ],
       "inEdges": [
-        "1sjwomq"
+        "1k3fpgy"
       ],
       "outEdges": [
-        "7a2wx1"
+        "r4ug11"
       ],
-      "deploymentRef": "vm.machine.vm.engine.sysbox",
+      "deploymentRef": "cloud-hypervisor.machine.vm.engine.sysbox",
       "title": "Sysbox",
       "kind": "node",
       "technology": "sysbox-runc",
@@ -528,15 +528,15 @@
       }
     },
     {
-      "id": "vm.machine.vm.engine.sysbox.cage",
-      "parent": "vm.machine.vm.engine.sysbox",
+      "id": "cloud-hypervisor.machine.vm.engine.sysbox.cage",
+      "parent": "cloud-hypervisor.machine.vm.engine.sysbox",
       "level": 4,
       "children": [],
       "inEdges": [
-        "1sjwomq"
+        "1k3fpgy"
       ],
       "outEdges": [
-        "7a2wx1"
+        "r4ug11"
       ],
       "kind": "instance",
       "title": "cage",
@@ -553,7 +553,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.vm.engine.sysbox.cage",
+      "deploymentRef": "cloud-hypervisor.machine.vm.engine.sysbox.cage",
       "modelRef": "o3s.cage",
       "x": 576,
       "y": 240,
@@ -569,9 +569,9 @@
   ],
   "edges": [
     {
-      "id": "qnrwcb",
-      "source": "vm.machine.editor",
-      "target": "vm.machine.cli",
+      "id": "zzp117",
+      "source": "cloud-hypervisor.machine.editor",
+      "target": "cloud-hypervisor.machine.cli",
       "label": "reaches the cage through",
       "points": [
         [
@@ -597,7 +597,7 @@
         "width": 160,
         "height": 32
       },
-      "parent": "vm.machine",
+      "parent": "cloud-hypervisor.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -608,9 +608,9 @@
       "controlPoints": null
     },
     {
-      "id": "1paxymy",
-      "source": "vm.machine.cli",
-      "target": "vm.machine.host",
+      "id": "j56xzu",
+      "source": "cloud-hypervisor.machine.cli",
+      "target": "cloud-hypervisor.machine.host",
       "label": "starts the host process of,\nruns the o3s in a VM\nhome's VM through",
       "points": [
         [
@@ -660,7 +660,7 @@
         "width": 163,
         "height": 64
       },
-      "parent": "vm.machine",
+      "parent": "cloud-hypervisor.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -670,9 +670,9 @@
       "controlPoints": null
     },
     {
-      "id": "1p5q059",
-      "source": "vm.machine.host",
-      "target": "vm.net.internet",
+      "id": "1jtj7zx",
+      "source": "cloud-hypervisor.machine.host",
+      "target": "cloud-hypervisor.net.internet",
       "label": "reaches with secrets\nadded, resolves allowed\nnames of",
       "points": [
         [
@@ -709,9 +709,9 @@
       "controlPoints": null
     },
     {
-      "id": "umh5ql",
-      "source": "vm.machine.vm.capture",
-      "target": "vm.machine.host",
+      "id": "1d77psd",
+      "source": "cloud-hypervisor.machine.vm.capture",
+      "target": "cloud-hypervisor.machine.host",
       "label": "carries each flow and\nname of the VM to",
       "points": [
         [
@@ -749,7 +749,7 @@
         "width": 136,
         "height": 48
       },
-      "parent": "vm.machine",
+      "parent": "cloud-hypervisor.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -760,9 +760,9 @@
       "controlPoints": null
     },
     {
-      "id": "16lsw36",
-      "source": "vm.machine.vm.forward",
-      "target": "vm.machine.host",
+      "id": "1u2qiuq",
+      "source": "cloud-hypervisor.machine.vm.forward",
+      "target": "cloud-hypervisor.machine.host",
       "label": "carries the cage's sockets\nto",
       "points": [
         [
@@ -788,7 +788,7 @@
         "width": 162,
         "height": 48
       },
-      "parent": "vm.machine",
+      "parent": "cloud-hypervisor.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -799,9 +799,9 @@
       "controlPoints": null
     },
     {
-      "id": "1x9zon9",
-      "source": "vm.machine.host",
-      "target": "vm.machine.vm.sshd",
+      "id": "o2xz9",
+      "source": "cloud-hypervisor.machine.host",
+      "target": "cloud-hypervisor.machine.vm.sshd",
       "label": "carries the cage's SSH\nroute to",
       "points": [
         [
@@ -835,24 +835,24 @@
       ],
       "labelBBox": {
         "x": 1961,
-        "y": 440,
+        "y": 432,
         "width": 142,
-        "height": 48
+        "height": 64
       },
-      "parent": "vm.machine",
+      "parent": "cloud-hypervisor.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
-      "technology": "vsock",
+      "technology": "vsock over a Unix\nsocket",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null
     },
     {
-      "id": "1sjwomq",
-      "source": "vm.machine.vm.sshd",
-      "target": "vm.machine.vm.engine.sysbox.cage",
+      "id": "1k3fpgy",
+      "source": "cloud-hypervisor.machine.vm.sshd",
+      "target": "cloud-hypervisor.machine.vm.engine.sysbox.cage",
       "label": "runs the o3s that hands\nthe editor's SSH to",
       "points": [
         [
@@ -902,7 +902,7 @@
         "width": 150,
         "height": 48
       },
-      "parent": "vm.machine.vm",
+      "parent": "cloud-hypervisor.machine.vm",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -913,9 +913,9 @@
       "controlPoints": null
     },
     {
-      "id": "7a2wx1",
-      "source": "vm.machine.vm.engine.sysbox.cage",
-      "target": "vm.machine.vm.forward",
+      "id": "r4ug11",
+      "source": "cloud-hypervisor.machine.vm.engine.sysbox.cage",
+      "target": "cloud-hypervisor.machine.vm.forward",
       "label": "carries each connection\nand name through",
       "points": [
         [
@@ -941,7 +941,7 @@
         "width": 160,
         "height": 64
       },
-      "parent": "vm.machine.vm",
+      "parent": "cloud-hypervisor.machine.vm",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -952,10 +952,10 @@
       "controlPoints": null
     },
     {
-      "id": "mvvdr5",
-      "source": "vm.machine.cli",
-      "target": "vm.machine.vm",
-      "label": "runs",
+      "id": "88hw81",
+      "source": "cloud-hypervisor.machine.cli",
+      "target": "cloud-hypervisor.machine.vm",
+      "label": "boots in a\ncloud-hypervisor process",
       "points": [
         [
           256,
@@ -975,25 +975,25 @@
         ]
       ],
       "labelBBox": {
-        "x": 324,
-        "y": 456,
-        "width": 88,
-        "height": 32
+        "x": 288.5,
+        "y": 448,
+        "width": 159,
+        "height": 48
       },
-      "parent": "vm.machine",
+      "parent": "cloud-hypervisor.machine",
       "relations": [],
       "color": "ase-plain",
       "line": "dashed",
       "head": "normal",
-      "technology": "hypervisor",
+      "technology": "Cloud Hypervisor",
       "kind": "control",
       "isCustomized": true,
       "controlPoints": null
     },
     {
-      "id": "daw7ue",
-      "source": "vm.machine.vm.engine",
-      "target": "vm.machine.vm.capture",
+      "id": "1caqq0m",
+      "source": "cloud-hypervisor.machine.vm.engine",
+      "target": "cloud-hypervisor.machine.vm.capture",
       "label": "sends its builds' and\ncontainers' flows and\nnames through",
       "points": [
         [
@@ -1031,7 +1031,7 @@
         "width": 134,
         "height": 64
       },
-      "parent": "vm.machine.vm",
+      "parent": "cloud-hypervisor.machine.vm",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
