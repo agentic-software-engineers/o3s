@@ -260,6 +260,28 @@ type Tab struct {
 	Keys []Key
 	// Facts are the labeled facts the tab shows above its rows.
 	Facts []Fact
+	// Groups are the groups the tab holds below its own rows, in order, each row of one naming it.
+	Groups []Group
+}
+
+// Group is a set of rows a tab holds below its own under a label, with the labels of its own columns.
+type Group struct {
+	Name string
+	// Header labels the group's rows' label and each of their columns.
+	Header []string
+}
+
+// Own are the tab's own rows, the rows of its groups left out.
+func (t Tab) Own() []Option {
+	var out []Option
+	// Take every row of the tab's own
+	for _, o := range t.Options {
+		// Take a row outside every group
+		if o.Group == "" {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // Key is a single key a tab acts on, the help it shows, and the value it answers with.
@@ -289,6 +311,8 @@ type Option struct {
 	Tag string
 	// Needs are what the machine needs for the option, each met or missing, which a checklist unfolds below it.
 	Needs []need.Need
+	// Group names the group of its tab the option shows in, and stays empty for a row of the tab's own.
+	Group string
 }
 
 // Shown is how an option shows, its label or else its value.

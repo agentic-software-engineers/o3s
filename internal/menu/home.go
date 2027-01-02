@@ -38,6 +38,14 @@ func homeView(h Home) Question {
 	if works(h, "feature") {
 		tools := routed(toolsTab, featureView(h, nil).Tabs[0])
 		tools.Keys = append(tools.Keys, homeKeys[toolsTab]...)
+		// Hold the jobs below the features where the home takes jobs
+		if works(h, "job") {
+			tools = besides(tools, jobView(h).Tabs[0])
+		}
+		// Name the jobs beside the features where the tab holds them
+		if len(tools.Groups) > 0 {
+			tools.About = "Features in the order every rebuild installs them, m to reorder, and the jobs the host runs."
+		}
 		tabs = append(tabs, tools)
 	}
 	// Show the projects in the workspace
@@ -48,6 +56,14 @@ func homeView(h Home) Question {
 	if works(h, "approval") {
 		activity := routed(activityTab, approvalView(h).Tabs[0])
 		activity.Keys = append(activity.Keys, homeKeys[activityTab]...)
+		// Hold the names the firewall refused below the approvals where the firewall works
+		if works(h, "firewall") {
+			activity = besides(activity, blockedTab(h))
+		}
+		// Name the refused names beside the approvals where the tab holds them
+		if len(activity.Groups) > 0 {
+			activity.About = "What the cage waits for you to allow or deny, and the names the firewall refused."
+		}
 		tabs = append(tabs, activity)
 	}
 	return Question{Key: "do", Kind: View, Title: "What now?", Role: "Opener", Tabs: tabs}
@@ -76,12 +92,36 @@ var homeKeys = map[string][]Key{
 // homeRows are the tabs of other groups whose rows a home tab holds beside its own, each row answering with the tab's
 // name before its value, so a pick leads into that group's view.
 var homeRows = map[string][]Route{
-	secretsTab: {{Group: credential, Tab: keysTab}},
+	activityTab: {{Group: "firewall", Tab: blockedName}},
+	secretsTab:  {{Group: credential, Tab: keysTab}},
+	toolsTab:    {{Group: "job", Tab: jobsTab}},
 }
 
 // aside is the value a row of another group's tab answers with on a home tab: the tab's name, then the row's value.
 func aside(tab, value string) string {
 	return tab + "/" + value
+}
+
+// besides holds the rows of another group's tab below a home tab's own rows, as a group under that tab's name with
+// its column labels, each row answering with the tab's name before its value. The actions of that tab stay in its
+// own view, and a tab without rows adds no group.
+func besides(t, other Tab) Tab {
+	var rows []Option
+	// Take every row that names something, leaving out the actions
+	for _, o := range other.Options {
+		// Take a row with columns
+		if len(o.Columns) > 0 {
+			o.Label, o.Value, o.Group = o.Shown(), aside(other.Name, o.Value), other.Name
+			rows = append(rows, o)
+		}
+	}
+	// Leave a tab without rows out
+	if len(rows) == 0 {
+		return t
+	}
+	t.Groups = append(slices.Clone(t.Groups), Group{Name: other.Name, Header: other.Header})
+	t.Options = append(t.Options, rows...)
+	return t
 }
 
 // KindHeader labels the rows of the secrets tab, each value the proxy or the agent holds by its kind.
