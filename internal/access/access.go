@@ -23,7 +23,8 @@ type Access struct {
 	Blocked []blocked.Name `json:"blocked"`
 	// FromMachine lists what this machine hands the running cage: the engine's mounts and what the editor forwards.
 	FromMachine []Forward `json:"fromMachine"`
-	// Widen lists every installed feature that lifts a limit of the cage.
+	// Widen lists every installed feature that lifts a limit of the cage, and is null for a cage that stays unread or is
+	// yet to be built, whose features may lift some.
 	Widen []Widening `json:"widen"`
 }
 
@@ -71,7 +72,8 @@ type Forward struct {
 	Issue string `json:"issue,omitempty"`
 }
 
-// Widening is an installed feature that lifts limits of the cage, as its metadata sets them.
+// Widening is an installed feature that lifts limits of the cage, as its metadata sets them, with each mount as
+// docker's --mount takes it.
 type Widening struct {
 	Feature     string   `json:"feature"`
 	Privileged  bool     `json:"privileged,omitempty"`

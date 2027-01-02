@@ -487,6 +487,12 @@ const (
 	OtherFeature = "other"
 	// ThirdFeature is a third feature, which shares an option with Feature.
 	ThirdFeature = "go"
+	// Capability is a Linux capability a feature adds to the cage.
+	Capability = "SYS_PTRACE"
+	// SecurityOption is a security option a feature sets on the cage.
+	SecurityOption = "seccomp=unconfined"
+	// VolumeMount is a volume a feature mounts into the cage, as docker's --mount takes it.
+	VolumeMount = "type=volume,source=example-data,target=/var/lib/example"
 )
 
 // What a feature sets up in the cage beside its hosts.

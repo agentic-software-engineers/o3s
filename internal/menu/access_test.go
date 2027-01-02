@@ -75,9 +75,9 @@ func TestAKeysRowNamesItsWindows(t *testing.T) {
 // lifts.
 func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	forward := Plain(ForwardRow(access.Forward{What: fixture.HomeDir, Mode: access.ReadOnly, Via: access.Engine}))
-	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{"NET_ADMIN"}, SecurityOpt: []string{"seccomp=unconfined"}, Mounts: []string{"/var/run/docker.sock"}}))
+	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{fixture.Capability}, SecurityOpt: []string{fixture.SecurityOption}, Mounts: []string{fixture.VolumeMount, "type=bind,src=/srv/example,dst=/example", "example"}}))
 
-	want := [][]string{{"read-only", "engine"}, {"privileged, cap NET_ADMIN, seccomp=unconfined, mount /var/run/docker.sock"}}
+	want := [][]string{{"read-only", "engine"}, {"privileged ! full privileges, cap " + fixture.Capability + ", " + fixture.SecurityOption + ", mount volume at /var/lib/example, mount /srv/example at /example, mount example"}}
 	// Require the mode and the way, and every limit the feature lifts
 	if !cmp.Equal(want, [][]string{forward, widen}) {
 		t.Errorf("rows = %v, %v, want %v", forward, widen, want)

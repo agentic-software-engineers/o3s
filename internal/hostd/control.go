@@ -47,7 +47,7 @@ type Controls struct {
 	// Keys tell about the keys the cage signs with, where the process serves the cage its agent.
 	Keys *Keys
 	// Access reads what the live policy lets the cage do, where the process holds the policy.
-	Access func() access.Access
+	Access func(ctx context.Context) access.Access
 	// Refused hands back the names the firewall refused since a time, where the process keeps a record of them.
 	Refused func(since time.Time) []blocked.Name
 }
@@ -95,9 +95,9 @@ func ServeControl(ctx context.Context, l net.Listener, info Info, c Controls, lo
 	}
 	// Serve the access where the process holds the policy
 	if c.Access != nil {
-		mux.HandleFunc("GET /v1/access", func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("GET /v1/access", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set(versionHeader, info.Version)
-			writeJSON(w, c.Access())
+			writeJSON(w, c.Access(r.Context()))
 		})
 	}
 	// Serve the names the firewall refused where the process keeps a record of them

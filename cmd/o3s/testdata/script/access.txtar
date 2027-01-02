@@ -4,11 +4,16 @@ stderr 'host process out of reach'
 
 # Piped, the access lists every host the cage reaches in each phase as the host process holds it, the host whose end
 # has come left out, then every sign-in with its state and what its grant may do, then every secret with what the
-# forge says it may do
+# forge says it may do, then every feature of the built cage that widens it
 policy
 exec o3s access
 cmp stdout want.txt
 ! stderr .
+
+# A cage that stays unread says so, as its features may widen it
+rm cage-metadata
+exec o3s access
+stdout '^unknown +the cage is yet to be built, or its engine gives no answer$'
 
 # A host written after the process started shows at once
 exec o3s firewall add $NEW_HOST
@@ -24,11 +29,14 @@ stdout '"secrets": \['
 stdout '"signIns": \['
 stdout '"name": "EXAMPLE_SIGNIN"'
 ! stdout '"host": "example.com"'
+stdout '"widen": null'
 
 # A word the access takes no action by is a usage error
 ! exec o3s access nosuch
 stderr 'unknown command "nosuch" for "o3s access"'
 
+-- cage-metadata --
+[{"id": "registry.example.com/features/tool:1", "privileged": true}, {"id": "registry.example.com/features/other:1"}]
 -- o3s.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
@@ -51,5 +59,8 @@ registry.example.com  443    build  none           for good  o3s
 SIGN-IN         STATE          SCOPES
 EXAMPLE_SIGNIN  not signed in  none
 
-SECRET         HOST  SCOPES                   SINCE
-EXAMPLE_TOKEN  none  unknown until first use  not yet
+SECRET         HOST  SCOPES                   SINCE    MORE
+EXAMPLE_TOKEN  none  unknown until first use  not yet  none
+
+FEATURE                               WIDENS
+registry.example.com/features/tool:1  privileged ! full privileges
