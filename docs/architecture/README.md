@@ -18,6 +18,16 @@ The pictures and the LikeC4 exports in `likec4/` are drawn from `model.yaml` and
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="pictures/vm.dark.svg">
-  <img src="pictures/vm.light.svg" alt="A VM home, its Docker inside a VM reached over vsock alone">
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/cloud-hypervisor.dark.svg">
+  <img src="pictures/cloud-hypervisor.light.svg" alt="A VM home on Linux, its VM in a cloud-hypervisor process reached over vsock">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/vz.dark.svg">
+  <img src="pictures/vz.light.svg" alt="A VM home on macOS, its VM in an o3s process reached over vsock">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pictures/hcs.dark.svg">
+  <img src="pictures/hcs.light.svg" alt="A VM home on Windows, its VM a compute system reached over Hyper-V sockets">
 </picture>

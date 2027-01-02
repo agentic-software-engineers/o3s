@@ -1,6 +1,6 @@
 type: deployment
-scope: vm
-title: "Deployment: VM home"
+scope: hcs
+title: "Deployment: VM home on Windows"
 
 place:
   machine: {at: [0, 0], size: [152, 50]}

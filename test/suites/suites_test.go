@@ -184,10 +184,10 @@ func TestTheMacOSDriverHoldsTheVMsCodeAndImage(t *testing.T) {
 func TestAPatternMatchesAcrossSlashes(t *testing.T) {
 	pattern := "docs/architecture/*"
 
-	got := matches(pattern, "docs/architecture/views/vm.yaml")
+	got := matches(pattern, "docs/architecture/views/vz.yaml")
 
 	// Require the nested file matched
 	if !got {
-		t.Errorf("matches(%q, docs/architecture/views/vm.yaml) = false, want true", pattern)
+		t.Errorf("matches(%q, docs/architecture/views/vz.yaml) = false, want true", pattern)
 	}
 }

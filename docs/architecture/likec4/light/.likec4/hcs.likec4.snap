@@ -5,8 +5,8 @@
   "_stage": "layouted",
   "sourcePath": "model.c4",
   "description": null,
-  "title": "Deployment: VM home",
-  "id": "vm",
+  "title": "Deployment: VM home on Windows",
+  "id": "hcs",
   "autoLayout": {
     "direction": "TB"
   },
@@ -30,7 +30,7 @@
       }
     ]
   },
-  "hash": "g3VWE-AshfsARXpBy539Yl8m7p4zhx4vZ-up39NxJTU",
+  "hash": "N_bmFoRbZwZaD_1QlfXX_FUc-94YGU5sBIL633hMXXQ",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -39,23 +39,23 @@
   },
   "nodes": [
     {
-      "id": "vm.machine",
+      "id": "hcs.machine",
       "parent": null,
       "level": 0,
       "children": [
-        "vm.machine.vm",
-        "vm.machine.editor",
-        "vm.machine.cli",
-        "vm.machine.host"
+        "hcs.machine.vm",
+        "hcs.machine.editor",
+        "hcs.machine.cli",
+        "hcs.machine.host"
       ],
       "inEdges": [],
       "outEdges": [
-        "1p5q059"
+        "1eww40t"
       ],
-      "deploymentRef": "vm.machine",
+      "deploymentRef": "hcs.machine",
       "title": "host",
       "kind": "node",
-      "technology": "Linux, macOS or Windows",
+      "technology": "Windows",
       "notation": "Deployment Node",
       "color": "ase-boundary",
       "shape": "rectangle",
@@ -82,32 +82,32 @@
       }
     },
     {
-      "id": "vm.machine.vm",
-      "parent": "vm.machine",
+      "id": "hcs.machine.vm",
+      "parent": "hcs.machine",
       "level": 1,
       "children": [
-        "vm.machine.vm.capture",
-        "vm.machine.vm.forward",
-        "vm.machine.vm.sshd",
-        "vm.machine.vm.engine"
+        "hcs.machine.vm.capture",
+        "hcs.machine.vm.forward",
+        "hcs.machine.vm.sshd",
+        "hcs.machine.vm.engine"
       ],
       "inEdges": [
-        "mvvdr5",
-        "1x9zon9"
+        "amo59d",
+        "1ov7ecl"
       ],
       "outEdges": [
-        "umh5ql",
-        "16lsw36"
+        "wsv28d",
+        "963q36"
       ],
-      "deploymentRef": "vm.machine.vm",
+      "deploymentRef": "hcs.machine.vm",
       "title": "VM",
       "kind": "node",
-      "technology": "Cloud Hypervisor, vz or HCS",
+      "technology": "Host Compute Service, Hyper-V",
       "notation": "Deployment Node",
       "color": "ase-boundary",
       "shape": "rectangle",
       "description": {
-        "txt": "an own kernel with no network card, reached over vsock alone"
+        "txt": "an own kernel with no network card as a compute system of the Host Compute Service, reached over Hyper-V sockets alone"
       },
       "tags": [],
       "style": {
@@ -129,15 +129,15 @@
       }
     },
     {
-      "id": "vm.machine.vm.capture",
-      "parent": "vm.machine.vm",
+      "id": "hcs.machine.vm.capture",
+      "parent": "hcs.machine.vm",
       "level": 2,
       "children": [],
       "inEdges": [
-        "daw7ue"
+        "1xj8zyu"
       ],
       "outEdges": [
-        "umh5ql"
+        "wsv28d"
       ],
       "kind": "instance",
       "title": "o3s-capture",
@@ -154,7 +154,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.vm.capture",
+      "deploymentRef": "hcs.machine.vm.capture",
       "modelRef": "o3s.capture",
       "x": 1632,
       "y": 560,
@@ -168,15 +168,15 @@
       }
     },
     {
-      "id": "vm.machine.vm.forward",
-      "parent": "vm.machine.vm",
+      "id": "hcs.machine.vm.forward",
+      "parent": "hcs.machine.vm",
       "level": 2,
       "children": [],
       "inEdges": [
-        "7a2wx1"
+        "1nb9af9"
       ],
       "outEdges": [
-        "16lsw36"
+        "963q36"
       ],
       "kind": "instance",
       "title": "o3s-forward",
@@ -193,7 +193,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.vm.forward",
+      "deploymentRef": "hcs.machine.vm.forward",
       "modelRef": "o3s.forward",
       "x": 1632,
       "y": 240,
@@ -207,13 +207,13 @@
       }
     },
     {
-      "id": "vm.machine.editor",
-      "parent": "vm.machine",
+      "id": "hcs.machine.editor",
+      "parent": "hcs.machine",
       "level": 1,
       "children": [],
       "inEdges": [],
       "outEdges": [
-        "qnrwcb"
+        "gtobsr"
       ],
       "kind": "instance",
       "title": "VS Code",
@@ -229,7 +229,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.editor",
+      "deploymentRef": "hcs.machine.editor",
       "modelRef": "editor",
       "x": 32,
       "y": 192,
@@ -243,16 +243,16 @@
       }
     },
     {
-      "id": "vm.machine.cli",
-      "parent": "vm.machine",
+      "id": "hcs.machine.cli",
+      "parent": "hcs.machine",
       "level": 1,
       "children": [],
       "inEdges": [
-        "qnrwcb"
+        "gtobsr"
       ],
       "outEdges": [
-        "mvvdr5",
-        "1paxymy"
+        "amo59d",
+        "1wseeoq"
       ],
       "kind": "instance",
       "title": "o3s",
@@ -269,7 +269,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.cli",
+      "deploymentRef": "hcs.machine.cli",
       "modelRef": "o3s.cli",
       "x": 32,
       "y": 416,
@@ -283,18 +283,18 @@
       }
     },
     {
-      "id": "vm.machine.host",
-      "parent": "vm.machine",
+      "id": "hcs.machine.host",
+      "parent": "hcs.machine",
       "level": 1,
       "children": [],
       "inEdges": [
-        "1paxymy",
-        "umh5ql",
-        "16lsw36"
+        "1wseeoq",
+        "wsv28d",
+        "963q36"
       ],
       "outEdges": [
-        "1p5q059",
-        "1x9zon9"
+        "1eww40t",
+        "1ov7ecl"
       ],
       "kind": "instance",
       "title": "host process",
@@ -311,7 +311,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.host",
+      "deploymentRef": "hcs.machine.host",
       "modelRef": "o3s.host",
       "x": 2144,
       "y": 240,
@@ -325,17 +325,17 @@
       }
     },
     {
-      "id": "vm.net",
+      "id": "hcs.net",
       "parent": null,
       "level": 0,
       "children": [
-        "vm.net.internet"
+        "hcs.net.internet"
       ],
       "inEdges": [
-        "1p5q059"
+        "1eww40t"
       ],
       "outEdges": [],
-      "deploymentRef": "vm.net",
+      "deploymentRef": "hcs.net",
       "title": "internet",
       "kind": "node",
       "technology": "TCP/IP",
@@ -366,17 +366,17 @@
       }
     },
     {
-      "id": "vm.machine.vm.sshd",
-      "parent": "vm.machine.vm",
+      "id": "hcs.machine.vm.sshd",
+      "parent": "hcs.machine.vm",
       "level": 2,
       "children": [],
       "inEdges": [
-        "1x9zon9"
+        "1ov7ecl"
       ],
       "outEdges": [
-        "1sjwomq"
+        "1inn1n6"
       ],
-      "deploymentRef": "vm.machine.vm.sshd",
+      "deploymentRef": "hcs.machine.vm.sshd",
       "title": "sshd",
       "kind": "infrastructure",
       "technology": "OpenSSH",
@@ -405,12 +405,12 @@
       }
     },
     {
-      "id": "vm.net.internet",
-      "parent": "vm.net",
+      "id": "hcs.net.internet",
+      "parent": "hcs.net",
       "level": 1,
       "children": [],
       "inEdges": [
-        "1p5q059"
+        "1eww40t"
       ],
       "outEdges": [],
       "kind": "instance",
@@ -427,7 +427,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.net.internet",
+      "deploymentRef": "hcs.net.internet",
       "modelRef": "internet",
       "x": 2688,
       "y": 240,
@@ -441,20 +441,20 @@
       }
     },
     {
-      "id": "vm.machine.vm.engine",
-      "parent": "vm.machine.vm",
+      "id": "hcs.machine.vm.engine",
+      "parent": "hcs.machine.vm",
       "level": 2,
       "children": [
-        "vm.machine.vm.engine.sysbox"
+        "hcs.machine.vm.engine.sysbox"
       ],
       "inEdges": [
-        "1sjwomq"
+        "1inn1n6"
       ],
       "outEdges": [
-        "daw7ue",
-        "7a2wx1"
+        "1xj8zyu",
+        "1nb9af9"
       ],
-      "deploymentRef": "vm.machine.vm.engine",
+      "deploymentRef": "hcs.machine.vm.engine",
       "title": "Docker",
       "kind": "node",
       "technology": "Docker Engine",
@@ -485,19 +485,19 @@
       }
     },
     {
-      "id": "vm.machine.vm.engine.sysbox",
-      "parent": "vm.machine.vm.engine",
+      "id": "hcs.machine.vm.engine.sysbox",
+      "parent": "hcs.machine.vm.engine",
       "level": 3,
       "children": [
-        "vm.machine.vm.engine.sysbox.cage"
+        "hcs.machine.vm.engine.sysbox.cage"
       ],
       "inEdges": [
-        "1sjwomq"
+        "1inn1n6"
       ],
       "outEdges": [
-        "7a2wx1"
+        "1nb9af9"
       ],
-      "deploymentRef": "vm.machine.vm.engine.sysbox",
+      "deploymentRef": "hcs.machine.vm.engine.sysbox",
       "title": "Sysbox",
       "kind": "node",
       "technology": "sysbox-runc",
@@ -528,15 +528,15 @@
       }
     },
     {
-      "id": "vm.machine.vm.engine.sysbox.cage",
-      "parent": "vm.machine.vm.engine.sysbox",
+      "id": "hcs.machine.vm.engine.sysbox.cage",
+      "parent": "hcs.machine.vm.engine.sysbox",
       "level": 4,
       "children": [],
       "inEdges": [
-        "1sjwomq"
+        "1inn1n6"
       ],
       "outEdges": [
-        "7a2wx1"
+        "1nb9af9"
       ],
       "kind": "instance",
       "title": "cage",
@@ -553,7 +553,7 @@
         "size": "sm",
         "textSize": "xs"
       },
-      "deploymentRef": "vm.machine.vm.engine.sysbox.cage",
+      "deploymentRef": "hcs.machine.vm.engine.sysbox.cage",
       "modelRef": "o3s.cage",
       "x": 576,
       "y": 240,
@@ -569,9 +569,9 @@
   ],
   "edges": [
     {
-      "id": "qnrwcb",
-      "source": "vm.machine.editor",
-      "target": "vm.machine.cli",
+      "id": "gtobsr",
+      "source": "hcs.machine.editor",
+      "target": "hcs.machine.cli",
       "label": "reaches the cage through",
       "points": [
         [
@@ -597,7 +597,7 @@
         "width": 160,
         "height": 32
       },
-      "parent": "vm.machine",
+      "parent": "hcs.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -608,9 +608,9 @@
       "controlPoints": null
     },
     {
-      "id": "1paxymy",
-      "source": "vm.machine.cli",
-      "target": "vm.machine.host",
+      "id": "1wseeoq",
+      "source": "hcs.machine.cli",
+      "target": "hcs.machine.host",
       "label": "starts the host process of,\nruns the o3s in a VM\nhome's VM through",
       "points": [
         [
@@ -660,7 +660,7 @@
         "width": 163,
         "height": 64
       },
-      "parent": "vm.machine",
+      "parent": "hcs.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -670,9 +670,9 @@
       "controlPoints": null
     },
     {
-      "id": "1p5q059",
-      "source": "vm.machine.host",
-      "target": "vm.net.internet",
+      "id": "1eww40t",
+      "source": "hcs.machine.host",
+      "target": "hcs.net.internet",
       "label": "reaches with secrets\nadded, resolves allowed\nnames of",
       "points": [
         [
@@ -709,9 +709,9 @@
       "controlPoints": null
     },
     {
-      "id": "umh5ql",
-      "source": "vm.machine.vm.capture",
-      "target": "vm.machine.host",
+      "id": "wsv28d",
+      "source": "hcs.machine.vm.capture",
+      "target": "hcs.machine.host",
       "label": "carries each flow and\nname of the VM to",
       "points": [
         [
@@ -749,7 +749,7 @@
         "width": 136,
         "height": 48
       },
-      "parent": "vm.machine",
+      "parent": "hcs.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -760,9 +760,9 @@
       "controlPoints": null
     },
     {
-      "id": "16lsw36",
-      "source": "vm.machine.vm.forward",
-      "target": "vm.machine.host",
+      "id": "963q36",
+      "source": "hcs.machine.vm.forward",
+      "target": "hcs.machine.host",
       "label": "carries the cage's sockets\nto",
       "points": [
         [
@@ -788,7 +788,7 @@
         "width": 162,
         "height": 48
       },
-      "parent": "vm.machine",
+      "parent": "hcs.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -799,9 +799,9 @@
       "controlPoints": null
     },
     {
-      "id": "1x9zon9",
-      "source": "vm.machine.host",
-      "target": "vm.machine.vm.sshd",
+      "id": "1ov7ecl",
+      "source": "hcs.machine.host",
+      "target": "hcs.machine.vm.sshd",
       "label": "carries the cage's SSH\nroute to",
       "points": [
         [
@@ -834,25 +834,25 @@
         ]
       ],
       "labelBBox": {
-        "x": 1961,
-        "y": 440,
-        "width": 142,
-        "height": 48
+        "x": 1952,
+        "y": 432,
+        "width": 160,
+        "height": 64
       },
-      "parent": "vm.machine",
+      "parent": "hcs.machine",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
-      "technology": "vsock",
+      "technology": "vsock, Hyper-V sockets\non the host",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null
     },
     {
-      "id": "1sjwomq",
-      "source": "vm.machine.vm.sshd",
-      "target": "vm.machine.vm.engine.sysbox.cage",
+      "id": "1inn1n6",
+      "source": "hcs.machine.vm.sshd",
+      "target": "hcs.machine.vm.engine.sysbox.cage",
       "label": "runs the o3s that hands\nthe editor's SSH to",
       "points": [
         [
@@ -902,7 +902,7 @@
         "width": 150,
         "height": 48
       },
-      "parent": "vm.machine.vm",
+      "parent": "hcs.machine.vm",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -913,9 +913,9 @@
       "controlPoints": null
     },
     {
-      "id": "7a2wx1",
-      "source": "vm.machine.vm.engine.sysbox.cage",
-      "target": "vm.machine.vm.forward",
+      "id": "1nb9af9",
+      "source": "hcs.machine.vm.engine.sysbox.cage",
+      "target": "hcs.machine.vm.forward",
       "label": "carries each connection\nand name through",
       "points": [
         [
@@ -941,7 +941,7 @@
         "width": 160,
         "height": 64
       },
-      "parent": "vm.machine.vm",
+      "parent": "hcs.machine.vm",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",
@@ -952,10 +952,10 @@
       "controlPoints": null
     },
     {
-      "id": "mvvdr5",
-      "source": "vm.machine.cli",
-      "target": "vm.machine.vm",
-      "label": "runs",
+      "id": "amo59d",
+      "source": "hcs.machine.cli",
+      "target": "hcs.machine.vm",
+      "label": "boots as a compute\nsystem",
       "points": [
         [
           256,
@@ -975,25 +975,25 @@
         ]
       ],
       "labelBBox": {
-        "x": 324,
-        "y": 456,
-        "width": 88,
-        "height": 32
+        "x": 291,
+        "y": 448,
+        "width": 154,
+        "height": 48
       },
-      "parent": "vm.machine",
+      "parent": "hcs.machine",
       "relations": [],
       "color": "ase-plain",
       "line": "dashed",
       "head": "normal",
-      "technology": "hypervisor",
+      "technology": "Host Compute Service",
       "kind": "control",
       "isCustomized": true,
       "controlPoints": null
     },
     {
-      "id": "daw7ue",
-      "source": "vm.machine.vm.engine",
-      "target": "vm.machine.vm.capture",
+      "id": "1xj8zyu",
+      "source": "hcs.machine.vm.engine",
+      "target": "hcs.machine.vm.capture",
       "label": "sends its builds' and\ncontainers' flows and\nnames through",
       "points": [
         [
@@ -1031,7 +1031,7 @@
         "width": 134,
         "height": 64
       },
-      "parent": "vm.machine.vm",
+      "parent": "hcs.machine.vm",
       "relations": [],
       "color": "ase-traffic",
       "line": "solid",

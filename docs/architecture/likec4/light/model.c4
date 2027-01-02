@@ -188,39 +188,16 @@ model {
 }
 
 deployment {
-  process = environment 'process home' {
+  cloud-hypervisor = environment 'VM home on Linux' {
     machine = node 'host' {
       description 'the developer\'s machine'
       technology 'Linux'
       cli = instanceOf o3s.cli
       host = instanceOf o3s.host
       editor = instanceOf editor
-      engine = node 'Docker' {
-        description 'the host\'s Docker runs the home'
-        technology 'Docker Engine'
-        runtime = node 'Sysbox or runc' {
-          description 'confines the cage, with Sysbox where Docker offers it and runc under AppArmor elsewhere'
-          technology 'sysbox-runc, runc'
-          cage = instanceOf o3s.cage
-        }
-      }
-    }
-    net = node 'internet' {
-      description 'what lies past the host'
-      technology 'TCP/IP'
-      internet = instanceOf internet
-    }
-  }
-  vm = environment 'VM home' {
-    machine = node 'host' {
-      description 'the developer\'s machine'
-      technology 'Linux, macOS or Windows'
-      cli = instanceOf o3s.cli
-      host = instanceOf o3s.host
-      editor = instanceOf editor
       vm = node 'VM' {
-        description 'an own kernel with no network card, reached over vsock alone'
-        technology 'Cloud Hypervisor, vz or HCS'
+        description 'an own kernel with no network card in a cloud-hypervisor process of its own, reached over vsock alone'
+        technology 'Cloud Hypervisor, KVM'
         capture = instanceOf o3s.capture
         forward = instanceOf o3s.forward
         sshd = infrastructure 'sshd' {
@@ -244,21 +221,239 @@ deployment {
       internet = instanceOf internet
     }
   }
-  vm.machine.cli -[control]-> vm.machine.vm 'runs' {
-    technology 'hypervisor'
+  cloud-hypervisor.machine.cli -[control]-> cloud-hypervisor.machine.vm 'boots in a cloud-hypervisor process' {
+    technology 'Cloud Hypervisor'
   }
-  vm.machine.host -[traffic]-> vm.machine.vm.sshd 'carries the cage\'s SSH route to' {
-    technology 'vsock'
+  cloud-hypervisor.machine.host -[traffic]-> cloud-hypervisor.machine.vm.sshd 'carries the cage\'s SSH route to' {
+    technology 'vsock, a Unix socket on the host'
   }
-  vm.machine.vm.sshd -[traffic]-> vm.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
+  cloud-hypervisor.machine.vm.sshd -[traffic]-> cloud-hypervisor.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
     technology 'docker exec'
   }
-  vm.machine.vm.engine -[traffic]-> vm.machine.vm.capture 'sends its builds\' and containers\' flows and names through' {
+  cloud-hypervisor.machine.vm.engine -[traffic]-> cloud-hypervisor.machine.vm.capture 'sends its builds\' and containers\' flows and names through' {
+    technology 'REDIRECT, TPROXY'
+  }
+  process = environment 'process home' {
+    machine = node 'host' {
+      description 'the developer\'s machine'
+      technology 'Linux'
+      cli = instanceOf o3s.cli
+      host = instanceOf o3s.host
+      editor = instanceOf editor
+      engine = node 'Docker' {
+        description 'the host\'s Docker runs the home'
+        technology 'Docker Engine'
+        runtime = node 'Sysbox or runc' {
+          description 'confines the cage, with Sysbox where Docker offers it and runc under AppArmor elsewhere'
+          technology 'sysbox-runc, runc'
+          cage = instanceOf o3s.cage
+        }
+      }
+    }
+    net = node 'internet' {
+      description 'what lies past the host'
+      technology 'TCP/IP'
+      internet = instanceOf internet
+    }
+  }
+  hcs = environment 'VM home on Windows' {
+    machine = node 'host' {
+      description 'the developer\'s machine'
+      technology 'Windows'
+      cli = instanceOf o3s.cli
+      host = instanceOf o3s.host
+      editor = instanceOf editor
+      vm = node 'VM' {
+        description 'an own kernel with no network card as a compute system of the Host Compute Service, reached over Hyper-V sockets alone'
+        technology 'Host Compute Service, Hyper-V'
+        capture = instanceOf o3s.capture
+        forward = instanceOf o3s.forward
+        sshd = infrastructure 'sshd' {
+          description 'listens on vsock for the o3s on the host'
+          technology 'OpenSSH'
+        }
+        engine = node 'Docker' {
+          description 'the VM\'s Docker runs the home'
+          technology 'Docker Engine'
+          sysbox = node 'Sysbox' {
+            description 'gives the cage its own users and inner Docker'
+            technology 'sysbox-runc'
+            cage = instanceOf o3s.cage
+          }
+        }
+      }
+    }
+    net = node 'internet' {
+      description 'what lies past the host'
+      technology 'TCP/IP'
+      internet = instanceOf internet
+    }
+  }
+  hcs.machine.cli -[control]-> hcs.machine.vm 'boots as a compute system' {
+    technology 'Host Compute Service'
+  }
+  hcs.machine.host -[traffic]-> hcs.machine.vm.sshd 'carries the cage\'s SSH route to' {
+    technology 'vsock, Hyper-V sockets on the host'
+  }
+  hcs.machine.vm.sshd -[traffic]-> hcs.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
+    technology 'docker exec'
+  }
+  hcs.machine.vm.engine -[traffic]-> hcs.machine.vm.capture 'sends its builds\' and containers\' flows and names through' {
+    technology 'REDIRECT, TPROXY'
+  }
+  vz = environment 'VM home on macOS' {
+    machine = node 'host' {
+      description 'the developer\'s machine'
+      technology 'macOS'
+      cli = instanceOf o3s.cli
+      host = instanceOf o3s.host
+      editor = instanceOf editor
+      vm = node 'VM' {
+        description 'an own kernel with no network card in an o3s process of its own, reached over vsock alone'
+        technology 'Virtualization framework'
+        capture = instanceOf o3s.capture
+        forward = instanceOf o3s.forward
+        sshd = infrastructure 'sshd' {
+          description 'listens on vsock for the o3s on the host'
+          technology 'OpenSSH'
+        }
+        engine = node 'Docker' {
+          description 'the VM\'s Docker runs the home'
+          technology 'Docker Engine'
+          sysbox = node 'Sysbox' {
+            description 'gives the cage its own users and inner Docker'
+            technology 'sysbox-runc'
+            cage = instanceOf o3s.cage
+          }
+        }
+      }
+    }
+    net = node 'internet' {
+      description 'what lies past the host'
+      technology 'TCP/IP'
+      internet = instanceOf internet
+    }
+  }
+  vz.machine.cli -[control]-> vz.machine.vm 'boots in an o3s process' {
+    technology 'Virtualization framework'
+  }
+  vz.machine.host -[traffic]-> vz.machine.vm.sshd 'carries the cage\'s SSH route to' {
+    technology 'vsock, a Unix socket on the host'
+  }
+  vz.machine.vm.sshd -[traffic]-> vz.machine.vm.engine.sysbox.cage 'runs the o3s that hands the editor\'s SSH to' {
+    technology 'docker exec'
+  }
+  vz.machine.vm.engine -[traffic]-> vz.machine.vm.capture 'sends its builds\' and containers\' flows and names through' {
     technology 'REDIRECT, TPROXY'
   }
 }
 
 views {
+  deployment view cloud-hypervisor {
+    title 'Deployment: VM home on Linux'
+    include cloud-hypervisor.machine, cloud-hypervisor.net, cloud-hypervisor.machine.editor, cloud-hypervisor.machine.cli, cloud-hypervisor.machine.vm, cloud-hypervisor.machine.host, cloud-hypervisor.net.internet, cloud-hypervisor.machine.vm.engine, cloud-hypervisor.machine.vm.capture, cloud-hypervisor.machine.vm.forward, cloud-hypervisor.machine.vm.sshd, cloud-hypervisor.machine.vm.engine.sysbox, cloud-hypervisor.machine.vm.engine.sysbox.cage
+    include cloud-hypervisor.machine.cli -> cloud-hypervisor.machine.host with {
+      title 'starts the host process of,
+runs the o3s in a VM
+home\'s VM through'
+      technology 'process, SSH'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.editor -> cloud-hypervisor.machine.cli with {
+      title 'reaches the cage through'
+      technology 'SSH ProxyCommand'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.vm.engine.sysbox.cage -> cloud-hypervisor.machine.vm.forward with {
+      title 'carries each connection
+and name through'
+      technology 'CONNECT, DNS over Unix
+socket'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.vm.forward -> cloud-hypervisor.machine.host with {
+      title 'carries the cage\'s sockets
+to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.vm.capture -> cloud-hypervisor.machine.host with {
+      title 'carries each flow and
+name of the VM to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.host -> cloud-hypervisor.net.internet with {
+      title 'reaches with secrets
+added, resolves allowed
+names of'
+      technology 'HTTPS, DNS'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.cli -> cloud-hypervisor.machine.vm with {
+      title 'boots in a
+cloud-hypervisor process'
+      technology 'Cloud Hypervisor'
+      color ase-plain
+      line dashed
+    }
+    include cloud-hypervisor.machine.host -> cloud-hypervisor.machine.vm.sshd with {
+      title 'carries the cage\'s SSH
+route to'
+      technology 'vsock, a Unix socket on
+the host'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.vm.sshd -> cloud-hypervisor.machine.vm.engine.sysbox.cage with {
+      title 'runs the o3s that hands
+the editor\'s SSH to'
+      technology 'docker exec'
+      color ase-traffic
+      line solid
+    }
+    include cloud-hypervisor.machine.vm.engine -> cloud-hypervisor.machine.vm.capture with {
+      title 'sends its builds\' and
+containers\' flows and
+names through'
+      technology 'REDIRECT, TPROXY'
+      color ase-traffic
+      line solid
+    }
+    exclude o3s.cage.bridge -> o3s.host.relay
+    exclude o3s.cli.driver -> o3s.cage
+    exclude o3s.cli.cagessh -> o3s.cage.cagesshd
+    style * {
+      size sm
+      textSize xs
+    }
+    style cloud-hypervisor.machine {
+      color ase-boundary
+      opacity 6%
+    }
+    style cloud-hypervisor.net {
+      color ase-boundary
+      opacity 6%
+    }
+    style cloud-hypervisor.machine.vm {
+      color ase-boundary
+      opacity 10%
+    }
+    style cloud-hypervisor.machine.vm.engine {
+      color ase-boundary
+      opacity 14%
+    }
+    style cloud-hypervisor.machine.vm.engine.sysbox {
+      color ase-boundary
+      opacity 18%
+    }
+  }
   view container of o3s {
     title 'Containers'
     include developer, editor, o3s, internet, o3s.cli, o3s.cage, o3s.capture, o3s.forward, o3s.host
@@ -377,6 +572,111 @@ names of'
       textSize xs
     }
   }
+  deployment view hcs {
+    title 'Deployment: VM home on Windows'
+    include hcs.machine, hcs.net, hcs.machine.editor, hcs.machine.cli, hcs.machine.vm, hcs.machine.host, hcs.net.internet, hcs.machine.vm.engine, hcs.machine.vm.capture, hcs.machine.vm.forward, hcs.machine.vm.sshd, hcs.machine.vm.engine.sysbox, hcs.machine.vm.engine.sysbox.cage
+    include hcs.machine.cli -> hcs.machine.host with {
+      title 'starts the host process of,
+runs the o3s in a VM
+home\'s VM through'
+      technology 'process, SSH'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.editor -> hcs.machine.cli with {
+      title 'reaches the cage through'
+      technology 'SSH ProxyCommand'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.vm.engine.sysbox.cage -> hcs.machine.vm.forward with {
+      title 'carries each connection
+and name through'
+      technology 'CONNECT, DNS over Unix
+socket'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.vm.forward -> hcs.machine.host with {
+      title 'carries the cage\'s sockets
+to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.vm.capture -> hcs.machine.host with {
+      title 'carries each flow and
+name of the VM to'
+      technology 'vsock'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.host -> hcs.net.internet with {
+      title 'reaches with secrets
+added, resolves allowed
+names of'
+      technology 'HTTPS, DNS'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.cli -> hcs.machine.vm with {
+      title 'boots as a compute
+system'
+      technology 'Host Compute Service'
+      color ase-plain
+      line dashed
+    }
+    include hcs.machine.host -> hcs.machine.vm.sshd with {
+      title 'carries the cage\'s SSH
+route to'
+      technology 'vsock, Hyper-V sockets
+on the host'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.vm.sshd -> hcs.machine.vm.engine.sysbox.cage with {
+      title 'runs the o3s that hands
+the editor\'s SSH to'
+      technology 'docker exec'
+      color ase-traffic
+      line solid
+    }
+    include hcs.machine.vm.engine -> hcs.machine.vm.capture with {
+      title 'sends its builds\' and
+containers\' flows and
+names through'
+      technology 'REDIRECT, TPROXY'
+      color ase-traffic
+      line solid
+    }
+    exclude o3s.cage.bridge -> o3s.host.relay
+    exclude o3s.cli.driver -> o3s.cage
+    exclude o3s.cli.cagessh -> o3s.cage.cagesshd
+    style * {
+      size sm
+      textSize xs
+    }
+    style hcs.machine {
+      color ase-boundary
+      opacity 6%
+    }
+    style hcs.net {
+      color ase-boundary
+      opacity 6%
+    }
+    style hcs.machine.vm {
+      color ase-boundary
+      opacity 10%
+    }
+    style hcs.machine.vm.engine {
+      color ase-boundary
+      opacity 14%
+    }
+    style hcs.machine.vm.engine.sysbox {
+      color ase-boundary
+      opacity 18%
+    }
+  }
   deployment view process {
     title 'Deployment: process home'
     include process.machine, process.net, process.machine.editor, process.machine.cli, process.machine.engine, process.machine.host, process.net.internet, process.machine.engine.runtime, process.machine.engine.runtime.cage
@@ -438,10 +738,10 @@ names of'
       opacity 14%
     }
   }
-  deployment view vm {
-    title 'Deployment: VM home'
-    include vm.machine, vm.net, vm.machine.editor, vm.machine.cli, vm.machine.vm, vm.machine.host, vm.net.internet, vm.machine.vm.engine, vm.machine.vm.capture, vm.machine.vm.forward, vm.machine.vm.sshd, vm.machine.vm.engine.sysbox, vm.machine.vm.engine.sysbox.cage
-    include vm.machine.cli -> vm.machine.host with {
+  deployment view vz {
+    title 'Deployment: VM home on macOS'
+    include vz.machine, vz.net, vz.machine.editor, vz.machine.cli, vz.machine.vm, vz.machine.host, vz.net.internet, vz.machine.vm.engine, vz.machine.vm.capture, vz.machine.vm.forward, vz.machine.vm.sshd, vz.machine.vm.engine.sysbox, vz.machine.vm.engine.sysbox.cage
+    include vz.machine.cli -> vz.machine.host with {
       title 'starts the host process of,
 runs the o3s in a VM
 home\'s VM through'
@@ -449,13 +749,13 @@ home\'s VM through'
       color ase-traffic
       line solid
     }
-    include vm.machine.editor -> vm.machine.cli with {
+    include vz.machine.editor -> vz.machine.cli with {
       title 'reaches the cage through'
       technology 'SSH ProxyCommand'
       color ase-traffic
       line solid
     }
-    include vm.machine.vm.engine.sysbox.cage -> vm.machine.vm.forward with {
+    include vz.machine.vm.engine.sysbox.cage -> vz.machine.vm.forward with {
       title 'carries each connection
 and name through'
       technology 'CONNECT, DNS over Unix
@@ -463,21 +763,21 @@ socket'
       color ase-traffic
       line solid
     }
-    include vm.machine.vm.forward -> vm.machine.host with {
+    include vz.machine.vm.forward -> vz.machine.host with {
       title 'carries the cage\'s sockets
 to'
       technology 'vsock'
       color ase-traffic
       line solid
     }
-    include vm.machine.vm.capture -> vm.machine.host with {
+    include vz.machine.vm.capture -> vz.machine.host with {
       title 'carries each flow and
 name of the VM to'
       technology 'vsock'
       color ase-traffic
       line solid
     }
-    include vm.machine.host -> vm.net.internet with {
+    include vz.machine.host -> vz.net.internet with {
       title 'reaches with secrets
 added, resolves allowed
 names of'
@@ -485,27 +785,29 @@ names of'
       color ase-traffic
       line solid
     }
-    include vm.machine.cli -> vm.machine.vm with {
-      title 'runs'
-      technology 'hypervisor'
+    include vz.machine.cli -> vz.machine.vm with {
+      title 'boots in an o3s process'
+      technology 'Virtualization
+framework'
       color ase-plain
       line dashed
     }
-    include vm.machine.host -> vm.machine.vm.sshd with {
+    include vz.machine.host -> vz.machine.vm.sshd with {
       title 'carries the cage\'s SSH
 route to'
-      technology 'vsock'
+      technology 'vsock, a Unix socket on
+the host'
       color ase-traffic
       line solid
     }
-    include vm.machine.vm.sshd -> vm.machine.vm.engine.sysbox.cage with {
+    include vz.machine.vm.sshd -> vz.machine.vm.engine.sysbox.cage with {
       title 'runs the o3s that hands
 the editor\'s SSH to'
       technology 'docker exec'
       color ase-traffic
       line solid
     }
-    include vm.machine.vm.engine -> vm.machine.vm.capture with {
+    include vz.machine.vm.engine -> vz.machine.vm.capture with {
       title 'sends its builds\' and
 containers\' flows and
 names through'
@@ -520,23 +822,23 @@ names through'
       size sm
       textSize xs
     }
-    style vm.machine {
+    style vz.machine {
       color ase-boundary
       opacity 6%
     }
-    style vm.net {
+    style vz.net {
       color ase-boundary
       opacity 6%
     }
-    style vm.machine.vm {
+    style vz.machine.vm {
       color ase-boundary
       opacity 10%
     }
-    style vm.machine.vm.engine {
+    style vz.machine.vm.engine {
       color ase-boundary
       opacity 14%
     }
-    style vm.machine.vm.engine.sysbox {
+    style vz.machine.vm.engine.sysbox {
       color ase-boundary
       opacity 18%
     }

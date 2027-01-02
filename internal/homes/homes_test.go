@@ -272,3 +272,19 @@ func TestNameFromTurnsAFolderIntoAName(t *testing.T) {
 		}
 	}
 }
+
+// Each engine that runs a home's stack has a deployment view of its own in the architecture, so the pictures show
+// where each engine runs the home.
+func TestEachEngineHasItsOwnArchitectureView(t *testing.T) {
+	// Each engine reads the view file named after it.
+	for _, engine := range []string{homes.CloudHypervisor, homes.HCS, homes.Process, homes.VZ} {
+		view, err := os.ReadFile(filepath.Join("..", "..", "docs", "architecture", "views", engine+".yaml"))
+		if err != nil {
+			t.Fatalf("the architecture draws no view of the engine %s: %v", engine, err)
+		}
+		// The view shows the engine's own deployment.
+		if !slices.Contains(strings.Split(string(view), "\n"), "scope: "+engine) {
+			t.Errorf("views/%s.yaml shows no deployment %s", engine, engine)
+		}
+	}
+}
