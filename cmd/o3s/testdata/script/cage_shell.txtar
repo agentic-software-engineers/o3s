@@ -25,5 +25,6 @@ stderr 'no home named nowhere, list them with o3s list'
 
 -- want.log --
 up --workspace-folder $WORK/o3s --log-format json
+read-configuration --workspace-folder $WORK/o3s --include-merged-configuration --log-format json
 exec --workspace-folder $WORK/o3s --container-id cage-id bash
 -- empty --

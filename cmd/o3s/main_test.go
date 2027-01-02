@@ -30,17 +30,19 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 
 // fakeDocker stands in for the container engine, so a script sees which containers and stacks run, how the cage last
 // ended, when the cage started and under which runtime as $WORK/cage-started and $WORK/cage-runtime hold them, the
-// stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
-// runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It
-// keeps one context, whose endpoint $WORK/docker-context holds, as releases up to 0.9.3 made it, and removes it. It
-// takes the cage's login key into $WORK/paired and a key the user adds into $WORK/authorized, answering both with the
-// cage's host key, and a key the user takes out again into $WORK/unauthorized.
+// stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which runtimes
+// it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It keeps one
+// context, whose endpoint $WORK/docker-context holds, as releases up to 0.9.3 made it, and removes it. It keeps the VS
+// Code extensions it hands the cage in $WORK/extensions, and takes the cage's login key into $WORK/paired and a key the
+// user adds into $WORK/authorized, answering both with the cage's host key, and a key the user takes out again into
+// $WORK/unauthorized.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
 case "$*" in
   context\ inspect*) cat "$WORK/docker-context" 2>/dev/null || exit 1 ;;
   context\ rm*) rm -f "$WORK/docker-context" ;;
+  exec*sshd-extensions.sh\ --keep) cat > "$WORK/extensions" ;;
   exec*sshd-authorize.sh\ --remove) cat > "$WORK/unauthorized" ;;
   exec*sshd-authorize.sh) cat > "$WORK/authorized"; echo '` + fixture.PublicKey + `' ;;
   exec*sshd-pair.sh) cat > "$WORK/paired"; echo '` + fixture.PublicKey + `' ;;
@@ -63,11 +65,12 @@ exit 0
 
 // fakeDevcontainer stands in for the devcontainer CLI, so a script sees each rebuild an update asks for and each command run in the cage.
 // Its up with a JSON log fails where $WORK/up-fails holds what the command it ran printed, which it writes as a record
-// of that log.
+// of that log, and its merged configuration is the one $WORK/merged-configuration holds, or an empty one.
 const fakeDevcontainer = `#!/bin/sh
 echo "$*" >> "$WORK/devcontainer.log"
 # Answer each command in the cage the way the cage would, as the files a script leaves in $WORK say
 case "$*" in
+  read-configuration*) cat "$WORK/merged-configuration" 2>/dev/null || echo '{"mergedConfiguration":{}}' ;;
   up*--log-format\ json*) [ -f "$WORK/up-fails" ] && { printf '{"type":"raw","level":3,"timestamp":0,"text":"%s"}\n' "$(cat "$WORK/up-fails")" >&2; echo '{"outcome":"error"}'; exit 1; }
     echo '{"outcome":"success","containerId":"cage-id","composeProjectName":"o3s"}' ;;
   exec*"ssh-add -l") [ -f "$WORK/no-agent" ] && exit 2; [ -f "$WORK/no-key" ] && { echo "The agent has no identities."; exit 1; } ;;

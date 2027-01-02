@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,5 +103,46 @@ func TestUpKeepsTheFailingCommandsOutputInTheLog(t *testing.T) {
 	// Require the command's own output in the log
 	if got, want := log.String(), "[1970-01-01T00:00:00.000Z] "+fixture.Message+"\n"; got != want {
 		t.Errorf("log = %q, want %q", got, want)
+	}
+}
+
+// The extensions come from every source of the merged configuration in turn, each once, the later naming taking the
+// earlier's place, and a source that names one with a minus takes it out.
+func TestExtensionsTakesEverySourceOnce(t *testing.T) {
+	dir := t.TempDir()
+	cli := filepath.Join(dir, "devcontainer")
+	fake := "#!/bin/sh\necho \"$*\" > " + filepath.Join(dir, "calls.log") + "\n" +
+		`echo '{"mergedConfiguration":{"customizations":{"vscode":[{"extensions":["a.one","b.two"]},{"settings":{}},{"extensions":["A.One@1.0.0","-b.two","c.three"]}]}}}'` + "\n"
+	// Stop when the fake stays unwritten
+	if err := os.WriteFile(cli, []byte(fake), 0o755); err != nil { //nolint:gosec // the test runs its fake
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got, err := rebuild.Extensions(t.Context(), cli, "/home/ubuntu/o3s")
+
+	// Report a list that differs
+	if want := []string{"A.One@1.0.0", "c.three"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Extensions() = %q, %v, want %q", got, err, want)
+	}
+	calls, _ := os.ReadFile(filepath.Join(dir, "calls.log"))
+	// Require the merged configuration of the home's cage
+	if got, want := strings.TrimSpace(string(calls)), "read-configuration --workspace-folder /home/ubuntu/o3s --include-merged-configuration --log-format json"; got != want {
+		t.Errorf("devcontainer called with %q, want %q", got, want)
+	}
+}
+
+// A configuration the CLI fails to read hands back the failure.
+func TestExtensionsNamesAConfigurationThatStaysUnread(t *testing.T) {
+	cli := filepath.Join(t.TempDir(), "devcontainer")
+	// Stop when the fake stays unwritten
+	if err := os.WriteFile(cli, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil { //nolint:gosec // the test runs its fake
+		t.Fatalf("Setup: %v", err)
+	}
+
+	got, err := rebuild.Extensions(t.Context(), cli, "/home/ubuntu/o3s")
+
+	// Report a list where the configuration stays unread
+	if err == nil || got != nil {
+		t.Errorf("Extensions() = %q, %v, want the failure", got, err)
 	}
 }

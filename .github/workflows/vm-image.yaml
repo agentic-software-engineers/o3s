@@ -24,6 +24,7 @@ on:
       - internal/agekey/**
       - internal/approval/**
       - internal/atomicfile/**
+      - internal/attest/**
       - internal/audit/**
       - internal/blocked/**
       - internal/broker/**

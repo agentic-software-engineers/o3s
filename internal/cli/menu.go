@@ -29,6 +29,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/release"
 	"github.com/agentic-software-engineers/o3s/internal/size"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/supervise"
 	"github.com/agentic-software-engineers/o3s/internal/tui"
 	"github.com/agentic-software-engineers/o3s/internal/update"
@@ -418,17 +419,25 @@ func bootsHomes() bool {
 	return err == nil
 }
 
-// vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it.
+// vmFacts reads where the VM of a home in one stands, absent where its driver stays silent, with the fact that names it
+// and, where a new image waits for the VM's next start, the fact that names the day it was staged.
 func vmFacts(ctx context.Context, r homes.Record) (vmstate.State, []menu.Fact) {
 	state := vmstate.Absent
-	// Read the VM's state where its driver answers
+	var waits time.Time
+	// Read the VM's state and its waiting image where its driver answers
 	if m, err := managed(r); err == nil {
 		// Take the state the driver names
 		if s, err := m.state(ctx); err == nil {
 			state = s
 		}
+		waits, _ = m.d.Staged(ctx, m.name)
 	}
-	return state, []menu.Fact{{Label: "VM", State: state.Word()}}
+	facts := []menu.Fact{{Label: "VM", State: state.Word()}}
+	// Name the new image that waits for the VM's next start
+	if !waits.IsZero() {
+		facts = append(facts, menu.Fact{Label: "VM image", Value: newSince(waits), State: status.Waiting})
+	}
+	return state, facts
 }
 
 // homeSize names the processors and memory the cage runs within: in a VM home each part the home sets for the cage or

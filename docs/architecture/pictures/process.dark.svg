@@ -35,25 +35,27 @@
 <rect x="2016" y="96" width="320" height="208" rx="6" fill="#0d0f0f" stroke="#3a4450" stroke-width="1"/>
 <rect x="480" y="48" width="512" height="256" rx="6" fill="#1e2122" stroke="#3a4450" stroke-width="1"/>
 <rect x="512" y="96" width="416" height="176" rx="6" fill="#333739" stroke="#3a4450" stroke-width="1"/>
-<path d="M256 352 L640 352 L640 256" fill="none" stroke="#b4bec9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
-<path d="M644.24 260.24 L640 256 L635.76 260.24" fill="none" stroke="#b4bec9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M256 352 L640 352 L640 256" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M644.24 260.24 L640 256 L635.76 260.24" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M256 432 L1728 432 L1728 256" fill="none" stroke="#b4bec9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
 <path d="M1732.24 260.24 L1728 256 L1723.76 260.24" fill="none" stroke="#b4bec9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M256 192 L592 192" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M587.76 196.24 L592 192 L587.76 187.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M144 240 L144 336" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M139.76 331.76 L144 336 L148.24 331.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M848 200 L1600 200" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1595.76 204.24 L1600 200 L1595.76 195.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M1856 200 L2048 200" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M2043.76 204.24 L2048 200 L2043.76 195.76" fill="none" stroke="#27bbe5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="391" y="336" width="114" height="32" rx="4" fill="#0d0f0f"/>
-<text x="398.6" y="344" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="98.8" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">builds and starts</text>
-<text x="395.2" y="360" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="105.6" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[Docker Compose]</text>
+<rect x="368" y="320" width="160" height="64" rx="4" fill="#0d0f0f"/>
+<text x="377.52" y="328" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="140.96" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">builds and starts, hands</text>
+<text x="392.45" y="344" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="111.1" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">the editor's SSH to</text>
+<text x="372.1" y="360" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="151.8" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[Docker Compose, docker</text>
+<text x="431.5" y="376" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="33" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">exec]</text>
 <rect x="1391.5" y="416" width="161" height="32" rx="4" fill="#0d0f0f"/>
 <text x="1395.91" y="424" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="152.18" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">starts the host process of</text>
 <text x="1442.3" y="440" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="59.4" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[process]</text>
-<rect x="367" y="176" width="114" height="32" rx="4" fill="#0d0f0f"/>
-<text x="390.49" y="184" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="67.02" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">attaches to</text>
-<text x="371.2" y="200" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="105.6" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[Dev Containers]</text>
+<rect x="64" y="272" width="160" height="32" rx="4" fill="#0d0f0f"/>
+<text x="68.05" y="280" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="151.91" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">reaches the cage through</text>
+<text x="84.6" y="296" font-family="'Geist Mono', 'DejaVu Sans Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" textLength="118.8" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#b4bec9">[SSH ProxyCommand]</text>
 <rect x="1144" y="168" width="160" height="64" rx="4" fill="#0d0f0f"/>
 <text x="1153.36" y="176" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="141.27" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">carries each connection</text>
 <text x="1169.93" y="192" font-family="'Geist', ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" textLength="108.15" lengthAdjust="spacingAndGlyphs" dominant-baseline="central" xml:space="preserve" fill="#f5fafa">and name through</text>
