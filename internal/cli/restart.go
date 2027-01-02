@@ -23,7 +23,7 @@ func waitingImage(ctx context.Context, errOut io.Writer, m machine, t targets) v
 	if !t.image || m.d == nil || leftToMachine(m.r.Engine) != nil {
 		return vm.Waiting{}
 	}
-	w, err := m.d.Waiting(ctx, m.name)
+	w, err := m.d.CheckUrgent(ctx, m.name)
 	switch {
 	// Name the fix the VM stays without
 	case errors.Is(err, vm.ErrRejected):
@@ -46,7 +46,7 @@ func leadOnto(cmd *cobra.Command, m machine, w vm.Waiting, swap, restart bool) e
 	out := cmd.OutOrStdout()
 	switch {
 	// Offer the restart onto an urgent image, or onto any staged one the user asked for
-	case w.Urgent != "" || restart && w.Staged:
+	case w.Urgent != "" || restart && !w.Since.IsZero():
 		return offerRestart(cmd, m, w.Urgent, restart)
 	// Say why the restart the user asked for stays away
 	case restart:

@@ -24,6 +24,12 @@ grep '^stage o3s$' $WORK/vm.log
 exec o3s list
 stdout '^o3s +vm +'$FILES' +running +new since [0-9]{4}-[0-9]{2}-[0-9]{2}$'
 
+# list marks a waiting image that brings an urgent fix
+cp $WORK/urgent $WORK/staged-o3s
+exec o3s list
+stdout '^o3s +vm +'$FILES' +running +urgent since [0-9]{4}-[0-9]{2}-[0-9]{2}$'
+cp $WORK/empty $WORK/staged-o3s
+
 # An image that failed to come up on the VM before stays out, with a warning, and the VM keeps its image
 cp $WORK/empty $WORK/new-image
 cp $WORK/empty $WORK/image-rejected
@@ -47,6 +53,8 @@ exec o3s list
 stdout '^o3s +vm +'$FILES' +running +current$'
 
 -- empty --
+-- urgent --
+a flaw in the kernel's network stack
 -- rolled-back --
 the new image failed to come up
 -- run-units --

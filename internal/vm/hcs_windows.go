@@ -170,14 +170,14 @@ func (HCS) NewImage(ctx context.Context, name string) (bool, error) {
 	return newImage(ctx, name, rootDisk)
 }
 
-// Waiting reads what the VM holds staged for its next start, and the urgent fix it brings.
-func (HCS) Waiting(ctx context.Context, name string) (Waiting, error) {
-	return waiting(ctx, name, rootDisk)
+// Waiting reads what the VM's record says of the image it takes at its next start.
+func (HCS) Waiting(_ context.Context, name string) (Waiting, error) {
+	return waiting(name, rootDisk)
 }
 
-// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
-func (HCS) Staged(_ context.Context, name string) (time.Time, error) {
-	return staged(name, rootDisk)
+// CheckUrgent asks the registry what urgent fix the VM's staged image brings, and records it.
+func (HCS) CheckUrgent(ctx context.Context, name string) (Waiting, error) {
+	return checkUrgent(ctx, name, rootDisk)
 }
 
 // Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
