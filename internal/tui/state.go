@@ -28,6 +28,7 @@ var looks = map[status.Word]look{
 	status.Ended:       {symbol: "●", color: dim},
 	status.Expired:     {symbol: "!", color: warning},
 	status.Failed:      {symbol: "✗", color: removed},
+	status.Forwarded:   {symbol: "!", color: removed},
 	status.Privileged:  {symbol: "!", color: removed},
 	status.Installed:   {symbol: "✓", color: added},
 	status.Invalid:     {symbol: "✗", color: removed},

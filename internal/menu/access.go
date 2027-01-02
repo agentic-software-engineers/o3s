@@ -108,12 +108,12 @@ var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA", "ISSUE"}
 // ForwardRow is how a thing this machine hands the cage shows in a row: how, the way it comes in, and the issue that
 // tracks it.
 func ForwardRow(f access.Forward) []Cell {
-	mode := f.Mode
+	mode := Cell{Value: f.Mode}
 	// Mark what this machine forwards into the cage
 	if f.Mode == access.Forwarded {
-		mode += " !"
+		mode = Cell{State: status.Forwarded}
 	}
-	return []Cell{{Value: mode}, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
+	return []Cell{mode, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
 }
 
 // WideningHeader labels a row of a feature that lifts limits of the cage.

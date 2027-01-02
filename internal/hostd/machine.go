@@ -51,7 +51,9 @@ type mount struct {
 }
 
 // fromMachine lists what reaches the home's running cage: its mounts from the engine, each read-only or read-write,
-// and what the editor's connection carries, as the cage's sshd and git say it stands. A stopped cage holds nothing,
+// and what the editor's connection carries, as the cage's sshd and git say it stands. The cage's sshd is the barrier
+// to read, as the editor may ask for the agent past the entry's ForwardAgent no; its answer is the cage's own word,
+// which a cage whose root is already taken could bend. A stopped cage holds nothing,
 // and an engine that gives no answer or answers in another shape fails, leaving the list unknown.
 func fromMachine(ctx context.Context, engine job.Transport, p Place) ([]access.Forward, error) {
 	line, err := cage(ctx, engine, p, "{{.State}} {{.ID}}")
