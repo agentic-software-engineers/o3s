@@ -204,3 +204,34 @@ func TestEnvNamesTheViewsCertInTheVM(t *testing.T) {
 		t.Errorf("Env() = %v, .env lacks %q:\n%s", err, want, data)
 	}
 }
+
+// A cage made with another proxy CA comes from another stack, so a CA that changes calls for the rebuild that brings
+// it to the cage and the engine.
+func TestEnvDigestFollowsTheProxysCA(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	r := homes.Record{Name: fixture.HomeName, Path: aHome(t), Guest: true}
+	cert := CertFile(paths.Proxy())
+	digests := make([]string, 0, 2)
+	// Write the values once for each CA
+	for _, ca := range []string{fixture.Reply, fixture.Message} {
+		// Stop when the CA's folder fails to appear
+		if err := os.MkdirAll(filepath.Dir(cert), 0o750); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		// Stop when the CA stays unwritten
+		if err := os.WriteFile(cert, []byte(ca), 0o600); err != nil {
+			t.Fatalf("Setup: %v", err)
+		}
+		d, err := Env(r, Cage{Runtime: "runc"})
+		// Stop when the values stay unwritten
+		if err != nil {
+			t.Fatalf("Env() = %v", err)
+		}
+		digests = append(digests, d)
+	}
+
+	// Require another digest for another CA
+	if digests[0] == digests[1] {
+		t.Errorf("Env() = %q for both CAs, want a digest of its own for each", digests[0])
+	}
+}

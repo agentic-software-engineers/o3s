@@ -47,6 +47,7 @@ case "$*" in
   exec*sshd-authorize.sh\ --remove) cat > "$WORK/unauthorized" ;;
   exec*sshd-authorize.sh) cat > "$WORK/authorized"; echo '` + fixture.PublicKey + `' ;;
   exec*sshd-pair.sh) cat > "$WORK/paired"; echo '` + fixture.PublicKey + `' ;;
+  ps*name=^o3s-job-*) [ -f "$WORK/job-running" ] && echo job-id ;;
   ps*service=cage*status=exited*) [ -f "$WORK/cage-oom" ] && echo cage-id ;;
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
   inspect*io.o3s.stack.digest*) echo "$([ -f "$WORK/cage-up" ] && echo true || echo false) $(cat "$WORK/cage-digest" 2>/dev/null)" ;;
@@ -222,6 +223,16 @@ esac
 exit 0
 `
 
+// fakeEngineCA stands in for the VM image's command that reads the proxy's CA, so a script sees each question o3s
+// asks it, finds the CA stale where $WORK/engine-stale exists, and fails to check where $WORK/engine-broken exists.
+const fakeEngineCA = `#!/bin/sh
+echo "$*" >> "$WORK/engine-ca.log"
+# Fail to check where the script says so
+if [ "$*" = stale ] && [ -f "$WORK/engine-broken" ]; then exit 2; fi
+# Find the CA stale where the script says so
+case "$*" in stale) [ -f "$WORK/engine-stale" ] ;; esac
+`
+
 // fakeSudo stands in for sudo, so a script sees each command o3s runs as root.
 const fakeSudo = `#!/bin/sh
 echo "$*" >> "$WORK/sudo.log"
@@ -366,7 +377,7 @@ func TestEveryScriptHoldsForTheBinary(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(bin, "devcontainer"), []byte(fakeDevcontainer), 0o755); err != nil { //nolint:gosec // the scripts run the fake CLI
 				return err
 			}
-			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "loginctl": fakeLoginctl, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
+			fakes := map[string]string{"aa-enabled": fakeAaEnabled, "cmd.exe": fakeCmd, "code": fakeCode, "loginctl": fakeLoginctl, "o3s-engine-ca": fakeEngineCA, "sudo": fakeSudo, "systemctl": fakeSystemctl, "wslpath": fakeWslpath}
 			// Write every other fake the scripts call
 			for name, script := range fakes {
 				// Hand back a fake that stays unwritten

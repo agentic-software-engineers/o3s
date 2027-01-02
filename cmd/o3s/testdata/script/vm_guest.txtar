@@ -46,9 +46,44 @@ stderr 'run o3s secret add on the host'
 exec o3s firewall
 stdout '^HOST'
 
-# cage rebuild in the VM rebuilds the cage from the home's files there with the VM's devcontainer CLI
+# cage rebuild in the VM rebuilds the cage from the home's files there with the VM's devcontainer CLI, leaving the
+# engine running where it trusts the proxy's CA the system trusts
 exec o3s cage rebuild
 grep '^up --workspace-folder '$WORK'/o3s --log-format json --remove-existing-container$' $WORK/devcontainer.log
+grep '^stale$' $WORK/engine-ca.log
+! grep 'restart docker.service' $WORK/sudo.log
+
+# A rebuild restarts the engine first where the proxy's CA changed since it started, so its pulls trust the new CA
+rm $WORK/devcontainer.log
+exec sh -c 'touch $WORK/engine-stale'
+exec o3s cage rebuild
+grep '^-n systemctl restart docker.service$' $WORK/sudo.log
+exists $WORK/devcontainer.log
+
+# but leaves an engine that runs a job alone, naming the job that keeps it, and rebuilds nothing
+rm $WORK/devcontainer.log $WORK/sudo.log
+exec sh -c 'touch $WORK/job-running'
+! exec o3s cage rebuild
+stderr 'a job runs on this VM''s engine'
+! exists $WORK/sudo.log
+! exists $WORK/devcontainer.log
+rm $WORK/job-running
+
+# and hands back a check of the trust bundle that fails, as only the check's own answer says the CA stands
+rm $WORK/engine-stale
+exec sh -c 'touch $WORK/engine-broken'
+! exec o3s cage rebuild
+stderr 'check the engine''s trust bundle'
+! exists $WORK/sudo.log
+! exists $WORK/devcontainer.log
+rm $WORK/engine-broken
+
+# An image that notes no CA for its engine leaves the engine as it runs, and says so
+rm $WORK/.bin/o3s-engine-ca
+exec o3s cage rebuild
+stderr 'restart the engine'
+! exists $WORK/sudo.log
+exists $WORK/devcontainer.log
 
 -- token --
 example-token

@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"os/exec"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
+	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
 // cageRebuild is the command that rebuilds a home's cage, which every message that leaves the rebuild to the user names.
@@ -56,10 +60,51 @@ func rebuildCage(cmd *cobra.Command, r homes.Record) error {
 		}
 		return m.rebuild(cmd)
 	}
+	// Bring the VM's engine onto the proxy's CA the system trusts before the rebuild pulls through the proxy
+	if r.Guest {
+		// Hand back an engine that keeps its CA
+		if err := engineOnCA(cmd, r); err != nil {
+			return err
+		}
+	}
 	cli, ok := rebuild.CLI()
 	// Point at the installer where the devcontainer CLI is missing
 	if !ok {
 		return fmt.Errorf("%s runs the devcontainer CLI, which install.sh installs unless run with --no-devcontainer", cmd.CommandPath())
 	}
 	return rebuild.Run(cmd.Context(), cli, r.Path, cmd.OutOrStdout())
+}
+
+// engineOnCA restarts the VM's engine where the trust bundle, which holds the proxy's CA, changed since the engine
+// started, as the engine reads the bundle once as it starts. An engine that runs a job stays as it is, so the job runs
+// to its end, and an image whose engine notes no CA leaves the engine running and names the restart.
+func engineOnCA(cmd *cobra.Command, r homes.Record) error {
+	// Leave the engine of an image that notes no CA as it runs, naming the restart
+	if _, err := exec.LookPath(vm.EngineCA); err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "This VM's image notes no proxy CA for its engine. Where the rebuild's pulls turn the proxy's certificate down, restart the engine with sudo systemctl restart docker.service and run %s again.\n", rebuildCommand(r))
+		return nil
+	}
+	err := exec.CommandContext(cmd.Context(), vm.EngineCA, "stale").Run()
+	// Leave an engine whose CA stands, which the check answers with exit status 1
+	if e, ok := errors.AsType[*exec.ExitError](err); ok && e.ExitCode() == 1 {
+		return nil
+	}
+	// Hand back a check that fails to run
+	if err != nil {
+		return fmt.Errorf("check the engine's trust bundle: %w", err)
+	}
+	out, err := exec.CommandContext(cmd.Context(), "docker", "ps", "-q", "--filter", "name=^o3s-job-").Output()
+	// Hand back an engine that fails to list its jobs
+	if err != nil {
+		return fmt.Errorf("list the jobs on this VM's engine: %w", err)
+	}
+	// Leave an engine that runs a job, naming the rebuild to run once it ends
+	if jobs := strings.Fields(string(out)); len(jobs) > 0 {
+		return fmt.Errorf("a job runs on this VM's engine, which restarts to take the proxy's new CA: run %s once it ends (%s)", rebuildCommand(r), strings.Join(jobs, ", "))
+	}
+	// Restart the engine, which answers once it runs again
+	if out, err := exec.CommandContext(cmd.Context(), "sudo", "-n", "systemctl", "restart", "docker.service").CombinedOutput(); err != nil {
+		return fmt.Errorf("restart the engine onto the proxy's CA: %w\n%s", err, out)
+	}
+	return nil
 }
