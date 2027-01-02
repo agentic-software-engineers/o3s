@@ -7,11 +7,11 @@ The home at a glance, and what waits for you.
 
   VM       ! unfinished
   Starts   by hand
+  Size     4 CPUs · 8GiB
 
 ❯ 2 wait for your answer   on Activity
   The cage                 open, start, stop
-  Update                   the cli, the stack and the features
-
+  Update                   cli 1.0.0 -> 2.0.0
 
 
 

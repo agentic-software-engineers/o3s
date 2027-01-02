@@ -43,6 +43,8 @@ type Env interface {
 	SSHHost() string
 	// SSHClient is the SSH client VS Code reaches a cage with, where it reaches one over the cage's own entry.
 	SSHClient(ctx context.Context) (SSHClient, error)
+	// Instance is o3s's own VS Code instance, which VS Code opens cages in, where o3s opens them.
+	Instance(ctx context.Context) (Instance, error)
 }
 
 // Detect finds the environment o3s runs in: a session over SSH, WSL where it names its distribution, and Linux

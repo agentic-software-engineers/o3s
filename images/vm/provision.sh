@@ -7,14 +7,14 @@
 #        Runs once as root in the chroot build.sh mounts the image in, from the payload it
 #        carries in beside this script, with no service started. Brings the cloud image's
 #        packages up to the pinned snapshot of Ubuntu's archive, which every install of the build
-#        reads and the VM's own updates leave for the live one. Lays the image's own files over
+#        reads and an apt run in the VM leaves for the live one. Lays the image's own files over
 #        the system, makes every kernel's initrd for any machine, creates the VM's user the way
 #        cloud-init creates it at a first boot, installs the pinned container engine and Sysbox,
-#        held at their pins, the clock daemon and the vsock tool, leaves snapd out, keeps the
-#        stack's images as one archive for a home's first boot, installs o3s for the VM's user
-#        from the release files, enables the image's units and masks the waits for a network.
-#        Then moves the engine's, the runtime's and the home's data onto the data disk a home's
-#        VM attaches, with the stores of this build emptied.
+#        held at their pins, the clock daemon and the vsock tool, leaves snapd and in-place
+#        updates out, keeps the stack's images as one archive for a home's first boot, installs
+#        o3s for the VM's user from the release files, enables the image's units and masks the
+#        waits for a network. Then moves the engine's, the runtime's and the home's data onto the
+#        data disk a home's VM attaches, with the stores of this build emptied.
 #
 # SEE ALSO
 #        build.sh, drivers.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
@@ -67,8 +67,8 @@ deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
 	printf '%s  %s\n' "${SYSBOX_AMD64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_amd64.deb" \
 		"${SYSBOX_ARM64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_arm64.deb" | sha256sum -c --ignore-missing)
 apt-get install -y -q "/tmp/${deb}"
-# Hold the container engine and Sysbox at the image's pins, which unattended-upgrades and apt's upgrades pass over, so
-# the stack moves with a new image alone and never under a running cage
+# Hold the container engine and Sysbox at the image's pins, which apt's upgrades pass over, so the stack moves with a
+# new image alone and never under a running cage
 apt-mark hold containerd.io docker-ce docker-ce-cli sysbox-ce
 
 # Install the clock daemon, the tool that tells the host the system is up, and the one that loads the capture's rules
@@ -79,6 +79,11 @@ rm -f /etc/chrony/sources.d/*.sources
 
 # Leave snapd out, as the image runs no snaps, so a home's first boot does not wait on its seeding
 apt-get purge -y -q snapd
+
+# Leave every update to a new image, which the VM boots in place of its own: purge what upgrades the system and
+# restarts its services in place, and mask the timers that fetch and install updates
+apt-get purge -y -q unattended-upgrades needrestart
+systemctl mask apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer
 
 # Keep the stack's images, which build.sh saved, as one archive with the names the stack runs them by, for the engine
 # on a home's data disk to load
@@ -92,7 +97,7 @@ sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service
 systemctl enable fstrim.timer o3s-capture.service o3s-clock.service o3s-forward.service o3s-images.service o3s-job-forward.service o3s-ready.service sshd-vsock.socket systemd-networkd.service
 
-# Hand the VM's own updates back to the live archive
+# Hand an apt run in the VM back to the live archive
 rm /etc/apt/apt.conf.d/50o3s-snapshot
 
 # Empty the stores of this build, whose folders the data disk takes over

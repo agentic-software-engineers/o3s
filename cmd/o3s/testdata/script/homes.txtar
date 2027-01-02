@@ -26,16 +26,16 @@ cd $WORK/elsewhere
 ! exec o3s firewall
 stderr '^error: this machine keeps several homes: '$HOME_NAME', o3s, name one with --home$'
 
-# list lists every home with its isolation, its folder and its state
+# list lists every home with its isolation, its folder, its state and its VM's image, which a process home lacks
 exec o3s list
-stdout '^NAME +ISOLATION +FOLDER +STATE$'
-stdout '^'$HOME_NAME' +process +'$WORK'/o3s-'$HOME_NAME' +stopped$'
-stdout '^o3s +process +'$WORK'/o3s +stopped$'
+stdout '^NAME +ISOLATION +FOLDER +STATE +IMAGE$'
+stdout '^'$HOME_NAME' +process +'$WORK'/o3s-'$HOME_NAME' +stopped +-$'
+stdout '^o3s +process +'$WORK'/o3s +stopped +-$'
 
 # ls lists the same homes, as list's alias
 exec o3s ls
-stdout '^NAME +ISOLATION +FOLDER +STATE$'
-stdout '^'$HOME_NAME' +process +'$WORK'/o3s-'$HOME_NAME' +stopped$'
+stdout '^NAME +ISOLATION +FOLDER +STATE +IMAGE$'
+stdout '^'$HOME_NAME' +process +'$WORK'/o3s-'$HOME_NAME' +stopped +-$'
 
 # A home this machine lacks is named, with the command that lists the homes it keeps
 ! exec o3s --home nowhere firewall

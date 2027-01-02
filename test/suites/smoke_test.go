@@ -3,6 +3,7 @@ package suites_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,6 +53,49 @@ func TestThePromotionNeedsTheSmoke(t *testing.T) {
 	// Require the condition to read the tag alone
 	if promote.If != "${{ !contains(github.ref_name, '-rc.') }}" {
 		t.Errorf("promote runs if %q, want it to read the tag alone", promote.If)
+	}
+}
+
+// A release's VM image turns current, the image o3s update offers homes, once the whole smoke test succeeds: the job
+// that moves its tag needs the smoke and runs without a condition of its own.
+func TestTheImageTurnsCurrentOnceTheSmokePasses(t *testing.T) {
+	jobs := theGating(t, "publish.yaml")
+	current := jobs["current"]
+
+	// Require the move of the image's tag to need the smoke test alone, with GitHub's own rule that it succeeds
+	if current.Needs != "smoke" || current.If != "" {
+		t.Errorf("current needs %v and runs if %q, want the smoke test and no condition", current.Needs, current.If)
+	}
+}
+
+// A release whose VM image's tag fails to move opens an issue, the way a failed smoke test or promotion does: the
+// report needs the move and runs on its failure.
+func TestAFailedImageTagOpensAnIssue(t *testing.T) {
+	report := theGating(t, "publish.yaml")["report"]
+	needs, _ := report.Needs.([]any)
+
+	// Require the report to wait for the move of the image's tag and to run where it fails
+	if !slices.Contains(needs, any("current")) || !strings.Contains(report.If, "needs.current.result == 'failure'") {
+		t.Errorf("report needs %v and runs if %q, want the image's tag among its needs and its failure in its condition", report.Needs, report.If)
+	}
+}
+
+// A night's revision of the VM image turns current only once the smoke test of it succeeds: the job that moves the tag
+// needs the smoke, which needs the revision's build, and the move keeps GitHub's own rule that its needs succeed, so a
+// failed, skipped or canceled test leaves homes on the image they take.
+func TestANightlyRevisionTurnsCurrentOnceItsSmokePasses(t *testing.T) {
+	jobs := theGating(t, "vm-image-nightly.yaml")
+	current, smoke := jobs["current"], jobs["smoke"]
+	currentNeeds, _ := current.Needs.([]any)
+	smokeNeeds, _ := smoke.Needs.([]any)
+
+	// Require the move to need the smoke and to keep GitHub's own rule that it succeeds
+	if !slices.Contains(currentNeeds, any("smoke")) || current.If != "" {
+		t.Errorf("current needs %v and runs if %q, want the smoke among its needs and no condition", current.Needs, current.If)
+	}
+	// Require the smoke to test the night's revision
+	if !slices.Contains(smokeNeeds, any("image")) || !strings.HasSuffix(smoke.Uses, "/smoke.yaml") {
+		t.Errorf("smoke needs %v and uses %q, want the image among its needs and the smoke test", smoke.Needs, smoke.Uses)
 	}
 }
 

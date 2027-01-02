@@ -13,7 +13,7 @@ func TestFlowTheHomeOpensAtItsHomeTab(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
 	// Require the tabs, the facts above the rows and the rows in their order
-	requireLines(t, m, homeTitle, "The home at a glance, and what waits for you.", "", "  Cage     ● running", "  Host     ● running", "  Starts   by hand", "", "❯ 2 wait for your answer   on Activity", "  The cage                 open, start, stop", "  Update                   the cli, the stack and the features")
+	requireLines(t, m, homeTitle, "The home at a glance, and what waits for you.", "", "  Cage     ● running", "  Host     ● running", "  Starts   by hand", "", "❯ 2 wait for your answer   on Activity", "  The cage                 open, start, stop", "  Update                   cli "+fixture.Version+" -> "+fixture.NewerVersion)
 }
 
 // Esc from a dialog a home tab led into lands back on that tab, on the row it began at.

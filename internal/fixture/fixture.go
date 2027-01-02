@@ -287,6 +287,8 @@ const (
 	KeyEndpoint = "https://example.com/api/keys"
 	// KeyPath is the path of KeyEndpoint.
 	KeyPath = "/api/keys"
+	// TokenSettings is the page a forge lists a token's rights on.
+	TokenSettings = "https://example.com/settings/tokens"
 	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
 	KeyField = "raw_key"
 )
@@ -485,6 +487,12 @@ const (
 	OtherFeature = "other"
 	// ThirdFeature is a third feature, which shares an option with Feature.
 	ThirdFeature = "go"
+	// Capability is a Linux capability a feature adds to the cage.
+	Capability = "SYS_PTRACE"
+	// SecurityOption is a security option a feature sets on the cage.
+	SecurityOption = "seccomp=unconfined"
+	// VolumeMount is a volume a feature mounts into the cage, as docker's --mount takes it.
+	VolumeMount = "type=volume,source=example-data,target=/var/lib/example"
 )
 
 // What a feature sets up in the cage beside its hosts.
@@ -781,6 +789,7 @@ func Env() map[string]string {
 		"ENDPOINT_PATH":              EndpointPath,
 		"KEY_ENDPOINT":               KeyEndpoint,
 		"KEY_PATH":                   KeyPath,
+		"TOKEN_SETTINGS":             TokenSettings,
 		"KEY_FIELD":                  KeyField,
 		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
 		"TOKEN_PREFIX":               TokenPrefix,
@@ -864,6 +873,9 @@ func Env() map[string]string {
 		"FEATURE":                    Feature,
 		"OTHER_FEATURE":              OtherFeature,
 		"THIRD_FEATURE":              ThirdFeature,
+		"CAPABILITY":                 Capability,
+		"SECURITY_OPTION":            SecurityOption,
+		"VOLUME_MOUNT":               VolumeMount,
 		"VARIABLE":                   Variable,
 		"MANAGED_FILE":               ManagedFile,
 		"MANAGED_TARGET":             ManagedTarget,

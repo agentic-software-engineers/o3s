@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/key"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
@@ -96,6 +97,28 @@ func TestTheFrameSetsTheContentApartFromADescription(t *testing.T) {
 	if !strings.Contains(got[0], fixture.FeatureAbout+"\n\n"+fixture.OtherFeature) || !strings.Contains(got[1], fixture.FeatureTitle+"\n"+fixture.OtherFeature) {
 		t.Errorf("draw() =\n%s\n\nand\n%s", got[0], got[1])
 	}
+}
+
+// The frame breaks a row of tabs that runs past the width onto further lines, as it breaks the hints, and keeps a row
+// that fits on the title's line.
+func TestTheFrameBreaksTabsPastTheWidth(t *testing.T) {
+	tabs := []string{"Home", "Hosts", "Secrets", "Tools", "Projects", "Activity"}
+	p := page{title: fixture.FeatureTitle, tabs: tabs}
+	narrow := framed()
+	narrow.width = 60
+
+	wide, broken := framed().heading(p), narrow.heading(p)
+
+	joined := stripped(strings.Join(broken, "\n"))
+	// Require one line at the usual width, and at the narrow one every tab whole on lines within the width
+	if len(wide) != 1 || len(broken) != 2 || ansi.StringWidth(stripped(broken[0])) > 60 || ansi.StringWidth(stripped(broken[1])) > 60 || !containsAll(joined, tabs) {
+		t.Errorf("heading() = %q at %d and %q at 60, want one line and two", wide, usualWidth, broken)
+	}
+}
+
+// containsAll reports whether the text holds every word whole.
+func containsAll(text string, words []string) bool {
+	return !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, " "+w+" ") })
 }
 
 // The frame leaves the content the lines between the heading and the hints, the header, the gaps and the hints taken.

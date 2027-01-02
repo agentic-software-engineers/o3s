@@ -62,6 +62,11 @@ func (fakeLookup) Updates() ([]Update, error) {
 	return []Update{{Target: CLI, Name: CLI, Change: fixture.Version + " -> " + fixture.NewerVersion}, {Target: Image, Name: Image, Change: "1 file, 2 images"}, {Target: toolPkg, Name: fixture.Feature, Change: fixture.Major + " -> " + fixture.NewerMajor}}, nil
 }
 
+// Release names the newer release of the cli, as a check already in.
+func (fakeLookup) Release() (Update, bool) {
+	return Update{Target: CLI, Name: CLI, Change: fixture.Version + " -> " + fixture.NewerVersion}, true
+}
+
 // aHomeWithTheTool is aHome holding the tool with its mode set.
 func aHomeWithTheTool() Home {
 	h := aHome

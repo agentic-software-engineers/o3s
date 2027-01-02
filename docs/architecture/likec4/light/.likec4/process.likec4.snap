@@ -22,7 +22,7 @@
       }
     ]
   },
-  "hash": "NMe3Fe3owWNSTqNrTTCCA8Wq4eJqYmhemmOhcBeYbP4",
+  "hash": "MMfpDYIe3f74ClrQ1tIj7cYYNtpW_cR313IoDfTSH40",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -35,8 +35,8 @@
       "parent": null,
       "level": 0,
       "children": [
-        "process.machine.cli",
         "process.machine.editor",
+        "process.machine.cli",
         "process.machine.engine",
         "process.machine.host"
       ],
@@ -74,11 +74,49 @@
       }
     },
     {
-      "id": "process.machine.cli",
+      "id": "process.machine.editor",
       "parent": "process.machine",
       "level": 1,
       "children": [],
       "inEdges": [],
+      "outEdges": [
+        "xwi4kb"
+      ],
+      "kind": "instance",
+      "title": "VS Code",
+      "description": {
+        "txt": "opens the home's projects inside the cage"
+      },
+      "tags": [],
+      "color": "ase-external",
+      "shape": "rectangle",
+      "style": {
+        "border": "dashed",
+        "opacity": 15,
+        "size": "sm",
+        "textSize": "xs"
+      },
+      "deploymentRef": "process.machine.editor",
+      "modelRef": "editor",
+      "x": 32,
+      "y": 128,
+      "width": 224,
+      "height": 112,
+      "labelBBox": {
+        "x": -445,
+        "y": 98,
+        "width": 190,
+        "height": 35
+      }
+    },
+    {
+      "id": "process.machine.cli",
+      "parent": "process.machine",
+      "level": 1,
+      "children": [],
+      "inEdges": [
+        "xwi4kb"
+      ],
       "outEdges": [
         "nlbziy",
         "1416ymg"
@@ -105,46 +143,10 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -17,
-        "y": 300,
+        "x": -451,
+        "y": -3,
         "width": 202,
         "height": 47
-      }
-    },
-    {
-      "id": "process.machine.editor",
-      "parent": "process.machine",
-      "level": 1,
-      "children": [],
-      "inEdges": [],
-      "outEdges": [
-        "s42eof"
-      ],
-      "kind": "instance",
-      "title": "VS Code",
-      "description": {
-        "txt": "opens the home's projects inside the cage"
-      },
-      "tags": [],
-      "color": "ase-external",
-      "shape": "rectangle",
-      "style": {
-        "border": "dashed",
-        "opacity": 15,
-        "size": "sm",
-        "textSize": "xs"
-      },
-      "deploymentRef": "process.machine.editor",
-      "modelRef": "editor",
-      "x": 32,
-      "y": 128,
-      "width": 224,
-      "height": 112,
-      "labelBBox": {
-        "x": -432,
-        "y": 98,
-        "width": 190,
-        "height": 35
       }
     },
     {
@@ -155,7 +157,6 @@
         "process.machine.engine.runtime"
       ],
       "inEdges": [
-        "s42eof",
         "1416ymg"
       ],
       "outEdges": [
@@ -185,8 +186,8 @@
       "width": 512,
       "height": 256,
       "labelBBox": {
-        "x": 61,
-        "y": -277,
+        "x": 428,
+        "y": -597,
         "width": 52,
         "height": 15
       }
@@ -199,7 +200,6 @@
         "process.machine.engine.runtime.cage"
       ],
       "inEdges": [
-        "s42eof",
         "1416ymg"
       ],
       "outEdges": [
@@ -229,8 +229,8 @@
       "width": 416,
       "height": 176,
       "labelBBox": {
-        "x": 61,
-        "y": -282,
+        "x": 428,
+        "y": -602,
         "width": 104,
         "height": 15
       }
@@ -241,7 +241,6 @@
       "level": 3,
       "children": [],
       "inEdges": [
-        "s42eof",
         "1416ymg"
       ],
       "outEdges": [
@@ -269,8 +268,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 125,
-        "y": -243,
+        "x": 492,
+        "y": -563,
         "width": 197,
         "height": 47
       }
@@ -309,8 +308,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1550,
-        "y": -570,
+        "x": 1116,
+        "y": -890,
         "width": 204,
         "height": 47
       }
@@ -350,8 +349,8 @@
       "width": 320,
       "height": 208,
       "labelBBox": {
-        "x": 1986,
-        "y": -946,
+        "x": 1552,
+        "y": -1266,
         "width": 59,
         "height": 15
       }
@@ -386,14 +385,53 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1996,
-        "y": -907,
+        "x": 1562,
+        "y": -1227,
         "width": 207,
         "height": 47
       }
     }
   ],
   "edges": [
+    {
+      "id": "xwi4kb",
+      "source": "process.machine.editor",
+      "target": "process.machine.cli",
+      "label": "reaches the cage through",
+      "points": [
+        [
+          144,
+          240
+        ],
+        [
+          144,
+          272
+        ],
+        [
+          144,
+          304
+        ],
+        [
+          144,
+          336
+        ]
+      ],
+      "labelBBox": {
+        "x": 64,
+        "y": 272,
+        "width": 160,
+        "height": 32
+      },
+      "parent": "process.machine",
+      "relations": [],
+      "color": "ase-traffic",
+      "line": "solid",
+      "head": "normal",
+      "technology": "SSH ProxyCommand",
+      "kind": "traffic",
+      "isCustomized": true,
+      "controlPoints": null
+    },
     {
       "id": "nlbziy",
       "source": "process.machine.cli",
@@ -485,49 +523,10 @@
       "controlPoints": null
     },
     {
-      "id": "s42eof",
-      "source": "process.machine.editor",
-      "target": "process.machine.engine.runtime.cage",
-      "label": "attaches to",
-      "points": [
-        [
-          256,
-          192
-        ],
-        [
-          368,
-          192
-        ],
-        [
-          480,
-          192
-        ],
-        [
-          592,
-          192
-        ]
-      ],
-      "labelBBox": {
-        "x": 367,
-        "y": 176,
-        "width": 114,
-        "height": 32
-      },
-      "parent": "process.machine",
-      "relations": [],
-      "color": "ase-traffic",
-      "line": "solid",
-      "head": "normal",
-      "technology": "Dev Containers",
-      "kind": "traffic",
-      "isCustomized": true,
-      "controlPoints": null
-    },
-    {
       "id": "1416ymg",
       "source": "process.machine.cli",
       "target": "process.machine.engine.runtime.cage",
-      "label": "builds and starts",
+      "label": "builds and starts, hands\nthe editor's SSH to",
       "points": [
         [
           256,
@@ -559,18 +558,17 @@
         ]
       ],
       "labelBBox": {
-        "x": 391,
-        "y": 336,
-        "width": 114,
-        "height": 32
+        "x": 368,
+        "y": 320,
+        "width": 160,
+        "height": 64
       },
       "parent": "process.machine",
       "relations": [],
-      "color": "ase-plain",
-      "line": "dashed",
+      "color": "ase-traffic",
+      "line": "solid",
       "head": "normal",
-      "technology": "Docker Compose",
-      "kind": "control",
+      "technology": "Docker Compose, docker\nexec",
       "isCustomized": true,
       "controlPoints": null
     },

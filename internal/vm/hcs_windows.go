@@ -170,6 +170,11 @@ func (HCS) NewImage(ctx context.Context, name string) (bool, error) {
 	return newImage(ctx, name, rootDisk)
 }
 
+// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
+func (HCS) Staged(_ context.Context, name string) (time.Time, error) {
+	return staged(name, rootDisk)
+}
+
 // Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
 // which the VM takes at its next start, and reports whether a new image waits.
 func (h HCS) Stage(ctx context.Context, name string) (bool, error) {

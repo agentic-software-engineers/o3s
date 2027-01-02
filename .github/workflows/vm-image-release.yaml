@@ -1,0 +1,245 @@
+name: VM image release
+on:
+  # build one revision of a release's VM image for one architecture, the one path every revision takes, so each
+  # revision carries this workflow's signature; the workflow runs from its caller's ref while build.sh, check.sh,
+  # security.sh, fixes.sh and versions.env come from the release's tag, so their interface stays one the latest stable
+  # release still has
+  workflow_call:
+    outputs:
+      digest:
+        description: the digest of the revision in GHCR, empty where the build carries no security fix to publish
+        value: ${{ jobs.image.outputs.digest }}
+    inputs:
+      tag:
+        description: the release tag whose o3s the image carries
+        type: string
+        required: true
+      revision:
+        description: the revision's number within the release, 1 for the image the release ships
+        type: number
+        required: true
+      arch:
+        description: the architecture the image runs on
+        type: string
+        required: true
+      kvm:
+        description: whether the runner offers KVM, where the image boots and its check runs
+        type: boolean
+        required: true
+      runner:
+        description: the runner that builds the image
+        type: string
+        required: true
+      timeout:
+        description: how long the build may take, in minutes
+        type: number
+        required: true
+      cage-image:
+        description: the cage's image the release pins, by reference and digest
+        type: string
+        required: true
+      bridge-image:
+        description: the bridge's image the release pins, by reference and digest
+        type: string
+        required: true
+      nri-image:
+        description: the NRI plugin's image the release pins, by reference and digest
+        type: string
+        required: true
+      attach:
+        description: whether the revision's files join the release's assets, as revision 1's do
+        type: boolean
+        required: true
+      source-ref:
+        description: the ref the run that builds the revision runs from, which its signature names
+        type: string
+        required: true
+      snapshot:
+        description: the Ubuntu archive snapshot the revision builds from in place of the one the release pins, if any
+        type: string
+        default: ''
+      security-only:
+        description: whether the revision publishes only where it carries a security fix over the image homes take
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  image:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    outputs:
+      digest: ${{ steps.revision.outputs.digest }}
+    permissions:
+      contents: write # attach the image to the release
+      id-token: write # sign the image's provenance
+      attestations: write # keep the image's provenance
+      packages: write # push the revision to GHCR
+    env:
+      ARCH: ${{ inputs.arch }}
+      BRIDGE_IMAGE: ${{ inputs.bridge-image }}
+      CAGE_IMAGE: ${{ inputs.cage-image }}
+      GH_TOKEN: ${{ github.token }}
+      NRI_IMAGE: ${{ inputs.nri-image }}
+      REVISION: ${{ inputs.revision }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      # check out the image's definition at the release's tag, never a branch of the same name
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      # name the revision's tag in GHCR, which every later step reads
+      - name: Name the revision
+        run: echo "REF=ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}-r${REVISION}" >> "${GITHUB_ENV}"
+
+      # build from the archive snapshot the caller names, in place of the one the release's tag pins, and from nothing
+      # else of the tag's changed
+      - if: inputs.snapshot != ''
+        name: Pin the archive snapshot
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          test "$(grep -c '^UBUNTU_SNAPSHOT=' internal/vm/versions.env)" = 1
+          sed -i "s/^UBUNTU_SNAPSHOT=.*/UBUNTU_SNAPSHOT=${SNAPSHOT}/" internal/vm/versions.env
+          test "$(git diff --numstat -- internal/vm/versions.env)" = "$(printf '1\t1\tinternal/vm/versions.env')"
+
+      # install the client that moves the image's files to GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # sign in to GHCR, which keeps every revision of the release's image
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # look for the revision in GHCR, where a tag is written once: a rerun takes the revision an earlier attempt pushed
+      # and goes on from there, and any answer other than a missing tag stops the job
+      - id: held
+        name: Look for the revision
+        run: |
+          # Take a revision GHCR holds, and build one it lacks
+          if out=$(oras resolve "${REF}" 2>&1); then
+            echo "digest=${out}" >> "${GITHUB_OUTPUT}"
+          elif ! grep -qiE 'not found|manifest unknown|name unknown' <<< "${out}"; then
+            echo "::error::${out}"
+            exit 1
+          fi
+
+      # install the tools the build and the boot use
+      - if: steps.held.outputs.digest == ''
+        name: Set up the image tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils cloud-image-utils zstd socat
+
+      # hand the runner user the hardware virtualization
+      - if: steps.held.outputs.digest == '' && inputs.kvm
+        uses: $/.github/actions/kvm
+
+      # fetch the files a bare machine installs o3s from, as the release published them
+      - if: steps.held.outputs.digest == ''
+        name: Fetch the release files
+        run: |
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release" \
+            --pattern "o3s-linux-${ARCH}" --pattern checksums.txt --pattern install.sh
+
+      # build the image with the stack's images pulled by the references the release's o3s pins, then boot it and check
+      # what it holds where the runner offers KVM
+      - if: steps.held.outputs.digest == ''
+        name: Build and check the image
+        env:
+          KVM: ${{ inputs.kvm }}
+        run: |
+          images=("${BRIDGE_IMAGE}" "${CAGE_IMAGE}" "${NRI_IMAGE}")
+          sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
+          # Boot the image where the runner offers KVM
+          if [ "${KVM}" = true ]; then
+            images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" "${images[@]}"
+          fi
+
+      # publish the build only where it carries a security fix over the image homes take, as Ubuntu's security pocket at
+      # the build's snapshot names it, where the caller asks for fixes alone
+      - if: steps.held.outputs.digest == '' && inputs.security-only
+        id: gate
+        name: Look for security fixes
+        run: |
+          set -o pipefail
+          current="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TAG#v}-${ARCH}"
+          list=$(oras manifest fetch "${current}" |
+            jq -r --arg f "o3s-vm-${ARCH}.packages.txt" '.layers[] | select(.annotations["org.opencontainers.image.title"] == $f) | .digest')
+          oras blob fetch --output "${RUNNER_TEMP}/current.packages.txt" "${current%:*}@${list}"
+          images/vm/security.sh "${ARCH}" > "${RUNNER_TEMP}/security.txt"
+          images/vm/fixes.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.packages.txt" "${RUNNER_TEMP}/current.packages.txt" \
+            "${RUNNER_TEMP}/security.txt" > "${RUNNER_TEMP}/fixes.txt"
+          # Name the fixes, or that the build carries none
+          if [ -s "${RUNNER_TEMP}/fixes.txt" ]; then
+            { echo "Security fixes over ${current}:"; echo '```'; cat "${RUNNER_TEMP}/fixes.txt"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "The build carries no security fix over ${current}, so revision ${REVISION} stays unpublished." >> "${GITHUB_STEP_SUMMARY}"
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # sign the provenance of the image's file this job built, so a download can be checked against this build
+      - if: steps.held.outputs.digest == '' && steps.gate.outputs.publish != 'false'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
+
+      # push the revision under a tag of its own, which a cleanup of untagged versions leaves alone, with its number
+      # beside it, and leave the tag homes follow to the release once the revision passes its smoke test
+      - if: steps.held.outputs.digest == '' && steps.gate.outputs.publish != 'false'
+        name: Push the revision
+        working-directory: ${{ runner.temp }}/image
+        run: |
+          oras push --annotation "org.opencontainers.image.version=${TAG#v}" \
+            --annotation "io.o3s.vm.revision=${REVISION}" \
+            "${REF}" "o3s-vm-${ARCH}.raw.zst" "o3s-vm-${ARCH}.raw.zst.sha256" "o3s-vm-${ARCH}.packages.txt"
+
+      # take the revision's files from GHCR where an earlier attempt pushed them, and go on only where this workflow
+      # built and signed that image from this tag, so the release and its signatures name the very image GHCR holds
+      # and never one another writer put there
+      - if: steps.held.outputs.digest != ''
+        name: Pull the revision
+        env:
+          SOURCE_REF: ${{ inputs.source-ref }}
+        run: |
+          oras pull --output "${RUNNER_TEMP}/image" "${REF}"
+          (cd "${RUNNER_TEMP}/image" && sha256sum --check "o3s-vm-${ARCH}.raw.zst.sha256")
+          gh attestation verify "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/vm-image-release.yaml" \
+            --source-ref "${SOURCE_REF}"
+          # Require the version and revision the manifest names to be this revision's, before this job signs its digest
+          annotations=$(oras manifest fetch "${REF}" |
+            jq -r '.annotations["org.opencontainers.image.version"] + " " + .annotations["io.o3s.vm.revision"]')
+          if [ "${annotations}" != "${TAG#v} ${REVISION}" ]; then
+            echo "::error::${REF} names ${annotations}, want ${TAG#v} ${REVISION}"
+            exit 1
+          fi
+
+      # name the revision by its digest, which the signature in GHCR covers
+      - if: steps.gate.outputs.publish != 'false'
+        id: revision
+        name: Resolve the revision
+        run: echo "digest=$(oras resolve "${REF}")" >> "${GITHUB_OUTPUT}"
+
+      # sign the provenance of the revision in GHCR, beside it, so a pull can be checked against this build
+      - if: steps.gate.outputs.publish != 'false'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/o3s-vm
+          subject-digest: ${{ steps.revision.outputs.digest }}
+          push-to-registry: true
+
+      # attach the image, its checksum and its package list to the release, for the revision the release ships, in
+      # place of files an earlier attempt attached
+      - if: inputs.attach && steps.gate.outputs.publish != 'false'
+        name: Attach the image
+        run: |
+          gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
+            "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.packages.txt" "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
+            "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst.sha256"

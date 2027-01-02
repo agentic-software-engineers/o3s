@@ -92,7 +92,7 @@ func TestControlClosesAKeysWindows(t *testing.T) {
 func TestControlTurnsAwayAReportOfNoSocket(t *testing.T) {
 	p := aKeySocket(t)
 
-	_, err := hostd.ReportAgent(t.Context(), p.Control(), filepath.Join(t.TempDir(), "missing.sock"))
+	_, err := hostd.ReportAgent(t.Context(), p.Control(), hostd.Agent{Path: filepath.Join(t.TempDir(), "missing.sock")})
 
 	// Require the report turned away
 	if err == nil {
@@ -150,7 +150,7 @@ func TestAReportAnswersWithTheKeysOfTheAgentItNames(t *testing.T) {
 	sock, fingerprint := aShellAgent(t)
 	p := aKeySocketFor(t, fingerprint)
 
-	named, err := hostd.ReportAgent(t.Context(), p.Control(), sock)
+	named, err := hostd.ReportAgent(t.Context(), p.Control(), hostd.Agent{Path: sock})
 	later, laterErr := hostd.KeyStates(t.Context(), p.Control())
 
 	// Stop when either answer fails

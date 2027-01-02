@@ -1,0 +1,1 @@
+Activity blocked.example / 443 / 90m / None / Allow → o3s firewall add blocked.example --port 443 --for 90m --yes

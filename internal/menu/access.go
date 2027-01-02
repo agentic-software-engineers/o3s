@@ -6,6 +6,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -51,19 +52,116 @@ func grantScopes(s access.SignIn) string {
 	return words.Or(strings.Join(s.Scopes, ", "), none)
 }
 
-// SecretAccessHeader labels a row of a secret and what the forge says it may do.
-var SecretAccessHeader = []string{"SECRET", "HOST", "SCOPES", "SINCE"}
+// SecretAccessHeader labels a row of a secret, what the forge says it may do, and what it may do beyond the features'
+// needs.
+var SecretAccessHeader = []string{"SECRET", "HOST", "SCOPES", "SINCE", "MORE"}
 
 // untilFirstUse stands for the scopes of a secret the forge is yet to name, which it names in its answer to the first
 // request that carries the secret.
 const untilFirstUse = "unknown until first use"
 
 // SecretAccessRow is how a secret shows in a row of the access: the host that named its scopes, the scopes and since
-// when, or that they stay unknown until its first use.
+// when, or that they stay unknown until its first use or out of reach with the page that lists them, and the scopes
+// it holds beyond what the features declare.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
+	// Name the rights of a token out of the host's reach unknown, with the page that lists them where it has one
+	if s.Kind == access.FineGrained {
+		rights := unknown
+		// Name the page the forge lists the rights on
+		if s.Link != "" {
+			rights += ", see " + s.Link
+		}
+		return []Cell{{Value: none}, {Value: rights}, {Value: "not yet"}, {Value: unknown}}
+	}
 	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}}
+		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {Value: unknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}}
+	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: words.Or(strings.Join(s.More, ", "), none)}}
+}
+
+// KeyAccessHeader labels a row of a key the cage's SSH agent signs with.
+var KeyAccessHeader = []string{"KEY", "KIND", "DESTINATIONS", "NAMESPACES", "OPEN"}
+
+// KeyAccessRow is how a key shows in a row of the access: its kind, the hosts it logs in to, the namespaces it signs
+// in, and each window open for it with the clock time it closes at.
+func KeyAccessRow(k access.Key, now time.Time) []Cell {
+	open := make([]string, len(k.Open))
+	// Name each window with its end
+	for i, w := range k.Open {
+		open[i] = w.Target + " until " + config.ClosesAt(config.EndTime(w.Until), now)
+	}
+	return []Cell{
+		{Value: string(k.Kind)},
+		{Value: words.Or(strings.Join(k.Destinations, ", "), none)},
+		{Value: words.Or(strings.Join(k.Namespaces, ", "), none)},
+		{Value: words.Or(strings.Join(open, ", "), none)},
+	}
+}
+
+// BlockedAccessHeader labels a row of a name the firewall refused.
+var BlockedAccessHeader = []string{"BLOCKED", "ATTEMPTS", "LAST SEEN"}
+
+// ForwardHeader labels a row of what this machine hands the cage.
+var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA", "ISSUE"}
+
+// ForwardRow is how a thing this machine hands the cage shows in a row: how, the way it comes in, and the issue that
+// tracks it.
+func ForwardRow(f access.Forward) []Cell {
+	return []Cell{{Value: f.Mode}, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
+}
+
+// WideningHeader labels a row of a feature that lifts limits of the cage.
+var WideningHeader = []string{"FEATURE", "PRIVILEGES", "WIDENS"}
+
+// WideningUnread is the row that stands for the features of a cage that stays unread, which may lift limits.
+var WideningUnread = []string{unknown, unknown, "the cage is yet to be built, or its engine gives no answer"}
+
+// WideningRow is how a feature that lifts limits of the cage shows in a row: the privileges it runs the cage
+// with, then every further limit it lifts: the capabilities it adds, the security options it sets and the mounts it
+// takes.
+func WideningRow(w access.Widening) []Cell {
+	privileges := Cell{Value: "usual"}
+	// Mark full privileges
+	if w.Privileged {
+		privileges = Cell{State: status.Privileged}
+	}
+	var parts []string
+	// Name every capability the feature adds
+	for _, c := range w.CapAdd {
+		parts = append(parts, "cap "+c)
+	}
+	parts = append(parts, w.SecurityOpt...)
+	// Name every mount the feature takes
+	for _, m := range w.Mounts {
+		parts = append(parts, "mount "+mountWords(m))
+	}
+	return []Cell{privileges, {Value: words.Or(strings.Join(parts, ", "), none)}}
+}
+
+// mountWords names a mount in docker's --mount form by what it brings and where: a folder by its path, and a volume or
+// another kind by the kind. A mount without a target reads as it is written.
+func mountWords(mount string) string {
+	fields := map[string]string{}
+	// Read each field under the one name docker's own words give it
+	for f := range strings.SplitSeq(mount, ",") {
+		key, value, _ := strings.Cut(f, "=")
+		// Take the short names for the long ones
+		switch key {
+		case "src":
+			key = "source"
+		case "dst", "destination":
+			key = "target"
+		}
+		fields[key] = value
+	}
+	kind, source, target := words.Or(fields["type"], "volume"), fields["source"], fields["target"]
+	// Name the mount by its kind
+	switch {
+	case target == "":
+		return mount
+	case kind == "bind":
+		return source + " at " + target
+	}
+	return kind + " at " + target
 }

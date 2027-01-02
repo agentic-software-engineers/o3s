@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -37,6 +38,9 @@ func anO3s(t *testing.T) string {
 	}
 	return path
 }
+
+// systemMark is a file the test leaves on the VM's system disk, which a swap of the system image drops.
+const systemMark = "/etc/o3s-system-mark"
 
 // reportShare is the share of the time left to go test's deadline a VM test keeps, past its steps' deadline, to report
 // the step that stalled and run its cleanups, the VM's deletion among them.
@@ -123,6 +127,17 @@ func (s steps) Exec(ctx context.Context, name string, in io.Reader, out, errOut 
 // Stop powers the VM off, within the deadline.
 func (s steps) Stop(ctx context.Context, name string) error {
 	return s.run(ctx, fmt.Sprintf("Stop(%q)", name), func(ctx context.Context) error { return s.Driver.Stop(ctx, name) })
+}
+
+// Stage readies the release's image beside the VM's own, within the deadline.
+func (s steps) Stage(ctx context.Context, name string) (bool, error) {
+	var staged bool
+	err := s.run(ctx, fmt.Sprintf("Stage(%q)", name), func(ctx context.Context) error {
+		var err error
+		staged, err = s.Driver.Stage(ctx, name)
+		return err
+	})
+	return staged, err
 }
 
 // Delete removes the VM, within the deadline.
@@ -237,4 +252,16 @@ func withData(t *testing.T, m vm.Machine, size int64) {
 	if err := os.WriteFile(filepath.Join(paths.VMs(), m.Name, "machine.json"), spec, 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
+}
+
+// recorded reads the machine a VM's folder records.
+func recorded(t *testing.T, name string) vm.Machine {
+	t.Helper()
+	var m vm.Machine
+	spec, err := os.ReadFile(filepath.Join(paths.VMs(), name, "machine.json"))
+	// Stop when the machine fails to read
+	if err := errors.Join(err, json.Unmarshal(spec, &m)); err != nil {
+		t.Fatalf("read the machine: %v", err)
+	}
+	return m
 }

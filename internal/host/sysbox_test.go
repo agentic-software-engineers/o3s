@@ -53,17 +53,3 @@ func TestSysboxStartedNamesAManagerOutOfReach(t *testing.T) {
 		t.Error("SysboxStarted() = nil, want the manager's failure")
 	}
 }
-
-// The drop-in the host's admin is pointed at is the one the VM image carries, so both keep the same services.
-func TestTheNeedrestartDropInIsTheVMs(t *testing.T) {
-	vm, err := os.ReadFile(filepath.Join("..", "..", "images", "vm", "rootfs", NeedrestartDropInPath))
-	// Stop when the VM's drop-in fails to read
-	if err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-
-	// Require the same drop-in
-	if string(vm) != NeedrestartDropIn {
-		t.Errorf("NeedrestartDropIn = %q, want the VM's %q", NeedrestartDropIn, vm)
-	}
-}

@@ -9,9 +9,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  tested:
+    # hold the release until every suite, macOS included, ran green on the very code the tag names, in the nightly run,
+    # by hand or on the release's pull request, each commit's code told by its tree, which a squash keeps
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require every suite green on the tagged code
+        env:
+          BRANCH: release-please--branches--main
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/${GITHUB_REPOSITORY}"
+          tree="$(gh api "${api}/git/commits/${GITHUB_SHA}" --jq .tree.sha)"
+          # look at the green runs of each event that runs every suite
+          for event in "schedule" "workflow_dispatch" "pull_request&branch=${BRANCH}"; do
+            green="$(gh api "${api}/actions/workflows/test.yaml/runs?event=${event}&status=success&per_page=20" \
+              --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | "\(.head_sha) \(.html_url)"')"
+            # compare the code of each run with the tag's
+            while read -r commit url; do
+              if [ -n "${commit}" ] && [ "$(gh api "${api}/git/commits/${commit}" --jq .tree.sha)" = "${tree}" ]; then
+                echo "Every suite is green on this code in ${url}"
+                exit 0
+              fi
+            done <<< "${green}"
+          done
+          echo "::error::No run with every suite is green on the code of ${GITHUB_REF_NAME}. Start the check workflow on the tag by hand, and run this job again once that run is green"
+          exit 1
+
   # read the cage image the release pins, which Renovate moves to each build of the image, and hold the release until the
   # first build names it
   cage:
+    needs: tested
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,6 +65,7 @@ jobs:
     # lint the tagged code on macOS before any of the release is built or pushed, so a release ships only code that
     # macOS lints clean, in the macOS 15 Intel image, whose runners keep answering through a run where the macOS 26 Intel
     # ones can stop (actions/runner-images#15596)
+    needs: tested
     runs-on: macos-15-intel
     # end a run whose runner stops answering, at about twice the longest lint the runners take
     timeout-minutes: 15
@@ -110,18 +142,6 @@ jobs:
           provenance: true
           sbom: true
 
-  # run every check on a release candidate's tag, beside its publishing
-  verify:
-    if: contains(github.ref_name, '-rc.')
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Run every check on the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run test.yaml --repo "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF_NAME}"
-
   digests:
     # read the digest of each tool image the publish job pushed, which the binaries and the VM image pin the stack to
     needs: publish
@@ -194,8 +214,9 @@ jobs:
           subject-checksums: dist/checksums.txt
 
   vm-image:
-    # build the base image a home's VM boots from with the release's o3s and the pinned cage for each architecture, boot
-    # it where the runner offers KVM, and attach it with its checksum and its package list
+    # build revision 1 of the base image a home's VM boots from, with the release's o3s and the pinned cage, for each
+    # architecture, boot it where the runner offers KVM, and attach it with its checksum and its package list, through
+    # the one workflow every revision takes
     needs: [binaries, cage, digests]
     strategy:
       fail-fast: false
@@ -205,71 +226,28 @@ jobs:
           - arch: amd64
             kvm: true
             runner: ubuntu-26.04
-            timeout: 60
           # build on the arm64 runner, and boot on arm64 hosts with KVM
           - arch: arm64
             kvm: false
             runner: ubuntu-26.04-arm
-            timeout: 60
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.timeout }}
     permissions:
       contents: write
       id-token: write
       attestations: write
-    env:
-      ARCH: ${{ matrix.arch }}
-      BRIDGE_IMAGE: ${{ needs.digests.outputs.bridge-ref }}
-      CAGE_IMAGE: ${{ needs.cage.outputs.image }}
-      GH_TOKEN: ${{ github.token }}
-      NRI_IMAGE: ${{ needs.digests.outputs.nri-ref }}
-      TAG: ${{ github.ref_name }}
-    steps:
-      # check out the image's definition
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # install the tools the build and the boot use
-      - name: Set up the image tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends qemu-utils cloud-guest-utils cloud-image-utils zstd socat
-
-      # hand the runner user the hardware virtualization
-      - if: matrix.kvm
-        uses: $/.github/actions/kvm
-
-      # fetch the files a bare machine installs o3s from, as the release published them
-      - name: Fetch the release files
-        run: |
-          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release" \
-            --pattern "o3s-linux-${ARCH}" --pattern checksums.txt --pattern install.sh
-
-      # build the image with the stack's images pulled by the references the release's o3s pins, then boot it and check
-      # what it holds where the runner offers KVM
-      - name: Build and check the image
-        env:
-          KVM: ${{ matrix.kvm }}
-        run: |
-          images=("${BRIDGE_IMAGE}" "${CAGE_IMAGE}" "${NRI_IMAGE}")
-          sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
-          # Boot the image where the runner offers KVM
-          if [ "${KVM}" = true ]; then
-            images/vm/check.sh "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" "${images[@]}"
-          fi
-
-      # sign the provenance of the image, so a download can be checked against this build
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
-
-      # attach the image, its checksum and its package list to the release
-      - name: Attach the image
-        run: |
-          gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.packages.txt" "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst" \
-            "${RUNNER_TEMP}/image/o3s-vm-${ARCH}.raw.zst.sha256"
+      packages: write
+    uses: $/.github/workflows/vm-image-release.yaml
+    with:
+      tag: ${{ github.ref_name }}
+      revision: 1
+      arch: ${{ matrix.arch }}
+      kvm: ${{ matrix.kvm }}
+      runner: ${{ matrix.runner }}
+      timeout: 60
+      cage-image: ${{ needs.cage.outputs.image }}
+      bridge-image: ${{ needs.digests.outputs.bridge-ref }}
+      nri-image: ${{ needs.digests.outputs.nri-ref }}
+      attach: true
+      source-ref: refs/tags/${{ github.ref_name }}
 
   release:
     # publish the draft once it holds the binaries and the image of every architecture, so a release carries them all
@@ -295,6 +273,66 @@ jobs:
       contents: read
       attestations: read
 
+  current:
+    # point the tag homes follow for the release's image at revision 1 once the smoke test passes, so o3s update offers
+    # the image of a release that proved itself, under one concurrency group with every later revision; a release
+    # candidate gets its tag too, so a candidate tests o3s update image, and the promotion goes on without this job,
+    # since a first create takes the image the release attaches
+    needs: smoke
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vm-image-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      packages: write # move the release's tag in GHCR
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # install the client that tags the revision in GHCR
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+
+      # sign in to GHCR, which keeps every revision of the release's image
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # point each architecture's tag at its revision 1, for every architecture the image job pushed, and leave a tag
+      # that holds a later revision as it is, so a rerun never moves homes back; then read the tags as a home does
+      - name: Make revision 1 current
+        run: |
+          set -o pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm"
+          tags=$(oras repo tags "${repo}" |
+            awk -v v="${TAG#v}-" 'index($0, v) == 1 && substr($0, length(v) + 1) ~ /^[a-z0-9]+-r1$/')
+          # Stop where the image job pushed no revision 1
+          if [ -z "${tags}" ]; then
+            echo "::error::${repo} holds no revision 1 of ${TAG}"
+            exit 1
+          fi
+          for tag in ${tags}; do
+            held=$(oras repo tags "${repo}" | grep -Fx "${tag%-r1}" || true)
+            # Read the revision a tag already holds, and stop on one that names none
+            if [ -n "${held}" ]; then
+              revision=$(oras manifest fetch "${repo}:${held}" | jq -r '.annotations["io.o3s.vm.revision"] // ""')
+              if ! [[ "${revision}" =~ ^[0-9]+$ ]]; then
+                echo "::error::${repo}:${held} names no revision"
+                exit 1
+              fi
+              # Leave a tag that holds a later revision
+              if [ "${revision}" -gt 1 ]; then
+                continue
+              fi
+            fi
+            oras tag "${repo}:${tag}" "${tag%-r1}"
+          done
+          # Read each tag once more without signing in, as every home does, so a package still private fails here
+          oras logout ghcr.io
+          for tag in ${tags}; do
+            oras resolve "${repo}:${tag%-r1}"
+          done
+
   promote:
     # make a stable release the latest once its smoke test passes, so the installers and o3s update offer it
     if: ${{ !contains(github.ref_name, '-rc.') }}
@@ -317,9 +355,9 @@ jobs:
           test "${location##*/}" = "${TAG}"
 
   report:
-    # open one issue for a release whose smoke test or promotion fails, assigned and planned for the patch that fixes it
-    if: ${{ always() && (needs.smoke.result == 'failure' || needs.promote.result == 'failure') }}
-    needs: [smoke, promote]
+    # open one issue for a release whose smoke test, image tag or promotion fails, assigned and planned for the patch that fixes it
+    if: ${{ always() && (needs.smoke.result == 'failure' || needs.current.result == 'failure' || needs.promote.result == 'failure') }}
+    needs: [smoke, current, promote]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -337,11 +375,19 @@ jobs:
       # name the step that fails, and that a failed smoke test keeps the release a pre-release
       - id: failure
         env:
+          CURRENT: ${{ needs.current.result }}
+          PROMOTE: ${{ needs.promote.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SMOKE: ${{ needs.smoke.result }}
           TAG: ${{ github.ref_name }}
         run: |
           step="its promotion to the latest release"
+          # Name the image's tag where it fails too, which leaves homes on the image they boot
+          if [ "${CURRENT}" = failure ] && [ "${PROMOTE}" = failure ]; then
+            step="its promotion to the latest release and the move of its VM image's tag"
+          elif [ "${CURRENT}" = failure ]; then
+            step="the move of its VM image's tag"
+          fi
           body="${TAG} fails ${step} in ${RUN}."
           # Name the smoke test where it is the step that fails, which keeps the release a pre-release
           if [ "${SMOKE}" = failure ]; then

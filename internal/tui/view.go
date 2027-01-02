@@ -27,7 +27,7 @@ func newView(q menu.Question) view {
 	v := view{q: q, lists: make([]list, len(q.Tabs))}
 	// Build the list of every tab
 	for i, t := range q.Tabs {
-		v.lists[i] = list{options: t.Options, header: t.Header}
+		v.lists[i] = list{options: t.Options, header: t.Header, groups: t.Groups}
 		// Start the marks of a tab the user marks
 		if t.Multi {
 			v.lists[i].marks = map[string]bool{}
@@ -201,7 +201,8 @@ func (v view) click(c clickMsg) (field, result, tea.Cmd) {
 // row to move past and the search empty.
 func (v view) movable() bool {
 	t, l := v.current()
-	return t.Reorder && len(l.options) > 1 && l.filter == ""
+	o, _ := l.highlighted()
+	return t.Reorder && len(l.own()) > 1 && l.filter == "" && o.Group == ""
 }
 
 // holding reports whether the user holds a row.
@@ -220,10 +221,10 @@ func (v view) carry(k tea.KeyPressMsg, l *list) (field, result, tea.Cmd) {
 	case "down", "ctrl+down", "J":
 		l.shift(1)
 	case "enter":
-		order := make([]string, len(l.options))
-		// Take every row's value in the new order
-		for i, o := range l.options {
-			order[i] = o.Value
+		var order []string
+		// Take the value of every row of the tab's own in the new order
+		for _, o := range l.own() {
+			order = append(order, o.Value)
 		}
 		moved := !slices.EqualFunc(l.options, l.before, func(a, b menu.Option) bool { return a.Value == b.Value })
 		o, _ := l.highlighted()
