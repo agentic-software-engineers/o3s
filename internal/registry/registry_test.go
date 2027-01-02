@@ -82,7 +82,7 @@ func TestCollectionReadsWhatAFeatureNeeds(t *testing.T) {
 		JobHosts: []registry.Host{{Name: fixture.Subdomain, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret, Inject: []string{fixture.HeaderSite}}}}},
 		Keys:     []registry.Key{{Name: fixture.AgeKey, Kind: fixture.KeyKind}},
 		OAuth:    []registry.OAuth{{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}}, {Name: fixture.VerifiedSignIn, Token: fixture.TokenEndpoint, Standins: new(false)}},
-		Rights:   []config.RightsSpec{{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink}},
+		Rights:   []config.RightsSpec{{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings}},
 	}}
 	// Report metadata that differs from the published one
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -116,7 +116,7 @@ var aTool = fmt.Sprintf(`{
 }`, fixture.Feature, fixture.Version, fixture.FloatingTag, fixture.FloatingTag, fixture.OtherHost, fixture.Port, fixture.Host, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.Method, fixture.PathGlob, fixture.Helper,
 	fixture.Subdomain, fixture.Port, fixture.Secret, fixture.HeaderSite, fixture.AgeKey, fixture.KeyKind,
 	fixture.SignIn, fixture.TokenEndpoint, fixture.RevokeEndpoint, fixture.KeyEndpoint, fixture.KeyField, fixture.VerifiedSignIn, fixture.TokenEndpoint,
-	fixture.Secret, fixture.Right, fixture.RightsRead, fixture.RightsHeader, fixture.RightsLink)
+	fixture.Secret, fixture.Right, fixture.RightsRead, fixture.RightsHeader, fixture.TokenSettings)
 
 // A feature names the features it installs after, both those it depends on and those it follows, once each and
 // stripped of their tags.

@@ -278,8 +278,6 @@ const (
 	OtherRight = "write"
 	// Permission is a permission an app's token holds at a level, Right or OtherRight.
 	Permission = "contents"
-	// RightsLink is the page that lists a token's rights where no read names them.
-	RightsLink = "https://example.com/settings/tokens"
 	// RightsRead is the request whose answer names a token's rights in the header RightsHeader.
 	RightsRead   = "https://example.com/user"
 	RightsHeader = "X-Example-Rights"
@@ -793,7 +791,6 @@ func Env() map[string]string {
 		"RIGHT":                      Right,
 		"OTHER_RIGHT":                OtherRight,
 		"PERMISSION":                 Permission,
-		"RIGHTS_LINK":                RightsLink,
 		"RIGHTS_READ":                RightsRead,
 		"RIGHTS_HEADER":              RightsHeader,
 		"ENDPOINT_PATH":              EndpointPath,

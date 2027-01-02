@@ -14,16 +14,16 @@ import (
 // a second feature that needs the same token adds its own beside them.
 func TestNeedRightsKeepsWhatEachFeatureNeeds(t *testing.T) {
 	var c config.Config
-	spec := config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.OtherRight, fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink}
+	spec := config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.OtherRight, fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings}
 
 	first := c.NeedRights(fixture.Feature, spec)
-	second := c.NeedRights(fixture.OtherFeature, config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink})
+	second := c.NeedRights(fixture.OtherFeature, config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings})
 
 	// Stop when either feature is turned away
 	if first != nil || second != nil {
 		t.Fatalf("NeedRights() = %v, %v", first, second)
 	}
-	want := []config.Rights{{Name: fixture.Secret, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink, Need: map[string][]string{fixture.Feature: {fixture.Right, fixture.OtherRight}, fixture.OtherFeature: {fixture.Right}}}}
+	want := []config.Rights{{Name: fixture.Secret, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings, Need: map[string][]string{fixture.Feature: {fixture.Right, fixture.OtherRight}, fixture.OtherFeature: {fixture.Right}}}}
 	// Report the declarations the settings hold
 	if diff := cmp.Diff(want, c.Rights); diff != "" {
 		t.Errorf("Rights (-want +got):\n%s", diff)
@@ -80,7 +80,7 @@ func TestReleaseDropsRightsLeftUndeclared(t *testing.T) {
 // The host asks a declared read with a secret's real value only where the read's host carries the secret, so the value
 // goes nowhere the proxy would not take it.
 func TestRightsReadGoesOnlyToAHostThatCarriesTheSecret(t *testing.T) {
-	spec := config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink}
+	spec := config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings}
 	for name, c := range map[string]struct {
 		hosts []config.Host
 		spec  config.RightsSpec

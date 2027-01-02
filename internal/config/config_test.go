@@ -41,7 +41,7 @@ func anUnorderedConfig() config.Config {
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
 		Rights: []config.Rights{
-			{Name: fixture.Secret, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink, Need: map[string][]string{fixture.Feature: {fixture.Right, fixture.OtherRight}}},
+			{Name: fixture.Secret, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings, Need: map[string][]string{fixture.Feature: {fixture.Right, fixture.OtherRight}}},
 			{Name: fixture.SignIn, Need: map[string][]string{fixture.Feature: {fixture.Right}}},
 		},
 		VM: &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory},

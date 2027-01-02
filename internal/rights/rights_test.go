@@ -64,11 +64,11 @@ func TestFromHeaderReadsTheRightsTheHeaderNames(t *testing.T) {
 		want   rights.Rights
 	}{
 		"classic":      {header: named, want: rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right, fixture.OtherRight}}},
-		"fine-grained": {header: http.Header{}, want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink}},
+		"fine-grained": {header: http.Header{}, want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Require the rights the header names, or the link where it names none
-			if got := rights.FromHeader(c.header, rights.ScopesHeader, fixture.RightsLink); !cmp.Equal(got, c.want) {
+			if got := rights.FromHeader(c.header, rights.ScopesHeader, fixture.TokenSettings); !cmp.Equal(got, c.want) {
 				t.Errorf("FromHeader = %+v, want %+v", got, c.want)
 			}
 		})
@@ -108,7 +108,7 @@ func TestTheRecordKeepsEachTokensRights(t *testing.T) {
 		t.Fatalf("Load before the first write = %v, %v, want none", empty, err)
 	}
 	first := rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right}, Read: fixture.Now}
-	later := rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.InAnHour}
+	later := rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.InAnHour}
 	other := rights.Rights{Kind: rights.OAuth, Rights: []string{fixture.OtherRight}, Read: fixture.Now}
 	// Write the reads in turn
 	for _, w := range []struct {
@@ -136,7 +136,7 @@ func TestAskReadsTheRightsAnEndpointNames(t *testing.T) {
 		want   rights.Rights
 	}{
 		"classic":      {header: fixture.Right + ", " + fixture.OtherRight, want: rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right, fixture.OtherRight}, Read: fixture.Now}},
-		"fine-grained": {want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.Now}},
+		"fine-grained": {want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.Now}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var sent string
@@ -148,7 +148,7 @@ func TestAskReadsTheRightsAnEndpointNames(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			got, err := rights.Ask(t.Context(), srv.Client(), srv.URL, fixture.RightsHeader, fixture.RightsLink, fixture.TokenValue, fixture.Now)
+			got, err := rights.Ask(t.Context(), srv.Client(), srv.URL, fixture.RightsHeader, fixture.TokenSettings, fixture.TokenValue, fixture.Now)
 			// Require the rights the answer names, dated by the read
 			if err != nil || !cmp.Equal(got, c.want) {
 				t.Errorf("Ask = %+v, %v, want %+v", got, err, c.want)
@@ -168,7 +168,7 @@ func TestAskTurnsAwayARefusedRead(t *testing.T) {
 	}))
 	defer srv.Close()
 	// Require an error for a refused token
-	if got, err := rights.Ask(t.Context(), srv.Client(), srv.URL, fixture.RightsHeader, fixture.RightsLink, fixture.TokenValue, fixture.Now); err == nil {
+	if got, err := rights.Ask(t.Context(), srv.Client(), srv.URL, fixture.RightsHeader, fixture.TokenSettings, fixture.TokenValue, fixture.Now); err == nil {
 		t.Errorf("Ask = %+v, want an error", got)
 	}
 }

@@ -97,7 +97,7 @@ func TestTheFeatureSchemaAgreesWithTheRegistry(t *testing.T) {
 		"verified sign-in": {"oauth": []any{with(aSignIn(), "standins", false)}},
 		"revoked sign-in":  {"oauth": []any{with(aSignIn(), "revoke", fixture.RevokeEndpoint)}},
 		"minting sign-in":  {"oauth": []any{with(aSignIn(), "keys", []any{map[string]any{"url": fixture.KeyEndpoint, "field": fixture.KeyField}})}},
-		"rights":           {"rights": []any{map[string]any{"name": fixture.Secret, "need": []string{fixture.Right}, "read": fixture.RightsRead, "header": fixture.RightsHeader, "link": fixture.RightsLink}}},
+		"rights":           {"rights": []any{map[string]any{"name": fixture.Secret, "need": []string{fixture.Right}, "read": fixture.RightsRead, "header": fixture.RightsHeader, "link": fixture.TokenSettings}}},
 		"sign-in rights":   {"rights": []any{map[string]any{"name": fixture.SignIn, "need": []string{fixture.Right, fixture.OtherRight}}}},
 		"run alone":        {"run": []any{aHost()}},
 		"run with secrets": {"run": []any{with(aHost(), "secrets", []any{

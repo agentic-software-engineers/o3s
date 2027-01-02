@@ -198,13 +198,13 @@ func TestSnapshotListsTheRightsEachSecretHolds(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite), carrying(fixture.NewHost, fixture.OtherSecret, fixture.HeaderSite), carrying(fixture.NextHost, fixture.NewSecret, fixture.HeaderSite)})
 	// Declare the one right each secret's feature needs
 	for _, name := range []string{fixture.Secret, fixture.OtherSecret, fixture.NewSecret} {
-		h.needs(t, config.RightsSpec{Name: name, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink})
+		h.needs(t, config.RightsSpec{Name: name, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.TokenSettings})
 	}
 	seen := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: fixture.Right + ", " + fixture.OtherRight, Since: fixture.Now}, {Name: fixture.OtherSecret, Host: fixture.NewHost, Header: fixture.Right, Since: fixture.LongAgo}}
 	read := map[string]rights.Rights{
-		fixture.Secret:      {Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.LongAgo},
+		fixture.Secret:      {Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.LongAgo},
 		fixture.OtherSecret: {Kind: rights.Classic, Rights: []string{fixture.Right, fixture.OtherRight}, Read: fixture.Now},
-		fixture.NewSecret:   {Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.Now},
+		fixture.NewSecret:   {Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.Now},
 	}
 
 	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen, read).Secrets
@@ -212,7 +212,7 @@ func TestSnapshotListsTheRightsEachSecretHolds(t *testing.T) {
 	want := []access.Secret{
 		{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}},
 		{Name: fixture.OtherSecret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}},
-		{Name: fixture.NewSecret, Kind: access.FineGrained, Link: fixture.RightsLink},
+		{Name: fixture.NewSecret, Kind: access.FineGrained, Link: fixture.TokenSettings},
 	}
 	// Require each secret's kind, rights and the ones beyond its need, as the later read names them
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -225,14 +225,14 @@ func TestLiveListsTheRightsTheHostRead(t *testing.T) {
 	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite)})
 	live := service.NewLive(h.files, h.logger())
 	// Stop when the read fails to write
-	if err := rights.Keep(h.files.Rights, fixture.Secret, rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.RightsLink, Read: fixture.Now}); err != nil {
+	if err := rights.Keep(h.files.Rights, fixture.Secret, rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.Now}); err != nil {
 		t.Fatalf("Setup: Keep = %v", err)
 	}
 
 	got := live.Access(fixture.Now).Secrets
 
 	// Require the rights just read
-	if want := []access.Secret{{Name: fixture.Secret, Kind: access.FineGrained, Link: fixture.RightsLink}}; !cmp.Equal(want, got) {
+	if want := []access.Secret{{Name: fixture.Secret, Kind: access.FineGrained, Link: fixture.TokenSettings}}; !cmp.Equal(want, got) {
 		t.Errorf("Secrets = %v, want %v", got, want)
 	}
 }
