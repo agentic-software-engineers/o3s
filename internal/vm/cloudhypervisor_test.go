@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -225,5 +226,32 @@ func TestEveryImageArchitecturePinsItsHypervisor(t *testing.T) {
 		if err != nil || binary.url == "" || binary.sum == "" || firmware.url == "" || firmware.sum == "" {
 			t.Errorf("hypervisorPins(%q) = %+v, %+v, %v, want both pinned with checksums", arch, binary, firmware, err)
 		}
+	}
+}
+
+// A user without KVM is told the one step that opens it, in the menu's row and in the error init stops with alike,
+// with the new login the group takes effect at.
+func TestAMissingKVMNamesTheGroupStep(t *testing.T) {
+	got := kvmNeed(false)
+
+	// Require the step in the row and in the error, the error still marked as missing KVM
+	for _, said := range []string{got.Says, got.Err.Error()} {
+		// Report a text that leaves the step out
+		if !strings.Contains(said, KVMStep) || !strings.Contains(said, "log in again") {
+			t.Errorf("kvmNeed(false) says %q, want %q with the new login", said, KVMStep)
+		}
+	}
+	// Require the error marked as missing KVM, and KVM met where it is open
+	if !errors.Is(got.Err, ErrNoKVM) || got.Met || !kvmNeed(true).Met {
+		t.Errorf("kvmNeed() = %+v and %+v, want missing with ErrNoKVM, then met", got, kvmNeed(true))
+	}
+}
+
+// The docs name the same group step the need names, so the install page and init agree.
+func TestTheDocsNameTheKVMStep(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "content", "index.mdx"))
+	// Require the page to name the step
+	if err != nil || !strings.Contains(string(page), KVMStep) {
+		t.Errorf("docs/content/index.mdx = %v, want it to name %q", err, KVMStep)
 	}
 }
