@@ -17,6 +17,9 @@ var ErrOnMachine = errors.New("its VM runs with the o3s CLI on a machine")
 // ErrRolledBack marks a VM whose new image failed to come up, which runs its earlier image again.
 var ErrRolledBack = errors.New("the VM's new image failed to come up, so the VM runs its earlier image again")
 
+// ErrUnattested marks an urgent mark its signer never attested, which marks nothing urgent.
+var ErrUnattested = errors.New("its urgent mark fails to verify")
+
 // ErrRejected marks an image that failed to come up on a VM before, which the VM takes no more.
 var ErrRejected = errors.New("the release's image failed to come up on the VM before, so the VM keeps its image")
 
@@ -44,6 +47,10 @@ type Driver interface {
 	// NewImage reports whether the running release ships the VM a base image other than the one it boots or has staged,
 	// and hands back ErrRejected for an image that failed to come up on the VM before.
 	NewImage(ctx context.Context, name string) (bool, error)
+	// Waiting reads what the VM holds staged for its next start: whether a new image waits, and what urgent fix of the
+	// running release's current image it brings. It names the fix with ErrRejected where that image failed to come up on
+	// the VM before.
+	Waiting(ctx context.Context, name string) (Waiting, error)
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
@@ -63,6 +70,15 @@ type Driver interface {
 // it meets every need.
 func Check(d Driver) error {
 	return need.Missing(d.Needs())
+}
+
+// Waiting is what a VM holds staged for its next start.
+type Waiting struct {
+	// Staged marks a new image that waits for the VM's next start.
+	Staged bool
+	// Urgent names what an urgent fix of the running release's current image mends, where the VM boots an image below
+	// the first revision that carries it and has that image staged, and is empty otherwise.
+	Urgent string
 }
 
 // Machine is what a home's VM is made with.

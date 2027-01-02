@@ -170,6 +170,11 @@ func (HCS) NewImage(ctx context.Context, name string) (bool, error) {
 	return newImage(ctx, name, rootDisk)
 }
 
+// Waiting reads what the VM holds staged for its next start, and the urgent fix it brings.
+func (HCS) Waiting(ctx context.Context, name string) (Waiting, error) {
+	return waiting(ctx, name, rootDisk)
+}
+
 // Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
 func (HCS) Staged(_ context.Context, name string) (time.Time, error) {
 	return staged(name, rootDisk)

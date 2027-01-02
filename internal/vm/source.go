@@ -4,7 +4,9 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"runtime"
 
@@ -31,6 +33,9 @@ func imageSigner(version string, revision int) attest.Signer {
 	}
 	return s
 }
+
+// urgencySigner is the workflow run that signs a release's urgent mark, one run by hand on main.
+var urgencySigner = attest.Signer{Repo: release.Repo, Workflow: "vm-image-urgent.yaml", Ref: "refs/heads/main"}
 
 // source is a base image a VM's disk can start from, and how to save it, packed and checked, to a file.
 type source struct {
@@ -89,4 +94,69 @@ func currentImage(ctx context.Context) (source, error) {
 		defer body.Close()
 		return fetch.Save(body, imageRepo+"@sha256:"+img.Sum, img.Sum, dst)
 	}}, nil
+}
+
+// waiting reads what a VM, whose root disk is the file named, holds staged for its next start: whether a new image
+// waits, and what urgent fix of the running release's current image it brings, where the VM boots an image below the
+// first revision that carries the fix and has the current image staged, and the mark's attestation verifies. It names
+// the fix with ErrRejected where the current image failed to come up on the VM before, and names none for an image
+// still to stage, one the environment names, a build outside every release, or a mark that fails to verify, the last
+// with the failure.
+func waiting(ctx context.Context, name, file string) (Waiting, error) {
+	dir := vmDir(name)
+	m, err := machineOf(dir, rootsIn(dir, file))
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return Waiting{}, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	// Hand back a machine that fails to read
+	if err != nil {
+		return Waiting{}, err
+	}
+	w := Waiting{Staged: m.Staged.Sum != ""}
+	s, err := currentImage(ctx)
+	// Hand back an image out of reach, and leave an image outside the registry's revisions unmarked
+	if err != nil || s.base.Version == "" || s.base.Revision == 0 {
+		return w, err
+	}
+	u, err := registry.VMUrgencyOf(ctx, imageRepo, s.base.Version, runtime.GOARCH)
+	// Hand back a mark out of reach
+	if err != nil {
+		return w, err
+	}
+	// Name no fix for a VM that boots an image with it, or one that lacks it and has the current image still to stage
+	if !urgent(m.Image, s.base, u) || m.Staged.Sum != s.base.Sum && m.Rejected.Sum != s.base.Sum {
+		return w, nil
+	}
+	err = verifyImage(ctx, u.Digest, urgencySigner)
+	// Name no fix for a mark its signer never attested, or one whose attestation stays unchecked
+	switch {
+	case errors.Is(err, attest.ErrUnverified):
+		return w, fmt.Errorf("%w: %w", ErrUnattested, err)
+	case err != nil:
+		return w, fmt.Errorf("the urgent mark %s: %w", imageRepo, err)
+	}
+	// Name the fix the VM stays without, where the current image failed to come up on it before
+	if m.Staged.Sum != s.base.Sum {
+		return Waiting{Staged: w.Staged, Urgent: u.Reason}, ErrRejected
+	}
+	return Waiting{Staged: true, Urgent: u.Reason}, nil
+}
+
+// urgent reports whether a VM that boots an image lacks an urgent fix the current image carries: the release marks a
+// revision the current image reaches, and the VM boots another image, one whose release stays unknown, of an earlier
+// release, or an earlier revision of the same release than the marked one.
+func urgent(booted, current Base, u registry.VMUrgency) bool {
+	switch {
+	// Leave a release without a mark, a mark the current image stays below, and a VM that boots the current image
+	case u.Since == 0 || current.Revision < u.Since || booted.Sum == current.Sum:
+		return false
+	// Take an image whose release stays unknown as one below the fix
+	case booted.Version == "":
+		return true
+	// Compare revisions within one release alone
+	case booted.Version == current.Version:
+		return booted.Revision < u.Since
+	}
+	return release.Newer(current.Version, booted.Version)
 }

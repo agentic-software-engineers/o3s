@@ -45,6 +45,9 @@ func (Browser) Exec(context.Context, string, io.Reader, io.Writer, io.Writer, ..
 // NewImage leaves the VM's image to a machine.
 func (Browser) NewImage(context.Context, string) (bool, error) { return false, ErrBrowser }
 
+// Waiting leaves the VM's image to a machine.
+func (Browser) Waiting(context.Context, string) (Waiting, error) { return Waiting{}, ErrBrowser }
+
 // Staged leaves the VM's image to a machine.
 func (Browser) Staged(context.Context, string) (time.Time, error) { return time.Time{}, ErrBrowser }
 

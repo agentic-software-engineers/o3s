@@ -121,6 +121,11 @@ func (VZ) NewImage(ctx context.Context, name string) (bool, error) {
 	return newImage(ctx, name, diskFile)
 }
 
+// Waiting reads what the VM holds staged for its next start, and the urgent fix it brings.
+func (VZ) Waiting(ctx context.Context, name string) (Waiting, error) {
+	return waiting(ctx, name, diskFile)
+}
+
 // Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
 func (VZ) Staged(_ context.Context, name string) (time.Time, error) {
 	return staged(name, diskFile)

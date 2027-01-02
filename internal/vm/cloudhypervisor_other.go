@@ -43,6 +43,11 @@ func (CloudHypervisor) Start(context.Context, string) error { return errLinuxOnl
 // NewImage reports that the engine belongs to Linux.
 func (CloudHypervisor) NewImage(context.Context, string) (bool, error) { return false, errLinuxOnly }
 
+// Waiting reports that the engine belongs to Linux.
+func (CloudHypervisor) Waiting(context.Context, string) (Waiting, error) {
+	return Waiting{}, errLinuxOnly
+}
+
 // Staged reports that the engine belongs to Linux.
 func (CloudHypervisor) Staged(context.Context, string) (time.Time, error) {
 	return time.Time{}, errLinuxOnly
