@@ -47,12 +47,12 @@
       }
     ]
   },
-  "hash": "dm-MYrhltAZAdcvVgqsFcyC5QeE0UmZIYBpqB-lf4ow",
+  "hash": "L6iXiLtgP7J2i9vGxcWn6sSvb2h96upmyLb0l_cV1Bw",
   "bounds": {
     "x": 0,
     "y": 0,
     "width": 2496,
-    "height": 616
+    "height": 544
   },
   "nodes": [
     {
@@ -86,7 +86,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -1237,
+        "x": -299,
         "y": 91,
         "width": 187,
         "height": 47
@@ -101,8 +101,7 @@
         "170w5el"
       ],
       "outEdges": [
-        "pfx5hm",
-        "pfqjze"
+        "qlm48c"
       ],
       "title": "VS Code",
       "modelRef": "editor",
@@ -125,8 +124,8 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": -1239,
-        "y": 67,
+        "x": -716,
+        "y": 369,
         "width": 190,
         "height": 35
       }
@@ -144,8 +143,7 @@
       ],
       "inEdges": [
         "15ib9q3",
-        "pfx5hm",
-        "pfqjze"
+        "qlm48c"
       ],
       "outEdges": [
         "m6nmj4"
@@ -185,7 +183,8 @@
       "level": 1,
       "children": [],
       "inEdges": [
-        "15ib9q3"
+        "15ib9q3",
+        "qlm48c"
       ],
       "outEdges": [
         "e9k20c",
@@ -213,7 +212,7 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 320,
+        "x": 352,
         "y": -211,
         "width": 202,
         "height": 47
@@ -250,7 +249,7 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 1452,
+        "x": 527,
         "y": -211,
         "width": 184,
         "height": 47
@@ -262,7 +261,6 @@
       "level": 1,
       "children": [],
       "inEdges": [
-        "pfx5hm",
         "e9k20c"
       ],
       "outEdges": [
@@ -291,8 +289,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": -125,
-        "y": -232,
+        "x": 82,
+        "y": -249,
         "width": 197,
         "height": 47
       }
@@ -330,8 +328,8 @@
       "width": 224,
       "height": 112,
       "labelBBox": {
-        "x": 821,
-        "y": -542,
+        "x": 1313,
+        "y": -576,
         "width": 206,
         "height": 47
       }
@@ -342,7 +340,6 @@
       "level": 1,
       "children": [],
       "inEdges": [
-        "pfqjze",
         "e9g9jg",
         "1ueibm2",
         "1nidpq",
@@ -373,8 +370,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1238,
-        "y": -852,
+        "x": 1243,
+        "y": -886,
         "width": 204,
         "height": 47
       }
@@ -409,8 +406,8 @@
       "width": 256,
       "height": 112,
       "labelBBox": {
-        "x": 1716,
-        "y": -1179,
+        "x": 1721,
+        "y": -1213,
         "width": 207,
         "height": 47
       }
@@ -496,32 +493,68 @@
       "controlPoints": null
     },
     {
-      "id": "pfx5hm",
+      "id": "qlm48c",
       "source": "editor",
-      "target": "o3s.cage",
-      "label": "attaches to",
+      "target": "o3s.cli",
+      "label": "reaches the cage through",
       "points": [
         [
           224,
-          376
+          368
         ],
         [
-          298.6666666666667,
-          376
+          245.33333333333334,
+          368
         ],
         [
-          373.33333333333337,
-          376
+          266.6666666666667,
+          368
         ],
         [
-          448,
-          376
+          288,
+          368
+        ],
+        [
+          288,
+          341.3333333333333
+        ],
+        [
+          288,
+          314.6666666666667
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          522.6666666666666,
+          288
+        ],
+        [
+          757.3333333333333,
+          288
+        ],
+        [
+          992,
+          288
+        ],
+        [
+          992,
+          245.33333333333334
+        ],
+        [
+          992,
+          202.66666666666669
+        ],
+        [
+          992,
+          160
         ]
       ],
       "labelBBox": {
-        "x": 279,
-        "y": 360,
-        "width": 114,
+        "x": 704,
+        "y": 272,
+        "width": 160,
         "height": 32
       },
       "parent": null,
@@ -529,7 +562,7 @@
       "color": "ase-traffic",
       "line": "solid",
       "head": "normal",
-      "technology": "Dev Containers",
+      "technology": "SSH ProxyCommand",
       "kind": "traffic",
       "isCustomized": true,
       "controlPoints": null
@@ -538,7 +571,7 @@
       "id": "e9k20c",
       "source": "o3s.cli",
       "target": "o3s.cage",
-      "label": "builds and starts",
+      "label": "builds and starts, hands\nthe editor's SSH to",
       "points": [
         [
           928,
@@ -582,18 +615,17 @@
         ]
       ],
       "labelBBox": {
-        "x": 695,
-        "y": 208,
-        "width": 114,
-        "height": 32
+        "x": 672,
+        "y": 192,
+        "width": 160,
+        "height": 64
       },
       "parent": "o3s",
       "relations": [],
-      "color": "ase-plain",
-      "line": "dashed",
+      "color": "ase-traffic",
+      "line": "solid",
       "head": "normal",
-      "technology": "Docker Compose",
-      "kind": "control",
+      "technology": "Docker Compose, docker\nexec",
       "isCustomized": true,
       "controlPoints": null
     },
@@ -637,73 +669,10 @@
       "controlPoints": null
     },
     {
-      "id": "pfqjze",
-      "source": "editor",
-      "target": "o3s.host",
-      "label": "reaches a VM home\nthrough",
-      "points": [
-        [
-          112,
-          432
-        ],
-        [
-          112,
-          485.3333333333333
-        ],
-        [
-          112,
-          538.6666666666666
-        ],
-        [
-          112,
-          592
-        ],
-        [
-          725.3333333333334,
-          592
-        ],
-        [
-          1338.6666666666667,
-          592
-        ],
-        [
-          1952,
-          592
-        ],
-        [
-          1952,
-          538.6666666666666
-        ],
-        [
-          1952,
-          485.3333333333333
-        ],
-        [
-          1952,
-          432
-        ]
-      ],
-      "labelBBox": {
-        "x": 897,
-        "y": 568,
-        "width": 126,
-        "height": 48
-      },
-      "parent": null,
-      "relations": [],
-      "color": "ase-traffic",
-      "line": "solid",
-      "head": "normal",
-      "technology": "SSH",
-      "kind": "traffic",
-      "isCustomized": true,
-      "controlPoints": null
-    },
-    {
       "id": "e9g9jg",
       "source": "o3s.cli",
       "target": "o3s.host",
-      "label": "starts the host process of",
+      "label": "starts the host process of,\nruns the o3s in a VM\nhome's VM through",
       "points": [
         [
           1120,
@@ -747,18 +716,17 @@
         ]
       ],
       "labelBBox": {
-        "x": 1423.5,
-        "y": 208,
-        "width": 161,
-        "height": 32
+        "x": 1422.5,
+        "y": 192,
+        "width": 163,
+        "height": 64
       },
       "parent": "o3s",
       "relations": [],
-      "color": "ase-plain",
-      "line": "dashed",
+      "color": "ase-traffic",
+      "line": "solid",
       "head": "normal",
-      "technology": "process",
-      "kind": "control",
+      "technology": "process, SSH",
       "isCustomized": true,
       "controlPoints": null
     },
