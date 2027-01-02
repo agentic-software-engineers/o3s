@@ -63,14 +63,11 @@ func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
 // A run of the suites on main finishes before the next one starts, and that one takes the newest commit, so main is
 // judged however fast changes land, while a pull request's newest run still replaces the others.
 func TestMainsRunFinishesWhileTheNewestCommitWaits(t *testing.T) {
-	// Look at each workflow that runs the suites on main
-	for _, name := range []string{"test.yaml", "vm-image.yaml"} {
-		c := concurrencyOf(t, filepath.Join(root, ".github", "workflows", name))
+	c := concurrencyOf(t, workflow)
 
-		// Require one group for main's pushes, whose runs nothing stops
-		if c.Cancel != outsidePushes || !strings.Contains(c.Group, "github.event_name == 'push' && github.ref") {
-			t.Errorf("%s group = %q, cancel-in-progress = %q, want main's pushes in one group and %q", name, c.Group, c.Cancel, outsidePushes)
-		}
+	// Require one group for main's pushes, whose runs nothing stops
+	if c.Cancel != outsidePushes || !strings.Contains(c.Group, "github.event_name == 'push' && github.ref") {
+		t.Errorf("%s group = %q, cancel-in-progress = %q, want main's pushes in one group and %q", workflow, c.Group, c.Cancel, outsidePushes)
 	}
 }
 

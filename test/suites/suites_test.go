@@ -25,8 +25,8 @@ const workflow = root + "/.github/workflows/test.yaml"
 // systems are the systems o3s builds for, each with files of its own.
 var systems = []string{"darwin", "linux", "windows"}
 
-// named hands back the patterns of paths the state step of a workflow's ready job holds in the given variable.
-func named(t *testing.T, workflow, name string) []string {
+// named hands back the patterns of paths the state step of the ready job holds in the given variable.
+func named(t *testing.T, name string) []string {
 	t.Helper()
 	data, err := os.ReadFile(workflow)
 	// Stop when the workflow stays unread
@@ -138,7 +138,7 @@ func read(t *testing.T) []string {
 // The paths a pull request can touch and still leave the long suites out hold no file a build or a test reads, so a
 // change the suites skip leaves the binary they run the way it was.
 func TestTheSuitesSkipOnlyPathsNoBuildReads(t *testing.T) {
-	patterns := named(t, workflow, "ASIDE")
+	patterns := named(t, "ASIDE")
 
 	var found []string
 	// Name each file a build reads that a pattern sets aside
@@ -158,22 +158,24 @@ func TestTheSuitesSkipOnlyPathsNoBuildReads(t *testing.T) {
 	}
 }
 
-// Both workflows that boot VMs on macOS know its driver by the same paths, and each path names a file of the repository,
-// so a change to the driver always reaches macOS.
-func TestBothWorkflowsKnowTheMacOSDriver(t *testing.T) {
-	patterns := named(t, workflow, "MACOS_DRIVER")
-	other := named(t, root+"/.github/workflows/vm-image.yaml", "MACOS_DRIVER")
+// The macOS driver's paths hold every file of the VM's code and image and each file only macOS builds, so a pull request
+// that asks for the VM suite boots on macOS for any of them.
+func TestTheMacOSDriverHoldsTheVMsCodeAndImage(t *testing.T) {
+	patterns := named(t, "MACOS_DRIVER")
 
-	// Require one list
-	if !slices.Equal(patterns, other) {
-		t.Errorf("MACOS_DRIVER = %v in test.yaml and %v in vm-image.yaml, want the same", patterns, other)
-	}
-	files := append(read(t), "vz.entitlements")
-	// Require each pattern to name a file
-	for _, pattern := range patterns {
-		// Name a pattern that matches nothing
-		if !slices.ContainsFunc(files, func(file string) bool { return matches(pattern, file) }) {
-			t.Errorf("MACOS_DRIVER holds %s, which names no file, want the driver's paths alone", pattern)
+	// Look for each file among the patterns
+	for _, file := range []string{
+		"images/vm/provision.sh", "images/vm/rootfs/etc/default/grub.d/90-o3s.cfg", "internal/cli/vzrun.go",
+		"internal/supervise/manager_darwin.go", "internal/vm/machine.go", "internal/vm/versions.env",
+		"internal/vm/vz_darwin.go", "internal/vm/vz_darwin_test.go", "vz.entitlements",
+	} {
+		// Require the file to stand in the repository, so the list follows a rename
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(file))); err != nil {
+			t.Errorf("stat %s = %v, want a file of the repository", file, err)
+		}
+		// Require a pattern to match it
+		if !slices.ContainsFunc(patterns, func(pattern string) bool { return matches(pattern, file) }) {
+			t.Errorf("MACOS_DRIVER = %v, want %s matched", patterns, file)
 		}
 	}
 }

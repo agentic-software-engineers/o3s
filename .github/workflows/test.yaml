@@ -61,7 +61,8 @@ jobs:
       # run every suite nightly, by hand and on a release's pull request, and on main's newest commit the CLI setups that
       # hold every value of the model once, the process suite on one runner and the VM suite
       # run those few CLI setups on a ready pull request, plus the suites its labels name, the VM suite on macOS only
-      # where it changes a path MACOS_DRIVER names, since main's newest commit boots there
+      # where it changes a path MACOS_DRIVER names, the driver, the code around it or the image it boots, since main's
+      # newest commit boots there
       # leave the suites to those runs in the merge queue, apart from every CLI setup in the release's entry
       # leave the suites out of a pull request whose every changed path is one ASIDE names, the docs
       - id: state
@@ -75,10 +76,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GROUP_REF: ${{ github.event.merge_group.head_ref }}
           MACOS_DRIVER: |
-            *_darwin.go
-            *_darwin_test.go
+            *_darwin*.go
+            images/vm/*
             internal/cli/vzrun.go
-            internal/vm/vz*
+            internal/vm/*
             vz.entitlements
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           RELEASE_APP: ase-release[bot]
