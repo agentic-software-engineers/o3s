@@ -35,3 +35,15 @@ func TestTheAccessWritesEverySection(t *testing.T) {
 		}
 	}
 }
+
+// What this machine hands a cage whose engine gives no answer shows as unknown, rather than as nothing.
+func TestTheAccessNamesUnreadMountsUnknown(t *testing.T) {
+	var b strings.Builder
+
+	err := writeAccess(&b, access.Access{}, fixture.Now)
+
+	// Require the section under its label with the unknown row
+	if i := strings.Index(b.String(), "FROM THIS MACHINE"); err != nil || i < 0 || !strings.Contains(b.String()[i:], "unknown") {
+		t.Errorf("writeAccess() = %v, lacks what this machine hands the cage as unknown:\n%s", err, b.String())
+	}
+}
