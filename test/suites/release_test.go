@@ -99,6 +99,53 @@ func TestTheReleaseCollectsChangesAsADraft(t *testing.T) {
 	}
 }
 
+// A draft's run always ends red at the required check, so a green run on the release's pull request held every suite,
+// which is what a release reads from it.
+func TestADraftsRunNeverEndsGreen(t *testing.T) {
+	const hold = "Require a pull request ready for review"
+	data, err := os.ReadFile(workflow)
+	// Stop when the workflow stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", workflow, err)
+	}
+	var doc struct {
+		Jobs map[string]struct {
+			If    string `yaml:"if"`
+			Steps []struct {
+				Name string `yaml:"name"`
+				If   string `yaml:"if"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
+	// Stop when the workflow holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", workflow, err)
+	}
+	check := doc.Jobs["merge-checks"]
+	held := ""
+	// Find the step that holds a draft
+	for _, s := range check.Steps {
+		// Take its condition
+		if s.Name == hold {
+			held = s.If
+		}
+	}
+	draft, env := aPullRequest(t, released, "true ,,", "cmd/main.go")
+	stop := aScript(t, ".github/workflows/test.yaml", nil, func(job string, s step) bool { return job == "merge-checks" && s.Name == hold })
+
+	_, output, _ := draft.start(t, env)
+	printed, _, passed := stop.start(t, nil)
+
+	// Require the draft named by the output the step reads, and the step to fail the run
+	if !strings.Contains("\n"+output, "\nlong=false\n") || passed {
+		t.Errorf("state = %q, hold = %t\n%s, want long=false and the hold to fail", output, passed, printed)
+	}
+	// Require the check to run beside skipped jobs and the step to run for every draft
+	if check.If != "${{ !cancelled() }}" || held != "${{ needs.ready.result == 'success' && needs.ready.outputs.long != 'true' }}" {
+		t.Errorf("merge-checks runs if %q and holds if %q, want it to run always and hold where long is not true", check.If, held)
+	}
+}
+
 // The Remote-SSH probe leaves a draft out and starts once the pull request is ready for review, as every long job does.
 func TestTheRemoteSSHProbeWaitsForAReadyPullRequest(t *testing.T) {
 	const probe = root + "/.github/workflows/remote-ssh.yaml"
