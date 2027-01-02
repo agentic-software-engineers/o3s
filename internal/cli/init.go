@@ -412,22 +412,22 @@ func own() error {
 	return err
 }
 
-// prepare readies the host for a home whose stack runs on this machine: what the home's files need, the machine the
-// stack runs on, and the host process the cage reaches the internet through, which makes the proxy's CA the cage's
-// stack mounts.
+// prepare readies the host for a home whose stack runs on this machine: what the home's files need, the host process
+// the cage reaches the internet through, which makes the proxy's CA the cage's stack mounts, and then the machine the
+// stack runs on, whose values note that CA.
 func prepare(cmd *cobra.Command, r homes.Record, s steps) error {
 	// Hand back what the home's files need, where it fails to appear
 	if err := own(); err != nil {
 		return err
 	}
+	s.start(menu.StepHost)
+	// Bring up the host process the cage reaches the internet through, before the values note its CA
+	if err := hostUp(cmd, r); err != nil {
+		return err
+	}
 	s.start(menu.StepStack)
 	// Hand back a machine that fails to ready itself for the stack
 	if err := stage(cmd, r); err != nil {
-		return err
-	}
-	s.start(menu.StepHost)
-	// Bring up the host process the cage reaches the internet through, before compose mounts its sockets
-	if err := hostUp(cmd, r); err != nil {
 		return err
 	}
 	waiting(cmd.ErrOrStderr(), r.Path)
