@@ -716,3 +716,84 @@ func TestProxyRefusesACertSecretThatHoldsNoCertificate(t *testing.T) {
 		t.Errorf("log = %s, want it to name %s", in.log.String(), fixture.Secret)
 	}
 }
+
+// sshServer is an SSH host that opens with its banner and hands on the first line the client sends.
+func sshServer(t *testing.T) (string, <-chan string) {
+	t.Helper()
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	// Stop when the host fails to listen
+	if err != nil {
+		t.Fatalf("Setup: Listen = %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	got := make(chan string, 1)
+	go func() {
+		c, err := ln.Accept()
+		// Stop when the listener closes first
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = io.WriteString(c, fixture.SSHBanner)
+		line, _ := bufio.NewReader(c).ReadString('\n')
+		got <- line
+	}()
+	return ln.Addr().String(), got
+}
+
+// A port of a host with a secret that carries no TLS passes untouched, whichever side speaks first, as the secret
+// rides in HTTPS alone.
+func TestProxyCarriesAPortWithoutTLSUntouchedToAHostWithASecret(t *testing.T) {
+	tests := map[string]bool{"client first": true, "server first": false}
+	// Try each side speaking first
+	for name, clientFirst := range tests {
+		t.Run(name, func(t *testing.T) {
+			addr, got := sshServer(t)
+			u := newUpstreams()
+			u.routeTo(fixture.OtherPort, addr)
+			ca, _ := certtest.CA(t)
+			p := proxy.New(proxy.Options{
+				Policy:    (&config.Config{Hosts: []config.Host{listed(fixture.OtherPort)}}).In(config.Run),
+				Dial:      u.dial,
+				Resolver:  u,
+				CA:        &ca,
+				MarkerKey: fixture.MarkerKey,
+				Secrets: func(string) []proxy.Secret {
+					return []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header + ":Authorization"}}}
+				},
+			})
+			t.Cleanup(func() { _ = p.Close() })
+			target := net.JoinHostPort(fixture.Host, strconv.Itoa(fixture.OtherPort))
+			status, r, c := rawRequest(t, p, "CONNECT "+target+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
+			// Stop when the tunnel stays shut
+			if status != http.StatusOK {
+				t.Fatalf("CONNECT %s = %d, want %d", target, status, http.StatusOK)
+			}
+
+			// Speak first where the client does
+			if clientFirst {
+				_, _ = io.WriteString(c, fixture.SSHBanner)
+			}
+			banner, err := r.ReadString('\n')
+			// Answer the host's banner where the host speaks first
+			if !clientFirst {
+				_, _ = io.WriteString(c, fixture.SSHBanner)
+			}
+
+			// Require both banners to cross untouched
+			if err != nil || banner != fixture.SSHBanner {
+				t.Fatalf("banner the cage read = %q, %v, want %q", banner, err, fixture.SSHBanner)
+			}
+			select {
+			case line := <-got:
+				// Require the host to read the cage's banner as sent
+				if line != fixture.SSHBanner {
+					t.Errorf("banner the host read = %q, want %q", line, fixture.SSHBanner)
+				}
+			case <-time.After(5 * time.Second):
+				t.Errorf("the host read no banner, want %q", fixture.SSHBanner)
+			}
+		})
+	}
+}
