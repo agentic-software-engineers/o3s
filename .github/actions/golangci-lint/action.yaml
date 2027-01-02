@@ -18,10 +18,10 @@ runs:
         go-version-file: go.mod
         cache: false
 
-    # lint and check formatting with the pinned linter version, writing its cache back from a push to main and the
-    # nightly run alone, and with no cache at all where the caller leaves it off
+    # lint and check formatting with the pinned linter version, writing its cache back from a run on main alone, and
+    # with no cache at all where the caller leaves it off
     - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
       with:
         version: v2.16.0
         skip-cache: ${{ inputs.cache != 'true' }}
-        skip-save-cache: ${{ (github.event_name != 'push' || github.ref != 'refs/heads/main') && github.event_name != 'schedule' }}
+        skip-save-cache: ${{ github.ref != 'refs/heads/main' }}

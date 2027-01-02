@@ -10,34 +10,34 @@ on:
 
 jobs:
   tested:
-    # hold the release until every suite, macOS included, ran green on the very code the tag names, in the nightly run,
-    # by hand or on the release's pull request, each commit's code told by its tree, which a squash keeps
+    # hold the release until every suite, macOS included, ran green on the very code the tag names, on main, by hand or
+    # on the release's pull request
     runs-on: ubuntu-latest
     permissions:
-      actions: read
+      actions: read # read the runs of the check workflow
       contents: read
     steps:
+      # check out the action that finds the run
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      # look for a green full run on the tagged code
+      - id: full
+        uses: $/.github/actions/full-run
+        with:
+          commit: ${{ github.sha }}
+
       - name: Require every suite green on the tagged code
         env:
-          BRANCH: release-please--branches--main
-          GH_TOKEN: ${{ github.token }}
+          GREEN: ${{ steps.full.outputs.green }}
         run: |
-          api="repos/${GITHUB_REPOSITORY}"
-          tree="$(gh api "${api}/git/commits/${GITHUB_SHA}" --jq .tree.sha)"
-          # look at the green runs of each event that runs every suite
-          for event in "schedule" "workflow_dispatch" "pull_request&branch=${BRANCH}"; do
-            green="$(gh api "${api}/actions/workflows/test.yaml/runs?event=${event}&status=success&per_page=20" \
-              --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name) | "\(.head_sha) \(.html_url)"')"
-            # compare the code of each run with the tag's
-            while read -r commit url; do
-              if [ -n "${commit}" ] && [ "$(gh api "${api}/git/commits/${commit}" --jq .tree.sha)" = "${tree}" ]; then
-                echo "Every suite is green on this code in ${url}"
-                exit 0
-              fi
-            done <<< "${green}"
-          done
-          echo "::error::No run with every suite is green on the code of ${GITHUB_REF_NAME}. Start the check workflow on the tag by hand, and run this job again once that run is green"
-          exit 1
+          if [ -z "${GREEN}" ]; then
+            echo "::error::No run with every suite is green on the code of ${GITHUB_REF_NAME}. Start the check workflow on the tag by hand, and run this job again once that run is green"
+            exit 1
+          fi
+          echo "Every suite is green on this code in ${GREEN}"
 
   # read the cage image the release pins, which Renovate moves to each build of the image, and hold the release until the
   # first build names it
@@ -402,3 +402,12 @@ jobs:
           title: ${{ steps.failure.outputs.title }}
           body: ${{ steps.failure.outputs.body }}
           label: bug
+
+  night:
+    # start the night's full run where it came due while this release held the runners, however the release ended
+    if: ${{ always() }}
+    needs: [tested, cage, lint, publish, digests, binaries, vm-image, release, current, smoke, promote, report]
+    permissions:
+      actions: write # start the check workflow
+      contents: read
+    uses: $/.github/workflows/night.yaml

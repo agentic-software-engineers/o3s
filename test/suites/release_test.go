@@ -78,30 +78,52 @@ func TestAPullRequestBootsMacOSForItsDriver(t *testing.T) {
 	}
 }
 
-// A release goes out once a run with every suite is green on the code its tag names, and stays held otherwise.
+// A release goes out once a run with every suite is found green on its code, and stays held otherwise.
 func TestAReleaseWaitsForEverySuiteOnItsCode(t *testing.T) {
 	for name, tt := range map[string]struct {
-		tree string
-		want bool
+		green string
+		want  bool
 	}{
-		"same code":  {"tree", true},
-		"other code": {"elsewhere", false},
+		"green run":    {"https://example.com/run/1", true},
+		"no green run": {"", false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := aScript(t, ".github/workflows/publish.yaml", map[string]string{"gh": `case "$*" in
-*/git/commits/tagged*) echo tree ;;
-*/git/commits/tested*) echo ` + tt.tree + ` ;;
-*event=pull_request*) echo "tested https://example.com/run/1" ;;
-*/runs*) ;;
-*) echo "unexpected: $*" >&2; exit 1 ;;
-esac
-`}, func(job string, _ step) bool { return job == "tested" })
+			s := aScript(t, ".github/workflows/publish.yaml", nil, func(job string, s step) bool { return job == "tested" && s.Run != "" })
 
-			printed, _, passed := s.start(t, map[string]string{"BRANCH": "release", "GITHUB_REF_NAME": "v1.2.3", "GITHUB_SHA": "tagged"})
+			printed, _, passed := s.start(t, map[string]string{"GITHUB_REF_NAME": "v1.2.3", "GREEN": tt.green})
 
 			// Require the release held to its own code
 			if passed != tt.want {
 				t.Errorf("tested = %t\n%s, want %t", passed, printed, tt.want)
+			}
+		})
+	}
+}
+
+// A full run counts for a commit where it is green on the same code, and a caller's first day reaches the API.
+func TestAFullRunCountsForItsOwnCode(t *testing.T) {
+	for name, tt := range map[string]struct{ tree, since, want string }{
+		"same code":             {"tree", "", "green=https://example.com/run/1\n"},
+		"other code":            {"elsewhere", "", ""},
+		"same code on the day":  {"tree", "2006-01-02", "green=https://example.com/run/1\n"},
+		"same code, an old run": {"tree", "2006-01-03", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := aScript(t, ".github/actions/full-run/action.yaml", map[string]string{"gh": `case "$*" in
+*/git/commits/wanted*) echo tree ;;
+*/git/commits/tested*) echo ` + tt.tree + ` ;;
+*created=%3E%3D2006-01-03*) ;;
+*event=pull_request*) echo "tested https://example.com/run/1" ;;
+*/runs*) ;;
+*) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+`}, func(_ string, s step) bool { return s.ID == "find" })
+
+			printed, output, passed := s.start(t, map[string]string{"BRANCH": "release", "COMMIT": "wanted", "SINCE": tt.since})
+
+			// Require the run named for its own code alone
+			if !passed || output != tt.want {
+				t.Errorf("full-run = %t, %q\n%s, want %q", passed, output, printed, tt.want)
 			}
 		})
 	}
