@@ -16,17 +16,17 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// workflow is the workflow whose unix job boots the suite, sharing it out over several macOS jobs.
+// workflow is the workflow whose unix-macos job boots the suite, sharing it out over several macOS jobs.
 const workflow = "../../../.github/workflows/test.yaml"
 
-// shard is one entry of the unix job's matrix, with the pattern go test -run takes for the tests it boots.
+// shard is one entry of the unix-macos job's matrix, with the pattern go test -run takes for the tests it boots.
 type shard struct {
 	Runner string `yaml:"runner"`
 	Shard  string `yaml:"shard"`
 	Tests  string `yaml:"tests"`
 }
 
-// shards hands back the matrix entries of the unix job that name the tests they run.
+// shards hands back the matrix entries of the unix-macos job that name the tests they run.
 func shards(t *testing.T) []shard {
 	t.Helper()
 	data, err := os.ReadFile(workflow)
@@ -49,7 +49,7 @@ func shards(t *testing.T) []shard {
 	}
 	var found []shard
 	// Keep the entries that run a part of the suite
-	for _, entry := range doc.Jobs["unix"].Strategy.Matrix.Include {
+	for _, entry := range doc.Jobs["unix-macos"].Strategy.Matrix.Include {
 		// Take the entry that names its tests
 		if entry.Tests != "" {
 			found = append(found, entry)
@@ -111,7 +111,7 @@ func TestEveryTestOfTheSuiteRunsInExactlyOneShard(t *testing.T) {
 
 	// Stop when the workflow shares nothing out
 	if len(found) == 0 {
-		t.Fatalf("%s names no unix job that runs a part of the suite, want each test in a shard", workflow)
+		t.Fatalf("%s names no unix-macos job that runs a part of the suite, want each test in a shard", workflow)
 	}
 	runs := map[string][]string{}
 	// Match each shard's pattern against every test, as go test -run matches a top-level test
