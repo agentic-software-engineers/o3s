@@ -30,9 +30,10 @@ var (
 		netip.MustParsePrefix("fd00:ec2::254/128"),
 		netip.MustParsePrefix("fd00:ec2::23/128"),
 	}
-	// inward are the private and special-use networks: private and shared networks, multicast and the reserved
-	// ranges. An address or range inside one of them opens it, while a wider range and a name that resolves into one
-	// leave it closed. The documentation ranges stay open, as they stay off the internet's routes.
+	// inward are the private and special-use networks: private and shared networks, multicast, the reserved ranges
+	// and the local-use NAT64 range of RFC 8215. An address or range inside one of them opens it, while a wider range
+	// and a name that resolves into one leave it closed. The documentation ranges stay open, as they stay off the
+	// internet's routes.
 	inward = []netip.Prefix{
 		netip.MustParsePrefix("10.0.0.0/8"),
 		netip.MustParsePrefix("172.16.0.0/12"),
@@ -43,7 +44,11 @@ var (
 		netip.MustParsePrefix("240.0.0.0/4"),
 		netip.MustParsePrefix("fc00::/7"),
 		netip.MustParsePrefix("ff00::/8"),
+		netip.MustParsePrefix("64:ff9b:1::/48"),
 	}
+	// nat64 is the well-known prefix of RFC 6052, whose addresses a NAT64 translator carries to the IPv4 address in
+	// their last 32 bits.
+	nat64 = netip.MustParsePrefix("64:ff9b::/96")
 )
 
 // ClosedError reports a host whose addresses reach a range no rule opens, with the first such range.
@@ -152,21 +157,36 @@ func Range(name string) (netip.Prefix, bool) {
 	return netip.Prefix{}, false
 }
 
-// AlwaysBlocked reports whether an address lies in a range no rule opens.
+// AlwaysBlocked reports whether an address reaches a range no rule opens.
 func AlwaysBlocked(ip netip.Addr) bool {
+	ip = reached(ip)
 	return slices.ContainsFunc(alwaysBlocked, func(r netip.Prefix) bool { return r.Contains(ip) })
 }
 
-// Inward reports whether an address lies in a private or special-use network.
+// Inward reports whether an address reaches a private or special-use network.
 func Inward(ip netip.Addr) bool {
+	ip = reached(ip)
 	return slices.ContainsFunc(inward, func(r netip.Prefix) bool { return r.Contains(ip) })
 }
 
-// Opens reports whether the entry that let an address through opens it: an address outside the private and
-// special-use networks, or one inside such a network the entry lies within, as the user named that network.
+// Opens reports whether the entry that let an address through opens it: an address that reaches outside the private
+// and special-use networks, or one that reaches inside such a network the entry lies within, as the user named that
+// network.
 func Opens(ip netip.Addr, entry string) bool {
 	named, _ := Range(entry)
+	ip = reached(ip)
 	return !slices.ContainsFunc(inward, func(r netip.Prefix) bool { return r.Contains(ip) && !within(named, r) })
+}
+
+// reached is the address a connection to the address lands on: the IPv4 address a NAT64 address of the well-known
+// prefix carries, and the address itself otherwise.
+func reached(ip netip.Addr) netip.Addr {
+	// Take an address outside the well-known prefix as it stands
+	if !nat64.Contains(ip) {
+		return ip
+	}
+	b := ip.As16()
+	return netip.AddrFrom4([4]byte(b[12:]))
 }
 
 // ClosedUnder names the private and special-use networks a host's range reaches past, which stay closed under it

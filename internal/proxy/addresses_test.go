@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"testing"
@@ -52,6 +53,11 @@ func TestProxyRefusesANameThatResolvesInward(t *testing.T) {
 		"multicast v6":          fixture.MulticastAddressV6,
 		"mapped metadata":       "::ffff:" + fixture.MetadataAddress,
 		"mapped unspecified v4": "::ffff:" + fixture.UnspecifiedAddress,
+		"nat64 loopback":        "64:ff9b::" + fixture.LoopbackAddress,
+		"nat64 private":         "64:ff9b::" + fixture.PrivateAddress,
+		"nat64 metadata":        "64:ff9b::" + fixture.MetadataAddress,
+		"nat64 unspecified v4":  "64:ff9b::" + fixture.UnspecifiedAddress,
+		"nat64 local use":       "64:ff9b:1::" + fixture.Address,
 	}
 	// Try each range on its own
 	for name, addr := range inward {
@@ -92,6 +98,20 @@ func TestProxyDialsTheAddressItChecked(t *testing.T) {
 
 	// Require the dial to name the checked address
 	if diff := cmp.Diff([]string{net.JoinHostPort(fixture.Address, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
+		t.Errorf("dials (-want +got):\n%s", diff)
+	}
+}
+
+// A name whose answer is the NAT64 form of an outward address is reached on it, as the address it carries decides.
+func TestProxyReachesTheNAT64FormOfAnOutwardAddress(t *testing.T) {
+	p, u, _ := proxying(t, listed(fixture.Port))
+	nat64 := "64:ff9b::" + fixture.Address
+	u.resolve(nat64)
+
+	_ = connectTo(t, p, fixture.Host)
+
+	// Require the dial to name the NAT64 address
+	if diff := cmp.Diff([]string{net.JoinHostPort(netip.MustParseAddr(nat64).String(), strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
 		t.Errorf("dials (-want +got):\n%s", diff)
 	}
 }
