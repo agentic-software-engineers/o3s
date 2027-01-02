@@ -1,6 +1,6 @@
-// The probe asks a URL through the proxy the environment names with .NET's own certificate checks, the chain
-// validation strict clients hold servers to, and prints the status the host answered and the issuer of the
-// certificate it was shown.
+// The probe asks a URL through the proxy the environment names with the certificate checks .NET's HttpClient runs by
+// default, the chain to the system's trust store, the name and the validity with no revocation check, and prints the
+// status the host answered and the issuer of the certificate it was shown.
 using System.Net.Security;
 
 // Turn away a call without the one URL it asks

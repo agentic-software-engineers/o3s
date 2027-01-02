@@ -14,8 +14,8 @@ const DotnetProbePath = "/tmp/o3s-dotnet-probe"
 // dotnetRuntimes names the .NET runtime each architecture the cage runs on publishes for.
 var dotnetRuntimes = map[string]string{"amd64": "linux-x64", "arm64": "linux-arm64"}
 
-// ADotnetProbeIn publishes the .NET probe for the cage, a strict chain validator, with its build files in the test's
-// own folder, and copies it into the running service.
+// ADotnetProbeIn publishes the .NET probe for the cage, a client with .NET's default certificate checks, with its
+// build files in the test's own folder, and copies it into the running service.
 func ADotnetProbeIn(tb testing.TB, service string) {
 	tb.Helper()
 	dir := tb.TempDir()

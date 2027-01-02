@@ -67,9 +67,10 @@ func aSecret(t *testing.T, name, value string) {
 	}
 }
 
-// A strict chain validator, .NET's, accepts the certificate the proxy shows for a secret's host, so the traits the
-// proxy's own tests pin hold for the strictest clients too.
-func TestAStrictClientAcceptsTheProxysCertificate(t *testing.T) {
+// A .NET client accepts the certificate the proxy shows for a secret's host by the checks its HttpClient runs by
+// default, the chain to the system's trust store, the name and the validity, so the traits the proxy's own tests pin
+// hold for a client outside Go's TLS stack too.
+func TestADotnetClientAcceptsTheProxysCertificate(t *testing.T) {
 	stacktest.ATestServer(t, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
 	aCage(t, serverPolicy())
 	aSecret(t, fixture.Secret, fixture.TokenValue)
