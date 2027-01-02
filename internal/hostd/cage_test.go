@@ -4,14 +4,18 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/job"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
+	"github.com/agentic-software-engineers/o3s/internal/service"
 )
 
 // engine is a Docker that answers every question with what it holds, and records the last one.
@@ -92,5 +96,26 @@ func TestWidenReadsTheLabelTheCageWasBuiltWith(t *testing.T) {
 	// Require a cage without the label unknown
 	if got, err := widen(t.Context(), engine{says: "\n", asked: &asked}, Place{}); err == nil || got != nil {
 		t.Errorf("widen() without the label = %#v, %v, want unknown", got, err)
+	}
+}
+
+// The access names what the cage's features widen beside the live policy, which stands where the cage stays unread.
+func TestTheAccessStandsWhereTheCageStaysUnread(t *testing.T) {
+	dir := t.TempDir()
+	log := slog.New(slog.DiscardHandler)
+	// Stop when the home's settings fail to write
+	if err := config.New().Save(dir); err != nil {
+		t.Fatalf("Setup: Save() = %v", err)
+	}
+	live := service.NewLive(service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env")}, log)
+	var asked []string
+	metadata := `[{"id":"` + fixture.Feature + `","privileged":true}]`
+
+	built := accessOf(live, engine{says: metadata, asked: &asked}, Place{}, log)(t.Context())
+	unread := accessOf(live, engine{err: errors.New(fixture.Message), asked: &asked}, Place{}, log)(t.Context())
+
+	// Require the feature named, and the hosts alone where the engine fails
+	if len(built.Widen) != 1 || unread.Widen != nil || len(unread.Reach) == 0 {
+		t.Errorf("accessOf() widens %+v, and %+v with %d hosts where the engine fails, want the feature, and unknown with the hosts", built.Widen, unread.Widen, len(unread.Reach))
 	}
 }

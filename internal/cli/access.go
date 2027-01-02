@@ -24,8 +24,8 @@ func newAccess() *cobra.Command {
 	return a
 }
 
-// showAccess writes what the home's host process lets the cage reach, its sign-ins and its secrets, as tables or as
-// JSON.
+// showAccess writes what the home's host process lets the cage reach, its sign-ins, its secrets and the features
+// that widen it, as tables or as JSON.
 func showAccess(cmd *cobra.Command, asJSON bool) error {
 	control, err := hostControl()
 	// Hand back a folder that lacks a home
@@ -68,7 +68,16 @@ func showAccess(cmd *cobra.Command, asJSON bool) error {
 	for i, s := range a.Secrets {
 		secrets[i] = append([]string{s.Name}, menu.Plain(menu.SecretAccessRow(s, now))...)
 	}
-	return writeTable(cmd.OutOrStdout(), menu.SecretAccessHeader, secrets)
+	// Hand back a table of the secrets that fails to write
+	if err := writeTable(cmd.OutOrStdout(), menu.SecretAccessHeader, secrets); err != nil {
+		return err
+	}
+	var widens [][]string
+	// Take a row per feature that widens the cage
+	for _, row := range menu.WideningRows(a.Widen) {
+		widens = append(widens, menu.Plain(row))
+	}
+	return writeTable(cmd.OutOrStdout(), menu.WideningHeader, widens)
 }
 
 // writeTable writes a table of the rows under the header after a blank line, and nothing where it holds no row.

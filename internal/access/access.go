@@ -16,6 +16,9 @@ type Access struct {
 	SignIns []SignIn `json:"signIns"`
 	// Secrets lists every secret the proxy injects, apart from the sign-ins, with what the forge says it may do.
 	Secrets []Secret `json:"secrets"`
+	// Widen lists every feature that widens the built cage, and is null for a cage that stays unread or is yet to be
+	// built, whose features may widen it.
+	Widen []Widening `json:"widen"`
 }
 
 // Secret is a secret the proxy injects, with the scopes a host named for it in an answer to a request that carried it,

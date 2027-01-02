@@ -56,7 +56,7 @@ func TestAWideningsRowNamesWhatTheFeatureWidens(t *testing.T) {
 			[]string{fixture.OtherFeature, "privileged ! full privileges, adds " + fixture.Capability + ", sets " + fixture.SecurityOption + ", mounts a volume at /var/lib/example"},
 		},
 		"folder":  {access.Widening{Feature: fixture.Feature, Mounts: []string{"type=bind,src=/srv/example,dst=/example"}}, []string{fixture.Feature, "mounts /srv/example at /example"}},
-		"nowhere": {access.Widening{Feature: fixture.Feature, Mounts: []string{"example"}}, []string{fixture.Feature, "mounts example"}},
+		"nowhere": {access.Widening{Feature: fixture.Store + "/" + fixture.Feature + "@sha256:" + fixture.ImageSum, Mounts: []string{"example"}}, []string{fixture.Feature, "mounts example"}},
 	}
 	// Check every feature
 	for name, tt := range tests {
