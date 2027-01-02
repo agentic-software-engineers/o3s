@@ -6,13 +6,13 @@
 # DESCRIPTION
 #        The cage container's command: makes the cage's SSH host key once, trusts this host's
 #        proxy CA, exports the markers the host lists, hands the tools o3s's credential helpers,
-#        hands every SSH session the cage's variables, leads the way out of the containers inside
-#        through the bridge where the runtime allows it, then runs o3s-bridge, which carries the
-#        cage's proxy and DNS ports and those containers' connections to the host's sockets for
-#        as long as the container runs.
+#        hands every SSH session the cage's variables, keeps the editor's GitHub sign-in out of git
+#        in the cage, leads the way out of the containers inside through the bridge where the
+#        runtime allows it, then runs o3s-bridge, which carries the cage's proxy and DNS ports and
+#        those containers' connections to the host's sockets for as long as the container runs.
 #
 # SEE ALSO
-#        compose.yaml, environment.sh, helpers.sh, markers.sh, redirect.sh
+#        compose.yaml, environment.sh, helpers.sh, markers.sh, redirect.sh, vscode-settings.sh
 
 set -euo pipefail
 
@@ -36,6 +36,9 @@ bash "$CAGE_DIR/helpers.sh" || echo "[o3s] WARNING: the cage's tools keep their 
 
 # Hand every SSH session in the cage the variables the cage runs with
 bash "$CAGE_DIR/environment.sh" || echo "[o3s] WARNING: the cage's SSH sessions run without its proxy and helpers, since writing their variables failed" >&2
+
+# Keep the editor's GitHub sign-in out of git in the cage, in the settings its VS Code server reads for every window
+runuser -u ubuntu -- bash "$CAGE_DIR/vscode-settings.sh" || echo "[o3s] WARNING: git in the cage may ask the editor's GitHub sign-in, since setting the cage's VS Code server failed" >&2
 
 # Lead the way out of the containers inside through the bridge, where the runtime hands the cage its own network to manage
 if [ "${O3S_RUNTIME:-runc}" = sysbox-runc ]; then

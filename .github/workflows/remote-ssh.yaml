@@ -1,13 +1,15 @@
 name: Remote-SSH probe
-# attach the real VS Code over Remote-SSH to an sshd on the cage image, and show that the host's SSH agent and git
-# credentials stay out of the cage while the editor works, beside a control run that sees the agent where the sshd
-# grants it, reach that sshd from Windows over the entry o3s writes from WSL, and list a key of the user's agent
-# through the cage's agent from WSL, where Windows' own agent holds it, and over SSH, where the client forwards it
+# attach the real VS Code over Remote-SSH to an sshd on the cage image, opened by o3s in its own VS Code instance, and
+# show that the host's SSH agent, its git credentials and the editor's GitHub sign-in stay out of the cage while the
+# editor works, beside a control run in the user's own profile that sees the agent and the sign-in, reach that sshd
+# from Windows over the entry o3s writes from WSL, and list a key of the user's agent through the cage's agent from
+# WSL, where Windows' own agent holds it, and over SSH, where the client forwards it
 on:
   pull_request:
     paths:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
+      - 'internal/cli/cage.go'
       - 'internal/cli/cage_ssh.go'
       - 'internal/cli/key.go'
       - 'internal/hostd/keys.go'
@@ -21,6 +23,7 @@ on:
     paths:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
+      - 'internal/cli/cage.go'
       - 'internal/cli/cage_ssh.go'
       - 'internal/cli/key.go'
       - 'internal/hostd/keys.go'
@@ -68,10 +71,18 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libasound2t64 libgbm1 libgtk-3-0t64 libnss3 \
             libsecret-1-0 libxkbfile1
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # build the o3s that opens the cage in the run without agent forwarding
+      - name: Build o3s
+        env:
+          CGO_ENABLED: '0'
+        run: go build -o o3s-probe ./cmd/o3s
       - name: Probe Remote-SSH with agent forwarding ${{ matrix.forwarding == 'no' && 'refused' || 'granted' }}
         env:
           FORWARDING: ${{ matrix.forwarding }}
-        run: bash test/e2e/remote-ssh/probe.sh "${FORWARDING}"
+        run: bash test/e2e/remote-ssh/probe.sh "${FORWARDING}" ./o3s-probe
 
   wsl:
     # write the cage's SSH entry from o3s in WSL, with the cage image's sshd in the distribution, and connect from

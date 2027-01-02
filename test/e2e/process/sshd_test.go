@@ -3,12 +3,14 @@
 package process_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
@@ -226,5 +228,47 @@ func TestSSHAuthorizeAddsAKeyBesideTheHostsOwnAndTakesItOutAgain(t *testing.T) {
 	// Require the host's own login key as it was
 	if after, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "cat", loginKeys); err != nil || after != own {
 		t.Errorf("the host's login key = %q, %v, want %q", after, err, own)
+	}
+}
+
+// A session over the cage's entry runs its command and ends as it does without the helper that installs the editor's
+// extensions, which waits for the editor's server apart from the connection, holding none of its streams.
+func TestAnSSHSessionEndsWhileTheExtensionsHelperWaits(t *testing.T) {
+	raised, err := stacktest.DevcontainerUp(t)
+	// Stop when the stack fails to come up
+	if err != nil {
+		t.Fatalf("Setup: DevcontainerUp() = %v, want the stack raised", err)
+	}
+	bin := t.TempDir()
+	opened := filepath.Join(bin, "opened")
+	// Stop when the stand-in for the VS Code CLI stays unwritten
+	if err := os.WriteFile(filepath.Join(bin, "code"), []byte("#!/bin/sh\necho \"$@\" > "+opened+"\n"), 0o755); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Stop when o3s fails to pair with the cage
+	if out, err := stacktest.O3s(t, "cage", "ide"); err != nil {
+		t.Fatalf("Setup: o3s cage ide = %v\n%s", err, out)
+	}
+	// Stop when the cage keeps no extension to wait for a server with
+	if out, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "sh", "-c",
+		"echo example.extension | /usr/local/libexec/o3s/sshd-extensions.sh --keep"); err != nil {
+		t.Fatalf("Setup: keep an extension = %v\n%s", err, out)
+	}
+	args, _ := os.ReadFile(opened)
+	_, rest, _ := strings.Cut(string(args), "vscode-remote://ssh-remote+")
+	alias, _, _ := strings.Cut(rest, "/")
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+
+	out, err := exec.CommandContext(ctx, "ssh", "-F", filepath.Join(paths.SSH(), alias+".config"), "-o", "BatchMode=yes", alias, "echo ran").CombinedOutput()
+
+	// Require the command run and the session ended well before the helper gives up
+	if err != nil || strings.TrimSpace(string(out)) != "ran" {
+		t.Errorf("ssh %s echo ran = %q, %v, want it run and the session ended", alias, out, err)
+	}
+	// Require the helper waiting apart from the ended session
+	if out, err := stacktest.ContainerExecAs(t, raised.ContainerID, "root", "pgrep", "-f", "sshd-extensions.sh"); err != nil {
+		t.Errorf("pgrep sshd-extensions.sh = %q, %v, want the helper waiting", out, err)
 	}
 }
