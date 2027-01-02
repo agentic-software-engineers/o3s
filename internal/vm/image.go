@@ -243,7 +243,7 @@ func revert(ctx context.Context, dir string, r roots, slow bool, failed error, s
 	if err != nil {
 		return errors.Join(failed, err)
 	}
-	next := "the VM takes this image no more"
+	next := "the VM takes the new image no more"
 	// Keep the disk of a slow image with tries left for the next start, where no newer image waits for it
 	if slow && m.Tries+1 < mostTries && !exists(r.staged) {
 		// Hand back a disk that fails to stay beside the booted one

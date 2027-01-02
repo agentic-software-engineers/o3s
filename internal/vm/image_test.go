@@ -348,7 +348,7 @@ func TestASlowImageGetsItsTries(t *testing.T) {
 			t.Fatalf("try %d: bootRoot() = %v, boots %q of %s, fallback %t, want ErrRolledBack and %q of %s", try, err, disk, image, exists(r.fallback), fixture.Message, fixture.ImageSum)
 		}
 		// Require the failure to name what becomes of the image
-		if last := try == mostTries; strings.Contains(err.Error(), "takes this image no more") != last || strings.Contains(err.Error(), "tries the new image again") == last {
+		if last := try == mostTries; strings.Contains(err.Error(), "takes the new image no more") != last || strings.Contains(err.Error(), "tries the new image again") == last {
 			t.Errorf("try %d: bootRoot() = %v, want another try named up to try %d and none from then on", try, err, mostTries)
 		}
 		// Require the image to wait until its last try, and to stay out after it
