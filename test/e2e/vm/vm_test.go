@@ -43,8 +43,8 @@ const remoteUser = "ubuntu"
 // o3s init makes the home's VM on this system's own engine, which boots the pinned Ubuntu, keeps to its own
 // filesystems, runs the cage under Sysbox within the process limit, keeps the cage's way out as every home does, opens
 // in VS Code over an SSH entry that reaches the VM after a restart too, runs VS Code's server copied in from the user's
-// machine in the VM and in the cage, stops, moves into a new VM from its saved folder, and goes away with o3s cage rm
-// --yes.
+// machine in the VM and in the cage, stops, and moves to a fresh machine from its saved folder, where it works as before
+// and goes away with o3s cage rm --yes.
 //
 // The subtests share one VM in order, since every boot takes minutes.
 func TestTheHomesVM(t *testing.T) {
@@ -320,24 +320,7 @@ func TestTheHomesVM(t *testing.T) {
 		keepLogs(t, dir, "restart")
 	}
 
-	moved := t.Run("moves into a new VM with what the home holds", vmHome{dir: dir}.movesIntoANewVM)
-
-	// Keep the logs of the move once it failed, before the VM goes
-	if !moved {
-		keepLogs(t, dir, "move")
-	}
-
-	t.Run("goes away with o3s cage rm --yes", func(t *testing.T) {
-		out, err := stacktest.O3sIn(t, dir, "cage", "rm", "--yes")
-		// Stop when the VM stays
-		if err != nil {
-			t.Fatalf("o3s cage rm --yes = %v\n%s", err, out)
-		}
-		// Require the VM to be gone
-		if out, err := stacktest.O3sIn(t, dir, "cage", "shell", "--vm", "--", "true"); err == nil {
-			t.Errorf("o3s cage shell --vm -- true after rm = nil error, want a failure\n%s", out)
-		}
-	})
+	t.Run("moves to a fresh machine with what the home holds, and goes away with o3s cage rm --yes", vmHome{dir: dir}.movesToAFreshMachine)
 }
 
 // o3s init makes the home's VM, whose cage runs an engine of its own and leads the way out of the containers that engine
