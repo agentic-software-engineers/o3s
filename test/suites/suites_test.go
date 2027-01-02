@@ -22,15 +22,11 @@ const root = "../.."
 // workflow is the workflow whose ready job names the paths a change can touch and still leave the long suites out.
 const workflow = root + "/.github/workflows/test.yaml"
 
-// tui is the TUI's package, which the suites leave to its own tests and the merge queue.
-const tui = "internal/tui/"
-
 // systems are the systems o3s builds for, each with files of its own.
 var systems = []string{"darwin", "linux", "windows"}
 
-// aside hands back the patterns of the paths a change can touch and still leave the long suites out, as the ready
-// job's state step names them in the given variables.
-func aside(t *testing.T, names ...string) []string {
+// named hands back the patterns of paths the state step of the ready job holds in the given variable.
+func named(t *testing.T, name string) []string {
 	t.Helper()
 	data, err := os.ReadFile(workflow)
 	// Stop when the workflow stays unread
@@ -56,14 +52,11 @@ func aside(t *testing.T, names ...string) []string {
 		if step.ID != "state" {
 			continue
 		}
-		// Take the patterns of each variable asked for
-		for _, name := range names {
-			patterns = append(patterns, strings.Fields(step.Env[name])...)
-		}
+		patterns = append(patterns, strings.Fields(step.Env[name])...)
 	}
 	// Stop when the step names no pattern
 	if len(patterns) == 0 {
-		t.Fatalf("Setup: %s's ready job names no patterns in %v in its state step", workflow, names)
+		t.Fatalf("Setup: %s's ready job names no patterns in %s in its state step", workflow, name)
 	}
 	return patterns
 }
@@ -142,16 +135,15 @@ func read(t *testing.T) []string {
 	return files
 }
 
-// overlap names each file a build reads that a pattern sets aside, leaving out the files under the given prefixes.
-func overlap(patterns, files, kept []string) []string {
+// The paths a pull request can touch and still leave the long suites out hold no file a build or a test reads, so a
+// change the suites skip leaves the binary they run the way it was.
+func TestTheSuitesSkipOnlyPathsNoBuildReads(t *testing.T) {
+	patterns := named(t, "ASIDE")
+
 	var found []string
-	// Flag each file a build reads that a pattern sets aside
-	for _, file := range files {
-		// Leave the files under a prefix kept apart
-		if slices.ContainsFunc(kept, func(prefix string) bool { return strings.HasPrefix(file, prefix) }) {
-			continue
-		}
-		// Name the file a pattern matches
+	// Name each file a build reads that a pattern sets aside
+	for _, file := range read(t) {
+		// Match the file against every pattern
 		for _, pattern := range patterns {
 			// Name the file once per pattern that matches it
 			if matches(pattern, file) {
@@ -159,32 +151,32 @@ func overlap(patterns, files, kept []string) []string {
 			}
 		}
 	}
-	return found
-}
-
-// The paths a pull request can touch and still leave the long suites out hold no file a build or a test reads, apart
-// from the TUI's, so a change the suites skip leaves the binary they run the way it was.
-func TestTheSuitesSkipOnlyPathsNoBuildReads(t *testing.T) {
-	patterns := aside(t, "ASIDE", "ASIDE_PULL_REQUEST")
-
-	found := overlap(patterns, read(t), []string{tui})
-
-	// Require no build to read a file set aside
-	if len(found) > 0 {
-		t.Errorf("%s ASIDE and ASIDE_PULL_REQUEST set aside files a build reads %v, want each outside the patterns", workflow, found)
-	}
-}
-
-// The paths a merge group can touch and still leave the long suites out hold no file a build or a test reads, the
-// TUI's among them, so the merge queue runs the suites on every change to the binary.
-func TestTheQueueSkipsOnlyPathsNoBuildReads(t *testing.T) {
-	patterns := aside(t, "ASIDE")
-
-	found := overlap(patterns, read(t), nil)
 
 	// Require no build to read a file set aside
 	if len(found) > 0 {
 		t.Errorf("%s ASIDE sets aside files a build reads %v, want each outside the patterns", workflow, found)
+	}
+}
+
+// The macOS driver's paths hold every file of the VM's code and image and each file only macOS builds, so a pull request
+// that asks for the VM suite boots on macOS for any of them.
+func TestTheMacOSDriverHoldsTheVMsCodeAndImage(t *testing.T) {
+	patterns := named(t, "MACOS_DRIVER")
+
+	// Look for each file among the patterns
+	for _, file := range []string{
+		"images/vm/provision.sh", "images/vm/rootfs/etc/default/grub.d/90-o3s.cfg", "internal/cli/vzrun.go",
+		"internal/supervise/manager_darwin.go", "internal/vm/machine.go", "internal/vm/versions.env",
+		"internal/vm/vz_darwin.go", "internal/vm/vz_darwin_test.go", "vz.entitlements",
+	} {
+		// Require the file to stand in the repository, so the list follows a rename
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(file))); err != nil {
+			t.Errorf("stat %s = %v, want a file of the repository", file, err)
+		}
+		// Require a pattern to match it
+		if !slices.ContainsFunc(patterns, func(pattern string) bool { return matches(pattern, file) }) {
+			t.Errorf("MACOS_DRIVER = %v, want %s matched", patterns, file)
+		}
 	}
 }
 

@@ -9,40 +9,38 @@ import (
 )
 
 // aPullRequest hands back the ready job's state script on a pull request of the given branch and author, whose draft
-// state, labels and title the API names as given and which changes the changelog and the binary, with the variables the
+// state and labels the API names as given and which changes the given file beside the changelog, with the variables the
 // event sets.
-func aPullRequest(t *testing.T, opened, state string) (script, map[string]string) {
+func aPullRequest(t *testing.T, opened, state, file string) (script, map[string]string) {
 	t.Helper()
 	s := aScript(t, ".github/workflows/test.yaml", map[string]string{
-		"gh": `case "$*" in *"/pulls/7/files"*) printf 'CHANGELOG.md\ncmd/main.go\n' ;; *"/pulls/7 "*) echo "` + state + `" ;; *) echo "unexpected: $*" >&2; exit 1 ;; esac` + "\n",
+		"gh": `case "$*" in *"/pulls/7/files"*) printf 'CHANGELOG.md\n` + file + `\n' ;; *"/pulls/7 "*) echo "` + state + `" ;; *) echo "unexpected: $*" >&2; exit 1 ;; esac` + "\n",
 	}, func(job string, s step) bool { return job == "ready" && s.ID == "state" })
 	branch, author, _ := strings.Cut(opened, " ")
 	return s, map[string]string{
-		"ASIDE":              "*.md",
-		"ASIDE_PULL_REQUEST": "internal/tui/*",
-		"AUTHOR":             author,
-		"GITHUB_EVENT_NAME":  "pull_request",
-		"GITHUB_HEAD_REF":    branch,
-		"PULL_REQUEST":       "7",
-		"RELEASE_APP":        "ase-release[bot]",
-		"RELEASE_BRANCH":     "release-please--branches--",
+		"ASIDE":             "*.md",
+		"AUTHOR":            author,
+		"GITHUB_EVENT_NAME": "pull_request",
+		"GITHUB_HEAD_REF":   branch,
+		"MACOS_DRIVER":      "*_darwin.go",
+		"PULL_REQUEST":      "7",
+		"RELEASE_APP":       "ase-release[bot]",
+		"RELEASE_BRANCH":    "release-please--branches--",
 	}
 }
 
-// A pull request holds every suite where it releases a stable version or its label asks for them all, and only once it
+// A pull request holds every suite where it releases a version or its label asks for them all, and only once it
 // is ready for review.
 func TestAPullRequestHoldsEverySuite(t *testing.T) {
 	const every, few, none = "cli=setups.golden process=true vm=true every=true", "cli=setups-pr.tsv process=false vm=false every=false", "cli= process=false vm=false every=false"
 	for name, tt := range map[string]struct{ opened, state, want string }{
-		"stable release":                      {released, "false ,, chore(repo): release 1.2.3", every},
-		"release candidate":                   {released, "false ,, chore(repo): release 1.2.3-rc.1", few},
-		"stable release still a draft":        {released, "true ,, chore(repo): release 1.2.3", none},
-		"contributor under a release's title": {contributed, "false ,, chore(repo): release 1.2.3", few},
-		"contributor":                         {contributed, "false ,, feat(cli): add a command", few},
-		"contributor asking for every suite":  {contributed, "false ,verify:all, feat(cli): add a command", every},
+		"release":                            {released, "false ,,", every},
+		"release still a draft":              {released, "true ,,", none},
+		"contributor":                        {contributed, "false ,,", few},
+		"contributor asking for every suite": {contributed, "false ,verify:all,", every},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s, env := aPullRequest(t, tt.opened, tt.state)
+			s, env := aPullRequest(t, tt.opened, tt.state, "cmd/main.go")
 
 			printed, output, passed := s.start(t, env)
 
@@ -52,6 +50,57 @@ func TestAPullRequestHoldsEverySuite(t *testing.T) {
 				if !passed || !strings.Contains("\n"+output, "\n"+want+"\n") {
 					t.Errorf("state = %t\n%s%s, want %s", passed, output, printed, want)
 				}
+			}
+		})
+	}
+}
+
+// A pull request boots VMs on macOS where it asks for every suite, or for the VM suite with a change to the macOS driver,
+// so the few macOS runners hold the changes only they can judge.
+func TestAPullRequestBootsMacOSForItsDriver(t *testing.T) {
+	for name, tt := range map[string]struct{ state, file, want string }{
+		"vm suite":                 {"false ,verify:vm,", "cmd/main.go", "vm-mac=false\n"},
+		"vm suite with the driver": {"false ,verify:vm,", "internal/vm/vz_darwin.go", "vm-mac=true\n"},
+		"driver alone":             {"false ,,", "internal/vm/vz_darwin.go", "vm-mac=false\n"},
+		"every suite":              {"false ,verify:all,", "cmd/main.go", "vm-mac=true\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, env := aPullRequest(t, contributed, tt.state, tt.file)
+
+			printed, output, passed := s.start(t, env)
+
+			// Require macOS to follow the label and the driver
+			if !passed || !strings.Contains(output, tt.want) {
+				t.Errorf("state = %t\n%s%s, want %q", passed, output, printed, tt.want)
+			}
+		})
+	}
+}
+
+// A release goes out once a run with every suite is green on the code its tag names, and stays held otherwise.
+func TestAReleaseWaitsForEverySuiteOnItsCode(t *testing.T) {
+	for name, tt := range map[string]struct {
+		tree string
+		want bool
+	}{
+		"same code":  {"tree", true},
+		"other code": {"elsewhere", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := aScript(t, ".github/workflows/publish.yaml", map[string]string{"gh": `case "$*" in
+*/git/commits/tagged*) echo tree ;;
+*/git/commits/tested*) echo ` + tt.tree + ` ;;
+*event=pull_request*) echo "tested https://example.com/run/1" ;;
+*/runs*) ;;
+*) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+`}, func(job string, _ step) bool { return job == "tested" })
+
+			printed, _, passed := s.start(t, map[string]string{"BRANCH": "release", "GITHUB_REF_NAME": "v1.2.3", "GITHUB_SHA": "tagged"})
+
+			// Require the release held to its own code
+			if passed != tt.want {
+				t.Errorf("tested = %t\n%s, want %t", passed, printed, tt.want)
 			}
 		})
 	}

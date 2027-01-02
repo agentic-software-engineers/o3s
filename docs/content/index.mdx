@@ -153,7 +153,7 @@ o3s clones a repository into ~/projects in the cage and adds it to the workspace
 o3s project add https://github.com/octocat/Hello-World
 ```
 
-A public repository clones over HTTPS without a key. For a private one, bind a key from your SSH agent first, under the comment `ssh-add -l` lists it with.
+A public repository clones over HTTPS without a key. For a private one, bind a key from your SSH agent first, under the comment `ssh-add -l` lists it with. In WSL, o3s takes the keys of Windows' own OpenSSH agent. Over SSH, connect with `ssh -A` so o3s reaches your agent.
 
 ```sh
 o3s key add <name> --host github.com
