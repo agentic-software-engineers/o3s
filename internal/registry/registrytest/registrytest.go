@@ -83,3 +83,28 @@ func (r *Registry) PushLayer(repo string, layer v1.Layer) error {
 	}
 	return remote.Write(ref, img)
 }
+
+// PushVMImage publishes a revision of a release's VM image under a tag, with the release and revision its manifest
+// names, empty where the revision names none, and one layer that holds a file by its title.
+func (r *Registry) PushVMImage(repo, tag, version, revision, file string, body []byte) error {
+	layer := mutate.Addendum{
+		Layer:       static.NewLayer(body, "application/zstd"),
+		Annotations: map[string]string{"org.opencontainers.image.title": file},
+	}
+	img, err := mutate.Append(mutate.MediaType(empty.Image, types.OCIManifestSchema1), layer)
+	// Hand back an artifact that fails to build
+	if err != nil {
+		return err
+	}
+	annotations := map[string]string{"org.opencontainers.image.version": version}
+	// Name the revision where it has a number
+	if revision != "" {
+		annotations["io.o3s.vm.revision"] = revision
+	}
+	ref, err := name.ParseReference(fmt.Sprintf("%s/%s:%s", r.Host, repo, tag))
+	// Hand back a tag that fails to parse
+	if err != nil {
+		return err
+	}
+	return remote.Write(ref, mutate.Annotations(img, annotations).(v1.Image))
+}

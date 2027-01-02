@@ -141,8 +141,8 @@ func TestAVMLivesThroughItsLifeWithHyperVSocketsAlone(t *testing.T) {
 		t.Errorf("clocks = %q, tracking = %v\n%s\nwant %s among the clocks and PHC0 as the reference", clocks, clockErr, tracking, hypervisorClock)
 	}
 	// Require the restart to boot a fresh system image, recorded with no fallback left, the data disk's file kept
-	if markErr != nil || stageErr != nil || !staged || markedErr != nil || strings.TrimSpace(marked) != "absent" || swapped.Image == "" || swapped.Fallback != "" {
-		t.Errorf("after a swap: mark %v, Stage() = %v, %v, mark %q, %v, image %q, fallback %q, want a staged image booted without the mark and recorded without a fallback", markErr, staged, stageErr, strings.TrimSpace(marked), markedErr, swapped.Image, swapped.Fallback)
+	if markErr != nil || stageErr != nil || !staged || markedErr != nil || strings.TrimSpace(marked) != "absent" || swapped.Image.Sum == "" || swapped.Fallback.Sum != "" {
+		t.Errorf("after a swap: mark %v, Stage() = %v, %v, mark %q, %v, image %q, fallback %q, want a staged image booted without the mark and recorded without a fallback", markErr, staged, stageErr, strings.TrimSpace(marked), markedErr, swapped.Image.Sum, swapped.Fallback.Sum)
 	}
 	// Require the processors and the data disk the VM was resized to after its restart
 	if diff := cmp.Diff([]string{strconv.Itoa(grown.CPUs), strconv.Itoa(2 * fixture.VMData)}, []string{strings.TrimSpace(cpus), strings.TrimSpace(size)}); resizeErr != nil || cpusErr != nil || sizeErr != nil || diff != "" {
