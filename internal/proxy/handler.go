@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bufio"
 	"cmp"
 	"context"
 	"crypto/tls"
@@ -8,6 +9,9 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strconv"
+	"sync"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/refusal"
@@ -32,7 +36,42 @@ type Tunnel struct {
 	to       tunnelTo
 	protocol string
 	own      *owned
+	opening  *bufio.Reader
 	conn     net.Conn
+}
+
+// openingWait is how long a tunnel waits for the cage's first bytes, which a client of a protocol that speaks first,
+// as TLS does, sends at once. A cage still silent by then waits on a host that speaks first.
+const openingWait = time.Second
+
+// OpensWithTLS reports whether the cage opens the tunnel with a TLS record, within openingWait. The bytes it looks at
+// stay for whoever serves the tunnel.
+func (t *Tunnel) OpensWithTLS() bool {
+	_ = t.own.SetReadDeadline(time.Now().Add(openingWait))
+	b, _ := t.opening.Peek(3)
+	_ = t.own.SetReadDeadline(time.Time{})
+	return len(b) == 3 && b[0] == tlsHandshake && b[1] == 3 && b[2] <= 3
+}
+
+// tlsHandshake is the content type of a TLS record that carries a handshake, the record a TLS client opens with.
+const tlsHandshake = 0x16
+
+// Carry carries the tunnel untouched to the host, over the first of its outward addresses that answers, until both
+// sides finish.
+func (t *Tunnel) Carry(ctx context.Context) error {
+	up, _, err := t.p.open(ctx, "tcp", t.to.host, strconv.Itoa(t.to.port), t.to.rule)
+	// Hand back a host out of reach
+	if err != nil {
+		return err
+	}
+	defer up.Close()
+	stop := context.AfterFunc(ctx, func() { _ = t.conn.Close(); _ = up.Close() })
+	defer stop()
+	var wg sync.WaitGroup
+	wg.Go(func() { carry(up, t.conn) })
+	carry(t.conn, up)
+	wg.Wait()
+	return nil
 }
 
 // Host is the host the tunnel reaches.
@@ -112,7 +151,7 @@ func (p *Proxy) intercept(w http.ResponseWriter, to tunnelTo) {
 	}
 	h := p.handlerFor(to, p.secretsOf(to.rule))
 	own := &owned{Conn: &buffered{Conn: c, r: rw.Reader}, closed: make(chan struct{})}
-	t := &Tunnel{p: p, to: to, protocol: h.Protocol(), own: own, conn: own}
+	t := &Tunnel{p: p, to: to, protocol: h.Protocol(), own: own, opening: rw.Reader, conn: own}
 	err = h.Serve(p.ctx, t)
 	// Answer a refusal in the handler's own protocol
 	if e, ok := errors.AsType[*refusal.Error](err); ok {
