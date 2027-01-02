@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -308,7 +309,6 @@ func TestTheToolsTabHoldsTheJobsAsAGroup(t *testing.T) {
 func TestTheActivityTabHoldsTheBlockedNamesAsAGroup(t *testing.T) {
 	h := aHome
 	h.Blocked = []blocked.Name{{Name: fixture.RefusedName, Attempts: 3, LastSeen: fixture.Now}}
-	h.Installed = []Installed{{Package: toolPkg, Tag: fixture.Major}}
 
 	got := groupIn(t, h, activityTab)
 	fromHome, _ := Next(h, Answers{}.With("do", pickInGroup(t, h, activityTab, fixture.RefusedName)))
@@ -327,6 +327,7 @@ func aHomeWithAccess() Home {
 	h := aHomeWithKeys()
 	h.Blocked = []blocked.Name{{Name: fixture.RefusedName, Attempts: 3, LastSeen: fixture.Now}}
 	h.Installed = []Installed{{Package: toolPkg, Tag: fixture.Major}}
+	h.SignIns = append(h.SignIns, SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true})
 	h.Access = access.Access{
 		Reach: []access.Reach{
 			{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}, Secrets: []string{fixture.Secret}},
@@ -347,8 +348,48 @@ var refusedLately = "1 name in " + strconv.Itoa(blocked.SpanDays) + " days"
 // The home tab shows what the cage can do below its own rows, each section a group of its own: the hosts it reaches,
 // the tokens, the keys, what this machine hands it, the features that widen it and the names the firewall refused.
 func TestTheHomeTabShowsWhatTheCageCanDo(t *testing.T) {
-	q, _ := Next(aHomeWithAccess(), nil)
+	groups, labels := sections(aHomeWithAccess())
+	want := map[string][]string{
+		"":                  {"cage", "update"},
+		"Reaches":           {"2 hosts, 1 with a secret, 1 closing"},
+		"Tokens":            {fixture.Secret, fixture.SignIn},
+		"Keys":              {fixture.Key, fixture.AgeKey},
+		"From this machine": {"mounts", "VS Code forwards"},
+		"Features widen":    {toolPkg},
+		"Blocked":           {refusedLately},
+	}
+	// Require every section in order with its rows
+	if !cmp.Equal([]string{"Reaches", "Tokens", "Keys", "From this machine", "Features widen", "Blocked"}, groups) || !cmp.Equal(want, labels) {
+		t.Errorf("Home = groups %v, rows %v, want %v", groups, labels, want)
+	}
+}
 
+// A row of the overview opens what changes it: the hosts, a token's or a key's detail, the cage, a feature's detail,
+// and the names the firewall refused.
+// A read of the access that failed shows as unread in one row in place of the sections it holds, and the keys and the
+// refused names, which the home reads apart, stay.
+func TestAnUnreadAccessShowsAsUnread(t *testing.T) {
+	h := aHomeWithAccess()
+	h.AccessErr = errors.New("read the access: unreachable")
+
+	groups, labels := sections(h)
+
+	want := map[string][]string{
+		"":        {"cage", "update"},
+		"Access":  {"unread"},
+		"Keys":    {fixture.Key, fixture.AgeKey},
+		"Blocked": {refusedLately},
+	}
+	// Require the unread row in place of what the read holds, and the rest in order
+	if !cmp.Equal([]string{"Access", "Keys", "Blocked"}, groups) || !cmp.Equal(want, labels) {
+		t.Errorf("Home = groups %v, rows %v, want %v", groups, labels, want)
+	}
+}
+
+// sections reads a home's home tab: the names of its groups in order, and the rows of each by its group, the tab's
+// own rows by their values.
+func sections(h Home) ([]string, map[string][]string) {
+	q, _ := Next(h, nil)
 	glanced := q.Tabs[0]
 	var groups []string
 	// Take every section's name
@@ -360,24 +401,10 @@ func TestTheHomeTabShowsWhatTheCageCanDo(t *testing.T) {
 	for _, o := range glanced.Options {
 		labels[o.Group] = append(labels[o.Group], o.Shown())
 	}
-	want := map[string][]string{
-		"":                  {"cage", "update"},
-		"Reaches":           {"2 hosts, 1 with a secret, 1 closing"},
-		"Tokens":            {fixture.Secret, fixture.SignIn},
-		"Keys":              {fixture.Key, fixture.AgeKey},
-		"From this machine": {"mounts", "VS Code forwards"},
-		"Features widen":    {toolPkg},
-		"Blocked":           {refusedLately},
-	}
 	labels[""] = optionValues(glanced.Own())
-	// Require every section in order with its rows
-	if !cmp.Equal([]string{"Reaches", "Tokens", "Keys", "From this machine", "Features widen", "Blocked"}, groups) || !cmp.Equal(want, labels) {
-		t.Errorf("Home = groups %v, rows %v, want %v", groups, labels, want)
-	}
+	return groups, labels
 }
 
-// A row of the overview opens what changes it: the hosts, a token's or a key's detail, the cage, a feature's detail,
-// and the names the firewall refused.
 func TestTheOverviewsRowsOpenWhatChangesThem(t *testing.T) {
 	q, _ := Next(aHomeWithAccess(), nil)
 	rows := q.Tabs[0].Options
@@ -385,6 +412,7 @@ func TestTheOverviewsRowsOpenWhatChangesThem(t *testing.T) {
 		"2 hosts, 1 with a secret, 1 closing": hostsTab,
 		fixture.Secret:                        secretsTab,
 		fixture.Key:                           secretsTab,
+		fixture.SignIn:                        secretsTab,
 		"mounts":                              homeTab,
 		toolPkg:                               toolsTab,
 		refusedLately:                         activityTab,
