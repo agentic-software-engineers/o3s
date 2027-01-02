@@ -87,7 +87,7 @@ require (
 	github.com/skeema/knownhosts v1.3.3 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
-	github.com/xo/terminfo v1.4.0 // indirect
+	github.com/xo/terminfo v1.5.0 // indirect
 	github.com/zclconf/go-cty v1.20.1 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect

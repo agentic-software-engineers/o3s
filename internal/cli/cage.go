@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -24,7 +23,6 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/rebuild"
 	"github.com/agentic-software-engineers/o3s/internal/restart"
-	"github.com/agentic-software-engineers/o3s/internal/vm"
 	"github.com/agentic-software-engineers/o3s/internal/vmstate"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
@@ -32,7 +30,7 @@ import (
 // newCage builds the commands that show the home's cage, start, stop and remove it, step into it, and collect its logs.
 func newCage() *cobra.Command {
 	c := group("cage", "Show, start, stop or remove the home's cage, open it in VS Code or a shell, or collect its logs", showCage)
-	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRebuild(), newCageRm(), newCageShell(), newCageSSHPair(), newCageSSHProxy(), newCageStart(), newCageStop())
+	c.AddCommand(newCageExec(), newCageIDE(), newCageLogs(), newCageRebuild(), newCageRm(), newCageShell(), newCageSSHAuthorize(), newCageSSHPair(), newCageSSHProxy(), newCageStart(), newCageStop())
 	return c
 }
 
@@ -60,8 +58,8 @@ func showCage(cmd *cobra.Command) error {
 	return w.Flush()
 }
 
-// newCageIDE builds the command that opens the home's workspace in VS Code straight in the cage, over the VM's SSH for
-// a home in its VM.
+// newCageIDE builds the command that opens the home's workspace in VS Code straight in the cage, over the SSH entry o3s
+// writes for the cage, and that prints that entry for the machine VS Code runs on in a session over SSH.
 func newCageIDE() *cobra.Command {
 	return &cobra.Command{
 		Use:   "ide",
@@ -73,140 +71,78 @@ func newCageIDE() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Open the cage of a home in its VM over the VM's SSH
-			if h.Driven() {
-				return openInVM(cmd, h)
-			}
-			r, err := cageHome()
-			// Hand back a folder that lacks a home
-			if err != nil {
-				return err
-			}
 			env := ide.Detect()
-			// Hand back what VS Code needs before it opens the cage
+			// Hand back what VS Code needs before it reaches the cage
 			if err := env.Check(cmd.Context()); err != nil {
 				return err
 			}
-			code, err := exec.LookPath("code")
-			// Point at the VS Code CLI the command runs
-			if err != nil {
-				return errors.New(missingProgram["code"])
+			route := ide.RouteOf(env)
+			// Point at every program the route runs that PATH lacks
+			for _, p := range route.Programs() {
+				// Name the program and where it comes from
+				if _, err := exec.LookPath(p); err != nil {
+					return errors.New(missingProgram[p])
+				}
 			}
-			workspace := filepath.Base(home.Workspace(r.Path))
-			uri, err := processURI(cmd, env, r, workspace)
-			// Hand back a cage VS Code fails to reach
+			shown, err := upCage(cmd, h)
+			// Hand back a cage that stays down
+			if err != nil {
+				return err
+			}
+			workspace := filepath.Base(home.Workspace(h.Path))
+			// Print the entry for the machine VS Code runs on in a session over SSH
+			if route == ide.ThroughHost {
+				return printCageSSH(cmd, env.SSHHost(), h, workspace)
+			}
+			alias, err := writeCageSSH(cmd, env, h)
+			// Hand back a cage that stays out of reach
 			if err != nil {
 				return err
 			}
 			// Hand back a VS Code that fails to start
-			if err := exec.CommandContext(cmd.Context(), code, "--file-uri", uri).Run(); err != nil {
+			if err := exec.CommandContext(cmd.Context(), "code", "--file-uri", ide.SSHURI(alias, workspace)).Run(); err != nil { //nolint:gosec // o3s runs the VS Code CLI with the address it builds from the home's own names
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", r.Path)
+			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", shown)
 			return nil
 		},
 	}
 }
 
-// processURI is the address VS Code opens the workspace of a home on this machine at: over the SSH entry o3s writes
-// for the home's cage, once the cage is up, from a VS Code on this machine, and in the Dev Containers extension from
-// a VS Code that reaches this machine from elsewhere.
-func processURI(cmd *cobra.Command, env ide.Env, r homes.Record, workspace string) (string, error) {
-	// Reach the cage over its own SSH entry from a VS Code on this machine
-	if ide.Local(env) {
-		// Hand back a cage that fails to come up
-		if _, err := raise(cmd, r); err != nil {
+// upCage brings up the cage of a home for VS Code and names what opens in it: the home by its name where its running
+// VM carries the cage, whose own SSH entry o3s keeps, and the home's folder where o3s raises the stack and the cage on
+// this machine.
+func upCage(cmd *cobra.Command, h homes.Record) (string, error) {
+	// Check the VM of a home that lives in one
+	if h.Driven() {
+		m, err := managed(h)
+		// Hand back a VM out of reach
+		if err != nil {
 			return "", err
 		}
-		alias, err := writeCageSSH(cmd, r)
-		return ide.SSHURI(alias, workspace), err
+		state, err := m.state(cmd.Context())
+		// Hand back a VM whose state stays unknown
+		if err != nil {
+			return "", err
+		}
+		// Point a VM that stays down at what starts it
+		if state != vmstate.Running {
+			return "", notRunning(m.name, state)
+		}
+		return "the home " + h.Name, m.writeSSH()
 	}
-	host, err := env.HostPath(cmd.Context(), r.Path)
-	return ide.URI(host, env.SSHHost(), workspace), err
+	r, err := cageHome()
+	// Hand back a folder that lacks a home
+	if err != nil {
+		return "", err
+	}
+	_, err = raise(cmd, r)
+	return r.Path, err
 }
 
-// openInVM opens the workspace of a home in its running VM in VS Code: over an SSH entry o3s writes for the VM's cage,
-// which reaches the cage through o3s at every connection and which the user's own SSH config comes to include, from a
-// VS Code on this machine, and attached to the running cage over a Docker context through the VM's entry from a VS
-// Code Remote-SSH window on this machine.
-func openInVM(cmd *cobra.Command, h homes.Record) error {
-	env := ide.Detect()
-	route := ide.VMRoute(env)
-	// Name what a VS Code that reaches the VM on neither route lacks
-	if err := ide.VMCheck(cmd.Context(), env); err != nil {
-		return err
-	}
-	// Point at every program the route runs that PATH lacks
-	for _, p := range route.Programs() {
-		// Name the program and where it comes from
-		if _, err := exec.LookPath(p); err != nil {
-			return errors.New(missingProgram[p])
-		}
-	}
-	m, err := managed(h)
-	// Hand back a VM out of reach
-	if err != nil {
-		return err
-	}
-	state, err := m.state(cmd.Context())
-	// Hand back a VM whose state stays unknown
-	if err != nil {
-		return err
-	}
-	// Point a VM that stays down at what starts it
-	if state != vmstate.Running {
-		return notRunning(m.name, state)
-	}
-	// Hand back an SSH entry for the VM that stays unwritten
-	if err := m.writeSSH(); err != nil {
-		return err
-	}
-	files, workspace := path.Join(vm.GuestHome, paths.FilesFolder), filepath.Base(home.Workspace(h.Path))
-	var uri string
-	// Reach the cage over its own SSH entry from a VS Code on this machine
-	if route == ide.Direct {
-		alias, err := writeCageSSH(cmd, h)
-		// Hand back a cage that stays out of reach
-		if err != nil {
-			return err
-		}
-		uri = ide.SSHURI(alias, workspace)
-	}
-	// Attach to the running cage through this machine from a Remote-SSH window
-	if route == ide.ThroughHost {
-		uri, err = attachURI(cmd, m, env.SSHHost(), path.Join(files, ".devcontainer"), workspace)
-		// Hand back a cage that stays out of reach
-		if err != nil {
-			return err
-		}
-	}
-	// Hand back a VS Code that fails to start
-	if err := exec.CommandContext(cmd.Context(), "code", "--file-uri", uri).Run(); err != nil {
-		return err
-	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Opening the home %s in the cage\n", h.Name)
-	return nil
-}
-
-// missingProgram names each program a route to a VM's cage runs, and where it comes from.
+// missingProgram names each program a route to a cage runs, and where it comes from.
 var missingProgram = map[string]string{
-	"code":   "o3s cage ide runs the VS Code CLI code, put it on PATH (VS Code: Shell Command: Install 'code' command in PATH)",
-	"docker": "o3s cage ide in a VS Code Remote-SSH window reaches the VM's engine with Docker's CLI docker, install it on this machine, or open the cage with o3s cage shell",
-}
-
-// attachURI is the address a VS Code Remote-SSH window on this machine opens the running cage in the machine's VM at,
-// over the VM's Docker context, which it makes where it is missing.
-func attachURI(cmd *cobra.Command, m machine, sshHost, composeDir, workspace string) (string, error) {
-	// Hand back a Docker context that stays unmade
-	if err := ide.DockerContext(cmd.Context(), m.name); err != nil {
-		return "", err
-	}
-	container, err := ide.RunningCage(cmd.Context(), m.name, composeDir)
-	// Hand back a cage that runs nowhere
-	if err != nil {
-		return "", err
-	}
-	return ide.AttachURI(container, m.name, sshHost, workspace), nil
+	"code": "o3s cage ide runs the VS Code CLI code, put it on PATH (VS Code: Shell Command: Install 'code' command in PATH)",
 }
 
 // newCageStart builds the command that starts the home's VM where it lives in one, and raises its stack and cage
@@ -430,7 +366,7 @@ func newCageRm() *cobra.Command {
 				return err
 			}
 			// Hand back a cage's SSH entry that outlives the cage's host key
-			if err := removeCageSSH(r); err != nil {
+			if err := removeCageSSH(cmd, r); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "Removed %s\n", words.Count(n, "container", "containers"))

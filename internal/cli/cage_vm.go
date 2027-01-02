@@ -102,8 +102,8 @@ func (m machine) stop(cmd *cobra.Command) error {
 	return nil
 }
 
-// remove deletes the machine's VM with its disks, and the SSH entries and the Docker context o3s made for it and its
-// cage.
+// remove deletes the machine's VM with its disks, the SSH entries o3s made for it and its cage, and the Docker context
+// releases up to 0.9.3 made for it.
 func (m machine) remove(cmd *cobra.Command) error {
 	// Hand back a VM that stays, in the driver's words
 	if err := m.d.Delete(cmd.Context(), m.name); err != nil {
@@ -114,10 +114,10 @@ func (m machine) remove(cmd *cobra.Command) error {
 		return err
 	}
 	// Hand back a cage's SSH entry that outlives its VM
-	if err := removeCageSSH(m.r); err != nil {
+	if err := removeCageSSH(cmd, m.r); err != nil {
 		return err
 	}
-	// Hand back a Docker context that outlives its VM
+	// Hand back a Docker context that releases up to 0.9.3 made for the VM and that outlives it
 	if err := ide.RemoveDockerContext(cmd.Context(), m.name); err != nil {
 		return err
 	}

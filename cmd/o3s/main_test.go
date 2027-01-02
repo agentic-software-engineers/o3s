@@ -32,17 +32,18 @@ var update = flag.Bool("update", false, "rewrite the expected files inside the s
 // ended, when the cage started and under which runtime as $WORK/cage-started and $WORK/cage-runtime hold them, the
 // stack the cage was made from as $WORK/cage-digest holds it, which security options the daemon holds, which
 // runtimes it offers and which limits it enforces. Its daemon stays out of reach while $WORK/engine-down stands. It
-// keeps one context, whose endpoint $WORK/docker-context holds, and the engine behind it runs the cage of a VM while
-// $WORK/vm-cage-up stands. It takes the cage's login key into $WORK/paired and answers with the cage's host key.
+// keeps one context, whose endpoint $WORK/docker-context holds, as releases up to 0.9.3 made it, and removes it. It
+// takes the cage's login key into $WORK/paired and a key the user adds into $WORK/authorized, answering both with the
+// cage's host key, and a key the user takes out again into $WORK/unauthorized.
 const fakeDocker = `#!/bin/sh
 echo "$*" >> "$WORK/docker.log"
 # Answer each question about the stack and the daemon's security options, the way a host's engine would
 case "$*" in
   context\ inspect*) cat "$WORK/docker-context" 2>/dev/null || exit 1 ;;
-  context\ create*) echo "${*##*host=}" > "$WORK/docker-context" ;;
   context\ rm*) rm -f "$WORK/docker-context" ;;
+  exec*sshd-authorize.sh\ --remove) cat > "$WORK/unauthorized" ;;
+  exec*sshd-authorize.sh) cat > "$WORK/authorized"; echo '` + fixture.PublicKey + `' ;;
   exec*sshd-pair.sh) cat > "$WORK/paired"; echo '` + fixture.PublicKey + `' ;;
-  --context*ps*service=cage*) [ -f "$WORK/vm-cage-up" ] && echo o3s-cage-1 ;;
   ps*service=cage*status=exited*) [ -f "$WORK/cage-oom" ] && echo cage-id ;;
   ps*service=cage*) { [ -f "$WORK/cage-up" ] || [ -f "$WORK/cage-listed" ]; } && echo cage-id ;;
   inspect*io.o3s.stack.digest*) echo "$([ -f "$WORK/cage-up" ] && echo true || echo false) $(cat "$WORK/cage-digest" 2>/dev/null)" ;;
@@ -184,19 +185,24 @@ const fakeCode = `#!/bin/sh
 echo "$*" >> "$WORK/code.log"
 `
 
-// fakeWslpath stands in for WSL's path converter, naming a folder's Windows form and the Windows side's APPDATA.
+// fakeWslpath stands in for WSL's path converter, naming the Windows side's local app data and the Windows user's
+// folder in their Linux form below $WORK/windows.
 const fakeWslpath = `#!/bin/sh
 echo "$*" >> "$WORK/wslpath.log"
-# Convert the way WSL does, into the Windows form or back into the Linux one
-case "$1" in
-  -w) echo "\\\\wsl.localhost\\Ubuntu$2" ;;
-  -u) echo "$WORK/appdata" ;;
+# Convert a Windows folder into its Linux form, the way WSL does
+case "$2" in
+  *Local) echo "$WORK/windows/Local" ;;
+  *) echo "$WORK/windows/home" ;;
 esac
 `
 
-// fakeCmd stands in for the Windows shell, naming the APPDATA folder.
+// fakeCmd stands in for the Windows shell, naming the Windows side's local app data and the Windows user's folder.
 const fakeCmd = `#!/bin/sh
-echo 'C:\Users\ubuntu\AppData\Roaming'
+# Name the folder the variable the command echoes holds
+case "$*" in
+  *LOCALAPPDATA*) echo 'C:\Users\ubuntu\AppData\Local' ;;
+  *) echo 'C:\Users\ubuntu' ;;
+esac
 `
 
 // fakeLoginctl stands in for logind, so a script sees each command o3s gives it. It answers the user's lingering as

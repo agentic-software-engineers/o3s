@@ -16,7 +16,6 @@ import (
 	"github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
 
-	"github.com/agentic-software-engineers/o3s/internal/fetch"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
@@ -124,12 +123,12 @@ func (h HCS) Create(ctx context.Context, m Machine) error {
 		return resize(dir, m)
 	}
 	m.Data = cmp.Or(m.Data, defaultData)
-	packed, sum, err := h.base(ctx)
+	packed, b, err := h.base(ctx, releaseImage)
 	// Hand back a base image out of reach
 	if err != nil {
 		return err
 	}
-	m.Image = sum
+	m.Image = b
 	// Hand back a folder, machine, keys or seed that fail to appear
 	if err := newFolder(dir, m, seedISO); err != nil {
 		return err
@@ -174,7 +173,9 @@ func (HCS) NewImage(ctx context.Context, name string) (bool, error) {
 // Stage makes a root disk from the running release's base image beside the one the VM boots, at the machine's size,
 // which the VM takes at its next start, and reports whether a new image waits.
 func (h HCS) Stage(ctx context.Context, name string) (bool, error) {
-	return stage(ctx, name, rootDisk, dataDisk, h.base, unpackVHDX)
+	return stage(ctx, name, rootDisk, dataDisk, func(ctx context.Context) (string, Base, error) {
+		return h.base(ctx, currentImage)
+	}, unpackVHDX)
 }
 
 // boot makes a created VM's compute system, boots it and waits until the guest says it is up.
@@ -448,28 +449,23 @@ func (h HCS) Delete(ctx context.Context, name string) error {
 	return os.RemoveAll(vmDir(name))
 }
 
-// base hands back the packed base image a VM's disk starts from, downloaded once per image into the data folder: the
-// image the environment names, else the one of the running release.
-func (h HCS) base(ctx context.Context) (string, string, error) {
-	url, err := imageURL()
-	// Hand back an image that stays unnamed
+// base hands back the packed base image of a source a VM's disk starts from, downloaded once per image into the data
+// folder, and the image it is.
+func (h HCS) base(ctx context.Context, pick func(context.Context) (source, error)) (string, Base, error) {
+	s, err := pick(ctx)
+	// Hand back an image out of reach
 	if err != nil {
-		return "", "", err
+		return "", Base{}, err
 	}
-	sum, err := fetch.Checksum(ctx, url+".sha256")
-	// Hand back an image whose checksum is out of reach
-	if err != nil {
-		return "", "", err
-	}
-	dir := filepath.Join(paths.Data(), "images", sum)
+	dir := filepath.Join(paths.Data(), "images", s.base.Sum)
 	packed := filepath.Join(dir, "base.raw.zst")
 	// Take the image downloaded before
 	if _, err := os.Stat(packed); err == nil {
-		return packed, sum, nil
+		return packed, s.base, nil
 	}
 	// Hand back a folder that fails to appear
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", "", err
+		return "", Base{}, err
 	}
-	return packed, sum, fetch.File(ctx, url, sum, packed)
+	return packed, s.base, s.save(ctx, packed)
 }

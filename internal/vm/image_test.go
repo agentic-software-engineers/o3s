@@ -26,7 +26,7 @@ func aVMFolder(t *testing.T, image string) (string, roots) {
 	r := rootsIn(dir, testRoot)
 	// Stop when the folder fails to fill
 	if err := errors.Join(
-		writeMachine(dir, Machine{Name: fixture.VMName, Image: image}),
+		writeMachine(dir, Machine{Name: fixture.VMName, Image: Base{Sum: image}}),
 		os.WriteFile(r.boot, []byte(fixture.Message), 0o600),
 		os.WriteFile(filepath.Join(dir, testData), nil, 0o600),
 	); err != nil {
@@ -38,7 +38,7 @@ func aVMFolder(t *testing.T, image string) (string, roots) {
 // stageReply stages a root disk holding the reply from the newer image.
 func stageReply(t *testing.T, dir string, r roots) {
 	t.Helper()
-	_, err := stageRoot(dir, r, filepath.Join(dir, testData), fixture.NewerImageSum, func(path string, _ int64) error {
+	_, err := stageRoot(dir, r, filepath.Join(dir, testData), Base{Sum: fixture.NewerImageSum}, func(path string, _ int64) error {
 		return os.WriteFile(path, []byte(fixture.Reply), 0o600)
 	})
 	// Stop when the image fails to stage
@@ -56,7 +56,7 @@ func booted(t *testing.T, dir string, r roots) (string, string) {
 	if err != nil {
 		t.Fatalf("readMachine: %v", err)
 	}
-	return string(disk), m.Image
+	return string(disk), m.Image.Sum
 }
 
 // keepMachine keeps a machine in a VM's folder.
@@ -148,7 +148,7 @@ func TestAStartWithoutAStagedImageBootsTheSameDisk(t *testing.T) {
 func TestStagingTheBootedImageStagesNothing(t *testing.T) {
 	dir, r := aVMFolder(t, fixture.ImageSum)
 
-	staged, err := stageRoot(dir, r, filepath.Join(dir, testData), fixture.ImageSum, func(string, int64) error {
+	staged, err := stageRoot(dir, r, filepath.Join(dir, testData), Base{Sum: fixture.ImageSum}, func(string, int64) error {
 		t.Fatal("the stage made a disk")
 		return nil
 	})
@@ -164,7 +164,7 @@ func TestAVMWithoutADataDiskKeepsItsImage(t *testing.T) {
 	dir, r := aVMFolder(t, fixture.ImageSum)
 	_ = os.Remove(filepath.Join(dir, testData))
 
-	staged, err := stageRoot(dir, r, filepath.Join(dir, testData), fixture.NewerImageSum, func(path string, _ int64) error {
+	staged, err := stageRoot(dir, r, filepath.Join(dir, testData), Base{Sum: fixture.NewerImageSum}, func(path string, _ int64) error {
 		return os.WriteFile(path, []byte(fixture.Reply), 0o600)
 	})
 
@@ -223,7 +223,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 				_ = os.Link(r.boot, r.fallback)
 				_ = os.Remove(r.boot)
 				_ = os.WriteFile(r.boot, []byte(fixture.Reply), 0o600)
-				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum})
+				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: Base{Sum: fixture.NewerImageSum}})
 			},
 			disk: fixture.Reply, image: fixture.NewerImageSum,
 		},
@@ -231,7 +231,7 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 			name: "a revert cut off once the fallback moved back",
 			cut: func(t *testing.T, dir string, _ roots) {
 				t.Helper()
-				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: fixture.NewerImageSum, Fallback: fixture.ImageSum})
+				keepMachine(t, dir, Machine{Name: fixture.VMName, Image: Base{Sum: fixture.NewerImageSum}, Fallback: Base{Sum: fixture.ImageSum}})
 			},
 			disk: fixture.Message, image: fixture.ImageSum, rejected: fixture.NewerImageSum,
 		},
@@ -254,8 +254,8 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 			// Require the state the step leads to, with no disk left beside the booted one
 			disk, image := booted(t, dir, r)
 			m, _ := readMachine(dir)
-			if err != nil || disk != c.disk || image != c.image || m.Rejected != c.rejected || exists(r.fallback) || exists(r.staged) {
-				t.Errorf("bootRoot() = %v, boots %q of %s, rejects %q, fallback %t, staged %t, want %q of %s rejecting %q", err, disk, image, m.Rejected, exists(r.fallback), exists(r.staged), c.disk, c.image, c.rejected)
+			if err != nil || disk != c.disk || image != c.image || m.Rejected.Sum != c.rejected || exists(r.fallback) || exists(r.staged) {
+				t.Errorf("bootRoot() = %v, boots %q of %s, rejects %q, fallback %t, staged %t, want %q of %s rejecting %q", err, disk, image, m.Rejected.Sum, exists(r.fallback), exists(r.staged), c.disk, c.image, c.rejected)
 			}
 		})
 	}
@@ -275,7 +275,7 @@ func TestAnImageThatFailedToComeUpStaysOut(t *testing.T) {
 		return nil
 	}, up)
 
-	staged, err := stageRoot(dir, r, filepath.Join(dir, testData), fixture.NewerImageSum, func(string, int64) error {
+	staged, err := stageRoot(dir, r, filepath.Join(dir, testData), Base{Sum: fixture.NewerImageSum}, func(string, int64) error {
 		t.Fatal("the stage made a disk")
 		return nil
 	})
@@ -320,11 +320,11 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 		err     error
 	}{
 		{"absent", nil, false, false, ErrAbsent},
-		{"rejected", &Machine{Image: fixture.ImageSum, Rejected: fixture.NewerImageSum}, false, false, ErrRejected},
-		{"booted", &Machine{Image: fixture.NewerImageSum}, false, false, nil},
-		{"staged", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, true, false, nil},
-		{"staged, disk gone", &Machine{Image: fixture.ImageSum, Staged: fixture.NewerImageSum}, false, true, nil},
-		{"new", &Machine{Image: fixture.ImageSum}, false, true, nil},
+		{"rejected", &Machine{Image: Base{Sum: fixture.ImageSum}, Rejected: Base{Sum: fixture.NewerImageSum}}, false, false, ErrRejected},
+		{"booted", &Machine{Image: Base{Sum: fixture.NewerImageSum}}, false, false, nil},
+		{"staged", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}}, true, false, nil},
+		{"staged, disk gone", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}}, false, true, nil},
+		{"new", &Machine{Image: Base{Sum: fixture.ImageSum}}, false, true, nil},
 	}
 	// Ask each VM about the release's image
 	for _, c := range cases {
