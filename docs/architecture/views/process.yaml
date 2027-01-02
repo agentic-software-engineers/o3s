@@ -14,7 +14,7 @@ place:
   internet: {at: [2, 3], size: [16, 7]}
 
 exclude:
-  - {from: editor, to: sshproxy}
+  - {from: cagessh, to: sshproxy}
 
 routes:
   - {from: cli, to: cage, via: [[40, 22]], label: [28, 22]}
