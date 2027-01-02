@@ -7,8 +7,9 @@
 // f6e4f83 describes the answer of POST /app/installations/{installation_id}/access_tokens. A classic token's answers
 // name its rights in the X-OAuth-Scopes header, as content/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps.md
 // of github/docs at 4dc0c86 documents. A token
-// whose answers leave that header out, as a fine-grained one's do, holds rights the read cannot know, and the page that
-// lists them stands in their place.
+// whose answers leave that header out holds rights the read cannot know, and the page that lists them stands in their
+// place. Such a token reads as fine-grained, the kind the read cannot tell apart from an app's installation token used
+// as a plain secret, whose answers leave the header out alike.
 package rights
 
 import (
