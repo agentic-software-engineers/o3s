@@ -53,8 +53,8 @@ jobs:
       revision: ${{ steps.plan.outputs.revision }}
       snapshot: ${{ steps.plan.outputs.snapshot }}
       cage-image: ${{ steps.pins.outputs.cage-image }}
-      bridge-digest: ${{ steps.pins.outputs.bridge-digest }}
-      nri-digest: ${{ steps.pins.outputs.nri-digest }}
+      bridge-image: ${{ steps.pins.outputs.bridge-image }}
+      nri-image: ${{ steps.pins.outputs.nri-image }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -104,10 +104,11 @@ jobs:
         run: |
           . internal/release/cage.env
           echo "cage-image=${CAGE_IMAGE:?}" >> "${GITHUB_OUTPUT}"
-          for pair in bridge:o3s-bridge nri:o3s-nri; do
-            digest="$(docker buildx imagetools inspect "ghcr.io/agentic-software-engineers/${pair#*:}:${TAG#v}" --format '{{.Manifest.Digest}}')"
+          for name in bridge nri; do
+            image="ghcr.io/agentic-software-engineers/o3s-${name}:${TAG#v}"
+            digest="$(docker buildx imagetools inspect "${image}" --format '{{.Manifest.Digest}}')"
             echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'
-            echo "${pair%%:*}-digest=${digest}" >> "${GITHUB_OUTPUT}"
+            echo "${name}-image=${image}@${digest}" >> "${GITHUB_OUTPUT}"
           done
 
   image:
@@ -129,8 +130,8 @@ jobs:
       runner: ubuntu-26.04
       timeout: 60
       cage-image: ${{ needs.plan.outputs.cage-image }}
-      bridge-digest: ${{ needs.plan.outputs.bridge-digest }}
-      nri-digest: ${{ needs.plan.outputs.nri-digest }}
+      bridge-image: ${{ needs.plan.outputs.bridge-image }}
+      nri-image: ${{ needs.plan.outputs.nri-image }}
       attach: false
       source-ref: ${{ github.ref }}
       snapshot: ${{ needs.plan.outputs.snapshot }}
