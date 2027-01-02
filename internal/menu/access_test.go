@@ -7,6 +7,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
+	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
@@ -39,7 +40,48 @@ func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
 	unnamed := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret}, fixture.Now))
 
 	// Require the host with the scopes and their age, and the wait for the first use
-	if want := [][]string{{fixture.Host, "repo, user", "1h ago"}, {none, untilFirstUse, "not yet"}}; !cmp.Equal(want, [][]string{named, unnamed}) {
+	if want := [][]string{{fixture.Host, "repo, user", "1h ago", none}, {none, untilFirstUse, "not yet", unknown}}; !cmp.Equal(want, [][]string{named, unnamed}) {
 		t.Errorf("rows = %v, %v, want %v", named, unnamed, want)
+	}
+}
+
+// A secret's row marks the rights it holds beyond what the features declare, and names the rights of a fine-grained
+// token unknown with the page that lists them.
+func TestASecretsRowMarksRightsBeyondTheFeatures(t *testing.T) {
+	beyond := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
+	fine := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now))
+	unlinked := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained}, fixture.Now))
+
+	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", unknown}, {none, unknown, "not yet", unknown}}
+	// Require the rights beyond the features, and the fine-grained token's rights unknown with its page where it has one
+	if !cmp.Equal(want, [][]string{beyond, fine, unlinked}) {
+		t.Errorf("rows = %v, want %v", [][]string{beyond, fine, unlinked}, want)
+	}
+}
+
+// A key's row names its kind, what it logs in to and signs, and each window open for it with its end.
+func TestAKeysRowNamesItsWindows(t *testing.T) {
+	k := access.Key{Name: fixture.Key, Kind: config.KeySSH, Destinations: []string{fixture.SSHHost}, Namespaces: []string{fixture.Namespace}, Open: []access.Window{{Target: fixture.Namespace, Until: fixture.InAnHour}}}
+
+	got := Plain(KeyAccessRow(k, fixture.Now))
+
+	want := []string{"ssh", fixture.SSHHost, fixture.Namespace, fixture.Namespace + " until " + config.ClosesAt(config.EndTime(fixture.InAnHour), fixture.Now)}
+	// Require the kind, the destinations, the namespaces and the open window
+	if !cmp.Equal(want, got) {
+		t.Errorf("row = %v, want %v", got, want)
+	}
+}
+
+// What this machine hands the cage shows how and by which way, and a feature that widens the cage names each limit it
+// lifts.
+func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
+	forward := Plain(ForwardRow(access.Forward{What: fixture.HomeDir, Mode: access.ReadOnly, Via: access.Engine}))
+	tracked := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}))
+	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{"NET_ADMIN"}, SecurityOpt: []string{"seccomp=unconfined"}, Mounts: []string{"/var/run/docker.sock"}}))
+
+	want := [][]string{{"read-only", "engine", none}, {"forwarded", "VS Code", "#160"}, {"privileged, cap NET_ADMIN, seccomp=unconfined, mount /var/run/docker.sock"}}
+	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
+	if got := [][]string{forward, tracked, widen}; !cmp.Equal(want, got) {
+		t.Errorf("rows = %v, want %v", got, want)
 	}
 }

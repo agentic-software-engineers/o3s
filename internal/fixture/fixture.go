@@ -297,6 +297,8 @@ const (
 	KeyEndpoint = "https://example.com/api/keys"
 	// KeyPath is the path of KeyEndpoint.
 	KeyPath = "/api/keys"
+	// TokenSettings is the page a forge lists a token's rights on.
+	TokenSettings = "https://example.com/settings/tokens"
 	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
 	KeyField = "raw_key"
 )
