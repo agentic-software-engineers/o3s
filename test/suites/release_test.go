@@ -141,7 +141,7 @@ func TestADraftsRunNeverEndsGreen(t *testing.T) {
 		t.Errorf("state = %q, hold = %t\n%s, want long=false and the hold to fail", output, passed, printed)
 	}
 	// Require the check to run beside skipped jobs and the step to run for every draft
-	if check.If != "${{ !cancelled() }}" || held != "${{ needs.ready.result == 'success' && needs.ready.outputs.long != 'true' }}" {
+	if check.If != "${{ !cancelled() }}" || held != "${{ needs.ready.result == 'success' && needs.ready.outputs.long != 'true' }}" { //nolint:misspell // GitHub spells it so
 		t.Errorf("merge-checks runs if %q and holds if %q, want it to run always and hold where long is not true", check.If, held)
 	}
 }
