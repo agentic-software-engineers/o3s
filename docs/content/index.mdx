@@ -14,17 +14,17 @@ The installer and `o3s init` check what they need, and name anything your machin
 <Platform only="linux">
 - Linux on amd64 or arm64.
 - curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
-- KVM to run the home's VM.
+- KVM to run the home's VM, which our tests boot on amd64 and have yet to boot on arm64.
 - For a home without its VM, Docker Engine with Compose instead.
 </Platform>
 
 <Platform only="macos">
-- macOS on Intel or Apple silicon.
+- macOS on Intel or Apple silicon. Our tests boot the home's VM on Intel and have yet to boot it on Apple silicon.
 - curl to fetch the installer, plus tar and xz to unpack the tools it brings along.
 </Platform>
 
 <Platform only="windows">
-- Windows Pro or higher, on amd64 or arm64.
+- Windows Pro or higher, on amd64 or arm64. Our tests run o3s and boot the home's VM on amd64 and have yet to do so on arm64.
 - The Hyper-V platform to run the home's VM.
 - Your user in the Hyper-V Administrators group, so it runs the VM without an administrator's rights.
 </Platform>
@@ -150,7 +150,14 @@ A cage forwards no ports, so an agent CLI signs in there with its device or past
 o3s clones a repository into ~/projects in the cage and adds it to the workspace.
 
 ```sh
-o3s project add example/app
+o3s project add https://github.com/octocat/Hello-World
+```
+
+A public repository clones over HTTPS without a key. For a private one, bind a key from your SSH agent first, under the comment `ssh-add -l` lists it with.
+
+```sh
+o3s key add <name> --host github.com
+o3s project add <owner>/<repository>
 ```
 
 </div>
