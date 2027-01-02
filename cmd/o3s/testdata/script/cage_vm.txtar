@@ -79,7 +79,7 @@ grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage ssh-authorize --rem
 exec o3s cage
 stdout '^vm +running$'
 exec o3s list
-stdout '^o3s +vm +'$FILES' +running$'
+stdout '^o3s +vm +'$FILES' +running +current$'
 
 # The commands on the home's files work on this machine
 exec o3s firewall add $OTHER_HOST --port 443

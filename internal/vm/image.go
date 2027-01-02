@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // unrecorded names the image of a VM made before its folder recorded its image.
@@ -74,12 +75,23 @@ func newImage(ctx context.Context, name, file string) (bool, error) {
 	return wants(m, s.base)
 }
 
+// staged reads when the root disk a VM takes at its next start was staged, the zero time where none waits.
+func staged(name, file string) (time.Time, error) {
+	dir := vmDir(name)
+	m, err := machineOf(dir, rootsIn(dir, file))
+	// Turn away a VM yet to be created
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, fmt.Errorf("%w: %s", ErrAbsent, name)
+	}
+	return m.StagedAt, err
+}
+
 // machineOf reads the machine a VM's folder records, with a staged image whose disk is gone read as unstaged.
 func machineOf(dir string, r roots) (Machine, error) {
 	m, err := readMachine(dir)
 	// Read a staged image whose disk is gone as unstaged
 	if err == nil && !exists(r.staged) {
-		m.Staged = Base{}
+		m.Staged, m.StagedAt = Base{}, time.Time{}
 	}
 	return m, err
 }
@@ -125,7 +137,7 @@ func stageRoot(dir string, r roots, data string, b Base, write func(path string,
 	if err := write(r.staged, m.Disk); err != nil {
 		return false, err
 	}
-	m.Staged = b
+	m.Staged, m.StagedAt = b, time.Now().UTC()
 	return true, writeMachine(dir, m)
 }
 
@@ -180,7 +192,7 @@ func swap(dir string, r roots) error {
 	if err := os.Rename(r.staged, r.boot); err != nil {
 		return err
 	}
-	m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, Base{}
+	m.Fallback, m.Image, m.Staged, m.StagedAt = recorded(m.Image), m.Staged, Base{}, time.Time{}
 	return writeMachine(dir, m)
 }
 
@@ -240,7 +252,7 @@ func settle(dir string, r roots) error {
 		return os.Remove(r.fallback)
 	// Record a swap cut off once the staged disk moved
 	case fallback && !staged && m.Staged.Sum != "":
-		m.Fallback, m.Image, m.Staged = recorded(m.Image), m.Staged, Base{}
+		m.Fallback, m.Image, m.Staged, m.StagedAt = recorded(m.Image), m.Staged, Base{}, time.Time{}
 	// Drop a fallback whose record is gone, a keep cut off once recorded
 	case fallback && m.Fallback.Sum == "":
 		return os.Remove(r.fallback)
