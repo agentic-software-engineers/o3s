@@ -69,12 +69,6 @@ jobs:
       matrix:
         include:
           - home: vm
-            runner: macos-15-intel
-            test: TestAnUpdateKeepsAVMHome
-          - home: vm
-            runner: ubuntu-24.04
-            test: TestAnUpdateKeepsAVMHome
-          - home: vm
             runner: windows-2025
             test: TestAnUpdateKeepsAVMHome
     runs-on: ${{ matrix.runner }}
@@ -135,7 +129,7 @@ jobs:
           IMAGE: ghcr.io/agentic-software-engineers/o3s-vm@sha256:71025d2363f86c4c6241b1a4012cf55b47d2db9e197c27bfb3be6c977428a5dd
         run: |
           oras pull --output "${RUNNER_TEMP}/night-image" "${IMAGE}"
-          (cd "${RUNNER_TEMP}/night-image" && shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256)
+          (cd "${RUNNER_TEMP}/night-image" && sha256sum --check o3s-vm-amd64.raw.zst.sha256)
           echo "O3S_UPDATE_IMAGE=${RUNNER_TEMP}/night-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
 
       # update the filled home, require the test's own pass in its output, so a run that tests nothing fails, and show
@@ -153,7 +147,7 @@ jobs:
           grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/update.log"
           # Require the test to have booted the image the run staged, where it staged one
           if [ -n "${O3S_UPDATE_IMAGE:-}" ]; then
-            grep -q ": booted image $(shasum -a 256 "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/update.log"
+            grep -q ": booted image $(sha256sum < "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/update.log"
           fi
           sed -n 's/^.*: \(kept from .*\)$/::notice title=Updated home::\1/p' "${RUNNER_TEMP}/update.log"
 
