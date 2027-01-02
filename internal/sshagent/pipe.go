@@ -27,6 +27,9 @@ const WindowsPipe = `\\.\pipe\openssh-ssh-agent`
 // Relay is the program on the Windows side of WSL that relays an agent pipe, the one Windows ships with.
 const Relay = "powershell.exe"
 
+// relayTimeout bounds a relay's first answer, which waits for Windows PowerShell to start, often a second or more.
+const relayTimeout = 10 * time.Second
+
 // pipeName matches an agent pipe on the local machine by a name the relay takes as it is.
 var pipeName = regexp.MustCompile(`^\\\\\.\\pipe\\([A-Za-z0-9._-]+)$`)
 
@@ -119,7 +122,7 @@ func ListPipe(ctx context.Context, name, relay string) ([]*agent.Key, error) {
 		return nil, err
 	}
 	defer c.Close()
-	deadline := time.Now().Add(dialTimeout)
+	deadline := time.Now().Add(relayTimeout)
 	// End the list by the context's deadline where it comes first
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d

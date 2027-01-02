@@ -115,7 +115,7 @@ func (a *Agents) open(ctx context.Context, s source) (*upstream, error) {
 		a.drop(s)
 		return nil, err
 	}
-	_ = c.SetDeadline(time.Now().Add(dialTimeout))
+	_ = c.SetDeadline(time.Now().Add(s.wait()))
 	ag := agent.NewClient(c)
 	keys, err := ag.List()
 	// Forget an agent that fails to list its keys
@@ -126,6 +126,15 @@ func (a *Agents) open(ctx context.Context, s source) (*upstream, error) {
 	}
 	_ = c.SetDeadline(time.Time{})
 	return &upstream{ExtendedAgent: ag, conn: c, keys: keys}, nil
+}
+
+// wait bounds the agent's first answer: the dial of a socket, and for a pipe the start of its relay as well.
+func (s source) wait() time.Duration {
+	// Give a relay the time Windows PowerShell takes to start
+	if s.pipe != (pipe{}) {
+		return relayTimeout
+	}
+	return dialTimeout
 }
 
 // dial connects to the agent: a pipe through its relay, and a socket where its peer runs as the user.

@@ -184,12 +184,10 @@ func userAgentKeys(ctx context.Context) ([]*agent.Key, error) {
 	named := theShellsAgent()
 	// Read Windows' agent through its relay
 	if named.Pipe != "" {
-		ctx, cancel := context.WithTimeout(ctx, reportWait)
-		defer cancel()
 		keys, err := sshagent.ListPipe(ctx, named.Pipe, named.Relay)
-		// Point a shell whose Windows side holds no agent at one
+		// Point a shell whose Windows side holds no agent at one, with the reason the relay gave
 		if err != nil {
-			return nil, errNoUserAgent
+			return nil, fmt.Errorf("%w: %s through %s: %w", errNoUserAgent, named.Pipe, named.Relay, err)
 		}
 		return keys, nil
 	}

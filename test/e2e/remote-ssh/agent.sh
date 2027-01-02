@@ -28,16 +28,21 @@ echo '{}' > "$home/o3s.json"
 printf '{"name":"agent","engine":"process","path":"%s"}\n' "$home" > "$XDG_STATE_HOME/o3s/homes/agent/home.json"
 cd "$home"
 
+# Name the agent the shell hands o3s: its socket, or in WSL without one, the Windows PowerShell that relays
+# Windows' agent
+echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK:-} WSL_DISTRO_NAME=${WSL_DISTRO_NAME:-} relay=$(command -v powershell.exe || true)"
+
 # Bind the key from the shell
 o3s --home agent key add "$comment" --host github.com
 
 # Start the home's host process, and show its log however the proof ends
 o3s --home agent host serve > "$work/host.log" 2>&1 &
 trap 'kill %1 2>/dev/null || true; cat "$work/host.log"' EXIT
-# Wait until the host process answers, which the shell's command reports its agent to
-for _ in $(seq 50); do
-  o3s --home agent key > "$work/keys" 2>&1 && break
-  sleep 0.2
+# Wait until the host process holds the key, from the agent each command of the shell reports to it
+for _ in $(seq 60); do
+  o3s --home agent key > "$work/keys" 2>&1 || true
+  grep -Eq "^${comment} +ssh +ready " "$work/keys" && break
+  sleep 0.5
 done
 cat "$work/keys"
 grep -Eq "^${comment} +ssh +ready " "$work/keys"
