@@ -210,9 +210,9 @@ func TestSnapshotListsTheRightsEachSecretHolds(t *testing.T) {
 	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen, read).Secrets
 
 	want := []access.Secret{
-		{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}},
-		{Name: fixture.OtherSecret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}},
-		{Name: fixture.NewSecret, Kind: access.FineGrained, Link: fixture.TokenSettings},
+		{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}, Declared: true},
+		{Name: fixture.OtherSecret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{fixture.Right, fixture.OtherRight}, Since: fixture.Now, More: []string{fixture.OtherRight}, Declared: true},
+		{Name: fixture.NewSecret, Kind: access.FineGrained, Link: fixture.TokenSettings, Declared: true},
 	}
 	// Require each secret's kind, rights and the ones beyond its need, as the later read names them
 	if diff := cmp.Diff(want, got); diff != "" {

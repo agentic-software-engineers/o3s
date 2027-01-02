@@ -40,22 +40,23 @@ func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
 	unnamed := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret}, fixture.Now))
 
 	// Require the host with the scopes and their age, and the wait for the first use
-	if want := [][]string{{fixture.Host, "repo, user", "1h ago", none}, {none, untilFirstUse, "not yet", unknown}}; !cmp.Equal(want, [][]string{named, unnamed}) {
+	if want := [][]string{{fixture.Host, "repo, user", "1h ago", noNeed}, {none, untilFirstUse, "not yet", unknown}}; !cmp.Equal(want, [][]string{named, unnamed}) {
 		t.Errorf("rows = %v, %v, want %v", named, unnamed, want)
 	}
 }
 
-// A secret's row marks the rights it holds beyond what the features declare, and names the rights of a fine-grained
-// token unknown with the page that lists them.
+// A secret's row marks the rights it holds beyond what the features declare, none where the declared need covers them
+// all, and names the rights of a fine-grained token unknown with the page that lists them.
 func TestASecretsRowMarksRightsBeyondTheFeatures(t *testing.T) {
-	beyond := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
+	beyond := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Declared: true, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
+	within := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo"}, Declared: true, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
 	fine := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now))
 	unlinked := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained}, fixture.Now))
 
-	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", unknown}, {none, unknown, "not yet", unknown}}
+	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {fixture.Host, "repo", "1h ago", none}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", unknown}, {none, unknown, "not yet", unknown}}
 	// Require the rights beyond the features, and the fine-grained token's rights unknown with its page where it has one
-	if !cmp.Equal(want, [][]string{beyond, fine, unlinked}) {
-		t.Errorf("rows = %v, want %v", [][]string{beyond, fine, unlinked}, want)
+	if got := [][]string{beyond, within, fine, unlinked}; !cmp.Equal(want, got) {
+		t.Errorf("rows = %v, want %v", got, want)
 	}
 }
 

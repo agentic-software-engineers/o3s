@@ -87,6 +87,7 @@ func TestRightsReadGoesOnlyToAHostThatCarriesTheSecret(t *testing.T) {
 		want  bool
 	}{
 		"carried":     {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: spec, want: true},
+		"other port":  {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.OtherPort}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: spec},
 		"elsewhere":   {hosts: []config.Host{{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: spec},
 		"not carried": {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}}}, spec: spec},
 		"no read":     {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}}},
