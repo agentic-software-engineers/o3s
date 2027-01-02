@@ -8,8 +8,13 @@ permissions:
 
 jobs:
   trace:
-    # run the Mac home suite alone on the images run 53239394252 built, and keep its timed output and the host's view
-    name: trace (macos-15-intel, home)
+    # compare the Mac home suite with a VM on every processor of the host and with one on two, on main's own images
+    name: trace (${{ matrix.cpus }} processors, ${{ matrix.sample }})
+    strategy:
+      fail-fast: false
+      matrix:
+        cpus: [4, 2]
+        sample: [a, b]
     runs-on: macos-15-intel
     timeout-minutes: 70
     steps:
@@ -17,13 +22,13 @@ jobs:
         with:
           persist-credentials: false
           # build from the commit the images carry, which the suite holds them to
-          ref: 046f8d900e420dae30b506cdf0ffef8ea133bdeb
+          ref: 3aeaa32715c3e141f81e184f54fe227854b5ebae
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cage-X64
           path: ${{ runner.temp }}/cage
-          run-id: 53239394252
+          run-id: 53263355784
           github-token: ${{ github.token }}
 
       - uses: $/.github/actions/go
@@ -34,7 +39,7 @@ jobs:
         with:
           name: vm-image-amd64
           path: ${{ runner.temp }}/image
-          run-id: 53239394252
+          run-id: 53263355784
           github-token: ${{ github.token }}
 
       - uses: $/.github/actions/vscode-server
@@ -43,92 +48,184 @@ jobs:
       - name: Start the VM tests
         shell: bash
         env:
+          CPUS: ${{ matrix.cpus }}
           O3S_CAGE_ARCHIVE: ${{ runner.temp }}/cage/cage.tar
           O3S_FAILURE_LOGS: ${{ runner.temp }}/failure-logs
           O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-amd64.raw.zst
           O3S_VSCODE_SERVER: ${{ runner.temp }}/vscode/vscode-server.tar.gz
         run: |
           mkdir -p "${O3S_FAILURE_LOGS}"
-          cat > "${RUNNER_TEMP}/view.sh" <<'VIEW'
-          # Wait for the suite's end or ten minutes, then keep what the host sees of its processes and each VM's own logs
+          sed -i '' "s/mostVMCPUs   = 4/mostVMCPUs   = ${CPUS}/" internal/size/size.go
+          grep -n "mostVMCPUs   = ${CPUS}" internal/size/size.go
+          sysctl hw.ncpu hw.memsize kern.hv_support machdep.cpu.brand_string | tee "${O3S_FAILURE_LOGS}/host.txt"
+          # Run a command in the background and note when it began and ended, so one that never returns holds nothing up
+          cat > "${RUNNER_TEMP}/probe.sh" <<'PROBE'
+          name="$1"; shift
           LOGS="${RUNNER_TEMP}/failure-logs"
-          for _ in $(seq 120); do [ -e "${RUNNER_TEMP}/code" ] && break; sleep 5; done
-          date -u > "${LOGS}/at.txt"
-          ps -axo pid,ppid,etime,time,%cpu,stat,command > "${LOGS}/ps.txt" || true
-          vm_stat > "${LOGS}/memory.txt" || true
-          df -h >> "${LOGS}/memory.txt" || true
-          for pid in $(pgrep -f 'bin/o3s'; pgrep -f com.apple.Virtualization); do
-            sudo sample "${pid}" 2 -file "${LOGS}/sample-${pid}.txt" >/dev/null 2>&1 || true
-          done
-          find "${HOME}" "${TMPDIR}" /tmp/ \( -name 'serial*.log' -o -name 'vz.*.log' \) -not -path "${LOGS}/*" 2>/dev/null |
-            while read -r log; do sudo cp "${log}" "${LOGS}/$(echo "${log}" | tr / _)" || true; done
-          sudo chown -R "$(id -u)" "${LOGS}"
-          tail -n 5 "${LOGS}/trace.json"
+          ( echo "$(date -u +%T) begin ${name}" >> "${LOGS}/probes.txt"
+            "$@" > "${LOGS}/${name}.txt" 2>&1
+            echo "$(date -u +%T) end ${name}" >> "${LOGS}/probes.txt" ) </dev/null >/dev/null 2>&1 &
+          PROBE
+          cat > "${RUNNER_TEMP}/view.sh" <<'VIEW'
+          # Wait for the suite's end or five minutes, then keep what the host sees, without waiting on any one command
+          LOGS="${RUNNER_TEMP}/failure-logs"; n="$1"
+          for _ in $(seq 60); do [ -e "${RUNNER_TEMP}/code" ] && break; sleep 5; done
+          echo "$(date -u +%T) view ${n}" >> "${LOGS}/probes.txt"
+          p() { bash "${RUNNER_TEMP}/probe.sh" "$@"; }
+          p "${n}-memory" vm_stat
+          p "${n}-disk" df -h /
+          p "${n}-write" dd if=/dev/zero of="${RUNNER_TEMP}/probe.bin" bs=1m count=16
+          p "${n}-ps" ps -axo pid,ppid,etime,time,%cpu,stat,wchan,command
+          p "${n}-pgrep" pgrep -f com.apple.Virtualization
+          p "${n}-sample" bash -c 'sudo sample com.apple.Virtualization.VirtualMachine 1 -mayDie'
+          p "${n}-serial" bash -c 'for f in $(find /tmp/ -path "*/vm/*" -name "*.log" 2>/dev/null); do echo "== $f"; tail -c 6000 "$f"; done'
+          sleep 20
+          cat "${LOGS}/probes.txt" | tail -n 16
+          tail -n 2 "${LOGS}/trace.json"
           VIEW
-          nohup bash -c 'go test -json -tags=e2e -count=1 -timeout=45m -v -run="^TestTheHomesVM\$" ./test/e2e/vm/... > "${O3S_FAILURE_LOGS}/trace.json" 2>&1; echo $? > "${RUNNER_TEMP}/code"' </dev/null >/dev/null 2>&1 &
+          nohup bash -c 'while [ ! -e "${RUNNER_TEMP}/code" ]; do echo "$(date -u +%T) $(sysctl -n vm.loadavg) $(vm_stat | awk "/free|stored|Swapouts/ {printf \"%s \", \$NF}")"; sleep 15; done >> "${O3S_FAILURE_LOGS}/pulse.txt" 2>&1' </dev/null >/dev/null 2>&1 &
+          nohup bash -c 'go test -json -tags=e2e -count=1 -timeout=58m -v -run="^TestTheHomesVM\$" ./test/e2e/vm/... > "${O3S_FAILURE_LOGS}/trace.json" 2>&1; echo $? > "${RUNNER_TEMP}/code"' </dev/null >/dev/null 2>&1 &
 
       - if: always()
         name: View 1
-        timeout-minutes: 13
+        timeout-minutes: 7
         shell: bash
-        run: bash "${RUNNER_TEMP}/view.sh"
+        run: bash "${RUNNER_TEMP}/view.sh" 01
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-1
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-01
           path: ${{ runner.temp }}/failure-logs
           retention-days: 7
 
       - if: always()
         name: View 2
-        timeout-minutes: 13
+        timeout-minutes: 7
         shell: bash
-        run: bash "${RUNNER_TEMP}/view.sh"
+        run: bash "${RUNNER_TEMP}/view.sh" 02
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-2
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-02
           path: ${{ runner.temp }}/failure-logs
           retention-days: 7
 
       - if: always()
         name: View 3
-        timeout-minutes: 13
+        timeout-minutes: 7
         shell: bash
-        run: bash "${RUNNER_TEMP}/view.sh"
+        run: bash "${RUNNER_TEMP}/view.sh" 03
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-3
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-03
           path: ${{ runner.temp }}/failure-logs
           retention-days: 7
 
       - if: always()
         name: View 4
-        timeout-minutes: 13
+        timeout-minutes: 7
         shell: bash
-        run: bash "${RUNNER_TEMP}/view.sh"
+        run: bash "${RUNNER_TEMP}/view.sh" 04
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-4
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-04
           path: ${{ runner.temp }}/failure-logs
           retention-days: 7
 
       - if: always()
         name: View 5
-        timeout-minutes: 13
+        timeout-minutes: 7
         shell: bash
-        run: bash "${RUNNER_TEMP}/view.sh"
+        run: bash "${RUNNER_TEMP}/view.sh" 05
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trace-5
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-05
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 6
+        timeout-minutes: 7
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh" 06
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-06
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 7
+        timeout-minutes: 7
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh" 07
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-07
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 8
+        timeout-minutes: 7
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh" 08
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-08
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 9
+        timeout-minutes: 7
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh" 09
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-09
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 10
+        timeout-minutes: 7
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh" 10
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-10
+          path: ${{ runner.temp }}/failure-logs
+          retention-days: 7
+
+      - if: always()
+        name: View 11
+        timeout-minutes: 7
+        shell: bash
+        run: bash "${RUNNER_TEMP}/view.sh" 11
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ matrix.cpus }}${{ matrix.sample }}-11
           path: ${{ runner.temp }}/failure-logs
           retention-days: 7
 
