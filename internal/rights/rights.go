@@ -71,8 +71,8 @@ type answer struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-// FromAnswer reads the rights a token endpoint's answer names, in JSON or as a form, and reports whether it names any:
-// an app's permissions first, then an OAuth grant's scope.
+// FromAnswer reads the rights a token endpoint's answer names, in JSON or as a form whatever media type it names, and
+// reports whether it names any: an app's permissions first, then an OAuth grant's scope.
 func FromAnswer(body []byte) (Rights, bool) {
 	var a answer
 	// Read a form answer by its scope alone, the one field of these a form carries
@@ -82,7 +82,7 @@ func FromAnswer(body []byte) (Rights, bool) {
 		if err != nil || !form.Has("scope") {
 			return Rights{}, false
 		}
-		return Rights{Kind: OAuth, Rights: strings.Fields(form.Get("scope"))}, true
+		return Rights{Kind: OAuth, Rights: split(form.Get("scope"))}, true
 	}
 	// Take an app's permissions, each at its level, with the repositories it reaches and its end
 	if len(a.Permissions) > 0 {
@@ -99,7 +99,7 @@ func FromAnswer(body []byte) (Rights, bool) {
 	}
 	// Take a grant's scope, where the answer names one
 	if a.Scope != nil {
-		return Rights{Kind: OAuth, Rights: strings.Fields(*a.Scope)}, true
+		return Rights{Kind: OAuth, Rights: split(*a.Scope)}, true
 	}
 	return Rights{}, false
 }
@@ -112,7 +112,13 @@ func FromHeader(h http.Header, name, link string) Rights {
 	if !named {
 		return Rights{Kind: FineGrained, Unknown: true, Link: link}
 	}
-	return Rights{Kind: Classic, Rights: strings.FieldsFunc(strings.Join(values, ","), func(r rune) bool { return r == ',' || r == ' ' })}
+	return Rights{Kind: Classic, Rights: split(strings.Join(values, ","))}
+}
+
+// split names each right a list holds, split at spaces as RFC 6749 section 3.3 lists a scope and at commas as
+// GitHub's answers and its X-OAuth-Scopes header do.
+func split(list string) []string {
+	return strings.FieldsFunc(list, func(r rune) bool { return r == ' ' || r == ',' })
 }
 
 // Ask reads a token's rights on the host at the moment given: it asks the endpoint named with the real token as a
