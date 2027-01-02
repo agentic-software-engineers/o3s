@@ -49,6 +49,8 @@ type Home struct {
 	// Access is what the home's host process lets the cage do at the moment of the read, and empty while it stays out
 	// of reach.
 	Access access.Access
+	// AccessErr is why the read of the access failed, and nil where it succeeded or the home has no host process to ask.
+	AccessErr error
 	// Projects are the projects the workspace lists, as host/owner/name.
 	Projects []string
 	// Jobs are the policies of the jobs the cage may ask the host to run.

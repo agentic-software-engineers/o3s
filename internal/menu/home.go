@@ -168,7 +168,7 @@ func keyState(k BoundKey) status.Word {
 // glance is the home at a glance: where the stack stands and how it starts, then what waits for the user, the cage
 // and the update, or outside a home the way to make one, and below them what the cage can do.
 func glance(h Home) Tab {
-	t := Tab{Name: homeTab, About: "What this cage can do, as the proxy enforces it now."}
+	t := Tab{Name: homeTab, About: "The home at a glance, what waits for you, and what the cage can do."}
 	// Show where the stack stands and how it starts where the cage works here
 	if works(h, "cage") {
 		t.Facts = cageFacts(h)

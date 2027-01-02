@@ -366,7 +366,7 @@ func menuHome(ctx context.Context, cats *catalogs, rel *releases) menu.Home {
 	}
 	h.Secrets = menuSecrets(h.Hosts, c)
 	h.Approvals = approvalQueue(ctx, r, h.OnMachine)
-	h.Access = liveAccess(ctx, r, h.OnMachine)
+	h.Access, h.AccessErr = liveAccess(ctx, r, h.OnMachine)
 	h.Blocked = blockedNames(r, h.OnMachine, now)
 	return h
 }
@@ -392,15 +392,14 @@ func approvalQueue(ctx context.Context, r homes.Record, onMachine bool) []approv
 	return entries
 }
 
-// liveAccess is what a home's host process lets the cage do now, and empty where the process runs elsewhere or stays
-// silent.
-func liveAccess(ctx context.Context, r homes.Record, onMachine bool) access.Access {
+// liveAccess is what a home's host process lets the cage do at the moment of the read, or why the read failed, and
+// empty where the process runs elsewhere.
+func liveAccess(ctx context.Context, r homes.Record, onMachine bool) (access.Access, error) {
 	// Leave the access to the machine whose host process holds it
 	if onMachine {
-		return access.Access{}
+		return access.Access{}, nil
 	}
-	a, _ := hostd.GetAccess(ctx, hostd.Locate(r.Name, r.Path).Control())
-	return a
+	return hostd.GetAccess(ctx, hostd.Locate(r.Name, r.Path).Control())
 }
 
 // freshHome is the home the menu offers to make where none stands: named as --home names it, else as the working folder

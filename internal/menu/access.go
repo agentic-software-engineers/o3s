@@ -32,8 +32,22 @@ const unknown = "unknown"
 
 // SignInAccessRow is how a sign-in shows in a row of the access: its state and what its grant may do.
 func SignInAccessRow(s access.SignIn) []Cell {
+	r := signInRights(s)
+	return []Cell{r.State, r.Scopes}
+}
+
+// rights are the cells that say what a secret or a sign-in lets the cage do, each by its name, so every place that
+// shows them shows the same.
+type rights struct {
+	// Host is the host that named the scopes, State is whether a sign-in is at hand, Scopes are what the token may do,
+	// Since is when a host named them, and More are the scopes beyond what the features declare.
+	Host, State, Scopes, Since, More Cell
+}
+
+// signInRights is what a sign-in lets the cage do: its state and what its grant may do.
+func signInRights(s access.SignIn) rights {
 	state := SignIn{Name: s.Name, StandIns: s.StandIns, Passthrough: s.Passthrough, SignedIn: s.SignedIn}.State()
-	return []Cell{{State: state}, {Value: grantScopes(s)}}
+	return rights{State: Cell{State: state}, Scopes: Cell{Value: grantScopes(s)}}
 }
 
 // grantScopes names what a sign-in's grant may do: unknown where its tokens pass through unkept or its token endpoint
@@ -63,20 +77,27 @@ const untilFirstUse = "unknown until first use"
 // when, or that they stay unknown until its first use or out of reach with the page that lists them, and the scopes
 // it holds beyond what the features declare.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
+	r := secretRights(s, now)
+	return []Cell{r.Host, r.Scopes, r.Since, r.More}
+}
+
+// secretRights is what a secret lets the cage do: the host that named its scopes, the scopes and since when, and the
+// scopes beyond what the features declare, each unknown where the host has no word of it.
+func secretRights(s access.Secret, now time.Time) rights {
 	// Name the rights of a token out of the host's reach unknown, with the page that lists them where it has one
 	if s.Kind == access.FineGrained {
-		rights := unknown
+		scopes := unknown
 		// Name the page the forge lists the rights on
 		if s.Link != "" {
-			rights += ", see " + s.Link
+			scopes += ", see " + s.Link
 		}
-		return []Cell{{Value: none}, {Value: rights}, {Value: "not yet"}, {Value: unknown}}
+		return rights{Host: Cell{Value: none}, Scopes: Cell{Value: scopes}, Since: Cell{Value: "not yet"}, More: Cell{Value: unknown}}
 	}
 	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {Value: unknown}}
+		return rights{Host: Cell{Value: none}, Scopes: Cell{Value: untilFirstUse}, Since: Cell{Value: "not yet"}, More: Cell{Value: unknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: words.Or(strings.Join(s.More, ", "), none)}}
+	return rights{Host: Cell{Value: s.Host}, Scopes: Cell{Value: words.Or(strings.Join(s.Scopes, ", "), none)}, Since: Cell{Value: ago(s.Since, now)}, More: Cell{Value: words.Or(strings.Join(s.More, ", "), none)}}
 }
 
 // KeyAccessHeader labels a row of a key the cage's SSH agent signs with.

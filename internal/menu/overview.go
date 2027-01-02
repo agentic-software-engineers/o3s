@@ -19,11 +19,13 @@ const (
 	machineGroup = "From this machine"
 	widenGroup   = "Features widen"
 	blockedGroup = "Blocked"
+	unreadGroup  = "Access"
 )
 
 // The values that name the overview's summaries, and the value every row of what this machine hands the cage holds
 // before the way it comes in.
 const (
+	unreadRow  = "+unread"
 	reachesRow = "+reaches"
 	blockedRow = "+blocked"
 	machineRow = "+machine"
@@ -31,7 +33,8 @@ const (
 
 // overview holds what the cage can do below the home tab's own rows, each section a group whose rows open the home
 // tab that changes them, at the row that changes them there: the hosts it reaches, the tokens the proxy injects, the keys it signs with, what this machine
-// hands it, the features that lift its limits and the names the firewall refused. A section without rows stays out.
+// hands it, the features that lift its limits and the names the firewall refused. A read of the access that failed
+// shows as one unread row in place of the sections it holds, and a section without rows stays out.
 func overview(t Tab, h Home) Tab {
 	sections := []Tab{
 		{Name: reachesGroup, Options: reaches(h.Access)},
@@ -40,6 +43,11 @@ func overview(t Tab, h Home) Tab {
 		{Name: machineGroup, Options: forwards(h.Access)},
 		{Name: widenGroup, Options: widenings(h.Access)},
 		{Name: blockedGroup, Options: refused(h)},
+	}
+	// Name the read that failed in place of the sections it holds
+	if h.AccessErr != nil {
+		unread := Option{Value: unreadRow, Label: "unread", Columns: []Cell{{Value: h.AccessErr.Error()}}, Opens: Place{Tab: homeTab, Row: "cage"}}
+		sections = []Tab{{Name: unreadGroup, Options: []Option{unread}}, sections[2], sections[5]}
 	}
 	// Hold every section that has rows as a group of its own
 	for _, s := range sections {
@@ -84,13 +92,13 @@ func tokens(a access.Access, now time.Time) []Option {
 	var out []Option
 	// Show every secret by the host that named its scopes
 	for _, s := range a.Secrets {
-		cells := SecretAccessRow(s, now)
-		out = append(out, Option{Value: aside(secretsTab, s.Name), Label: s.Name, Columns: []Cell{cells[0], cells[1], cells[3]}, Opens: Place{Tab: secretsTab, Row: s.Name}})
+		r := secretRights(s, now)
+		out = append(out, Option{Value: aside(secretsTab, s.Name), Label: s.Name, Columns: []Cell{r.Host, r.Scopes, r.More}, Opens: Place{Tab: secretsTab, Row: s.Name}})
 	}
 	// Show every sign-in by its state and what its grant may do
 	for _, s := range a.SignIns {
-		cells := SignInAccessRow(s)
-		out = append(out, Option{Value: aside(secretsTab, s.Name), Label: s.Name, Columns: []Cell{{Value: "sign-in"}, cells[1], cells[0]}, Opens: Place{Tab: secretsTab, Row: s.Name}})
+		r := signInRights(s)
+		out = append(out, Option{Value: aside(secretsTab, s.Name), Label: s.Name, Columns: []Cell{{Value: "sign-in"}, r.Scopes, r.State}, Opens: Place{Tab: secretsTab, Row: s.Name}})
 	}
 	return out
 }
