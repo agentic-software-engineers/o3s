@@ -19,6 +19,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/grants"
 	"github.com/agentic-software-engineers/o3s/internal/proxy"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
@@ -47,7 +48,7 @@ type aHome struct {
 func homeWith(t *testing.T, changes []config.Change, secretLines ...string) aHome {
 	t.Helper()
 	dir := t.TempDir()
-	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File), Scopes: filepath.Join(dir, tokenscopes.File)}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
+	h := aHome{files: service.Files{Config: filepath.Join(dir, config.File), Secrets: filepath.Join(dir, "secrets.env"), Grants: filepath.Join(dir, "state", grants.File), Scopes: filepath.Join(dir, tokenscopes.File), Rights: filepath.Join(dir, rights.File)}, log: &bytes.Buffer{}, audit: &syncWriter{w: &bytes.Buffer{}}}
 	h.allow(t, changes...)
 	h.secrets(t, secretLines...)
 	return h
@@ -66,6 +67,25 @@ func (h aHome) allow(t *testing.T, changes ...config.Change) {
 	}
 	// Stop when the allowlist stays unwritten
 	if err := c.Save(filepath.Dir(h.files.Config)); err != nil {
+		t.Fatalf("Setup: Save = %v", err)
+	}
+}
+
+// needs declares the rights a feature needs of a token in the allowlist.
+func (h aHome) needs(t *testing.T, spec config.RightsSpec) {
+	t.Helper()
+	dir := filepath.Dir(h.files.Config)
+	c, err := config.Load(dir)
+	// Stop when the allowlist fails to read
+	if err != nil {
+		t.Fatalf("Setup: Load = %v", err)
+	}
+	// Stop when the declaration breaks the allowlist's rules
+	if err := c.NeedRights(fixture.Feature, spec); err != nil {
+		t.Fatalf("Setup: NeedRights(%s) = %v", spec.Name, err)
+	}
+	// Stop when the allowlist stays unwritten
+	if err := c.Save(dir); err != nil {
 		t.Fatalf("Setup: Save = %v", err)
 	}
 }

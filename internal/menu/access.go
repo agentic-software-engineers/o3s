@@ -28,28 +28,25 @@ func ReachRow(r access.Reach, now time.Time) []Cell {
 // SignInAccessHeader labels a row of a sign-in and what its grant may do.
 var SignInAccessHeader = []string{"SIGN-IN", "STATE", "SCOPES"}
 
-// unknown stands for scopes the host has no word of.
-const unknown = "unknown"
-
 // SignInAccessRow is how a sign-in shows in a row of the access: its state and what its grant may do.
 func SignInAccessRow(s access.SignIn) []Cell {
 	state := SignIn{Name: s.Name, StandIns: s.StandIns, Passthrough: s.Passthrough, SignedIn: s.SignedIn}.State()
-	return []Cell{{State: state}, {Value: grantScopes(s)}}
+	return []Cell{{State: state}, grantScopes(s)}
 }
 
 // grantScopes names what a sign-in's grant may do: unknown where its tokens pass through unkept or its token endpoint
 // named no scopes, none where the host holds no grant, and the scopes its token endpoint named otherwise.
-func grantScopes(s access.SignIn) string {
+func grantScopes(s access.SignIn) Cell {
 	// Name the scopes by what the host knows of the grant
 	switch {
 	case s.Passthrough:
-		return unknown
+		return Cell{State: status.Unknown}
 	case !s.SignedIn:
-		return none
+		return Cell{Value: none}
 	case !s.ScopesNamed:
-		return unknown
+		return Cell{State: status.Unknown}
 	}
-	return words.Or(strings.Join(s.Scopes, ", "), none)
+	return Cell{Value: words.Or(strings.Join(s.Scopes, ", "), none)}
 }
 
 // SecretAccessHeader labels a row of a secret, what the forge says it may do, and what it may do beyond the features'
@@ -66,18 +63,35 @@ const untilFirstUse = "unknown until first use"
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
 	// Name the rights of a token out of the host's reach unknown, with the page that lists them where it has one
 	if s.Kind == access.FineGrained {
-		rights := unknown
+		rights := Cell{State: status.Unknown}
 		// Name the page the forge lists the rights on
 		if s.Link != "" {
-			rights += ", see " + s.Link
+			rights.Value = "see " + s.Link
 		}
-		return []Cell{{Value: none}, {Value: rights}, {Value: "not yet"}, {Value: unknown}}
+		return []Cell{{Value: none}, rights, {Value: "not yet"}, {State: status.Unknown}}
 	}
 	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {Value: unknown}}
+		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {State: status.Unknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: words.Or(strings.Join(s.More, ", "), none)}}
+	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, beyondNeed(s)}
+}
+
+// noNeed stands for the rights beyond the need of a secret no installed feature declares a need of, which leaves
+// nothing to measure them against.
+const noNeed = "no need declared"
+
+// beyondNeed names the rights a secret holds beyond what the features declare they need, marked as more: none where
+// the declared need covers them all, and that no need is declared where no feature declares one.
+func beyondNeed(s access.Secret) Cell {
+	// Name a secret without a declared need, and one whose need covers every right it holds
+	switch {
+	case !s.Declared:
+		return Cell{Value: noNeed}
+	case len(s.More) == 0:
+		return Cell{Value: none}
+	}
+	return Cell{Value: strings.Join(s.More, ", "), State: status.More}
 }
 
 // KeyAccessHeader labels a row of a key the cage's SSH agent signs with.
@@ -120,10 +134,10 @@ func ForwardRow(f access.Forward) []Cell {
 var WideningHeader = []string{"FEATURE", "PRIVILEGES", "WIDENS"}
 
 // ForwardUnread is the row that stands for what this machine hands a cage whose engine gives no answer.
-var ForwardUnread = []string{unknown, "", "the engine gives no answer", ""}
+var ForwardUnread = []string{string(status.Unknown), "", "the engine gives no answer", ""}
 
 // WideningUnread is the row that stands for the features of a cage that stays unread, which may lift limits.
-var WideningUnread = []string{unknown, unknown, "the cage is yet to be built, or its engine gives no answer"}
+var WideningUnread = []string{string(status.Unknown), string(status.Unknown), "the cage is yet to be built, or its engine gives no answer"}
 
 // WideningRow is how a feature that lifts limits of the cage shows in a row: the privileges it runs the cage
 // with, then every further limit it lifts: the capabilities it adds, the security options it sets and the mounts it

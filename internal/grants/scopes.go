@@ -1,13 +1,6 @@
 package grants
 
-import (
-	"encoding/json"
-	"net/url"
-	"strings"
-)
-
-// scopeField is the field an answer names its access token's scope in, as RFC 6749 section 5.1 names it.
-const scopeField = "scope"
+import "github.com/agentic-software-engineers/o3s/internal/rights"
 
 // Held is what a sign-in's newest grant holds: the scopes its token endpoint named, where it named them.
 type Held struct {
@@ -41,22 +34,9 @@ func Newest(path string) (map[string]Held, error) {
 	return out, nil
 }
 
-// scopes reads the scopes an answer names, read as JSON and as a form whatever media type it names, each split at
-// spaces as RFC 6749 section 3.3 lists them and at commas as GitHub's answers do, and reports whether it names any.
+// scopes reads the rights an answer names, as the host reads every token endpoint's answer, and reports whether it
+// names any.
 func (a Answer) scopes() ([]string, bool) {
-	var m map[string]any
-	text, ok := "", false
-	form, err := url.ParseQuery(string(a.Body))
-	// Take the scope of a JSON object, or of a form otherwise
-	switch {
-	case json.Unmarshal(a.Body, &m) == nil:
-		text, ok = m[scopeField].(string)
-	case err == nil && form.Has(scopeField):
-		text, ok = form.Get(scopeField), true
-	}
-	// Hand back no scopes where the answer names none
-	if !ok {
-		return nil, false
-	}
-	return strings.FieldsFunc(text, func(r rune) bool { return r == ' ' || r == ',' }), true
+	r, named := rights.FromAnswer(a.Body)
+	return r.Rights, named
 }

@@ -273,6 +273,14 @@ const (
 	RandomToken = "f47ac10b-Q2xZr8LmVt3NpKw7YdHs5JcBf"
 	// LongSegmentToken is a token whose first segment runs longer than a kind's name.
 	LongSegmentToken = "abcdefghijkl-0123456789abcdef0123456789abcdef"
+	// Right and OtherRight are two rights a token holds, as its forge names them.
+	Right      = "read"
+	OtherRight = "write"
+	// Permission is a permission an app's token holds at a level, Right or OtherRight.
+	Permission = "contents"
+	// RightsRead is the request whose answer names a token's rights in the header RightsHeader.
+	RightsRead   = "https://example.com/user"
+	RightsHeader = "X-Example-Rights"
 	// SignIn is a sign-in whose tokens the proxy keeps on the host.
 	SignIn = "EXAMPLE_SIGNIN"
 	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
@@ -786,6 +794,11 @@ func Env() map[string]string {
 		"VERIFIED_SIGN_IN":           VerifiedSignIn,
 		"TOKEN_ENDPOINT":             TokenEndpoint,
 		"REVOKE_ENDPOINT":            RevokeEndpoint,
+		"RIGHT":                      Right,
+		"OTHER_RIGHT":                OtherRight,
+		"PERMISSION":                 Permission,
+		"RIGHTS_READ":                RightsRead,
+		"RIGHTS_HEADER":              RightsHeader,
 		"ENDPOINT_PATH":              EndpointPath,
 		"KEY_ENDPOINT":               KeyEndpoint,
 		"KEY_PATH":                   KeyPath,

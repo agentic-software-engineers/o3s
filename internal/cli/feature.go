@@ -68,6 +68,13 @@ func newFeatureAdd() *cobra.Command {
 						return fmt.Errorf("%s signs in with %s: %s", pkg, o.Name, err.Error())
 					}
 				}
+				// Keep how the host reads the rights of every token the feature declares, with what its tools need
+				for _, r := range s.Rights {
+					// Name the declaration that breaks a rule, the files left as they were
+					if err := c.NeedRights(pkg, r); err != nil {
+						return fmt.Errorf("%s declares the rights of %s: %s", pkg, r.Name, err.Error())
+					}
+				}
 				hosts = hosts || len(s.Hosts) > 0 || len(s.OAuth) > 0
 				dc.SetFeature(pkg, s.Ref.String(), s.Options)
 				// Set every variable the feature brings

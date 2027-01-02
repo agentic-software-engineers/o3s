@@ -10,6 +10,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/host"
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
@@ -101,6 +102,9 @@ func (p Place) Blocked() string { return filepath.Join(p.State, blocked.File) }
 
 // Scopes is the record of the scopes the forge named for each of the home's secrets, in the home's state folder.
 func (p Place) Scopes() string { return filepath.Join(p.State, tokenscopes.File) }
+
+// Rights is the record of what each of the home's tokens may do as the host read it, in the home's state folder.
+func (p Place) Rights() string { return filepath.Join(p.State, rights.File) }
 
 // Crash is where the process's own output lands, which holds what it says before its log opens.
 func (p Place) Crash() string { return filepath.Join(p.State, "host.out") }

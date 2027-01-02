@@ -21,9 +21,9 @@ func TestASignInsRowNamesWhatItsGrantMayDo(t *testing.T) {
 	}{
 		"scoped":        {access.SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo", "gist"}, ScopesNamed: true}, []string{"signed in", "repo, gist"}},
 		"named none":    {access.SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true, ScopesNamed: true}, []string{"signed in", none}},
-		"unnamed":       {access.SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true}, []string{"signed in", unknown}},
+		"unnamed":       {access.SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true}, []string{"signed in", string(status.Unknown)}},
 		"not signed in": {access.SignIn{Name: fixture.SignIn, StandIns: true}, []string{"not signed in", none}},
-		"passing":       {access.SignIn{Name: fixture.VerifiedSignIn, Passthrough: true}, []string{"passthrough", unknown}},
+		"passing":       {access.SignIn{Name: fixture.VerifiedSignIn, Passthrough: true}, []string{"passthrough", string(status.Unknown)}},
 		"off":           {access.SignIn{Name: fixture.VerifiedSignIn}, []string{"off", none}},
 	}
 	// Check every sign-in
@@ -41,22 +41,23 @@ func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
 	unnamed := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret}, fixture.Now))
 
 	// Require the host with the scopes and their age, and the wait for the first use
-	if want := [][]string{{fixture.Host, "repo, user", "1h ago", none}, {none, untilFirstUse, "not yet", unknown}}; !cmp.Equal(want, [][]string{named, unnamed}) {
+	if want := [][]string{{fixture.Host, "repo, user", "1h ago", noNeed}, {none, untilFirstUse, "not yet", string(status.Unknown)}}; !cmp.Equal(want, [][]string{named, unnamed}) {
 		t.Errorf("rows = %v, %v, want %v", named, unnamed, want)
 	}
 }
 
-// A secret's row marks the rights it holds beyond what the features declare, and names the rights of a fine-grained
-// token unknown with the page that lists them.
+// A secret's row marks the rights it holds beyond what the features declare, none where the declared need covers them
+// all, and names the rights of a fine-grained token unknown with the page that lists them.
 func TestASecretsRowMarksRightsBeyondTheFeatures(t *testing.T) {
-	beyond := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
+	beyond := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Declared: true, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
+	within := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo"}, Declared: true, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
 	fine := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now))
 	unlinked := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained}, fixture.Now))
 
-	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", unknown}, {none, unknown, "not yet", unknown}}
+	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org " + string(status.More)}, {fixture.Host, "repo", "1h ago", none}, {none, "see " + fixture.TokenSettings + " " + string(status.Unknown), "not yet", string(status.Unknown)}, {none, string(status.Unknown), "not yet", string(status.Unknown)}}
 	// Require the rights beyond the features, and the fine-grained token's rights unknown with its page where it has one
-	if !cmp.Equal(want, [][]string{beyond, fine, unlinked}) {
-		t.Errorf("rows = %v, want %v", [][]string{beyond, fine, unlinked}, want)
+	if got := [][]string{beyond, within, fine, unlinked}; !cmp.Equal(want, got) {
+		t.Errorf("rows = %v, want %v", got, want)
 	}
 }
 
@@ -85,6 +86,23 @@ func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
 	if got := [][]string{forward, tracked, widen, limited}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
+	}
+}
+
+// The cells of rights beyond the need and of rights out of the host's reach carry a state, which the screen marks, and a
+// cell the features' need covers carries none.
+func TestRightsCellsCarryTheirState(t *testing.T) {
+	beyond := SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Declared: true, Since: fixture.Now}, fixture.Now)
+	within := SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo"}, Declared: true, Since: fixture.Now}, fixture.Now)
+	fine := SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now)
+	unnamed := SignInAccessRow(access.SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true})
+
+	got := []status.Word{beyond[3].State, within[3].State, fine[1].State, fine[3].State, unnamed[1].State}
+
+	want := []status.Word{status.More, "", status.Unknown, status.Unknown, status.Unknown}
+	// Require the state of each rights cell
+	if !cmp.Equal(want, got) {
+		t.Errorf("states = %q, want %q", got, want)
 	}
 }
 

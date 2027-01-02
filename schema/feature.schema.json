@@ -116,6 +116,25 @@
         }
       }
     },
+    "rights": {
+      "description": "The rights the feature's tools need of each token it uses, and how the host reads what the token holds. A token that holds more is marked in the overview.",
+      "type": "array",
+      "items": {
+        "description": "A token's rights, a secret or a sign-in by its name.",
+        "type": "object",
+        "$ref": "o3s.schema.json#/$defs/rightsFields",
+        "unevaluatedProperties": false,
+        "properties": {
+          "need": {
+            "description": "The rights the feature's tools need, each as the token's forge names it, an app's permission as name:level.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 },
+            "examples": [["repo", "read:org"]]
+          }
+        }
+      }
+    },
     "run": {
       "description": "The hosts the feature needs while the cage runs.",
       "type": "array",

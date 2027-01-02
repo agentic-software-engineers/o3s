@@ -42,6 +42,12 @@ func filled(t *testing.T, v reflect.Value, name string) {
 	case kind == reflect.Slice:
 		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
 		filled(t, v.Index(0), name)
+	case kind == reflect.Map:
+		v.Set(reflect.MakeMapWithSize(v.Type(), 1))
+		key, elem := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
+		filled(t, key, name)
+		filled(t, elem, name)
+		v.SetMapIndex(key, elem)
 	case kind == reflect.Bool:
 		v.SetBool(true)
 	case kind == reflect.Int:
