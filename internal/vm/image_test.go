@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -345,6 +346,10 @@ func TestASlowImageGetsItsTries(t *testing.T) {
 		// Require the earlier disk booted again after every try
 		if !errors.Is(err, ErrRolledBack) || !errors.Is(err, errSlow) || disk != fixture.Message || image != fixture.ImageSum || exists(r.fallback) {
 			t.Fatalf("try %d: bootRoot() = %v, boots %q of %s, fallback %t, want ErrRolledBack and %q of %s", try, err, disk, image, exists(r.fallback), fixture.Message, fixture.ImageSum)
+		}
+		// Require the failure to name what becomes of the image
+		if last := try == mostTries; strings.Contains(err.Error(), "takes this image no more") != last || strings.Contains(err.Error(), "tries the new image again") == last {
+			t.Errorf("try %d: bootRoot() = %v, want another try named up to try %d and none from then on", try, err, mostTries)
 		}
 		// Require the image to wait until its last try, and to stay out after it
 		if last := try == mostTries; exists(r.staged) == last || (m.Staged.Sum == fixture.NewerImageSum) == last || (m.Rejected.Sum == fixture.NewerImageSum) != last {
