@@ -5,17 +5,19 @@
 #
 # DESCRIPTION
 #        Runs once as root in the chroot build.sh mounts the image in, from the payload it
-#        carries in beside this script, with no service started. Lays the image's own files
-#        over the system, creates the VM's user the way cloud-init creates it at a first boot,
-#        installs the pinned container engine and Sysbox, the clock daemon and the vsock
-#        tool, leaves snapd out, keeps the stack's images as one archive for a home's first
-#        boot, installs o3s for the VM's user from the release files, enables the image's
-#        units and masks the waits for a network. Then moves the engine's, the runtime's
-#        and the home's data onto the data disk a home's VM attaches, with the stores of
-#        this build emptied.
+#        carries in beside this script, with no service started. Brings the cloud image's
+#        packages up to the pinned snapshot of Ubuntu's archive, which every install of the build
+#        reads and the VM's own updates leave for the live one. Lays the image's own files over
+#        the system, makes every kernel's initrd for any machine, creates the VM's user the way
+#        cloud-init creates it at a first boot, installs the pinned container engine and Sysbox,
+#        held at their pins, the clock daemon and the vsock tool, leaves snapd out, keeps the
+#        stack's images as one archive for a home's first boot, installs o3s for the VM's user
+#        from the release files, enables the image's units and masks the waits for a network.
+#        Then moves the engine's, the runtime's and the home's data onto the data disk a home's
+#        VM attaches, with the stores of this build emptied.
 #
 # SEE ALSO
-#        build.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
+#        build.sh, drivers.sh, fetch.sh, seal.sh, rootfs, internal/vm/versions.env
 
 set -eu
 
@@ -27,10 +29,21 @@ export DEBIAN_FRONTEND=noninteractive
 # The one download function, which retries a transient failure
 . "${payload}/fetch.sh"
 
+# Read Ubuntu's archive as the pinned snapshot for every install of this build, once a read of the live archive names
+# the snapshot service its index points at, and bring the cloud image's packages up to it
+apt-get update -q
+printf 'APT::Snapshot "%s";\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/apt.conf.d/50o3s-snapshot
+apt-get update -q
+apt-get full-upgrade -y -q
+
 # Lay the image's own files over the system, owned by root
 cp -R "${payload}/rootfs/." /
 # Boot with the kernel's command line the image's files add to
 update-grub
+# Make every kernel's initrd again under the image's dracut config, for any machine rather than the build's, and check
+# that each kernel reaches its disk on every hypervisor
+dracut --regenerate-all --force
+sh "${payload}/drivers.sh"
 
 # Create the VM's user from the image's cloud-init config, as its module does at a first boot, so the user's files
 # install into the user's home
@@ -54,6 +67,9 @@ deb="sysbox-ce_${SYSBOX_VERSION}.linux_$(dpkg --print-architecture).deb"
 	printf '%s  %s\n' "${SYSBOX_AMD64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_amd64.deb" \
 		"${SYSBOX_ARM64_SHA256}" "sysbox-ce_${SYSBOX_VERSION}.linux_arm64.deb" | sha256sum -c --ignore-missing)
 apt-get install -y -q "/tmp/${deb}"
+# Hold the container engine and Sysbox at the image's pins, which unattended-upgrades and apt's upgrades pass over, so
+# the stack moves with a new image alone and never under a running cage
+apt-mark hold containerd.io docker-ce docker-ce-cli sysbox-ce
 
 # Install the clock daemon, the tool that tells the host the system is up, and the one that loads the capture's rules
 apt-get install -y -q chrony nftables socat
@@ -75,6 +91,9 @@ sudo -u ubuntu -H env O3S_RELEASE_URL="file://${payload}/release" sh "${payload}
 # Let the boot reach its targets at once in a VM whose links never reach a network
 systemctl mask systemd-networkd-wait-online.service NetworkManager-wait-online.service
 systemctl enable fstrim.timer o3s-capture.service o3s-clock.service o3s-forward.service o3s-images.service o3s-job-forward.service o3s-ready.service sshd-vsock.socket systemd-networkd.service
+
+# Hand the VM's own updates back to the live archive
+rm /etc/apt/apt.conf.d/50o3s-snapshot
 
 # Empty the stores of this build, whose folders the data disk takes over
 rm -rf /var/lib/containerd /var/lib/docker /var/lib/sysbox

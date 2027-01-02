@@ -1,0 +1,65 @@
+name: Archive snapshot
+on:
+  # move the VM image's archive snapshot to the night's start once a day, in a pull request whose checks build and boot
+  # the image before it merges
+  schedule:
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# keep one move under way at a time, so two runs never push the same branch
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      BRANCH: bot/ubuntu-snapshot
+      PINS: internal/vm/versions.env
+    steps:
+      # act as the release app, so its pull request starts the image's build and boots
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # check out main, whose pins the move starts from
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pin the snapshot of the night's start, and push it with a pull request of its own, one open at a time, which a
+      # later night moves on until it merges
+      - env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          snapshot="$(date -u +%Y%m%dT000000Z)"
+          sed -i "s/^UBUNTU_SNAPSHOT=.*/UBUNTU_SNAPSHOT=${snapshot}/" "${PINS}"
+          # leave a pin that already names the night
+          if git diff --quiet -- "${PINS}"; then
+            echo "The pin names ${snapshot} already"
+            exit 0
+          fi
+          day="$(date -u +%Y-%m-%d)"
+          title="chore(vm): move the archive snapshot to ${day}"
+          id="$(gh api "users/${APP}%5Bbot%5D" --jq .id)"
+          git -c user.name="${APP}[bot]" -c user.email="${id}+${APP}[bot]@users.noreply.github.com" \
+            commit -q -m "${title}" -- "${PINS}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+          # find the open pull request of the branch
+          number="$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number // empty')"
+          body="Moves the VM image's Ubuntu archive snapshot to ${snapshot}, so the image builds with the archive's fixes of that night."
+          # open the one pull request, or carry the night over into the open one
+          if [ -z "${number}" ]; then
+            gh pr create --head "${BRANCH}" --base main --title "${title}" --body "${body}" --label bot:dependencies
+          else
+            gh pr edit "${number}" --title "${title}" --body "${body}"
+          fi

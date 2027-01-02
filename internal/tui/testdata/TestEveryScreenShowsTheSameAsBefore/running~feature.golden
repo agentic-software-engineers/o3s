@@ -1,16 +1,14 @@
 
 ~/o3s
-home / feature
+home / Tools / discover
 
 What do you want to change?   Installed    Discover    Stores
-Installed in this order on every rebuild. Pick one up with m to reorder it.
+Every feature the stores offer. Mark the ones the cage installs.
 
-  FEATURE   TAG   STORE                           HOSTS
-❯ tool      1     registry.example.com/features   example.org
-  other     1     registry.example.com/features   none
-
-
-
+      FEATURE   STORE                  STATE
+❯ [x] other     registry.example.com   ✓ installed
+        Another tool
+  [x] tool      registry.example.com   ✓ installed
 
 
 
@@ -21,4 +19,6 @@ Installed in this order on every rebuild. Pick one up with m to reorder it.
 
 
 
-↑/↓ move · ←/→ switch · m reorder · enter select · esc back
+
+
+↑/↓ move · ←/→ switch · space toggle · enter select · esc back

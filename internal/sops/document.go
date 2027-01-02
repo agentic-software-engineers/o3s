@@ -49,9 +49,9 @@ func Plain(name, key, value string) ([]byte, error) {
 }
 
 // Put stores a value under a top-level key and encrypts the whole document afresh to the recipient alone. An existing
-// document opens with the key file first, and its values go into the new document beside the value, so every write
-// takes a new data key and o3s's own settings, whoever made the file before.
-func Put(ctx context.Context, t Tool, name string, doc []byte, keyFile, recipient, key, value string) ([]byte, error) {
+// document opens with the key first, given by its private half, and its values go into the new document beside the
+// value, so every write takes a new data key and o3s's own settings, whoever made the file before.
+func Put(ctx context.Context, t Tool, name string, doc []byte, identity, recipient, key, value string) ([]byte, error) {
 	format, err := holding(name, value)
 	// Hand back a value the format fails to hold
 	if err != nil {
@@ -60,7 +60,7 @@ func Put(ctx context.Context, t Tool, name string, doc []byte, keyFile, recipien
 	var entries []entry
 	// Open an existing document to take its values over
 	if doc != nil {
-		plain, err := t.Decrypt(ctx, name, doc, keyFile)
+		plain, err := t.Decrypt(ctx, name, doc, identity)
 		// Hand back a document the key fails to open
 		if err != nil {
 			return nil, err

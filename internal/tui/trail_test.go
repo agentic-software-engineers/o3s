@@ -25,7 +25,7 @@ func TestTheStartScreenNamesHomeInTheTrail(t *testing.T) {
 func TestAStepAddsItsAnswerAfterHome(t *testing.T) {
 	m, _ := onHome(t, menu.Home{Dir: fixture.HomeDir, Exists: true}, usualWidth, usualHeight)
 
-	m = chosen(t, m, "credential")
+	m = inGroup(t, m, "credential")
 
 	// Require the answer after home
 	if got := screen(m)[len(wordmark)-1]; got != "home / credential" {

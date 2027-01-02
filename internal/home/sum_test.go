@@ -64,6 +64,7 @@ func TestStampMovesWithEveryFileThatShapesTheCage(t *testing.T) {
 		{"apparmor.conf", true},
 		{"cage/check-egress.sh", true},
 		{"cage/check-stack.sh", true},
+		{"cage/environment.sh", true},
 		{"cage/helpers.sh", true},
 		{"cage/markers.sh", true},
 		{"cage/redirect.sh", true},

@@ -6,11 +6,10 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
-// The parts of an update beside the features: o3s's own binary and the home's image, and the word the image retires.
+// The parts of an update beside the features: o3s's own binary and the home's image.
 const (
 	CLI   = "cli"
 	Image = "image"
-	Stack = "stack"
 )
 
 // updateDialog shows every part with a newer version, all of them marked, then the review of the marked ones.

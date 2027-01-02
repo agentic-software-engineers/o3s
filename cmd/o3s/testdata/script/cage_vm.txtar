@@ -14,7 +14,7 @@ stdout '^Stopped the VM o3s$'
 mkdir $WORK/elsewhere
 cd $WORK/elsewhere
 exec o3s cage start
-stdout '^Starting the VM o3s$'
+stdout '^Starting the VM o3s with [0-9]+ processors and [0-9]+(MiB|GiB)$'
 stdout '^The cage runs in the VM o3s$'
 grep '^start o3s$' $WORK/vm.log
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s home receive o3s$' $WORK/vm.log
@@ -30,11 +30,14 @@ stdout '^inside$'
 exec o3s cage shell
 grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage shell$' $WORK/vm.log
 
-# cage ide opens the cage through the SSH entry o3s writes for the VM, with the VM's own key, which the user's config
-# includes
+# cage ide opens the cage over the SSH entry o3s writes for the cage, paired through the o3s the VM runs, beside the
+# entry for the VM with the VM's own key, which the user's config includes
 exec o3s cage ide
 stdout '^Opening the home o3s in the cage$'
-grep '^--file-uri vscode-remote://dev-container\+[0-9a-f]+@ssh-remote\+o3s/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^--file-uri vscode-remote://ssh-remote\+o3s\.cage/home/ubuntu/o3s/o3s\.code-workspace$' $WORK/code.log
+grep '^exec o3s /home/ubuntu/\.local/bin/o3s --home o3s cage ssh-pair$' $WORK/vm.log
+grep '^ssh-ed25519 ' $WORK/vm-paired
+grep '^  ProxyCommand ".+" --home o3s cage ssh-proxy$' $WORK/.local/state/o3s/ssh/o3s.cage.config
 grep '^Host o3s$' $WORK/.local/state/o3s/ssh/o3s.config
 grep '^  ProxyCommand ".+" ssh-proxy o3s$' $WORK/.local/state/o3s/ssh/o3s.config
 grep '^  IdentityFile ".+/\.local/share/o3s/vm/o3s/ssh/key"$' $WORK/.local/state/o3s/ssh/o3s.config
@@ -112,6 +115,13 @@ stderr 'the VM o3s is stopped, start it with o3s cage start'
 stderr 'the VM o3s is stopped, start it with o3s cage start'
 exists $WORK/stopped-logs/machine/serial.log
 
+# A size the home sets for its VM takes effect at the VM's next start, its disks kept
+cp $WORK/sized.json $FILES/o3s.json
+exec o3s cage start
+stdout '^Starting the VM o3s with 2 processors and 2GiB$'
+grep '(?s)create o3s 2 2147483648 34359738368\nstart o3s\n' $WORK/vm.log
+! grep '^delete o3s$' $WORK/vm.log
+
 # A VM o3s init has yet to finish points at init
 rm $WORK/.local/state/o3s/homes/o3s/vm-ready
 ! exec o3s cage start
@@ -145,4 +155,6 @@ stderr 'no o3s home yet, make one with o3s init'
 [Service]
 ExecStart=o3s --home o3s host serve
 -- run-units --
+-- sized.json --
+{"stores": [], "hosts": [], "vm": {"cpus": 2, "memory": "2GiB"}}
 -- vm-cage-up --

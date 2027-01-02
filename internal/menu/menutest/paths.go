@@ -51,7 +51,7 @@ func policy() string {
 	return string(data)
 }
 
-// Walk follows the menu on a home from the main menu until it covers every answer of every question at least once,
+// Walk follows the menu on a home from the home view until it covers every answer of every question at least once,
 // full edge coverage. An answer counts once per dialog it is given in, so a path takes an answer already covered
 // just where it has to go on.
 func Walk(h menu.Home) ([]Path, error) {
