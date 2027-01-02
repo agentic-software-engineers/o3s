@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.5](https://github.com/agentic-software-engineers/o3s/compare/v0.9.4...v0.9.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** ask before firewall add closes a port ([#1333](https://github.com/agentic-software-engineers/o3s/issues/1333)) ([@hansehart](https://github.com/hansehart)) ([3ced948](https://github.com/agentic-software-engineers/o3s/commit/3ced948d6d9793a0068ae6fe7eb7df070b639632))
+* **deps:** update digests ([#1365](https://github.com/agentic-software-engineers/o3s/issues/1365)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([0e64db3](https://github.com/agentic-software-engineers/o3s/commit/0e64db3a9f83b305819c35cbf6c0a92efc886d53))
+
 ## [0.9.4](https://github.com/agentic-software-engineers/o3s/compare/v0.9.3...v0.9.4) (2027-01-02)
 
 
