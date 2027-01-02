@@ -403,6 +403,30 @@ func TestAMachineHomesAccessShowsWhereItIsHeld(t *testing.T) {
 	}
 }
 
+// Every row of the home tab that opens a place opens one the view holds: a tab it shows, and a row that tab holds
+// where the place names one, on a home with its access, on one whose read failed and on one a machine home runs.
+func TestTheHomeTabOpensOnlyPlacesTheViewHolds(t *testing.T) {
+	onMachine := aHomeWithAccess()
+	onMachine.OnMachine, onMachine.Access = true, access.Access{}
+	unread := aHomeWithAccess()
+	unread.AccessErr = errors.New(fixture.Message)
+	for name, h := range map[string]Home{"access": aHomeWithAccess(), "machine home": onMachine, "unread": unread} {
+		q, _ := Next(h, nil)
+		// Check every row of the home tab that opens a place
+		for _, o := range q.Tabs[0].Options {
+			// Leave a row that answers aside
+			if o.Opens.Tab == "" {
+				continue
+			}
+			i := slices.IndexFunc(q.Tabs, func(x Tab) bool { return x.Name == o.Opens.Tab })
+			// Report a place the view lacks
+			if i < 0 || o.Opens.Row != "" && !slices.ContainsFunc(q.Tabs[i].Options, func(x Option) bool { return x.Value == o.Opens.Row }) {
+				t.Errorf("%s: %s opens %+v, which the view lacks", name, o.Shown(), o.Opens)
+			}
+		}
+	}
+}
+
 // sections reads a home's home tab: the names of its groups in order, and the rows of each by its group, the tab's
 // own rows by their values.
 func sections(h Home) ([]string, map[string][]string) {
