@@ -76,18 +76,18 @@ func TestFromHeaderReadsTheRightsTheHeaderNames(t *testing.T) {
 }
 
 // A token holds more than its features declare where it holds a right none of them needs, or a permission at a higher
-// level than the one they need, and nothing more where they declare none.
+// level than the one they need, every right it holds where they need none.
 func TestBeyondNamesTheRightsAFeatureLeavesOut(t *testing.T) {
 	write, read := fixture.Permission+":"+fixture.OtherRight, fixture.Permission+":"+fixture.Right
 	for name, c := range map[string]struct {
 		held, need, want []string
 	}{
-		"within":        {held: []string{fixture.Right}, need: []string{fixture.Right, fixture.OtherRight}},
-		"beyond":        {held: []string{fixture.Right, fixture.OtherRight}, need: []string{fixture.Right}, want: []string{fixture.OtherRight}},
-		"higher level":  {held: []string{write}, need: []string{read}, want: []string{write}},
-		"lower level":   {held: []string{read}, need: []string{write}},
-		"none declared": {held: []string{fixture.Right}},
-		"nothing held":  {need: []string{fixture.Right}},
+		"within":       {held: []string{fixture.Right}, need: []string{fixture.Right, fixture.OtherRight}},
+		"beyond":       {held: []string{fixture.Right, fixture.OtherRight}, need: []string{fixture.Right}, want: []string{fixture.OtherRight}},
+		"higher level": {held: []string{write}, need: []string{read}, want: []string{write}},
+		"lower level":  {held: []string{read}, need: []string{write}},
+		"empty need":   {held: []string{fixture.Right, write}, want: []string{fixture.Right, write}},
+		"nothing held": {need: []string{fixture.Right}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			// Require exactly the rights beyond the declared ones
