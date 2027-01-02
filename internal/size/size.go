@@ -80,7 +80,8 @@ type Limits struct {
 
 // VMCPUs is how many processors a home's VM gets on a host: half the host's processors up to four, and one at the
 // least, so the host keeps the rest for its own work, as Podman sizes its machine in podman-container-tools/container-libs
-// 8f33576 common/pkg/config/default.go L273-276.
+// 8f33576 common/pkg/config/default.go L273-276. The limit of four departs from Podman, so one home leaves a large host
+// to the other homes and work on it, and follows lima-vm/lima v2.3.2 pkg/limayaml/defaults.go L115-121.
 func VMCPUs(host int) int { return max(1, min(mostVMCPUs, host/2)) }
 
 // VMMemory is how much memory a home's VM gets on a host: half the host's memory up to four gibibytes.
