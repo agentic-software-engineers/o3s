@@ -35,6 +35,18 @@ stdout '^example.com$'
 stdout '^  ~ ports 443 -> 22,443$'
 stdout '^Allowed example.com:22,443$'
 
+# A port list that leaves out a port the host allows closes it, so it needs a yes, and --yes without a terminal
+! exec o3s firewall add example.com --port 443
+stdout '^example\.com allows ports 22,443\.$'
+stdout '^With --port 443 it closes port 22\.$'
+stderr 'pass --yes to close ports without a terminal'
+exec o3s firewall add example.com --port 22 --port 443
+! stdout '~'
+exec o3s firewall add example.com --port 443 --yes
+stdout '^  ~ ports 22,443 -> 443$'
+exec o3s firewall add example.com --port 22 --port 443
+stdout '^  ~ ports 443 -> 22,443$'
+
 # A secret goes where the inject sites name, or into the header
 exec o3s firewall add api.example.com --secret EXAMPLE_TOKEN --inject header --inject body
 stdout '^Allowed api.example.com:443, with EXAMPLE_TOKEN in the header and body$'

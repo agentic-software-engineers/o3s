@@ -76,6 +76,45 @@ func TestAllowUpdatesTheFieldsGivenAndKeepsTheRest(t *testing.T) {
 	}
 }
 
+// A port list closes each port the host allows that it leaves out, and closes none where it keeps them all or names
+// no port.
+func TestClosesNamesThePortsAListLeavesOut(t *testing.T) {
+	h := config.Host{Name: fixture.Host, Ports: []int{fixture.OtherPort, fixture.Port}}
+
+	for _, c := range []struct {
+		name  string
+		ports []int
+		want  []int
+	}{
+		{name: "a port left out", ports: []int{fixture.Port}, want: []int{fixture.OtherPort}},
+		{name: "every port kept", ports: []int{fixture.Port, fixture.ServerPort, fixture.OtherPort}},
+		{name: "no port named"},
+	} {
+		// Require the ports the list closes, each case on its own
+		t.Run(c.name, func(t *testing.T) {
+			// Require each port the list leaves out, and none beside
+			if diff := cmp.Diff(c.want, h.Closes(c.ports)); diff != "" {
+				t.Errorf("Closes(%v) (-want +got):\n%s", c.ports, diff)
+			}
+		})
+	}
+}
+
+// The ports that open a host further are the ones it allows with the new ones beside, each once and in order, and the
+// new ones alone for a host the allowlist lacks.
+func TestPortsWithKeepsThePortsAHostAllows(t *testing.T) {
+	c := aConfigThatAllows(config.Host{Name: fixture.Host, Ports: []int{fixture.Port}})
+
+	// Require the host's port beside the new one
+	if diff := cmp.Diff([]int{fixture.OtherPort, fixture.Port}, c.PortsWith(fixture.Host, fixture.OtherPort, fixture.Port)); diff != "" {
+		t.Errorf("PortsWith(%s) (-want +got):\n%s", fixture.Host, diff)
+	}
+	// Require the new port alone for a host the allowlist lacks
+	if diff := cmp.Diff([]int{fixture.OtherPort}, c.PortsWith(fixture.OtherHost, fixture.OtherPort)); diff != "" {
+		t.Errorf("PortsWith(%s) (-want +got):\n%s", fixture.OtherHost, diff)
+	}
+}
+
 // Updating a host a feature brought makes it the user's as well, so removing the feature keeps it.
 func TestAllowAddsTheUserToAFeaturesHost(t *testing.T) {
 	feature := fixture.Store + "/" + fixture.Feature

@@ -288,7 +288,7 @@ type event struct {
 
 // events are every command the orders run.
 var events = []event{
-	{name: "allow a host", args: []string{"firewall", "add", forge, "--port", "22"}, holds: func(u *user) string {
+	{name: "allow a host", args: []string{"firewall", "add", forge, "--port", "22", "--port", "443"}, holds: func(u *user) string {
 		return unless(u.lists(forge, "firewall"), "o3s firewall lists no "+forge)
 	}},
 	{name: "close a host", args: []string{"firewall", "rm", forge, "--yes"}, holds: func(u *user) string {

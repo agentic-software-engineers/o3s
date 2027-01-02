@@ -97,18 +97,43 @@ func newFirewallAdd() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
-			narrowed := false
-			// Name everyone each host reaches that would close sooner than it does now
+			sooner, ports := false, false
+			// Name everyone each host reaches that would close sooner than it does now, and each port a host closes
 			for _, name := range args {
+				h, ok := c.Find(name)
+				one := ch
+				one.Name = name
+				// Turn away a change the allowlist turns away before asking about it, on settings the command reads again
+				if _, err := c.Allow(one); err != nil {
+					return err
+				}
+				// Leave a host the allowlist lacks to join
+				if !ok {
+					continue
+				}
 				// Name the consequences for a host the change closes sooner
-				if h, ok := c.Find(name); ok && narrows(h.Expires, ch.Expires) {
+				if narrows(h.Expires, ch.Expires) {
 					consequences(out, h, forValue, ch.Expires, now)
-					narrowed = true
+					sooner = true
+				}
+				// Name the ports a host closes that the change leaves out
+				if closed := h.Closes(ch.Ports); len(closed) > 0 {
+					fmt.Fprintf(out, "%s allows %s.\n", h.Name, portsWord(h.Ports))
+					fmt.Fprintf(out, "With --port %s it closes %s.\n", config.JoinPorts(slices.Compact(slices.Sorted(slices.Values(ch.Ports)))), portsWord(closed))
+					ports = true
 				}
 			}
-			// Ask before any host closes sooner than it would
-			if narrowed {
-				ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, "close sooner")
+			// Ask before any host closes sooner than it would, or closes a port
+			if sooner || ports {
+				action := "close sooner"
+				// Name the ports the answer closes, beside the sooner end where both come
+				switch {
+				case sooner && ports:
+					action = "close sooner and close ports"
+				case ports:
+					action = "close ports"
+				}
+				ok, err := confirm(cmd.InOrStdin(), out, isTerminal(cmd.InOrStdin()), yes, action)
 				// Hand back an answer that fails to arrive
 				if err != nil {
 					return err
@@ -165,8 +190,8 @@ func newFirewallAdd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&build, "build", false, "allow the hosts for the builds that make the cage's image, in place of the cage")
 	cmd.Flags().StringVar(&forValue, "for", "", "keep the hosts open this long, as seconds or a duration like 20m or 1h, or good to open them for good (default for good); with --secret, how long the secret stays bound, good ending it with the host")
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "close a host sooner without asking")
-	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port to allow, 1-65535, repeatable (default 443)")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "close a host sooner or close its ports without asking")
+	cmd.Flags().IntSliceVarP(&ch.Ports, "port", "p", nil, "a port the hosts allow, 1-65535, repeatable, the ports given in place of the ones a host has, asking before one closes (default 443)")
 	cmd.Flags().StringVar(&b.Name, "secret", "", "the name of the secret the proxy injects for these hosts, or none to take it off")
 	cmd.Flags().StringSliceVar(&b.Inject, "inject", nil, "where the secret goes: header, header:<name>, query or body, repeatable, or cert alone (default header)")
 	cmd.Flags().StringSliceVar(&b.Methods, "method", nil, "an HTTP method the secret may go with, repeatable, or any to allow every method again (default every method)")
@@ -511,4 +536,14 @@ func writeBlocked(out io.Writer, names []blocked.Name, now time.Time) error {
 		fmt.Fprintln(w, strings.Join(append([]string{n.Name}, menu.Plain(menu.BlockedRow(n, now))...), "\t"))
 	}
 	return w.Flush()
+}
+
+// portsWord names ports after the word for one port or several.
+func portsWord(ports []int) string {
+	word := "port"
+	// Speak of several ports in the plural
+	if len(ports) > 1 {
+		word = "ports"
+	}
+	return word + " " + config.JoinPorts(ports)
 }
