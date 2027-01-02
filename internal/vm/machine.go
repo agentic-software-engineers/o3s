@@ -164,14 +164,14 @@ func awaitReady(caller context.Context, l net.Listener, ended <-chan struct{}, r
 	case <-ready:
 		return nil
 	case <-ended:
-		return notUp{reason()}
+		return notUp{error: reason()}
 	case <-ctx.Done():
 		err := fmt.Errorf("the VM is yet to say it is up: %w", ctx.Err())
 		// Leave a start the caller ended unjudged, and name a guest silent for the whole wait as one that failed to come up
 		if caller.Err() != nil {
 			return err
 		}
-		return notUp{err}
+		return notUp{error: err, slow: true}
 	}
 }
 
@@ -179,6 +179,8 @@ func awaitReady(caller context.Context, l net.Listener, ended <-chan struct{}, r
 // whole wait. A start that fails for any other reason leaves the guest unjudged.
 type notUp struct {
 	error
+	// slow tells a guest still silent at the wait's end, which may yet come up on another try, from a VM that ended.
+	slow bool
 }
 
 // Unwrap hands back the failure the guest gave.

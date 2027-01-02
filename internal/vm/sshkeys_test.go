@@ -149,8 +149,9 @@ func TestAwaitReadyEndsWithTheVM(t *testing.T) {
 
 	err := awaitReady(t.Context(), l, ended, endedTooSoon, time.Minute)
 
-	// Require the VM's reason, marked as a guest that failed to come up
-	if !errors.Is(err, errEnded) || !errors.As(err, new(notUp)) {
+	var failed notUp
+	// Require the VM's reason, marked as a guest that failed to come up rather than a slow one
+	if !errors.Is(err, errEnded) || !errors.As(err, &failed) || failed.slow {
 		t.Errorf("awaitReady() = %v, want %v from a guest that failed to come up", err, errEnded)
 	}
 }
@@ -161,8 +162,9 @@ func TestAwaitReadyEndsWhenTheTimeRunsOut(t *testing.T) {
 
 	err := awaitReady(t.Context(), l, make(chan struct{}), endedTooSoon, time.Millisecond)
 
-	// Require the wait to end in a failure of a guest that failed to come up
-	if !errors.As(err, new(notUp)) {
+	var failed notUp
+	// Require the wait to end in a failure of a guest that was slow to come up
+	if !errors.As(err, &failed) || !failed.slow {
 		t.Errorf("awaitReady() = %v, want the time run out on a guest that failed to come up", err)
 	}
 }

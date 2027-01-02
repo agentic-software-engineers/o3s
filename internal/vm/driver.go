@@ -101,6 +101,8 @@ type Machine struct {
 	Urgent string `json:",omitzero"`
 	// Fallback is the base image of the root disk a trial of a new image keeps to fall back on.
 	Fallback Base `json:",omitzero"`
+	// Tries is how many starts the staged image, or the one on trial, was too slow to come up in.
+	Tries int `json:",omitzero"`
 	// Rejected is the last base image that failed to come up on the VM, which the VM takes no more.
 	Rejected Base `json:",omitzero"`
 }
