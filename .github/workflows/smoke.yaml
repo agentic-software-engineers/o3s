@@ -11,7 +11,11 @@ defaults:
     shell: bash
 jobs:
   path:
-    name: home of 0.9.2 through the cli of 0.9.3 to 0.9.4
+    name: home of 0.9.2 through the cli of 0.9.3 to 0.9.4 (runner ${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -19,6 +23,12 @@ jobs:
     env:
       FILES: /home/runner/.local/state/o3s/homes/o3s/o3s
     steps:
+      # stop here on a runner whose address has used up GitHub's requests without a login, which the update needs
+      - name: Read the requests GitHub leaves this runner
+        run: |
+          left="$(curl -fsS https://api.github.com/rate_limit | jq .resources.core.remaining)"
+          echo "RESULT ${left} requests left"
+          [ "${left}" -ge 10 ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -149,7 +159,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failure-logs-home-update-path
+          name: failure-logs-home-update-path-${{ matrix.runner }}
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
