@@ -14,7 +14,7 @@
 #        key.
 #
 # SEE ALSO
-#        sshd.conf, sshd-keys.sh, sshd-stdio.sh
+#        sshd.conf, sshd-authorize.sh, sshd-keys.sh, sshd-stdio.sh
 set -eu
 
 DIR=/etc/ssh/o3s
