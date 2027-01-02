@@ -40,7 +40,7 @@ func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
 	unnamed := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret}, fixture.Now))
 
 	// Require the host with the scopes and their age, and the wait for the first use
-	if want := [][]string{{fixture.Host, "repo, user", "1h ago", none}, {none, untilFirstUse, "not yet", none}}; !cmp.Equal(want, [][]string{named, unnamed}) {
+	if want := [][]string{{fixture.Host, "repo, user", "1h ago", none}, {none, untilFirstUse, "not yet", unknown}}; !cmp.Equal(want, [][]string{named, unnamed}) {
 		t.Errorf("rows = %v, %v, want %v", named, unnamed, want)
 	}
 }
@@ -50,11 +50,12 @@ func TestASecretsRowNamesWhatTheForgeSaysItMayDo(t *testing.T) {
 func TestASecretsRowMarksRightsBeyondTheFeatures(t *testing.T) {
 	beyond := Plain(SecretAccessRow(access.Secret{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "admin:org"}, More: []string{"admin:org"}, Since: fixture.Now.Add(-time.Hour)}, fixture.Now))
 	fine := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings}, fixture.Now))
+	unlinked := Plain(SecretAccessRow(access.Secret{Name: fixture.OtherSecret, Kind: access.FineGrained}, fixture.Now))
 
-	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", none}}
-	// Require the rights beyond the features, and the fine-grained token's page
-	if !cmp.Equal(want, [][]string{beyond, fine}) {
-		t.Errorf("rows = %v, %v, want %v", beyond, fine, want)
+	want := [][]string{{fixture.Host, "repo, admin:org", "1h ago", "admin:org"}, {none, unknown + ", see " + fixture.TokenSettings, "not yet", unknown}, {none, unknown, "not yet", unknown}}
+	// Require the rights beyond the features, and the fine-grained token's rights unknown with its page where it has one
+	if !cmp.Equal(want, [][]string{beyond, fine, unlinked}) {
+		t.Errorf("rows = %v, want %v", [][]string{beyond, fine, unlinked}, want)
 	}
 }
 
@@ -75,12 +76,14 @@ func TestAKeysRowNamesItsWindows(t *testing.T) {
 // lifts.
 func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	forward := Plain(ForwardRow(access.Forward{What: fixture.HomeDir, Mode: access.ReadOnly, Via: access.Engine}))
+	tracked := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}))
 	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{fixture.Capability}, SecurityOpt: []string{fixture.SecurityOption}, Mounts: []string{fixture.VolumeMount, "type=bind,src=/srv/example,dst=/example", "example"}}))
+	limited := Plain(WideningRow(access.Widening{Feature: fixture.OtherFeature, CapAdd: []string{fixture.Capability}}))
 
-	want := [][]string{{"read-only", "engine"}, {"privileged ! full privileges, cap " + fixture.Capability + ", " + fixture.SecurityOption + ", mount volume at /var/lib/example, mount /srv/example at /example, mount example"}}
-	// Require the mode and the way, and every limit the feature lifts
-	if !cmp.Equal(want, [][]string{forward, widen}) {
-		t.Errorf("rows = %v, %v, want %v", forward, widen, want)
+	want := [][]string{{"read-only", "engine", none}, {"forwarded !", "VS Code", "#160"}, {"full privileges", "cap " + fixture.Capability + ", " + fixture.SecurityOption + ", mount volume at /var/lib/example, mount /srv/example at /example, mount example"}, {"usual", "cap " + fixture.Capability}}
+	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
+	if got := [][]string{forward, tracked, widen, limited}; !cmp.Equal(want, got) {
+		t.Errorf("rows = %v, want %v", got, want)
 	}
 }
 
@@ -90,7 +93,7 @@ func TestAForwardShowsMarked(t *testing.T) {
 	forwarded := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code"}))
 	refused := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Refused, Via: "VS Code"}))
 
-	want := [][]string{{"forwarded !", "VS Code"}, {"refused", "VS Code"}}
+	want := [][]string{{"forwarded !", "VS Code", "none"}, {"refused", "VS Code", "none"}}
 	// Require the mark on the forward alone
 	if !cmp.Equal(want, [][]string{forwarded, refused}) {
 		t.Errorf("rows = %v, %v, want %v", forwarded, refused, want)

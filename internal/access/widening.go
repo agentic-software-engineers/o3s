@@ -10,9 +10,20 @@ import (
 // errNoMetadata marks a cage that carries no list of what it was built with.
 var errNoMetadata = errors.New("the cage's metadata lists nothing it was built with")
 
+// The names of what widens a cage beside its features: the home's own devcontainer.json, and the image the features
+// are installed on.
+const (
+	Home  = "devcontainer.json"
+	Image = "image"
+)
+
 // Widenings reads what each feature a cage was built with widens, in the order they were installed, from the metadata
-// the devcontainer CLI labels the cage with: one entry per feature with the fields of its devcontainer-feature.json.
-// A feature that widens nothing stays out, and so does an entry without an id, which is an image's or the home's own.
+// the devcontainer CLI labels the cage with: one entry per feature with the fields of its devcontainer-feature.json,
+// after the image's entries and before the home's own devcontainer.json, which carry no id. An entry that widens
+// nothing stays out. The CLI writes the entries in this order and leaves out an empty one (devcontainers/cli v0.90.0,
+// src/spec-node/imageMetadata.ts, lines 301-305), so an image's last entry passes for the home's where the home's own
+// devcontainer.json sets nothing the label holds and no feature follows the image. Every devcontainer.json o3s writes
+// sets remoteUser, which the label holds.
 func Widenings(metadata string) ([]Widening, error) {
 	var entries []struct {
 		ID          string   `json:"id"`
@@ -30,13 +41,21 @@ func Widenings(metadata string) ([]Widening, error) {
 		return nil, errNoMetadata
 	}
 	out := []Widening{}
-	// Take every feature that widens the cage
-	for _, e := range entries {
-		// Leave out an entry of no feature, and a feature that widens nothing
-		if e.ID == "" || !e.Privileged && len(e.CapAdd)+len(e.SecurityOpt)+len(e.Mounts) == 0 {
+	// Take every entry that widens the cage
+	for i, e := range entries {
+		// Leave out an entry that widens nothing
+		if !e.Privileged && len(e.CapAdd)+len(e.SecurityOpt)+len(e.Mounts) == 0 {
 			continue
 		}
-		w := Widening{Feature: e.ID, Privileged: e.Privileged, CapAdd: e.CapAdd, SecurityOpt: e.SecurityOpt}
+		name := e.ID
+		// Name an entry without an id, the home's own where it is the last
+		switch {
+		case name == "" && i == len(entries)-1:
+			name = Home
+		case name == "":
+			name = Image
+		}
+		w := Widening{Feature: name, Privileged: e.Privileged, CapAdd: e.CapAdd, SecurityOpt: e.SecurityOpt}
 		// Take each mount in its one form
 		for _, m := range e.Mounts {
 			w.Mounts = append(w.Mounts, string(m))

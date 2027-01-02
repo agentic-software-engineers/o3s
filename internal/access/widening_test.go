@@ -9,11 +9,13 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
-// Every feature the cage was built with names what it widens, each mount in the one form docker's --mount takes, and a
-// feature that widens nothing, and the home's own configuration, which has no feature's id, stay out.
+// Every feature the cage was built with names what it widens, each mount in the one form docker's --mount takes, and and
+// a feature that widens nothing stays out. The home's own devcontainer.json, the last entry, and the image below the
+// features, the entry without an id before it, widen the cage under names of their own.
 func TestWideningsListsWhatEachFeatureWidens(t *testing.T) {
 	first, second, third := fixture.Store+"/"+fixture.Feature+":1", fixture.Store+"/"+fixture.OtherFeature, fixture.Store+"/"+fixture.ThirdFeature
 	metadata := `[
+		{"capAdd": ["` + fixture.Capability + `"]},
 		{"id": "` + first + `", "privileged": true, "mounts": [{"source": "example-data", "target": "/var/lib/example", "type": "volume"}, "` + fixture.VolumeMount + `"]},
 		{"id": "` + second + `", "capAdd": ["` + fixture.Capability + `"], "securityOpt": ["` + fixture.SecurityOption + `"]},
 		{"id": "` + third + `", "privileged": false, "init": true},
@@ -23,10 +25,12 @@ func TestWideningsListsWhatEachFeatureWidens(t *testing.T) {
 	got, err := access.Widenings(metadata)
 
 	want := []access.Widening{
+		{Feature: access.Image, CapAdd: []string{fixture.Capability}},
 		{Feature: first, Privileged: true, Mounts: []string{fixture.VolumeMount, fixture.VolumeMount}},
 		{Feature: second, CapAdd: []string{fixture.Capability}, SecurityOpt: []string{fixture.SecurityOption}},
+		{Feature: access.Home, Privileged: true},
 	}
-	// Require the two features that widen the cage, in the order they were installed
+	// Require everything that widens the cage, in the order it was built
 	if diff := cmp.Diff(want, got); err != nil || diff != "" {
 		t.Errorf("Widenings() = %v (-want +got):\n%s", err, diff)
 	}

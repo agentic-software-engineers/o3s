@@ -20,6 +20,8 @@ const (
 	Expired Word = "expired"
 	// Failed is a run a command ended in failure.
 	Failed Word = "failed"
+	// Privileged is a feature that runs the cage with full privileges.
+	Privileged Word = "full privileges"
 	// Installed is a feature the cage installs.
 	Installed Word = "installed"
 	// Invalid is a line of text that breaks the rule of its field.
@@ -59,4 +61,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Privileged, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
