@@ -163,8 +163,8 @@ func TestSnapshotListsTheScopesTheForgeNamedForEachSecret(t *testing.T) {
 	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, seen, nil).Secrets
 
 	want := []access.Secret{
-		{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo", "user"}, Since: fixture.Now},
-		{Name: fixture.Secret, Host: fixture.OtherHost, Scopes: []string{"read"}, Since: fixture.Now},
+		{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo", "user"}, Since: fixture.Now},
+		{Name: fixture.Secret, Kind: access.Classic, Host: fixture.OtherHost, Scopes: []string{"read"}, Since: fixture.Now},
 		{Name: fixture.OtherSecret},
 	}
 	// Require every secret, the one hosts named scopes for with each host's
@@ -186,7 +186,7 @@ func TestLiveListsTheScopesRightAfterTheirNote(t *testing.T) {
 	got := live.Access(fixture.Now).Secrets
 
 	// Require the scopes just noted
-	if want := []access.Secret{{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"repo"}, Since: fixture.Now}}; !cmp.Equal(want, got) {
+	if want := []access.Secret{{Name: fixture.Secret, Kind: access.Classic, Host: fixture.Host, Scopes: []string{"repo"}, Since: fixture.Now}}; !cmp.Equal(want, got) {
 		t.Errorf("Secrets = %v, want %v", got, want)
 	}
 }
