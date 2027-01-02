@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"os/exec"
 
 	"github.com/spf13/cobra"
 
@@ -104,7 +102,8 @@ func (m machine) stop(cmd *cobra.Command) error {
 	return nil
 }
 
-// remove deletes the machine's VM with its disks, and the SSH entry and the Docker context o3s made for it.
+// remove deletes the machine's VM with its disks, the SSH entries o3s made for it and its cage, and the Docker context
+// releases up to 0.9.3 made for it.
 func (m machine) remove(cmd *cobra.Command) error {
 	// Hand back a VM that stays, in the driver's words
 	if err := m.d.Delete(cmd.Context(), m.name); err != nil {
@@ -114,7 +113,11 @@ func (m machine) remove(cmd *cobra.Command) error {
 	if err := sshconfig.RemoveHost(sshEntry(m.name)); err != nil {
 		return err
 	}
-	// Hand back a Docker context that outlives its VM
+	// Hand back a cage's SSH entry that outlives its VM
+	if err := removeCageSSH(cmd, m.r); err != nil {
+		return err
+	}
+	// Hand back a Docker context that releases up to 0.9.3 made for the VM and that outlives it
 	if err := ide.RemoveDockerContext(cmd.Context(), m.name); err != nil {
 		return err
 	}
@@ -139,12 +142,7 @@ func (m machine) shell(cmd *cobra.Command, args ...string) error {
 
 // run runs a command in the machine's VM with the command's streams, failing with the command's own exit code.
 func (m machine) run(cmd *cobra.Command, args ...string) error {
-	err := m.d.Exec(cmd.Context(), m.name, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args...)
-	// Fail with the exit code of a command that ran and failed
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		return errExit{code: exit.ExitCode()}
-	}
-	return err
+	return exitCode(m.d.Exec(cmd.Context(), m.name, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args...))
 }
 
 // notRunning names a VM that stays down, and what starts it: init for one it has yet to finish, cage start

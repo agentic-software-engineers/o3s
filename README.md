@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <a href="https://agentic-software-engineers.com/terminal/o3s">Try the demo in the browser</a> · <a href="https://agentic-software-engineers.com/docs/o3s">Get started</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/agentic-software-engineers/o3s/actions/workflows/test.yaml"><img src="https://github.com/agentic-software-engineers/o3s/actions/workflows/test.yaml/badge.svg?branch=main&event=push" alt="check"></a>
   <a href="https://github.com/agentic-software-engineers/o3s/releases/latest"><img src="https://img.shields.io/github/v/release/agentic-software-engineers/o3s?logo=github&labelColor=24292e" alt="release"></a>
   <a href="https://github.com/agentic-software-engineers/o3s/blob/main/LICENSE"><img src="https://img.shields.io/github/license/agentic-software-engineers/o3s?logo=github&labelColor=24292e" alt="license"></a>
@@ -76,6 +80,10 @@ o3s update
 o3s init --name dev
 o3s --home dev cage shell
 o3s list
+
+# Keeps the home in a folder a private git repository can hold, and makes it again on another machine
+o3s save my-home
+o3s init --from my-home
 
 # Starts the home at boot on a Linux server, before anyone logs in
 o3s autostart enable

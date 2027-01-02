@@ -38,12 +38,12 @@ on:
         description: the cage's image the release pins, by reference and digest
         type: string
         required: true
-      bridge-digest:
-        description: the digest of the bridge's image the release pins
+      bridge-image:
+        description: the bridge's image the release pins, by reference and digest
         type: string
         required: true
-      nri-digest:
-        description: the digest of the NRI plugin's image the release pins
+      nri-image:
+        description: the NRI plugin's image the release pins, by reference and digest
         type: string
         required: true
       attach:
@@ -78,10 +78,10 @@ jobs:
       packages: write # push the revision to GHCR
     env:
       ARCH: ${{ inputs.arch }}
-      BRIDGE_DIGEST: ${{ inputs.bridge-digest }}
+      BRIDGE_IMAGE: ${{ inputs.bridge-image }}
       CAGE_IMAGE: ${{ inputs.cage-image }}
       GH_TOKEN: ${{ github.token }}
-      NRI_DIGEST: ${{ inputs.nri-digest }}
+      NRI_IMAGE: ${{ inputs.nri-image }}
       REVISION: ${{ inputs.revision }}
       TAG: ${{ inputs.tag }}
     steps:
@@ -154,11 +154,7 @@ jobs:
         env:
           KVM: ${{ inputs.kvm }}
         run: |
-          images=(
-            "ghcr.io/agentic-software-engineers/o3s-bridge:${TAG#v}@${BRIDGE_DIGEST}"
-            "${CAGE_IMAGE}"
-            "ghcr.io/agentic-software-engineers/o3s-nri:${TAG#v}@${NRI_DIGEST}"
-          )
+          images=("${BRIDGE_IMAGE}" "${CAGE_IMAGE}" "${NRI_IMAGE}")
           sudo images/vm/build.sh "${RUNNER_TEMP}/release" "${RUNNER_TEMP}/image" "${images[@]}"
           # Boot the image where the runner offers KVM
           if [ "${KVM}" = true ]; then

@@ -2,32 +2,46 @@ package suites_test
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// Every run of a pull request shares one concurrency group, whichever event or label starts it, so the newest run
-// replaces the others and a pull request opened with labels runs its checks once.
-func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
-	data, err := os.ReadFile(workflow)
+// rerunApart ends a concurrency group with a group of a re-run's own, so a re-run of an older run never stops the newest
+// one, whose checks a pull request's required checks read.
+const rerunApart = "${{ github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}"
+
+// concurrency is a workflow's concurrency group and whether a newer run stops the runs in it.
+type concurrency struct {
+	Group  string `yaml:"group"`
+	Cancel bool   `yaml:"cancel-in-progress"`
+}
+
+// concurrencyOf reads a workflow's concurrency.
+func concurrencyOf(t *testing.T, path string) concurrency {
+	t.Helper()
+	data, err := os.ReadFile(path)
 	// Stop when the workflow stays unread
 	if err != nil {
-		t.Fatalf("Setup: read %s = %v", workflow, err)
+		t.Fatalf("Setup: read %s = %v", path, err)
 	}
 	var doc struct {
-		Concurrency struct {
-			Group  string `yaml:"group"`
-			Cancel bool   `yaml:"cancel-in-progress"`
-		} `yaml:"concurrency"`
+		Concurrency concurrency `yaml:"concurrency"`
 	}
 	// Stop when the workflow holds no YAML
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		t.Fatalf("Setup: decode %s = %v", workflow, err)
+		t.Fatalf("Setup: decode %s = %v", path, err)
 	}
+	return doc.Concurrency
+}
 
-	group := doc.Concurrency.Group
+// Every first run of a pull request shares one concurrency group, whichever event or label starts it, so the newest run
+// replaces the others and a pull request opened with labels runs its checks once.
+func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
+	c := concurrencyOf(t, workflow)
+	group := strings.TrimSuffix(c.Group, rerunApart)
 
 	// Require the group to name the pull request
 	if !strings.Contains(group, "github.event.pull_request.number") {
@@ -41,7 +55,29 @@ func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
 		}
 	}
 	// Require the newest run to replace the others
-	if !doc.Concurrency.Cancel {
+	if !c.Cancel {
 		t.Errorf("%s cancel-in-progress = false, want true", workflow)
+	}
+}
+
+// Every workflow that stops a pull request's older runs keeps a re-run apart, so re-running an older run never stops the
+// newest one and leaves a required check canceled.
+func TestARerunNeverStopsANewerRun(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join(root, ".github", "workflows", "*.yaml"))
+	// Stop when the workflows stay unlisted
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("Setup: list the workflows = %v, %v", paths, err)
+	}
+	// Check every workflow that groups a pull request's runs and stops the older ones
+	for _, path := range paths {
+		c := concurrencyOf(t, path)
+		// Leave a workflow that never stops a pull request's runs
+		if !c.Cancel || !strings.Contains(c.Group, "github.event.pull_request.number") {
+			continue
+		}
+		// Require the re-run's own group
+		if !strings.HasSuffix(c.Group, rerunApart) {
+			t.Errorf("%s group = %q, want it to end in %s", filepath.Base(path), c.Group, rerunApart)
+		}
 	}
 }

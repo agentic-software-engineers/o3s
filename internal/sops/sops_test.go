@@ -166,17 +166,16 @@ func TestBinaryEncryptRunsApartFromTheUser(t *testing.T) {
 	}
 }
 
-// Decrypting passes an empty settings file of its own and the file's name, and the key file as the sole key SOPS
-// reaches.
-func TestBinaryDecryptOpensWithTheKeyFileAlone(t *testing.T) {
+// Decrypting passes an empty settings file of its own and the file's name, and the key as the sole one SOPS reaches.
+func TestBinaryDecryptOpensWithTheKeyAlone(t *testing.T) {
 	b, log := fake(t)
 	userKeys(t)
 
-	_, err := b.Decrypt(t.Context(), fixture.SecretsFile, []byte(fixture.Message), fixture.AgeKeyFile)
+	_, err := b.Decrypt(t.Context(), fixture.SecretsFile, []byte(fixture.Message), fixture.AgeIdentity)
 
 	want := "--config $SCRATCH/settings.yaml decrypt --filename-override example.yaml --output-type json\n" +
-		"dir=$SCRATCH\nsettings=0\nHOME=$SCRATCH\nSOPS_AGE_KEY_FILE=" + fixture.AgeKeyFile + "\nXDG_CONFIG_HOME=$SCRATCH\n"
-	// Require the arguments, the scratch folder and the key file alone
+		"dir=$SCRATCH\nsettings=0\nHOME=$SCRATCH\nSOPS_AGE_KEY=" + fixture.AgeIdentity + "\nXDG_CONFIG_HOME=$SCRATCH\n"
+	// Require the arguments, the scratch folder and the key alone
 	if r := recorded(t, log); err != nil || r != want {
 		t.Errorf("Decrypt() = %v, recorded:\n%s\nwant:\n%s", err, r, want)
 	}
@@ -214,7 +213,7 @@ func plant(t *testing.T, b sops.Binary, plain string, args ...string) []byte {
 	return out
 }
 
-// otherKey writes an age key apart from the home's, as the cage could hold one, and hands back its file and recipient.
+// otherKey makes an age key apart from the home's, as the cage could hold one, and hands back its halves.
 func otherKey(t *testing.T) (string, string) {
 	t.Helper()
 	id, err := age.GenerateHybridIdentity()
@@ -222,15 +221,10 @@ func otherKey(t *testing.T) (string, string) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	file := filepath.Join(t.TempDir(), "keys.txt")
-	// Stop on a key file that stays unwritten
-	if err := os.WriteFile(file, []byte(id.String()+"\n"), 0o600); err != nil {
-		t.Fatalf("Setup: %v", err)
-	}
-	return file, id.Recipient().String()
+	return id.String(), id.Recipient().String()
 }
 
-// homeKey makes the home's age key and hands back its folder, its file and its recipient.
+// homeKey makes the home's age key and hands back its folder and its halves.
 func homeKey(t *testing.T) (string, string, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -239,20 +233,25 @@ func homeKey(t *testing.T) (string, string, string) {
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	return dir, agekey.Path(dir, fixture.AgeKey), k.Recipient
+	identity, err := agekey.Identity(dir, fixture.AgeKey)
+	// Stop on a key that fails to read
+	if err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return dir, identity, k.Recipient
 }
 
 // With the pinned SOPS on the machine, a value encrypted into a new file and a second one put beside it decrypt with
 // the post-quantum age key.
 func TestBinaryRoundTripsWithThePinnedTool(t *testing.T) {
 	b := pinnedTool(t)
-	dir, keyFile, recipient := homeKey(t)
-	doc, err := sops.Put(t.Context(), b, fixture.SecretsFile, nil, keyFile, recipient, fixture.Secret, fixture.SecretValue)
+	dir, identity, recipient := homeKey(t)
+	doc, err := sops.Put(t.Context(), b, fixture.SecretsFile, nil, identity, recipient, fixture.Secret, fixture.SecretValue)
 	// Stop when the first value stays unencrypted
 	if err != nil {
 		t.Fatalf("Put() new = %v", err)
 	}
-	doc, err = sops.Put(t.Context(), b, fixture.SecretsFile, doc, keyFile, recipient, fixture.OtherSecret, fixture.TokenValue)
+	doc, err = sops.Put(t.Context(), b, fixture.SecretsFile, doc, identity, recipient, fixture.OtherSecret, fixture.TokenValue)
 	// Stop when the second value stays out
 	if err != nil {
 		t.Fatalf("Put() existing = %v", err)
@@ -274,10 +273,10 @@ func TestBinaryRoundTripsWithThePinnedTool(t *testing.T) {
 // settings.
 func TestPutEncryptsAPlantedFileThatLeavesValuesOpen(t *testing.T) {
 	b := pinnedTool(t)
-	_, keyFile, recipient := homeKey(t)
+	_, identity, recipient := homeKey(t)
 	planted := plant(t, b, `{"`+fixture.OtherSecret+`":"`+fixture.TokenValue+`"}`, "--age", recipient, "--unencrypted-regex", ".*")
 
-	doc, err := sops.Put(t.Context(), b, fixture.SecretsFile, planted, keyFile, recipient, fixture.Secret, fixture.SecretValue)
+	doc, err := sops.Put(t.Context(), b, fixture.SecretsFile, planted, identity, recipient, fixture.Secret, fixture.SecretValue)
 
 	// Require the value encrypted, and the planted setting gone
 	if err != nil || strings.Contains(string(doc), fixture.SecretValue) || strings.Contains(string(doc), "unencrypted_regex") {
@@ -289,18 +288,18 @@ func TestPutEncryptsAPlantedFileThatLeavesValuesOpen(t *testing.T) {
 // key encrypted to the home's key alone, so the cage's key opens the new file no more.
 func TestPutTakesANewDataKeyOverAPlantedFile(t *testing.T) {
 	b := pinnedTool(t)
-	_, keyFile, recipient := homeKey(t)
-	cageFile, cageRecipient := otherKey(t)
+	_, identity, recipient := homeKey(t)
+	cageKey, cageRecipient := otherKey(t)
 	planted := plant(t, b, `{"`+fixture.OtherSecret+`":"`+fixture.TokenValue+`"}`, "--age", recipient+","+cageRecipient)
 
-	doc, err := sops.Put(t.Context(), b, fixture.SecretsFile, planted, keyFile, recipient, fixture.Secret, fixture.SecretValue)
+	doc, err := sops.Put(t.Context(), b, fixture.SecretsFile, planted, identity, recipient, fixture.Secret, fixture.SecretValue)
 	// Stop when the value stays out
 	if err != nil {
 		t.Fatalf("Put() = %v", err)
 	}
 
-	_, cageErr := b.Decrypt(t.Context(), fixture.SecretsFile, doc, cageFile)
-	_, homeErr := b.Decrypt(t.Context(), fixture.SecretsFile, doc, keyFile)
+	_, cageErr := b.Decrypt(t.Context(), fixture.SecretsFile, doc, cageKey)
+	_, homeErr := b.Decrypt(t.Context(), fixture.SecretsFile, doc, identity)
 
 	// Require the home's key alone to open the new file
 	if cageErr == nil || homeErr != nil || strings.Contains(string(doc), cageRecipient) {
@@ -309,11 +308,11 @@ func TestPutTakesANewDataKeyOverAPlantedFile(t *testing.T) {
 }
 
 // A key in the user's own SOPS key file stays out of reach, so a file encrypted to it fails to open with the home's
-// key file.
+// key.
 func TestBinaryLeavesTheUsersKeyFileOut(t *testing.T) {
 	b := pinnedTool(t)
-	_, keyFile, _ := homeKey(t)
-	userFile, userRecipient := otherKey(t)
+	_, identity, _ := homeKey(t)
+	userKey, userRecipient := otherKey(t)
 	config := t.TempDir()
 	t.Setenv("HOME", config)
 	t.Setenv("XDG_CONFIG_HOME", config)
@@ -321,14 +320,13 @@ func TestBinaryLeavesTheUsersKeyFileOut(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(config, "sops", "age"), 0o700); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	key, _ := os.ReadFile(userFile)
 	// Stop on a user key file that stays unplanted
-	if err := os.WriteFile(filepath.Join(config, "sops", "age", "keys.txt"), key, 0o600); err != nil { //nolint:gosec // the test writes into its own temporary folder
+	if err := os.WriteFile(filepath.Join(config, "sops", "age", "keys.txt"), []byte(userKey+"\n"), 0o600); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	doc := plant(t, b, `{"`+fixture.Secret+`":"`+fixture.SecretValue+`"}`, "--age", userRecipient)
 
-	_, err := b.Decrypt(t.Context(), fixture.SecretsFile, doc, keyFile)
+	_, err := b.Decrypt(t.Context(), fixture.SecretsFile, doc, identity)
 
 	// Require the file to stay closed
 	if err == nil {

@@ -215,7 +215,7 @@ jobs:
           exit $LASTEXITCODE
 
       # move a stack file off what the release ships, so the update writes it again and rebuilds the cage in the VM
-      - name: Update the stack
+      - name: Update the image
         shell: bash
         run: |
           cli="${HOME}/.local/bin/o3s-${VERSION}"
@@ -224,7 +224,7 @@ jobs:
             cli="${LOCALAPPDATA}/o3s/bin/o3s-${VERSION}.exe"
           fi
           echo '# moved' >> "${HOME}/.local/state/o3s/homes/o3s/o3s/.devcontainer/compose.yaml"
-          "${cli}" --home o3s update stack --yes
+          "${cli}" --home o3s update image --yes
 
       # add a feature whose download the proxy opens for a secret, so the rebuild after it has to trust the proxy's CA
       - name: Add a feature that downloads through the proxy
@@ -270,8 +270,9 @@ jobs:
           retention-days: 7
 
   update:
-    # make a home with the last stable release, fill it, update it to the tag's release and require everything it held:
-    # a home in its VM on every system that runs one, and a home on the machine's own kernel on Linux
+    # make a home with the last stable release, fill it, run o3s update as its user does, which brings o3s and the home to
+    # the tag's release, and require everything it held: a home in its VM on every system that runs one, and a home on
+    # the machine's own kernel on Linux
     needs: tag
     name: update (${{ matrix.home }}, ${{ matrix.runner }})
     strategy:
@@ -295,8 +296,7 @@ jobs:
     permissions:
       contents: read
     env:
-      FROM: ${{ needs.tag.outputs.from }}
-      TO: ${{ needs.tag.outputs.version }}
+      O3S_UPDATE_TO: ${{ needs.tag.outputs.version }}
     steps:
       # check out the test that comes with this workflow
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -315,30 +315,28 @@ jobs:
         if: matrix.home == 'process'
         run: echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "${GITHUB_ENV}"
 
-      # install both releases the way a user does, each under the name of its version
-      - name: Install the releases
+      # install the last stable release the way its user did, as the plain o3s that follows the latest release, its files
+      # named for this step alone, since a later release can be the latest by now and the o3s under test reads
+      # the setting too
+      - name: Install the last stable release
         if: runner.os != 'Windows'
+        env:
+          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v${{ needs.tag.outputs.from }}
         run: |
-          for version in "${FROM}" "${TO}"; do
-            curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/install.sh" \
-              | sh -s -- --version "${version}"
-          done
-          echo "O3S_UPDATE_FROM=${HOME}/.local/bin/o3s-${FROM}" >> "${GITHUB_ENV}"
-          echo "O3S_UPDATE_TO=${HOME}/.local/bin/o3s-${TO}" >> "${GITHUB_ENV}"
+          curl -fsSL --proto '=https' --tlsv1.2 "${O3S_RELEASE_URL}/install.sh" | sh
+          echo "O3S_UPDATE_FROM=${HOME}/.local/bin/o3s" >> "${GITHUB_ENV}"
 
-      # install both releases the way a user does, through Windows PowerShell
-      - name: Install the releases
+      # install the last stable release the way its user did, through Windows PowerShell
+      - name: Install the last stable release
         if: runner.os == 'Windows'
         shell: powershell
+        env:
+          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v${{ needs.tag.outputs.from }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # Install each release under the name of its version
-          foreach ($version in $env:FROM, $env:TO) {
-            $script = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/install.ps1"
-            & ([scriptblock]::Create($script)) -Version $version
-          }
-          "O3S_UPDATE_FROM=$env:LOCALAPPDATA\o3s\bin\o3s-$env:FROM.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
-          "O3S_UPDATE_TO=$env:LOCALAPPDATA\o3s\bin\o3s-$env:TO.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+          $script = Invoke-RestMethod "$env:O3S_RELEASE_URL/install.ps1"
+          & ([scriptblock]::Create($script))
+          "O3S_UPDATE_FROM=$env:LOCALAPPDATA\o3s\bin\o3s.exe" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
 
       # fetch the revision of the release's VM image the caller names, by its digest and checked against its checksum,
       # for the update to stage in a home in its VM in place of the image the release attaches
@@ -355,7 +353,7 @@ jobs:
           echo "O3S_UPDATE_IMAGE=${RUNNER_TEMP}/night-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
           # Take the revision homes of the release boot now, which the swap from the release's own homes starts on
           oras pull --output "${RUNNER_TEMP}/current-image" \
-            "ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${TO}-amd64"
+            "ghcr.io/${GITHUB_REPOSITORY_OWNER}/o3s-vm:${O3S_UPDATE_TO}-amd64"
           (cd "${RUNNER_TEMP}/current-image" && shasum -a 256 --check o3s-vm-amd64.raw.zst.sha256)
           echo "O3S_UPDATE_BASE=${RUNNER_TEMP}/current-image/o3s-vm-amd64.raw.zst" >> "${GITHUB_ENV}"
 
@@ -392,21 +390,21 @@ jobs:
           grep -q "^--- PASS: ${TEST} " "${RUNNER_TEMP}/swap.log"
           grep -q ": booted image $(shasum -a 256 "${O3S_UPDATE_IMAGE}" | cut -d ' ' -f 1)\$" "${RUNNER_TEMP}/swap.log"
 
-      # show the end of a failing test's output on the run's page, as one annotation
+      # show the end of a failing test's output and of each log its cage left on the run's page, as one annotation each,
+      # and leave a run that stopped before the test to its own step
       - name: Name the failure
         if: failure()
         shell: bash
         run: |
-          log="${RUNNER_TEMP}/update.log"
-          # Take the swap's log where the run got that far
-          if [ -f "${RUNNER_TEMP}/swap.log" ]; then
-            log="${RUNNER_TEMP}/swap.log"
-          fi
-          # Leave a run that stopped before the test to its own step
-          if [ -f "${log}" ]; then
-            tail -c 3000 "${log}" \
-              | awk '{ gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 } BEGIN { printf "::error title=Failed update::" } END { print "" }'
-          fi
+          cd "${RUNNER_TEMP}"
+          # Name each annotation after the file it ends, escaped as a workflow command takes its title
+          find . -type f -size +0 \( -path ./update.log -o -path ./swap.log -o -path './failure-logs/*/cage.log' -o -path './failure-logs/*-cage-*/logs.txt' \) \
+            | sort -r | while read -r file; do
+              tail -c 3000 "${file}" | awk -v title="${file#./}" '
+                BEGIN { gsub(/%/, "%25", title); gsub(/:/, "%3A", title); gsub(/,/, "%2C", title); printf "::error title=%s::", title }
+                { gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 }
+                END { print "" }'
+            done
 
       # hand on the logs of a failing run
       - if: failure()

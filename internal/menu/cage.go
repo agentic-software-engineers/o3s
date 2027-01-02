@@ -12,29 +12,56 @@ const (
 	autostart = "autostart"
 	finish    = "finish"
 	ide       = "ide"
+	logs      = "logs"
+	rebuild   = "rebuild"
 	shell     = "shell"
 	start     = "start"
 	stop      = "stop"
 )
 
-// cageDialog shows where the VM or the stack stands and how the home starts, offers what applies there, then the
-// review of a start, a stop, a removal or a switch of the start at boot.
+// The cage view's tabs.
+const (
+	cageTab = "Cage"
+	logsTab = "Logs"
+)
+
+// cageView shows the cage in two tabs: where the VM or the stack stands with what applies there, and the logs.
+func cageView(h Home) Question {
+	cage := Tab{Name: cageTab, About: "Where the cage stands, and what you can do with it.", Facts: cageFacts(h), Options: cageActions(h)}
+	collect := Tab{Name: logsTab, About: "The logs o3s and the engine keep about the cage.", Options: []Option{{Value: logs, Label: "Collect every log", Columns: []Cell{{Value: "into a new folder"}}}}}
+	return Question{Key: "view", Kind: View, Title: "What do you want to do?", Role: "Cage", Tabs: []Tab{cage, collect}}
+}
+
+// cageAction is what the user picked in the cage view, and empty before the pick.
+func cageAction(a Answers) string {
+	_, picked := view(a)
+	// Read a view awaiting its pick as empty
+	if len(picked) == 0 {
+		return ""
+	}
+	return picked[0]
+}
+
+// cageDialog shows where the VM or the stack stands and how the home starts, offers what applies there and the logs,
+// then the review of a start, a stop, a rebuild, a removal or a switch of the start at boot.
 func cageDialog(h Home, a Answers) (Question, bool) {
-	// Ask what to do with the cage first
-	if !a.has("action") {
-		return Question{Key: "action", Kind: Select, Title: "What do you want to do?", Role: "Cage", Facts: cageFacts(h), Options: cageActions(h)}, false
+	// Show the cage's view first
+	if !a.has("view") {
+		return cageView(h), false
 	}
 	part := "cage"
 	// Name the VM of a home that lives in one
 	if h.VM != "" {
 		part = "VM"
 	}
-	// Review a start, a stop or a removal, naming what goes
-	switch a.get("action") {
+	// Review a start, a stop, a rebuild or a removal, naming what goes
+	switch cageAction(a) {
 	case start:
 		return ask(a, review("Start the "+part+"?", "The "+part+" runs until you stop it.", []Row{{Label: "Home", Value: h.Name}}, Action{Verb: "Start", Note: "starts the " + part}))
 	case stop:
 		return ask(a, review("Stop the "+part+"?", "The "+part+" stops, and the home's files and projects stay.", []Row{{Label: "Home", Value: h.Name}}, Action{Verb: "Stop", Note: "stops the " + part}))
+	case rebuild:
+		return ask(a, review("Rebuild the cage?", "o3s makes the cage again from the home's files, and the projects stay.", []Row{{Label: "Home", Value: h.Name}}, Action{Verb: "Rebuild", Note: "rebuilds the cage"}))
 	case remove:
 		return ask(a, cageRemoval(h))
 	case autostart:
@@ -46,7 +73,7 @@ func cageDialog(h Home, a Answers) (Question, bool) {
 // cageRemoval names what goes with the cage and what stays: the stack's containers, or the VM with its disks and the
 // home's files.
 func cageRemoval(h Home) Question {
-	rows := []Row{{Label: "Goes", Value: "the stack's containers"}, {Label: "Stays", Value: "the home's files and the projects volume"}}
+	rows := []Row{{Label: "Goes", Value: "the stack's containers, with the cage's SSH host key"}, {Label: "Stays", Value: "the home's files and the projects volume"}}
 	// Name the VM and its disks, which hold the projects, and the home's files, which go with it
 	if h.VM != "" {
 		rows = []Row{{Label: "Goes", Value: "the VM and its disks, with the projects inside"}, {Label: "Goes", Value: "the home's files"}}
@@ -150,9 +177,9 @@ func cageActions(h Home) []Option {
 	case h.VM == vmstate.Stopped:
 		out = []Option{{Value: start, Label: "Start"}}
 	case h.VM == vmstate.Running:
-		out = []Option{{Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
+		out = []Option{{Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}, {Value: rebuild, Label: "Rebuild"}}
 	case stackState(h) == status.Running:
-		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}}
+		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: stop, Label: "Stop"}, {Value: rebuild, Label: "Rebuild"}}
 	default:
 		out = []Option{{Value: ide, Label: "Open in VS Code"}, {Value: shell, Label: "Open a shell"}, {Value: start, Label: "Start"}}
 	}
@@ -165,10 +192,10 @@ func cageActions(h Home) []Option {
 }
 
 // cagePlan runs what the user chose: a shell on the real terminal, init for a VM it has yet to finish, the cage's
-// start, stop or removal, the switch of its start at boot, or VS Code.
+// start, stop, rebuild or removal, the switch of its start at boot, the logs collected, or VS Code.
 func cagePlan(h Home, a Answers) []Command {
 	// Run what the user chose
-	switch action := a.get("action"); action {
+	switch action := cageAction(a); action {
 	case finish:
 		return []Command{{Args: []string{"init", "--yes"}}}
 	case remove:
@@ -183,12 +210,14 @@ func cagePlan(h Home, a Answers) []Command {
 			return nil
 		}
 		return []Command{startCommand(h)}
-	case start, stop:
+	case start, stop, rebuild:
 		// Leave the cage as it was where the user steps back
 		if !confirmed(a) {
 			return nil
 		}
 		return []Command{{Args: []string{"cage", action}}}
+	case "":
+		return nil
 	default:
 		return []Command{{Args: []string{"cage", action}, Terminal: action == shell}}
 	}

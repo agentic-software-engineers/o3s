@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/agentic-software-engineers/o3s/internal/audit"
@@ -36,6 +37,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/relay"
 	"github.com/agentic-software-engineers/o3s/internal/service"
 	"github.com/agentic-software-engineers/o3s/internal/sockettest"
+	"github.com/agentic-software-engineers/o3s/internal/tokenscopes"
 )
 
 // resolver answers every name with the fixture's address.
@@ -210,6 +212,38 @@ func TestServeSwapsTheSecretForTheCagesRequest(t *testing.T) {
 	// Require the host to read its own secret
 	if a := <-got; a != "Bearer "+fixture.TokenValue {
 		t.Errorf("host read Authorization %q, want %q", a, "Bearer "+fixture.TokenValue)
+	}
+}
+
+// The scopes the host names in its answer to the cage's request with the secret land in the home's record of scopes.
+func TestServeNotesTheScopesTheHostNamesForTheSecret(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(tokenscopes.Header, "repo, user")
+	}))
+	t.Cleanup(upstream.Close)
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, proxy.Header)}, fixture.Secret+"="+fixture.TokenValue)
+	u, roots := serving(t, h, upstream)
+	_ = dialing(t, u, relay.Proxy).Close()
+	tr := &http.Transport{
+		Proxy:           http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy.invalid"}),
+		DialContext:     func(ctx context.Context, _, _ string) (net.Conn, error) { return u.Dial(ctx, relay.Proxy) },
+		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+	}
+	t.Cleanup(tr.CloseIdleConnections)
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+fixture.Host+"/user", nil)
+	req.Header.Set("Authorization", "Bearer "+fixture.SecretMarker)
+
+	resp, err := (&http.Client{Transport: tr, Timeout: 5 * time.Second}).Do(req)
+
+	// Require an answer
+	if err != nil {
+		t.Fatalf("GET https://%s = %v, want an answer", fixture.Host, err)
+	}
+	_ = resp.Body.Close()
+	seen, err := tokenscopes.Read(h.files.Scopes)
+	// Require the secret's scopes in the record
+	if want := []tokenscopes.Seen{{Name: fixture.Secret, Host: fixture.Host, Header: "repo, user"}}; err != nil || !cmp.Equal(want, seen, cmpopts.IgnoreFields(tokenscopes.Seen{}, "Since")) {
+		t.Errorf("record = %v, %v, want %s with repo, user", seen, err, fixture.Secret)
 	}
 }
 

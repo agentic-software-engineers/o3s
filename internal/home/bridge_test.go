@@ -99,6 +99,22 @@ func TestTheToolVolumesGoWithTheStack(t *testing.T) {
 	}
 }
 
+// The cage keeps its SSH host key in a volume that carries the label that lets it go with the stack's containers.
+func TestTheHostKeyVolumeGoesWithTheStack(t *testing.T) {
+	compose := stackFile(t, "compose.yaml")
+	_, volumes, _ := strings.Cut(compose, "\nvolumes:\n")
+	want := "  sshd:\n    labels:\n      " + restart.HostKeyLabel + ": \"true\"\n"
+
+	// Require the cage to mount the volume where its sshd takes the key from
+	if !strings.Contains(compose, "      - sshd:/etc/ssh/o3s\n") {
+		t.Errorf("the cage lacks the mount sshd:/etc/ssh/o3s:\n%s", compose)
+	}
+	// Require the label on the volume
+	if !strings.Contains(volumes, want) {
+		t.Errorf("the volumes lack %q:\n%s", want, volumes)
+	}
+}
+
 // The cage runs the bridge under the name of the image it ships in, from where the stack mounts that image, both as
 // its command and as the proxy command git over ssh runs.
 func TestTheCageRunsTheBridgeByTheNameOfItsImage(t *testing.T) {

@@ -1,1 +1,0 @@
-feature / Discover [other] / Remove → o3s feature rm registry.example.com/features/tool --no-preview --yes

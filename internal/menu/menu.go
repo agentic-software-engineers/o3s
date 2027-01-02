@@ -56,7 +56,7 @@ type Home struct {
 	VMNeeds, ProcessNeeds []need.Need
 	// Boots marks a machine that starts a home at boot, before anyone logs in.
 	Boots bool
-	// IDE marks a machine where VS Code opens the cage of a home in its VM from the terminal o3s runs in.
+	// IDE marks a machine where VS Code reaches the cage of a home in its VM from the terminal o3s runs in.
 	IDE bool
 	// AtBoot marks a home the machine starts at boot, its start left to the user otherwise.
 	AtBoot bool
@@ -253,11 +253,20 @@ type Tab struct {
 	Loading bool
 	// Keys are the single keys the tab acts on beside Enter.
 	Keys []Key
+	// Facts are the labeled facts the tab shows above its rows.
+	Facts []Fact
 }
 
 // Key is a single key a tab acts on, the help it shows, and the value it answers with.
 type Key struct {
 	Key, Help, Value string
+	// Route names the group and the group's tab the key leads to, where it leads out of the view.
+	Route Route
+}
+
+// Route names a group and a tab of its view, the group's own question where the tab is empty.
+type Route struct {
+	Group, Tab string
 }
 
 // Option is one choice of a question, shown by its label with its columns lined up and a line that says what it is.
@@ -385,31 +394,6 @@ func Open(path ...string) Answers {
 	return a
 }
 
-// mainMenu offers the groups that work where the menu runs by their names, each describing what it is: inside a home
-// every group but init, outside one init and the credentials.
-func mainMenu(h Home) Question {
-	entries := []Option{
-		{Value: "init", Detail: "make this folder a home"},
-		{Value: "approval", Detail: "what waits for your answer"},
-		{Value: "cage", Detail: "VM, stack and cage"},
-		{Value: credential, Detail: "secrets and keys the cage uses"},
-		{Value: "feature", Detail: "tools in the cage"},
-		{Value: "firewall", Detail: "hosts the cage reaches"},
-		{Value: "job", Detail: "work the host runs for the cage"},
-		{Value: "project", Detail: "repositories in the workspace"},
-		{Value: "update", Detail: "the cli, the stack and the features"},
-	}
-	q := Question{Key: "do", Kind: Select, Title: "What do you want to do?", Role: "Opener"}
-	// Offer every group that works here
-	for _, e := range entries {
-		// Take a group that works where the menu runs
-		if works(h, e.Value) {
-			q.Options = append(q.Options, e)
-		}
-	}
-	return q
-}
-
 // works reports whether a group works where the menu runs: init outside a home, the approvals and the cage beside any
 // home whose machine runs it here, the credentials on this machine always, and every other group inside a home.
 func works(h Home, group string) bool {
@@ -444,10 +428,11 @@ func next(h Home, a Answers) (Question, bool) {
 	if h.Pick && !a.has("do") {
 		return ask(a, Question{Key: "home", Kind: Select, Title: "Which home?", Role: "Home", About: "This machine keeps several homes.", Options: homeOptions(h.Homes)})
 	}
-	// Ask what to do first
+	// Show the home first
 	if !a.has("do") {
-		return mainMenu(h), false
+		return homeView(h), false
 	}
+	a = route(a)
 	// Follow the dialog of the group
 	switch a.get("do") {
 	case "init":
@@ -488,6 +473,7 @@ func plan(h Home, a Answers) []Command {
 	if a.has("home") {
 		return []Command{{Home: a.get("home")}}
 	}
+	a = route(a)
 	// Build the commands of the group's dialog
 	switch a.get("do") {
 	case "init":
