@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
-
-	"github.com/agentic-software-engineers/o3s/internal/fixture"
 )
 
 // contributed and released are a contributor's pull request and the release's, as the API names their branch and author.
@@ -20,64 +18,55 @@ const (
 	released    = "release-please--branches--main ase-release[bot]"
 )
 
-// aMergeGroup hands back the ready job's state script in a merge group whose entry is the given pull request and whose
-// commits change the binary, with the variables the event sets.
+// aMergeGroup hands back the ready job's state script in a merge group whose entry is the given pull request, with the
+// variables the event sets.
 func aMergeGroup(t *testing.T, opened string) (script, map[string]string) {
 	t.Helper()
 	s := aScript(t, ".github/workflows/test.yaml", map[string]string{
 		"gh": `case "$*" in *"/pulls/7 "*) echo "` + opened + `" ;; *) echo "unexpected: $*" >&2; exit 1 ;; esac` + "\n",
 	}, func(job string, s step) bool { return job == "ready" && s.ID == "state" })
-	origin := filepath.Join(s.dir, "srv", filepath.FromSlash(repo))
-	git := func(args ...string) string {
-		t.Helper()
-		cmd := exec.CommandContext(t.Context(), "git", append([]string{
-			"-C", origin, "-c", "user.name=" + fixture.CommitName, "-c", "user.email=" + fixture.CommitEmail, "-c", "commit.gpgsign=false",
-		}, args...)...)
-		out, err := cmd.CombinedOutput()
-		// Stop when git fails
-		if err != nil {
-			t.Fatalf("Setup: git %v = %v\n%s", args, err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
-	// Stop when the origin has no place
-	if err := os.MkdirAll(filepath.Join(origin, "cmd"), 0o750); err != nil {
-		t.Fatalf("Setup: make %s = %v", origin, err)
-	}
-	git("init", "-q")
-	git("commit", "-q", "--allow-empty", "-m", "base")
-	base := git("rev-parse", "HEAD")
-	// Stop when the change stays unwritten
-	if err := os.WriteFile(filepath.Join(origin, "cmd", "main.go"), []byte("package main\n"), 0o600); err != nil {
-		t.Fatalf("Setup: write the change = %v", err)
-	}
-	git("add", "cmd/main.go")
-	git("commit", "-q", "-m", "change")
 	return s, map[string]string{
-		"ASIDE":              "docs/content/*",
-		"ASIDE_PULL_REQUEST": "internal/tui/*",
-		"AUTHOR":             "",
-		"GITHUB_EVENT_NAME":  "merge_group",
-		"GITHUB_HEAD_REF":    "",
-		"GITHUB_SERVER_URL":  "file://" + filepath.Join(s.dir, "srv"),
-		"GROUP_BASE":         base,
-		"GROUP_HEAD":         git("rev-parse", "HEAD"),
-		"GROUP_REF":          "refs/heads/gh-readonly-queue/main/pr-7-" + base,
-		"PULL_REQUEST":       "",
-		"RELEASE_APP":        "ase-release[bot]",
-		"RELEASE_BRANCH":     "release-please--branches--",
+		"ASIDE":             "docs/content/*",
+		"AUTHOR":            "",
+		"GITHUB_EVENT_NAME": "merge_group",
+		"GITHUB_HEAD_REF":   "",
+		"GROUP_REF":         "refs/heads/gh-readonly-queue/main/pr-7-0123456789abcdef",
+		"MACOS_DRIVER":      "*_darwin.go",
+		"PULL_REQUEST":      "",
+		"RELEASE_APP":       "ase-release[bot]",
+		"RELEASE_BRANCH":    "release-please--branches--",
 	}
 }
 
-// A merge group runs the few CLI setups a pull request runs, which hold every value of the model once.
-func TestTheQueueRunsTheFewSetups(t *testing.T) {
+// A merge group leaves every suite to main's newest commit, so the quick checks alone decide how fast a change lands.
+func TestTheQueueLeavesTheSuitesOut(t *testing.T) {
 	s, env := aMergeGroup(t, contributed)
 
 	printed, output, passed := s.start(t, env)
 
-	// Require the few setups and no release
-	if !passed || !strings.Contains(output, "cli=setups-pr.tsv\n") || !strings.Contains(output, "releasing=false\n") {
-		t.Errorf("state = %t\n%s%s, want cli=setups-pr.tsv and releasing=false", passed, output, printed)
+	// Require no suite and no release
+	for _, want := range []string{"cli=\n", "process=false\n", "releasing=false\n", "vm=false\n", "vm-mac=false\n"} {
+		// Name an output that differs
+		if !passed || !strings.Contains("\n"+output, "\n"+want) {
+			t.Errorf("state = %t\n%s%s, want %q", passed, output, printed, want)
+		}
+	}
+}
+
+// Main's newest commit runs the few CLI setups, the process suite on one runner and the VM suite on every system, so
+// what the queue leaves out meets main's code once for all that landed.
+func TestMainsNewestCommitRunsTheSuites(t *testing.T) {
+	s, env := aMergeGroup(t, contributed)
+	env["GITHUB_EVENT_NAME"], env["GROUP_REF"] = "push", ""
+
+	printed, output, passed := s.start(t, env)
+
+	// Require each suite, and the process suite on one runner
+	for _, want := range []string{"cli=setups-pr.tsv\n", "process=true\n", `process-runners=["ubuntu-26.04-arm"]` + "\n", "vm=true\n", "vm-mac=true\n"} {
+		// Name an output that differs
+		if !passed || !strings.Contains("\n"+output, "\n"+want) {
+			t.Errorf("state = %t\n%s%s, want %q", passed, output, printed, want)
+		}
 	}
 }
 
