@@ -60,8 +60,8 @@ var theMounts = `[` +
 	`]`
 
 // The running cage's mounts list by where they come from, the home's folder shortened the way a shell shows it and a
-// volume by its name in the stack, each read-only or read-write.
-func TestFromMachineListsTheMounts(t *testing.T) {
+// volume by its name in the stack, each read-only or read-write, and the editor's connection after them, closed.
+func TestFromMachineListsTheMountsAndTheEditor(t *testing.T) {
 	t.Setenv("HOME", fixture.UserHome)
 
 	got, err := fromMachine(t.Context(), cageEngine{state: "running", mounts: theMounts}, Place{Name: fixture.HomeName, Home: fixture.HomeDir})
@@ -70,20 +70,22 @@ func TestFromMachineListsTheMounts(t *testing.T) {
 		{What: "~/o3s", Mode: access.ReadOnly, Via: access.Engine},
 		{What: "projects", Mode: access.ReadWrite, Via: access.Engine},
 		{What: "~/o3s/.devcontainer/features", Mode: access.ReadWrite, Via: access.Engine},
+		{What: "SSH agent", Mode: access.Refused, Via: editor},
+		{What: "git credentials", Mode: access.KeptOut, Via: editor},
 	}
-	// Require every mount, in order
+	// Require every mount and the editor's connection, in order
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("fromMachine() = %+v, %v, want %+v", got, err, want)
 	}
 }
 
-// A stopped cage holds no mounts, which lists as nothing rather than unknown.
-func TestFromMachineOfAStoppedCageListsNothing(t *testing.T) {
+// A stopped cage holds no mounts, and the editor's connection still lists, closed, by the way o3s attaches it.
+func TestFromMachineOfAStoppedCageListsTheEditorAlone(t *testing.T) {
 	got, err := fromMachine(t.Context(), cageEngine{state: "exited", mounts: theMounts}, Place{Name: fixture.HomeName, Home: fixture.HomeDir})
 
-	// Require an empty list
-	if err != nil || got == nil || len(got) != 0 {
-		t.Errorf("fromMachine() = %#v, %v, want an empty list", got, err)
+	// Require the editor's connection alone
+	if err != nil || !slices.Equal(got, editorForwards) {
+		t.Errorf("fromMachine() = %+v, %v, want %+v", got, err, editorForwards)
 	}
 }
 
