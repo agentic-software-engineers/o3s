@@ -571,6 +571,8 @@ const (
 	NewerImageSum = "8888888888888888888888888888888888888888888888888888888888888888"
 	// LatestImageSum is the checksum of a base image of the VM later than NewerImageSum's.
 	LatestImageSum = "9999999999999999999999999999999999999999999999999999999999999999"
+	// Reason is what an urgent fix of the VM's image mends, as its mark names it.
+	Reason = "a flaw in the kernel's network stack"
 	// PackedImage stands for the bytes of a packed base image of the VM a registry serves.
 	PackedImage = "packed base image"
 )

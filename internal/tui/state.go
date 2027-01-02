@@ -43,6 +43,7 @@ var looks = map[status.Word]look{
 	status.Stopped:     {symbol: "●", color: dim},
 	status.Unfinished:  {symbol: "!", color: warning},
 	status.Unknown:     {symbol: "!", color: warning},
+	status.Urgent:      {symbol: "!", color: removed},
 	status.Valid:       {symbol: "✓", color: added},
 	status.Waiting:     {symbol: "!", color: warning},
 	status.Working:     {symbol: turningMark, accented: true},

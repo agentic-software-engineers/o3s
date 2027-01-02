@@ -47,8 +47,8 @@ type Driver interface {
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
-	// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
-	Staged(ctx context.Context, name string) (time.Time, error)
+	// Waiting reads what the VM's record says of the image it takes at its next start, without asking the registry.
+	Waiting(ctx context.Context, name string) (Waiting, error)
 	// Exec runs a command in the VM with the given streams, and hands back the command's failure.
 	Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error
 	// Stop asks the VM to power off, waits for it, and ends it where it keeps running.
@@ -63,6 +63,14 @@ type Driver interface {
 // it meets every need.
 func Check(d Driver) error {
 	return need.Missing(d.Needs())
+}
+
+// Waiting is the image a VM takes at its next start.
+type Waiting struct {
+	// Since is when the image was staged, the zero time where none waits.
+	Since time.Time
+	// Urgent is what an urgent fix the image brings mends, as the last update found it, and empty where it found none.
+	Urgent string
 }
 
 // Machine is what a home's VM is made with.
@@ -81,6 +89,9 @@ type Machine struct {
 	Staged Base `json:",omitzero"`
 	// StagedAt is when the staged root disk was made, the zero time where none waits.
 	StagedAt time.Time `json:",omitzero"`
+	// Urgent is what an urgent fix the staged image brings mends, as the last update found it, and empty where it found
+	// none.
+	Urgent string `json:",omitzero"`
 	// Fallback is the base image of the root disk a trial of a new image keeps to fall back on.
 	Fallback Base `json:",omitzero"`
 	// Rejected is the last base image that failed to come up on the VM, which the VM takes no more.

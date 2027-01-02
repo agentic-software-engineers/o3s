@@ -50,6 +50,8 @@ const (
 	Unfinished Word = "unfinished"
 	// Unknown is a part of the stack whose state stays out of reach.
 	Unknown Word = "unknown"
+	// Urgent is a new image of a VM that brings an urgent fix.
+	Urgent Word = "urgent"
 	// Valid is a line of text its field takes.
 	Valid Word = "valid"
 	// Waiting is a secret that waits for its value.

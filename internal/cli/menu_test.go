@@ -321,34 +321,35 @@ func TestMenuFindsTheStackAHostPushedUpToDate(t *testing.T) {
 	}
 }
 
-// waitingVM is a driver whose stopped VM has a new image staged at the time it holds, none where it holds the zero time.
+// waitingVM is a driver whose stopped VM takes the image it holds at its next start.
 type waitingVM struct {
 	vm.Driver
-	at time.Time
+	waits vm.Waiting
 }
 
 // Status names the VM as stopped.
 func (waitingVM) Status(context.Context, string) (string, error) { return vm.StatusStopped, nil }
 
-// Staged names the day the new image was staged.
-func (w waitingVM) Staged(context.Context, string) (time.Time, error) { return w.at, nil }
+// Waiting names the image that waits.
+func (w waitingVM) Waiting(context.Context, string) (vm.Waiting, error) { return w.waits, nil }
 
-// A home whose VM has a new image waiting names the day it was staged beside the VM's state, and one without names
-// the state alone.
+// A home whose VM has a new image waiting names the day it was staged beside the VM's state, with the urgent fix
+// it brings, and one without names the state alone.
 func TestMenuHomeNamesTheImageWaitingForTheVM(t *testing.T) {
 	at := time.Date(2026, time.December, 31, 12, 0, 0, 0, time.Local)
 	for _, c := range []struct {
-		name string
-		at   time.Time
-		want []menu.Fact
+		name  string
+		waits vm.Waiting
+		want  []menu.Fact
 	}{
-		{"waiting", at, []menu.Fact{{Label: "VM", State: status.Unfinished}, {Label: "VM image", Value: "new since 2026-12-31", State: status.Waiting}}},
-		{"current", time.Time{}, []menu.Fact{{Label: "VM", State: status.Unfinished}}},
+		{"waiting", vm.Waiting{Since: at}, []menu.Fact{{Label: "VM", State: status.Unfinished}, {Label: "VM image", Value: "new since 2026-12-31", State: status.Waiting}}},
+		{"urgent", vm.Waiting{Since: at, Urgent: fixture.Reason}, []menu.Fact{{Label: "VM", State: status.Unfinished}, {Label: "VM image", Value: "new since 2026-12-31, fixes " + fixture.Reason, State: status.Urgent}}},
+		{"current", vm.Waiting{}, []menu.Fact{{Label: "VM", State: status.Unfinished}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			before := Drivers[vm.Native{}.Engine()]
-			Drivers[vm.Native{}.Engine()] = waitingVM{at: c.at}
+			Drivers[vm.Native{}.Engine()] = waitingVM{waits: c.waits}
 			t.Cleanup(func() { Drivers[vm.Native{}.Engine()] = before })
 
 			_, got := vmFacts(t.Context(), homes.VMHome(fixture.HomeName, vm.Native{}.Engine()))

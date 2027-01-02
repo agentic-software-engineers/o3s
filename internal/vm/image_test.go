@@ -109,6 +109,41 @@ func TestAStageRecordsItsTimeUntilTheStartBootsIt(t *testing.T) {
 	}
 }
 
+// An urgent fix belongs to the staged image that brings it, so the start that boots the image, and the stage of a later
+// one, leave no fix waiting.
+func TestAnUrgentFixGoesWithItsStagedImage(t *testing.T) {
+	later := func(dir string, r roots) error {
+		_, err := stageRoot(dir, r, filepath.Join(dir, testData), Base{Sum: fixture.LatestImageSum}, func(path string, _ int64) error {
+			return os.WriteFile(path, nil, 0o600)
+		})
+		return err
+	}
+	// Take the staged image in each way
+	for name, take := range map[string]func(dir string, r roots) error{
+		"start":       func(dir string, r roots) error { return bootRoot(t.Context(), dir, r, up, up) },
+		"later stage": later,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, r := aVMFolder(t, fixture.ImageSum)
+			stageReply(t, dir, r)
+			m, err := readMachine(dir)
+			// Stop when the machine fails to read
+			if err != nil {
+				t.Fatalf("readMachine: %v", err)
+			}
+			m.Urgent = fixture.Reason
+			keepMachine(t, dir, m)
+
+			err = take(dir, r)
+
+			// Require a record free of the fix
+			if after, readErr := readMachine(dir); err != nil || readErr != nil || after.Urgent != "" {
+				t.Errorf("the record names the fix %q, %v, %v, want none", after.Urgent, err, readErr)
+			}
+		})
+	}
+}
+
 // A new image whose guest fails to come up leaves the VM booting its earlier disk, with the failure named.
 func TestANewImageThatFailsToComeUpRollsBack(t *testing.T) {
 	dir, r := aVMFolder(t, fixture.ImageSum)
@@ -383,21 +418,22 @@ func TestNewImageNamesAnImageTheVMTakes(t *testing.T) {
 	}
 }
 
-// TestStagedNamesWhenAnImageWaits checks that a VM with a staged disk names the time its record gives the stage, and
-// that one without a staged disk, or whose staged disk is gone, has none waiting.
-func TestStagedNamesWhenAnImageWaits(t *testing.T) {
+// TestWaitingNamesTheStagedImage checks that a VM with a staged disk names the time its record gives the stage and the
+// urgent fix the record names, and that one without a staged disk, or whose staged disk is gone, has none waiting.
+func TestWaitingNamesTheStagedImage(t *testing.T) {
 	at := time.Date(2026, time.December, 31, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name    string
 		machine *Machine
 		disk    bool
-		want    time.Time
+		want    Waiting
 		err     error
 	}{
-		{"absent", nil, false, time.Time{}, ErrAbsent},
-		{"current", &Machine{Image: Base{Sum: fixture.ImageSum}}, false, time.Time{}, nil},
-		{"staged", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: at}, true, at, nil},
-		{"staged, disk gone", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: at}, false, time.Time{}, nil},
+		{"absent", nil, false, Waiting{}, ErrAbsent},
+		{"current", &Machine{Image: Base{Sum: fixture.ImageSum}}, false, Waiting{}, nil},
+		{"staged", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: at}, true, Waiting{Since: at}, nil},
+		{"staged, urgent", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: at, Urgent: fixture.Reason}, true, Waiting{Since: at, Urgent: fixture.Reason}, nil},
+		{"staged, disk gone", &Machine{Image: Base{Sum: fixture.ImageSum}, Staged: Base{Sum: fixture.NewerImageSum}, StagedAt: at, Urgent: fixture.Reason}, false, Waiting{}, nil},
 	}
 	// Ask each VM whether an image waits
 	for _, c := range cases {
@@ -420,10 +456,10 @@ func TestStagedNamesWhenAnImageWaits(t *testing.T) {
 					t.Fatalf("Setup: %v", err)
 				}
 			}
-			got, err := staged(fixture.VMName, testRoot)
+			got, err := waiting(fixture.VMName, testRoot)
 			// Fail on an answer other than the case's
-			if !got.Equal(c.want) || !errors.Is(err, c.err) {
-				t.Errorf("staged = %v, %v, want %v, %v", got, err, c.want, c.err)
+			if !got.Since.Equal(c.want.Since) || got.Urgent != c.want.Urgent || !errors.Is(err, c.err) {
+				t.Errorf("waiting = %v, %v, want %v, %v", got, err, c.want, c.err)
 			}
 		})
 	}

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/need"
@@ -152,18 +151,19 @@ func (s scriptVM) Stage(_ context.Context, name string) (bool, error) {
 	return true, errors.Join(s.log("stage", name), os.Rename(filepath.Join(s.work(), "new-image"), s.staged(name)))
 }
 
-// Staged reads when the VM's staged disk was staged, the zero time where none waits.
-func (s scriptVM) Staged(_ context.Context, name string) (time.Time, error) {
+// Waiting reads when the VM's staged disk was staged and the urgent fix its text names, nothing where none waits.
+func (s scriptVM) Waiting(_ context.Context, name string) (vm.Waiting, error) {
 	info, err := os.Stat(s.staged(name))
 	// Report a VM without a staged disk as one where none waits
 	if errors.Is(err, fs.ErrNotExist) {
-		return time.Time{}, nil
+		return vm.Waiting{}, nil
 	}
 	// Hand back a staged disk that fails to read
 	if err != nil {
-		return time.Time{}, err
+		return vm.Waiting{}, err
 	}
-	return info.ModTime(), nil
+	fix, err := os.ReadFile(s.staged(name))
+	return vm.Waiting{Since: info.ModTime(), Urgent: strings.TrimSpace(string(fix))}, err
 }
 
 // Stop records a stopped VM.
