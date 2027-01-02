@@ -76,7 +76,12 @@ func (m machine) sized() (vm.Machine, error) {
 	if err != nil {
 		return vm.Machine{}, err
 	}
-	sized, err := size.VM(size.Host(), set)
+	cage, err := c.CageSettings()
+	// Hand back resources in another shape
+	if err != nil {
+		return vm.Machine{}, err
+	}
+	sized, err := size.VM(size.Host(), set, cage)
 	// Hand back a size beyond this machine, in the settings' words
 	if err != nil {
 		return vm.Machine{}, fmt.Errorf("size the VM %s: %w", m.name, err)
