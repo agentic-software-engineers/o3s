@@ -32,13 +32,13 @@ stderr '^  o3s project add gitlab\.com/group/sub/app$'
 cmp o3s.code-workspace $WORK/before
 
 # From a shell that hands the host no agent, such as an SSH session without its agent, the user is told to start one
-# or connect with it, and add the project again
+# or connect with it, bind a key and add the project again
 env SSH_AUTH_SOCK=
 ! exec o3s project add gitlab.com/group/sub/app
 ! stdout 'Added'
-stderr 'no SSH agent in this shell to clone group/sub/app, start one or connect with ssh -A and add the project again:$'
+stderr 'no SSH agent in this shell to clone group/sub/app, start one or connect with ssh -A, bind a key and add the project again:$'
+stderr '^  o3s key add <name> --host gitlab\.com$'
 stderr '^  o3s project add gitlab\.com/group/sub/app$'
-! stderr 'o3s key add'
 ! grep 'git clone' $WORK/devcontainer.log
 cmp o3s.code-workspace $WORK/before
 rm $WORK/no-key
