@@ -2,6 +2,7 @@ package suites_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -103,6 +104,40 @@ esac
 				t.Errorf("tested = %t\n%s, want %t", passed, printed, tt.want)
 			}
 		})
+	}
+}
+
+// The VM suites start once the image is built, beside the image's own check, and the required check waits for each of
+// them by name, so an early start never lets an image that fails its check through.
+func TestTheVMSuitesStartBesideTheImagesCheck(t *testing.T) {
+	data, err := os.ReadFile(workflow)
+	// Stop when the workflow stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", workflow, err)
+	}
+	var doc struct {
+		Jobs map[string]struct {
+			Needs []string `yaml:"needs"`
+		} `yaml:"jobs"`
+	}
+	// Stop when the workflow holds no YAML
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: decode %s = %v", workflow, err)
+	}
+	const build, check = "vm-image", "vm-image-check"
+	required := doc.Jobs["merge-checks"].Needs
+
+	// Require the required check to name the image's check
+	if !slices.Contains(required, check) {
+		t.Errorf("%s merge-checks needs %v, want %s among them", workflow, required, check)
+	}
+	// Look at each job that boots the image
+	for _, suite := range []string{"hcs", "unix", "unix-macos"} {
+		needs := doc.Jobs[suite].Needs
+		// Require it to wait for the image alone, and the required check to wait for it
+		if !slices.Contains(needs, build) || slices.Contains(needs, check) || !slices.Contains(required, suite) {
+			t.Errorf("%s %s needs %v and merge-checks needs %v, want %s without %s and %s held", workflow, suite, needs, required, build, check, suite)
+		}
 	}
 }
 
