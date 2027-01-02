@@ -142,3 +142,10 @@ func TestUntilWritesTheTimeLeft(t *testing.T) {
 		}
 	}
 }
+
+func TestRenewedCountsWholeDaysFromTheDaySet(t *testing.T) {
+	// Report an end that misses the day the token lapses on
+	if got := config.Renewed(fixture.Now, fixture.TokenDays); got != fixture.RenewedText {
+		t.Errorf("Renewed(%s, %d) = %q, want %q", fixture.NowText, fixture.TokenDays, got, fixture.RenewedText)
+	}
+}

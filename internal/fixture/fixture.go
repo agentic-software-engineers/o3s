@@ -297,6 +297,8 @@ const (
 	KeyPath = "/api/keys"
 	// TokenSettings is the page a forge lists a token's rights on.
 	TokenSettings = "https://example.com/settings/tokens"
+	// SecretPurpose is what a secret is for, as the home describes it to the user.
+	SecretPurpose = "Reads the example repositories"
 	// KeyField is the top-level field KeyEndpoint's answer hands the key back in.
 	KeyField = "raw_key"
 )
@@ -675,7 +677,12 @@ const (
 	LongAgoText = "2000-01-01T00:00:00Z"
 	// FarAheadText lies after any moment a test runs at, as far ahead as the kernel's clock rules reach.
 	FarAheadText = "2037-12-31T23:59:59Z"
+	// RenewedText is the start of the day a token set on NowText's day ends on after TokenDays.
+	RenewedText = "2006-04-02T00:00:00Z"
 )
+
+// TokenDays is how many days a token lasts, one of the lengths GitHub offers.
+const TokenDays = 90
 
 // The moments as times.
 var (
@@ -805,6 +812,7 @@ func Env() map[string]string {
 		"KEY_ENDPOINT":               KeyEndpoint,
 		"KEY_PATH":                   KeyPath,
 		"TOKEN_SETTINGS":             TokenSettings,
+		"SECRET_PURPOSE":             SecretPurpose,
 		"KEY_FIELD":                  KeyField,
 		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
 		"TOKEN_PREFIX":               TokenPrefix,
@@ -951,6 +959,8 @@ func Env() map[string]string {
 		"IN_TWO_HOURS":               InTwoHoursText,
 		"LONG_AGO":                   LongAgoText,
 		"FAR_AHEAD":                  FarAheadText,
+		"RENEWED":                    RenewedText,
+		"TOKEN_DAYS":                 strconv.Itoa(TokenDays),
 		"CAGE_USER":                  CageUser,
 		"COMMIT_EMAIL":               CommitEmail,
 		"COMMIT_NAME":                CommitName,

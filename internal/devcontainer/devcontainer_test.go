@@ -242,6 +242,60 @@ func TestRemoveEnvDropsTheVariable(t *testing.T) {
 	}
 }
 
+// A secret lands in the secrets block with what it is for and where to renew it, one entry per name.
+func TestSetSecretNamesWhatASecretIsFor(t *testing.T) {
+	got := edited(t, aConfig, func(c *devcontainer.Config) {
+		c.SetSecret(fixture.Secret, devcontainer.Secret{Description: fixture.SecretPurpose})
+		c.SetSecret(fixture.Secret, devcontainer.Secret{Description: fixture.SecretPurpose, DocumentationURL: fixture.TokenSettings})
+	})
+
+	want := fmt.Sprintf(`// The cage
+{
+    // Name for the dev container
+    "name": "o3s",
+    // Additional software layered onto the o3s image
+    "features": {},
+    // Non-root user VS Code connects as
+    "remoteUser": "ubuntu",
+    "secrets": {
+        %[1]q: {
+            "description": %[2]q,
+            "documentationUrl": %[3]q
+        }
+    }
+}
+`, fixture.Secret, fixture.SecretPurpose, fixture.TokenSettings)
+	// Report a config that differs
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("config (-want +got):\n%s", diff)
+	}
+}
+
+// A secret reads back as the config names it, and removing it drops it alone.
+func TestSecretReadsAndRemovesTheEntry(t *testing.T) {
+	text := fmt.Sprintf(`{"secrets": {%[1]q: {"description": %[2]q, "documentationUrl": %[3]q}, %[4]q: {}}}`, fixture.Secret, fixture.SecretPurpose, fixture.TokenSettings, fixture.OtherSecret)
+	home := aHomeWith(t, text)
+	c, err := devcontainer.Load(home)
+	// Stop when the config fails to load
+	if err != nil {
+		t.Fatalf("Load() = %v", err)
+	}
+
+	got, ok := c.Secret(fixture.Secret)
+	removed := c.RemoveSecret(fixture.Secret)
+	_, kept := c.Secret(fixture.Secret)
+	_, other := c.Secret(fixture.OtherSecret)
+
+	// Require the entry as the config names it
+	if want := (devcontainer.Secret{Description: fixture.SecretPurpose, DocumentationURL: fixture.TokenSettings}); got != want || !ok {
+		t.Errorf("Secret() = %+v, %v, want %+v, true", got, ok, want)
+	}
+	// Require the removal to drop the entry alone
+	if !removed || kept || !other {
+		t.Errorf("RemoveSecret() = %v, then Secret() = %v and %v, want true, false and true", removed, kept, other)
+	}
+}
+
 // The features come back as the config names them, in its order.
 func TestFeaturesListsTheConfigsFeatures(t *testing.T) {
 	home := aHomeWith(t, fmt.Sprintf(`{"features": {%[1]q: {}, %[2]q: {"mode": "strict"}}}`, toolOnMajor, otherOnNewer))

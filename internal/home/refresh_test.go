@@ -74,7 +74,7 @@ func TestRefreshBringsBackEditedAndLostFiles(t *testing.T) {
 	}
 }
 
-// The config takes the binary's keys and keeps the home's features, env and install order, comments and all.
+// The config takes the binary's keys and keeps the home's features, env, install order and secrets, comments and all.
 func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 	dir := anInitializedHome(t)
 	config := filepath.Join(dir, ".devcontainer", "devcontainer.json")
@@ -87,7 +87,8 @@ func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 	edited := strings.Replace(string(data), `"features": {}`, `"features": `+features, 1)
 	edited = strings.Replace(edited, `"name": "o3s"`, `"name": "edited"`, 1)
 	order := fmt.Sprintf("\"overrideFeatureInstallOrder\": [%q]", fixture.Store+"/"+fixture.Feature)
-	edited = strings.Replace(edited, "\n}", ",\n    // The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"},\n    "+order+"\n}", 1)
+	secrets := fmt.Sprintf("\"secrets\": {%q: {\"documentationUrl\": %q}}", fixture.Secret, fixture.TokenSettings)
+	edited = strings.Replace(edited, "\n}", ",\n    // The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"},\n    "+order+",\n    "+secrets+"\n}", 1)
 	// Stop when the edit fails
 	if err := os.WriteFile(config, []byte(edited), 0o600); err != nil { //nolint:gosec // the test writes inside its own temp home
 		t.Fatalf("Setup: %v", err)
@@ -109,8 +110,8 @@ func TestRefreshKeepsTheHomesFeaturesEnvAndOrder(t *testing.T) {
 		t.Fatalf("ReadFile() = %v", err)
 	}
 	text := string(written)
-	// Require the binary's name back, and the home's features, env and order as they were
-	for _, want := range []string{`"name": "o3s"`, `"features": ` + features, "// The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"}", order} {
+	// Require the binary's name back, and the home's features, env, order and secrets as they were
+	for _, want := range []string{`"name": "o3s"`, `"features": ` + features, "// The env\n    \"containerEnv\": {\"EXAMPLE_MODE\": \"strict\"}", order, secrets} {
 		// Report a part the config lacks
 		if !strings.Contains(text, want) {
 			t.Errorf("config lacks %q:\n%s", want, text)

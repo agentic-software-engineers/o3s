@@ -103,6 +103,7 @@ func TestBringsShowsEveryFieldOfTheSettings(t *testing.T) {
 		Features:     json.RawMessage(`{"` + fixture.Feature + `":{}}`),
 		ContainerEnv: json.RawMessage(`{"` + fixture.PlainName + `":"` + fixture.Message + `"}`),
 		InstallOrder: json.RawMessage(`["` + fixture.Feature + `"]`),
+		Secrets:      json.RawMessage(`{"` + fixture.Secret + `":{"description":"` + fixture.SecretPurpose + `","documentationUrl":"` + fixture.TokenSettings + `"}}`),
 	}
 	whole := shown(c, own)
 	fields := 0

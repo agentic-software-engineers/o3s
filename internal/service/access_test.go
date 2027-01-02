@@ -236,3 +236,26 @@ func TestLiveListsTheRightsTheHostRead(t *testing.T) {
 		t.Errorf("Secrets = %v, want %v", got, want)
 	}
 }
+
+// The access names when each secret ends: as the home names it, or else as the host's read of its rights found it,
+// and leaves it empty where neither names an end.
+func TestSnapshotDatesEachSecret(t *testing.T) {
+	h := homeWith(t, []config.Change{carrying(fixture.Host, fixture.Secret, fixture.HeaderSite), carrying(fixture.NewHost, fixture.OtherSecret, fixture.HeaderSite), carrying(fixture.NextHost, fixture.NewSecret, fixture.HeaderSite)})
+	h.ends(t, fixture.Secret, fixture.InAnHourText)
+	read := map[string]rights.Rights{
+		fixture.Secret:      {Kind: rights.FineGrained, Unknown: true, Expires: fixture.InTwoHours, Read: fixture.Now},
+		fixture.OtherSecret: {Kind: rights.FineGrained, Unknown: true, Expires: fixture.InTwoHours, Read: fixture.Now},
+	}
+
+	got := service.Load(h.files, h.logger()).Access(fixture.Now, nil, nil, read).Secrets
+
+	want := []access.Secret{
+		{Name: fixture.Secret, Kind: access.FineGrained, Expires: fixture.InAnHourText},
+		{Name: fixture.OtherSecret, Kind: access.FineGrained, Expires: fixture.InTwoHoursText},
+		{Name: fixture.NewSecret},
+	}
+	// Require the home's end first, the read's in its place, and none where neither names one
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Secrets (-want +got):\n%s", diff)
+	}
+}

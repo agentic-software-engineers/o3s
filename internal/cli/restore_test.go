@@ -165,6 +165,7 @@ func TestInitMakesNoHomeFromAFolderItTurnsAway(t *testing.T) {
 		"a field of another release":   {in: key, args: []string{"--yes"}, rest: `{"projects": [], "later": true}`},
 		"a variable of another form":   {in: key, args: []string{"--yes"}, rest: `{"containerEnv": {"` + fixture.PlainName + `": ["` + fixture.Message + `"]}, "projects": []}`},
 		"features of another form":     {in: key, args: []string{"--yes"}, rest: `{"features": ["` + fixture.Message + `"], "projects": []}`},
+		"secrets of another form":      {in: key, args: []string{"--yes"}, rest: `{"secrets": {"` + fixture.Secret + `": "` + fixture.Message + `"}, "projects": []}`},
 		"a project outside its folder": {in: key, args: []string{"--yes"}, rest: `{"projects": [{"name": "github.com/../..", "remote": "https://` + fixture.Host + `/` + fixture.Repo + `"}]}`},
 		"a remote with credentials":    {in: key, args: []string{"--yes"}, rest: `{"projects": [{"name": "github.com/` + fixture.Repo + `", "remote": "https://user:secret@` + fixture.Host + `/` + fixture.Repo + `"}]}`},
 		"a remote that runs a program": {in: key, args: []string{"--yes"}, rest: `{"projects": [{"name": "github.com/` + fixture.Repo + `", "remote": "ext::sh -c id"}]}`},

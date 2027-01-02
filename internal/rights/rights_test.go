@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -129,14 +130,18 @@ func TestTheRecordKeepsEachTokensRights(t *testing.T) {
 }
 
 // The host reads a token's rights by asking the endpoint the feature names with the real token, taking them from the
-// header the feature names, or the page that lists them where the answer leaves it out, and dates the read.
+// header the feature names, or the page that lists them where the answer leaves it out, and dates the read. The end
+// the answer names in its own header comes along, and an end in another form stays unread.
 func TestAskReadsTheRightsAnEndpointNames(t *testing.T) {
+	ends := fixture.Now.Add(30 * 24 * time.Hour).Truncate(time.Second)
 	for name, c := range map[string]struct {
-		header string
-		want   rights.Rights
+		header, expires string
+		want            rights.Rights
 	}{
 		"classic":      {header: fixture.Right + ", " + fixture.OtherRight, want: rights.Rights{Kind: rights.Classic, Rights: []string{fixture.Right, fixture.OtherRight}, Read: fixture.Now}},
 		"fine-grained": {want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.Now}},
+		"dated":        {expires: ends.In(time.FixedZone("", -7*60*60)).Format("2006-01-02 15:04:05 -0700"), want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Expires: ends, Read: fixture.Now}},
+		"undated":      {expires: fixture.Message, want: rights.Rights{Kind: rights.FineGrained, Unknown: true, Link: fixture.TokenSettings, Read: fixture.Now}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var sent string
@@ -145,6 +150,10 @@ func TestAskReadsTheRightsAnEndpointNames(t *testing.T) {
 				// Name the rights where the case holds some
 				if c.header != "" {
 					w.Header().Set(fixture.RightsHeader, c.header)
+				}
+				// Name the token's end where the case holds one
+				if c.expires != "" {
+					w.Header().Set(rights.ExpiresHeader, c.expires)
 				}
 			}))
 			defer srv.Close()
