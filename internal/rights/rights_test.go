@@ -30,6 +30,11 @@ func TestFromAnswerReadsTheRightsAnAnswerNames(t *testing.T) {
 			want:   rights.Rights{Kind: rights.App, Rights: []string{fixture.Permission + ":" + fixture.OtherRight, "metadata:" + fixture.Right}, Repositories: []string{fixture.Repo}, Expires: fixture.InAnHour},
 			named:  true,
 		},
+		"scope with commas": {
+			answer: `{"access_token":"` + fixture.TokenValue + `","scope":"` + fixture.Right + `,` + fixture.OtherRight + `"}`,
+			want:   rights.Rights{Kind: rights.OAuth, Rights: []string{fixture.Right, fixture.OtherRight}},
+			named:  true,
+		},
 		"no rights": {
 			answer: `{"access_token":"` + fixture.TokenValue + `"}`,
 		},
