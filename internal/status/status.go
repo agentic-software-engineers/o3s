@@ -69,4 +69,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, RightsUnknown, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, RightsUnknown, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Urgent, Valid, Waiting, Working}
