@@ -280,6 +280,9 @@ const (
 	Permission = "contents"
 	// RightsLink is the page that lists a token's rights where no read names them.
 	RightsLink = "https://example.com/settings/tokens"
+	// RightsRead is the request whose answer names a token's rights in the header RightsHeader.
+	RightsRead   = "https://example.com/user"
+	RightsHeader = "X-Example-Rights"
 	// SignIn is a sign-in whose tokens the proxy keeps on the host.
 	SignIn = "EXAMPLE_SIGNIN"
 	// VerifiedSignIn is a sign-in whose tool checks its tokens, so they pass through to the cage alone.
