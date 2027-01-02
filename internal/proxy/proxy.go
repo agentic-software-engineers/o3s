@@ -100,8 +100,7 @@ type Proxy struct {
 	pins      func(rule string) [][sha256.Size]byte
 	handlers  map[string]Handler
 	certs     *certs
-	secure    *http.Transport
-	upgrade   *http.Transport
+	pools     *pools
 	declined  *declined
 	exchanged *exchanges
 	signIns   func() []SignIn
@@ -128,13 +127,18 @@ func New(o Options) *Proxy {
 	if p.log == nil {
 		p.log = slog.New(slog.DiscardHandler)
 	}
-	p.fwd = &httputil.ReverseProxy{
-		Rewrite: rewrite,
-		Transport: &http.Transport{
+	p.pools = &pools{
+		plain: &http.Transport{
 			DialContext:           p.dial,
 			ExpectContinueTimeout: continueWait,
 			IdleConnTimeout:       idleTimeout,
 		},
+		pins:    p.pinsOf,
+		byEntry: map[string]*pool{},
+	}
+	p.fwd = &httputil.ReverseProxy{
+		Rewrite:      rewrite,
+		Transport:    plainByEntry{pools: p.pools},
 		ErrorHandler: p.unreachable,
 	}
 	p.srv = &http.Server{
@@ -147,7 +151,7 @@ func New(o Options) *Proxy {
 	if o.CA != nil {
 		p.certs = newCerts(o.CA)
 	}
-	p.secure = &http.Transport{
+	p.pools.secure = &http.Transport{
 		DialContext:           p.dial,
 		TLSClientConfig:       &tls.Config{RootCAs: o.Roots, MinVersion: tls.VersionTLS12},
 		ForceAttemptHTTP2:     true,
@@ -155,7 +159,7 @@ func New(o Options) *Proxy {
 		IdleConnTimeout:       idleTimeout,
 	}
 	// Carry an upgrade, such as a WebSocket, over HTTP/1.1, the one version that switches protocols
-	p.upgrade = &http.Transport{
+	p.pools.upgrade = &http.Transport{
 		DialContext:     p.dial,
 		TLSClientConfig: &tls.Config{RootCAs: o.Roots, MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}},
 		TLSNextProto:    map[string]func(string, *tls.Conn) http.RoundTripper{},
@@ -187,7 +191,7 @@ func (p *Proxy) Handle(ctx context.Context, c net.Conn) {
 // Close stops the proxy and ends every connection it serves.
 func (p *Proxy) Close() error {
 	p.stop()
-	p.secure.CloseIdleConnections()
+	p.pools.closeIdle()
 	return p.srv.Close()
 }
 
@@ -287,7 +291,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.audit.Request("", r.Method, urlOf(r, host, port), audit.Listed(rule, true), nil)
-	p.fwd.ServeHTTP(w, r)
+	p.fwd.ServeHTTP(w, decided(r, rule))
 }
 
 // failed is the verdict on a host the entry let through that the proxy failed to reach: turned away where its

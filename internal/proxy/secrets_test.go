@@ -716,3 +716,48 @@ func TestProxyRefusesACertSecretThatHoldsNoCertificate(t *testing.T) {
 		t.Errorf("log = %s, want it to name %s", in.log.String(), fixture.Secret)
 	}
 }
+
+// A request inside a tunnel whose entry the allowlist dropped since the tunnel opened is refused before any dial, as
+// each request inside a tunnel is decided on its own.
+func TestProxyRefusesARequestInATunnelWhoseEntryWent(t *testing.T) {
+	u := newUpstreams()
+	ca, roots := certtest.CA(t)
+	policy := &changing{}
+	policy.to(config.Host{Name: fixture.PrivateAddress, Ports: []int{fixture.Port}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	p := proxy.New(proxy.Options{
+		Policy:    policy,
+		Dial:      u.dial,
+		Resolver:  u,
+		CA:        &ca,
+		MarkerKey: fixture.MarkerKey,
+		Secrets: func(string) []proxy.Secret {
+			return []proxy.Secret{{Name: fixture.Secret, Value: fixture.TokenValue, Sites: []string{proxy.Header + ":Authorization"}}}
+		},
+	})
+	t.Cleanup(func() { _ = p.Close() })
+	target := net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(fixture.Port))
+	status, r, c := rawRequest(t, p, "CONNECT "+target+" HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
+	// Stop when the tunnel stays shut
+	if status != http.StatusOK || r.Buffered() != 0 {
+		t.Fatalf("Setup: CONNECT %s = %d, want %d", target, status, http.StatusOK)
+	}
+	tc := tls.Client(c, &tls.Config{ServerName: fixture.PrivateAddress, RootCAs: roots, MinVersion: tls.VersionTLS12})
+	// Stop when the handshake fails
+	if err := tc.HandshakeContext(t.Context()); err != nil {
+		t.Fatalf("Setup: TLS handshake with %s = %v", fixture.PrivateAddress, err)
+	}
+	policy.to()
+
+	_, _ = io.WriteString(tc, "GET / HTTP/1.1\r\nHost: "+fixture.PrivateAddress+"\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(tc), nil)
+
+	// Stop when the tunnel gives no answer
+	if err != nil {
+		t.Fatalf("GET after the entry went = %v, want an answer", err)
+	}
+	defer resp.Body.Close()
+	// Require a refusal before any dial
+	if resp.StatusCode != http.StatusForbidden || len(u.dials()) != 0 {
+		t.Errorf("GET after the entry went = %d with dials %v, want %d and none", resp.StatusCode, u.dials(), http.StatusForbidden)
+	}
+}

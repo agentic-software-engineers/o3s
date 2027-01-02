@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -120,6 +121,61 @@ func TestProxyReachesAPrivateAddressTheAllowlistNames(t *testing.T) {
 	// Require the proxy to dial the named address
 	if diff := cmp.Diff([]string{net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(fixture.Port))}, u.dials()); diff != "" {
 		t.Errorf("dials (-want +got):\n%s", diff)
+	}
+}
+
+// once lets the hosts through on the first question alone, as an allowlist whose entry goes right after the decision.
+type once struct {
+	proxy.Policy
+	asked atomic.Bool
+}
+
+// Rule answers as the policy does the first time, and lets nothing through after.
+func (o *once) Rule(network, host string, port int) (string, bool) {
+	// Answer no after the first question
+	if o.asked.Swap(true) {
+		return "", false
+	}
+	return o.Policy.Rule(network, host, port)
+}
+
+// Plain web traffic is dialed with the rule its decision took, so the dial checks the address the decision let through.
+func TestProxyDialsWithTheRuleTheDecisionTook(t *testing.T) {
+	u := newUpstreams()
+	hosts := []config.Host{{Name: fixture.PrivateAddress, Ports: []int{plainPort}, NeededBy: config.NeededBy{Run: []string{"user"}}}}
+	p := proxy.New(proxy.Options{Policy: &once{Policy: (&config.Config{Hosts: hosts}).In(config.Run)}, Dial: u.dial, Resolver: u})
+	t.Cleanup(func() { _ = p.Close() })
+
+	_, _ = get(t, client(t, p), "http://"+fixture.PrivateAddress+"/")
+
+	// Require the proxy to dial the address the decision let through
+	if diff := cmp.Diff([]string{net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(plainPort))}, u.dials()); diff != "" {
+		t.Errorf("dials (-want +got):\n%s", diff)
+	}
+}
+
+// A plain request another entry lets through once the allowlist changes opens a connection of its own, as a connection
+// carries only the requests the entry it was dialed under lets through.
+func TestProxyDialsAnewForARequestAnotherEntryLetsThrough(t *testing.T) {
+	u := newUpstreams()
+	srv := replying(t, false)
+	target := net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(plainPort))
+	u.mu.Lock()
+	u.routes[target] = srv.Listener.Addr().String()
+	u.mu.Unlock()
+	policy := &changing{}
+	policy.to(config.Host{Name: fixture.PrivateAddress, Ports: []int{plainPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	p := proxy.New(proxy.Options{Policy: policy, Dial: u.dial, Resolver: u})
+	t.Cleanup(func() { _ = p.Close() })
+	c := client(t, p)
+	_, _ = get(t, c, "http://"+fixture.PrivateAddress+"/")
+	policy.to(config.Host{Name: fixture.PrivateRange, Ports: []int{plainPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	status, _ := get(t, c, "http://"+fixture.PrivateAddress+"/")
+
+	// Require the second request on a connection of its own
+	if diff := cmp.Diff([]string{target, target}, u.dials()); status != http.StatusOK || diff != "" {
+		t.Errorf("GET after the change = %d, dials (-want +got):\n%s", status, diff)
 	}
 }
 
