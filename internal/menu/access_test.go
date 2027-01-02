@@ -105,3 +105,15 @@ func TestRightsCellsCarryTheirState(t *testing.T) {
 		t.Errorf("states = %q, want %q", got, want)
 	}
 }
+
+// Something this machine forwards into the cage shows marked, as it widens what the cage holds, and something the
+// cage keeps out shows as it stands.
+func TestAForwardShowsMarked(t *testing.T) {
+	forwarded := ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code"})
+	refused := ForwardRow(access.Forward{What: "SSH agent", Mode: access.Refused, Via: "VS Code"})
+
+	// Require the mark on the forward alone, and each row plain as it reads
+	if forwarded[0].State != status.Forwarded || refused[0].State != "" || !cmp.Equal(Plain(forwarded), []string{"forwarded", "VS Code", "none"}) || !cmp.Equal(Plain(refused), []string{"refused", "VS Code", "none"}) {
+		t.Errorf("rows = %+v, %+v, want the forward marked alone", forwarded, refused)
+	}
+}

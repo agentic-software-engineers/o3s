@@ -90,6 +90,11 @@ func writeAccess(out io.Writer, a access.Access, now time.Time) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	forwards := rows(a.FromMachine, func(f access.Forward) (string, []menu.Cell) { return f.What, menu.ForwardRow(f) })
+	// Say so where the engine gives no answer on the cage's mounts
+	if a.FromMachine == nil {
+		forwards = [][]string{menu.ForwardUnread}
+	}
 	widens := rows(a.Widen, func(w access.Widening) (string, []menu.Cell) { return w.Feature, menu.WideningRow(w) })
 	// Say so where the features of the cage stay unread
 	if a.Widen == nil {
@@ -103,7 +108,7 @@ func writeAccess(out io.Writer, a access.Access, now time.Time) error {
 		{menu.SecretAccessHeader, rows(a.Secrets, func(s access.Secret) (string, []menu.Cell) { return s.Name, menu.SecretAccessRow(s, now) })},
 		{menu.KeyAccessHeader, rows(a.Keys, func(k access.Key) (string, []menu.Cell) { return k.Name, menu.KeyAccessRow(k, now) })},
 		{menu.BlockedAccessHeader, rows(a.Blocked, func(n blocked.Name) (string, []menu.Cell) { return n.Name, menu.BlockedRow(n, now) })},
-		{menu.ForwardHeader, rows(a.FromMachine, func(f access.Forward) (string, []menu.Cell) { return f.What, menu.ForwardRow(f) })},
+		{menu.ForwardHeader, forwards},
 		{menu.WideningHeader, widens},
 	}
 	// Write every further section as a table of its own

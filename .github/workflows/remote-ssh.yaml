@@ -143,7 +143,7 @@ jobs:
           $PSNativeCommandArgumentPassing = 'Standard'
           Set-Service ssh-agent -StartupType Manual
           Start-Service ssh-agent
-          ssh-keygen -q -t ed25519 -N '' -C o3s-wsl -f "$env:RUNNER_TEMP\agent-key"
+          ssh-keygen -q -t ecdsa -b 384 -N '' -C o3s-wsl -f "$env:RUNNER_TEMP\agent-key"
           if ($LASTEXITCODE -ne 0) { throw "ssh-keygen exited $LASTEXITCODE" }
           ssh-add "$env:RUNNER_TEMP\agent-key"
           if ($LASTEXITCODE -ne 0) { throw "ssh-add exited $LASTEXITCODE" }
@@ -178,7 +178,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends openssh-server
-          ssh-keygen -q -t ed25519 -N '' -C o3s-forwarded -f "$RUNNER_TEMP/agent-key"
+          ssh-keygen -q -t ecdsa -b 384 -N '' -C o3s-forwarded -f "$RUNNER_TEMP/agent-key"
           install -d -m 0700 ~/.ssh
           cat "$RUNNER_TEMP/agent-key.pub" >> ~/.ssh/authorized_keys
           chmod 0600 ~/.ssh/authorized_keys
