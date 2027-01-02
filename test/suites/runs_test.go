@@ -42,7 +42,7 @@ func concurrencyOf(t *testing.T, path string) concurrency {
 	return doc.Concurrency
 }
 
-// A label starts no run, since the ready job reads the labels as they stand, so a pull request labelled the moment it
+// A label starts no run, since the ready job reads the labels as they stand, so a pull request labeled the moment it
 // opens, moves or becomes ready starts one run, whose checks its required checks read.
 func TestALabelStartsNoRun(t *testing.T) {
 	data, err := os.ReadFile(workflow)
