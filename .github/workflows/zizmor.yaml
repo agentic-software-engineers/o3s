@@ -48,3 +48,19 @@ jobs:
       - uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
           args: -color
+
+  renovate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # check out the Renovate configuration the check reads
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # check the Renovate configuration with Renovate's own validator in the image pinned by hash, strictly, so a
+      # setting Renovate would refuse, which stops every update of the repository, or migrate fails here before main
+      - uses: docker://ghcr.io/renovatebot/renovate:45.61.2@sha256:84115b8d7dd960d39105d958f1f765e0cd55fb9fd235a37f683e1021ea89075f
+        with:
+          args: renovate-config-validator --strict
