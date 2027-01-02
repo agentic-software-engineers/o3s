@@ -458,6 +458,13 @@ func stage(cmd *cobra.Command, r homes.Record) error {
 	if c, err := config.Load(dir); err == nil && c.Isolation == config.Process {
 		warn(cmd.ErrOrStderr(), `the home runs without its VM, remove "isolation" from o3s.json to go back to the secure default`)
 	}
+	// Wait for the stack's images the VM's image carries, which load beside the boot
+	if r.Guest {
+		// Hand back images that fail to load
+		if err := startUnit(cmd.Context(), vm.ImagesUnit); err != nil {
+			return fmt.Errorf("load the stack's images: %w", err)
+		}
+	}
 	// Hand back an engine too old to mount the cage's tools
 	if err := host.CheckEngine(cmd.Context()); err != nil {
 		return err

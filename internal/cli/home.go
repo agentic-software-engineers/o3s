@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -50,10 +51,20 @@ func newHomeReceive() *cobra.Command {
 				return err
 			}
 			// Have the system trust the proxy's CA the view carried, before any tool reaches out through the proxy
-			if out, err := exec.CommandContext(cmd.Context(), "sudo", "-n", "systemctl", "start", vm.TrustUnit).CombinedOutput(); err != nil {
-				return fmt.Errorf("trust the proxy's CA: %w\n%s", err, out)
+			if err := startUnit(cmd.Context(), vm.TrustUnit); err != nil {
+				return fmt.Errorf("trust the proxy's CA: %w", err)
 			}
 			return homes.Save(r)
 		},
 	}
+}
+
+// startUnit starts a unit of the VM's image from inside the VM and waits until it is done, handing back what systemd
+// says of one that fails.
+func startUnit(ctx context.Context, unit string) error {
+	// Name the unit's failure in systemd's words
+	if out, err := exec.CommandContext(ctx, "sudo", "-n", "systemctl", "start", unit).CombinedOutput(); err != nil {
+		return fmt.Errorf("%w\n%s", err, out)
+	}
+	return nil
 }

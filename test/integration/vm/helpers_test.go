@@ -188,7 +188,8 @@ func keepingTheVMsLogs(t *testing.T, d vm.Driver, name string) {
 	})
 }
 
-// started starts the test's VM, which returns once the guest says it is up, and hands back how long that took.
+// started starts the test's VM and waits for the stack's images to load in it, and hands back how long the guest took to
+// say it is up.
 func started(t *testing.T, d vm.Driver) time.Duration {
 	t.Helper()
 	start := time.Now()
@@ -196,7 +197,12 @@ func started(t *testing.T, d vm.Driver) time.Duration {
 	if err := d.Start(t.Context(), fixture.VMName); err != nil {
 		t.Fatalf("Start() = %v", err)
 	}
-	return time.Since(start)
+	took := time.Since(start)
+	// Stop when the images fail to load
+	if out, err := guest(t, d, fixture.VMName, "sudo", "systemctl", "start", vm.ImagesUnit); err != nil {
+		t.Fatalf("load the stack's images = %v\n%s", err, out)
+	}
+	return took
 }
 
 // guest runs a command in the VM and hands back what it printed.

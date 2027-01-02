@@ -25,6 +25,8 @@ cd $WORK/o3s
 env O3S_HOST=
 exec o3s init
 ! stdout 'CA|host process|Wrote'
+# once the images the VM's image carries have loaded
+grep '^-n systemctl start o3s-images.service$' $WORK/sudo.log
 grep '^O3S_SOCKETS=/run/o3s-cage$' .devcontainer/.env
 grep '^O3S_PROXY_CERT_DIR='$WORK'/.local/state/o3s/proxy$' .devcontainer/.env
 grep '^O3S_STACK=o3s$' .devcontainer/.env

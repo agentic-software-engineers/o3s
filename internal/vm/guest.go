@@ -10,6 +10,8 @@ const (
 	GuestProxy = GuestHome + "/.local/state/o3s/proxy"
 	// TrustUnit is the image's unit that installs the received CA certificate into the system's trust store.
 	TrustUnit = "o3s-trust.service"
+	// ImagesUnit is the image's unit that loads the stack's images into the engine's store, where the store lacks one.
+	ImagesUnit = "o3s-images.service"
 )
 
 // GuestClockPort is the guest-side vsock port on which a VM takes the host's wall clock.

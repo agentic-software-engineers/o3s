@@ -164,6 +164,24 @@ func TestTheImageInstallsTheProxysCAIntoTheTrustStore(t *testing.T) {
 	}
 }
 
+// The VM says it is up with its engine running, apart from the load of the stack's images, which the guest's o3s waits
+// for by the unit it names before it starts the stack.
+func TestTheVMSaysItIsUpApartFromTheStacksImages(t *testing.T) {
+	ready, images := unit(t, "o3s-ready.service"), unit(t, vm.ImagesUnit)
+
+	// Require the ready line to wait for the engine alone
+	if !strings.Contains(ready, "docker.service") || strings.Contains(ready, vm.ImagesUnit) {
+		t.Errorf("o3s-ready.service = \n%s\nwant it after docker.service and apart from %s", ready, vm.ImagesUnit)
+	}
+	// Require a start of the unit to last until the images are in the engine's store
+	for _, want := range []string{"Type=oneshot\n", "ExecStart=/usr/bin/docker load "} {
+		// Report a line the unit lacks
+		if !strings.Contains(images, want) {
+			t.Errorf("%s lacks %q:\n%s", vm.ImagesUnit, want, images)
+		}
+	}
+}
+
 // The VM's image gives every command the host runs in the VM the variables the cage's tools read the trust store by,
 // from the one list the cage keeps.
 func TestTheImageGivesEveryCommandTheCagesTrustVariables(t *testing.T) {
