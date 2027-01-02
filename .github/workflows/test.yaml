@@ -796,6 +796,11 @@ jobs:
           test -S "${runtime}/systemd/private"
           echo "XDG_RUNTIME_DIR=${runtime}" >> "${GITHUB_ENV}"
 
+      # install the .NET SDK that publishes the strict chain validator the proxy's certificate is checked with
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.204
+
       # run the tests that raise one component of the stack, on the cage image this run built, and each failed test
       # again on its own, so a test that passes on a later attempt shows as flaky
       - name: Run the integration tests

@@ -67,6 +67,30 @@ func aSecret(t *testing.T, name, value string) {
 	}
 }
 
+// A strict chain validator, .NET's, accepts the certificate the proxy shows for a secret's host, so the traits the
+// proxy's own tests pin hold for the strictest clients too.
+func TestAStrictClientAcceptsTheProxysCertificate(t *testing.T) {
+	stacktest.ATestServer(t, fixture.ServerAddress, fixture.ServerPort, fixture.EchoHost, fixture.MirrorHost)
+	aCage(t, serverPolicy())
+	aSecret(t, fixture.Secret, fixture.TokenValue)
+	stacktest.ADotnetProbeIn(t, "cage")
+
+	deadline := time.Now().Add(15 * time.Second)
+	// Ask again until the host process holds the secret, whose host the proxy then intercepts, or the time runs out
+	for {
+		out, err := stacktest.Exec(t, "cage", stacktest.DotnetProbePath, url(fixture.EchoHost, "/token"))
+		// Stop once the host answers over the certificate the proxy issued
+		if err == nil && strings.HasPrefix(out, "200 ") && strings.Contains(out, stacktest.ProxyIssuer) {
+			return
+		}
+		// Report a probe that keeps failing once the time runs out
+		if time.Now().After(deadline) {
+			t.Fatalf("the .NET probe = %v\n%s\nwant 200 over a certificate %s issued", err, out, stacktest.ProxyIssuer)
+		}
+		time.Sleep(time.Second)
+	}
+}
+
 // The proxy carries a gRPC call through the interception a secret's host takes, carries the WebSocket kubectl exec
 // opens both through that interception and through a plain tunnel, and swaps the secret in for its own host alone.
 func TestTheProxyCarriesGRPCWebSocketsAndSecretsToTheirHost(t *testing.T) {
