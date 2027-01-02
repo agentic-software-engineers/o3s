@@ -389,6 +389,20 @@ func TestAnUnreadAccessShowsAsUnread(t *testing.T) {
 	}
 }
 
+// A home whose cage a machine home runs names where its access is held in one row, in place of the sections its
+// read holds, and the keys and the refused names stay.
+func TestAMachineHomesAccessShowsWhereItIsHeld(t *testing.T) {
+	h := aHomeWithAccess()
+	h.OnMachine, h.Access = true, access.Access{}
+
+	groups, labels := sections(h)
+
+	// Require the row that names where the access is held in place of what the read holds
+	if !cmp.Equal([]string{"Access", "Keys", "Blocked"}, groups) || !cmp.Equal([]string{"held by the machine home"}, labels["Access"]) {
+		t.Errorf("Home = groups %v, rows %v, want the access held by the machine home", groups, labels)
+	}
+}
+
 // sections reads a home's home tab: the names of its groups in order, and the rows of each by its group, the tab's
 // own rows by their values.
 func sections(h Home) ([]string, map[string][]string) {
@@ -421,6 +435,7 @@ func TestTheOverviewKeepsTheMarksOfItsWarnings(t *testing.T) {
 		"VS Code forwards":  {{Value: "SSH agent, #160", State: status.Forwarded}},
 		"mounts":            {{Value: fixture.HomeDir + " read-only"}},
 		fixture.SignIn:      {{Value: "sign-in"}, {Value: "repo", State: status.SignedIn}},
+		fixture.AgeKey:      {{Value: "logs in nowhere"}, {Value: "signs nothing"}, {Value: "closed"}},
 	}
 	// Look at every row that warns, and at one with nothing to warn of
 	for label, want := range cases {

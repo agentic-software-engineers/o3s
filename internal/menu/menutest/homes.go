@@ -43,7 +43,7 @@ func Homes() []Home {
 	stopped := full()
 	stopped.Stack, stopped.AtBoot = stack(status.Stopped), true
 	onMachine := full()
-	onMachine.Stack, onMachine.Blocked, onMachine.OnMachine = nil, nil, true
+	onMachine.Stack, onMachine.Blocked, onMachine.Access, onMachine.OnMachine = nil, nil, access.Access{}, true
 	return []Home{
 		{Name: "outside", Home: menu.Home{Name: homes.Default, Dir: Dir, Now: fixture.Now, Secrets: secrets(), VMNeeds: vmNeeds, ProcessNeeds: processNeeds, Boots: true}},
 		{Name: "running", Home: full()},
