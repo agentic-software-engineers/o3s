@@ -73,14 +73,23 @@ var _ Driver = CloudHypervisor{}
 // Engine names the engine homes record for this driver.
 func (CloudHypervisor) Engine() string { return homes.CloudHypervisor }
 
+// KVMStep is the one step that opens KVM to the user on Linux: joining the kvm group, which owns /dev/kvm.
+const KVMStep = "sudo usermod -aG kvm $USER"
+
 // Needs names what this host needs to run the VMs: KVM open to the user.
 func (CloudHypervisor) Needs() []need.Need {
-	kvm := need.Need{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}
-	// Name the fix where the user lacks KVM
-	if unix.Access("/dev/kvm", unix.R_OK|unix.W_OK) != nil {
-		kvm = need.Need{Name: "/dev/kvm", Says: "fix: sudo usermod -aG kvm $USER, then log in again", Err: ErrNoKVM}
+	return []need.Need{kvmNeed(unix.Access("/dev/kvm", unix.R_OK|unix.W_OK) == nil)}
+}
+
+// kvmNeed is KVM as a need: met where /dev/kvm is open to the user, and otherwise the group step that opens it, which
+// takes effect at the user's next login.
+func kvmNeed(open bool) need.Need {
+	// Name KVM met where it is open
+	if open {
+		return need.Need{Name: "/dev/kvm", Met: true, Says: "KVM open to you"}
 	}
-	return []need.Need{kvm}
+	fix := KVMStep + ", then log in again"
+	return need.Need{Name: "/dev/kvm", Says: "fix: " + fix, Err: fmt.Errorf("%w, fix: %s so the kvm group takes effect", ErrNoKVM, fix)}
 }
 
 // Vsock is the host side of the VM's vsock device, in the VM's folder.

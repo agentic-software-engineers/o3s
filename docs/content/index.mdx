@@ -50,6 +50,12 @@ Your package manager brings curl and xz, for example on Debian and Ubuntu:
 ```sh
 sudo apt-get install curl xz-utils
 ```
+
+The home's VM runs through /dev/kvm, which the kvm group owns. Join it once, then log in again so the group takes effect:
+
+```sh
+sudo usermod -aG kvm $USER
+```
 </Platform>
 
 <Platform only="macos">
