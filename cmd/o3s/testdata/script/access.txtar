@@ -36,7 +36,7 @@ stdout '"widen": null'
 stderr 'unknown command "nosuch" for "o3s access"'
 
 -- cage-metadata --
-[{"id": "registry.example.com/features/tool:1", "privileged": true}, {"id": "registry.example.com/features/other:1"}]
+[{"id": "registry.example.com/features/tool:1", "privileged": true}, {"id": "registry.example.com/features/other:1"}, {"remoteUser": "ubuntu", "capAdd": ["SYS_PTRACE"]}]
 -- o3s.json --
 {
   "$schema": "./.devcontainer/o3s.schema.json",
@@ -64,3 +64,4 @@ EXAMPLE_TOKEN  none  unknown until first use  not yet  none
 
 FEATURE                               WIDENS
 registry.example.com/features/tool:1  privileged ! full privileges
+devcontainer.json                     cap SYS_PTRACE
