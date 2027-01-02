@@ -1,0 +1,20 @@
+---
+title: Support
+description: Every system o3s runs on, with the check behind each.
+---
+
+Each row names a system, the GitHub runners o3s is checked on there, and the CI jobs that check it, each as its workflow file and job. A system built without its boot names the job that builds it.
+
+| System | What runs there | Runners | Checked by |
+|---|---|---|---|
+| Linux on amd64 | A home without its VM, on Docker Engine | `ubuntu-22.04`, `ubuntu-24.04`, `ubuntu-26.04` | `test.yaml: process`, `test.yaml: cli` |
+| Linux on amd64 | A home's VM, with Cloud Hypervisor on KVM | `ubuntu-24.04`, `ubuntu-26.04` | `test.yaml: unix`, `test.yaml: vm-image-check` |
+| Linux on arm64 | A home without its VM, on Docker Engine | `ubuntu-22.04-arm`, `ubuntu-24.04-arm`, `ubuntu-26.04-arm` | `test.yaml: process` |
+| Linux on arm64 | A home's VM, with Cloud Hypervisor on KVM, built with its boot yet to follow | | `vm-image.yaml: image-arm64` |
+| macOS on Intel | A home's VM, with Apple's Virtualization framework | `macos-15-intel` | `test.yaml: unix-macos`, `test.yaml: golangci-lint-macos` |
+| macOS on Apple silicon | A home's VM, with Apple's Virtualization framework, built with its boot yet to follow | | `test.yaml: goreleaser-sign` |
+| Windows on amd64 | A home's VM, with Hyper-V | `windows-2025` | `test.yaml: hcs`, `test.yaml: install-windows`, `test.yaml: golangci-lint` |
+| Windows on arm64 | A home's VM, with Hyper-V, built with its boot yet to follow | | `test.yaml: goreleaser-sign` |
+| WSL on Windows | o3s inside WSL, reached from Windows' own SSH client | `windows-2025` | `remote-ssh.yaml: wsl` |
+| VS Code over SSH | The editor in the cage, on amd64 and arm64 | `ubuntu-24.04`, `ubuntu-24.04-arm` | `remote-ssh.yaml: probe`, `remote-ssh.yaml: forwarded` |
+| Browser | The menu to try, built for WebAssembly | | `test.yaml: wasm-build` |

@@ -1,0 +1,22 @@
+---
+title: Threat model
+description: What o3s guards against, how, and the tests that hold each guarantee.
+---
+
+o3s takes the agent in the cage as the party to guard against: it may run any code, read anything the cage holds and ask for any host. Each row names a threat, the guarantee that meets it, and the tests that hold the guarantee, each as its package and test.
+
+| Threat | Guarantee | Held by |
+|---|---|---|
+| The agent reaches a host the home never allowed | The proxy and the DNS answer the allowed names alone, and the cage has no route around them | `internal/proxy: TestProxyRefusesATunnelToAnUnlistedHost`, `internal/proxy: TestProxyRefusesAListedHostOnAnotherPort`, `internal/dns: TestDNSAnswersADeniedNameWithAnUncachedNXDOMAIN`, `test/e2e/process: TestTheCageIsRefusedADirectConnection` |
+| The agent reaches the host's own network through an allowed name | A name that resolves to a private, loopback or metadata address stays refused unless the allowlist names that address | `internal/proxy: TestProxyRefusesANameThatResolvesInward`, `internal/proxy: TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames` |
+| The agent reaches another host inside an allowed tunnel | The proxy reads the host inside every tunnel and refuses one the tunnel was not opened for, so a secret stays with its own host where hosts share an address | `internal/proxy: TestProxyRefusesAnotherHostInsideATunnel` |
+| A pinned host answers with another server's key | A host the home pins keys for reaches the cage only with one of those keys | `internal/proxy: TestProxyTurnsAwayAHostWhoseKeyItsPinsLeaveOut` |
+| The agent reads a secret's value | The cage holds a marker in each secret's place, and the proxy swaps the value in on the way out | `internal/standin: TestEachSecretHasAMarkerOfItsOwn`, `internal/proxy: TestProxySwapsTheMarkerInTheNamedHeaderAlone` |
+| The agent sends a secret where its binding does not reach | The proxy swaps a marker only on the host, port, method and path its binding names, and only in its own site | `internal/proxy: TestProxyTurnsAwayAPathOutsideTheBinding`, `internal/proxy: TestProxyTurnsAwayAPortOutsideTheBinding`, `internal/proxy: TestProxyTurnsAwayAnotherSecretsMarkerInAnAuthHeader`, `internal/proxy: TestProxyLeavesAnotherSecretsMarkerUnswapped` |
+| The agent keeps using a secret past its time | A binding's end and a token's end take the marker and the stand-in out of use | `internal/proxy: TestProxyTurnsAwayTheMarkerOfAnEndedBinding`, `internal/proxy: TestProxyTurnsAwayTheStandInOfAnEndedToken` |
+| The agent reads a sign-in's real token | The host keeps a sign-in's tokens and the cage holds stand-ins, and a token stays out of a request's query | `internal/proxy: TestProxySwapsASignInsStandInIntoItsHeader`, `internal/proxy: TestProxyKeepsTheStandInOutOfTheQuery` |
+| The agent signs or logs in with the user's SSH keys | Only a key bound to the home reaches the cage, for the destinations and namespaces it is bound to, once the user allows a window | `internal/sshagent: TestAnUnboundKeyStaysOutOfTheCage`, `internal/sshagent: TestALoginElsewhereIsTurnedAwayUnasked`, `internal/sshagent: TestALoginAsksOnceForItsWindow` |
+| The agent runs code on the host through a job | A job runs its approved plan alone, tied to the commit and the policy the user saw, in a fresh container that holds markers in place of secrets | `internal/job: TestPlanTiesThePlanToItsCommitAndPolicy`, `internal/job: TestApplyTakesTheApprovedPlanAndHandsBackTheReturns`, `internal/job: TestRunHandsTheContainerMarkersAndPlainValuesAlone`, `internal/job/providers: TestMirrorRefusesARedirectToAHostOutsideTheJob` |
+| The agent reaches a host service it has no use for | The host answers the cage only on the services it serves, over the home's one transport | `internal/relay: TestVsockPortRefusesAnUnknownService` |
+| The agent changes the tools the cage runs | The cage holds its tools read-only | `test/e2e/process: TestTheCageHoldsItsToolsReadOnly` |
+| A saved home carries a trap to another machine | A home made from a saved folder shows everything it brings before the user agrees, with no sign that redraws the screen, and turns away a part no save writes | `internal/cli: TestInitMakesNoHomeFromAFolderItTurnsAway`, `internal/cli: TestInitShowsNoControlSignsOfAFolder` |

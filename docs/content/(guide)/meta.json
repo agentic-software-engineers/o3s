@@ -1,4 +1,4 @@
 {
   "title": "Guide",
-  "pages": ["configuration", "move", "comparison", "commands"]
+  "pages": ["configuration", "move", "support", "threat-model", "comparison", "commands"]
 }
