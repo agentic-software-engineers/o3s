@@ -7,22 +7,166 @@ on:
         required: true
 permissions: {}
 jobs:
-  image:
-    runs-on: ubuntu-latest
+  ide:
+    name: ide (${{ matrix.case }})
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [old-pin, new-home, updated-home]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
+    env:
+      BUILDX_BAKE_ENTITLEMENTS_FS: 0
+      RC: 0.9.4-rc.1
+      OLD_PIN: 2026.12.19.180514@sha256:02ce7a1eaeb2f6d1d01a8db4d47fa6f31babd188b898bf2e6adcb861ee61ff7f
+      NEW_PIN: 2027.01.02.010542@sha256:6f93748f3e627383f682399ce900b4ad379d1e5acd5c418622eb8b4dc35b480a
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # compare each program of the cage's SSH in both images with the repository's file
-      - name: Compare the programs
+      - uses: ./.github/actions/go
+      - uses: ./.github/actions/kvm
+
+      # stand in for the VS Code CLI, which a runner lacks, and record what o3s asks of it
+      - name: Lay a VS Code CLI that records its runs
         run: |
-          repo=ghcr.io/agentic-software-engineers/o3s-cage
-          for image in "${repo}@sha256:02ce7a1eaeb2f6d1d01a8db4d47fa6f31babd188b898bf2e6adcb861ee61ff7f" "${repo}@sha256:6f93748f3e627383f682399ce900b4ad379d1e5acd5c418622eb8b4dc35b480a"; do
-            docker pull -q "${image}"
-            docker run --rm --entrypoint sh "${image}" -c 'ls -l /usr/local/libexec/o3s/ 2>&1; sha256sum /usr/local/libexec/o3s/sshd-*.sh 2>&1; command -v sshd || echo "no sshd"' | tee listing.txt
-            for f in images/cage/sshd-*.sh; do
-              if grep -q "^$(sha256sum < "${f}" | cut -d ' ' -f 1) .*/$(basename "${f}")$" listing.txt; then echo "SAME ${f}"; else echo "MISSING OR OTHER ${f}"; fi
-            done
-          done
+          mkdir -p "${RUNNER_TEMP}/bin"
+          printf '#!/bin/sh\necho "$*" >> "%s/code.log"\n' "${RUNNER_TEMP}" > "${RUNNER_TEMP}/bin/code"
+          chmod +x "${RUNNER_TEMP}/bin/code"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
+      # build the candidate once more with the new cage pin alone changed
+      - name: Build the candidate with the new pin
+        if: matrix.case != 'old-pin'
+        run: |
+          sed -i "s|^CAGE_IMAGE=.*|CAGE_IMAGE=ghcr.io/agentic-software-engineers/o3s-cage:${NEW_PIN}|" internal/release/cage.env
+          cat internal/release/cage.env
+          mkdir -p "${RUNNER_TEMP}/release"
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${RC} \
+            -X main.bridgeDigest=sha256:becb850b104526da8a40f2b94dc7d8e7fc4911bd83a19140b731bf71aac0966b \
+            -X main.nriDigest=sha256:215e39e11681229b33cbe9e3e844dbb04b1ba161ff4a39f830afc516bf7e8000" \
+            -o "${RUNNER_TEMP}/release/o3s-linux-amd64" ./cmd/o3s
+
+      - name: Install the candidate as released
+        if: matrix.case != 'updated-home'
+        env:
+          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v0.9.4-rc.1
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 "${O3S_RELEASE_URL}/install.sh" | sh
+          ls -l "${HOME}/.local/bin"
+          echo "O3S=${HOME}/.local/bin/o3s-${RC}" >> "${GITHUB_ENV}"
+
+      # take the built binary in the released one's place
+      - name: Take the new pin
+        if: matrix.case == 'new-home'
+        run: install -m 755 "${RUNNER_TEMP}/release/o3s-linux-amd64" "${O3S}"
+
+      - name: Make a home
+        if: matrix.case != 'updated-home'
+        run: |
+          "${O3S}" version || "${O3S}" --version
+          "${O3S}" init --yes
+          "${O3S}" cage start 2>&1 | tee "${RUNNER_TEMP}/start.log"
+
+      - name: Make a home with 0.9.3
+        if: matrix.case == 'updated-home'
+        env:
+          O3S_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/v0.9.3
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 "${O3S_RELEASE_URL}/install.sh" | sh
+          unset O3S_RELEASE_URL
+          o3s init --yes
+          o3s cage start
+          o3s cage shell -- sh -c 'echo kept > ~/projects/kept.txt'
+          echo "O3S=${HOME}/.local/bin/o3s" >> "${GITHUB_ENV}"
+
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+        if: matrix.case == 'updated-home'
+
+      # serve the built binary as the latest release, with the rest of the candidate's files from GitHub
+      - name: Update the home as the notes say
+        if: matrix.case == 'updated-home'
+        run: |
+          oras pull --output "${RUNNER_TEMP}/image" ghcr.io/agentic-software-engineers/o3s-vm@sha256:71025d2363f86c4c6241b1a4012cf55b47d2db9e197c27bfb3be6c977428a5dd
+          cd "${RUNNER_TEMP}/release"
+          real="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${RC}"
+          curl -fsSL "${real}/checksums.txt" | grep -v ' \*\?o3s-linux-amd64$' > sums
+          sha256sum o3s-linux-amd64 >> sums
+          mv sums checksums.txt
+          cat > "${RUNNER_TEMP}/serve.py" <<'P'
+          import http.server, os, sys
+          root, tag, real = sys.argv[1:]
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  name = os.path.basename(self.path)
+                  if self.path == "/latest":
+                      self.send_response(302); self.send_header("Location", "/tag/" + tag); self.end_headers(); return
+                  if name in ("checksums.txt", "o3s-linux-amd64"):
+                      data = open(os.path.join(root, name), "rb").read()
+                      self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
+                  self.send_response(302); self.send_header("Location", real + "/" + name); self.end_headers()
+          http.server.ThreadingHTTPServer(("127.0.0.1", 8099), H).serve_forever()
+          P
+          python3 "${RUNNER_TEMP}/serve.py" "${RUNNER_TEMP}/release" "v${RC}" "${real}" > "${RUNNER_TEMP}/serve.log" 2>&1 &
+          curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8099/latest
+          cd "${GITHUB_WORKSPACE}"
+          O3S_RELEASES_URL=http://127.0.0.1:8099 O3S_VM_IMAGE="${RUNNER_TEMP}/image/o3s-vm-amd64.raw.zst" o3s update --yes
+          cat "${RUNNER_TEMP}/serve.log"
+          cmp "$(readlink -f "$(command -v o3s)")" "${RUNNER_TEMP}/release/o3s-linux-amd64" && echo "RESULT o3s on PATH is the build with the new pin"
+          o3s cage stop
+          o3s cage start 2>&1 | tee "${RUNNER_TEMP}/start.log"
+          o3s cage rebuild 2>&1 | tee "${RUNNER_TEMP}/rebuild.log"
+          test "$(o3s cage shell -- cat /home/ubuntu/projects/kept.txt | tr -d '\r')" = kept && echo "RESULT the project survived"
+
+      - name: Show the cage image the home names
+        run: grep -rn "o3s-cage:" "${HOME}/.local/state/o3s/homes" --include=compose.yaml | head
+
+      # open the cage as a user does, and log in over the entry o3s wrote
+      - name: Open the cage over SSH
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          set +e
+          "${O3S}" cage ide > ide.log 2>&1; code=$?
+          cat ide.log
+          echo "RESULT cage ide exit ${code}"
+          if [ "${CASE}" = old-pin ]; then
+            [ "${code}" -ne 0 ] && grep -q 'pair with the cage' ide.log && echo "RESULT the old pin fails at the pairing" && exit 0
+            exit 1
+          fi
+          [ "${code}" -eq 0 ] || exit 1
+          cat "${RUNNER_TEMP}/code.log"
+          cat "${HOME}/.local/state/o3s/ssh/o3s.cage.config"
+          ssh -o BatchMode=yes o3s.cage 'id -un; hostname; ls -d ~/projects; command -v sshd; git --version' || exit 1
+          echo "RESULT ssh logged in"
+          ! grep -n "goes without the extensions\|No such file" ide.log "${RUNNER_TEMP}"/*.log || exit 1
+          echo "RESULT no extension warning"
+
+      # follow the notes' step for pushes, and compare the host's ports before and after
+      - name: Bind a secret to github.com
+        if: matrix.case != 'old-pin'
+        run: |
+          "${O3S}" firewall add github.com --port 443 --port 22
+          "${O3S}" firewall --json > before.json
+          echo not-a-token | "${O3S}" secret add PUSH_TOKEN
+          "${O3S}" firewall add github.com --secret PUSH_TOKEN --helper git
+          "${O3S}" firewall --json > after.json
+          grep -n -B3 -A14 '"github.com"' before.json
+          echo ------ after
+          grep -n -B3 -A22 '"github.com"' after.json
+
+      - name: Collect the home's logs
+        if: failure()
+        run: |
+          "${O3S:-o3s}" --home o3s cage logs "${RUNNER_TEMP}/failure-logs" || true
+          cp ide.log "${RUNNER_TEMP}"/*.log "${RUNNER_TEMP}/failure-logs/" || true
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-logs-ide-${{ matrix.case }}
+          path: ${{ runner.temp }}/failure-logs
+          if-no-files-found: ignore
+          retention-days: 7
