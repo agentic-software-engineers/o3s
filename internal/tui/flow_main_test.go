@@ -8,12 +8,12 @@ import (
 )
 
 // The home opens at its Home tab: the tabs on the title line, the stack's facts, then what waits for the user, the
-// cage and the update.
+// cage and the update, and what the cage can do below them.
 func TestFlowTheHomeOpensAtItsHomeTab(t *testing.T) {
 	m, _ := onHome(t, homeNamed(t, "running"), usualWidth, usualHeight)
 
 	// Require the tabs, the facts above the rows and the rows in their order
-	requireLines(t, m, homeTitle, "The home at a glance, and what waits for you.", "", "  Cage     ● running", "  Host     ● running", "  Starts   by hand", "", "❯ 2 wait for your answer   on Activity", "  The cage                 open, start, stop", "  Update                   cli "+fixture.Version+" -> "+fixture.NewerVersion)
+	requireLines(t, m, homeTitle, "What this cage can do, as the proxy enforces it now.", "", "  Cage     ● running", "  Host     ● running", "  Starts   by hand", "", "❯ 2 wait for your answer   on Activity", "  The cage                 open, start, stop", "  Update                   cli "+fixture.Version+" -> "+fixture.NewerVersion, "  Reaches")
 }
 
 // Esc from a dialog a home tab led into lands back on that tab, on the row it began at.
