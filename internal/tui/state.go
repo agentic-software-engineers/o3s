@@ -32,6 +32,7 @@ var looks = map[status.Word]look{
 	status.Invalid:     {symbol: "✗", color: removed},
 	status.Loading:     {symbol: turningMark, color: dim},
 	status.Missing:     {symbol: "✗", color: removed},
+	status.More:        {symbol: "!", color: warning},
 	status.NotSignedIn: {symbol: "!", color: warning},
 	status.Off:         {symbol: "●", color: dim},
 	status.Passthrough: {symbol: "!", color: warning},

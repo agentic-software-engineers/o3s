@@ -28,6 +28,8 @@ const (
 	Loading Word = "loading"
 	// Missing is something the machine needs and lacks.
 	Missing Word = "missing"
+	// More is a token that holds rights beyond what the installed features need of it.
+	More Word = "more"
 	// NotSignedIn is a sign-in that holds no grant yet.
 	NotSignedIn Word = "not signed in"
 	// Off is a sign-in whose tool checks its tokens, which stays off until the user lets its tokens pass through.
@@ -59,4 +61,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Installed, Invalid, Loading, Missing, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
