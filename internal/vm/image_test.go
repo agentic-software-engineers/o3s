@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,7 +74,21 @@ func keepMachine(t *testing.T, dir string, m Machine) {
 func up(context.Context) error { return nil }
 
 // errHang is a guest that fails to come up.
-var errHang = notUp{errors.New("the guest is yet to say it is up")}
+var errHang = notUp{error: errors.New("the VM ended before its guest said it was up")}
+
+// errSlow is a guest still silent once the wait for it runs out.
+var errSlow = notUp{error: errors.New("the guest is yet to say it is up"), slow: true}
+
+// failing is a start whose guest fails as given while the VM boots the newer image, and comes up on every other disk.
+func failing(r roots, err error) func(context.Context) error {
+	return func(context.Context) error {
+		// Fail the guest of the newer image
+		if disk, _ := os.ReadFile(r.boot); string(disk) == fixture.Reply {
+			return err
+		}
+		return nil
+	}
+}
 
 // A staged image takes the booted disk's place at the next start, and its fallback goes once the guest is up.
 func TestAStagedImageBootsAndKeepsNoFallbackOnceUp(t *testing.T) {
@@ -314,6 +329,91 @@ func TestEveryCutOffStepFinishesAtTheNextStart(t *testing.T) {
 				t.Errorf("bootRoot() = %v, boots %q of %s, rejects %q, fallback %t, staged %t, want %q of %s rejecting %q", err, disk, image, m.Rejected.Sum, exists(r.fallback), exists(r.staged), c.disk, c.image, c.rejected)
 			}
 		})
+	}
+}
+
+// A new image that is slow to come up leaves the VM on its earlier disk and waits for another start, and its last try
+// has the VM take it no more.
+func TestASlowImageGetsItsTries(t *testing.T) {
+	dir, r := aVMFolder(t, fixture.ImageSum)
+	stageReply(t, dir, r)
+	// Start the VM once for each try
+	for try := 1; try <= mostTries; try++ {
+		err := bootRoot(t.Context(), dir, r, failing(r, errSlow), up)
+
+		disk, image := booted(t, dir, r)
+		m, _ := readMachine(dir)
+		// Require the earlier disk booted again after every try
+		if !errors.Is(err, ErrRolledBack) || !errors.Is(err, errSlow) || disk != fixture.Message || image != fixture.ImageSum || exists(r.fallback) {
+			t.Fatalf("try %d: bootRoot() = %v, boots %q of %s, fallback %t, want ErrRolledBack and %q of %s", try, err, disk, image, exists(r.fallback), fixture.Message, fixture.ImageSum)
+		}
+		// Require the failure to name what becomes of the image
+		if last := try == mostTries; strings.Contains(err.Error(), "takes the new image no more") != last || strings.Contains(err.Error(), "tries the new image again") == last {
+			t.Errorf("try %d: bootRoot() = %v, want another try named up to try %d and none from then on", try, err, mostTries)
+		}
+		// Require the image to wait until its last try, and to stay out after it
+		if last := try == mostTries; exists(r.staged) == last || (m.Staged.Sum == fixture.NewerImageSum) == last || (m.Rejected.Sum == fixture.NewerImageSum) != last {
+			t.Errorf("try %d: staged disk %t, staged %q, rejected %q, want the image staged up to try %d and rejected from then on", try, exists(r.staged), m.Staged.Sum, m.Rejected.Sum, mostTries)
+		}
+	}
+}
+
+// A new image that was slow once boots at the next start, and the VM keeps it with its tries forgotten.
+func TestAnImageSlowOnceBootsAtTheNextStart(t *testing.T) {
+	dir, r := aVMFolder(t, fixture.ImageSum)
+	stageReply(t, dir, r)
+	_ = bootRoot(t.Context(), dir, r, failing(r, errSlow), up)
+
+	err := bootRoot(t.Context(), dir, r, up, up)
+
+	disk, image := booted(t, dir, r)
+	m, _ := readMachine(dir)
+	// Require the new disk booted, with nothing left of its trial
+	if err != nil || disk != fixture.Reply || image != fixture.NewerImageSum || m.Tries != 0 || m.Rejected.Sum != "" || exists(r.fallback) || exists(r.staged) {
+		t.Errorf("bootRoot() = %v, boots %q of %s after %d tries, rejects %q, want %q of %s", err, disk, image, m.Tries, m.Rejected.Sum, fixture.Reply, fixture.NewerImageSum)
+	}
+}
+
+// A newer image staged while a slow one is on trial keeps its place, and the slow one goes.
+func TestANewerImageTakesThePlaceOfASlowOne(t *testing.T) {
+	dir, r := aVMFolder(t, fixture.ImageSum)
+	stageReply(t, dir, r)
+	ctx, end := context.WithCancel(t.Context())
+	// Leave the trial to the next start, as a start its caller ends does
+	_ = bootRoot(ctx, dir, r, func(context.Context) error { end(); return errSlow }, up)
+	// Stop when the newer image fails to stage
+	if _, err := stageRoot(dir, r, filepath.Join(dir, testData), Base{Sum: fixture.LatestImageSum}, func(path string, _ int64) error {
+		return os.WriteFile(path, nil, 0o600)
+	}); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	err := bootRoot(t.Context(), dir, r, failing(r, errSlow), up)
+
+	disk, _ := booted(t, dir, r)
+	staged, _ := os.ReadFile(r.staged)
+	m, _ := readMachine(dir)
+	// Require the earlier disk booted and the newest image waiting alone
+	if !errors.Is(err, ErrRolledBack) || disk != fixture.Message || !exists(r.staged) || len(staged) != 0 || m.Staged.Sum != fixture.LatestImageSum || m.Tries != 0 {
+		t.Errorf("bootRoot() = %v, boots %q, staged %q with %q after %d tries, want %q booted and %s staged", err, disk, m.Staged.Sum, staged, m.Tries, fixture.Message, fixture.LatestImageSum)
+	}
+}
+
+// A slow image's revert cut off once the fallback moved back leaves the image staged for its next try.
+func TestASlowImagesCutOffRevertKeepsItsNextTry(t *testing.T) {
+	dir, r := aVMFolder(t, fixture.ImageSum)
+	keepMachine(t, dir, Machine{Name: fixture.VMName, Image: Base{Sum: fixture.NewerImageSum}, Fallback: Base{Sum: fixture.ImageSum}})
+	// Stop when the slow image's disk fails to appear
+	if err := os.WriteFile(r.staged, []byte(fixture.Reply), 0o600); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+
+	err := settle(dir, r)
+
+	m, _ := readMachine(dir)
+	// Require the earlier image booted and the slow one staged with its try counted
+	if err != nil || m.Image.Sum != fixture.ImageSum || m.Staged.Sum != fixture.NewerImageSum || m.Tries != 1 || m.Rejected.Sum != "" || !exists(r.staged) {
+		t.Errorf("settle() = %v, boots %s, staged %q after %d tries, rejects %q, want %s booted and %s staged after 1", err, m.Image.Sum, m.Staged.Sum, m.Tries, m.Rejected.Sum, fixture.ImageSum, fixture.NewerImageSum)
 	}
 }
 

@@ -16,6 +16,10 @@ import (
 // unrecorded names the image of a VM made before its folder recorded its image.
 const unrecorded = "unrecorded"
 
+// mostTries is how many starts a new image that is slow to come up gets before the VM takes it no more, the attempts
+// RAUC gives a slot in rauc/rauc v1.15.2 contrib/uboot.sh L6-35. An image whose VM ends gets one.
+const mostTries = 3
+
 // roots names a VM's root disks in its folder: the disk it boots, the disk of a new image staged to take its place, and
 // the disk a trial of a new image keeps to fall back on.
 type roots struct {
@@ -148,15 +152,16 @@ func stageRoot(dir string, r roots, data string, b Base, write func(path string,
 		return false, err
 	}
 	m.unstage()
-	m.Staged, m.StagedAt = b, time.Now().UTC()
+	m.Staged, m.StagedAt, m.Tries = b, time.Now().UTC(), 0
 	return true, writeMachine(dir, m)
 }
 
 // bootRoot starts a VM through its engine, trying a staged image first, in the way of an A/B update with the two roots
 // as files side by side. The staged disk takes the booted one's place, which stays as the fallback until the guest says
 // it is up. Where the guest of the new image fails to come up, its VM ending first or its ready line missing for the
-// whole ready wait, the VM stops and boots again from the fallback, and the start hands back ErrRolledBack. A start the
-// caller ends, or one that fails before the guest can be judged, keeps the trial for the next start.
+// whole ready wait, the VM stops and boots again from the fallback, and the start hands back ErrRolledBack. A guest that
+// was only silent leaves its image staged for another try at the next start, up to its last one. A start the caller
+// ends, or one that fails before the guest can be judged, keeps the trial for the next start.
 func bootRoot(ctx context.Context, dir string, r roots, start, stop func(context.Context) error) error {
 	// Hand back a step a cut-off start left that fails to finish
 	if err := settle(dir, r); err != nil {
@@ -175,12 +180,13 @@ func bootRoot(ctx context.Context, dir string, r roots, start, stop func(context
 	if err == nil {
 		return keep(dir, r)
 	}
+	var failed notUp
 	// Keep the trial for the next start where the start failed before the guest could be judged, so a failure of this
 	// machine never rolls a new image back
-	if !errors.As(err, new(notUp)) {
+	if !errors.As(err, &failed) {
 		return err
 	}
-	return revert(ctx, dir, r, err, start, stop)
+	return revert(ctx, dir, r, failed.slow, err, start, stop)
 }
 
 // swap moves a staged disk into the booted disk's place and keeps the booted one as the fallback, where no trial of an
@@ -215,7 +221,7 @@ func keep(dir string, r roots) error {
 	if err != nil {
 		return err
 	}
-	m.Fallback = Base{}
+	m.Fallback, m.Tries = Base{}, 0
 	// Hand back a machine that fails to keep
 	if err := writeMachine(dir, m); err != nil {
 		return err
@@ -224,15 +230,12 @@ func keep(dir string, r roots) error {
 }
 
 // revert stops a VM whose new image failed to come up, moves the fallback back into the booted disk's place and starts
-// the VM again, handing back the image's failure with ErrRolledBack.
-func revert(ctx context.Context, dir string, r roots, failed error, start, stop func(context.Context) error) error {
+// the VM again, handing back the image's failure with ErrRolledBack. An image that was only slow, with tries left, is
+// staged again first, its disk linked beside the booted one, so the VM keeps a disk to boot at every step.
+func revert(ctx context.Context, dir string, r roots, slow bool, failed error, start, stop func(context.Context) error) error {
 	failed = fmt.Errorf("%w: %w", ErrRolledBack, failed)
 	// Hand back a VM that fails to stop, its trial kept for the next start
 	if err := stop(ctx); err != nil {
-		return errors.Join(failed, err)
-	}
-	// Hand back a fallback that fails to move back
-	if err := os.Rename(r.fallback, r.boot); err != nil {
 		return errors.Join(failed, err)
 	}
 	m, err := readMachine(dir)
@@ -240,12 +243,40 @@ func revert(ctx context.Context, dir string, r roots, failed error, start, stop 
 	if err != nil {
 		return errors.Join(failed, err)
 	}
-	m.Rejected, m.Image, m.Fallback = m.Image, unrecord(m.Fallback), Base{}
+	next := "the VM takes the new image no more"
+	// Keep the disk of a slow image with tries left for the next start, where no newer image waits for it
+	if slow && m.Tries+1 < mostTries && !exists(r.staged) {
+		// Hand back a disk that fails to stay beside the booted one
+		if err := os.Link(r.boot, r.staged); err != nil {
+			return errors.Join(failed, err)
+		}
+		next = fmt.Sprintf("the VM's next start tries the new image again, %d of %d tries used", m.Tries+1, mostTries)
+	}
+	failed = fmt.Errorf("%w, and %s", failed, next)
+	// Hand back a fallback that fails to move back
+	if err := os.Rename(r.fallback, r.boot); err != nil {
+		return errors.Join(failed, err)
+	}
+	m.reverted(exists(r.staged))
 	// Hand back a machine that fails to keep
 	if err := writeMachine(dir, m); err != nil {
 		return errors.Join(failed, err)
 	}
 	return errors.Join(failed, start(ctx))
+}
+
+// reverted records the fallback as the image the VM boots again, and the image on trial as staged for another try where
+// the staged disk is its own, which no record names yet, or as the one the VM takes no more.
+func (m *Machine) reverted(staged bool) {
+	again := staged && m.Staged.Sum == ""
+	tried := m.Image
+	m.Image, m.Fallback = unrecord(m.Fallback), Base{}
+	// Count the try of an image that gets another
+	if again {
+		m.Staged, m.StagedAt, m.Tries = tried, time.Now().UTC(), m.Tries+1
+		return
+	}
+	m.Rejected, m.Tries = tried, 0
 }
 
 // settle finishes the step a cut-off stage, swap, keep or revert left, read from the disks in a VM's folder and the
@@ -271,7 +302,7 @@ func settle(dir string, r roots) error {
 		return os.Remove(r.fallback)
 	// Record a revert cut off once the fallback moved back
 	case !fallback && m.Fallback.Sum != "":
-		m.Rejected, m.Image, m.Fallback = m.Image, unrecord(m.Fallback), Base{}
+		m.reverted(staged)
 	// Drop a staged disk without its record, a stage cut off before it recorded the disk's image
 	case staged && m.Staged.Sum == "":
 		return os.Remove(r.staged)
