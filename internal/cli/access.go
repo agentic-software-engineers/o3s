@@ -90,6 +90,11 @@ func writeAccess(out io.Writer, a access.Access, now time.Time) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	widens := rows(a.Widen, func(w access.Widening) (string, []menu.Cell) { return w.Feature, menu.WideningRow(w) })
+	// Say so where the features of the cage stay unread
+	if a.Widen == nil {
+		widens = [][]string{menu.WideningUnread}
+	}
 	tables := []struct {
 		header []string
 		rows   [][]string
@@ -99,7 +104,7 @@ func writeAccess(out io.Writer, a access.Access, now time.Time) error {
 		{menu.KeyAccessHeader, rows(a.Keys, func(k access.Key) (string, []menu.Cell) { return k.Name, menu.KeyAccessRow(k, now) })},
 		{menu.BlockedAccessHeader, rows(a.Blocked, func(n blocked.Name) (string, []menu.Cell) { return n.Name, menu.BlockedRow(n, now) })},
 		{menu.ForwardHeader, rows(a.FromMachine, func(f access.Forward) (string, []menu.Cell) { return f.What, menu.ForwardRow(f) })},
-		{menu.WideningHeader, rows(a.Widen, func(w access.Widening) (string, []menu.Cell) { return w.Feature, menu.WideningRow(w) })},
+		{menu.WideningHeader, widens},
 	}
 	// Write every further section as a table of its own
 	for _, t := range tables {

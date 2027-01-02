@@ -6,6 +6,7 @@ import (
 
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
 
@@ -111,16 +112,21 @@ func ForwardRow(f access.Forward) []Cell {
 }
 
 // WideningHeader labels a row of a feature that lifts limits of the cage.
-var WideningHeader = []string{"FEATURE", "WIDENS"}
+var WideningHeader = []string{"FEATURE", "PRIVILEGES", "WIDENS"}
 
-// WideningRow is how a feature that lifts limits of the cage shows in a row: every limit it lifts, privileges first,
-// then the capabilities it adds, the security options it sets and the mounts it takes.
+// WideningUnread is the row that stands for the features of a cage that stays unread, which may lift limits.
+var WideningUnread = []string{unknown, unknown, "the cage is yet to be built, or its engine gives no answer"}
+
+// WideningRow is how a feature that lifts limits of the cage shows in a row: the privileges it runs the cage
+// with, then every further limit it lifts: the capabilities it adds, the security options it sets and the mounts it
+// takes.
 func WideningRow(w access.Widening) []Cell {
-	var parts []string
-	// Name full privileges first
+	privileges := Cell{Value: "usual"}
+	// Mark full privileges
 	if w.Privileged {
-		parts = append(parts, "privileged")
+		privileges = Cell{State: status.Privileged}
 	}
+	var parts []string
 	// Name every capability the feature adds
 	for _, c := range w.CapAdd {
 		parts = append(parts, "cap "+c)
@@ -128,7 +134,34 @@ func WideningRow(w access.Widening) []Cell {
 	parts = append(parts, w.SecurityOpt...)
 	// Name every mount the feature takes
 	for _, m := range w.Mounts {
-		parts = append(parts, "mount "+m)
+		parts = append(parts, "mount "+mountWords(m))
 	}
-	return []Cell{{Value: strings.Join(parts, ", ")}}
+	return []Cell{privileges, {Value: words.Or(strings.Join(parts, ", "), none)}}
+}
+
+// mountWords names a mount in docker's --mount form by what it brings and where: a folder by its path, and a volume or
+// another kind by the kind. A mount without a target reads as it is written.
+func mountWords(mount string) string {
+	fields := map[string]string{}
+	// Read each field under the one name docker's own words give it
+	for f := range strings.SplitSeq(mount, ",") {
+		key, value, _ := strings.Cut(f, "=")
+		// Take the short names for the long ones
+		switch key {
+		case "src":
+			key = "source"
+		case "dst", "destination":
+			key = "target"
+		}
+		fields[key] = value
+	}
+	kind, source, target := words.Or(fields["type"], "volume"), fields["source"], fields["target"]
+	// Name the mount by its kind
+	switch {
+	case target == "":
+		return mount
+	case kind == "bind":
+		return source + " at " + target
+	}
+	return kind + " at " + target
 }

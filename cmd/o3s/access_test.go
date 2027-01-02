@@ -21,7 +21,8 @@ import (
 )
 
 // cmdPolicy stands in for the default home's host process with the live policy of the script's home on its control
-// socket, read from the home's files at every question, and serves until the script ends: policy
+// socket, read from the home's files at every question, with what the features of the cage widen as $WORK/cage-metadata holds
+// it, and serves until the script ends: policy
 func cmdPolicy(ts *testscript.TestScript, neg bool, args []string) {
 	// Turn away a negation or a call with words
 	if neg || len(args) > 0 {
@@ -35,7 +36,12 @@ func cmdPolicy(ts *testscript.TestScript, neg bool, args []string) {
 	ts.Check(err)
 	ctx, stop := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
-	controls := hostd.Controls{Stop: stop, Access: func() access.Access { return live.Access(time.Now()) }}
+	controls := hostd.Controls{Stop: stop, Access: func(context.Context) access.Access {
+		a := live.Access(time.Now())
+		metadata, _ := os.ReadFile(filepath.Join(work, "cage-metadata"))
+		a.Widen, _ = access.Widenings(string(metadata))
+		return a
+	}}
 	wg.Go(func() {
 		_ = hostd.ServeControl(ctx, l, hostd.Info{Version: fixture.Version, PID: os.Getpid(), Home: work}, controls, slog.New(slog.DiscardHandler))
 	})
