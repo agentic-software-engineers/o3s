@@ -59,7 +59,8 @@ func showCage(cmd *cobra.Command) error {
 }
 
 // newCageIDE builds the command that opens the home's workspace in VS Code straight in the cage, over the SSH entry o3s
-// writes for the cage, and that prints that entry for the machine VS Code runs on in a session over SSH.
+// writes for the cage, in o3s's own VS Code instance, which holds none of the user's sign-ins, and that prints that
+// entry and that instance's commands for the machine VS Code runs on in a session over SSH.
 func newCageIDE() *cobra.Command {
 	return &cobra.Command{
 		Use:   "ide",
@@ -99,8 +100,13 @@ func newCageIDE() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Hand back a VS Code that fails to start
-			if err := exec.CommandContext(cmd.Context(), "code", "--file-uri", ide.SSHURI(alias, workspace)).Run(); err != nil { //nolint:gosec // o3s runs the VS Code CLI with the address it builds from the home's own names
+			instance, err := env.Instance(cmd.Context())
+			// Hand back a VS Code instance whose folder stays unknown
+			if err != nil {
+				return err
+			}
+			// Hand back a VS Code that fails to open the cage
+			if err := instance.Open(cmd.Context(), ide.SSHURI(alias, workspace)); err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Opening %s in the cage\n", shown)
@@ -496,8 +502,33 @@ func raise(cmd *cobra.Command, h homes.Record, args ...string) (cage, error) {
 	if err := json.Unmarshal(out, &r); err != nil || r.ContainerID == "" {
 		return cage{}, fmt.Errorf("raise the cage: devcontainer up named no container in %q", out)
 	}
-	return cage{cli: cli, dir: dir, id: r.ContainerID}, nil
+	c := cage{cli: cli, dir: dir, id: r.ContainerID}
+	keepExtensions(cmd, c)
+	return c, nil
 }
+
+// keepExtensions hands the raised cage the VS Code extensions the home's merged configuration names, which the cage
+// installs into the editor's server once a connection over SSH brings one, and names a list that stays unkept without
+// failing the cage's start.
+func keepExtensions(cmd *cobra.Command, c cage) {
+	list, err := rebuild.Extensions(cmd.Context(), c.cli, c.dir)
+	// Hand the list to the cage, which keeps it where its sshd's helper reads it
+	if err == nil {
+		run := exec.CommandContext(cmd.Context(), "docker", "exec", "-i", "-u", "root", c.id, extensionsProgram, "--keep") //nolint:gosec // o3s runs the engine on the cage it raised, with a program the cage image ships
+		run.Stdin = strings.NewReader(strings.Join(append(list, ""), "\n"))
+		// Take the cage's own words where it refuses the list
+		if out, runErr := run.CombinedOutput(); runErr != nil {
+			err = fmt.Errorf("%w: %s", runErr, strings.TrimSpace(string(out)))
+		}
+	}
+	// Name a list that stays unkept
+	if err != nil {
+		warn(cmd.ErrOrStderr(), "VS Code over SSH goes without the extensions the home's configuration names: %v", err)
+	}
+}
+
+// extensionsProgram is the program in the cage image that keeps the editor's extensions and installs them.
+const extensionsProgram = "/usr/local/libexec/o3s/sshd-extensions.sh"
 
 // cageLogPath is where the devcontainer CLI's log of the cage's last start goes, in the folder o3s keeps for the home.
 func cageLogPath(home string) string {

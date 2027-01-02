@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/cli"
 	"github.com/agentic-software-engineers/o3s/internal/config"
@@ -35,6 +36,9 @@ func (filesAlone) Stage(context.Context, string) (bool, error)    { return false
 func (filesAlone) NewImage(context.Context, string) (bool, error) { return false, vm.ErrOnMachine }
 func (filesAlone) Waiting(context.Context, string) (vm.Waiting, error) {
 	return vm.Waiting{}, vm.ErrOnMachine
+}
+func (filesAlone) Staged(context.Context, string) (time.Time, error) {
+	return time.Time{}, vm.ErrOnMachine
 }
 func (filesAlone) Stop(context.Context, string) error             { return vm.ErrOnMachine }
 func (filesAlone) Delete(context.Context, string) error           { return vm.ErrOnMachine }

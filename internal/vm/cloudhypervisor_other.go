@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/homes"
 	"github.com/agentic-software-engineers/o3s/internal/need"
@@ -45,6 +46,11 @@ func (CloudHypervisor) NewImage(context.Context, string) (bool, error) { return 
 // Waiting reports that the engine belongs to Linux.
 func (CloudHypervisor) Waiting(context.Context, string) (Waiting, error) {
 	return Waiting{}, errLinuxOnly
+}
+
+// Staged reports that the engine belongs to Linux.
+func (CloudHypervisor) Staged(context.Context, string) (time.Time, error) {
+	return time.Time{}, errLinuxOnly
 }
 
 // Stage reports that the engine belongs to Linux.

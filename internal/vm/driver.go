@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/agentic-software-engineers/o3s/internal/need"
 	"github.com/agentic-software-engineers/o3s/internal/relay"
@@ -53,6 +54,8 @@ type Driver interface {
 	// Stage makes a root disk from the running release's base image beside the one the VM boots, which the VM takes at
 	// its next start, its data disk kept. It reports whether a new image waits.
 	Stage(ctx context.Context, name string) (bool, error)
+	// Staged reports when the image the VM takes at its next start was staged, the zero time where none waits.
+	Staged(ctx context.Context, name string) (time.Time, error)
 	// Exec runs a command in the VM with the given streams, and hands back the command's failure.
 	Exec(ctx context.Context, name string, in io.Reader, out, errOut io.Writer, args ...string) error
 	// Stop asks the VM to power off, waits for it, and ends it where it keeps running.
@@ -92,6 +95,8 @@ type Machine struct {
 	Image Base `json:",omitzero"`
 	// Staged is the base image of a root disk staged to take the booted one's place at the next start.
 	Staged Base `json:",omitzero"`
+	// StagedAt is when the staged root disk was made, the zero time where none waits.
+	StagedAt time.Time `json:",omitzero"`
 	// Fallback is the base image of the root disk a trial of a new image keeps to fall back on.
 	Fallback Base `json:",omitzero"`
 	// Rejected is the last base image that failed to come up on the VM, which the VM takes no more.
