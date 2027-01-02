@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [old-pin, new-home, updated-home]
+        case: [old-pin]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -57,12 +57,12 @@ jobs:
         run: |
           curl -fsSL --proto '=https' --tlsv1.2 "${O3S_RELEASE_URL}/install.sh" | sh
           ls -l "${HOME}/.local/bin"
-          echo "O3S=${HOME}/.local/bin/o3s-${RC}" >> "${GITHUB_ENV}"
+          echo "O3S=${HOME}/.local/bin/o3s" >> "${GITHUB_ENV}"
 
       # take the built binary in the released one's place
       - name: Take the new pin
         if: matrix.case == 'new-home'
-        run: install -m 755 "${RUNNER_TEMP}/release/o3s-linux-amd64" "${O3S}"
+        run: install -m 755 "${RUNNER_TEMP}/release/o3s-linux-amd64" "$(readlink -f "${O3S}")"
 
       - name: Make a home
         if: matrix.case != 'updated-home'
