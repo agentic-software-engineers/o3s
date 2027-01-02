@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -130,7 +131,8 @@ func (c Config) checkRights() error {
 }
 
 // RightsRead hands back the declaration of a secret's rights whose read the host may ask with the secret's real value:
-// one that names a read whose host carries the secret, so the value goes nowhere the proxy would not take it.
+// one that names a read whose host carries the secret on the read's port, so the value goes nowhere the proxy would
+// not take it.
 func (c Config) RightsRead(name string) (Rights, bool) {
 	i := slices.IndexFunc(c.Rights, func(r Rights) bool { return r.Name == name && r.Read != "" })
 	// Name no read where no feature declares one for the secret
@@ -142,6 +144,13 @@ func (c Config) RightsRead(name string) (Rights, bool) {
 	if err != nil {
 		return Rights{}, false
 	}
-	carried := slices.ContainsFunc(c.Hosts, func(h Host) bool { return h.Name == u.Hostname() && h.Carries(name) })
+	port := HTTPSPort
+	// Take the port the read names, HTTPS's own where it names none
+	if p, err := strconv.Atoi(u.Port()); err == nil {
+		port = p
+	}
+	carried := slices.ContainsFunc(c.Hosts, func(h Host) bool {
+		return h.Name == u.Hostname() && slices.Contains(h.Ports, port) && h.Carries(name)
+	})
 	return c.Rights[i], carried
 }
