@@ -9,6 +9,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
+	"github.com/agentic-software-engineers/o3s/internal/status"
 )
 
 // A sign-in's row names its state and what its grant may do: the scopes its token endpoint named, none where it named
@@ -80,7 +81,7 @@ func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 	widen := Plain(WideningRow(access.Widening{Feature: fixture.Feature, Privileged: true, CapAdd: []string{fixture.Capability}, SecurityOpt: []string{fixture.SecurityOption}, Mounts: []string{fixture.VolumeMount, "type=bind,src=/srv/example,dst=/example", "example"}}))
 	limited := Plain(WideningRow(access.Widening{Feature: fixture.OtherFeature, CapAdd: []string{fixture.Capability}}))
 
-	want := [][]string{{"read-only", "engine", none}, {"forwarded !", "VS Code", "#160"}, {"full privileges", "cap " + fixture.Capability + ", " + fixture.SecurityOption + ", mount volume at /var/lib/example, mount /srv/example at /example, mount example"}, {"usual", "cap " + fixture.Capability}}
+	want := [][]string{{"read-only", "engine", none}, {"forwarded", "VS Code", "#160"}, {"full privileges", "cap " + fixture.Capability + ", " + fixture.SecurityOption + ", mount volume at /var/lib/example, mount /srv/example at /example, mount example"}, {"usual", "cap " + fixture.Capability}}
 	// Require the mode, the way and the issue that tracks it, and every limit the feature lifts
 	if got := [][]string{forward, tracked, widen, limited}; !cmp.Equal(want, got) {
 		t.Errorf("rows = %v, want %v", got, want)
@@ -90,12 +91,11 @@ func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 // Something this machine forwards into the cage shows marked, as it widens what the cage holds, and something the
 // cage keeps out shows as it stands.
 func TestAForwardShowsMarked(t *testing.T) {
-	forwarded := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code"}))
-	refused := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Refused, Via: "VS Code"}))
+	forwarded := ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code"})
+	refused := ForwardRow(access.Forward{What: "SSH agent", Mode: access.Refused, Via: "VS Code"})
 
-	want := [][]string{{"forwarded !", "VS Code", "none"}, {"refused", "VS Code", "none"}}
-	// Require the mark on the forward alone
-	if !cmp.Equal(want, [][]string{forwarded, refused}) {
-		t.Errorf("rows = %v, %v, want %v", forwarded, refused, want)
+	// Require the mark on the forward alone, and each row plain as it reads
+	if forwarded[0].State != status.Forwarded || refused[0].State != "" || !cmp.Equal(Plain(forwarded), []string{"forwarded", "VS Code", "none"}) || !cmp.Equal(Plain(refused), []string{"refused", "VS Code", "none"}) {
+		t.Errorf("rows = %+v, %+v, want the forward marked alone", forwarded, refused)
 	}
 }
