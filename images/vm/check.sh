@@ -216,7 +216,7 @@ check "o3s runs for the VM's user" guest .local/bin/o3s --version
 check "o3s is on every command's path" guest o3s --version
 check "every command reads the system's trust store" guest 'test "${NODE_EXTRA_CA_CERTS}" = /etc/ssl/certs/ca-certificates.crt'
 check "the image installs the proxy's CA into the trust store" guest systemctl cat o3s-trust.service
-check "the engine notes that it started before any proxy CA" guest grep -qx none /run/o3s-engine/ca.sum
+check "the engine notes the trust bundle it started with" guest 'test "$(cat /run/o3s-engine/ca.sum)" = "$(sha256sum < /etc/ssl/certs/ca-certificates.crt | cut -d " " -f 1)"'
 check "a restart of the engine returns once it answers" guest 'test "$(systemctl show -P Type docker.service)" = notify'
 check "the cage's sockets wait for it" guest test -S /run/o3s-cage/proxy.sock -a -S /run/o3s-cage/dns.sock -a -S /run/o3s-cage/agent.sock
 check "a host job's sockets wait for it" guest test -S /run/o3s-job/proxy.sock -a -S /run/o3s-job/dns.sock

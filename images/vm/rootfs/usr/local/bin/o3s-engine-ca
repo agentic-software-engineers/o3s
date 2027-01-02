@@ -1,31 +1,33 @@
 #!/bin/sh
 #
 # NAME
-#        o3s-engine-ca — note the proxy's CA the engine starts with, and tell whether it changed since
+#        o3s-engine-ca — note the trust bundle the engine starts with, and tell whether it changed since
 #
 # SYNOPSIS
 #        o3s-engine-ca record
 #        o3s-engine-ca stale
 #
 # DESCRIPTION
-#        The engine reads the system's trust store once, as it starts. record writes the sum of the
-#        proxy's CA the system trusts into the engine's note, none before the home's files bring a
-#        CA. docker.service runs it before the engine starts. stale succeeds where the CA the system
-#        trusts differs from the one the note names, and fails where they match or no engine noted
-#        one, as an engine yet to start takes the CA as it starts.
+#        The engine reads its roots from the system's trust bundle once, as it starts, the bundle
+#        update-ca-certificates builds from the proxy's CA among the rest. record writes the sum of
+#        that bundle into the engine's note, none where the store holds no bundle. docker.service
+#        runs it before the engine starts. stale succeeds where the bundle differs from the one the
+#        note names, and fails where they match or no engine noted one, as an engine yet to start
+#        takes the bundle as it starts. A CA installed while its bundle is yet to be rebuilt leaves
+#        the bundle, and so the note, as they stand.
 #
 # SEE ALSO
 #        rootfs/etc/systemd/system/docker.service.d/override.conf, rootfs/etc/systemd/system/o3s-trust.service
 
 set -eu
 
-ca="${O3S_ENGINE_CA:-/usr/local/share/ca-certificates/o3s-proxy-ca.crt}"
+bundle="${O3S_ENGINE_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}"
 note="${O3S_ENGINE_NOTE:-/run/o3s-engine/ca.sum}"
 
-# Print the sum of the CA the system trusts, none where it trusts none yet
+# Print the sum of the bundle the system trusts, none where it holds none
 sum() {
-	if [ -f "${ca}" ]; then
-		sha256sum < "${ca}" | cut -d ' ' -f 1
+	if [ -f "${bundle}" ]; then
+		sha256sum < "${bundle}" | cut -d ' ' -f 1
 	else
 		echo none
 	fi
