@@ -154,6 +154,31 @@ func TestProxyDialsWithTheRuleTheDecisionTook(t *testing.T) {
 	}
 }
 
+// A plain request another entry lets through once the allowlist changes opens a connection of its own, as a connection
+// carries only the requests the entry it was dialed under lets through.
+func TestProxyDialsAnewForARequestAnotherEntryLetsThrough(t *testing.T) {
+	u := newUpstreams()
+	srv := replying(t, false)
+	target := net.JoinHostPort(fixture.PrivateAddress, strconv.Itoa(plainPort))
+	u.mu.Lock()
+	u.routes[target] = srv.Listener.Addr().String()
+	u.mu.Unlock()
+	policy := &changing{}
+	policy.to(config.Host{Name: fixture.PrivateAddress, Ports: []int{plainPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+	p := proxy.New(proxy.Options{Policy: policy, Dial: u.dial, Resolver: u})
+	t.Cleanup(func() { _ = p.Close() })
+	c := client(t, p)
+	_, _ = get(t, c, "http://"+fixture.PrivateAddress+"/")
+	policy.to(config.Host{Name: fixture.PrivateRange, Ports: []int{plainPort}, NeededBy: config.NeededBy{Run: []string{"user"}}})
+
+	status, _ := get(t, c, "http://"+fixture.PrivateAddress+"/")
+
+	// Require the second request on a connection of its own
+	if diff := cmp.Diff([]string{target, target}, u.dials()); status != http.StatusOK || diff != "" {
+		t.Errorf("GET after the change = %d, dials (-want +got):\n%s", status, diff)
+	}
+}
+
 // An address the allowlist names that leads to a machine's own services or the metadata server is refused all the
 // same.
 func TestProxyRefusesAnAlwaysBlockedAddressTheAllowlistNames(t *testing.T) {

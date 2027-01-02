@@ -129,6 +129,26 @@ func proxying(t *testing.T, hosts ...config.Host) (*proxy.Proxy, *upstreams, *by
 	return p, u, &log
 }
 
+// changing is a policy the test changes while the proxy runs, as the allowlist of a running home changes.
+type changing struct {
+	mu     sync.Mutex
+	policy proxy.Policy
+}
+
+// to makes the policy the one the hosts of the config set.
+func (s *changing) to(hosts ...config.Host) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.policy = (&config.Config{Hosts: hosts}).In(config.Run)
+}
+
+// Rule answers as the policy of the moment does.
+func (s *changing) Rule(network, host string, port int) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.policy.Rule(network, host, port)
+}
+
 // syncWriter lets the proxy's goroutines write the log one at a time.
 type syncWriter struct {
 	mu sync.Mutex
