@@ -28,15 +28,17 @@ const (
 // before the way it comes in.
 const (
 	unreadRow  = "+unread"
+	heldRow    = "+held"
 	reachesRow = "+reaches"
 	blockedRow = "+blocked"
 	machineRow = "+machine"
 )
 
 // overview holds what the cage can do below the home tab's own rows, each section a group whose rows open the home
-// tab that changes them, at the row that changes them there: the hosts it reaches, the tokens the proxy injects, the keys it signs with, what this machine
-// hands it, the features that lift its limits and the names the firewall refused. A read of the access that failed
-// shows as one unread row in place of the sections it holds, and a section without rows stays out.
+// tab that changes them, at the row that changes them there: the hosts it reaches, the tokens the proxy injects, the
+// keys it signs with, what this machine hands it, the features that lift its limits and the names the firewall
+// refused. A home whose machine home holds the access names it, and a read of the access that failed shows as unread,
+// each in one row in place of the sections the read holds. A section without rows stays out.
 func overview(t Tab, h Home) Tab {
 	sections := []Tab{
 		{Name: reachesGroup, Options: reaches(h.Access)},
@@ -46,8 +48,12 @@ func overview(t Tab, h Home) Tab {
 		{Name: widenGroup, Options: widenings(h.Access)},
 		{Name: blockedGroup, Options: refused(h)},
 	}
-	// Name the read that failed in place of the sections it holds
-	if h.AccessErr != nil {
+	// Name where the access is held, or the read that failed, in place of the sections the read holds
+	switch {
+	case h.OnMachine && h.Exists:
+		held := Option{Value: heldRow, Label: "held by the machine home", Opens: Place{Tab: homeTab, Row: "cage"}}
+		sections = []Tab{{Name: unreadGroup, Options: []Option{held}}, sections[2], sections[5]}
+	case h.AccessErr != nil:
 		unread := Option{Value: unreadRow, Label: "unread", Columns: []Cell{{Value: h.AccessErr.Error()}}, Opens: Place{Tab: homeTab, Row: "cage"}}
 		sections = []Tab{{Name: unreadGroup, Options: []Option{unread}}, sections[2], sections[5]}
 	}
@@ -135,7 +141,7 @@ func boundKeys(h Home) []Option {
 	var out []Option
 	// Show every key with its reach and its windows
 	for _, k := range h.Keys {
-		signs := none
+		signs := "signs nothing"
 		// Name the namespaces the key signs in
 		if len(k.Namespaces) > 0 {
 			signs = "signs " + strings.Join(k.Namespaces, ", ")
@@ -146,7 +152,7 @@ func boundKeys(h Home) []Option {
 			open = Cell{Value: openWindows(k.Open, h.Now)}
 		}
 		row := aside(keysTab, k.Name)
-		out = append(out, Option{Value: row, Label: k.Name, Columns: []Cell{{Value: words.Or(strings.Join(k.Destinations, ", "), none)}, {Value: signs}, open}, Opens: Place{Tab: secretsTab, Row: row}})
+		out = append(out, Option{Value: row, Label: k.Name, Columns: []Cell{{Value: words.Or(strings.Join(k.Destinations, ", "), "logs in nowhere")}, {Value: signs}, open}, Opens: Place{Tab: secretsTab, Row: row}})
 	}
 	return out
 }
