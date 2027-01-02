@@ -22,8 +22,8 @@ const (
 	titleAnnotation    = "org.opencontainers.image.title"
 )
 
-// ErrUnpublished marks a release whose VM image the registry holds no tag for yet, as before the release's smoke test
-// passes.
+// ErrUnpublished marks a release whose VM image the registry holds no tag for yet, as while the release is still
+// publishing.
 var ErrUnpublished = errors.New("holds no published VM image yet")
 
 // VMImage is a revision of a release's VM image, as the tag homes follow names it.
