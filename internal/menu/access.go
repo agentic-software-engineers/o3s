@@ -63,16 +63,20 @@ const untilFirstUse = "unknown until first use"
 // when, or that they stay unknown until its first use or out of reach with the page that lists them, and the scopes
 // it holds beyond what the features declare.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
-	more := Cell{Value: words.Or(strings.Join(s.More, ", "), none)}
-	// Name the page of a token whose rights stay out of the host's reach
+	// Name the rights of a token out of the host's reach unknown, with the page that lists them where it has one
 	if s.Kind == access.FineGrained {
-		return []Cell{{Value: none}, {Value: unknown + ", see " + s.Link}, {Value: "not yet"}, more}
+		rights := unknown
+		// Name the page the forge lists the rights on
+		if s.Link != "" {
+			rights += ", see " + s.Link
+		}
+		return []Cell{{Value: none}, {Value: rights}, {Value: "not yet"}, {Value: unknown}}
 	}
 	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, more}
+		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {Value: unknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, more}
+	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, {Value: words.Or(strings.Join(s.More, ", "), none)}}
 }
 
 // KeyAccessHeader labels a row of a key the cage's SSH agent signs with.
@@ -98,11 +102,12 @@ func KeyAccessRow(k access.Key, now time.Time) []Cell {
 var BlockedAccessHeader = []string{"BLOCKED", "ATTEMPTS", "LAST SEEN"}
 
 // ForwardHeader labels a row of what this machine hands the cage.
-var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA"}
+var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA", "ISSUE"}
 
-// ForwardRow is how a thing this machine hands the cage shows in a row: how, and the way it comes in.
+// ForwardRow is how a thing this machine hands the cage shows in a row: how, the way it comes in, and the issue that
+// tracks it.
 func ForwardRow(f access.Forward) []Cell {
-	return []Cell{{Value: f.Mode}, {Value: f.Via}}
+	return []Cell{{Value: f.Mode}, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
 }
 
 // WideningHeader labels a row of a feature that lifts limits of the cage.
