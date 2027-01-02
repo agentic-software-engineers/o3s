@@ -1,6 +1,7 @@
 package supervise
 
 import (
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -17,10 +18,17 @@ var wtsQuerySessionInformation = windows.NewLazySystemDLL("wtsapi32.dll").NewPro
 
 // desktopSession reports whether the user holds an interactive session on this machine, signed in to its desktop
 // or to a remote desktop that stays connected or waits to be reconnected, where Task Scheduler runs a task of the
-// interactive token logon type. Session 0 holds services alone and counts as none.
+// interactive token logon type. Session 0 holds services alone and counts as none. The user's account is named once,
+// from its own security identifier, and each session is matched by the account it names, so a session counts without
+// a lookup of its own, and an account that stays unnamed leaves the check unread.
 func desktopSession(user string) (bool, error) {
-	want, err := windows.StringToSid(user)
+	sid, err := windows.StringToSid(user)
 	// Hand back a user whose security identifier fails to read
+	if err != nil {
+		return false, err
+	}
+	name, domain, _, err := sid.LookupAccount("")
+	// Hand back a user whose account stays unnamed
 	if err != nil {
 		return false, err
 	}
@@ -38,23 +46,19 @@ func desktopSession(user string) (bool, error) {
 			continue
 		}
 		// Take a session the user is signed in to
-		if sid, ok := sessionUser(s.SessionID); ok && sid.Equals(want) {
+		if sessionOf(s.SessionID, name, domain) {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-// sessionUser names the account signed in to a session by its security identifier, where the session tells it.
-func sessionUser(session uint32) (*windows.SID, bool) {
-	name, okName := sessionText(session, wtsUserName)
-	domain, okDomain := sessionText(session, wtsDomainName)
-	// Leave a session whose account stays untold
-	if !okName || !okDomain || name == "" {
-		return nil, false
-	}
-	sid, _, _, err := windows.LookupSID("", domain+`\`+name)
-	return sid, err == nil
+// sessionOf reports whether the account signed in to a session is the named one, as Windows compares account names,
+// without regard to case.
+func sessionOf(session uint32, name, domain string) bool {
+	user, okName := sessionText(session, wtsUserName)
+	userDomain, okDomain := sessionText(session, wtsDomainName)
+	return okName && okDomain && user != "" && strings.EqualFold(user, name) && strings.EqualFold(userDomain, domain)
 }
 
 // sessionText asks for one text fact of a session.
