@@ -125,6 +125,7 @@ jobs:
           path: |
             ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
             ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst.sha256
+            ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.packages.txt
           retention-days: 1
           if-no-files-found: error
 
@@ -192,3 +193,68 @@ jobs:
           path: ${{ runner.temp }}/failure-logs
           if-no-files-found: ignore
           retention-days: 7
+
+  rollback:
+    # roll a home's VM from the image back to the last release's image, on the runner that offers KVM, beside the
+    # image's check
+    needs: image
+    if: inputs.kvm
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout }}
+    permissions:
+      contents: read # read the driver's tests and the release's image
+      attestations: read # verify that the release's pipeline built the release's image
+    env:
+      ARCH: ${{ inputs.arch }}
+    steps:
+      # check out the driver's tests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # install the tools the boot uses
+      - name: Set up the image tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends cloud-image-utils zstd socat
+
+      # hand the runner user the hardware virtualization
+      - uses: $/.github/actions/kvm
+
+      # install the Go toolchain the module names, free of any cache another workflow could have written
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # fetch the image the image job took or built
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vm-image-${{ env.ARCH }}
+          path: ${{ runner.temp }}/image
+
+      # fetch the last published release's image with its package list, which a home rolls back to, and verify that the
+      # release's pipeline built it
+      - name: Fetch the release's image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/release-image" \
+            --pattern "o3s-vm-${ARCH}.raw.zst" --pattern "o3s-vm-${ARCH}.raw.zst.sha256" \
+            --pattern "o3s-vm-${ARCH}.packages.txt"
+          gh attestation verify "${RUNNER_TEMP}/release-image/o3s-vm-${ARCH}.raw.zst" --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/publish.yaml"
+
+      # roll a home's VM from this image back to the release's image, and the test again on its own where it fails, so a
+      # pass on a later attempt shows as flaky
+      - name: Roll the VM back
+        env:
+          O3S_VM_IMAGE: ${{ runner.temp }}/image/o3s-vm-${{ env.ARCH }}.raw.zst
+          O3S_VM_RELEASE_IMAGE: ${{ runner.temp }}/release-image/o3s-vm-${{ env.ARCH }}.raw.zst
+        run: |
+          go run ./test/retry -tags=integration -count=1 -v '-run=^TestARollbackToTheReleasesImageKeepsTheHome$' \
+            ./test/integration/vm/...
+
+      # hand on the tests that passed only on a later attempt, for the run's report to file as issues
+      - if: always()
+        uses: $/.github/actions/flaky-tests
