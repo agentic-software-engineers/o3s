@@ -1,14 +1,18 @@
 name: Remote-SSH probe
 # attach the real VS Code over Remote-SSH to an sshd on the cage image, and show that the host's SSH agent and git
 # credentials stay out of the cage while the editor works, beside a control run that sees the agent where the sshd
-# grants it, and reach that sshd from Windows over the entry o3s writes from WSL
+# grants it, reach that sshd from Windows over the entry o3s writes from WSL, and list a key of the user's agent
+# through the cage's agent from WSL, where Windows' own agent holds it, and over SSH, where the client forwards it
 on:
   pull_request:
     paths:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
       - 'internal/cli/cage_ssh.go'
+      - 'internal/cli/key.go'
+      - 'internal/hostd/keys.go'
       - 'internal/ide/**'
+      - 'internal/sshagent/**'
       - 'internal/sshconfig/**'
       - 'test/e2e/remote-ssh/**'
   push:
@@ -18,7 +22,10 @@ on:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
       - 'internal/cli/cage_ssh.go'
+      - 'internal/cli/key.go'
+      - 'internal/hostd/keys.go'
       - 'internal/ide/**'
+      - 'internal/sshagent/**'
       - 'internal/sshconfig/**'
       - 'test/e2e/remote-ssh/**'
   workflow_dispatch:
@@ -52,7 +59,7 @@ jobs:
 
       # check the probe with the shellcheck the runner image ships
       - name: Check the probe
-        run: shellcheck test/e2e/remote-ssh/probe.sh test/e2e/remote-ssh/check.sh
+        run: shellcheck test/e2e/remote-ssh/agent.sh test/e2e/remote-ssh/check.sh test/e2e/remote-ssh/probe.sh
 
       # bring the display server and the libraries the editor needs, which the runner image may leave out
       - name: Install the editor's libraries
@@ -117,3 +124,59 @@ jobs:
             throw "ssh o3s.cage = '$got', exit $LASTEXITCODE, want ubuntu"
           }
           Write-Output "Windows reached the cage's sshd as $got over the entry o3s wrote from WSL"
+
+      # hold a fresh key in Windows' own OpenSSH agent, which the runner image ships stopped
+      - name: Hold a key in Windows' agent
+        shell: pwsh
+        run: |
+          $PSNativeCommandArgumentPassing = 'Standard'
+          Set-Service ssh-agent -StartupType Manual
+          Start-Service ssh-agent
+          ssh-keygen -q -t ed25519 -N '' -C o3s-wsl -f "$env:RUNNER_TEMP\agent-key"
+          if ($LASTEXITCODE -ne 0) { throw "ssh-keygen exited $LASTEXITCODE" }
+          ssh-add "$env:RUNNER_TEMP\agent-key"
+          if ($LASTEXITCODE -ne 0) { throw "ssh-add exited $LASTEXITCODE" }
+          ssh-add -l
+
+      - name: List Windows' key through the cage's agent from WSL
+        shell: wsl-bash {0}
+        run: bash test/e2e/remote-ssh/agent.sh o3s-wsl
+
+  forwarded:
+    # list a key of the agent an SSH client forwards through the cage's agent, as on a host reached over SSH
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # read o3s and the proof
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install o3s
+        run: |
+          go build -o o3s ./cmd/o3s
+          sudo install -m 0755 o3s /usr/local/bin/o3s
+
+      # an sshd on this machine that lets the runner's user in by a key its agent holds and takes the forwarded agent
+      - name: Start an sshd with the key in the agent
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openssh-server
+          ssh-keygen -q -t ed25519 -N '' -C o3s-forwarded -f "$RUNNER_TEMP/agent-key"
+          install -d -m 0700 ~/.ssh
+          cat "$RUNNER_TEMP/agent-key.pub" >> ~/.ssh/authorized_keys
+          chmod 0600 ~/.ssh/authorized_keys
+          sudo systemctl start ssh
+          eval "$(ssh-agent -s)"
+          ssh-add "$RUNNER_TEMP/agent-key"
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+
+      - name: List the forwarded key through the cage's agent over SSH
+        run: |
+          ssh -A -o BatchMode=yes -o StrictHostKeyChecking=accept-new localhost \
+            bash -s -- o3s-forwarded < test/e2e/remote-ssh/agent.sh

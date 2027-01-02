@@ -51,9 +51,15 @@ type closing struct {
 	Fingerprint string `json:"fingerprint"`
 }
 
-// reportBody is the body of a report of one of the user's agents.
-type reportBody struct {
-	Path string `json:"path"`
+// Agent is one of the user's agents a shell reports: a socket on the host, or an agent pipe on the Windows side of WSL
+// with the Windows PowerShell that relays it.
+type Agent struct {
+	// Path is the agent's socket on the host.
+	Path string `json:"path,omitempty"`
+	// Pipe is the agent's pipe on the Windows side.
+	Pipe string `json:"pipe,omitempty"`
+	// Relay is the Windows PowerShell that relays the pipe, by its path in WSL.
+	Relay string `json:"relay,omitempty"`
 }
 
 // handleKeys serves the keys with their windows, a window opened ahead of time, and the reports of the user's agents.
@@ -95,19 +101,28 @@ func handleKeys(mux *http.ServeMux, version string, k Keys) {
 	})
 	mux.HandleFunc("POST /v1/agents", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(versionHeader, version)
-		var b reportBody
+		var b Agent
 		// Turn away a body that fails to read as a report
 		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&b); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		// Turn away a path that is no socket of the user
-		if err := k.Agents.Report(b.Path); err != nil {
+		// Turn away a socket of another user, or a pipe or relay o3s starts none of
+		if err := k.report(b); err != nil {
 			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
 		writeJSON(w, k.states(r.Context()))
 	})
+}
+
+// report takes the agent a shell names: a pipe on the Windows side through its relay, and a socket on the host.
+func (k Keys) report(b Agent) error {
+	// Take a Windows agent through its relay
+	if b.Pipe != "" {
+		return k.Agents.ReportPipe(b.Pipe, b.Relay)
+	}
+	return k.Agents.Report(b.Path)
 }
 
 // states are the SSH keys the home binds, each with whether an agent holds it and its open windows.
@@ -182,10 +197,10 @@ func CloseWindows(ctx context.Context, path, fingerprint string) error {
 	return controlCall(ctx, path, http.MethodPost, "/v1/keys/close", body, nil)
 }
 
-// ReportAgent tells the process on the control socket of an agent of the user, at the path a shell names, and hands
-// back the key states the process answers with once it took the agent, so the keys the agent holds show as held.
-func ReportAgent(ctx context.Context, path, agent string) ([]KeyState, error) {
-	body, _ := json.Marshal(reportBody{Path: agent})
+// ReportAgent tells the process on the control socket of an agent of the user a shell names, and hands back the key
+// states the process answers with once it took the agent, so the keys the agent holds show as held.
+func ReportAgent(ctx context.Context, path string, agent Agent) ([]KeyState, error) {
+	body, _ := json.Marshal(agent)
 	var out []KeyState
 	err := controlCall(ctx, path, http.MethodPost, "/v1/agents", body, &out)
 	return out, err

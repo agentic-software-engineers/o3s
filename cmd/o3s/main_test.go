@@ -22,6 +22,7 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/paths"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 	"github.com/agentic-software-engineers/o3s/internal/sops"
+	"github.com/agentic-software-engineers/o3s/internal/sshagent"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
 
@@ -300,12 +301,16 @@ func homeCmd(ts *testscript.TestScript, neg bool, args []string) {
 	ts.Check(recordHome(ts.Getenv("WORK"), r))
 }
 
-// TestMain lets the scripts run this binary as o3s, its homes' VMs run by the scripted driver.
+// TestMain lets the scripts run this binary as o3s, its homes' VMs run by the scripted driver, and as the Windows
+// PowerShell that relays Windows' agent.
 func TestMain(m *testing.M) {
-	testscript.Main(m, map[string]func(){"o3s": func() {
-		cli.Drivers[vm.Native{}.Engine()] = scriptVM{}
-		main()
-	}})
+	testscript.Main(m, map[string]func(){
+		"o3s": func() {
+			cli.Drivers[vm.Native{}.Engine()] = scriptVM{}
+			main()
+		},
+		sshagent.Relay: windowsRelay,
+	})
 }
 
 // Every scenario in the scripts holds for the o3s binary.

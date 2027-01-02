@@ -31,7 +31,14 @@ var ErrNoAgent = errors.New("no agent holds the key, run any o3s command from a 
 type Agents struct {
 	own      string
 	mu       sync.Mutex
-	reported []string
+	reported []source
+}
+
+// source is where one of the user's agents answers: a socket on the host, or an agent pipe on the Windows side of WSL
+// that a relay reaches.
+type source struct {
+	socket string
+	pipe   pipe
 }
 
 // NewAgents makes the user's agents with the socket the service manager names, empty where it names none.
@@ -46,34 +53,51 @@ func (a *Agents) Report(path string) error {
 	if err := owned(path); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
+	a.note(source{socket: path})
+	return nil
+}
+
+// ReportPipe takes an agent pipe on the Windows side of WSL, which a shell of the user names with the PowerShell that
+// relays it, as the newest of the user's agents.
+func (a *Agents) ReportPipe(name, relay string) error {
+	p, err := newPipe(name, relay)
+	// Turn away a pipe or a relay o3s starts none of
+	if err != nil {
+		return err
+	}
+	a.note(source{pipe: p})
+	return nil
+}
+
+// note takes the source as the newest of the user's agents, forgetting the oldest past the bound.
+func (a *Agents) note(s source) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reported = slices.DeleteFunc(a.reported, func(p string) bool { return p == path })
-	a.reported = slices.Insert(a.reported, 0, path)
+	a.reported = slices.DeleteFunc(a.reported, func(r source) bool { return r == s })
+	a.reported = slices.Insert(a.reported, 0, s)
 	// Forget the oldest reports past the bound
 	if len(a.reported) > maxReported {
 		a.reported = a.reported[:maxReported]
 	}
-	return nil
 }
 
-// candidates are the sockets to try, the newest report first and the service manager's last.
-func (a *Agents) candidates() []string {
+// candidates are the agents to try, the newest report first and the service manager's last.
+func (a *Agents) candidates() []source {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	out := slices.Clone(a.reported)
 	// Try the service manager's agent last, where it names one
-	if a.own != "" && !slices.Contains(out, a.own) {
-		out = append(out, a.own)
+	if own := (source{socket: a.own}); a.own != "" && !slices.Contains(out, own) {
+		out = append(out, own)
 	}
 	return out
 }
 
-// drop forgets a reported socket that stopped answering.
-func (a *Agents) drop(path string) {
+// drop forgets a reported agent that stopped answering.
+func (a *Agents) drop(s source) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.reported = slices.DeleteFunc(a.reported, func(p string) bool { return p == path })
+	a.reported = slices.DeleteFunc(a.reported, func(r source) bool { return r == s })
 }
 
 // upstream is one of the user's agents, open for one request.
@@ -83,20 +107,12 @@ type upstream struct {
 	keys []*agent.Key
 }
 
-// open dials the agent at the path and lists its keys, forgetting a reported socket that fails to answer or whose
-// peer runs as another user.
-func (a *Agents) open(ctx context.Context, path string) (*upstream, error) {
-	d := net.Dialer{Timeout: dialTimeout}
-	c, err := d.DialContext(ctx, "unix", path)
-	// Forget a socket that is gone
+// open reaches the agent and lists its keys, forgetting a reported agent that fails to answer.
+func (a *Agents) open(ctx context.Context, s source) (*upstream, error) {
+	c, err := s.dial(ctx)
+	// Forget an agent out of reach
 	if err != nil {
-		a.drop(path)
-		return nil, err
-	}
-	// Forget a socket that another user serves
-	if err := peerOwned(c); err != nil {
-		_ = c.Close()
-		a.drop(path)
+		a.drop(s)
 		return nil, err
 	}
 	_ = c.SetDeadline(time.Now().Add(dialTimeout))
@@ -105,11 +121,31 @@ func (a *Agents) open(ctx context.Context, path string) (*upstream, error) {
 	// Forget an agent that fails to list its keys
 	if err != nil {
 		_ = c.Close()
-		a.drop(path)
+		a.drop(s)
 		return nil, err
 	}
 	_ = c.SetDeadline(time.Time{})
 	return &upstream{ExtendedAgent: ag, conn: c, keys: keys}, nil
+}
+
+// dial connects to the agent: a pipe through its relay, and a socket where its peer runs as the user.
+func (s source) dial(ctx context.Context) (net.Conn, error) {
+	// Reach a Windows agent through its relay
+	if s.pipe != (pipe{}) {
+		return s.pipe.dial()
+	}
+	d := net.Dialer{Timeout: dialTimeout}
+	c, err := d.DialContext(ctx, "unix", s.socket)
+	// Hand back a socket that is gone
+	if err != nil {
+		return nil, err
+	}
+	// Turn away a socket that another user serves
+	if err := peerOwned(c); err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+	return c, nil
 }
 
 // close ends the connection to the agent.
@@ -126,8 +162,8 @@ func (u *upstream) holding(key ssh.PublicKey) bool {
 // find opens the newest of the user's agents that holds the key.
 func (a *Agents) find(ctx context.Context, key ssh.PublicKey) (*upstream, error) {
 	// Try each agent, the newest first
-	for _, path := range a.candidates() {
-		u, err := a.open(ctx, path)
+	for _, s := range a.candidates() {
+		u, err := a.open(ctx, s)
 		// Pass over an agent that fails to answer
 		if err != nil {
 			continue
@@ -145,8 +181,8 @@ func (a *Agents) find(ctx context.Context, key ssh.PublicKey) (*upstream, error)
 func (a *Agents) Keys(ctx context.Context) []*agent.Key {
 	var out []*agent.Key
 	// Ask each agent in turn, the newest first
-	for _, path := range a.candidates() {
-		u, err := a.open(ctx, path)
+	for _, s := range a.candidates() {
+		u, err := a.open(ctx, s)
 		// Pass over an agent that fails to answer
 		if err != nil {
 			continue
