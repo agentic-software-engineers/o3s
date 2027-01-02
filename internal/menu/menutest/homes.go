@@ -108,6 +108,7 @@ func full() menu.Home {
 		Stores:    []string{fixture.Store},
 		Installed: []menu.Installed{{Package: Tool, Tag: fixture.Major, Options: map[string]string{fixture.Choice: fixture.OtherChoiceValue}}, {Package: Other, Tag: fixture.Major, Options: map[string]string{}}},
 		Stack:     stack(status.Running),
+		Size:      strconv.Itoa(fixture.VMSetCPUs) + " CPUs · " + fixture.VMSetMemory,
 		Projects:  []string{fixture.HostedRepo},
 		Jobs:      []config.Job{job()},
 		Lookup:    Lookup{Installed: []string{Tool, Other}},
@@ -234,6 +235,11 @@ func (Lookup) Add(id string) (menu.Preview, error) {
 // Remove shows what leaves with a feature.
 func (Lookup) Remove(string) (menu.Preview, error) {
 	return menu.Preview{Hosts: []string{fixture.OtherHost + ":" + strconv.Itoa(fixture.Port)}}, nil
+}
+
+// Release names the cli's newer version, as a check already in.
+func (Lookup) Release() (menu.Update, bool) {
+	return menu.Update{Target: menu.CLI, Name: menu.CLI, Change: fixture.Version + " -> " + fixture.NewerVersion}, true
 }
 
 // Updates lists newer versions of the cli, the stack and the tool where the home installs it.

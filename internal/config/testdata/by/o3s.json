@@ -88,6 +88,10 @@
     "cpus": 2,
     "memory": "2GiB"
   },
+  "rights": [
+    {"name": "EXAMPLE_TOKEN", "read": "https://example.com/user", "header": "X-Example-Rights", "link": "https://example.com/settings/tokens", "need": {"tool": ["read", "write"]}},
+    {"name": "EXAMPLE_SIGNIN", "need": {"tool": ["read"]}}
+  ],
   "vm": {
     "cpus": 4,
     "memory": "8GiB"

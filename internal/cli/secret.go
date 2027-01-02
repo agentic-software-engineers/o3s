@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -14,7 +16,9 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/agentic-software-engineers/o3s/internal/config"
+	"github.com/agentic-software-engineers/o3s/internal/hostd"
 	"github.com/agentic-software-engineers/o3s/internal/menu"
+	"github.com/agentic-software-engineers/o3s/internal/rights"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
 	"github.com/agentic-software-engineers/o3s/internal/words"
 )
@@ -90,6 +94,10 @@ func newSecretAdd() *cobra.Command {
 				stored = "Replaced"
 			}
 			fmt.Fprintf(out, "%s %s\n", stored, name)
+			// Name a read of the token's rights that fails, the value stored all the same
+			if err := readRights(cmd.Context(), name, store); err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Left the rights of %s unread: %v\n", name, err)
+			}
 			// Point a host-free name at the command that binds it, where a feature leaves the binding to the user
 			if !noBindHint && len(hostsNaming(name)) == 0 {
 				fmt.Fprintf(out, "Bind it to a host with: o3s firewall add <host> --secret %s\n", name)
@@ -198,6 +206,41 @@ func loadSecrets() (string, secrets.Store, error) {
 	}
 	store, err := secrets.Load(path)
 	return path, store, err
+}
+
+// readRights reads what a secret's token may do, on the host with its real value, where a feature of the working home
+// declares a read for it at a host that carries the secret, and keeps the read in the home's state folder, which the cage never mounts. A secret no
+// feature declares such a read for, or one stored outside a home, reads nothing.
+func readRights(ctx context.Context, name string, store secrets.Store) error {
+	r, err := currentHome()
+	// Read nothing outside a home
+	if err != nil {
+		return nil
+	}
+	c, err := config.Load(r.Path)
+	// Hand back settings that fail to read
+	if err != nil {
+		return err
+	}
+	d, declared := c.RightsRead(name)
+	value, held := store.Value(name)
+	// Read nothing for a secret no feature declares a read for at a host that carries it
+	if !declared || !held {
+		return nil
+	}
+	got, err := rights.Ask(ctx, rightsClient, d.Read, d.Header, d.Link, value, time.Now())
+	// Hand back a read that fails
+	if err != nil {
+		return err
+	}
+	return rights.Keep(hostd.Locate(r.Name, r.Path).Rights(), name, got)
+}
+
+// rightsClient asks a read of a token's rights within a bound, so a silent endpoint leaves the stored secret to stand,
+// and follows no redirect, so the real value stays with the host that carries it.
+var rightsClient = &http.Client{
+	Timeout:       10 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
 // homeConfig reads the settings of the home the command runs in.

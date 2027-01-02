@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,4 +98,23 @@ func cmdKnownHost(ts *testscript.TestScript, _ bool, args []string) {
 	defer f.Close()
 	_, err = f.WriteString(args[0] + " " + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))) + "\n")
 	ts.Check(err)
+}
+
+// windowsAgent names the socket of the agent the Windows side of a script holds, which its Windows PowerShell relays.
+const windowsAgent = "O3S_TEST_WINDOWS_AGENT"
+
+// windowsRelay stands in for Windows PowerShell relaying Windows' agent pipe: it copies between its own input and
+// output and the agent the script names as the Windows side's, and exits the way the relay does where it reaches none.
+func windowsRelay() {
+	var d net.Dialer
+	c, err := d.DialContext(context.Background(), "unix", os.Getenv(windowsAgent))
+	// Exit where the Windows side holds no agent
+	if err != nil {
+		os.Exit(1)
+	}
+	done := make(chan struct{}, 2)
+	// Carry each direction until one ends
+	go func() { _, _ = io.Copy(c, os.Stdin); done <- struct{}{} }()
+	go func() { _, _ = io.Copy(os.Stdout, c); done <- struct{}{} }()
+	<-done
 }

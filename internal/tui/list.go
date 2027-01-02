@@ -19,7 +19,9 @@ const searchRows = 9
 type list struct {
 	options []menu.Option
 	// header labels the rows' label and each of their columns.
-	header   []string
+	header []string
+	// groups are the groups the list holds below its own rows, each under its label with the labels of its columns.
+	groups   []menu.Group
 	filter   string
 	cursor   int
 	numbered bool
@@ -41,12 +43,17 @@ func (l *list) pick() {
 // shift moves the row the user holds by the steps given, and keeps it at either end.
 func (l *list) shift(by int) {
 	j := l.cursor + by
-	// Keep a row at either end where it is
-	if j < 0 || j >= len(l.options) {
+	// Keep a row at either end of its group where it is
+	if j < 0 || j >= len(l.options) || l.options[j].Group != l.options[l.cursor].Group {
 		return
 	}
 	l.options[l.cursor], l.options[j] = l.options[j], l.options[l.cursor]
 	l.cursor = j
+}
+
+// own are the list's own rows in their order, the rows of its groups left out.
+func (l list) own() []menu.Option {
+	return menu.Tab{Options: l.options}.Own()
 }
 
 // drop leaves the row the user holds where it is now.
@@ -164,16 +171,17 @@ func (l list) view(width, height int) []string {
 	if len(shown) == 0 {
 		return []string{dim.Render("  No match for \"" + l.filter + "\"")}
 	}
-	label, columns := l.fitted(shown, width)
+	tables := l.tables(shown, width)
 	w := l.window(height)
 	var lines []string
-	// Label the columns above the rows
-	if w.header {
-		lines = append(lines, cut(dim.Render(l.heading(l.headed(shown), label, columns)), width))
-	}
-	// Draw the options in the window
+	// Draw the options in the window, each group's label and column labels above its first row in view
 	for i := w.start; i < min(w.start+w.fit, len(shown)); i++ {
-		lines = append(lines, l.row(shown[i], i, i == l.cursor, w.detail, label, columns, width)...)
+		tb := tables[shown[i].Group]
+		// Label the group and its columns above its first row in view
+		if w.header && opens(shown, i, w.start) {
+			lines = append(lines, l.caption(shown[i].Group, tb, width)...)
+		}
+		lines = append(lines, l.row(shown[i], i, i == l.cursor, w.detail, tb.label, tb.columns, width)...)
 	}
 	// Count the options above and below the window where a line is left for them
 	if counts := beyond(w.start, len(shown)-w.start-w.fit); counts != "" && len(lines) < height {
@@ -182,46 +190,101 @@ func (l list) view(width, height int) []string {
 	return lines
 }
 
-// window is the part of a list in view: its first row, how many rows fit, and whether the column labels and the line
-// that says what the highlighted option is show.
+// window is the part of a list in view: its first row, how many rows fit, and whether the labels of the groups and
+// their columns and the line that says what the highlighted option is show.
 type window struct {
 	start, fit     int
 	header, detail bool
 }
 
-// window fits the rows and the line that counts the rest into the height, leaving out the detail, then the labels,
-// and keeps the first row in view until the cursor leaves the window.
+// window fits the rows, each group's labels above its first row in view and the line that counts the rest into the
+// height, leaving out the detail, then the labels, and keeps the first row in view until the cursor leaves the window.
 func (l list) window(height int) window {
 	shown := l.shown()
-	w := window{fit: len(shown), header: len(l.headed(shown)) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
-	// Make room for the line that counts the rest where the rows run past the height
-	if w.fit+lineOf(w.header)+lineOf(w.detail) > height {
-		w.fit = height - 1 - lineOf(w.header) - lineOf(w.detail)
-		// Leave out the line that says what the highlighted option is where the rows lack room
-		if w.fit < 1 && w.detail {
+	captions := l.captions(shown)
+	w := window{header: len(captions) > 0, detail: slices.ContainsFunc(shown, func(o menu.Option) bool { return o.Detail != "" })}
+	// Leave out the detail, then the labels, while not a single row fits
+	for {
+		w.start, w.fit = l.span(shown, captions, height, w)
+		// Keep the parts that leave a row room
+		if w.fit >= 1 || (!w.detail && !w.header) {
+			break
+		}
+		// Leave out the line that says what the highlighted option is first, then the labels
+		if w.detail {
 			w.detail = false
-			w.fit++
-		}
-		// Leave out the column labels where the rows still lack room
-		if w.fit < 1 && w.header {
+		} else {
 			w.header = false
-			w.fit++
 		}
-		w.fit = max(w.fit, 1)
 	}
-	// Keep the first row until the cursor leaves the window, and the window within the rows the filter keeps
-	w.start = max(min(l.top, l.cursor, len(shown)-w.fit), l.cursor-w.fit+1, 0)
+	w.fit = max(w.fit, min(1, len(shown)))
 	return w
 }
 
+// span is the first row in view and how many rows fit below it within the height, with the labels and the detail the
+// window shows. Every row fits where the list fits whole; otherwise a line stays for the count of the rest, the
+// first row stays until the cursor leaves the window, and the window reaches down to the last row where it can.
+func (l list) span(shown []menu.Option, captions map[string]int, height int, w window) (int, int) {
+	// Fit every row where the whole list fits
+	if fit := l.fits(shown, captions, 0, height-lineOf(w.detail), w); fit == len(shown) {
+		return 0, fit
+	}
+	room := height - 1 - lineOf(w.detail)
+	start := max(min(l.top, l.cursor), 0)
+	// Reach down to the last row where the rows from the one above fit whole
+	for start > 0 && l.fits(shown, captions, start-1, room, w) == len(shown)-start+1 {
+		start--
+	}
+	// Follow the cursor down past the window
+	for start < l.cursor && l.cursor >= start+l.fits(shown, captions, start, room, w) {
+		start++
+	}
+	return start, l.fits(shown, captions, start, room, w)
+}
+
+// fits counts the rows from the first given that fit the room, each group's labels taking their lines above its first
+// row in view.
+func (l list) fits(shown []menu.Option, captions map[string]int, start, room int, w window) int {
+	n := 0
+	// Take every row while the room holds it
+	for i := start; i < len(shown); i++ {
+		taken := 1
+		// Count the lines of the labels above a group's first row in view
+		if w.header && opens(shown, i, start) {
+			taken += captions[shown[i].Group]
+		}
+		// Stop at the row the room runs out at
+		if taken > room {
+			break
+		}
+		room -= taken
+		n++
+	}
+	return n
+}
+
+// opens reports whether a row is the first of its group in view: the first row in the window, or one whose group
+// differs from the row above.
+func opens(shown []menu.Option, i, start int) bool {
+	return i == start || shown[i].Group != shown[i-1].Group
+}
+
 // rowAt is the row of the shown options that a line of the list's view draws, within the height given, and whether the
-// line draws one. The detail below the highlighted row belongs to that row.
+// line draws one. The detail below the highlighted row belongs to that row, and the labels of a group to none.
 func (l list) rowAt(line, height int) (int, bool) {
 	shown := l.shown()
+	captions := l.captions(shown)
 	w := l.window(height)
-	line -= lineOf(w.header)
 	// Walk the rows in the window down to the line
 	for i := w.start; i < min(w.start+w.fit, len(shown)) && line >= 0; i++ {
+		// Step over the labels above a group's first row in view
+		if w.header && opens(shown, i, w.start) {
+			line -= captions[shown[i].Group]
+		}
+		// Take no row for a line the labels draw
+		if line < 0 {
+			return 0, false
+		}
 		taken := 1 + lineOf(i == l.cursor && w.detail && shown[i].Detail != "")
 		// Take the row the line falls on
 		if line < taken {
@@ -353,7 +416,7 @@ func (l list) leads(options []menu.Option) int {
 
 // headed are the labels of the label and of the columns the rows hold, so a column no row fills shows no label, and
 // none where no row holds a column.
-func (l list) headed(options []menu.Option) []string {
+func headed(options []menu.Option, header []string) []string {
 	held := 0
 	// Count the columns of the row that holds the most
 	for _, o := range options {
@@ -363,7 +426,79 @@ func (l list) headed(options []menu.Option) []string {
 	if held == 0 {
 		return nil
 	}
-	return l.header[:min(len(l.header), held+1)]
+	return header[:min(len(header), held+1)]
+}
+
+// table is how one group of a list lines up: the labels of its columns, and the widths of its label and its columns.
+type table struct {
+	header  []string
+	label   int
+	columns []int
+}
+
+// tables line each group of the shown options up on its own, the list's own rows included under the empty name.
+func (l list) tables(shown []menu.Option, width int) map[string]table {
+	out := map[string]table{}
+	// Line every group up with its own rows
+	for _, g := range l.named(shown) {
+		rows := slices.DeleteFunc(slices.Clone(shown), func(o menu.Option) bool { return o.Group != g })
+		header := headed(rows, l.headerOf(g))
+		label, columns := l.fitted(rows, header, width)
+		out[g] = table{header: header, label: label, columns: columns}
+	}
+	return out
+}
+
+// named are the names of the groups the shown options show in, in order, the list's own rows under the empty name.
+func (l list) named(shown []menu.Option) []string {
+	var out []string
+	// Take every group's name once
+	for _, o := range shown {
+		// Take a name not taken yet
+		if !slices.Contains(out, o.Group) {
+			out = append(out, o.Group)
+		}
+	}
+	return out
+}
+
+// headerOf is the labels of a group's columns, and the list's own for its own rows.
+func (l list) headerOf(group string) []string {
+	// Take the labels of a named group
+	if i := slices.IndexFunc(l.groups, func(g menu.Group) bool { return g.Name == group }); i >= 0 && group != "" {
+		return l.groups[i].Header
+	}
+	return l.header
+}
+
+// captions count the lines each group's labels take above its first row in view: the group's name where it has one,
+// and the labels of its columns where its rows hold any. A group without labels is left out.
+func (l list) captions(shown []menu.Option) map[string]int {
+	out := map[string]int{}
+	// Count the labels of every group
+	for _, g := range l.named(shown) {
+		rows := slices.DeleteFunc(slices.Clone(shown), func(o menu.Option) bool { return o.Group != g })
+		// Count a group's labels where it has any
+		if n := lineOf(g != "") + lineOf(len(headed(rows, l.headerOf(g))) > 0); n > 0 {
+			out[g] = n
+		}
+	}
+	return out
+}
+
+// caption draws the labels above a group's first row in view: the group's name lit where it has one, and the labels of
+// its columns dim, lined up with its rows.
+func (l list) caption(group string, tb table, width int) []string {
+	var lines []string
+	// Name a named group
+	if group != "" {
+		lines = append(lines, cut("  "+title.Render(group), width))
+	}
+	// Label the columns its rows hold
+	if len(tb.header) > 0 {
+		lines = append(lines, cut(dim.Render(l.heading(tb.header, tb.label, tb.columns)), width))
+	}
+	return lines
 }
 
 // heading lines the header up with the rows below it, past the room their pointer, number and mark take.
@@ -393,8 +528,8 @@ func (l list) heading(header []string, label int, columns []int) string {
 
 // fitted are the widths of the label and the columns, the columns without a state shortened from the last one on and
 // the label after them until a row fits the width, so every state stays whole and the label longest.
-func (l list) fitted(options []menu.Option, width int) (int, []int) {
-	label, columns := widths(options, l.headed(options))
+func (l list) fitted(options []menu.Option, header []string, width int) (int, []int) {
+	label, columns := widths(options, header)
 	over := l.leads(options) + label - width
 	shorter := []*int{&label}
 	// Count every column in, and let the ones without a state shorten

@@ -21,9 +21,59 @@ import (
 	"github.com/agentic-software-engineers/o3s/internal/registry"
 	"github.com/agentic-software-engineers/o3s/internal/registry/registrytest"
 	"github.com/agentic-software-engineers/o3s/internal/secrets"
+	"github.com/agentic-software-engineers/o3s/internal/size"
 	"github.com/agentic-software-engineers/o3s/internal/status"
 	"github.com/agentic-software-engineers/o3s/internal/vm"
 )
+
+// The menu names the cage's size by its processors and memory, each part the home leaves out shared with the machine.
+func TestMenuNamesTheCagesSize(t *testing.T) {
+	memory, err := size.ParseMemory(fixture.VMSetMemory)
+	// Stop where the fixture's memory fails to read
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		cpus   int
+		memory int64
+		want   string
+	}{
+		{fixture.VMSetCPUs, memory, fmt.Sprintf("%d CPUs · %s", fixture.VMSetCPUs, fixture.VMSetMemory)},
+		{1, 0, "1 CPU · shared memory"},
+		{0, memory, "shared CPUs · " + fixture.VMSetMemory},
+		{0, 0, "shared with this machine"},
+	}
+	// Name every size
+	for _, c := range cases {
+		// Report words that differ
+		if got := sizeWords(c.cpus, c.memory); got != c.want {
+			t.Errorf("sizeWords(%d, %d) = %q, want %q", c.cpus, c.memory, got, c.want)
+		}
+	}
+}
+
+// The menu's check for a newer cli stays out of view until it is in, and runs once for the whole run of the menu.
+func TestMenuChecksTheNewerCLIOnce(t *testing.T) {
+	release := make(chan struct{})
+	checks := 0
+	newer := menu.Update{Target: menu.CLI, Name: menu.CLI, Change: fixture.Version + " -> " + fixture.NewerVersion}
+	r := newReleases(t.Context(), func(context.Context) menu.Update {
+		checks++
+		<-release
+		return newer
+	})
+	defer r.end()
+
+	_, early := r.peek()
+	close(release)
+	r.wait()
+	got, late := r.peek()
+
+	// Require nothing before the check is in, the newer cli after it, and a single check
+	if early || !late || got != newer || checks != 1 {
+		t.Errorf("peek() = %v before and %v, %v after, %d checks, want false, then true with %v, one check", early, late, got, checks, newer)
+	}
+}
 
 // The menu knows every secret the home names or stores, whether it holds a value, and the home's stores, the clock,
 // the stack and the start at boot the machine offers aside, which the engine, the system and the moment decide.
@@ -50,7 +100,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 		t.Fatalf("Setup: %v", err)
 	}
 
-	got := menuHome(t.Context(), newCatalogs(t.Context()))
+	got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
 	got.Lookup, got.Now, got.Stack, got.Boots = nil, time.Time{}, nil, false
 	want := menu.Home{
@@ -60,6 +110,7 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 		Hosts:   got.Hosts,
 		Secrets: []menu.Secret{{Name: fixture.Secret}, {Name: fixture.OtherSecret, Set: true}},
 		Stores:  []string{fixture.Store},
+		Size:    "shared with this machine",
 	}
 	// Report a home read otherwise
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -81,7 +132,7 @@ func TestMenuHomeReadsTheStartAtBoot(t *testing.T) {
 	}
 	t.Chdir(dir)
 
-	got := menuHome(t.Context(), newCatalogs(t.Context()))
+	got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
 	// Require the start at boot
 	if !got.AtBoot {
@@ -99,7 +150,7 @@ func TestMenuHomeNamesAVMHomeByItsName(t *testing.T) {
 		t.Fatalf("Setup: Save() = %v", err)
 	}
 
-	got := menuHome(t.Context(), newCatalogs(t.Context()))
+	got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
 	// Require the home's name and no folder
 	if got.Name != homes.Default || got.Dir != "" {
@@ -125,7 +176,7 @@ func TestMenuHomeStartsWithoutAHome(t *testing.T) {
 	t.Setenv("O3S_SECRETS_DIR", t.TempDir())
 	t.Setenv("PATH", t.TempDir())
 
-	got := menuHome(t.Context(), newCatalogs(t.Context()))
+	got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
 	// Require the needs of both places as this machine has them, each closing with the user's service manager
 	if len(got.VMNeeds) < 2 || len(got.ProcessNeeds) != 4 || got.VMNeeds[len(got.VMNeeds)-1].Name != "Service manager" || got.ProcessNeeds[3].Name != "Service manager" {
@@ -158,7 +209,7 @@ func TestMenuHomeOffersVSCodeOverSSH(t *testing.T) {
 			t.Setenv("SSH_CONNECTION", fmt.Sprintf("%s %d %s %d", fixture.Address, fixture.Port, fixture.Address, fixture.OtherPort))
 			t.Setenv("O3S_SSH_HOST", tt.host)
 
-			got := menuHome(t.Context(), newCatalogs(t.Context()))
+			got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
 			// Report an offer of VS Code that differs
 			if got.IDE != tt.want {
@@ -272,7 +323,7 @@ func TestMenuLookupShowsWhatLeavesWithAFeature(t *testing.T) {
 		t.Errorf("Remove() (-want +got):\n%s", diff)
 	}
 	// Require the installed feature with its tag
-	if diff := cmp.Diff([]menu.Installed{{Package: pkg, Tag: fixture.Major, Options: map[string]string{}}}, menuHome(t.Context(), newCatalogs(t.Context())).Installed); diff != "" {
+	if diff := cmp.Diff([]menu.Installed{{Package: pkg, Tag: fixture.Major, Options: map[string]string{}}}, menuHome(t.Context(), newCatalogs(t.Context()), nil).Installed); diff != "" {
 		t.Errorf("menuHome().Installed (-want +got):\n%s", diff)
 	}
 }

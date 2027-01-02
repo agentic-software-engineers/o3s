@@ -75,7 +75,7 @@ func newProjectAdd() *cobra.Command {
 			// Clone every repository in turn
 			for _, repo := range repos {
 				// Hand back a clone that fails, the ones before it kept
-				if err := cloneInto(cmd, cg, dir, ws, repo, firewallRefused(cmd, r)); err != nil {
+				if err := cloneInto(cmd, cg, dir, ws, repo, agentless(r), firewallRefused(cmd, r)); err != nil {
 					return err
 				}
 			}
@@ -89,9 +89,10 @@ const agentUnreachable = 2
 
 // cloneInto clones a repository in the cage and lists it in the workspace where the cage reads it, and turns away a
 // clone over SSH whose cage reaches no agent, naming the host process that relays it, or whose agent holds no key,
-// naming the way to bind one, each with the way to add the project again.
+// naming the way to bind one and the agent the shell lacks where it is agentless, each with the way to add the project
+// again.
 func cloneInto(
-	cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository,
+	cmd *cobra.Command, cg inCage, dir string, ws *workspace.Workspace, repo project.Repository, agentless bool,
 	refused func(time.Time) []blocked.Name,
 ) error {
 	// Look for a key in the cage's SSH agent, which a clone over SSH signs with
@@ -104,6 +105,10 @@ func cloneInto(
 		case code == agentUnreachable:
 			return fmt.Errorf("the cage reaches no SSH agent to clone %s, as the host process that relays it is down, "+
 				"start it and add the project again:\n  o3s host start\n  o3s project add %s", repo.FullName(), repo.Short())
+		case code != 0 && agentless:
+			return fmt.Errorf("no SSH agent in this shell to clone %s, start one or connect with ssh -A, bind a key "+
+				"and add the project again:\n  o3s key add <name> --host %s\n  o3s project add %s", repo.FullName(),
+				repo.Host, repo.Short())
 		case code != 0:
 			return fmt.Errorf("no key in the cage's SSH agent to clone %s, bind one and add the project again:\n"+
 				"  o3s key add <name> --host %s\n  o3s project add %s", repo.FullName(), repo.Host, repo.Short())
@@ -126,6 +131,12 @@ func cloneInto(
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "Added %s\n", repo.FullName())
 	return nil
+}
+
+// agentless reports whether the shell hands the home's host process no agent, where the home's host takes the agents
+// of the user's shells.
+func agentless(r homes.Record) bool {
+	return !r.Guest && shellAgent(r) == (hostd.Agent{})
 }
 
 // The lines git and SSH tell a clone's failure by, which stay the same across their releases and the forges.

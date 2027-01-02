@@ -16,6 +16,7 @@ func (c *Config) order() {
 	slices.SortStableFunc(c.Hosts, func(a, b Host) int { return compareHosts(a.Name, b.Name) })
 	slices.SortStableFunc(c.Stores, func(a, b Store) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortStableFunc(c.OAuth, func(a, b OAuth) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortStableFunc(c.Rights, func(a, b Rights) int { return strings.Compare(a.Name, b.Name) })
 }
 
 // hostKey places a host in the apex order, with domains before addresses.

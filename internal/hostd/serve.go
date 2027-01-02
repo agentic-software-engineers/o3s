@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/approval"
 	"github.com/agentic-software-engineers/o3s/internal/audit"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
@@ -116,7 +115,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 	defer wg.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile, Grants: p.Grants(), Scopes: p.Scopes()}
+	files := service.Files{Config: filepath.Join(p.Home, config.File), Secrets: secretsFile, Grants: p.Grants(), Scopes: p.Scopes(), Rights: p.Rights()}
 	live := service.NewLive(files, o.Log)
 	rec := audit.New(audit.Options{Log: o.Log, File: o.Audit, OCSF: live.OCSF, Version: o.Version, Refused: refused.Note})
 	queue := approval.New(approval.Options{Answered: rec.Approval})
@@ -126,7 +125,7 @@ func Serve(ctx context.Context, p Place, o ServeOptions) error {
 		Stop:      stop,
 		Approvals: queue,
 		Keys:      &keys,
-		Access:    func() access.Access { return live.Access(time.Now()) },
+		Access:    accessOf(live, o.Jobs, p, o.Log),
 		Refused:   refused.Since,
 	}
 	// List the secrets that hold a value beside the allowlist before the cage's sockets listen, and keep it current

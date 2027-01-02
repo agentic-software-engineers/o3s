@@ -542,6 +542,9 @@ func (slowStore) Remove(string) (menu.Preview, error) { return menu.Preview{}, n
 // Updates shows an empty list of what is newer.
 func (slowStore) Updates() ([]menu.Update, error) { return nil, nil }
 
+// Release names no newer cli.
+func (slowStore) Release() (menu.Update, bool) { return menu.Update{}, true }
+
 // A view waiting for rows waits for its next ask on the clock the caller hands the app.
 func TestAViewWaitingForRowsWaitsOnTheAppsClock(t *testing.T) {
 	ready := false

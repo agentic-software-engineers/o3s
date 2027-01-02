@@ -28,15 +28,19 @@ type Files struct {
 	// Scopes is the record of the scopes the forge named for each secret, in the home's state on the host, and the
 	// service notes none while it is empty.
 	Scopes string
+	// Rights is the record of what each secret's token may do as the host read it, in the home's state on the host,
+	// and the service lists every secret by its scopes alone while it is empty.
+	Rights string
 }
 
 // Snapshot is one consistent read of the allowlist and the secrets.
 type Snapshot struct {
-	hosts []config.Host
-	keys  []config.Key
-	oauth []config.OAuth
-	store secrets.Store
-	ocsf  bool
+	hosts  []config.Host
+	keys   []config.Key
+	oauth  []config.OAuth
+	rights []config.Rights
+	store  secrets.Store
+	ocsf   bool
 }
 
 // Load reads the allowlist and the secrets. An allowlist that fails to read leaves every host refused, and a secrets
@@ -49,7 +53,7 @@ func Load(f Files, log *slog.Logger) *Snapshot {
 		log.Error("allowlist unreadable, refusing every host", "err", err)
 		return s
 	}
-	s.hosts, s.keys, s.oauth, s.ocsf = c.Hosts, c.Keys, c.OAuth, c.OCSF
+	s.hosts, s.keys, s.oauth, s.rights, s.ocsf = c.Hosts, c.Keys, c.OAuth, c.Rights, c.OCSF
 	store, err := secrets.Load(f.Secrets)
 	// Send every secret empty while the secrets fail to read
 	if err != nil {
