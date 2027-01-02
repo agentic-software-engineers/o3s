@@ -11,6 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
+	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
 	"github.com/agentic-software-engineers/o3s/internal/homes"
@@ -232,6 +233,88 @@ func TestAKeyOnTheSecretsTabLeadsIntoItsDetail(t *testing.T) {
 	// Require the key's detail both ways
 	if !cmp.Equal(fromKeys, fromHome, cmpopts.IgnoreFields(Question{}, "Check")) || len(fromHome.Facts) == 0 {
 		t.Errorf("from the secrets = %+v, want %+v", fromHome, fromKeys)
+	}
+}
+
+// A tab's own rows leave out the rows of the groups it holds.
+func TestATabsOwnRowsLeaveItsGroupsOut(t *testing.T) {
+	tab := Tab{Groups: []Group{{Name: jobsTab}}, Options: []Option{{Value: fixture.Feature}, {Value: fixture.Job, Group: jobsTab}, {Value: fixture.OtherFeature}}}
+
+	got := optionValues(tab.Own())
+
+	// Require the own rows alone, in their order
+	if want := []string{fixture.Feature, fixture.OtherFeature}; !cmp.Equal(want, got) {
+		t.Errorf("Own() = %v, want %v", got, want)
+	}
+}
+
+// grouping is a home tab's group as the home shows it: its name, the labels of its columns and its rows' labels.
+type grouping struct {
+	Group  Group
+	Labels []string
+}
+
+// groupIn reads a home tab's one group and its rows.
+func groupIn(t *testing.T, h Home, tab string) grouping {
+	t.Helper()
+	q, _ := Next(h, nil)
+	i := slices.IndexFunc(q.Tabs, func(x Tab) bool { return x.Name == tab })
+	// Stop where the home lacks the tab or the tab holds other than one group
+	if i < 0 || len(q.Tabs[i].Groups) != 1 {
+		t.Fatalf("home lacks %s with one group: %v", tab, tabNames(q))
+	}
+	g := grouping{Group: q.Tabs[i].Groups[0]}
+	// Take every row of the group
+	for _, o := range q.Tabs[i].Options {
+		// Take a row the group holds
+		if o.Group == g.Group.Name {
+			g.Labels = append(g.Labels, o.Shown())
+		}
+	}
+	return g
+}
+
+// pickInGroup picks the row of a home tab's group whose label names it.
+func pickInGroup(t *testing.T, h Home, tab, label string) []string {
+	t.Helper()
+	q, _ := Next(h, nil)
+	rows := q.Tabs[slices.IndexFunc(q.Tabs, func(x Tab) bool { return x.Name == tab })].Options
+	j := slices.IndexFunc(rows, func(o Option) bool { return o.Group != "" && o.Shown() == label })
+	// Stop where the group lacks the row
+	if j < 0 {
+		t.Fatalf("%s lacks a grouped row %q", tab, label)
+	}
+	return []string{tab, rows[j].Value}
+}
+
+// The tools tab holds the jobs as a group below the features, a job's row leading into the job's own detail.
+func TestTheToolsTabHoldsTheJobsAsAGroup(t *testing.T) {
+	h := aHome
+	h.Jobs = []config.Job{{Name: fixture.Job, Project: fixture.Project, From: config.FromMain}}
+
+	got := groupIn(t, h, toolsTab)
+	fromHome, _ := Next(h, Answers{}.With("do", pickInGroup(t, h, toolsTab, fixture.Job)))
+	fromJobs, _ := Next(h, Answers{}.With("do", []string{"job"}).With("view", []string{jobsTab, fixture.Job}))
+
+	// Require the jobs' group and the job's detail both ways
+	if want := (grouping{Group{Name: jobsTab, Header: JobHeader}, []string{fixture.Job}}); !cmp.Equal(want, got) || !cmp.Equal(fromJobs, fromHome, cmpopts.IgnoreFields(Question{}, "Check")) {
+		t.Errorf("Tools group = %+v, want %+v; from the tools = %+v, want %+v", got, want, fromHome, fromJobs)
+	}
+}
+
+// The activity tab holds the names the firewall refused as a group below the approvals, a name's row leading into
+// allowing it, as a pick on the firewall's blocked tab does.
+func TestTheActivityTabHoldsTheBlockedNamesAsAGroup(t *testing.T) {
+	h := aHome
+	h.Blocked = []blocked.Name{{Name: fixture.RefusedName, Attempts: 3, LastSeen: fixture.Now}}
+
+	got := groupIn(t, h, activityTab)
+	fromHome, _ := Next(h, Answers{}.With("do", pickInGroup(t, h, activityTab, fixture.RefusedName)))
+	fromFirewall, _ := Next(h, Answers{}.With("do", []string{"firewall"}).With("view", []string{blockedName, fixture.RefusedName}))
+
+	// Require the blocked names' group and the allowing both ways
+	if want := (grouping{Group{Name: blockedName, Header: BlockedHeader}, []string{fixture.RefusedName}}); !cmp.Equal(want, got) || !cmp.Equal(fromFirewall, fromHome, cmpopts.IgnoreFields(Question{}, "Check")) {
+		t.Errorf("Activity group = %+v, want %+v; from the activity = %+v, want %+v", got, want, fromHome, fromFirewall)
 	}
 }
 
