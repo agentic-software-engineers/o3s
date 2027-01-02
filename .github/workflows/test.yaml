@@ -58,7 +58,8 @@ jobs:
       # run the long jobs on every event, and on a pull request only while it is ready for review
       # lint and build on macOS on main, nightly, by hand and on a ready pull request that asks for a suite, where they
       # inform without holding the pull request, since GitHub's few concurrent macOS runners serve the whole organization
-      # hold the release pull request to the macOS jobs, so a release ships only what macOS builds and lints
+      # hold the release pull request, which collects changes as a draft, to the macOS jobs once it is ready for review,
+      # so a release ships only what macOS builds and lints
       # run every suite nightly, by hand and on a release's pull request, and on main's newest commit the CLI setups that
       # hold every value of the model once, the process suite on one runner and the VM suite
       # run those few CLI setups on a ready pull request, plus the suites its labels name, the VM suite on macOS only
@@ -150,10 +151,10 @@ jobs:
             if [ "${long}" != true ] || [ "${labels}" = ,, ]; then
               mac=false
             fi
-            # hold the release pull request to the macOS release jobs
+            # hold the release pull request to the macOS release jobs once it is ready for review
             if [ "${shipping}" = true ]; then
               mac=false
-              release=true
+              release="${long}"
             fi
             # give a pull request the few CLI setups and the suites its labels name
             every=false
