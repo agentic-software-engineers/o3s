@@ -5,7 +5,9 @@ name: Remote-SSH probe
 # from Windows over the entry o3s writes from WSL, and list a key of the user's agent through the cage's agent from
 # WSL, where Windows' own agent holds it, and over SSH, where the client forwards it
 on:
+  # leave a draft out, and run once the pull request is ready for review
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/remote-ssh.yaml'
       - 'images/cage/**'
@@ -46,6 +48,7 @@ jobs:
   probe:
     # run the probe with the sshd refusing agent forwarding, and the control run with the sshd granting it, on each
     # architecture the cage runs on
+    if: github.event.pull_request.draft != true
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read # read the cage image's definition and the probe
@@ -87,6 +90,7 @@ jobs:
   wsl:
     # write the cage's SSH entry from o3s in WSL, with the cage image's sshd in the distribution, and connect from
     # Windows' own SSH client, as VS Code beside WSL does
+    if: github.event.pull_request.draft != true
     runs-on: windows-2025
     permissions:
       contents: read # read o3s, the cage image's sshd and the proof
@@ -155,6 +159,7 @@ jobs:
 
   forwarded:
     # list a key of the agent an SSH client forwards through the cage's agent, as on a host reached over SSH
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     permissions:
       contents: read # read o3s and the proof
