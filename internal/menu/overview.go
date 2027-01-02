@@ -51,7 +51,7 @@ func overview(t Tab, h Home) Tab {
 	// Name where the access is held, or the read that failed, in place of the sections the read holds
 	switch {
 	case h.OnMachine && h.Exists:
-		held := Option{Value: heldRow, Label: "held by the machine home", Opens: Place{Tab: homeTab, Row: "cage"}}
+		held := Option{Value: heldRow, Label: "held by the machine home", Opens: Place{Tab: homeTab, Row: heldRow}}
 		sections = []Tab{{Name: unreadGroup, Options: []Option{held}}, sections[2], sections[5]}
 	case h.AccessErr != nil:
 		unread := Option{Value: unreadRow, Label: "unread", Columns: []Cell{{Value: h.AccessErr.Error()}}, Opens: Place{Tab: homeTab, Row: "cage"}}
@@ -217,7 +217,7 @@ func widenings(a access.Access) []Option {
 }
 
 // refused sums up the names the firewall refused lately that the allowlist still lacks, opening the first of them on
-// the activity tab.
+// the activity tab where the view holds one.
 func refused(h Home) []Option {
 	names := Unlisted(h.Hosts, h.Blocked)
 	// Sum up nothing while the firewall refused no name
@@ -225,6 +225,10 @@ func refused(h Home) []Option {
 		return nil
 	}
 	label := words.Count(len(names), "name", "names") + fmt.Sprintf(" in %d days", blocked.SpanDays)
+	// Rest on the row itself where the view holds no activity tab to list the names on
+	if !works(h, "approval") {
+		return []Option{{Value: blockedRow, Label: label, Opens: Place{Tab: homeTab, Row: blockedRow}}}
+	}
 	return []Option{{Value: blockedRow, Label: label, Columns: []Cell{{Value: "on " + activityTab}}, Opens: Place{Tab: activityTab, Row: aside(blockedName, names[0].Name)}}}
 }
 
