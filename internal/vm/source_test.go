@@ -265,7 +265,7 @@ func TestWaitingNamesTheFixWhileTheVMBootsBelowIt(t *testing.T) {
 				t.Fatalf("Setup: %v", err)
 			}
 			c.machine.Name = fixture.VMName
-			record(t, dir, c.machine)
+			keepMachine(t, dir, c.machine)
 			// Stage the disk where the case has one staged
 			if c.machine.Staged != (Base{}) {
 				// Stop when the staged disk fails to write
